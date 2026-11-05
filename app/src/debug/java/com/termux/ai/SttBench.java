@@ -26,7 +26,7 @@ import java.util.List;
  * <p>Run (as the Termux app user, the APK on the class path, its native libs on LD_LIBRARY_PATH):
  * {@code CLASSPATH=$(pm path com.termux | cut -d: -f2) LD_LIBRARY_PATH=<apk>!/lib/arm64-v8a
  * app_process /system/bin com.termux.ai.SttBench --clips DIR --whisper W.tflite --parakeet P.tflite
- * [--runs 5] [--warmup 1] [--path LABEL] [--accel interp|cpu|gpu|auto] [--language en]
+ * [--runs 5] [--warmup 1] [--path LABEL] [--accel interp|cpu|gpu|auto] [--precision fp32|default] [--language en]
  * [--interval-ms 200]}. {@code --accel} picks where Whisper and Parakeet run: the stock Interpreter, or
  * CompiledModel on CPU or GPU, or Auto (GPU, CPU when the GPU fails; nothing is remembered in the
  * bench); the default is {@code interp}, the path both ran before CompiledModel. See
@@ -86,6 +86,13 @@ public final class SttBench {
                         usage();
                         return;
                     }
+                    break;
+                case "--precision":
+                    if (!"fp32".equals(value) && !"default".equals(value)) {
+                        usage();
+                        return;
+                    }
+                    System.setProperty("tai.precision", value);
                     break;
                 case "--language": language = value; break;
                 case "--interval-ms": intervalMs = Long.parseLong(value); break;
@@ -152,6 +159,9 @@ public final class SttBench {
             "model", model, "ok", String.valueOf(loaded.optBoolean("ok", false)),
             "loadMs", SttBenchStats.num(loadMs, 0), "cpuS", SttBenchStats.num(loadCpu, 2),
             "accel", loaded.optString("accelerator", ""),
+            "precision", System.getProperty("tai.precision", "default")
+                + ("fp32".equals(System.getProperty("tai.precision")) && "npu".equals(loaded.optString("accelerator", ""))
+                    ? " (not applied: no QNN precision option in LiteRT 2.3.2)" : ""),
             "fallback", loaded.optString("acceleratorFallback", ""),
             "sliceReads", loaded.has("sliceReads") ? String.valueOf(loaded.optBoolean("sliceReads")) : "",
             "copiedBindings", loaded.has("copiedBindings") ? String.valueOf(loaded.optInt("copiedBindings")) : "",
@@ -273,6 +283,6 @@ public final class SttBench {
 
     private static void usage() {
         System.out.println("usage: SttBench --clips DIR [--whisper W.tflite] [--parakeet P.tflite] [--runs 5] "
-            + "[--warmup 1] [--path LABEL] [--accel interp|cpu|gpu|auto] [--language en] [--interval-ms 200]");
+            + "[--warmup 1] [--path LABEL] [--accel interp|cpu|gpu|auto] [--precision fp32|default] [--language en] [--interval-ms 200]");
     }
 }

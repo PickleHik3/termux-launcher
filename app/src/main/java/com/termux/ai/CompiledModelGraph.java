@@ -74,6 +74,13 @@ final class CompiledModelGraph implements LiteRtGraph {
         Environment environment = accelerator == Accelerator.NPU ? npuEnvironment() : Environment.create();
         try {
             CompiledModel.Options options = new CompiledModel.Options(accelerator);
+            if (accelerator == Accelerator.GPU && "fp32".equals(System.getProperty("tai.precision"))) {
+                // SPIKE: full float on the GPU. All GpuOptions fields null = runtime default, except precision.
+                options.setGpuOptions(new CompiledModel.GpuOptions(null, null, null,
+                    CompiledModel.GpuOptions.Precision.FP32, null, null, null, null, null, null, null,
+                    null, null, null, null));
+            }
+            // 2.3.2 QualcommOptions has no float-precision knob, so NPU ignores tai.precision.
             if (accelerator == Accelerator.CPU) {
                 options.setCpuOptions(new CompiledModel.CpuOptions(threads, null, null));
             }
