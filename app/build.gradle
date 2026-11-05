@@ -225,6 +225,8 @@ dependencies {
     implementation "com.google.ai.edge.litert:litert:2.3.2"
     // The GPU accelerator (libLiteRtClGlAccelerator.so) CompiledModel loads for Accelerator.GPU.
     implementation "com.google.ai.edge.litert:litert-gpu:2.3.2"
+    // SPIKE #220: NPU dispatch + JIT compiler plugin for Qualcomm (QNN libs come from jniLibs).
+    implementation "com.google.ai.edge.litert:litert-npu-runtime-qualcomm:2.3.2"
     implementation project(":terminal-view")
     implementation project(":termux-shared")
     implementation project(":inapp-keyboard")

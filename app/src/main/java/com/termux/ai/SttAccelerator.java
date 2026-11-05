@@ -16,7 +16,7 @@ import java.util.Locale;
  * it at each load.
  */
 enum SttAccelerator {
-    AUTO("auto"), CPU("cpu"), GPU("gpu"), INTERPRETER("interp");
+    AUTO("auto"), CPU("cpu"), GPU("gpu"), INTERPRETER("interp"), NPU("npu");
 
     @NonNull final String id;
 

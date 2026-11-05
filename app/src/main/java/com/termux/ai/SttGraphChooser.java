@@ -117,6 +117,19 @@ final class SttGraphChooser {
     Opened open(@NonNull File model, int threads, @NonNull SttAccelerator requested, @NonNull Memory memory,
                 @NonNull Prepare prepare) throws Exception {
         if (requested == SttAccelerator.INTERPRETER) return load(interpreter, model, threads, prepare, "interp", "");
+        if (requested == SttAccelerator.NPU) {
+            // SPIKE #220: no fallback; a failure surfaces with its full chain.
+            try {
+                return load(CompiledModelGraph.loader(Accelerator.NPU), model, threads, prepare, "npu", "");
+            } catch (Throwable t) {
+                System.err.println("NPU_SPIKE failure chain:");
+                for (Throwable c = t; c != null; c = c.getCause()) {
+                    System.err.println("  " + c);
+                    for (StackTraceElement e : c.getStackTrace()) System.err.println("    at " + e);
+                }
+                throw asException(t);
+            }
+        }
         if (requested == SttAccelerator.CPU || requested == SttAccelerator.AUTO) return load(cpu, model, threads, prepare, "cpu", "");
         String failure = memory.gpuFailure();
         if (failure != null && failure.startsWith(CRASH_REASON_PREFIX)) {

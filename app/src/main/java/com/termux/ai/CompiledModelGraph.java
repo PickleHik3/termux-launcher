@@ -71,7 +71,7 @@ final class CompiledModelGraph implements LiteRtGraph {
     static CompiledModelGraph open(@NonNull File file, int threads, @NonNull Accelerator accelerator) throws Exception {
         // Read first: a file that is not a TFLite flatbuffer fails here, before any native work.
         Map<String, TfliteSignatures.Signature> signatures = TfliteSignatures.read(file);
-        Environment environment = Environment.create();
+        Environment environment = accelerator == Accelerator.NPU ? npuEnvironment() : Environment.create();
         try {
             CompiledModel.Options options = new CompiledModel.Options(accelerator);
             if (accelerator == Accelerator.CPU) {
@@ -85,10 +85,28 @@ final class CompiledModelGraph implements LiteRtGraph {
         }
     }
 
-    /** {@code "cpu"} or {@code "gpu"}. */
+    /** SPIKE #220: an Environment that finds the Qualcomm dispatch and compiler plugin libraries. */
+    @NonNull
+    private static Environment npuEnvironment() throws Exception {
+        String dir = System.getProperty("tai.npu.libdir");
+        if (dir == null || dir.isEmpty()) {
+            String paths = System.getProperty("java.library.path", "");
+            for (String p : paths.split(":")) {
+                if (!p.isEmpty() && new File(p, "libLiteRt.so").exists()) { dir = p; break; }
+            }
+            if ((dir == null || dir.isEmpty()) && !paths.isEmpty()) dir = paths.split(":")[0];
+        }
+        System.err.println("NPU_SPIKE libdir=" + dir + " cache=" + System.getProperty("tai.npu.cache"));
+        Map<Environment.Option, String> options = new java.util.HashMap<>();
+        options.put(Environment.Option.DispatchLibraryDir, dir);
+        options.put(Environment.Option.CompilerPluginLibraryDir, dir);
+        return Environment.create(options);
+    }
+
+    /** {@code "cpu"}, {@code "gpu"} or {@code "npu"}. */
     @NonNull
     String acceleratorName() {
-        return accelerator == Accelerator.GPU ? "gpu" : "cpu";
+        return accelerator == Accelerator.GPU ? "gpu" : accelerator == Accelerator.NPU ? "npu" : "cpu";
     }
 
     /** Whether every float read so far went through the native slice read. */
