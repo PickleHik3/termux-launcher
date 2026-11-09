@@ -70,7 +70,7 @@ public final class PlacesDockView extends View {
     }
 
     /** The panel's glass over blurred keys, and over keys that cannot be blurred (before API 31). */
-    static final int FROSTED_ALPHA = 0xC8;
+    static final int FROSTED_ALPHA = 0x99;
     static final int UNBLURRED_ALPHA = 0xF6;
     static final float LIFT = 1.12f;
     static final long LIFT_MS = 110L;
@@ -90,6 +90,7 @@ public final class PlacesDockView extends View {
     @Nullable private View mBackdropSource;
     @Nullable private android.graphics.RenderNode mBackdrop;
     private boolean mBackdropDirty = true;
+    private boolean mBackdropBlurred;
     private final float mDensity;
     private final Paint mPanelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -194,8 +195,10 @@ public final class PlacesDockView extends View {
             mBackdropDirty = false;
             node.setPosition(0, 0, keys.getWidth(), keys.getHeight());
             float radius = 14f * mDensity;
-            node.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(radius, radius,
-                android.graphics.Shader.TileMode.CLAMP));
+            // False when the node cannot take the effect: an unblurred copy would put the letters
+            // back, so then the panel stays the near-opaque one.
+            mBackdropBlurred = node.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                radius, radius, android.graphics.Shader.TileMode.CLAMP));
             Canvas rec = node.beginRecording(keys.getWidth(), keys.getHeight());
             try {
                 keys.draw(rec);
@@ -203,10 +206,15 @@ public final class PlacesDockView extends View {
                 node.endRecording();
             }
         }
+        if (!mBackdropBlurred || !node.hasDisplayList()) return false;
         int save = canvas.save();
         mClip.rewind();
         mClip.addRoundRect(mPanel, corner, corner, android.graphics.Path.Direction.CW);
         canvas.clipPath(mClip);
+        // The copy is blurred, so its keys are mostly transparent smears and the real keys under
+        // the panel would show through the gaps as letters: an opaque base of the glass first.
+        mFillPaint.setColor(ColorUtils.setAlphaComponent(mPalette.glass, 255));
+        canvas.drawRect(mPanel, mFillPaint);
         canvas.drawRenderNode(node);
         canvas.restoreToCount(save);
         return true;
