@@ -49,6 +49,9 @@ public interface HostActions {
      */
     default boolean placesReducedMotion() { return false; }
 
+    /** The colour the space bar's fill grows in: the place on screen's own. 0 for the keyboard's. */
+    default int placesAccent() { return 0; }
+
     /** One of the three rising ticks while the space bar fills, [step] 0 to 2. */
     default void placesFillTick(int step) {}
 

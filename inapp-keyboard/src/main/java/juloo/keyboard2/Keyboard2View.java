@@ -115,7 +115,14 @@ public class Keyboard2View extends View
     {
       if (_spaceHoldListener != null)
         _spaceHoldListener.onSpaceFillTick(step);
-      // The fill starts with the first tick; a frame is drawn for it even with no animation.
+      if (step == 0)
+      {
+        // The fill starts with the first tick: its colour is read once, and a frame of its own
+        // every display frame follows until it is full, whatever else is drawing.
+        _spaceHoldColor = _spaceHoldListener == null ? 0 : _spaceHoldListener.getSpaceHoldColor();
+        removeCallbacks(_spaceHoldFrame);
+        postOnAnimation(_spaceHoldFrame);
+      }
       invalidate();
     }
 
@@ -146,6 +153,18 @@ public class Keyboard2View extends View
         _spaceHoldListener.onSpaceHandoffCancel();
     }
   });
+  private int _spaceHoldColor;
+  private final android.graphics.Path _spaceHoldClip = new android.graphics.Path();
+  /** Redraws the fill every display frame while it grows, and once more when it ends. */
+  private final Runnable _spaceHoldFrame = new Runnable()
+  {
+    @Override public void run()
+    {
+      invalidate();
+      if (_spaceHold.isArmed() && _spaceHold.fill(SystemClock.uptimeMillis()) < 1f)
+        postOnAnimation(this);
+    }
+  };
   /** The space bar a hold is armed on, and where onDraw last put it. */
   private KeyboardData.Key _spaceHoldKey;
   private final RectF _spaceHoldRect = new RectF();
@@ -1178,6 +1197,12 @@ public class Keyboard2View extends View
 
     /** Whether the fill is to show at once rather than grow. */
     boolean isSpaceHoldReducedMotion();
+
+    /** The colour the fill is drawn in, asked once when it starts; 0 takes the pressed colour. */
+    default int getSpaceHoldColor()
+    {
+      return 0;
+    }
 
     /** One of the three ticks while the fill grows, [step] 0 to 2. */
     void onSpaceFillTick(int step);
@@ -2737,21 +2762,43 @@ public class Keyboard2View extends View
   }
 
   /**
-   * The space bar's hold: a band in the pressed colour growing out of the touch point to both ends
-   * of the key, [fill] of the way to each.
+   * The space bar's hold: a band in the host's accent growing out of the touch point to both ends
+   * of the key, eased, clipped to the key's own rounded shape, with a brighter leading edge on
+   * each side while it still grows. [fill] is the linear share of the way to each end.
    */
   private void drawSpaceHoldFill(Canvas canvas, float fill)
   {
     RectF key = _spaceHoldRect;
+    float eased = 1f - (1f - fill) * (1f - fill) * (1f - fill);
     float origin = Math.max(key.left, Math.min(key.right, _spaceHold.downX()));
-    float left = origin - fill * (origin - key.left);
-    float right = origin + fill * (key.right - origin);
+    float left = origin - eased * (origin - key.left);
+    float right = origin + eased * (key.right - origin);
     if (right - left < 1f)
       return;
-    float radius = Math.min(_spaceHoldRadius, (right - left) / 2f);
-    _tmpRect.set(left, key.top, right, key.bottom);
-    _fxFillPaint.setColor(withAlpha(_theme.pressedColor, 96));
-    canvas.drawRoundRect(_tmpRect, radius, radius, _fxFillPaint);
+    int color = _spaceHoldColor != 0 ? _spaceHoldColor : _theme.pressedColor;
+    float radius = Math.max(0f, _spaceHoldRadius);
+    int save = canvas.save();
+    _spaceHoldClip.rewind();
+    _spaceHoldClip.addRoundRect(key, radius, radius, android.graphics.Path.Direction.CW);
+    canvas.clipPath(_spaceHoldClip);
+    _fxFillPaint.setColor(withAlpha(color, 165));
+    canvas.drawRect(left, key.top, right, key.bottom, _fxFillPaint);
+    if (fill < 1f)
+    {
+      float edge = Math.max(2f * _launchWaveDensity, key.height() * 0.07f);
+      _fxFillPaint.setColor(withAlpha(blendWithWhite(color, 0.6f), 235));
+      canvas.drawRect(left, key.top, Math.min(right, left + edge), key.bottom, _fxFillPaint);
+      canvas.drawRect(Math.max(left, right - edge), key.top, right, key.bottom, _fxFillPaint);
+    }
+    canvas.restoreToCount(save);
+  }
+
+  private static int blendWithWhite(int color, float share)
+  {
+    return Color.rgb(
+        Math.round(Color.red(color) + (255 - Color.red(color)) * share),
+        Math.round(Color.green(color) + (255 - Color.green(color)) * share),
+        Math.round(Color.blue(color) + (255 - Color.blue(color)) * share));
   }
 
   private void drawTouchFx(Canvas canvas, TouchFx fx, float x, float y,

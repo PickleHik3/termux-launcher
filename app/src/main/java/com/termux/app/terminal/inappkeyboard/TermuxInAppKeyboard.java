@@ -1548,6 +1548,11 @@ public final class TermuxInAppKeyboard {
                 return host != null && host.placesReducedMotion();
             }
 
+            @Override public int getSpaceHoldColor() {
+                InAppKeyboardHost host = mHost;
+                return host == null ? 0 : host.placesAccent();
+            }
+
             @Override public void onSpaceFillTick(int step) {
                 InAppKeyboardHost host = mHost;
                 if (host != null) host.placesFillTick(step);

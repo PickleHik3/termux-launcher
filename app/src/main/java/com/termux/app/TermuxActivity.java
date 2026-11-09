@@ -16480,6 +16480,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
+        public int placesAccent() {
+            com.termux.app.terminal.inappkeyboard.places.PlacesDockView.Palette palette = placesPalette();
+            int index;
+            switch (currentWallPlace()) {
+                case WIDGETS: index = 0; break;
+                case DISPLAY: index = 2; break;
+                case ASSISTANT: index = 3; break;
+                default: index = 1; break;
+            }
+            return palette.placeColors[index];
+        }
+
+        @Override
         public void placesFillTick(int step) {
             placesDock().haptics(TermuxActivity.this).fillTick(step);
         }
