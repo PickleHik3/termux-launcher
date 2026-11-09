@@ -54,12 +54,15 @@ public final class PlacesDockController implements PlacesDockView.Listener {
     }
 
     private static final float ENTER_OFFSET_DP = 12f;
+    private static final float BLUR_DP = 14f;
 
     @NonNull private final Host mHost;
     @Nullable private PlacesHaptics mHaptics;
     @Nullable private PlacesDockView mDock;
     @Nullable private View mFollowed;
     @Nullable private View.OnLayoutChangeListener mFollower;
+    /** The keys while they are blurred under the dock, so the blur comes off the same view. */
+    @Nullable private View mBlurred;
     private final int[] mAt = new int[2];
     private final Rect mSpace = new Rect();
 
@@ -84,8 +87,10 @@ public final class PlacesDockController implements PlacesDockView.Listener {
         FrameLayout host = mHost.keyboardViewHost();
         View keys = mHost.keyboardView();
         if (host == null || keys == null || keys.getHeight() <= 0) return false;
+        boolean frosted = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S;
         PlacesDockView dock = new PlacesDockView(host.getContext(), mHost.palette(),
-            mHost.isReducedMotionEnabled(), this);
+            mHost.isReducedMotionEnabled(), frosted, this);
+        if (frosted) blur(keys);
         mDock = dock;
         haptics(host.getContext());
         host.addView(dock, params(keys.getHeight()));
@@ -113,6 +118,7 @@ public final class PlacesDockController implements PlacesDockView.Listener {
         if (dock == null) return;
         mDock = null;
         unfollow();
+        unblur();
         dock.handoffCancel();
         dock.animate().cancel();
         if (mHost.isReducedMotionEnabled()) {
@@ -131,8 +137,28 @@ public final class PlacesDockController implements PlacesDockView.Listener {
         if (dock == null) return;
         mDock = null;
         unfollow();
+        unblur();
         dock.animate().cancel();
         detach(dock);
+    }
+
+    /**
+     * Frosts the keys under the panel: blurred, they read as colour and never as letters. The
+     * whole keyboard view takes the effect, the space row with it.
+     */
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
+    private void blur(@NonNull View keys) {
+        float radius = BLUR_DP * keys.getResources().getDisplayMetrics().density;
+        keys.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(radius, radius,
+            android.graphics.Shader.TileMode.CLAMP));
+        mBlurred = keys;
+    }
+
+    private void unblur() {
+        View keys = mBlurred;
+        mBlurred = null;
+        if (keys != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+            keys.setRenderEffect(null);
     }
 
     /**

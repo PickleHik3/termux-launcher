@@ -69,7 +69,9 @@ public final class PlacesDockView extends View {
         }
     }
 
-    static final int PANEL_ALPHA = 0xEB;
+    /** The panel's glass over blurred keys, and over keys that cannot be blurred (before API 31). */
+    static final int FROSTED_ALPHA = 0xC8;
+    static final int UNBLURRED_ALPHA = 0xF6;
     static final float LIFT = 1.12f;
     static final long LIFT_MS = 110L;
     private static final float CELL_HEIGHT_DP = 44f;
@@ -82,6 +84,7 @@ public final class PlacesDockView extends View {
     private final Palette mPalette;
     private final boolean mReducedMotion;
     @NonNull private final Listener mListener;
+    @NonNull private final com.termux.app.GlassRimDrawable mRim;
     private final float mDensity;
     private final Paint mPanelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -116,8 +119,12 @@ public final class PlacesDockView extends View {
     private boolean mOwnTouchIgnored;
     @Nullable private final ExploreByTouchHelper mAccessibility;
 
+    /**
+     * @param frosted whether the keys under the panel are blurred, so the panel can let them
+     *                through as colour; otherwise it is nearly opaque and they never read as text.
+     */
     public PlacesDockView(@NonNull Context context, @NonNull Palette palette,
-                          boolean reducedMotion, @NonNull Listener listener) {
+                          boolean reducedMotion, boolean frosted, @NonNull Listener listener) {
         super(context);
         mPalette = palette;
         mReducedMotion = reducedMotion;
@@ -130,7 +137,9 @@ public final class PlacesDockView extends View {
         setWillNotDraw(false);
         setContentDescription(context.getString(R.string.places_dock_title));
 
-        mPanelPaint.setColor(ColorUtils.setAlphaComponent(palette.glass, PANEL_ALPHA));
+        mPanelPaint.setColor(ColorUtils.setAlphaComponent(palette.glass,
+            frosted ? FROSTED_ALPHA : UNBLURRED_ALPHA));
+        mRim = new com.termux.app.GlassRimDrawable(mDensity, CORNER_DP * mDensity);
         mStrokePaint.setStyle(Paint.Style.STROKE);
         mStrokePaint.setStrokeWidth(Math.max(1f, mDensity));
         Typeface symbols = NerdFontSpans.typeface(context);
@@ -202,6 +211,8 @@ public final class PlacesDockView extends View {
         if (w <= 0 || mModel == null) return;
         int panelH = panelHeight(mSpaceTop, mPadPx);
         mPanel.set(mPadPx, mPadPx, w - mPadPx, mPadPx + panelH);
+        mRim.setBounds(Math.round(mPanel.left), Math.round(mPanel.top),
+            Math.round(mPanel.right), Math.round(mPanel.bottom));
         mLayout = new PlacesDockLayout(mPanel.width(), panelH, mCellHeightPx, mPadPx);
         mTexts.clear();
         float room = mLayout.columnWidth() - 2f * mPadPx / 2f;
@@ -226,8 +237,8 @@ public final class PlacesDockView extends View {
         if (model == null || layout == null) return;
         float corner = CORNER_DP * mDensity;
         canvas.drawRoundRect(mPanel, corner, corner, mPanelPaint);
-        mStrokePaint.setColor(ColorUtils.setAlphaComponent(mPalette.ink, 36));
-        canvas.drawRoundRect(mPanel, corner, corner, mStrokePaint);
+        // The keyboard's own lit-glass edge, not a flat stroke.
+        mRim.draw(canvas);
 
         canvas.save();
         canvas.translate(mPanel.left, mPanel.top);
