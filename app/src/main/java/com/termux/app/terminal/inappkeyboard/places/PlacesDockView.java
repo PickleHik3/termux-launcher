@@ -85,6 +85,11 @@ public final class PlacesDockView extends View {
     private final boolean mReducedMotion;
     @NonNull private final Listener mListener;
     @NonNull private final com.termux.app.GlassRimDrawable mRim;
+    private final android.graphics.Path mClip = new android.graphics.Path();
+    /** The keys, blurred once into a node and drawn clipped to the panel; null when not frosted. */
+    @Nullable private View mBackdropSource;
+    @Nullable private android.graphics.RenderNode mBackdrop;
+    private boolean mBackdropDirty = true;
     private final float mDensity;
     private final Paint mPanelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -159,6 +164,54 @@ public final class PlacesDockView extends View {
         androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mAccessibility);
     }
 
+    /**
+     * Frosts the panel with a blurred copy of [keys]: taken when the dock is first drawn and
+     * drawn only inside the panel, so the keys outside it, the space row among them, stay sharp.
+     * Needs API 31 and a hardware canvas; without them the panel is simply near-opaque.
+     */
+    public void setBackdropSource(@Nullable View keys) {
+        mBackdropSource = keys;
+        mBackdropDirty = true;
+        invalidate();
+    }
+
+    /** The keys changed under the dock: the copy is taken again at the next draw. */
+    public void invalidateBackdrop() {
+        mBackdropDirty = true;
+        invalidate();
+    }
+
+    /** True when the backdrop was drawn, so the panel's fill may be translucent. */
+    private boolean drawBackdrop(@NonNull Canvas canvas, float corner) {
+        View keys = mBackdropSource;
+        if (keys == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S
+            || !canvas.isHardwareAccelerated() || keys.getWidth() <= 0 || keys.getHeight() <= 0)
+            return false;
+        if (mBackdrop == null) mBackdrop = new android.graphics.RenderNode("placesDockBackdrop");
+        android.graphics.RenderNode node = mBackdrop;
+        if (mBackdropDirty || node.getWidth() != keys.getWidth()
+            || node.getHeight() != keys.getHeight()) {
+            mBackdropDirty = false;
+            node.setPosition(0, 0, keys.getWidth(), keys.getHeight());
+            float radius = 14f * mDensity;
+            node.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(radius, radius,
+                android.graphics.Shader.TileMode.CLAMP));
+            Canvas rec = node.beginRecording(keys.getWidth(), keys.getHeight());
+            try {
+                keys.draw(rec);
+            } finally {
+                node.endRecording();
+            }
+        }
+        int save = canvas.save();
+        mClip.rewind();
+        mClip.addRoundRect(mPanel, corner, corner, android.graphics.Path.Direction.CW);
+        canvas.clipPath(mClip);
+        canvas.drawRenderNode(node);
+        canvas.restoreToCount(save);
+        return true;
+    }
+
     /** The cell height in px: what the controller sizes the panel's capacity by. */
     public int cellHeightPx() {
         return mCellHeightPx;
@@ -192,6 +245,7 @@ public final class PlacesDockView extends View {
         }
         mHot = null;
         mLift = 0f;
+        mBackdropDirty = true;
         relayout();
         if (mAccessibility != null) mAccessibility.invalidateRoot();
     }
@@ -236,6 +290,9 @@ public final class PlacesDockView extends View {
         PlacesDockLayout layout = mLayout;
         if (model == null || layout == null) return;
         float corner = CORNER_DP * mDensity;
+        boolean frostedNow = drawBackdrop(canvas, corner);
+        mPanelPaint.setColor(ColorUtils.setAlphaComponent(mPalette.glass,
+            frostedNow ? FROSTED_ALPHA : UNBLURRED_ALPHA));
         canvas.drawRoundRect(mPanel, corner, corner, mPanelPaint);
         // The keyboard's own lit-glass edge, not a flat stroke.
         mRim.draw(canvas);
