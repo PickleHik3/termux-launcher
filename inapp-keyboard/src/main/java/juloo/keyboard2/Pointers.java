@@ -592,6 +592,7 @@ public final class Pointers implements Handler.Callback
   /** A pointer is long pressing. */
   private void handleLongPress(Pointer ptr)
   {
+    android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " pointers long-press fired noHold=" + ptr.noHold + " pointer=" + ptr.pointerId);
     // A press the host waits on for something of its own (see [suppressHold]) neither
     // long-presses nor repeats.
     if (ptr.noHold)

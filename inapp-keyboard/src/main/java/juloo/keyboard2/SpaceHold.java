@@ -66,6 +66,7 @@ final class SpaceHold
     {
       final int step = i;
       _tickRuns[i] = () -> {
+        android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " tick" + step + " state=" + _state + " elapsed=" + (android.os.SystemClock.uptimeMillis() - _downAt) + " fill=" + fill(android.os.SystemClock.uptimeMillis()));
         if (_state == State.ARMED)
           _callbacks.onFillTick(step);
       };
@@ -80,6 +81,7 @@ final class SpaceHold
       boolean reducedMotion)
   {
     cancel();
+    android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " arm pointer=" + pointerId + " x=" + x + " now=" + now + " fullMs=" + fullMs + " slop=" + slopPx + " reduced=" + reducedMotion);
     _state = State.ARMED;
     _pointerId = pointerId;
     _downX = x;
@@ -171,7 +173,10 @@ final class SpaceHold
       float dx = x - _downX;
       float dy = y - _downY;
       if (dx * dx + dy * dy > _slop * _slop)
+      {
+        android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " cancel reason=slop dx=" + dx + " dy=" + dy + " elapsed=" + (android.os.SystemClock.uptimeMillis() - _downAt));
         cancel();
+      }
       return false;
     }
     if (_state == State.HANDOFF)
@@ -192,6 +197,7 @@ final class SpaceHold
       return false;
     if (_state == State.ARMED)
     {
+      android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " cancel reason=up elapsed=" + (android.os.SystemClock.uptimeMillis() - _downAt));
       cancel();
       return false;
     }
@@ -208,6 +214,7 @@ final class SpaceHold
   /** The touch stream was taken away, or another finger joined: the hold is over. */
   void cancel()
   {
+    android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " cancel() state=" + _state + " elapsed=" + (android.os.SystemClock.uptimeMillis() - _downAt));
     _handler.removeCallbacks(_openRun);
     for (Runnable r : _tickRuns)
       _handler.removeCallbacks(r);
@@ -221,13 +228,16 @@ final class SpaceHold
 
   private void open()
   {
+    android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " open timer state=" + _state + " elapsed=" + (android.os.SystemClock.uptimeMillis() - _downAt));
     if (_state != State.ARMED)
       return;
     for (Runnable r : _tickRuns)
       _handler.removeCallbacks(r);
     // The host decides while the state is still ARMED, so a host that refuses leaves an
     // ordinary press that this class no longer watches.
-    if (_callbacks.onOpen())
+    boolean accepted = _callbacks.onOpen();
+    android.util.Log.d("TLSPACE", android.os.SystemClock.uptimeMillis() + " open accepted=" + accepted);
+    if (accepted)
       _state = State.HANDOFF;
     else
     {
