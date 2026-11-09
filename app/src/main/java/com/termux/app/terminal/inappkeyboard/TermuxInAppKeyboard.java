@@ -1533,6 +1533,47 @@ public final class TermuxInAppKeyboard {
         mHost.prewarmKeyboardMeasure();
     }
 
+    /**
+     * The held space bar's dock, from the keyboard view to the host. Whether the hold is on is
+     * read from the setting on every press, so the switch takes effect without a rebuild.
+     */
+    private final Keyboard2View.SpaceHoldListener mSpaceHoldListener =
+        new Keyboard2View.SpaceHoldListener() {
+            @Override public boolean isSpaceHoldEnabled() {
+                return mPreferences.isInAppKeyboardPlacesHoldEnabled();
+            }
+
+            @Override public boolean isSpaceHoldReducedMotion() {
+                InAppKeyboardHost host = mHost;
+                return host != null && host.placesReducedMotion();
+            }
+
+            @Override public void onSpaceFillTick(int step) {
+                InAppKeyboardHost host = mHost;
+                if (host != null) host.placesFillTick(step);
+            }
+
+            @Override public boolean onSpaceHoldOpened() {
+                InAppKeyboardHost host = mHost;
+                return host != null && host.openPlacesDock();
+            }
+
+            @Override public void onSpaceHandoffMove(float rawX, float rawY) {
+                InAppKeyboardHost host = mHost;
+                if (host != null) host.placesHandoffMove(rawX, rawY);
+            }
+
+            @Override public void onSpaceHandoffUp(float rawX, float rawY) {
+                InAppKeyboardHost host = mHost;
+                if (host != null) host.placesHandoffUp(rawX, rawY);
+            }
+
+            @Override public void onSpaceHandoffCancel() {
+                InAppKeyboardHost host = mHost;
+                if (host != null) host.placesHandoffCancel();
+            }
+        };
+
     private void ensureKeyboardView() {
         if (mKeyboardView != null)
             return;
@@ -1565,6 +1606,7 @@ public final class TermuxInAppKeyboard {
         mTapCorrection.setLayoutId(tapLayoutKey(mSelectedLayoutId));
         mKeyboardView.setTapResolver(mTapCorrection);
         mKeyboardView.setPasteShowsPicture(mPasteOffer.showsPicture());
+        mKeyboardView.setSpaceHoldListener(mSpaceHoldListener);
         applyKeyboardToView(getSelectedLayoutData());
         applyCustomColorScheme();
         mHost.attachKeyboardView(mKeyboardView);

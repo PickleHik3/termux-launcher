@@ -692,6 +692,14 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     }
 
     /**
+     * Flips the in-app keyboard's places dock, answering whether it is now up. False when there
+     * is no keyboard on screen to stand it over.
+     */
+    default boolean toggleKeyboardPlaces() {
+        return false;
+    }
+
+    /**
      * Starts a dictation when none is listening, on whichever place is on screen, or stops the
      * one that is; the text waits in the dictation panel either way. Answers whether a dictation
      * is listening now.

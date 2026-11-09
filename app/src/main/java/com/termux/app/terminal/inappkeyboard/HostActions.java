@@ -42,6 +42,25 @@ public interface HostActions {
     /** Back from the clipboard panel to the keys; a no-op while it is not up. */
     default void hideClipboardPanel() {}
 
+    /**
+     * The held space bar's places dock. The keyboard reports the fill, asks for the dock when the
+     * hold is full and then forwards the finger that held the bar, in screen pixels, until it
+     * comes up; the host owns the dock and what choosing a cell does.
+     */
+    default boolean placesReducedMotion() { return false; }
+
+    /** One of the three rising ticks while the space bar fills, [step] 0 to 2. */
+    default void placesFillTick(int step) {}
+
+    /** The hold is full: put the dock up. True once it is; false leaves an ordinary press. */
+    default boolean openPlacesDock() { return false; }
+
+    default void placesHandoffMove(float rawX, float rawY) {}
+
+    default void placesHandoffUp(float rawX, float rawY) {}
+
+    default void placesHandoffCancel() {}
+
     /** Launch platform speech recognition; chooser selects a recognizer explicitly when requested. */
     default void requestVoiceTyping(boolean chooser) {}
 

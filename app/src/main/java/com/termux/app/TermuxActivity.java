@@ -2415,6 +2415,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A display that comes up after the user has started doing something does not pull
             // them over to it (Start in = Display).
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) mStartOnDisplayPending = false;
+            // A touch beside the places dock puts it away and goes on to what it landed on; one
+            // on the keys is the dock's own, which takes it so no key is pressed.
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && mPlacesDock != null
+                && mPlacesDock.isOutside(ev.getRawX(), ev.getRawY())) mPlacesDock.hide();
             if (mSurfaceLongPress.onWindowTouch(ev)) return true;
             if (routeDockSeamTouch(ev)) return true;
             return dispatchTouchToViews(ev);
@@ -15266,6 +15270,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // keyboard, off goes the microphone, and the text waits in the panel. (Focus hides are
             // caught by the session's own level tick.) The Dictate key's runs on without one.
             if (!shown && mVoiceTiedToKeyboard) endVoiceInput(VoiceInputSession.EndReason.HIDDEN);
+            if (!shown && mPlacesDock != null) mPlacesDock.drop();
             // The keyboard mouse mode's touchpad stands in is the pad's frame, raised by the pad
             // itself: nobody asked for a keyboard there, so it must not pin the policy off.
             if (mRaisingDisplayFrameKeyboard) return;
@@ -16266,6 +16271,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ((ViewGroup) parent).removeView(keyboardView);
             // The clipboard panel stood over the old keys; a fresh keyboard comes up as keys.
             if (mClipboardPanel != null) mClipboardPanel.drop();
+            if (mPlacesDock != null) mPlacesDock.drop();
             host.removeAllViews();
             host.addView(keyboardView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -16285,6 +16291,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public void detachKeyboardView() {
             if (mClipboardPanel != null) mClipboardPanel.drop();
+            if (mPlacesDock != null) mPlacesDock.drop();
             FrameLayout host = findViewById(R.id.inapp_keyboard_view_host);
             if (host != null)
                 host.removeAllViews();
@@ -16465,6 +16472,39 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override
         public void hideClipboardPanel() {
             if (mClipboardPanel != null) mClipboardPanel.hide();
+        }
+
+        @Override
+        public boolean placesReducedMotion() {
+            return isReducedMotionEnabled();
+        }
+
+        @Override
+        public void placesFillTick(int step) {
+            placesDock().haptics(TermuxActivity.this).fillTick(step);
+        }
+
+        @Override
+        public boolean openPlacesDock() {
+            com.termux.app.terminal.inappkeyboard.places.PlacesDockController dock = placesDock();
+            if (!dock.show()) return false;
+            dock.haptics(TermuxActivity.this).opened();
+            return true;
+        }
+
+        @Override
+        public void placesHandoffMove(float rawX, float rawY) {
+            if (mPlacesDock != null) mPlacesDock.handoffMove(rawX, rawY);
+        }
+
+        @Override
+        public void placesHandoffUp(float rawX, float rawY) {
+            if (mPlacesDock != null) mPlacesDock.handoffUp(rawX, rawY);
+        }
+
+        @Override
+        public void placesHandoffCancel() {
+            if (mPlacesDock != null) mPlacesDock.handoffCancel();
         }
 
         @Override
@@ -21505,6 +21545,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private com.termux.app.chrome.OverlayRegistry createOverlayRegistry() {
         com.termux.app.chrome.OverlayRegistry registry = new com.termux.app.chrome.OverlayRegistry();
+        // The places dock stands over the keys and nothing else: Back puts it away first.
+        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+            @Override public boolean onBack() {
+                if (mPlacesDock == null || !mPlacesDock.isShowing()) return false;
+                mPlacesDock.hide();
+                return true;
+            }
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                if (mPlacesDock != null) mPlacesDock.drop();
+            }
+        });
         // The setup wizard is innermost: Back steps to the previous section, never out.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
@@ -32036,6 +32087,262 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, ClipboardHistory.get(this));
         return mClipboardPanel;
     }
+    // ---- The places dock, held up from the keyboard's space bar -----------------------------------
+
+    /** The dock over the keys; built on first use. */
+    @Nullable private com.termux.app.terminal.inappkeyboard.places.PlacesDockController mPlacesDock;
+
+    @NonNull
+    private com.termux.app.terminal.inappkeyboard.places.PlacesDockController placesDock() {
+        if (mPlacesDock != null) return mPlacesDock;
+        mPlacesDock = new com.termux.app.terminal.inappkeyboard.places.PlacesDockController(
+                new com.termux.app.terminal.inappkeyboard.places.PlacesDockController.Host() {
+            @Override @Nullable public FrameLayout keyboardViewHost() {
+                return findViewById(R.id.inapp_keyboard_view_host);
+            }
+
+            @Override @Nullable public View keyboardView() {
+                return mAttachedInAppKeyboardView;
+            }
+
+            @Override public boolean spaceBarRectOnScreen(@NonNull android.graphics.Rect out) {
+                return mInAppKeyboard != null && mInAppKeyboard.getSpaceBarRectOnScreen(out);
+            }
+
+            @Override public boolean isReducedMotionEnabled() {
+                return TermuxActivity.this.isReducedMotionEnabled();
+            }
+
+            @Override @NonNull public com.termux.app.terminal.inappkeyboard.places.PlacesDockView.Palette palette() {
+                return placesPalette();
+            }
+
+            @Override @NonNull public com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Input snapshot() {
+                return placesSnapshot();
+            }
+
+            @Override public boolean hapticsEnabled() {
+                return mPreferences != null && mPreferences.isInAppKeyboardHapticsEnabled()
+                    && mPreferences.isAppHapticsEnabled();
+            }
+
+            @Override public void choose(@NonNull com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Cell cell) {
+                carryOutPlace(cell);
+            }
+        });
+        return mPlacesDock;
+    }
+
+    /**
+     * The dock's glass is the keyboard's own, its ink the letter keys', and each place wears the
+     * colour the extra-keys row paints its switch in: the row's own when it stands one, else the
+     * default roles spread the way the row spreads them.
+     */
+    @NonNull
+    private com.termux.app.terminal.inappkeyboard.places.PlacesDockView.Palette placesPalette() {
+        int glass = mInAppKeyboard != null ? mInAppKeyboard.glassBaseColor(this)
+            : getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh,
+                R.color.termux_surface_panel_high);
+        int[] inks = mInAppKeyboard == null ? null : mInAppKeyboard.letterKeyLegibilityInks();
+        int ink = inks != null ? inks[0]
+            : getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurface,
+                R.color.termux_on_surface);
+        boolean darkGlass = com.termux.shared.termux.extrakeys.PlaceSwitchGlyph.isDarkGlass(ink);
+        String[] keys = {"wall.widgets", "wall.terminal", "wall.display", "wall.assistant"};
+        int[] roles = new int[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            com.termux.shared.termux.extrakeys.ExtraKeyColorRole role =
+                com.termux.shared.termux.extrakeys.ExtraKeyColorRole.defaultForPlaceSwitch(keys[i]);
+            roles[i] = role == null ? ink : role.background(this);
+        }
+        int[] colors = com.termux.shared.termux.extrakeys.PlaceSwitchGlyph.vividRow(roles, darkGlass);
+        com.termux.app.wall.PaneWallPage[] pages = {com.termux.app.wall.PaneWallPage.WIDGETS,
+            com.termux.app.wall.PaneWallPage.TERMINAL, com.termux.app.wall.PaneWallPage.DISPLAY,
+            com.termux.app.wall.PaneWallPage.ASSISTANT};
+        java.util.Map<com.termux.app.wall.PaneWallPage, Integer> row = mPlaceAccents;
+        for (int i = 0; i < pages.length; i++) {
+            Integer own = row == null ? null : row.get(pages[i]);
+            if (own != null) colors[i] = own;
+        }
+        return new com.termux.app.terminal.inappkeyboard.places.PlacesDockView.Palette(glass, ink, colors);
+    }
+
+    /** The wall and the windows as the dock shows them, right now. */
+    @NonNull
+    private com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Input placesSnapshot() {
+        com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Input in = new com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Input();
+        com.termux.app.wall.WallPages pages = wallPages();
+        java.util.List<Integer> homes = new java.util.ArrayList<>();
+        for (com.termux.app.wall.WallPages.Page page : pages.homePages()) homes.add(page.id);
+        in.homePageIds = homes;
+        com.termux.app.wall.WallPages.Page home = pages.home();
+        in.defaultStartPageId = home == null ? -1 : home.id;
+        com.termux.app.wall.WallPages.Page terminal = pages.terminal();
+        in.terminalPageId = terminal == null ? -1 : terminal.id;
+        int current = mPaneWallController == null ? -1 : mPaneWallController.currentPageId();
+        in.currentPageId = current;
+        com.termux.app.wall.WallPages.Page display = pages.displayTarget(current,
+            mPaneWallController == null ? -1 : mPaneWallController.boundDisplayPage());
+        in.displayPageId = display == null ? -1 : display.id;
+        com.termux.app.wall.WallPages.Page assistant = pages.assistant();
+        in.assistantPageId = assistant == null ? -1 : assistant.id;
+        in.displayAvailable = mPaneWallController != null && isX11DisplayEnabled();
+        switch (currentWallPlace()) {
+            case WIDGETS: in.currentPlace = com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Place.HOME; break;
+            case DISPLAY: in.currentPlace = com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Place.DISPLAY; break;
+            case ASSISTANT: in.currentPlace = com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Place.ASSISTANT; break;
+            default: in.currentPlace = com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Place.TERMINAL; break;
+        }
+        // The Terminal's windows, named as the window bar names them.
+        java.util.List<String> windowLabels = new java.util.ArrayList<>();
+        if (mPaneController != null) {
+            java.util.List<com.termux.app.terminal.TerminalPaneController.Window> windows =
+                rowWindows();
+            for (int i = 0; i < windows.size(); i++) {
+                com.termux.app.terminal.TerminalPaneController.Window window = windows.get(i);
+                windowLabels.add(buildWindowItem(mPaneController.windowActiveSession(window), i,
+                    new java.util.ArrayList<>(), mPaneController.windowName(window)).label);
+            }
+        }
+        in.terminalWindowLabels = windowLabels;
+        in.currentTerminalWindow = windowLabels.isEmpty() ? -1 : rowCurrentIndex();
+        // The display's apps: their names as the window bar's chips carry them.
+        in.displayRunning = isEmbeddedDisplayRunning();
+        java.util.List<String> appLabels = new java.util.ArrayList<>();
+        java.util.List<Integer> appIds = new java.util.ArrayList<>();
+        if (in.displayRunning) {
+            java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> items =
+                displayAppItems();
+            for (int i = 0; i < items.size() && i < mDisplayWindows.size(); i++) {
+                appLabels.add(items.get(i).label);
+                appIds.add(mDisplayWindows.get(i).id);
+            }
+            int front = com.termux.app.x11.DisplayWindowName.frontIndex(mDisplayWindows.size(),
+                mDisplayActiveWindow);
+            in.currentDisplayApp = front < 0 || front >= mDisplayWindows.size()
+                ? -1 : mDisplayWindows.get(front).id;
+        }
+        in.displayAppLabels = appLabels;
+        in.displayAppIds = appIds;
+        in.placeNames = new String[] {getString(R.string.places_dock_home),
+            getString(R.string.places_dock_terminal), getString(R.string.places_dock_display),
+            getString(R.string.places_dock_assistant)};
+        in.startDisplayLabel = getString(R.string.places_dock_start_display);
+        return in;
+    }
+
+    /** What choosing a cell does: the dock is already down. */
+    private void carryOutPlace(@NonNull com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Cell cell) {
+        if (mPaneWallController == null) return;
+        boolean animate = isVisible() && !isReducedMotionEnabled();
+        com.termux.app.terminal.inappkeyboard.places.PlacesDockModel.Target target = cell.target;
+        switch (target.action) {
+            case GO_PAGE:
+                goToPlacePage(target.pageId, animate);
+                break;
+            case GO_HOME:
+                mPaneWallController.goTo("home");
+                break;
+            case GO_TERMINAL:
+                if (target.index >= 0) {
+                    // As a window chip tapped from elsewhere: the wall travels to the Terminal
+                    // page, then the window comes in front.
+                    if (currentWallPlace() != com.termux.app.wall.PaneWallPage.TERMINAL)
+                        mPaneWallController.goTo(com.termux.app.wall.PaneWallPage.TERMINAL,
+                            animate);
+                    showRowWindow(target.index);
+                } else {
+                    bringTerminalWindowInFront();
+                    mPaneWallController.goTo("terminal");
+                }
+                break;
+            case GO_DISPLAY_APP:
+                if (mPaneWallController.goToDisplayPage(target.pageId, animate)
+                    && mX11Windows != null) {
+                    mX11Windows.activate(target.index);
+                }
+                break;
+            case START_DISPLAY:
+                // The user asked for it, so this one does start the display.
+                openDisplayWindow(true);
+                break;
+            case ADD_ASSISTANT:
+                openAssistant();
+                break;
+            case ADD_DISPLAY:
+                addDisplayPageFromPlaces();
+                break;
+            case OPEN_TERMINAL_LIST:
+                com.termux.app.terminal.TerminalSessionBrowser.toggle(this);
+                break;
+            case OPEN_DISPLAY_LIST:
+                showDisplayAppList();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Go to the wall page {@code pageId}, by the way its kind is gone to. */
+    private void goToPlacePage(int pageId, boolean animate) {
+        if (mPaneWallController == null) return;
+        com.termux.app.wall.WallPages.Page page = wallPages().page(pageId);
+        if (page == null) return;
+        switch (page.kind) {
+            case HOME:
+                mPaneWallController.goToHomePageAt(wallPages().homePages().indexOf(page), animate);
+                break;
+            case DISPLAY:
+                mPaneWallController.goToDisplayPage(pageId, animate);
+                break;
+            case ASSISTANT:
+                mPaneWallController.goToAssistantPage(animate);
+                break;
+            default:
+                bringTerminalWindowInFront();
+                mPaneWallController.goToPageId(pageId, animate);
+                break;
+        }
+    }
+
+    /**
+     * A lasting Display page after the current one, opened on its Start screen: the display is
+     * not started, whatever the autostart setting says. A page a drawer launch made temporary is
+     * kept instead, as the page overview's Add display keeps it.
+     */
+    private void addDisplayPageFromPlaces() {
+        final int after = linuxRouteFromPageId();
+        com.termux.app.wall.WallPages.Result added =
+            wallPagesStore().edit(pages -> pages.addDisplayPage(after));
+        mAddedLinuxPage = -1;
+        mTemporaryDisplaySawApp = false;
+        mTemporaryDisplayStartedByLaunch = false;
+        if (mPaneWallController != null) mPaneWallController.refreshPages();
+        openDisplayWindow(false, added.ok() && added.page != null ? added.page.id : -1);
+    }
+
+    /** The full list of the apps on the display, for the dock's "+N": choosing one raises it. */
+    private void showDisplayAppList() {
+        if (mDisplayWindows.isEmpty()) return;
+        java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> items =
+            displayAppItems();
+        final int count = Math.min(items.size(), mDisplayWindows.size());
+        final String[] names = new String[count];
+        final int[] ids = new int[count];
+        for (int i = 0; i < count; i++) {
+            names[i] = items.get(i).label;
+            ids[i] = mDisplayWindows.get(i).id;
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.places_dock_display_apps)
+            .setItems(names, (dialog, which) -> {
+                if (mPaneWallController == null) return;
+                mPaneWallController.goToDisplayPage(-1, isVisible() && !isReducedMotionEnabled());
+                if (mX11Windows != null) mX11Windows.activate(ids[which]);
+            })
+            .show();
+    }
+
     /** The keyboard layout the pad follows, held so a second attach does not stack another. */
     @Nullable private View.OnLayoutChangeListener mDisplayTouchpadFollower;
     /** Set while the pad is waiting out a keyboard layout before it is attached. */
@@ -37430,6 +37737,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean toggleVoiceDictation() {
             return TermuxActivity.this.toggleVoiceDictation();
+        }
+
+        @Override public boolean toggleKeyboardPlaces() {
+            // The dock stands over the keys: it needs keys on screen to have a size.
+            if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return false;
+            com.termux.app.terminal.inappkeyboard.places.PlacesDockController dock = placesDock();
+            if (dock.isShowing()) {
+                dock.hide();
+                return false;
+            }
+            if (!dock.show()) return false;
+            dock.haptics(TermuxActivity.this).opened();
+            return true;
         }
 
         @Override public boolean toggleKeyboardClipboard() {

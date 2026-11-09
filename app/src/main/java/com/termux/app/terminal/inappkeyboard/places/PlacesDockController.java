@@ -135,6 +135,19 @@ public final class PlacesDockController implements PlacesDockView.Listener {
         detach(dock);
     }
 
+    /**
+     * Whether a touch landing at this screen point is off the dock's own view, which covers the
+     * keyboard: a tap on the terminal above it. The activity puts the dock away on it and lets the
+     * tap through; a tap on the keys is the dock view's own to take.
+     */
+    public boolean isOutside(float rawX, float rawY) {
+        PlacesDockView dock = mDock;
+        if (dock == null) return false;
+        dock.getLocationOnScreen(mAt);
+        return rawX < mAt[0] || rawX >= mAt[0] + dock.getWidth()
+            || rawY < mAt[1] || rawY >= mAt[1] + dock.getHeight();
+    }
+
     // ---- the held-space finger ---------------------------------------------------------------
 
     /** The finger that held the space bar moved, in screen pixels. */

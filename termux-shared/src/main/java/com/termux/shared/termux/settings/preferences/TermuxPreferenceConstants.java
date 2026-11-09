@@ -977,6 +977,15 @@ public final class TermuxPreferenceConstants {
 
         public static final boolean DEFAULT_IN_APP_KEYBOARD_HAPTICS_ENABLED = true;
 
+        /**
+         * Defines the key for whether holding the space bar opens the places dock. Off restores
+         * the held space bar's own behaviour: it repeats.
+         */
+        public static final String KEY_IN_APP_KEYBOARD_PLACES_HOLD_ENABLED =
+            "in_app_keyboard_places_hold_enabled";
+
+        public static final boolean DEFAULT_IN_APP_KEYBOARD_PLACES_HOLD_ENABLED = true;
+
         /** Defines the key for whether keypresses play the system keypress sound. */
         public static final String KEY_IN_APP_KEYBOARD_KEY_SOUND_ENABLED =
             "in_app_keyboard_key_sound_enabled";

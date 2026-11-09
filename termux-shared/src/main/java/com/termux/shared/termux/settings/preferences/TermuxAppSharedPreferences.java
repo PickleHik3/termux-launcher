@@ -2137,6 +2137,18 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_IN_APP_KEYBOARD_HAPTICS_ENABLED, value, false);
     }
 
+    /** Whether holding the in-app keyboard's space bar opens the places dock. */
+    public boolean isInAppKeyboardPlacesHoldEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_PLACES_HOLD_ENABLED,
+            TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_PLACES_HOLD_ENABLED);
+    }
+
+    public void setInAppKeyboardPlacesHoldEnabled(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_PLACES_HOLD_ENABLED, value, false);
+    }
+
     /** Whether the built-in keyboard learns the user's tap offsets and corrects near-miss presses. */
     public boolean isInAppKeyboardTapCorrectionEnabled() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
