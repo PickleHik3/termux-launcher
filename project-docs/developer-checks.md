@@ -10,6 +10,17 @@ Seen items are **deleted**, never ticked; the commit or a bug is the record. Bef
 cut the developer works this list or accepts what is left (recorded as in
 `docs/agents/releasing.md`, "Cutting a stable release").
 
+## Space-bar places dock (2026-11-09)
+- 2026-11-09 · feat/space-places-dock · On pong with the keyboard up: hold space still, thumb
+  resting. The fill should start a beat after touch-down and be full as the dock opens; three
+  light ticks rising while it fills, a crisp double click on open (not like any other haptic),
+  a light tick on each new cell, a firm click on choosing. Slide the same thumb up to a place or
+  window and lift: you land there with no space typed. Lift on empty glass: the dock stays for
+  taps. Cell glow and the 1.12 lift in the place's colour, the name above the thumb not hidden
+  under it. A window column taller than the dock shows +N that opens the session browser
+  (Terminal) or the app list (Display). Floating and Split keyboards: the dock stays inside the
+  keys. Reduced motion (animator scale 0): fill and lift are instant · pong.
+
 ## Swipe stalls (2026-11-08)
 - 2026-11-08 · 96f3c94ae, 30270fe41 · Bench `set.sh` x3, H2 ↔ WS and WS ↔ AI, against
   9dae2f26e: the landed frame (`Wall.landed`) under 16.7 ms; `Wall.pageSettled` now runs in the

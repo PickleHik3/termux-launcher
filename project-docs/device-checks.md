@@ -18,6 +18,18 @@ unfixed findings were listed for the developer to file as issues, not kept here.
 
 ## Agent
 
+- **Space-bar places dock (11-09, feat/space-places-dock).** Built and unit-tested, never on a
+  device. Emulator, keyboard up on the Terminal page: a swipe command `input swipe` cannot hold
+  still, so hold with `input swipe X Y X Y 800` on the space bar (X mid-bar): the fill grows from X
+  to both ends from about 150 ms, the dock opens at about 600 ms over the letter rows and no space
+  is typed; a 100 ms tap still types a space; `input swipe` to the right across the bar still
+  moves the cursor; Back closes the dock; a tap on a letter key with the dock open closes it and
+  types nothing; **Places** in the command palette opens it with no hold; Settings → Keyboard →
+  Typing → Hold space for places off: held space repeats and the dock never opens. Dock content:
+  four glyphs Home, Terminal, Display, Assistant; with Display not running its column is one
+  Start display cell; Assistant dimmed when the wall has no Assistant page. Pass: each of those.
+  Pong owes the feel (developer-checks).
+
 - **GIF import converts to video (11-09, perf/gif-wallpaper).** Seen on pong 11-09 with the
   developer's 32 MB 800x1412 5 s GIF: the stored file is a 3.2 MB HEVC .mp4, the GIF is gone, the
   hint reads "GIF converted to video · 800×1412 · 5 s · 3 MB · hardware decoded", it plays through
