@@ -262,6 +262,35 @@ public final class Pointers implements Handler.Callback
       && (mods.has(KeyValue.Modifier.CTRL) || mods.has(KeyValue.Modifier.ALT));
   }
 
+  /**
+   * Makes a live press never long-press or key-repeat: the space bar's hold belongs to the host's
+   * places dock while that is on. A press that is already held is left alone.
+   * Local addition, see UPSTREAM.md.
+   */
+  void suppressHold(int pointerId)
+  {
+    Pointer ptr = getPtr(pointerId);
+    if (ptr != null)
+      ptr.noHold = true;
+  }
+
+  /**
+   * Drops a plain press without sending its key, for a hold the host took over. Refused (false)
+   * when the press is not a plain one any more. Latched modifiers are left as they are.
+   * Local addition, see UPSTREAM.md.
+   */
+  boolean abandonPlainPress(int pointerId)
+  {
+    if (plainTapModifiers(pointerId) == null)
+      return false;
+    Pointer ptr = getPtr(pointerId);
+    stopLongPress(ptr);
+    removePtr(ptr);
+    previewUp(pointerId);
+    _handler.onPointerFlagsChanged(false);
+    return true;
+  }
+
   public void onTouchCancel()
   {
     reset();
@@ -563,6 +592,10 @@ public final class Pointers implements Handler.Callback
   /** A pointer is long pressing. */
   private void handleLongPress(Pointer ptr)
   {
+    // A press the host waits on for something of its own (see [suppressHold]) neither
+    // long-presses nor repeats.
+    if (ptr.noHold)
+      return;
     ptr.held = true;
     // Long press toggle lock on modifiers
     if ((ptr.flags & FLAG_P_LATCHABLE) != 0)
@@ -700,6 +733,8 @@ public final class Pointers implements Handler.Callback
     public KeyboardData.Key key;
     /** The long-press timer fired: a long press or key repeat, never a plain tap. */
     public boolean held;
+    /** The host waits on this press for something of its own: no long press, no repeat. */
+    public boolean noHold;
     /** Gesture state, see [Gesture]. [null] means the pointer has not moved out of the center region. */
     public Gesture gesture;
     /** Selected value with [modifiers] applied. */

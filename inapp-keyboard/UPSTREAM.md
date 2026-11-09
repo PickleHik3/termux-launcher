@@ -233,6 +233,17 @@ fails when the catalogue has gone stale.
   consults the resolver. The engine itself lives in the launcher
   (`app/.../terminal/inappkeyboard/touch/`, adapted by `TapModelStore` and
   `TapCorrectionController`); the module holds no learning logic.
+- Held space bar (local addition): the new file `SpaceHold.java`,
+  `Keyboard2View.SpaceHoldListener` / `setSpaceHoldListener` / `isSpaceHoldHandedOver`
+  with their private arm, open and fill-drawing code, and
+  `Pointers.suppressHold` / `abandonPlainPress` (a `noHold` field on `Pointer`, checked first in
+  `handleLongPress`). A plain space bar press that rests starts a fill, reports three ticks, and at
+  `Config.longPressTimeoutMs` asks the host to open its places dock; the finger is then handed over
+  (its moves and release go to the host, the pointer is dropped without sending a space) and any
+  other finger is ignored until it comes up. Moving past the touch slop, a second finger or a
+  held modifier leaves the press to the keyboard unchanged. While a listener is set and enabled a
+  held space bar no longer key-repeats. With no listener, or a host that says no, nothing differs
+  from upstream.
 - Pressed-key popup hook (local addition): `Pointers.IPointerPreview` plus
   `Pointers.setPreviewHandler`, a `slot` field on `Pointer`, and
   `Keyboard2View.KeyPopupListener` / `KeyPopupInfo` / `setKeyPopupListener` /

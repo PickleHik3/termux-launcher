@@ -107,6 +107,50 @@ public class Keyboard2View extends View
   private float _launchWaveDensity;
   private final int[] _keyRectLocation = new int[2];
 
+  /** Host's places dock behind a held space bar, or null. Local addition, see UPSTREAM.md. */
+  private SpaceHoldListener _spaceHoldListener;
+  private final SpaceHold _spaceHold = new SpaceHold(new SpaceHold.Callbacks()
+  {
+    @Override public void onFillTick(int step)
+    {
+      if (_spaceHoldListener != null)
+        _spaceHoldListener.onSpaceFillTick(step);
+      // The fill starts with the first tick; a frame is drawn for it even with no animation.
+      invalidate();
+    }
+
+    @Override public boolean onOpen()
+    {
+      return openSpaceHold();
+    }
+
+    @Override public void onHandoffMove(float x, float y)
+    {
+      if (_spaceHoldListener == null)
+        return;
+      getLocationOnScreen(_keyRectLocation);
+      _spaceHoldListener.onSpaceHandoffMove(_keyRectLocation[0] + x, _keyRectLocation[1] + y);
+    }
+
+    @Override public void onHandoffUp(float x, float y)
+    {
+      if (_spaceHoldListener == null)
+        return;
+      getLocationOnScreen(_keyRectLocation);
+      _spaceHoldListener.onSpaceHandoffUp(_keyRectLocation[0] + x, _keyRectLocation[1] + y);
+    }
+
+    @Override public void onHandoffCancel()
+    {
+      if (_spaceHoldListener != null)
+        _spaceHoldListener.onSpaceHandoffCancel();
+    }
+  });
+  /** The space bar a hold is armed on, and where onDraw last put it. */
+  private KeyboardData.Key _spaceHoldKey;
+  private final RectF _spaceHoldRect = new RectF();
+  private float _spaceHoldRadius;
+
   /** Host-drawn pressed-key popup, or null. Local addition, see UPSTREAM.md. */
   private KeyPopupListener _keyPopupListener;
   private final SparseArray<KeyPopupInfo> _keyPopups = new SparseArray<KeyPopupInfo>();
@@ -1118,6 +1162,91 @@ public class Keyboard2View extends View
   }
 
   /**
+   * What a host that puts a dock up from a held space bar gets told. Local addition, see
+   * UPSTREAM.md.
+   *
+   * <p>A space bar press that rests for a moment starts to fill; the fill reports three ticks and,
+   * at the long-press timeout, asks the host to open its dock. From then on that finger is the
+   * host's: the keyboard sends no space for it, and its moves and release arrive here in screen
+   * pixels. Anything that moves the finger past the touch slop before the timeout leaves the press
+   * to the keyboard, swipes and all.
+   */
+  public interface SpaceHoldListener
+  {
+    /** Whether a press of the space bar may start a hold at all. Asked on every press. */
+    boolean isSpaceHoldEnabled();
+
+    /** Whether the fill is to show at once rather than grow. */
+    boolean isSpaceHoldReducedMotion();
+
+    /** One of the three ticks while the fill grows, [step] 0 to 2. */
+    void onSpaceFillTick(int step);
+
+    /** The fill is full. Return true once the dock is up; false leaves an ordinary press. */
+    boolean onSpaceHoldOpened();
+
+    void onSpaceHandoffMove(float rawX, float rawY);
+
+    void onSpaceHandoffUp(float rawX, float rawY);
+
+    /** The system took the touch away; nothing was chosen. */
+    void onSpaceHandoffCancel();
+  }
+
+  /** Lets the host hold the space bar for its dock; [null] restores today's held space bar. */
+  public void setSpaceHoldListener(SpaceHoldListener listener)
+  {
+    requireMainThread();
+    if (_spaceHoldListener == listener)
+      return;
+    _spaceHold.cancel();
+    _spaceHoldKey = null;
+    _spaceHoldListener = listener;
+    invalidate();
+  }
+
+  /** Whether a finger is currently handed over to the host's dock. */
+  public boolean isSpaceHoldHandedOver()
+  {
+    return _spaceHold.isHandoff();
+  }
+
+  private void armSpaceHold(int pointerId, KeyboardData.Key key, float x, float y,
+      boolean alone)
+  {
+    SpaceHoldListener listener = _spaceHoldListener;
+    if (listener == null || !alone || !isSpaceBar(key) || !listener.isSpaceHoldEnabled())
+      return;
+    Pointers.Modifiers mods = _pointers.plainTapModifiers(pointerId);
+    if (mods == null || Pointers.holdsCtrlOrAlt(mods))
+      return;
+    // Drifting further than a swipe needs would have started the swipe already.
+    float slop = Math.min(android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop(),
+        _config.swipeDistancePx * 0.9f);
+    _pointers.suppressHold(pointerId);
+    _spaceHoldKey = key;
+    _spaceHold.arm(pointerId, x, y, SystemClock.uptimeMillis(), _config.longPressTimeoutMs,
+        slop, listener.isSpaceHoldReducedMotion());
+  }
+
+  /** The hold is full: the host opens its dock and the press is no longer a key. */
+  private boolean openSpaceHold()
+  {
+    SpaceHoldListener listener = _spaceHoldListener;
+    int pointerId = _spaceHold.pointerId();
+    if (listener == null || _pointers.plainTapModifiers(pointerId) == null)
+      return false;
+    if (!listener.onSpaceHoldOpened())
+      return false;
+    _pointers.abandonPlainPress(pointerId);
+    finishTouchFx(pointerId);
+    _trails.remove(pointerId);
+    _spaceHoldKey = null;
+    invalidate();
+    return true;
+  }
+
+  /**
    * Lets a host draw a popup for the key under each finger. Local addition, see UPSTREAM.md.
    *
    * <p>The popup is driven by {@link Pointers}, not by a second reading of the gesture, so what
@@ -1483,6 +1612,8 @@ public class Keyboard2View extends View
   private void resetInputStateInternal(boolean notifyHandler)
   {
     _mods = Pointers.Modifiers.EMPTY;
+    _spaceHold.cancel();
+    _spaceHoldKey = null;
     _pointers.reset();
     _trails.clear();
     _touchFx.clear();
@@ -1724,6 +1855,14 @@ public class Keyboard2View extends View
       case MotionEvent.ACTION_UP:
       case MotionEvent.ACTION_POINTER_UP:
         p = event.getActionIndex();
+        if (_spaceHold.onUp(event.getPointerId(p), event.getX(p), event.getY(p)))
+        {
+          // The finger the host's dock took over: its release is the dock's, not a key's.
+          _trails.remove(event.getPointerId(p));
+          if (event.getActionMasked() == MotionEvent.ACTION_UP)
+            requestDisallowIntercept(false);
+          break;
+        }
         settleTap(event.getPointerId(p));
         finishTouchFx(event.getPointerId(p));
         _pointers.onTouchUp(event.getPointerId(p));
@@ -1733,6 +1872,12 @@ public class Keyboard2View extends View
         break;
       case MotionEvent.ACTION_DOWN:
       case MotionEvent.ACTION_POINTER_DOWN:
+        // While a finger is handed over to the host's dock, another finger on the keys would type
+        // under it. A finger joining a hold that is still filling ends the hold: that is typing.
+        if (_spaceHold.isHandoff())
+          return true;
+        if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)
+          _spaceHold.cancel();
         p = event.getActionIndex();
         float tx = event.getX(p);
         float ty = event.getY(p);
@@ -1747,6 +1892,7 @@ public class Keyboard2View extends View
           {
             startTouchFx(event.getPointerId(p), key, tx, ty, event.getTouchMajor(p));
             _pointers.onTouchDown(tx, ty, event.getPointerId(p), key);
+            armSpaceHold(event.getPointerId(p), key, tx, ty, event.getPointerCount() == 1);
             if (_config.swipeTrailEnabled)
               _trails.put(event.getPointerId(p), new Trail(tx, ty));
           }
@@ -1759,6 +1905,8 @@ public class Keyboard2View extends View
       case MotionEvent.ACTION_MOVE:
         for (p = 0; p < event.getPointerCount(); p++)
         {
+          if (_spaceHold.onMove(event.getPointerId(p), event.getX(p), event.getY(p)))
+            continue;
           _pointers.onTouchMove(event.getX(p), event.getY(p), event.getPointerId(p));
           updateTouchFx(event.getPointerId(p), event.getX(p), event.getY(p));
           Trail trail = _trails.get(event.getPointerId(p));
@@ -1767,6 +1915,7 @@ public class Keyboard2View extends View
         }
         break;
       case MotionEvent.ACTION_CANCEL:
+        _spaceHold.cancel();
         reportCancelledTaps();
         finishAllTouchFx();
         _pointers.onTouchCancelCommit();
@@ -2200,6 +2349,11 @@ public class Keyboard2View extends View
         KeyboardData.Key k = row.keys.get(keyIndex);
         x += k.shift * _keyWidth;
         float keyW = _keyWidth * k.width - _tc.horizontal_margin;
+        if (k == _spaceHoldKey)
+        {
+          _spaceHoldRect.set(x, y, x + keyW, y + keyH);
+          _spaceHoldRadius = paintFor(k).border_radius;
+        }
         TouchFx touchFx = findTouchFx(k);
         if (overlay && touchFx != null && !touchFx.swiped && touchFx.strength(now) > 0f)
         {
@@ -2223,6 +2377,14 @@ public class Keyboard2View extends View
     }
     if (overlay)
       drawPressFxOverlay(canvas, now);
+    if (_spaceHoldKey != null && _spaceHold.isFilling(now))
+    {
+      float fill = _spaceHold.fill(now);
+      drawSpaceHoldFill(canvas, fill);
+      // Frames only while it grows; a fill that shows at once needs none.
+      if (fill < 1f)
+        animateNextFrame = true;
+    }
     if (_config.swipeTrailEnabled)
       for (int i = 0; i < _trails.size(); i++)
       {
@@ -2572,6 +2734,24 @@ public class Keyboard2View extends View
       if (_releasedTouchFx.get(i).key == key)
         return _releasedTouchFx.get(i);
     return null;
+  }
+
+  /**
+   * The space bar's hold: a band in the pressed colour growing out of the touch point to both ends
+   * of the key, [fill] of the way to each.
+   */
+  private void drawSpaceHoldFill(Canvas canvas, float fill)
+  {
+    RectF key = _spaceHoldRect;
+    float origin = Math.max(key.left, Math.min(key.right, _spaceHold.downX()));
+    float left = origin - fill * (origin - key.left);
+    float right = origin + fill * (key.right - origin);
+    if (right - left < 1f)
+      return;
+    float radius = Math.min(_spaceHoldRadius, (right - left) / 2f);
+    _tmpRect.set(left, key.top, right, key.bottom);
+    _fxFillPaint.setColor(withAlpha(_theme.pressedColor, 96));
+    canvas.drawRoundRect(_tmpRect, radius, radius, _fxFillPaint);
   }
 
   private void drawTouchFx(Canvas canvas, TouchFx fx, float x, float y,
