@@ -3700,4 +3700,15 @@
     <string name="setup_guide_panes_caption">New terminals tile next to the current one. Tap a pane to focus it.</string>
     <string name="setup_guide_desktop_title">Open a desktop app</string>
     <string name="setup_guide_desktop_caption">A desktop app opens as a normal window. The display starts when it\'s needed.</string>
+    <!-- The places dock held up from the space bar -->
+    <string name="places_dock_title">Places</string>
+    <string name="places_dock_home">Home</string>
+    <string name="places_dock_terminal">Terminal</string>
+    <string name="places_dock_display">Display</string>
+    <string name="places_dock_assistant">Assistant</string>
+    <string name="places_dock_start_display">Start display</string>
+    <string name="places_dock_more">%1$d more</string>
+    <string name="places_dock_current">%1$s, here now</string>
+    <string name="places_dock_add">%1$s, not on the wall yet. Adds it.</string>
+    <string name="places_dock_display_apps">Apps on the display</string>
 </resources>
