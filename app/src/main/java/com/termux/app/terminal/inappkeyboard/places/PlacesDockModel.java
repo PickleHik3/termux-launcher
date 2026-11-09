@@ -184,6 +184,25 @@ public final class PlacesDockModel {
         return homePageIds.get(0);
     }
 
+    /**
+     * A window's name for the dock: the window bar's label without its icon code points, which
+     * need the symbol font the dock's text is not drawn in. Whatever is left, trimmed; the label
+     * itself when nothing is.
+     */
+    @NonNull
+    public static String plainLabel(@NonNull String label) {
+        StringBuilder out = new StringBuilder(label.length());
+        for (int i = 0; i < label.length(); ) {
+            int cp = label.codePointAt(i);
+            i += Character.charCount(cp);
+            boolean icon = (cp >= 0xE000 && cp <= 0xF8FF) || cp >= 0xF0000
+                || (cp >= 0xFE00 && cp <= 0xFE0F) || cp == 0x200D;
+            if (!icon) out.appendCodePoint(cp);
+        }
+        String plain = out.toString().trim();
+        return plain.isEmpty() ? label : plain;
+    }
+
     @NonNull
     public static PlacesDockModel build(@NonNull Input in) {
         List<Column> columns = new ArrayList<>(4);
@@ -214,7 +233,8 @@ public final class PlacesDockModel {
         List<Cell> windows = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             boolean current = in.currentPlace == Place.TERMINAL && i == in.currentTerminalWindow;
-            windows.add(new Cell(CellKind.WINDOW, Place.TERMINAL, in.terminalWindowLabels.get(i),
+            windows.add(new Cell(CellKind.WINDOW, Place.TERMINAL,
+                plainLabel(in.terminalWindowLabels.get(i)),
                 current, false, 0,
                 current ? new Target(Action.CLOSE, in.terminalPageId, i)
                     : new Target(Action.GO_TERMINAL, in.terminalPageId, i)));
@@ -250,7 +270,8 @@ public final class PlacesDockModel {
             int id = in.displayAppIds.get(i);
             boolean current = in.currentPlace == Place.DISPLAY && id == in.currentDisplayApp;
             if (current) currentIndex = i;
-            apps.add(new Cell(CellKind.WINDOW, Place.DISPLAY, in.displayAppLabels.get(i),
+            apps.add(new Cell(CellKind.WINDOW, Place.DISPLAY,
+                plainLabel(in.displayAppLabels.get(i)),
                 current, false, 0,
                 current ? new Target(Action.CLOSE, in.displayPageId, id)
                     : new Target(Action.GO_DISPLAY_APP, in.displayPageId, id)));

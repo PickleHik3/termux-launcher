@@ -295,6 +295,16 @@ public class PlacesDockModelTest {
         assertEquals(3, build(in).tallestColumn());
     }
 
+    @Test public void windowLabelsLoseTheirIconCodePoints() {
+        assertEquals("home", PlacesDockModel.plainLabel("\uf015 home"));
+        assertEquals("zsh", PlacesDockModel.plainLabel(new String(Character.toChars(0xF0A00)) + " zsh"));
+        assertEquals("plain", PlacesDockModel.plainLabel("plain"));
+        assertEquals("\uf015", PlacesDockModel.plainLabel("\uf015"));
+        Input in = wall();
+        in.terminalWindowLabels = Arrays.asList("\uf120 vim");
+        assertEquals("vim", build(in).column(Place.TERMINAL).cells.get(0).label);
+    }
+
     @Test public void placeNamesComeFromTheInput() {
         Input in = wall();
         in.placeNames = new String[] {"A", "B", "C", "D"};
