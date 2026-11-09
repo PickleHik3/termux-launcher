@@ -17,6 +17,11 @@
             app:key="in_app_keyboard_tap_correction_reset"
             app:persistent="false"
             app:title="@string/settings_keyboard_tap_correction_reset_title" />
+        <SwitchPreferenceCompat
+            app:key="in_app_keyboard_places_hold_enabled"
+            app:defaultValue="true"
+            app:summary="@string/termux_in_app_keyboard_places_hold_summary"
+            app:title="@string/settings_keyboard_places_hold_title" />
     </PreferenceCategory>
 
     <!-- Vibration lives on General only. -->

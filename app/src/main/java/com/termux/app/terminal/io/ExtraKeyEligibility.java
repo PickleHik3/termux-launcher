@@ -123,6 +123,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_KEYBOARD_CYCLE_FORM, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_KEYBOARD_SET_FORM, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_KEYBOARD_CLIPBOARD, Band.LAUNCHER);
+        tools.put(LauncherToolRegistry.TOOL_KEYBOARD_PLACES, Band.LAUNCHER);
         tools.put(LauncherToolRegistry.TOOL_KEYBOARD_TOGGLE_ENABLED, Band.LAUNCHER);
         // Dictation types wherever the keyboard would, a Home search or a display as much as a
         // shell, and copies where nothing takes typing.

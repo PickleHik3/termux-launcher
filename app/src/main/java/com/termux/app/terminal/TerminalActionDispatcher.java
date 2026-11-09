@@ -193,6 +193,7 @@ public final class TerminalActionDispatcher {
     public static final String TOOL_KEYBOARD_SHOW = "keyboard.show";
     public static final String TOOL_KEYBOARD_HIDE = "keyboard.hide";
     public static final String TOOL_KEYBOARD_CLIPBOARD = "keyboard.clipboard";
+    public static final String TOOL_KEYBOARD_PLACES = "keyboard.places";
     public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
     public static final String TOOL_VOICE_DICTATE = "voice.dictate";
     public static final String TOOL_MINIMAL_TOGGLE = "minimal.toggle";
@@ -390,6 +391,7 @@ public final class TerminalActionDispatcher {
             case TOOL_KEYBOARD_SHOW:
             case TOOL_KEYBOARD_HIDE:
             case TOOL_KEYBOARD_CLIPBOARD:
+            case TOOL_KEYBOARD_PLACES:
             case TOOL_KEYBOARD_TOGGLE_ENABLED:
             case TOOL_VOICE_DICTATE:
             case TOOL_MINIMAL_TOGGLE:
@@ -1593,6 +1595,14 @@ public final class TerminalActionDispatcher {
                     // Flip; a false answer with the keyboard down means there was nothing to
                     // stand the panel over, which the caller can fix with keyboard.show first.
                     boolean shown = host.toggleKeyboardClipboard();
+                    return ok().put("shown", shown);
+                }
+                case TOOL_KEYBOARD_PLACES: {
+                    if (!host.isInAppKeyboardEnabled())
+                        return error(409, "unavailable", "The in-app keyboard is not enabled");
+                    // Flip; a false answer with the keyboard down means there was nothing to
+                    // stand the dock over, which the caller can fix with keyboard.show first.
+                    boolean shown = host.toggleKeyboardPlaces();
                     return ok().put("shown", shown);
                 }
                 case TOOL_KEYBOARD_TOGGLE_ENABLED: {

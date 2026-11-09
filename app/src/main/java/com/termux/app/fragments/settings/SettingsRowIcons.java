@@ -248,7 +248,8 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_match_case, "extra_keys_text_all_caps");
         key(R.drawable.ic_ms_keyboard_external_input, "keyboard_sub_hardware");
         key(R.drawable.ic_ms_width, "in_app_keyboard_floating_width");
-        key(R.drawable.ic_ms_space_bar, "in_app_keyboard_split_gap");
+        key(R.drawable.ic_ms_space_bar, "in_app_keyboard_split_gap",
+            "in_app_keyboard_places_hold_enabled");
         key(R.drawable.ic_ms_ads_click, "in_app_keyboard_tap_correction");
         key(R.drawable.ic_ms_model_training, "in_app_keyboard_tap_correction_status");
         key(R.drawable.ic_ms_volume_up, "in_app_keyboard_key_sound_enabled", "keyboard_voice_sounds");

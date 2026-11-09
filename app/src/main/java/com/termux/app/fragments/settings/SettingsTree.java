@@ -339,7 +339,8 @@ public final class SettingsTree {
                 if (key.equals("keyboard_typing") || key.equals("keyboard_feedback")
                     || key.startsWith("in_app_keyboard_tap_correction")
                     || key.equals("in_app_keyboard_key_sound_enabled")
-                    || key.equals("in_app_keyboard_key_popup"))
+                    || key.equals("in_app_keyboard_key_popup")
+                    || key.equals("in_app_keyboard_places_hold_enabled"))
                     return "KeyboardTypingPreferencesFragment";
                 if (key.equals("in_app_keyboard_haptics_enabled")) return "GeneralPreferencesFragment";
                 return null;

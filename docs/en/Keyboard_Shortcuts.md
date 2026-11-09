@@ -86,6 +86,13 @@ The space bar has its own swipes, which are not shortcuts and are not changed by
 file: up opens the command palette, up-left and up-right switch to the previous and next window,
 down-left and down-right to the previous and next session. See [Keyboard](Keyboard.md).
 
+Hold the space bar still and it fills from your finger to both ends. When it is full, a dock of
+places opens over the letter keys: Home, Terminal, Display and Assistant, each with its windows
+above it. Slide to a place or window and let go to go there. Let go anywhere else and the dock
+stays open for taps; Back or a tap outside closes it. **Places** in the command palette opens the
+same dock. **Settings → Keyboard → Typing → Hold space for places** turns it off; the space bar
+then repeats when held, as before.
+
 ## When a shortcut does nothing
 
 - Check whether **Split-pane controls** changes its meaning (the two columns above).

@@ -179,6 +179,7 @@ not.
 | `keyboard.show` | Show keyboard | `source`: `manual` (default), `focus` | |
 | `keyboard.hide` | Hide keyboard | `source`: `manual` (default), `focus` | |
 | `keyboard.clipboard` | Clipboard history | | |
+| `keyboard.places` | Places | | |
 | `keyboard.toggle_enabled` | Keyboard on/off | | |
 | `keyboard.cycle_layout` | Cycle keyboard layout | `direction`: `forward` (default), `backward` | |
 | `keyboard.select_layout` | Switch keyboard layout | `layout`: a layout id such as `latn_dvorak`, or `main` for your `layout.xml` (required) | |

@@ -461,6 +461,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_KEYBOARD_HIDE = "keyboard.hide";
     /** The keyboard's clipboard panel: the history of what was copied inside the launcher. */
     public static final String TOOL_KEYBOARD_CLIPBOARD = "keyboard.clipboard";
+    /** The places dock over the keys, the one a held space bar opens, for a palette without a long press. */
+    public static final String TOOL_KEYBOARD_PLACES = "keyboard.places";
     /** Switches the keyboard off, so a tap no longer raises it, or back on. */
     public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
@@ -924,6 +926,12 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_KEYBOARD, R.string.tool_keyboard_clipboard,
             R.string.tool_desc_keyboard_clipboard, null, REQUIRES_IN_APP_KEYBOARD);
+        addUi(map, TOOL_KEYBOARD_PLACES,
+            "Open or close the places dock over the keys: Home, Terminal, Display and Assistant, with their windows.",
+            schemaEmpty(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_KEYBOARD, R.string.tool_keyboard_places,
+            R.string.tool_desc_keyboard_places, null, REQUIRES_IN_APP_KEYBOARD);
         // Off and on, as opposed to hide and show: hidden, the next tap on the terminal brings the
         // keyboard back; off, only this action or the keyboard key does. Either input method.
         addUi(map, TOOL_KEYBOARD_TOGGLE_ENABLED,

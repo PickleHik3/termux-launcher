@@ -68,7 +68,8 @@ public class TerminalActionDispatcherTest {
             "pane.next_layout", "pane.toggle_float",
             "keyboard.cycle_layout", "keyboard.select_layout",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
+            "keyboard.clipboard", "keyboard.places", "keyboard.toggle_enabled", "voice.dictate",
+            "minimal.toggle",
             "pane.open", "pane.list", "pane.focus", "pane.close", "pane.write", "pane.read", "pane.split",
             "window.move", "window.move_left", "window.move_right", "pane.consume", "pane.expel"};
         for (String name : handled) {
@@ -118,7 +119,8 @@ public class TerminalActionDispatcherTest {
             "pane.layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
             "pane.next_layout", "pane.toggle_float",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle"};
+            "keyboard.clipboard", "keyboard.places", "keyboard.toggle_enabled", "voice.dictate",
+            "minimal.toggle"};
         for (String name : tools) {
             JSONObject result = dispatcher.execute(name, new JSONObject());
             assertFalse(name, result.getBoolean("ok"));

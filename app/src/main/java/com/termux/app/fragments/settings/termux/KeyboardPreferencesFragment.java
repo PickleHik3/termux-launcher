@@ -427,6 +427,9 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
             case "in_app_keyboard_key_popup":
                 mPreferences.setInAppKeyboardKeyPopupEnabled(value);
                 break;
+            case "in_app_keyboard_places_hold_enabled":
+                mPreferences.setInAppKeyboardPlacesHoldEnabled(value);
+                break;
             case "in_app_keyboard_tap_correction":
                 mPreferences.setInAppKeyboardTapCorrectionEnabled(value);
                 TermuxActivity.requestTermuxActivityStylingOnNextResume(mContext, false);
@@ -468,6 +471,8 @@ class KeyboardPreferencesDataStore extends PreferenceDataStore {
                 return mPreferences.isInAppKeyboardKeySoundEnabled();
             case "in_app_keyboard_key_popup":
                 return mPreferences.isInAppKeyboardKeyPopupEnabled();
+            case "in_app_keyboard_places_hold_enabled":
+                return mPreferences.isInAppKeyboardPlacesHoldEnabled();
             case "in_app_keyboard_tap_correction":
                 return mPreferences.isInAppKeyboardTapCorrectionEnabled();
             case "keyboard_voice_sounds":
