@@ -154,6 +154,7 @@ public class Keyboard2View extends View
     }
   });
   private int _spaceHoldColor;
+  private final float[] _spaceHoldBand = new float[2];
   private final android.graphics.Path _spaceHoldClip = new android.graphics.Path();
   /** Redraws the fill every display frame while it grows, and once more when it ends. */
   private final Runnable _spaceHoldFrame = new Runnable()
@@ -2380,6 +2381,9 @@ public class Keyboard2View extends View
           _spaceHoldRadius = paintFor(k).border_radius;
         }
         TouchFx touchFx = findTouchFx(k);
+        // While the band grows it is the key's only fill: no pressed highlight under it.
+        if (k == _spaceHoldKey && _spaceHold.isFilling(now))
+          touchFx = null;
         if (overlay && touchFx != null && !touchFx.swiped && touchFx.strength(now) > 0f)
         {
           // Drawn by the press overlay, which animates without re-recording this view.
@@ -2602,7 +2606,8 @@ public class Keyboard2View extends View
     KeyColorOverride schemeOverride = deck ? null : _keyColorOverrides.get(keyIdValue);
     KeyColorOverride colorOverride =
         hintOverride != null ? hintOverride : schemeOverride;
-    boolean isKeyDown = _pointers.isKeyDown(k)
+    boolean isKeyDown = (_pointers.isKeyDown(k)
+        && !(k == _spaceHoldKey && _spaceHold.isFilling(now)))
         || (_voiceTypingActive && isVoiceTypingKey(k));
     float fxStrength = touchFx == null ? 0f : touchFx.strength(now);
     float launchStrength = launchWaveStrength(x + keyW / 2f, y + keyH / 2f);
@@ -2769,10 +2774,9 @@ public class Keyboard2View extends View
   private void drawSpaceHoldFill(Canvas canvas, float fill)
   {
     RectF key = _spaceHoldRect;
-    float eased = 1f - (1f - fill) * (1f - fill) * (1f - fill);
-    float origin = Math.max(key.left, Math.min(key.right, _spaceHold.downX()));
-    float left = origin - eased * (origin - key.left);
-    float right = origin + eased * (key.right - origin);
+    SpaceHold.band(_spaceHold.downX(), key.left, key.right, fill, _spaceHoldBand);
+    float left = _spaceHoldBand[0];
+    float right = _spaceHoldBand[1];
     if (right - left < 1f)
       return;
     int color = _spaceHoldColor != 0 ? _spaceHoldColor : _theme.pressedColor;
@@ -2781,7 +2785,7 @@ public class Keyboard2View extends View
     _spaceHoldClip.rewind();
     _spaceHoldClip.addRoundRect(key, radius, radius, android.graphics.Path.Direction.CW);
     canvas.clipPath(_spaceHoldClip);
-    _fxFillPaint.setColor(withAlpha(color, 165));
+    _fxFillPaint.setColor(withAlpha(color, 110));
     canvas.drawRect(left, key.top, right, key.bottom, _fxFillPaint);
     if (fill < 1f)
     {

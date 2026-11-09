@@ -234,6 +234,35 @@ public class Keyboard2ViewSpaceHoldTest
   }
 
   @Test
+  public void theBandGrowsFromTheFingerAndMeetsBothEndsAtTheTimeout()
+  {
+    float[] out = new float[2];
+    SpaceHold h = new SpaceHold(new Hold());
+    h.arm(0, 250f, 20f, 1000L, 600L, 10f, false);
+    // Key 100..400, finger at 250 (centre): fill 0, 1/3, 2/3, 1 at t = 150, 300, 450, 600.
+    float[] ats = {1150L, 1300L, 1450L, 1600L};
+    float[] wantHalf = {0f, 150f * 0.7037037f, 150f * 0.962963f, 150f};
+    for (int i = 0; i < ats.length; i++)
+    {
+      SpaceHold.band(h.downX(), 100f, 400f, h.fill((long) ats[i]), out);
+      assertEquals("left at " + ats[i], 250f - wantHalf[i], out[0], 0.01f);
+      assertEquals("right at " + ats[i], 250f + wantHalf[i], out[1], 0.01f);
+    }
+    // Off-centre: both edges reach their own end at the same moment.
+    SpaceHold.band(150f, 100f, 400f, 0.5f, out);
+    float e = 1f - 0.5f * 0.5f * 0.5f;
+    assertEquals(150f - e * 50f, out[0], 0.01f);
+    assertEquals(150f + e * 250f, out[1], 0.01f);
+    SpaceHold.band(150f, 100f, 400f, 1f, out);
+    assertEquals(100f, out[0], 0f);
+    assertEquals(400f, out[1], 0f);
+    // A finger outside the key grows from the nearest end.
+    SpaceHold.band(50f, 100f, 400f, 0.5f, out);
+    assertEquals(100f, out[0], 0f);
+    h.cancel();
+  }
+
+  @Test
   public void reducedMotionShowsTheFillWholeAtOnce()
   {
     SpaceHold h = new SpaceHold(new Hold());

@@ -138,6 +138,26 @@ final class SpaceHold
     return Math.min(1f, into / (float) Math.max(1L, _fullMs - start));
   }
 
+  /** The fill's progress as drawn: [fill] eased out, so the band opens quickly and settles. */
+  static float eased(float fill)
+  {
+    float rest = 1f - Math.max(0f, Math.min(1f, fill));
+    return 1f - rest * rest * rest;
+  }
+
+  /**
+   * Where the band stands on a key spanning [keyLeft] to [keyRight] for a finger down at [downX]
+   * and a linear [fill]: written to [out] as {left, right}. It grows from the finger and meets
+   * both ends together when the fill is full.
+   */
+  static void band(float downX, float keyLeft, float keyRight, float fill, float[] out)
+  {
+    float origin = Math.max(keyLeft, Math.min(keyRight, downX));
+    float e = eased(fill);
+    out[0] = origin - e * (origin - keyLeft);
+    out[1] = origin + e * (keyRight - origin);
+  }
+
   /**
    * A finger moved. While armed, drifting past the slop ends the hold; once handed over the move
    * is reported. Returns whether the move belongs to the handed-over finger.
