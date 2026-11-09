@@ -120,8 +120,6 @@ public class Keyboard2View extends View
         // The fill starts with the first tick: its colour is read once, and a frame of its own
         // every display frame follows until it is full, whatever else is drawing.
         _spaceHoldColor = _spaceHoldListener == null ? 0 : _spaceHoldListener.getSpaceHoldColor();
-        android.util.Log.d("TLSPACE", SystemClock.uptimeMillis() + " tick0 view: color=" + _spaceHoldColor
-            + " key=" + (_spaceHoldKey != null) + " attached=" + isAttachedToWindow());
         removeCallbacks(_spaceHoldFrame);
         postOnAnimation(_spaceHoldFrame);
       }
@@ -163,10 +161,6 @@ public class Keyboard2View extends View
   {
     @Override public void run()
     {
-      long t = SystemClock.uptimeMillis();
-      android.util.Log.d("TLSPACE", t + " frame-loop armed=" + _spaceHold.isArmed() + " fill="
-          + _spaceHold.fill(t) + " -> invalidate() on " + Keyboard2View.this.getClass().getSimpleName()
-          + " attached=" + isAttachedToWindow() + " shown=" + isShown());
       invalidate();
       if (_spaceHold.isArmed() && _spaceHold.fill(SystemClock.uptimeMillis()) < 1f)
         postOnAnimation(this);
@@ -1266,13 +1260,9 @@ public class Keyboard2View extends View
   {
     SpaceHoldListener listener = _spaceHoldListener;
     int pointerId = _spaceHold.pointerId();
-    android.util.Log.d("TLSPACE", SystemClock.uptimeMillis() + " openSpaceHold listener="
-        + (listener != null) + " plain=" + (_pointers.plainTapModifiers(pointerId) != null));
     if (listener == null || _pointers.plainTapModifiers(pointerId) == null)
       return false;
-    boolean hostAccepted = listener.onSpaceHoldOpened();
-    android.util.Log.d("TLSPACE", SystemClock.uptimeMillis() + " host accepted=" + hostAccepted);
-    if (!hostAccepted)
+    if (!listener.onSpaceHoldOpened())
       return false;
     _pointers.abandonPlainPress(pointerId);
     finishTouchFx(pointerId);
@@ -2416,9 +2406,6 @@ public class Keyboard2View extends View
     }
     if (overlay)
       drawPressFxOverlay(canvas, now);
-    if (_spaceHoldKey != null)
-      android.util.Log.d("TLSPACE", now + " onDraw hold key set, filling=" + _spaceHold.isFilling(now)
-          + " armed=" + _spaceHold.isArmed() + " fill=" + _spaceHold.fill(now));
     if (_spaceHoldKey != null && _spaceHold.isFilling(now))
     {
       float fill = _spaceHold.fill(now);
@@ -2790,9 +2777,6 @@ public class Keyboard2View extends View
     SpaceHold.band(_spaceHold.downX(), key.left, key.right, fill, _spaceHoldBand);
     float left = _spaceHoldBand[0];
     float right = _spaceHoldBand[1];
-    android.util.Log.d("TLSPACE", SystemClock.uptimeMillis() + " draw band fill=" + fill + " left="
-        + left + " right=" + right + " key=" + key + " hw=" + canvas.isHardwareAccelerated()
-        + " canvas=" + canvas.getClass().getSimpleName());
     if (right - left < 1f)
       return;
     int color = _spaceHoldColor != 0 ? _spaceHoldColor : _theme.pressedColor;
