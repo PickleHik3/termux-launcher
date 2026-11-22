@@ -903,6 +903,25 @@ public final class LivePicture implements GlassPicture {
         } finally {
             ground.endRecording();
         }
+        // DIAG(scene-flash2): the scene ground's sizes, one line per change (not per publish).
+        if (MotionLog.enabled) {
+            long key = SceneFlashDiag.mix(SceneFlashDiag.mix(SceneFlashDiag.mix(
+                mSceneRegion.left, (long) mSceneRegion.top), mSceneRegion.right),
+                mSceneRegion.bottom);
+            key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, w), (long) h);
+            key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, sceneInRoot.left), sceneInRoot.top);
+            key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, frame.getWidth()), frame.getHeight());
+            key = SceneFlashDiag.mix(key, Float.floatToIntBits(mRadiusPx));
+            if (key != mDiagScene) {
+                mDiagScene = key;
+                MotionLog.log(SceneFlashDiag.EVENT, "ground region=" + mSceneRegion.toShortString()
+                    + " node=" + w + "x" + h + " sceneInRoot=" + sceneInRoot.toShortString()
+                    + " frame=" + frame.getWidth() + "x" + frame.getHeight() + " radiusPx="
+                    + mRadiusPx + " groundPos=" + ground.getLeft() + "," + ground.getTop() + ","
+                    + ground.getRight() + "," + ground.getBottom()
+                    + " surface=" + SceneFlashDiag.where(mSurface, mDiagLoc));
+            }
+        }
     }
 
     @NonNull private final android.graphics.Paint mScenePaint =
@@ -979,6 +998,7 @@ public final class LivePicture implements GlassPicture {
             }
             holder.setTranslationX(v[Matrix.MTRANS_X]);
             holder.setTranslationY(v[Matrix.MTRANS_Y]);
+            if (MotionLog.enabled) diagAim(holder, matrix, true, byMatrix); // DIAG(scene-flash2)
             return false;
         }
         holder.setTranslationX(0f);
@@ -991,7 +1011,33 @@ public final class LivePicture implements GlassPicture {
         } finally {
             holder.endRecording();
         }
+        if (MotionLog.enabled) diagAim(holder, matrix, false, byMatrix); // DIAG(scene-flash2)
         return true;
+    }
+
+    // DIAG(scene-flash2): the aim holders' matrices, one line per change; reverted before merge.
+    private long mDiagGroundAim;
+    private long mDiagPagesAim;
+    private long mDiagScene;
+    private long mDiagDraw;
+    private long mDiagDrawSecond;
+    long mDiagLayers;
+    @NonNull final int[] mDiagLoc = new int[2];
+
+    // DIAG(scene-flash2)
+    private void diagAim(@NonNull RenderNode holder, @NonNull Matrix matrix, boolean move,
+                         boolean wasByMatrix) {
+        boolean ground = holder == mGround;
+        // A move logs only when the path toggles: a slide would flood the buffer.
+        long key = SceneFlashDiag.mix(move ? 1L : 2L, ground ? 1L : 2L);
+        if (!move) key = SceneFlashDiag.mix(key, matrix);
+        if (key == (ground ? mDiagGroundAim : mDiagPagesAim)) return;
+        if (ground) mDiagGroundAim = key;
+        else mDiagPagesAim = key;
+        MotionLog.log(SceneFlashDiag.EVENT, "aim holder=" + (ground ? "ground" : "pages")
+            + " move=" + move + " wasByMatrix=" + wasByMatrix + " m=" + SceneFlashDiag.str(matrix)
+            + " surface=" + SceneFlashDiag.where(mSurface, mDiagLoc)
+            + " callers=" + MotionLog.callers(6));
     }
 
     /**
@@ -1022,6 +1068,10 @@ public final class LivePicture implements GlassPicture {
         }
         if (!mLayered) {
             mLayered = true;
+            if (MotionLog.enabled) { // DIAG(scene-flash2)
+                MotionLog.log(SceneFlashDiag.EVENT, "layered on pages=" + pages + " shown=" + width
+                    + "x" + height + " surface=" + SceneFlashDiag.where(mSurface, mDiagLoc));
+            }
             mDrawable.invalidateSelf();
             mAimed.invalidateSelf();
         }
@@ -1034,6 +1084,10 @@ public final class LivePicture implements GlassPicture {
     void showOne() {
         if (!mLayered) return;
         mLayered = false;
+        if (MotionLog.enabled) { // DIAG(scene-flash2)
+            MotionLog.log(SceneFlashDiag.EVENT, "layered off surface="
+                + SceneFlashDiag.where(mSurface, mDiagLoc) + " callers=" + MotionLog.callers(6));
+        }
         mDrawable.invalidateSelf();
         mAimed.invalidateSelf();
     }
@@ -1262,6 +1316,30 @@ public final class LivePicture implements GlassPicture {
         return mDrawable.getCallback() != null || mAimed.getCallback() != null;
     }
 
+    // DIAG(scene-flash2): what a holder draws and where, one line per change.
+    private void diagDraw(@NonNull Drawable holder, boolean layers, @Nullable RenderNode shown,
+                          @NonNull RenderNode blur) {
+        boolean second = holder == mAimed;
+        long key = SceneFlashDiag.mix(second ? 3L : 4L, layers ? 1L : 2L);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, mMarginPx), mReachTopPx);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, mAimedX), mAimedY);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, blur.getWidth()), blur.getHeight());
+        if (shown != null) {
+            key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, shown.getWidth()), shown.getHeight());
+        }
+        Rect b = holder.getBounds();
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, b.left), b.top);
+        if (key == (second ? mDiagDrawSecond : mDiagDraw)) return;
+        if (second) mDiagDrawSecond = key;
+        else mDiagDraw = key;
+        MotionLog.log(SceneFlashDiag.EVENT, "draw second=" + second + " layers=" + layers
+            + " margin=" + mMarginPx + " reach=" + mReachTopPx + " aimed=" + mAimedX + ","
+            + mAimedY + " blur=" + blur.getWidth() + "x" + blur.getHeight() + " shown="
+            + (shown == null ? "none" : shown.getWidth() + "x" + shown.getHeight())
+            + " bounds=" + b.toShortString() + " callback=" + SceneFlashDiag.id(holder.getCallback())
+            + " surface=" + SceneFlashDiag.where(mSurface, mDiagLoc));
+    }
+
     /** Draws the blur node at four times, the recording's origin on the surface's. */
     private final class LiveDrawable extends Drawable {
         private int mAlpha = 255;
@@ -1290,6 +1368,7 @@ public final class LivePicture implements GlassPicture {
                 canvas.translate(-mMarginPx - mSurface.getPaddingLeft(),
                     -mMarginPx - mReachTopPx - mSurface.getPaddingTop());
             }
+            if (MotionLog.enabled) diagDraw(this, layers, shown, blur); // DIAG(scene-flash2)
             if (layers) {
                 ((RecordingCanvas) canvas).drawRenderNode(shown);
             } else {

@@ -916,6 +916,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull private final android.graphics.Paint mScenePaint =
         new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
     @NonNull private final android.graphics.Rect mSceneDest = new android.graphics.Rect();
+    @NonNull private final int[] mDiagDest = {-1, -1, -1, -1, -1}; // DIAG(scene-flash2)
 
     /**
      * Draws one view beneath a surface. With a scene on, the scene's SurfaceView cannot be
@@ -931,6 +932,21 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         if (how == LiveGround.Draw.SCENE_FRAME && frame != null) {
             if (!frame.bitmap.isRecycled() && below.getVisibility() == View.VISIBLE) {
                 mSceneDest.set(below.getLeft(), below.getTop(), below.getRight(), below.getBottom());
+                // DIAG(scene-flash2): the scene frame drawn beneath, one line per change of dest.
+                if (MotionLog.enabled && (mSceneDest.left != mDiagDest[0]
+                        || mSceneDest.top != mDiagDest[1] || mSceneDest.right != mDiagDest[2]
+                        || mSceneDest.bottom != mDiagDest[3]
+                        || canvas.isHardwareAccelerated() != (mDiagDest[4] == 1))) {
+                    mDiagDest[0] = mSceneDest.left;
+                    mDiagDest[1] = mSceneDest.top;
+                    mDiagDest[2] = mSceneDest.right;
+                    mDiagDest[3] = mSceneDest.bottom;
+                    mDiagDest[4] = canvas.isHardwareAccelerated() ? 1 : 0;
+                    MotionLog.log(SceneFlashDiag.EVENT, "beneath dest=" + mSceneDest.toShortString()
+                        + " frame=" + frame.bitmap.getWidth() + "x" + frame.bitmap.getHeight()
+                        + " parent=" + SceneFlashDiag.id(parent) + " hw="
+                        + canvas.isHardwareAccelerated() + " callers=" + MotionLog.callers(6));
+                }
                 canvas.drawBitmap(frame.bitmap, null, mSceneDest, mScenePaint);
             }
             return;
@@ -1881,12 +1897,37 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.aimPagesLayer(mPagesAim);
             }
             picture.showLayers(pages, width, height);
+            if (MotionLog.enabled) diagLayers(picture, surface, plan, margin, reach, scene); // DIAG(scene-flash2)
             if (!picture.layered()) return false;
             picture.recorded();
             return true;
         } finally {
             Trace.endSection();
         }
+    }
+
+    // DIAG(scene-flash2): a surface's layers, ground aim and scene region, one line per change.
+    private void diagLayers(@NonNull LivePicture picture, @NonNull View surface, int plan,
+                            int margin, int reach, @Nullable LiveSceneFrame.Frame scene) {
+        // STALE_* bits flip with every publish; the line keys on the rest.
+        int stable = plan & ~(BackdropLayers.STALE_GROUND | BackdropLayers.STALE_LOCAL
+            | BackdropLayers.STALE_PAGES);
+        long key = SceneFlashDiag.mix(stable, picture.layered() ? 1L : 2L);
+        key = SceneFlashDiag.mix(key, mAim);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, margin), reach);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, mSceneRegion.left), mSceneRegion.top);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, mSceneRegion.right), mSceneRegion.bottom);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, mLocation[0]), mLocation[1]);
+        key = SceneFlashDiag.mix(key, scene == null ? 0L : 1L);
+        if (key == picture.mDiagLayers) return;
+        picture.mDiagLayers = key;
+        MotionLog.log(SceneFlashDiag.EVENT, "layers plan=" + plan + " layered=" + picture.layered()
+            + " aim=" + SceneFlashDiag.str(mAim) + " margin=" + margin + " reach=" + reach
+            + " region=" + mSceneRegion.toShortString() + " groundRect="
+            + mGroundRect.toShortString() + " root=" + mLocation[0] + "," + mLocation[1]
+            + " scene=" + (scene != null) + " surface="
+            + SceneFlashDiag.where(surface, picture.mDiagLoc) + " path=" + mPath.size()
+            + " callers=" + MotionLog.callers(6));
     }
 
     /** {@link #mLocal} along {@link #mPath}, as {@link #drawPath} draws every view beneath. */

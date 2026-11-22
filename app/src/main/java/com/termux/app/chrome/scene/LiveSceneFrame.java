@@ -101,6 +101,12 @@ public final class LiveSceneFrame {
 
     /** Main thread: where the scene layer is on screen. */
     public static void setRect(int left, int top, int right, int bottom) {
+        // DIAG(scene-flash2): the scene layer's screen rect, one line per change.
+        if (com.termux.app.chrome.MotionLog.enabled && (left != sLeft || top != sTop
+                || right != sRight || bottom != sBottom)) {
+            com.termux.app.chrome.MotionLog.log("scene-flash2", "rect " + left + "," + top + ","
+                + right + "," + bottom + " callers=" + com.termux.app.chrome.MotionLog.callers(6));
+        }
         sLeft = left;
         sTop = top;
         sRight = right;
@@ -131,7 +137,13 @@ public final class LiveSceneFrame {
 
     /** Any thread: a new frame is ready; the visible glass is invalidated once, on the main thread. */
     static void publish(@NonNull Bitmap bitmap, @NonNull BitmapShader shader) {
-        if (sFrame == null) sSweep = true;
+        if (sFrame == null) {
+            sSweep = true;
+            // DIAG(scene-flash2): a live frame after none (scene thread).
+            if (com.termux.app.chrome.MotionLog.enabled) com.termux.app.chrome.MotionLog.log("scene-flash2", "publish first "
+                + bitmap.getWidth() + "x" + bitmap.getHeight() + " config=" + bitmap.getConfig()
+                + " mutable=" + bitmap.isMutable());
+        }
         sFrame = new Frame(bitmap, shader, sGeneration.incrementAndGet());
         postInvalidate();
     }
@@ -141,11 +153,17 @@ public final class LiveSceneFrame {
         if (sFrame == null) return;
         sFrame = null;
         sSweep = true;
+        // DIAG(scene-flash2)
+        if (com.termux.app.chrome.MotionLog.enabled) com.termux.app.chrome.MotionLog.log("scene-flash2", "retire callers="
+            + com.termux.app.chrome.MotionLog.callers(6));
         postInvalidate();
     }
 
     /** Main thread: the scene is gone; glass is back on the still frame and told so now. */
     public static void clear() {
+        // DIAG(scene-flash2)
+        if (com.termux.app.chrome.MotionLog.enabled) com.termux.app.chrome.MotionLog.log("scene-flash2", "clear had=" + (sFrame != null)
+            + " callers=" + com.termux.app.chrome.MotionLog.callers(6));
         sFrame = null;
         sSweep = true;
         invalidateDrawn();
@@ -195,6 +213,7 @@ public final class LiveSceneFrame {
             // the surfaces list themselves again from the draws it causes.
             if (sSweep) {
                 sSweep = false;
+                if (com.termux.app.chrome.MotionLog.enabled) com.termux.app.chrome.MotionLog.log("scene-flash2", "sweep live=" + (sFrame != null)); // DIAG(scene-flash2)
                 android.view.View root = sRoot == null ? null : sRoot.get();
                 if (root != null) sweep(root);
             }
