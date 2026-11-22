@@ -64,7 +64,8 @@ import com.termux.app.chrome.scene.LiveSceneFrame;
  * veil, the grain and the rim are drawn over the node, on the slab's own canvas, as on the stored
  * frame.</p>
  */
-public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface {
+public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface,
+        com.termux.app.chrome.CaptureStandIn.Glass {
 
     private static final int NOT_LIVE = -1;
     /** The live scene frame the paint was last pointed at, or {@link #NOT_LIVE}: the still frame is bound. */
@@ -373,6 +374,41 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         }
         ((android.graphics.RecordingCanvas) canvas).drawRenderNode(node);
         return true;
+    }
+
+    /**
+     * Whether this slab's recording holds its live node ({@link #drawLive}): a page-layer
+     * capture then draws {@link #drawStandIn} in its place, so the capture's renderer never
+     * draws the node, its effect or the live picture's holders beside the window.
+     */
+    @Override
+    public boolean holdsLiveNode() {
+        android.graphics.RenderNode node = mLiveNode;
+        if (node == null) return false;
+        return showsLive() || (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+            && node.hasDisplayList());
+    }
+
+    /**
+     * The slab as a page-layer capture holds it while it is live: the still frame aimed as the
+     * plain draw aims it, then the tint, veil, grain and rim, clipped as {@link #onDraw} clips,
+     * drawn straight into {@code canvas} with no node of this slab's.
+     */
+    @Override
+    public void drawStandIn(@NonNull Canvas canvas) {
+        int width = getWidth();
+        int height = getHeight();
+        if (width <= 0 || height <= 0) return;
+        int save = canvas.save();
+        if (mCornerMaskRadiusPx > 0f) {
+            canvas.clipPath(cornerMaskPath(width, height));
+        } else if (mRadiusPx > 0f) {
+            mClipRect.set(0f, 0f, width, height);
+            canvas.clipRect(mClipRect);
+        }
+        if (mFrame != null && !mFrame.isRecycled()) drawFramePlain(canvas, width, height);
+        drawDressing(canvas, width, height);
+        canvas.restoreToCount(save);
     }
 
     /** The inflated-from-XML constructor; the pane leaf layout declares this view. */
