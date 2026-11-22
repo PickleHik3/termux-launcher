@@ -752,6 +752,9 @@ public final class GlassRefraction {
         // slab where it stands, a unit vector in its px axes; (0, 0), never written on the
         // shipped model, is kKeyLight, the light fixed to the slab. restKey reads it.
         "uniform float2 uRoomKey;\n" +
+        // Experiment (GlassEdgeModel, debug.tl.glass_edge): 0 today's rim; 1 the thin edge; 2 the
+        // thin edge with a clearer frame of its own bound as sharp.
+        "uniform float uThinEdge;\n" +
         // How far toward the clearer picture the rim goes while the slab moves, at a whole lean:
         // LIVE_CLARITY while a clearer frame of its own is bound, 0 while sharp is the frost
         // itself (or nothing), so a live rim then reads no extra sample.
@@ -872,6 +875,18 @@ public final class GlassRefraction {
         // reaches; and the least colour split a live bend takes, as a share of its extra bend.
         // GlassMotionLight.LAG_MAX_DP and LAG_BEND, LAG_BAND and LIVE_DISPERSION in Java.
         "const float kLagMaxDp = " + GlassMotionLight.LAG_MAX_DP + ";\n" +
+        // The thin edge (GlassEdgeModel): its bevel, how far out the outline looks, the lines'
+        // depth and width, their white and dark, and how a tilt moves them.
+        "const float kThinBevelDp = " + GlassEdgeModel.BEVEL_DP + ";\n" +
+        "const float kThinPull = " + GlassEdgeModel.PULL + ";\n" +
+        "const float kThinTiltBevel = " + GlassEdgeModel.TILT_BEVEL + ";\n" +
+        "const float kThinLineDp = " + GlassEdgeModel.LINE_DP + ";\n" +
+        "const float kThinLineWDp = " + GlassEdgeModel.LINE_WIDTH_DP + ";\n" +
+        "const float kThinLineMinPx = " + GlassEdgeModel.LINE_MIN_PX + ";\n" +
+        "const float kThinTiltLine = " + GlassEdgeModel.TILT_LINE + ";\n" +
+        "const float kThinSpec = " + GlassEdgeModel.SPEC + ";\n" +
+        "const float kThinDark = " + GlassEdgeModel.DARK + ";\n" +
+        "const float kThinDarkAll = " + GlassEdgeModel.DARK_ALL + ";\n" +
         "const float kLagBend = " + GlassRefraction.LAG_BEND + ";\n" +
         "const float kLagBand = " + GlassRefraction.LAG_BAND + ";\n" +
         "const float kLagLean = " + GlassRefraction.LAG_LEAN_GAIN + ";\n" +
@@ -1214,6 +1229,22 @@ public final class GlassRefraction {
         "        pull = bent;\n" +
         "    }\n" +
         "    float2 sampleCoord = fragCoord - nb * pull;\n" +
+        // The thin edge (GlassEdgeModel): no band, no bend, no lean; across a bevel of a few dp
+        // the picture just outside the outline is pressed in (outwardOffsetPx), and a tilt grows
+        // or shrinks the bevel a little. The face samples where it is, as today's beyond its band.
+        "    bool thin = uThinEdge > 0.0 && !beads;\n" +
+        "    float thinLean = 0.0;\n" +
+        "    if (thin) {\n" +
+        "        if (tilted) {\n" +
+        "            thinLean = clamp(-kTiltLean * dot(nb, uTilt), -1.0, 1.0);\n" +
+        "        }\n" +
+        "        float tb = min(kThinBevelDp * uDensity * (1.0 + kThinTiltBevel * thinLean), hs);\n" +
+        "        t = clamp(inside / max(tb, 0.001), 0.0, 1.0);\n" +
+        "        float tu = 1.0 - t;\n" +
+        "        pull = 0.0;\n" +
+        "        bendV = float2(0.0, 0.0);\n" +
+        "        sampleCoord = fragCoord + nb * (kThinPull * tb * tu * tu);\n" +
+        "    }\n" +
         // The tilted slab's face (tiltOffset). It moves the whole face's picture alike, so it
         // takes no colour split of its own: split there, every edge in the wallpaper would wear a
         // fringe, and the face would read three samples instead of one. The rim's extra bend
@@ -1267,6 +1298,12 @@ public final class GlassRefraction {
         "    }\n" +
         // Clear's face: the clearer picture shows through by uFaceClarity everywhere, the band
         // included, where one is handed in (uFaceClarity is 0 where none is). At 0 nothing runs.
+        // The thin edge's bevel shows the clearer frame, all of it at the outline, where one of
+        // its own is bound; the frost bound in its place adds nothing.
+        "    if (thin) {\n" +
+        "        float xt = 1.0 - t;\n" +
+        "        clarityK = uThinEdge > 1.5 ? xt * xt * (3.0 - 2.0 * xt) : 0.0;\n" +
+        "    }\n" +
         "    if (faceMix > 0.0) {\n" +
         "        clarityK = mix(clarityK, 1.0, faceMix);\n" +
         "    }\n" +
@@ -1296,6 +1333,12 @@ public final class GlassRefraction {
         "    float boldS = uDisp > kGlintDisp ? (uDisp - kGlintDisp) / (kMaxDisp - kGlintDisp) : 0.0;\n" +
         "    float rimSplit = uDisp > 0.0 ? min(uDisp, kGlintDisp) / kMaxDisp * rimCw * kRimSplitDp * uDensity\n" +
         "        * (1.0 - clamp(uClarity / kSharpClarity, 0.0, 1.0)) : 0.0;\n" +
+        // The thin edge parts no colours.
+        "    if (thin) {\n" +
+        "        split = 0.0;\n" +
+        "        rimSplit = 0.0;\n" +
+        "        boldS = 0.0;\n" +
+        "    }\n" +
         "    half4 col = half4(0.0);\n" +
         "    if (split > 0.0) {\n" +
         "        float2 fr = framePx(sampleCoord + sn * split);\n" +
@@ -1342,6 +1385,21 @@ public final class GlassRefraction {
         // and the hue is kept: a pale sky's edge stays blue rather than going cyan or white. The
         // min under the alpha is only a guard. Pixels past kGlowReachDp skip it. gatheredLit in
         // Java.
+        // The thin edge's light instead of the gathered light: a thin white line where the
+        // outline faces the key light (uKeyLight, which a tilt turns) and a thin dark line all
+        // round, darkest facing away; the same white on every channel, so no colour is added.
+        // lineWeight, specShare, darkShare and lit in GlassEdgeModel.
+        "    if (thin) {\n" +
+        "        float tc = dot(n, uKeyLight);\n" +
+        "        float tlc = kThinLineDp * uDensity * (1.0 + kThinTiltLine * thinLean);\n" +
+        "        float tlw = max(kThinLineWDp * uDensity, kThinLineMinPx);\n" +
+        "        float td = (max(inside, 0.0) - tlc) / tlw;\n" +
+        "        float tline = exp(-td * td);\n" +
+        "        float tspec = tc > 0.0 ? kThinSpec * tc * tc : 0.0;\n" +
+        "        float tdark = kThinDark * (kThinDarkAll + (1.0 - kThinDarkAll) * (tc < 0.0 ? tc * tc : 0.0));\n" +
+        "        col.rgb = min(half3(col.a), col.rgb * half(1.0 - tdark * tline) + half3(tspec * tline) * col.a);\n" +
+        "    }\n" +
+        "    if (!thin)\n" +
         "    if (inside < kGlowReachDp * uDensity) {\n" +
         "        float glow = exp(-max(inside, 0.0) / (kGlowDp * uDensity));\n" +
         "        float pale = dot(float3(col.rgb), kLumaW);\n" +
@@ -2464,6 +2522,8 @@ public final class GlassRefraction {
         private float mKeyX = Float.NaN, mKeyY;
         /** {@code uRoomKey} as last written; (0, 0) is the light fixed to the slab. */
         private float mRoomX, mRoomY;
+        /** {@code uThinEdge} as last written ({@link GlassEdgeModel}); 0 is today's rim. */
+        private float mThinEdge;
         private final float[] mKeyNext = new float[2];
         /** Whether {@code sharp} is a clearer frame of its own, not the frost bound in its place. */
         private boolean mSharpDistinct;
@@ -2730,6 +2790,7 @@ public final class GlassRefraction {
          * a second sample of the same picture.
          */
         private void syncClarity() {
+            syncThinEdge();
             Look look = mLook;
             float clarity = look != null && mSharpBound ? look.clarity() : 0f;
             if (clarity != mClarityWritten) {
@@ -2763,6 +2824,7 @@ public final class GlassRefraction {
          * numbers. Identity under a {@code RenderEffect}, where the content is the view itself.
          */
         public void setAim(float scaleX, float scaleY, float offsetX, float offsetY) {
+            syncThinEdge();
             if (mScaleX == scaleX && mScaleY == scaleY && mOffsetX == offsetX && mOffsetY == offsetY) return;
             mScaleX = scaleX;
             mScaleY = scaleY;
@@ -2924,6 +2986,18 @@ public final class GlassRefraction {
             mRoomY = y;
             mShader.setFloatUniform("uRoomKey", x, y);
             syncKeyLight();
+        }
+
+        /**
+         * Experiment ({@link GlassEdgeModel}): {@code uThinEdge} from {@code debug.tl.glass_edge}
+         * and whether a clearer frame of its own is bound; written only on a change. Asked on each
+         * {@link #setAim} and each clarity change.
+         */
+        private void syncThinEdge() {
+            float want = GlassEdgeModel.thinNow() ? (mSharpBound && mSharpDistinct ? 2f : 1f) : 0f;
+            if (want == mThinEdge) return;
+            mThinEdge = want;
+            mShader.setFloatUniform("uThinEdge", want);
         }
 
         public void clearMotion() {
