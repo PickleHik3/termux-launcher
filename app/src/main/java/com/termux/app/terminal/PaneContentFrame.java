@@ -45,7 +45,7 @@ import com.termux.view.TerminalView;
  * disagreed — and along a straight edge the stroke, not the arc, is what the text is held off.
  */
 public class PaneContentFrame extends FrameLayout implements TerminalView.PaddingFillListener,
-        com.termux.app.chrome.LiveBackdrop.Container {
+        com.termux.app.chrome.LiveBackdrop.Container, com.termux.app.chrome.CaptureStandIn.Routed {
 
     /** How far off the rim's inner edge the text is kept along a straight edge. */
     private static final float EDGE_GAP_DP = 2f;
@@ -715,6 +715,9 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      */
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        // A page-layer capture draws a live slab as its still frame (CaptureStandIn).
+        if (child != mContent && com.termux.app.chrome.CaptureStandIn.drawChild(canvas, this, child))
+            return false;
         if (child == mContent) drawBezel(canvas);
         if (child != mContent || !drawPaddingFillBand(canvas))
             return super.drawChild(canvas, child, drawingTime);

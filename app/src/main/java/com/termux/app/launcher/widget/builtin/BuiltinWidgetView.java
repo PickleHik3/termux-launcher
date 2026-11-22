@@ -45,7 +45,8 @@ import java.util.List;
  * sources run from attach to detach across measures.</p>
  */
 public abstract class BuiltinWidgetView extends FrameLayout
-        implements com.termux.app.theme.TextScale.Follower {
+        implements com.termux.app.theme.TextScale.Follower,
+        com.termux.app.chrome.CaptureStandIn.Routed {
     /** One editable setting of a widget, offered by the settings sheet. */
     public static final class ConfigField {
         /**
@@ -395,6 +396,13 @@ public abstract class BuiltinWidgetView extends FrameLayout
         float density = getResources().getDisplayMetrics().density;
         return BuiltinWidgetSpan.forSize(widthPx / density, heightPx / density,
             cellColumns, cellRows);
+    }
+
+    /** A page-layer capture draws the live slab as its still frame (CaptureStandIn). */
+    @Override protected boolean drawChild(@NonNull android.graphics.Canvas canvas,
+                                          @NonNull View child, long drawingTime) {
+        if (com.termux.app.chrome.CaptureStandIn.drawChild(canvas, this, child)) return false;
+        return super.drawChild(canvas, child, drawingTime);
     }
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {

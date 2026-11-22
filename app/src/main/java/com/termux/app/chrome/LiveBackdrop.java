@@ -173,6 +173,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull private final ArrayList<View> mExpand = new ArrayList<>();
     /** The pages the page layer holds, bottom first. */
     @NonNull private final ArrayList<View> mPages = new ArrayList<>();
+    /** Draws a page into the frozen layer's capture with its live slabs standing in. */
+    @NonNull private final CaptureStandIn mStandIn = new CaptureStandIn();
     @NonNull private float[] mPoses = new float[BackdropLayers.POSE_STRIDE * 4];
     private int mPoseCount;
     /** The wall's children's coordinates to the root's, and back. */
@@ -1659,7 +1661,9 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     // matrix, drawn when the layer is ({@link LivePicture#redrawPages}).
                     canvas.scale(1f / scale, 1f / scale);
                     canvas.translate(gutter, gutter);
-                    page.draw(canvas);
+                    // Live slabs stand in as their still frames: the capture's renderer must not
+                    // draw a node the window draws with live glass in it (CaptureStandIn).
+                    mStandIn.drawPage(canvas, page);
                 } finally {
                     node.endRecording();
                 }
@@ -1711,7 +1715,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 canvas.translate(page.getLeft(), page.getTop());
                 Matrix own = page.getMatrix();
                 if (!own.isIdentity()) canvas.concat(own);
-                page.draw(canvas);
+                mStandIn.drawPage(canvas, page);
                 canvas.restoreToCount(save);
             } else {
                 ((Container) wall).drawChildForBackdrop(canvas, page);
