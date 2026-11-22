@@ -111,6 +111,10 @@ public final class WallpaperBackdropView extends View {
             }
             mFrame = frame;
             mFrameRect.set(frameRect);
+            if (MotionLog.enabled) { // DIAG(scene-flash)
+                MotionLog.log("scene-backdrop", "bitmap " + frame.getWidth() + "x" + frame.getHeight()
+                    + " rect=" + frameRect.toShortString() + " crossfade=" + crossfade);
+            }
         }
         mDimColor = dimColor;
         mDimPaint.setColor(dimColor);
@@ -149,6 +153,7 @@ public final class WallpaperBackdropView extends View {
     /** Puts the backdrop away and lets go of its frames, so the cache can recycle them. */
     public void hide() {
         boolean wasShowing = mFrame != null;
+        if (wasShowing && MotionLog.enabled) MotionLog.log("scene-backdrop", "hide"); // DIAG(scene-flash)
         mFrame = null;
         mPreviousFrame = null;
         mCrossfade.cancel();
@@ -213,6 +218,48 @@ public final class WallpaperBackdropView extends View {
     /** Frame-source counter for the idle audit: wallpaperCrossfade. */
     private static final com.termux.terminal.FrameProbe.Source FRAMES = com.termux.terminal.FrameProbe.source("wallpaperCrossfade");
 
+    // DIAG(scene-flash)
+    private float mDiagAlpha = -1f;
+    private int mDiagVis = -1;
+    private int mDiagBw = -1, mDiagBh = -1, mDiagL = Integer.MIN_VALUE, mDiagT = Integer.MIN_VALUE,
+        mDiagR = Integer.MIN_VALUE, mDiagB = Integer.MIN_VALUE, mDiagVw = -1, mDiagVh = -1;
+    private float mDiagOffset = Float.NaN;
+
+    // DIAG(scene-flash)
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(visibility);
+        if (MotionLog.enabled && visibility != mDiagVis) {
+            mDiagVis = visibility;
+            MotionLog.log("scene-backdrop", "visibility=" + visibility + " parent="
+                + (getParent() == null ? "null" : getParent().getClass().getSimpleName()));
+        }
+    }
+
+    // DIAG(scene-flash)
+    @Override
+    public void setAlpha(float alpha) {
+        super.setAlpha(alpha);
+        if (MotionLog.enabled && alpha != mDiagAlpha) {
+            mDiagAlpha = alpha;
+            MotionLog.log("scene-backdrop", "alpha=" + alpha);
+        }
+    }
+
+    // DIAG(scene-flash)
+    private void diagDraw(@NonNull Canvas canvas, @NonNull Bitmap frame, float offsetPx) {
+        int bw = frame.getWidth(), bh = frame.getHeight();
+        if (bw == mDiagBw && bh == mDiagBh && mDest.left == mDiagL && mDest.top == mDiagT
+            && mDest.right == mDiagR && mDest.bottom == mDiagB && getWidth() == mDiagVw
+            && getHeight() == mDiagVh && offsetPx == mDiagOffset) return;
+        mDiagBw = bw; mDiagBh = bh; mDiagL = mDest.left; mDiagT = mDest.top;
+        mDiagR = mDest.right; mDiagB = mDest.bottom; mDiagVw = getWidth(); mDiagVh = getHeight();
+        mDiagOffset = offsetPx;
+        MotionLog.log("scene-backdrop", "draw dest=" + mDest.toShortString() + " bitmap=" + bw + "x" + bh
+            + " view=" + getWidth() + "x" + getHeight() + " offsetPx=" + offsetPx
+            + " hw=" + canvas.isHardwareAccelerated() + " fading=" + (mPreviousFrame != null));
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         Bitmap frame = mFrame;
@@ -223,6 +270,7 @@ public final class WallpaperBackdropView extends View {
         // The dim covers the view whatever the offset; only the picture slides under it. The
         // frame is wider than the screen by the offset's whole travel, so no edge ever shows.
         float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
+        if (MotionLog.enabled) diagDraw(canvas, frame, offsetPx); // DIAG(scene-flash)
         int save = canvas.save();
         canvas.translate(-offsetPx, 0f);
         if (fading) {

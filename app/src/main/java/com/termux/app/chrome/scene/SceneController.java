@@ -1,6 +1,7 @@
 package com.termux.app.chrome.scene;
 
 import android.app.Activity;
+import com.termux.app.chrome.MotionLog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -460,6 +461,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
         host.addView(layer, index, lp);
+        diagPlacement("install", layer, host); // DIAG(scene-flash)
         mContainer.addOnLayoutChangeListener(mPlace);
         place();
         installInvalTrace(layer);
@@ -548,6 +550,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         mContainer.removeOnLayoutChangeListener(mPlace);
         removeInvalTrace();
         layer.destroy();
+        diagPlacement("remove", layer, layer.getParent() instanceof ViewGroup ? (ViewGroup) layer.getParent() : null); // DIAG(scene-flash)
         if (layer.getParent() instanceof ViewGroup) ((ViewGroup) layer.getParent()).removeView(layer);
         LiveSceneFrame.clear();
     }
@@ -639,5 +642,22 @@ public final class SceneController implements LatencyProbe.CommitListener {
         lp.leftMargin = left;
         lp.topMargin = top;
         layer.setLayoutParams(lp);
+        // DIAG(scene-flash)
+        if (MotionLog.enabled) {
+            MotionLog.log("scene-layer", "place w=" + w + " h=" + h + " left=" + left + " top=" + top
+                + " origin=" + origin.getClass().getSimpleName());
+        }
+    }
+
+    // DIAG(scene-flash): where the layer sits among its parent's children, and where the backdrop is.
+    private void diagPlacement(@NonNull String what, @NonNull SceneLayerView layer, @Nullable ViewGroup host) {
+        if (!MotionLog.enabled) return;
+        MotionLog.log("scene-layer", what + " host=" + (host == null ? "null" : host.getClass().getSimpleName())
+            + " layerIndex=" + (host == null ? -1 : host.indexOfChild(layer))
+            + " backdropIndex=" + (host == null || mBackdrop == null ? -1 : host.indexOfChild(mBackdrop))
+            + " backdropParent=" + (mBackdrop == null || mBackdrop.getParent() == null ? "null"
+                : mBackdrop.getParent().getClass().getSimpleName())
+            + " backdropVis=" + (mBackdrop == null ? -1 : mBackdrop.getVisibility())
+            + " children=" + (host == null ? -1 : host.getChildCount()));
     }
 }

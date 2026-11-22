@@ -748,7 +748,21 @@ public final class PanelBackdrop {
             canvas.scale(mScale, mScale);
             canvas.drawBitmap(bitmap, 0f, 0f, mPaint);
             canvas.restoreToCount(save);
+            // DIAG(scene-flash): the snapshot's size, scale and margin on change.
+            if (MotionLog.enabled) {
+                String diag = "surface=" + mSurface.getClass().getSimpleName() + "@"
+                    + Integer.toHexString(System.identityHashCode(mSurface)) + " w=" + mSurface.getWidth()
+                    + " h=" + mSurface.getHeight() + " bitmap=" + bitmap.getWidth() + "x" + bitmap.getHeight()
+                    + " scale=" + mScale + " margin=" + mMargin + " hw=" + canvas.isHardwareAccelerated();
+                if (!diag.equals(mDiagLast)) {
+                    mDiagLast = diag;
+                    MotionLog.log("scene-snapshot", diag);
+                }
+            }
         }
+
+        // DIAG(scene-flash)
+        @Nullable private String mDiagLast;
 
         @Override
         public void setAlpha(int alpha) {
