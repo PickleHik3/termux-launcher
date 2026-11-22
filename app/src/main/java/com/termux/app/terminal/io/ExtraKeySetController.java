@@ -226,6 +226,13 @@ public final class ExtraKeySetController {
         mRidePose.at(transition, settled, arriving, share, fromRight, wallWidthPx);
         bar.ride(mRidePose.leavingTx, mRidePose.leavingAlpha, mRidePose.arrivingTx,
             mRidePose.arrivingAlpha);
+        if (com.termux.app.chrome.MotionLog.enabled) {
+            com.termux.app.chrome.MotionLog.log("xkeys-ride", "from=" + mTarget
+                + " to=" + mRideTarget + " progress=" + share
+                + " leavingTx=" + mRidePose.leavingTx + " leavingAlpha=" + mRidePose.leavingAlpha
+                + " arrivingTx=" + mRidePose.arrivingTx
+                + " arrivingAlpha=" + mRidePose.arrivingAlpha + " barW=" + bar.getWidth());
+        }
     }
 
     /** The pose of the last ridden frame, for the motion log. */
