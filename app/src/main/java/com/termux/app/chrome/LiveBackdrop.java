@@ -970,6 +970,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             below instanceof SceneLayerView, below instanceof WallpaperBackdropView);
         if (how == LiveGround.Draw.SKIP) return;
         if (how == LiveGround.Draw.SCENE_FRAME && frame != null) {
+            if (FlashBisect.skips("beneath")) return; // DIAG(scene-flash2)
             if (!frame.bitmap.isRecycled() && below.getVisibility() == View.VISIBLE) {
                 mSceneDest.set(below.getLeft(), below.getTop(), below.getRight(), below.getBottom());
                 if (MotionLog.enabled) diagSceneDest(frame.bitmap, canvas); // DIAG(scene-flash)
@@ -1566,6 +1567,12 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             followPages(picture, aim, turned, samePages);
             return true;
         }
+        // DIAG(scene-flash2): "capture" takes no page capture at rest; the held layer stays.
+        if (FlashBisect.skips("capture")) {
+            if (!held) return false;
+            followPages(picture, aim, turned, samePages);
+            return true;
+        }
         refresh.taken(now);
         if (held) picture.cancelCapture();
         if (!startPageCapture(picture) || !picture.hasPageLayer()) return false;
@@ -1784,12 +1791,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 }
             }
             boolean frozenReady = picture.holdsFrozen() && picture.hasPageLayer();
-            boolean pagesHeld = holder != null && BackdropLayers.holdsPages(place, mode,
+            boolean pagesHeld = !FlashBisect.skips("pages") // DIAG(scene-flash2)
+                && holder != null && BackdropLayers.holdsPages(place, mode,
                 BackdropLayers.Move.SHIFT, frozenReady, seams);
             LiveSceneFrame.Frame scene = LiveSceneFrame.current();
             boolean groundReady;
             if (scene != null) {
-                groundReady = !scene.bitmap.isRecycled() && sceneRegion(onPage, surface,
+                groundReady = !FlashBisect.skips("ground") // DIAG(scene-flash2)
+                    && !scene.bitmap.isRecycled() && sceneRegion(onPage, surface,
                     margin, reach);
                 mGroundBitmap = null;
             } else {

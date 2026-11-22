@@ -1216,6 +1216,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             canvas.restoreToCount(save);
             return;
         }
+        // DIAG(scene-flash2): "pane" leaves a slab's live draw out.
+        if (liveFrame != null && com.termux.app.chrome.FlashBisect.skips("pane")) return;
         // The scene went off: the still frame goes back on the paint.
         if (liveFrame == null && mLiveGen != NOT_LIVE) syncRefraction();
         // Live blur: what is beneath, bent, in place of the frame; the layers below go on top.
