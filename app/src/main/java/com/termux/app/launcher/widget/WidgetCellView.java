@@ -25,8 +25,7 @@ import androidx.core.view.ViewCompat;
 import com.termux.app.haptics.Haptics;
 
 /** Hard visual and hit boundary around one provider-owned host view. */
-public final class WidgetCellView extends FrameLayout
-        implements com.termux.app.chrome.CaptureStandIn.Routed {
+public final class WidgetCellView extends FrameLayout {
     public enum DownRegion { LAUNCHER_GUTTER, NON_INTERACTIVE_PROVIDER,
         INTERACTIVE_PROVIDER, SCROLLING_PROVIDER }
 
@@ -296,13 +295,6 @@ public final class WidgetCellView extends FrameLayout
             current = parent instanceof View ? (View) parent : null;
         }
         return new Rect(left, top, left + view.getWidth(), top + view.getHeight());
-    }
-
-    /** A page-layer capture draws a live slab in here as its still frame (CaptureStandIn). */
-    @Override protected boolean drawChild(@NonNull Canvas canvas, @NonNull View child,
-                                          long drawingTime) {
-        if (com.termux.app.chrome.CaptureStandIn.drawChild(canvas, this, child)) return false;
-        return super.drawChild(canvas, child, drawingTime);
     }
 
     @Override protected void dispatchDraw(@NonNull Canvas canvas) {
