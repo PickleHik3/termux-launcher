@@ -34,6 +34,11 @@ public final class GlassRealOptics {
     static final float F0 = 0.04f;
     /** White added on the far rim's line per unit of reflectance gained over rest. */
     static final float FRESNEL_GAIN = 1.5f;
+    /**
+     * The most a turn's Fresnel adds to a rim's line, approached softly: a turned side brightens
+     * without outshining the baseline round the rest of the outline.
+     */
+    static final float FRESNEL_MAX = 0.3f;
     /** How much the far rim's line darkens at a whole sine of turn. */
     static final float FAR_DARK = 0.25f;
     /** How far the viewer stands from the glass, dp: the glint's travel per degree of turn. */
@@ -77,7 +82,8 @@ public final class GlassRealOptics {
         if (sine == 0f || along <= 0f) return 0f;
         double bevel = Math.toRadians(BEVEL_DEG);
         double turn = Math.asin(Math.min(Math.abs(sine), 1f));
-        return FRESNEL_GAIN * Math.max(0f, fresnel(bevel + turn * along) - fresnel(bevel));
+        float raw = FRESNEL_GAIN * Math.max(0f, fresnel(bevel + turn * along) - fresnel(bevel));
+        return (float) (FRESNEL_MAX * (1.0 - Math.exp(-raw / FRESNEL_MAX)));
     }
 
     /**

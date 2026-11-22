@@ -77,6 +77,38 @@ public class GlassRealOpticsTest {
     }
 
     @Test
+    public void everySideKeepsItsBaselineUnderAHorizontalTurn() {
+        float[][] normals = {{0f, -1f}, {0f, 1f}, {-1f, 0f}, {1f, 0f}};
+        float[] key = new float[2];
+        // At rest the top, facing the key light up and to the left, is the brightest of the four.
+        GlassRefraction.keyLight(0f, 0f, 0f, 0f, DENSITY, key);
+        float top = GlassEdgeModel.specShare(dot(normals[0], key));
+        for (float[] n : normals) {
+            float white = GlassEdgeModel.specShare(dot(n, key));
+            assertTrue(white >= GlassEdgeModel.BASE);
+            assertTrue(top >= white);
+        }
+        for (float sign : new float[] {-1f, 1f}) {
+            float s = sine(30) * sign;
+            GlassRefraction.keyLight(s, 0f, 0f, 0f, DENSITY, key);
+            for (float[] n : normals) {
+                float along = n[0] * sign;
+                float white = GlassEdgeModel.specShare(dot(n, key))
+                    + GlassRealOptics.rimFresnel(Math.abs(s), along);
+                assertTrue("baseline at " + n[0] + "," + n[1] + " turned " + sign,
+                    white >= GlassEdgeModel.BASE);
+                assertTrue("never outshines by much", white <= GlassEdgeModel.BASE
+                    + GlassEdgeModel.SPEC + GlassRealOptics.FRESNEL_MAX + 1e-6f);
+            }
+        }
+        assertTrue(GlassRealOptics.rimFresnel(1f, 1f) < GlassRealOptics.FRESNEL_MAX);
+    }
+
+    private static float dot(float[] n, float[] k) {
+        return n[0] * k[0] + n[1] * k[1];
+    }
+
+    @Test
     public void scaleMagnifiesALittleAndMovesTheLines() {
         assertEquals(1f, GlassRealOptics.magnify(1f), 0f);
         assertEquals(1f, GlassRealOptics.lineScale(1f), 0f);

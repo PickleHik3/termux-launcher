@@ -47,7 +47,13 @@ public final class GlassEdgeModel {
     /** How far a whole tilt lean moves the lines in (or out), as a share of their depth. {@code kThinTiltLine}. */
     static final float TILT_LINE = 0.5f;
     /** The specular line's white at its peak, facing the key light squarely. {@code kThinSpec}. */
-    static final float SPEC = 0.35f;
+    static final float SPEC = 0.25f;
+    /**
+     * The white every side's line keeps, top, bottom, sides and corners alike, so the whole
+     * outline reads at rest and under any turn; the key light's lobe ({@link #SPEC}) and a turn's
+     * Fresnel only add to it. {@code kThinBase}.
+     */
+    static final float BASE = 0.18f;
     /** The dark line's darkening at its peak, facing straight away. {@code kThinDark}. */
     static final float DARK = 0.3f;
     /** The share of the dark line every side keeps, so the outline reads crisp all round. {@code kThinDarkAll}. */
@@ -104,7 +110,7 @@ public final class GlassEdgeModel {
 
     /** The specular line's white for an outline facing the key light by cosine {@code c}. */
     static float specShare(float c) {
-        return c > 0f ? SPEC * c * c : 0f;
+        return BASE + (c > 0f ? SPEC * c * c : 0f);
     }
 
     /** The dark line's darkening for an outline facing the key light by cosine {@code c}. */

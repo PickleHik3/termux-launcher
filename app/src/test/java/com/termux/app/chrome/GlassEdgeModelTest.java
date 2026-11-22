@@ -75,9 +75,9 @@ public class GlassEdgeModelTest {
 
     @Test
     public void whiteFacesTheLightAndDarkFacesAway() {
-        assertEquals(GlassEdgeModel.SPEC, GlassEdgeModel.specShare(1f), 1e-6f);
-        assertEquals(0f, GlassEdgeModel.specShare(-1f), 0f);
-        assertEquals(0f, GlassEdgeModel.specShare(0f), 0f);
+        assertEquals(GlassEdgeModel.BASE + GlassEdgeModel.SPEC, GlassEdgeModel.specShare(1f), 1e-6f);
+        assertEquals(GlassEdgeModel.BASE, GlassEdgeModel.specShare(-1f), 0f);
+        assertEquals(GlassEdgeModel.BASE, GlassEdgeModel.specShare(0f), 0f);
         assertTrue(GlassEdgeModel.darkShare(-1f) > GlassEdgeModel.darkShare(1f));
         assertEquals(GlassEdgeModel.DARK, GlassEdgeModel.darkShare(-1f), 1e-6f);
         assertEquals(GlassEdgeModel.DARK * GlassEdgeModel.DARK_ALL, GlassEdgeModel.darkShare(1f), 1e-6f);

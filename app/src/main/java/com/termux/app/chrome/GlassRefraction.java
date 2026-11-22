@@ -889,12 +889,14 @@ public final class GlassRefraction {
         "const float kThinLineWDp = " + GlassEdgeModel.LINE_WIDTH_DP + ";\n" +
         "const float kThinLineMinPx = " + GlassEdgeModel.LINE_MIN_PX + ";\n" +
         "const float kThinTiltLine = " + GlassEdgeModel.TILT_LINE + ";\n" +
+        "const float kThinBase = " + GlassEdgeModel.BASE + ";\n" +
         "const float kThinSpec = " + GlassEdgeModel.SPEC + ";\n" +
         "const float kThinDark = " + GlassEdgeModel.DARK + ";\n" +
         "const float kThinDarkAll = " + GlassEdgeModel.DARK_ALL + ";\n" +
         "const float kRealBevel = " + (float) Math.toRadians(GlassRealOptics.BEVEL_DEG) + ";\n" +
         "const float kRealF0 = " + GlassRealOptics.F0 + ";\n" +
         "const float kRealFresnelGain = " + GlassRealOptics.FRESNEL_GAIN + ";\n" +
+        "const float kRealFresnelMax = " + GlassRealOptics.FRESNEL_MAX + ";\n" +
         "const float kRealFarDark = " + GlassRealOptics.FAR_DARK + ";\n" +
         "const float kLagBend = " + GlassRefraction.LAG_BEND + ";\n" +
         "const float kLagBand = " + GlassRefraction.LAG_BAND + ";\n" +
@@ -1078,7 +1080,8 @@ public final class GlassRefraction {
         "    float a = min(kRealBevel + asin(min(s, 1.0)) * along, 1.5707963);\n" +
         "    float m = 1.0 - cos(a);\n" +
         "    float m0 = 1.0 - cos(kRealBevel);\n" +
-        "    return kRealFresnelGain * max((1.0 - kRealF0) * (m * m * m * m * m - m0 * m0 * m0 * m0 * m0), 0.0);\n" +
+        "    float raw = kRealFresnelGain * max((1.0 - kRealF0) * (m * m * m * m * m - m0 * m0 * m0 * m0 * m0), 0.0);\n" +
+        "    return kRealFresnelMax * (1.0 - exp(-raw / kRealFresnelMax));\n" +
         "}\n" +
         "half4 main(float2 fragCoord) {\n" +
         "    float2 center = (uRectMin + uRectMax) * 0.5;\n" +
@@ -1432,7 +1435,7 @@ public final class GlassRefraction {
         "        }\n" +
         "        float td = (max(inside, 0.0) - tlc) / tlw;\n" +
         "        float tline = exp(-td * td);\n" +
-        "        float tspec = tc > 0.0 ? kThinSpec * tc * tc : 0.0;\n" +
+        "        float tspec = kThinBase + (tc > 0.0 ? kThinSpec * tc * tc : 0.0);\n" +
         "        float tdark = kThinDark * (kThinDarkAll + (1.0 - kThinDarkAll) * (tc < 0.0 ? tc * tc : 0.0));\n" +
         // The real slab turned: the bevel facing away catches more light (Fresnel) and darkens a
         // little behind it (a longer path through the glass).
