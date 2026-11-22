@@ -376,7 +376,7 @@ public final class LivePicture implements GlassPicture {
         if (mBlur == null) return;
         RenderEffect effect = layerEffect();
         mBlur.setRenderEffect(effect);
-        if (mSceneGround != null) mSceneGround.setRenderEffect(effect);
+        if (mSceneGround != null) mSceneGround.setRenderEffect(null); // DIAG(scene-flash-exp)
         // A change of radius, tint or frost reaches the frozen pages layer at once.
         if (mPage != null) mPage.setRenderEffect(effect);
     }
@@ -887,7 +887,7 @@ public final class LivePicture implements GlassPicture {
         mGroundRect.set(sceneInRoot);
         if (mSceneGround == null) {
             mSceneGround = new RenderNode("LiveBackdrop.sceneGround");
-            mSceneGround.setRenderEffect(layerEffect());
+            mSceneGround.setRenderEffect(null); // DIAG(scene-flash-exp): no effect on the scene ground
         }
         int w = quarter(mSceneRegion.width());
         int h = quarter(mSceneRegion.height());
