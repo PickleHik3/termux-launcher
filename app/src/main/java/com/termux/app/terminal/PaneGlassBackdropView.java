@@ -22,6 +22,7 @@ import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.chrome.GlassFilters;
 import com.termux.app.chrome.GlassMotionGate;
 import com.termux.app.chrome.GlassMotionLight;
+import com.termux.app.chrome.GlassMotionModel;
 import com.termux.app.chrome.GlassRefraction;
 import com.termux.app.chrome.LiveGlassEffect;
 import com.termux.app.chrome.LivePicture;
@@ -99,6 +100,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @Nullable private GlassMotionLight mMotionLight;
     /** Scratch for the slab's corners on screen; a draw never allocates. */
     private final float[] mMotionCorners = new float[4];
+    /**
+     * Experiment ({@link GlassMotionModel}): the room's key light on this slab where it stands,
+     * written by {@link #driveMotionLight}; (0, 0) on the shipped model, the light fixed to the slab.
+     */
+    private final float[] mRoomKey = new float[2];
     /** Living glass's gate, shared by the motion light and the tilt; built on first use. */
     @Nullable private GlassMotionLight.Gate mMotionGate;
     /**
@@ -348,6 +354,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             postInvalidateOnAnimation();
         }
         GlassMotionLight light = mMotionLight;
+        boolean room = movesWithLight();
+        builder.setRoomKey(room ? mRoomKey[0] : 0f, room ? mRoomKey[1] : 0f);
         android.graphics.RenderEffect effect = builder.effect(width, height, mRadiusPx, look,
             light == null ? 0f : light.lagXPx(), light == null ? 0f : light.lagYPx(),
             mTilt[0], mTilt[1]);
@@ -952,7 +960,20 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         corners[2] = width;
         corners[3] = height;
         mPlacement.toScreen.mapPoints(corners);
-        return motionLight().onDraw(AnimationUtils.currentAnimationTimeMillis(),
+        long nowMs = AnimationUtils.currentAnimationTimeMillis();
+        GlassMotionModel model = GlassMotionModel.current(nowMs);
+        GlassMotionLight light = motionLight();
+        light.setModel(model);
+        if (model.roomLight) {
+            View root = getRootView();
+            GlassMotionModel.roomKeyLight((corners[0] + corners[2]) * 0.5f,
+                (corners[1] + corners[3]) * 0.5f, root.getWidth(), root.getHeight(),
+                getResources().getDisplayMetrics().density, mRoomKey);
+        } else {
+            mRoomKey[0] = 0f;
+            mRoomKey[1] = 0f;
+        }
+        return light.onDraw(nowMs,
             Math.min(corners[0], corners[2]), Math.min(corners[1], corners[3]),
             Math.max(corners[0], corners[2]), Math.max(corners[1], corners[3]));
     }
@@ -1274,6 +1295,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 }
                 program.setMotionLight(mMotionLight);
                 if (mPreviousProgram != null) mPreviousProgram.setMotionLight(mMotionLight);
+                program.setRoomKey(mRoomKey[0], mRoomKey[1]);
+                if (mPreviousProgram != null) mPreviousProgram.setRoomKey(mRoomKey[0], mRoomKey[1]);
                 // How far the slab is tipped, so the picture through it is displaced as through a
                 // tipped plate and its rim leans with the tip. Flat, (0, 0): the resting look.
                 if (readTilt()) {

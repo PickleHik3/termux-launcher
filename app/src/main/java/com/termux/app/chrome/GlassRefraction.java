@@ -748,6 +748,10 @@ public final class GlassRefraction {
         // world turns in a tipping plate's frame. keyLight in Java; never written by time, and
         // read only while the slab is live (glintW > 0).
         "uniform float2 uKeyLight;\n" +
+        // Experiment (GlassMotionModel): the key light as a light standing in the room sees this
+        // slab where it stands, a unit vector in its px axes; (0, 0), never written on the
+        // shipped model, is kKeyLight, the light fixed to the slab. restKey reads it.
+        "uniform float2 uRoomKey;\n" +
         // How far toward the clearer picture the rim goes while the slab moves, at a whole lean:
         // LIVE_CLARITY while a clearer frame of its own is bound, 0 while sharp is the frost
         // itself (or nothing), so a live rim then reads no extra sample.
@@ -982,6 +986,12 @@ public final class GlassRefraction {
         // exactly as before the travelling glint. gatherShare in Java.
         "float gatherShare(float2 n) {\n" +
         "    float c = max(dot(n, kKeyLight), 0.0);\n" +
+        "    return kAmbient + (1.0 - kAmbient) * (c > 0.0 ? pow(c, kKeyExp) : 0.0);\n" +
+        "}\n" +
+        // Experiment (GlassMotionModel): gatherShare's wide lobe under the room's light uRoomKey
+        // instead of kKeyLight; read only while uRoomKey is written.
+        "float roomGatherShare(float2 n) {\n" +
+        "    float c = max(dot(n, uRoomKey), 0.0);\n" +
         "    return kAmbient + (1.0 - kAmbient) * (c > 0.0 ? pow(c, kKeyExp) : 0.0);\n" +
         "}\n" +
         // The live glint's narrow lobe on an outline facing uKeyLight by c, the cosine: nothing
@@ -1340,6 +1350,13 @@ public final class GlassRefraction {
         "            k = glow * (mix(gatherShare(n), liveGatherShare(n), glintW) + 1.5 * touchG)\n" +
         "                * (1.0 - kPaleCut * pale) * uEdgeGain;\n" +
         "        }\n" +
+        // Experiment (GlassMotionModel): under the room's light (uRoomKey written) the rest share
+        // is that light's lobe, swapped in for the slab's own where the glint leaves it a part.
+        // Never written on the shipped model, so this is skipped there.
+        "        if (uRoomKey.x != 0.0 || uRoomKey.y != 0.0) {\n" +
+        "            k = k + glow * (1.0 - glintW) * (roomGatherShare(n) - gatherShare(n))\n" +
+        "                * (1.0 - kPaleCut * pale) * uEdgeGain;\n" +
+        "        }\n" +
         // A tilted slab's edge rising toward the viewer catches more of the light, the edge going
         // away less, by kTiltLight per whole tilt lean; still held under the headroom below.
         // tiltLight in Java.
@@ -1465,8 +1482,18 @@ public final class GlassRefraction {
      */
     static void keyLight(float tiltX, float tiltY, float lagXPx, float lagYPx, float density,
                          @NonNull float[] out) {
-        out[0] = KEY_LIGHT_X;
-        out[1] = KEY_LIGHT_Y;
+        keyLight(KEY_LIGHT_X, KEY_LIGHT_Y, tiltX, tiltY, lagXPx, lagYPx, density, out);
+    }
+
+    /**
+     * {@link #keyLight(float, float, float, float, float, float[])} turning the key light
+     * {@code (baseX, baseY)}, a unit vector, instead of the fixed one: the room's light
+     * ({@link GlassMotionModel#roomKeyLight}) on the experimental motion models.
+     */
+    static void keyLight(float baseX, float baseY, float tiltX, float tiltY, float lagXPx,
+                         float lagYPx, float density, @NonNull float[] out) {
+        out[0] = baseX;
+        out[1] = baseY;
         float gain = LAG_LEAN_GAIN / (GlassMotionLight.LAG_MAX_DP * Math.max(density, 1e-3f));
         float leanX = lagXPx * gain, leanY = lagYPx * gain;
         float lean = (float) Math.hypot(leanX, leanY);
@@ -1485,10 +1512,10 @@ public final class GlassRefraction {
         float sin2 = 2f * s * (float) Math.sqrt(1f - s * s);
         // The light (KEY_LIGHT, KEY_LIGHT_RISE) over its in-plane length: along the tilt it turns
         // with the rise toward -d; across it, it is unmoved.
-        float along = KEY_LIGHT_X * dx + KEY_LIGHT_Y * dy;
+        float along = baseX * dx + baseY * dy;
         float turned = along * cos2 - KEY_LIGHT_RISE * sin2;
-        float lx = KEY_LIGHT_X + dx * (turned - along);
-        float ly = KEY_LIGHT_Y + dy * (turned - along);
+        float lx = baseX + dx * (turned - along);
+        float ly = baseY + dy * (turned - along);
         float length = (float) Math.hypot(lx, ly);
         if (!(length > 1e-4f)) return;
         out[0] = lx / length;
@@ -2435,6 +2462,8 @@ public final class GlassRefraction {
         private float mTiltX = Float.NaN, mTiltY;
         /** {@code uKeyLight} as last written, and scratch for the next. */
         private float mKeyX = Float.NaN, mKeyY;
+        /** {@code uRoomKey} as last written; (0, 0) is the light fixed to the slab. */
+        private float mRoomX, mRoomY;
         private final float[] mKeyNext = new float[2];
         /** Whether {@code sharp} is a clearer frame of its own, not the frost bound in its place. */
         private boolean mSharpDistinct;
@@ -2871,7 +2900,8 @@ public final class GlassRefraction {
             float lagX = Float.isNaN(mLagX) ? 0f : mLagX;
             float lagY = Float.isNaN(mLagX) ? 0f : mLagY;
             float[] key = mKeyNext;
-            keyLight(tiltX, tiltY, lagX, lagY, mDensity, key);
+            if (mRoomX == 0f && mRoomY == 0f) keyLight(tiltX, tiltY, lagX, lagY, mDensity, key);
+            else keyLight(mRoomX, mRoomY, tiltX, tiltY, lagX, lagY, mDensity, key);
             if (mKeyX == key[0] && mKeyY == key[1]) return;
             mKeyX = key[0];
             mKeyY = key[1];
@@ -2879,9 +2909,27 @@ public final class GlassRefraction {
         }
 
         /** No lag and no tilt: the resting look, which is every surface at rest. */
+        /**
+         * Experiment ({@link GlassMotionModel}): the key light a light standing in the room casts
+         * on this slab where it stands ({@link GlassMotionModel#roomKeyLight}), a unit vector;
+         * (0, 0) is the shipped light fixed to the slab. Written only on a change.
+         */
+        public void setRoomKey(float x, float y) {
+            if (Float.isNaN(x) || Float.isNaN(y)) {
+                x = 0f;
+                y = 0f;
+            }
+            if (mRoomX == x && mRoomY == y) return;
+            mRoomX = x;
+            mRoomY = y;
+            mShader.setFloatUniform("uRoomKey", x, y);
+            syncKeyLight();
+        }
+
         public void clearMotion() {
             setLag(0f, 0f);
             setTilt(0f, 0f);
+            setRoomKey(0f, 0f);
         }
 
         /**

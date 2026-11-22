@@ -29,6 +29,8 @@ public final class LiveGlassEffect {
     @Nullable private RenderEffect mEffect;
     @NonNull private final float[] mKey = new float[KEY_SIZE];
     @Nullable private GlassRefraction.Look mKeyLook;
+    /** The room's key light the next effect takes ({@link #setRoomKey}). */
+    private float mRoomX, mRoomY;
 
     public LiveGlassEffect(float density) {
         mDensity = density;
@@ -72,10 +74,23 @@ public final class LiveGlassEffect {
         program.setLook(look);
         program.setLag(lagX, lagY);
         program.setTilt(tiltX, tiltY);
+        program.setRoomKey(mRoomX, mRoomY);
         mEffect = RenderEffect.createRuntimeShaderEffect(program.shader(), "content");
         mKeyLook = look;
         writeKey(mKey, width, height, radiusPx, lagX, lagY, tiltX, tiltY);
         return mEffect;
+    }
+
+    /**
+     * Experiment ({@link GlassMotionModel}): the room's key light for the next effect
+     * ({@link GlassRefraction.Program#setRoomKey}); (0, 0) is the shipped light. A change makes
+     * the effect afresh.
+     */
+    public void setRoomKey(float x, float y) {
+        if (mRoomX == x && mRoomY == y) return;
+        mRoomX = x;
+        mRoomY = y;
+        mEffect = null;
     }
 
     /** Forgets the effect, so the next call makes one afresh; the program is kept. */

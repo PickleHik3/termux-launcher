@@ -75,6 +75,15 @@ public final class GlassMotionLight {
     private final float mDensity;
     @NonNull private final Gate mGate;
 
+    /**
+     * The motion model the spring runs under ({@link GlassMotionModel}), and the one asked for
+     * next; a new one is taken only at rest, so a model never changes mid-settle.
+     */
+    @NonNull private GlassMotionModel mModel = GlassMotionModel.SPRING;
+    @NonNull private GlassMotionModel mWanted = GlassMotionModel.SPRING;
+    private double mOmega = LAG_OMEGA, mK = LAG_K, mC = LAG_C;
+    private double mDamping = DAMPING, mMaxDp = LAG_MAX_DP, mRestDp = LAG_REST_DP;
+
     private boolean mHasLast;
     private long mLastMs;
     private float mLastCx, mLastCy, mLastHw, mLastHh;
@@ -93,6 +102,31 @@ public final class GlassMotionLight {
     public GlassMotionLight(float density, @NonNull Gate gate) {
         mDensity = Math.max(0.1f, density);
         mGate = gate;
+    }
+
+    /**
+     * Experiment: the motion model to run ({@link GlassMotionModel}), asked on every draw before
+     * {@link #onDraw}; it takes over as soon as the lag is at rest. {@link GlassMotionModel#RIGID}
+     * never lags.
+     */
+    public void setModel(@NonNull GlassMotionModel model) {
+        mWanted = model;
+        if (lagAtRest()) adoptModel();
+    }
+
+    private void adoptModel() {
+        if (mModel == mWanted) return;
+        GlassMotionModel model = mWanted;
+        mModel = model;
+        if (model.hasSpring()) {
+            mOmega = 2.0 * Math.PI * model.hz;
+            mK = mOmega * mOmega;
+            mC = 2.0 * model.damping * mOmega;
+            mDamping = model.damping;
+            mMaxDp = model.maxLagDp;
+            mRestDp = model.restDp;
+        }
+        mMultiplier = UNASKED;
     }
 
     /**
@@ -122,6 +156,9 @@ public final class GlassMotionLight {
         // A pane resized or put somewhere else in one step (the keyboard, a rotation), or drawn
         // after a pause, was placed: the bend goes with it.
         boolean placed = dt > MAX_GAP_MS || travelDp > JUMP_DP;
+        if (lagAtRest()) adoptModel();
+        // A rigid slab's bend never lags: nothing to simulate and no gate to ask.
+        if (!mModel.hasSpring()) mMultiplier = 0f;
         if (moved && !placed && lagAtRest() && mMultiplier == UNASKED) {
             mMultiplier = Math.max(0f, mGate.multiplier());
         }
@@ -136,7 +173,7 @@ public final class GlassMotionLight {
             double vy = placed ? 0.0 : dyDp / seconds;
             stepLag(seconds, vx, vy);
             clampLag(vx, vy);
-            if (Math.abs(mLagX) < LAG_REST_DP && Math.abs(mLagY) < LAG_REST_DP
+            if (Math.abs(mLagX) < mRestDp && Math.abs(mLagY) < mRestDp
                 && Math.abs(vx - mBendVx) < LAG_REST_DP_PER_S
                 && Math.abs(vy - mBendVy) < LAG_REST_DP_PER_S) {
                 mLagX = mLagY = 0.0;
@@ -154,6 +191,7 @@ public final class GlassMotionLight {
         mMultiplier = UNASKED;
         mLagX = mLagY = 0.0;
         mBendVx = mBendVy = 0.0;
+        adoptModel();
     }
 
     /** True while the spring still moves: the surface needs another frame. */
@@ -191,12 +229,12 @@ public final class GlassMotionLight {
      * free spring, solved exactly.
      */
     private void stepLag(double seconds, double vx, double vy) {
-        double restX = LAG_C * vx / LAG_K;
-        double restY = LAG_C * vy / LAG_K;
-        freeSpring(mLagX - restX, vx - mBendVx, seconds, LAG_OMEGA, mStep);
+        double restX = mC * vx / mK;
+        double restY = mC * vy / mK;
+        freeSpring(mLagX - restX, vx - mBendVx, seconds, mOmega, mDamping, mStep);
         mLagX = mStep[0] + restX;
         mBendVx = vx - mStep[1];
-        freeSpring(mLagY - restY, vy - mBendVy, seconds, LAG_OMEGA, mStep);
+        freeSpring(mLagY - restY, vy - mBendVy, seconds, mOmega, mDamping, mStep);
         mLagY = mStep[0] + restY;
         mBendVy = vy - mStep[1];
     }
@@ -207,11 +245,11 @@ public final class GlassMotionLight {
      */
     private void clampLag(double vx, double vy) {
         double length = Math.hypot(mLagX, mLagY);
-        if (length <= LAG_MAX_DP) return;
+        if (length <= mMaxDp) return;
         double ux = mLagX / length;
         double uy = mLagY / length;
-        mLagX = ux * LAG_MAX_DP;
-        mLagY = uy * LAG_MAX_DP;
+        mLagX = ux * mMaxDp;
+        mLagY = uy * mMaxDp;
         double outward = (vx - mBendVx) * ux + (vy - mBendVy) * uy;
         if (outward > 0.0) {
             mBendVx += outward * ux;
@@ -233,8 +271,14 @@ public final class GlassMotionLight {
      * {@code v0} after {@code t} seconds, exactly: position and velocity into {@code out}.
      */
     static void freeSpring(double x0, double v0, double t, double omega, double[] out) {
-        double decay = DAMPING * omega;
-        double omegaD = omega * Math.sqrt(1.0 - DAMPING * DAMPING);
+        freeSpring(x0, v0, t, omega, DAMPING, out);
+    }
+
+    /** {@link #freeSpring(double, double, double, double, double[])} at damping ratio {@code damping}, under 1. */
+    static void freeSpring(double x0, double v0, double t, double omega, double damping,
+                           double[] out) {
+        double decay = damping * omega;
+        double omegaD = omega * Math.sqrt(1.0 - damping * damping);
         double e = Math.exp(-decay * t);
         double cos = Math.cos(omegaD * t);
         double sin = Math.sin(omegaD * t);
