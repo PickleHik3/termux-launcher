@@ -602,7 +602,7 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
         mRideLeavingTx = leavingTx;
         mRideLeavingAlpha = leavingAlpha;
         applyOffsets();
-        setPagesAlpha(leavingAlpha);
+        setRidingPagesAlpha(leavingAlpha);
         row.setTranslationX(arrivingTx);
         row.setAlpha(arrivingAlpha);
         invalidate();
@@ -629,6 +629,16 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
         }
         setPagesAlpha(1f);
         applyOffsets();
+    }
+
+    /**
+     * While a row rides only the page in front leaves with its page: the bar's other key pages and
+     * the text input page stand beside it at fixed offsets and would slide into view with it.
+     */
+    private void setRidingPagesAlpha(float leavingAlpha) {
+        for (int i = 0; i < mKeyPages.size(); i++)
+            mKeyPages.get(i).setAlpha(i == mCurrent ? leavingAlpha : 0f);
+        if (mTextInput != null) mTextInput.setAlpha(0f);
     }
 
     private void setPagesAlpha(float alpha) {
