@@ -166,6 +166,16 @@ public final class CrossingController {
         /** The extra keys row restated for the place on screen, where it changed. */
         void applyExtraKeysPlaceEligibility();
 
+        /**
+         * One frame of the wall between {@code from} (left) and {@code toward} (right),
+         * {@code fraction} of the way across a wall {@code wallWidthPx} wide: a key set that
+         * differs between the two ends rides in with its page
+         * ({@code ExtraKeySetController#ride}). View properties only.
+         */
+        void rideExtraKeys(@NonNull com.termux.app.page.PageKind from,
+                           @NonNull com.termux.app.page.PageKind toward, float fraction,
+                           int wallWidthPx);
+
         /** The layout variant last applied to the chrome; set to null to apply the next again. */
         void setAppliedChromeVariant(@Nullable com.termux.app.place.LayoutVariant variant);
 
@@ -388,7 +398,8 @@ public final class CrossingController {
         // layout passes it causes must not write the wall's resting frame over it.
         if (mHost.keyboardSwipeTravel()) return;
         // At rest there is nothing to travel: the settle that follows the last frame owns the
-        // chrome, and a wall that never moved has no transforms to put back.
+        // chrome, and a wall that never moved has no transforms to put back (key rows that rode
+        // with the slide are put at their rest by that settle too).
         if (!wall.isMoving() && offsetPx == 0f && !mHost.chromeTravelMoved()) return;
         // Reduced motion snaps the wall, so the chrome snaps with it, at settle. The app drawer
         // and the editors own the stack while they are up and move it their own way.
@@ -414,6 +425,10 @@ public final class CrossingController {
         com.termux.app.place.PlaceChromeTravel.Frame frame =
             com.termux.app.place.PlaceChromeTravel.at(pages, cellAt, offsetPx, wall.getWidth(),
                 mHost.chromeRestStates(), inner);
+        Trace.endSection();
+        // A key set that differs between the two pages rides in with the arriving one.
+        Trace.beginSection("Travel.extraKeysRide");
+        mHost.rideExtraKeys(frame.from, frame.toward, frame.fraction, wall.getWidth());
         Trace.endSection();
         // Across the seam, how the stack crosses and which half's dress it wears are read before
         // the keyboard's pre-roll, so a keyboard brought up for the other half is measured in it.

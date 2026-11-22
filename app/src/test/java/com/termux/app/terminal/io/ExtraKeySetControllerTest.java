@@ -1,7 +1,10 @@
 package com.termux.app.terminal.io;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.view.View;
@@ -10,6 +13,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.home.HomePageTransition;
 import com.termux.app.page.PageKind;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.app.terminal.extrakeys.ExtraKeysBarView;
@@ -170,5 +174,112 @@ public class ExtraKeySetControllerTest {
         controller.reload();
         assertEquals(ExtraKeyModifiers.State.OFF, modifiers.state(SpecialButton.CTRL));
         assertEquals(ExtraKeyModifiers.State.LOCKED, modifiers.state(SpecialButton.ALT));
+    }
+
+    // ---- Riding with a page slide ----
+
+    private void ownAssistantKeys() {
+        lines.put("extra-keys", "[['A','B']]");
+        lines.put("extra-keys-assistant", "[['X'],['Y']]");
+    }
+
+    @Test
+    public void aLandedSlideCarriesTheArrivingRowInWithNothingPlayedAtTheSettle() {
+        ownAssistantKeys();
+        controller.refresh(true);
+        layout();
+        ExtraKeysPageView leaving = bar.keyPage(0);
+
+        controller.ride(PageKind.TERMINAL, PageKind.ASSISTANT, 0.3f, WIDTH,
+            HomePageTransition.SLIDE);
+        assertTrue(bar.riding());
+        assertEquals(ExtraKeysTarget.ASSISTANT, controller.rideTarget());
+        assertEquals(-150f, leaving.getTranslationX(), 0.01f);
+        assertEquals(350f, controller.ridePose().arrivingTx, 0.01f);
+        // Dragged back a little: the rows follow the finger.
+        controller.ride(PageKind.TERMINAL, PageKind.ASSISTANT, 0.1f, WIDTH,
+            HomePageTransition.SLIDE);
+        assertEquals(-50f, leaving.getTranslationX(), 0.01f);
+        // The landed frame, after the wall's commit moved its current page.
+        controller.ride(PageKind.ASSISTANT, PageKind.ASSISTANT, 0f, WIDTH,
+            HomePageTransition.SLIDE);
+        assertEquals(-WIDTH, leaving.getTranslationX(), 0.01f);
+        assertEquals(0f, controller.ridePose().arrivingTx, 0.01f);
+
+        place = PageKind.ASSISTANT;
+        controller.refresh(true);
+        assertEquals(Transition.CARRIED, controller.lastTransition());
+        assertFalse(bar.riding());
+        ExtraKeysPageView landed = bar.keyPage(0);
+        assertNotSame(leaving, landed);
+        assertEquals(2, landed.rowCount());
+        assertEquals(0f, landed.getTranslationX(), 0.01f);
+        assertEquals(1f, landed.getAlpha(), 0.001f);
+        assertEquals(1, bar.getChildCount());
+        assertEquals(ExtraKeysTarget.ASSISTANT, controller.target());
+
+        // The settle's second refresh finds nothing to change.
+        controller.refresh(true);
+        assertSame(landed, bar.keyPage(0));
+    }
+
+    @Test
+    public void aCancelledSlideLeavesTheOriginalSetWithNoSwap() {
+        ownAssistantKeys();
+        controller.refresh(true);
+        layout();
+        ExtraKeysPageView front = bar.keyPage(0);
+        Transition before = controller.lastTransition();
+
+        controller.ride(PageKind.ASSISTANT, PageKind.TERMINAL, 0.6f, WIDTH,
+            HomePageTransition.FADE);
+        assertTrue(bar.riding());
+        controller.ride(PageKind.TERMINAL, PageKind.TERMINAL, 0f, WIDTH,
+            HomePageTransition.FADE);
+        assertEquals(0f, front.getTranslationX(), 0.01f);
+
+        controller.refresh(true);
+        assertFalse(bar.riding());
+        assertSame(front, bar.keyPage(0));
+        assertSame(before, controller.lastTransition());
+        assertEquals(0f, front.getTranslationX(), 0.01f);
+        assertEquals(1f, front.getAlpha(), 0.001f);
+        assertEquals(1, bar.getChildCount());
+        assertEquals(ExtraKeysTarget.TERMINAL, controller.target());
+    }
+
+    @Test
+    public void theSameKeysUnderAnotherTargetDoNotRide() {
+        lines.put("extra-keys", "[['A','B']]");
+        controller.refresh(true);
+        layout();
+        controller.ride(PageKind.TERMINAL, PageKind.ASSISTANT, 0.5f, WIDTH,
+            HomePageTransition.SLIDE);
+        assertFalse(bar.riding());
+        assertEquals(0f, bar.keyPage(0).getTranslationX(), 0.01f);
+    }
+
+    @Test
+    public void homesCrossingsAreNotRidden() {
+        lines.put("extra-keys", "[['A','B']]");
+        lines.put("extra-keys-home", "[['H']]");
+        controller.refresh(true);
+        layout();
+        controller.ride(PageKind.HOME, PageKind.TERMINAL, 0.5f, WIDTH, HomePageTransition.SLIDE);
+        assertFalse(bar.riding());
+    }
+
+    @Test
+    public void aHiddenBarDoesNotRideAndTheSettleSwapsAsBefore() {
+        ownAssistantKeys();
+        controller.refresh(true);
+        layout();
+        shown = false;
+        controller.ride(PageKind.TERMINAL, PageKind.ASSISTANT, 0.5f, WIDTH,
+            HomePageTransition.SLIDE);
+        assertFalse(bar.riding());
+        place = PageKind.ASSISTANT;
+        controller.refresh(true);
+        assertEquals(Transition.SWAP, controller.lastTransition());
     }
 }
