@@ -1094,6 +1094,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     // DIAG(slab-route): the route each slab draws, logged once per change; reverted before merge.
     private int mDiagRoute = -1;
+    private long mDiagLiveAim; // DIAG(scene-flash2)
 
     private void diagRoute(boolean live, @NonNull Canvas canvas) {
         LivePicture picture = mLivePicture;
@@ -1267,6 +1268,21 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     // own size — both are full captures of the same radius — so the same matrix
                     // aims it.
                     if (mPreviousFrameShader != null) mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
+                }
+            }
+            // DIAG(scene-flash2): the live frame's aim on this slab, one line per change.
+            if (liveFrame != null && com.termux.app.chrome.MotionLog.enabled) {
+                float[] so = mAim.scaleOffset;
+                long key = (program != null ? 1L : 2L) * 31L + width * 7919L + height * 104729L;
+                for (float a : so) key = key * 1_000_003L + Float.floatToIntBits(a);
+                key = key * 31L + aimFrame.getWidth() * 7L + aimFrame.getHeight();
+                if (key != mDiagLiveAim) {
+                    mDiagLiveAim = key;
+                    com.termux.app.chrome.MotionLog.log("scene-flash2", "pane program="
+                        + (program != null) + " aim=" + so[0] + "," + so[1] + "," + so[2] + ","
+                        + so[3] + " size=" + width + "x" + height + " frame=" + aimFrame.getWidth()
+                        + "x" + aimFrame.getHeight() + " rect=" + aimRect.toShortString()
+                        + " id=" + Integer.toHexString(System.identityHashCode(this)));
                 }
             }
             float progress = mCrossfade.progress();

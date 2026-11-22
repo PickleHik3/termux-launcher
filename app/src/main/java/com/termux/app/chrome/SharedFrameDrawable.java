@@ -468,8 +468,29 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
             live.shader.setLocalMatrix(mMatrix);
         }
         LiveSceneFrame.noteDrawn(this);
+        if (MotionLog.enabled) diagLive(canvas, bounds, live, program != null); // DIAG(scene-flash2)
         mPaint.setAlpha(mAlpha);
         canvas.drawRect(bounds, mPaint);
+    }
+
+    // DIAG(scene-flash2): this surface's live aim, one line per change.
+    private long mDiagLive;
+
+    private void diagLive(@NonNull Canvas canvas, @NonNull Rect bounds,
+                          @NonNull LiveSceneFrame.Frame live, boolean program) {
+        long key = SceneFlashDiag.mix(program ? 1L : 2L, canvas.isHardwareAccelerated() ? 1L : 2L);
+        for (float a : mAim) key = SceneFlashDiag.mix(key, a);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, bounds.left), bounds.top);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, bounds.right), bounds.bottom);
+        key = SceneFlashDiag.mix(SceneFlashDiag.mix(key, live.bitmap.getWidth()),
+            live.bitmap.getHeight());
+        if (key == mDiagLive) return;
+        mDiagLive = key;
+        MotionLog.log(SceneFlashDiag.EVENT, "shared program=" + program + " aim=" + mAim[0] + ","
+            + mAim[1] + "," + mAim[2] + "," + mAim[3] + " origin=" + mOrigin[0] + "," + mOrigin[1]
+            + " bounds=" + bounds.toShortString() + " frame=" + live.bitmap.getWidth() + "x"
+            + live.bitmap.getHeight() + " rect=" + LiveSceneFrame.rect().toShortString()
+            + " drawable=" + SceneFlashDiag.id(this) + " callback=" + SceneFlashDiag.id(getCallback()));
     }
 
     /** A new live frame is out: draw it. */
