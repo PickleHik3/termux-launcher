@@ -26048,6 +26048,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public @Nullable com.termux.app.place.StackLayout.Result appliedStack() { return mAppliedStack; }
         @Override public void restyleStackForDress(boolean shapeDiffers) { TermuxActivity.this.restyleStackForDress(shapeDiffers); }
         @Override public void applyExtraKeysPlaceEligibility() { TermuxActivity.this.applyExtraKeysPlaceEligibility(); }
+        @Override public void rideExtraKeys(@NonNull com.termux.app.page.PageKind from,
+                                            @NonNull com.termux.app.page.PageKind toward,
+                                            float fraction, int wallWidthPx) {
+            com.termux.app.wall.PaneWallLayout wall =
+                mPaneWallController == null ? null : mPaneWallController.wall();
+            if (wall == null) return;
+            mExtraKeySetController.ride(from, toward, fraction, wallWidthPx, wall.pageTransition());
+        }
         @Override public void setAppliedChromeVariant(@Nullable com.termux.app.place.LayoutVariant variant) { mAppliedChromeVariant = variant; }
         @Override public void syncChromeArrangement() { TermuxActivity.this.syncChromeArrangement(); }
         // ---- keyboard --------------------------------------------------------------

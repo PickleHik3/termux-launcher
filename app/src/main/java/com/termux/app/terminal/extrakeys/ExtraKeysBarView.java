@@ -108,6 +108,21 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
 
     private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    /**
+     * The arriving page's key row while the wall slides toward a page with another key set
+     * ({@link #beginRide}); null while none rides. It stands beside the bar's pages, takes no key
+     * actions (no client, modifiers of its own), and becomes the first key page when the set it
+     * shows is applied as {@link Transition#CARRIED}.
+     */
+    @Nullable private ExtraKeysPageView mRide;
+    private int mRideRows;
+    private float mRideScale = 1f;
+    /** The leaving row's pose while a row rides: added to every page's place, and its alpha. */
+    private float mRideLeavingTx;
+    private float mRideLeavingAlpha = 1f;
+    /** What the riding row's modifier keys show and change: never the bar's own. */
+    private final ExtraKeyModifiers mRideModifiers = new ExtraKeyModifiers();
+
     public ExtraKeysBarView(@NonNull Context context) {
         this(context, null);
     }
@@ -218,7 +233,13 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
         /** The first key page comes to the front, unless the text input page was in front. */
         SWAP,
         /** Like {@link #SWAP}, with the front page's keys gliding to the new set where it can show. */
-        MORPH
+        MORPH,
+        /**
+         * The set already came in with a page slide ({@link #beginRide}): the row that rode in
+         * becomes the first key page as it stands, and nothing plays. Without a riding row, a
+         * {@link #SWAP}.
+         */
+        CARRIED
     }
 
     /** Builds or rebuilds one page per entry; an empty or null array leaves no key pages. */
@@ -236,6 +257,11 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
         finishAnimations();
         int count = pages == null ? 0 : pages.length;
         boolean textInputInFront = mTextInput != null && mCurrent == mKeyPages.size();
+        ExtraKeysPageView carried = transition == Transition.CARRIED && count > 0
+            && !textInputInFront ? mRide : null;
+        if (carried == null) dropRide();
+        else letRideGo();
+        if (transition == Transition.CARRIED) transition = Transition.SWAP;
         boolean morph = transition == Transition.MORPH && count > 0 && mCurrent < mKeyPages.size()
             && getWidth() > 0 && isAttachedToWindow() && isShown();
         int oldRows = committedRows();
@@ -251,6 +277,14 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
         mScale = scale;
         mKeyPageRows = new int[count];
         int firstNew = 0;
+        if (carried != null) {
+            // The riding row is already the first child, laid out and in place.
+            carried.setModifiers(mModifiers);
+            carried.setClient(mClient);
+            mKeyPages.add(carried);
+            mKeyPageRows[0] = carried.rowCount();
+            firstNew = 1;
+        }
         if (morph) {
             // Every other key page is gone, so the front one is already the first child; it stays
             // attached, which keeps it laid out for the morph.
@@ -473,6 +507,7 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
     }
 
     private int pageHeightOf(@NonNull View child, int barHeight) {
+        if (child == mRide) return heightOfRows(mRideRows, barHeight, mRideScale);
         int rows = child == mTextInput ? 1 : rowsOfPage(mKeyPages.indexOf(child));
         return heightOfRows(rows, barHeight);
     }
@@ -503,12 +538,112 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
         applyOffsets();
     }
 
-    /** Moves the pages to the current offset. Draw only: no layout. */
+    /**
+     * Moves the pages to the current offset, and with a leaving row's pose while a row rides.
+     * Draw only: no layout.
+     */
     private void applyOffsets() {
         float w = getWidth();
-        for (int i = 0; i < getChildCount(); i++) {
-            getChildAt(i).setTranslationX(i * w - mOffsetPx);
+        int count = mKeyPages.size();
+        for (int i = 0; i < count; i++) {
+            mKeyPages.get(i).setTranslationX(i * w - mOffsetPx + mRideLeavingTx);
         }
+        if (mTextInput != null) mTextInput.setTranslationX(count * w - mOffsetPx + mRideLeavingTx);
+    }
+
+    // ---- A key row riding with a page slide.
+
+    /**
+     * The wall begins to slide toward a page whose keys are {@code page} at {@code scale}: a row
+     * of them is built and laid out once beside the bar's pages, out of sight, for {@link #ride}
+     * to move frame by frame. Nothing rides while the text input page is in front (it stays in
+     * front through a set change) or the bar is not laid out and shown. Whether a row rides.
+     */
+    public boolean beginRide(@Nullable ExtraKeysInfo page, float scale) {
+        dropRide();
+        int w = getWidth();
+        int h = getHeight();
+        if (page == null || w <= 0 || h <= 0 || !isAttachedToWindow() || !isShown()
+            || mCurrent >= mKeyPages.size()) return false;
+        ExtraKeysPageView row = new ExtraKeysPageView(getContext());
+        row.setModifiers(mRideModifiers);
+        row.setClient(null);
+        row.setKeys(page);
+        if (mPageStyler != null) mPageStyler.style(row, 0);
+        mRide = row;
+        mRideRows = row.rowCount();
+        mRideScale = scale;
+        // Added and laid out by hand, without asking the bar for a layout: a slide's frame may
+        // run inside another view's layout pass.
+        addViewInLayout(row, 0, generateDefaultLayoutParams(), true);
+        int ph = heightOfRows(mRideRows, h, scale);
+        row.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(ph, MeasureSpec.EXACTLY));
+        int top = mAnchorEdge == Gravity.TOP ? 0 : h - ph;
+        row.layout(0, top, w, top + ph);
+        row.setTranslationX(w);
+        invalidate();
+        return true;
+    }
+
+    /** Whether a row rides ({@link #beginRide}). */
+    public boolean riding() {
+        return mRide != null;
+    }
+
+    /**
+     * One frame of the slide: the bar's own pages stand {@code leavingTx} from their place at
+     * {@code leavingAlpha}, the riding row {@code arrivingTx} from its rest at
+     * {@code arrivingAlpha}. View properties only.
+     */
+    public void ride(float leavingTx, float leavingAlpha, float arrivingTx, float arrivingAlpha) {
+        ExtraKeysPageView row = mRide;
+        if (row == null) return;
+        mRideLeavingTx = leavingTx;
+        mRideLeavingAlpha = leavingAlpha;
+        applyOffsets();
+        setRidingPagesAlpha(leavingAlpha);
+        row.setTranslationX(arrivingTx);
+        row.setAlpha(arrivingAlpha);
+        invalidate();
+    }
+
+    /** The slide came back: the riding row goes and the bar's pages stand where they were. */
+    public void dropRide() {
+        ExtraKeysPageView row = mRide;
+        if (row == null) return;
+        letRideGo();
+        removeViewInLayout(row);
+        invalidate();
+    }
+
+    /** The ride's state goes, its row (if kept) at rest; the pages back at their place. */
+    private void letRideGo() {
+        ExtraKeysPageView row = mRide;
+        mRide = null;
+        mRideLeavingTx = 0f;
+        mRideLeavingAlpha = 1f;
+        if (row != null) {
+            row.setTranslationX(0f);
+            row.setAlpha(1f);
+        }
+        setPagesAlpha(1f);
+        applyOffsets();
+    }
+
+    /**
+     * While a row rides only the page in front leaves with its page: the bar's other key pages and
+     * the text input page stand beside it at fixed offsets and would slide into view with it.
+     */
+    private void setRidingPagesAlpha(float leavingAlpha) {
+        for (int i = 0; i < mKeyPages.size(); i++)
+            mKeyPages.get(i).setAlpha(i == mCurrent ? leavingAlpha : 0f);
+        if (mTextInput != null) mTextInput.setAlpha(0f);
+    }
+
+    private void setPagesAlpha(float alpha) {
+        for (int i = 0; i < mKeyPages.size(); i++) mKeyPages.get(i).setAlpha(alpha);
+        if (mTextInput != null) mTextInput.setAlpha(alpha);
     }
 
     // ---- Sideways drag.
@@ -697,9 +832,13 @@ public final class ExtraKeysBarView extends android.view.ViewGroup {
         float cx = (getWidth() - total) / 2f + radius;
         float cy = getHeight() - DOT_FROM_BOTTOM_DP * mDensity;
         int color = mKeyPages.get(0).getButtonTextColor();
+        // The dots are the leaving set's: they fade as its row leaves.
+        float fade = mRideLeavingAlpha * Math.max(0f,
+            1f - Math.abs(mRideLeavingTx) / Math.max(1, getWidth()));
+        if (fade <= 0f) return;
         for (int i = 0; i < count; i++) {
             mDotPaint.setColor(color);
-            mDotPaint.setAlpha(i == mCurrent ? DOT_ALPHA_CURRENT : DOT_ALPHA_OTHER);
+            mDotPaint.setAlpha(Math.round(fade * (i == mCurrent ? DOT_ALPHA_CURRENT : DOT_ALPHA_OTHER)));
             canvas.drawCircle(cx, cy, radius, mDotPaint);
             cx += gap;
         }

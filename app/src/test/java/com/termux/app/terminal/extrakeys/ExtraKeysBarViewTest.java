@@ -173,6 +173,28 @@ public class ExtraKeysBarViewTest {
         assertNotNull(bar.keyPage(2));
     }
 
+    @Test
+    public void whileARowRidesOnlyThePageInFrontLeavesWithItsPage() throws Exception {
+        android.app.Activity activity = org.robolectric.Robolectric
+            .buildActivity(android.app.Activity.class).setup().get();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        View input = new View(activity);
+        bar.setTextInputPage(input);
+        root.addView(bar, new android.widget.FrameLayout.LayoutParams(WIDTH, 200));
+        layout(200);
+
+        org.junit.Assert.assertTrue(bar.beginRide(info("[['X','Y']]"), 1f));
+        bar.ride(-200f, 1f, 300f, 1f);
+        assertEquals("the page in front leaves visibly", 1f, bar.keyPage(0).getAlpha(), 0f);
+        assertEquals("the next key page stays out of sight", 0f, bar.keyPage(1).getAlpha(), 0f);
+        assertEquals("the text input page stays out of sight", 0f, input.getAlpha(), 0f);
+
+        bar.dropRide();
+        assertEquals(1f, bar.keyPage(1).getAlpha(), 0f);
+        assertEquals(1f, input.getAlpha(), 0f);
+    }
+
     private void layout(int barHeight) {
         bar.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(barHeight, View.MeasureSpec.EXACTLY));
