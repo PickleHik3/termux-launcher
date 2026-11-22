@@ -354,8 +354,10 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             postInvalidateOnAnimation();
         }
         GlassMotionLight light = mMotionLight;
-        boolean room = movesWithLight();
-        builder.setRoomKey(room ? mRoomKey[0] : 0f, room ? mRoomKey[1] : 0f);
+        // The motion experiment's room light stays off the live route: under `rigid` on pong it
+        // went with a RenderThread stack overflow (a node drawn inside itself) that `spring`
+        // never showed; the live route keeps the shipped light on every model.
+        builder.setRoomKey(0f, 0f);
         android.graphics.RenderEffect effect = builder.effect(width, height, mRadiusPx, look,
             light == null ? 0f : light.lagXPx(), light == null ? 0f : light.lagYPx(),
             mTilt[0], mTilt[1]);
