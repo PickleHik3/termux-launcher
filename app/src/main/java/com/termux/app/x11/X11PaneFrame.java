@@ -1552,6 +1552,8 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
+        private int mDiagKey; // DIAG(scene-flash)
+
         void setBitmap(@Nullable android.graphics.Bitmap bitmap) {
             if (mBitmap == bitmap) return;
             mBitmap = bitmap;
@@ -1563,6 +1565,15 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
             android.graphics.Bitmap bitmap = mBitmap;
             if (bitmap == null || bitmap.isRecycled()) return;
             mBounds.set(0, 0, getWidth(), getHeight());
+            // DIAG(scene-flash): the stand-in's draw, on change only
+            if (com.termux.app.chrome.MotionLog.enabled) {
+                int key = bitmap.getWidth() * 31 + bitmap.getHeight() + getWidth() * 7919 + getHeight() * 104729;
+                if (key != mDiagKey) {
+                    mDiagKey = key;
+                    com.termux.app.chrome.MotionLog.log("scene-x11", "standin bounds=" + mBounds.toShortString()
+                        + " bitmap=" + bitmap.getWidth() + "x" + bitmap.getHeight() + " shown=" + isShown());
+                }
+            }
             canvas.drawBitmap(bitmap, null, mBounds, mPaint);
         }
     }
@@ -1614,6 +1625,8 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
             invalidate();
         }
 
+        private int mDiagKey; // DIAG(scene-flash)
+
         @Nullable android.graphics.Bitmap picture() {
             return mPicture;
         }
@@ -1623,6 +1636,15 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
             android.graphics.Bitmap picture = mPicture;
             mBounds.set(0, 0, getWidth(), getHeight());
             if (picture != null && !picture.isRecycled()) {
+                // DIAG(scene-flash): the page still's draw, on change only
+                if (com.termux.app.chrome.MotionLog.enabled) {
+                    int key = picture.getWidth() * 31 + picture.getHeight() + getWidth() * 7919 + getHeight() * 104729;
+                    if (key != mDiagKey) {
+                        mDiagKey = key;
+                        com.termux.app.chrome.MotionLog.log("scene-x11", "pagestill bounds=" + mBounds.toShortString()
+                            + " bitmap=" + picture.getWidth() + "x" + picture.getHeight() + " shown=" + isShown());
+                    }
+                }
                 canvas.drawBitmap(picture, null, mBounds, mPaint);
                 return;
             }

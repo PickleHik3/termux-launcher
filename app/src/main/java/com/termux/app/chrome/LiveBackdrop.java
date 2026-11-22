@@ -923,6 +923,46 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * layer's screen rect, as the stored-frame branch of the slab aims it) and the photo under it
      * is left out: the scene frame is the one ground. Otherwise the view draws itself.
      */
+    // DIAG(scene-flash)
+    private int mDiagSdL = Integer.MIN_VALUE, mDiagSdT, mDiagSdR, mDiagSdB, mDiagSdW = -1, mDiagSdH = -1;
+
+    // DIAG(scene-flash): the live scene frame drawn into a slab's ground, on change only.
+    private void diagSceneDest(@NonNull android.graphics.Bitmap bitmap, @NonNull Canvas canvas) {
+        if (mSceneDest.left == mDiagSdL && mSceneDest.top == mDiagSdT && mSceneDest.right == mDiagSdR
+            && mSceneDest.bottom == mDiagSdB && bitmap.getWidth() == mDiagSdW
+            && bitmap.getHeight() == mDiagSdH) return;
+        mDiagSdL = mSceneDest.left; mDiagSdT = mSceneDest.top; mDiagSdR = mSceneDest.right;
+        mDiagSdB = mSceneDest.bottom; mDiagSdW = bitmap.getWidth(); mDiagSdH = bitmap.getHeight();
+        MotionLog.log("scene-ground", "beneath dest=" + mSceneDest.toShortString() + " bitmap="
+            + bitmap.getWidth() + "x" + bitmap.getHeight() + " hw=" + canvas.isHardwareAccelerated());
+    }
+
+    // DIAG(scene-flash)
+    private final java.util.HashMap<Integer, String> mDiagGroundText = new java.util.HashMap<>();
+    private final java.util.HashMap<Integer, long[]> mDiagGroundAt = new java.util.HashMap<>();
+
+    // DIAG(scene-flash): logs {@code text} for {@code surface} only when it differs from the last
+    // one for that surface, and at most once per 250 ms (the count of skipped lines is appended).
+    private void diagGround(@NonNull View surface, @NonNull String text) {
+        Integer id = System.identityHashCode(surface);
+        if (text.equals(mDiagGroundText.get(id))) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        long[] at = mDiagGroundAt.get(id);
+        if (at == null) {
+            at = new long[] {Long.MIN_VALUE / 2, 0L};
+            mDiagGroundAt.put(id, at);
+        }
+        if (now - at[0] < 250L) {
+            at[1]++;
+            return;
+        }
+        mDiagGroundText.put(id, text);
+        MotionLog.log("widget-ground", "id=" + Integer.toHexString(id) + " " + text
+            + (at[1] > 0 ? " skipped=" + at[1] : ""));
+        at[0] = now;
+        at[1] = 0L;
+    }
+
     private void drawBeneath(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
         LiveSceneFrame.Frame frame = LiveSceneFrame.current();
         LiveGround.Draw how = LiveGround.choose(frame != null,
@@ -931,6 +971,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         if (how == LiveGround.Draw.SCENE_FRAME && frame != null) {
             if (!frame.bitmap.isRecycled() && below.getVisibility() == View.VISIBLE) {
                 mSceneDest.set(below.getLeft(), below.getTop(), below.getRight(), below.getBottom());
+                if (MotionLog.enabled) diagSceneDest(frame.bitmap, canvas); // DIAG(scene-flash)
                 canvas.drawBitmap(frame.bitmap, null, mSceneDest, mScenePaint);
             }
             return;
@@ -1863,12 +1904,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 float[] v = new float[9];
                 mAim.getValues(v);
                 android.graphics.Bitmap g = mGroundBitmap;
-                MotionLog.log("widget-ground", "w=" + surface.getWidth() + " plan=" + plan
+                String diagText = ("w=" + surface.getWidth() + " plan=" + plan
                     + " scene=" + (scene != null) + " frame=" + (g == null ? "none"
                     : g.getWidth() + "x" + g.getHeight()) + " frameRect=" + mFrameRect.toShortString()
                     + " groundRect=" + mGroundRect.toShortString() + " radius=" + picture.radiusPx()
                     + " aim=" + v[0] + "," + v[2] + "," + v[4] + "," + v[5]
                     + " localGround=" + mLocalGround + " local=" + mLocal.size());
+                // DIAG(scene-flash): only a changed line per surface, at most one per 250 ms.
+                diagGround(surface, diagText);
             }
             boolean pages = (plan & BackdropLayers.PAGES) != 0;
             if (pages) {

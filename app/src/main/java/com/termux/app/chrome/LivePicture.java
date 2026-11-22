@@ -857,6 +857,11 @@ public final class LivePicture implements GlassPicture {
         RecordingCanvas canvas = ground.beginRecording(rectInRoot.width(), rectInRoot.height());
         try {
             mGroundDest.set(0, 0, rectInRoot.width(), rectInRoot.height());
+            // DIAG(scene-flash): the stored ground recorded, one line per recording
+            if (MotionLog.enabled) {
+                MotionLog.log("scene-ground", "stored dest=" + mGroundDest.toShortString() + " rectInRoot="
+                    + rectInRoot.toShortString() + " bitmap=" + frame.getWidth() + "x" + frame.getHeight());
+            }
             canvas.drawBitmap(frame, null, mGroundDest, mGroundPaint);
         } finally {
             ground.endRecording();
@@ -891,6 +896,11 @@ public final class LivePicture implements GlassPicture {
         try {
             scene.scale(1f / SCALE, 1f / SCALE);
             scene.translate(-mSceneRegion.left, -mSceneRegion.top);
+            if (MotionLog.enabled) { // DIAG(scene-flash): one line per recording
+                MotionLog.log("scene-ground", "scene sceneInRoot=" + sceneInRoot.toShortString() + " region="
+                    + mSceneRegion.toShortString() + " bitmap=" + frame.getWidth() + "x" + frame.getHeight()
+                    + " gen=" + generation);
+            }
             scene.drawBitmap(frame, null, sceneInRoot, mScenePaint);
         } finally {
             mSceneGround.endRecording();

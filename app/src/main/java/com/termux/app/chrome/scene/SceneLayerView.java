@@ -21,6 +21,7 @@ import android.view.View;
 import android.view.WindowInsets;
 
 import androidx.annotation.NonNull;
+import com.termux.app.chrome.MotionLog;
 import androidx.annotation.Nullable;
 
 import com.termux.terminal.FrameProbe;
@@ -347,10 +348,24 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         if (changed) updateRun();
     }
 
+    // DIAG(scene-flash)
+    private int mDiagRunKey = -1;
+
     /** Recomputes whether the layer could be seen; starts the poll and wakes the scene thread when it can. */
     private void updateRun() {
         boolean run = !mDestroyed && mScreenOn && isShown() && getWindowVisibility() == VISIBLE
             && mMainSurfaceReady && !mLazy && SceneController.isSupported();
+        // DIAG(scene-flash)
+        if (MotionLog.enabled) {
+            int key = (mScreenOn ? 1 : 0) | (isShown() ? 2 : 0) | (mMainSurfaceReady ? 4 : 0) | (mLazy ? 8 : 0)
+                | (mDestroyed ? 16 : 0) | (run ? 32 : 0) | (getWindowVisibility() << 8);
+            if (key != mDiagRunKey) {
+                mDiagRunKey = key;
+                MotionLog.log("scene-run", "run=" + run + " screenOn=" + mScreenOn + " shown=" + isShown()
+                    + " winVis=" + getWindowVisibility() + " surfaceReady=" + mMainSurfaceReady
+                    + " lazy=" + mLazy + " destroyed=" + mDestroyed);
+            }
+        }
         mRun = run;
         if (!run) return;
         if (!mPolling) {
@@ -432,6 +447,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         private boolean mSurfaceReady;
         /** The surface has no frame of ours yet (new or resized): draw once even when nothing moves. */
         private boolean mSurfaceBlank;
+        // DIAG(scene-flash): last drawScene key, and whether the first frame after blank is pending
+        private String mDiagFrameKey;
+        private boolean mDiagBlankPending;
         private boolean mPosted;
         private boolean mChannelsPaused;
         private long mLastDrawNs = Long.MIN_VALUE / 2;
@@ -526,8 +544,18 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             boolean due = SceneFramePolicy.shouldDraw(false, period, mLastDrawNs, frameTimeNanos);
             // A video draws when the decoder delivered a frame, not on every tick of the rate cap.
             if (due && video != null && !video.frameWaiting()) due = false;
+            // DIAG(scene-flash)
+            if (MotionLog.enabled && mSurfaceBlank != mDiagBlankPending) {
+                mDiagBlankPending = mSurfaceBlank;
+                if (mSurfaceBlank) MotionLog.log("scene-blank", "set w=" + mSurfaceW + " h=" + mSurfaceH);
+            }
             if (due || mSurfaceBlank || touchFrame) {
+                // DIAG(scene-flash)
+                if (MotionLog.enabled && mSurfaceBlank) {
+                    MotionLog.log("scene-blank", "first-frame-after w=" + mSurfaceW + " h=" + mSurfaceH);
+                }
                 mSurfaceBlank = false;
+                mDiagBlankPending = false;
                 mLastDrawNs = frameTimeNanos;
                 if (period != Long.MAX_VALUE) mIn.advance(nowMs);
                 else mIn.deltaSec = 0f;
@@ -597,6 +625,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 int fh = Math.max(1, Math.round(h * q.scale));
                 fillInputs(nowMs, fw / (float) w, fh / (float) h);
                 boolean drew = gl.renderScene(mIn, fw, fh, frameTimeNanos);
+                // DIAG(scene-flash)
+                if (MotionLog.enabled) {
+                    String key = "w=" + w + " h=" + h + " fw=" + fw + " fh=" + fh + " quality=" + q
+                        + " glass=" + glass + " drew=" + drew;
+                    if (!key.equals(mDiagFrameKey)) {
+                        mDiagFrameKey = key;
+                        MotionLog.log("scene-draw", key);
+                    }
+                }
                 if (drew && glass) {
                     renderLowRes(gl, nowMs);
                     if (!gl.egl.makeCurrent(window)) return;
@@ -666,11 +703,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             switch (mHeavy.onFrame(wallNs, period, q)) {
                 case ShaderSafety.HeavyFrames.STEP_DOWN:
                     mDrawQuality = q.lower();
+                    if (MotionLog.enabled) MotionLog.log("scene-heavy", "step-down " + q + "->" + mDrawQuality); // DIAG(scene-flash)
                     Log.w(TAG, "heavy frames: quality " + q + " -> " + mDrawQuality);
                     break;
                 case ShaderSafety.HeavyFrames.HOLD:
                     Log.w(TAG, "heavy frames at quarter: holding the still");
                     mHeldReason = ShaderSafety.REASON_TOO_HEAVY;
+                    if (MotionLog.enabled) MotionLog.log("scene-heavy", "hold " + q); // DIAG(scene-flash)
                     break;
                 default:
                     break;
@@ -689,6 +728,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
             if (low == null) {
                 low = new SceneLowRes(w, h, div, handler, gl.egl);
+                if (MotionLog.enabled) MotionLog.log("scene-lowres", "new w=" + w + " h=" + h + " div=" + div); // DIAG(scene-flash)
                 mLowRes = low;
             }
             low.render(gl, mDensity);
@@ -697,6 +737,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         void closeLowRes() {
             SceneLowRes low = mLowRes;
             mLowRes = null;
+            if (low != null && MotionLog.enabled) MotionLog.log("scene-lowres", "close"); // DIAG(scene-flash)
             if (low != null) low.close();
             SceneGl gl = mGl;
             if (gl != null) gl.deleteLowTarget();
@@ -865,6 +906,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         private void contextLost(long nowMs) {
             int action = mLoss.onLoss(nowMs);
+            if (MotionLog.enabled) MotionLog.log("scene-gl", "contextLost action=" + action); // DIAG(scene-flash)
             Log.w(TAG, "GL context lost or out of memory; " + (action == ShaderSafety.ContextLoss.REVERT
                 ? "second time within " + ShaderSafety.LOSS_WINDOW_MS + " ms, back to photo" : "recreating"));
             dropGl(true);
@@ -883,6 +925,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         /** Lets go of the glass pass, the window surface and (when {@code lost}) the dead context. */
         private void dropGl(boolean lost) {
+            if (MotionLog.enabled) MotionLog.log("scene-gl", "dropGl lost=" + lost); // DIAG(scene-flash)
             closeLowRes();
             SceneGl gl = mGl;
             if (gl == null) return;
@@ -901,6 +944,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             try {
                 mSurfaceObj = surface;
                 mSurfaceReady = bringUpGl();
+                if (MotionLog.enabled) MotionLog.log("scene-gl", "attachSurface ready=" + mSurfaceReady); // DIAG(scene-flash)
                 mSurfaceBlank = true;
                 startWatching();
             } finally {
@@ -914,6 +958,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             try {
                 mSurfaceW = width;
                 mSurfaceH = height;
+                if (MotionLog.enabled) MotionLog.log("scene-gl", "resize w=" + width + " h=" + height); // DIAG(scene-flash)
                 mSurfaceBlank = true;
                 closeLowRes();
             } finally {
@@ -926,6 +971,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         void detachSurface() {
             Trace.beginSection("Scene.surface");
             try {
+                if (MotionLog.enabled) MotionLog.log("scene-gl", "detachSurface"); // DIAG(scene-flash)
                 mSurfaceReady = false;
                 stopWatching();
                 if (mChoreographer != null) mChoreographer.removeFrameCallback(mFrame);
@@ -977,6 +1023,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             mLoop = loop;
         }
         mMainSurfaceReady = true;
+        if (MotionLog.enabled) MotionLog.log("scene-surface", "created"); // DIAG(scene-flash)
         final Loop l = loop;
         final android.view.Surface surface = holder.getSurface();
         loop.handler.post(() -> l.attachSurface(surface));
@@ -986,6 +1033,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     @Override
     public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int width, int height) {
         Loop loop = mLoop;
+        if (MotionLog.enabled) { // DIAG(scene-flash)
+            MotionLog.log("scene-surface", "changed format=" + format + " w=" + width + " h=" + height
+                + (loop == null ? " noLoop" : ""));
+        }
         if (loop == null) return;
         publishRect();
         loop.handler.post(() -> loop.resize(width, height));
@@ -994,6 +1045,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
     @Override
     public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
+        if (MotionLog.enabled) MotionLog.log("scene-surface", "destroyed"); // DIAG(scene-flash)
         mMainSurfaceReady = false;
         mRun = false;
         Loop loop = mLoop;
@@ -1003,6 +1055,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        diagPlacement("attach"); // DIAG(scene-flash)
         mDestroyed = false;
         kick();
     }
@@ -1010,6 +1063,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        diagPlacement("detach"); // DIAG(scene-flash)
         mRun = false;
         mMain.removeCallbacks(mPoll);
         mPolling = false;
@@ -1020,12 +1074,38 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     @Override
     protected void onVisibilityChanged(@NonNull View changed, int visibility) {
         super.onVisibilityChanged(changed, visibility);
+        if (MotionLog.enabled) { // DIAG(scene-flash)
+            MotionLog.log("scene-vis", "changed=" + (changed == this ? "self" : changed.getClass().getSimpleName())
+                + " visibility=" + visibility + " alpha=" + getAlpha());
+        }
         updateRun();
+    }
+
+    // DIAG(scene-flash)
+    private void diagPlacement(String what) {
+        if (!MotionLog.enabled) return;
+        android.view.ViewParent p = getParent();
+        int idx = p instanceof android.view.ViewGroup ? ((android.view.ViewGroup) p).indexOfChild(this) : -1;
+        MotionLog.log("scene-layer", what + " parent=" + (p == null ? "null" : p.getClass().getSimpleName())
+            + " index=" + idx + " alpha=" + getAlpha() + " visibility=" + getVisibility());
+    }
+
+    // DIAG(scene-flash)
+    private float mDiagAlpha = -1f;
+
+    @Override
+    public void setAlpha(float alpha) {
+        super.setAlpha(alpha);
+        if (MotionLog.enabled && alpha != mDiagAlpha) {
+            mDiagAlpha = alpha;
+            MotionLog.log("scene-vis", "alpha=" + alpha);
+        }
     }
 
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
+        if (MotionLog.enabled) MotionLog.log("scene-vis", "window=" + visibility); // DIAG(scene-flash)
         updateRun();
     }
 

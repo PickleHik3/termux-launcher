@@ -1118,7 +1118,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             | (mLook != null ? 1 << 13 : 0);
         if (route == mDiagRoute) return;
         mDiagRoute = route;
-        com.termux.app.chrome.MotionLog.log("slab-route", "id=" + Integer.toHexString(
+        String diagText = ("id=" + Integer.toHexString(
             System.identityHashCode(this)) + " w=" + getWidth() + " live=" + live
             + " drawsLive=" + drawsLive() + " pic=" + (picture != null) + " released="
             + (picture != null && picture.released()) + " ready="
@@ -1126,7 +1126,24 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             + " hw=" + canvas.isHardwareAccelerated() + " recording="
             + (canvas instanceof android.graphics.RecordingCanvas) + " pageLayer=" + pageLayer
             + " scene=" + (LiveSceneFrame.current() != null) + " look=" + (mLook != null));
+        // DIAG(scene-flash): a changed line only, at most one per 250 ms (skipped count appended).
+        long now = android.os.SystemClock.uptimeMillis();
+        if (diagText.equals(mDiagRouteText)) return;
+        if (now - mDiagRouteAt < 250L) {
+            mDiagRouteSkipped++;
+            return;
+        }
+        mDiagRouteText = diagText;
+        com.termux.app.chrome.MotionLog.log("slab-route", diagText
+            + (mDiagRouteSkipped > 0 ? " skipped=" + mDiagRouteSkipped : ""));
+        mDiagRouteAt = now;
+        mDiagRouteSkipped = 0;
     }
+
+    // DIAG(scene-flash)
+    private String mDiagRouteText;
+    private long mDiagRouteAt = Long.MIN_VALUE / 2;
+    private int mDiagRouteSkipped;
 
     @Override
     protected void onDraw(Canvas canvas) {
