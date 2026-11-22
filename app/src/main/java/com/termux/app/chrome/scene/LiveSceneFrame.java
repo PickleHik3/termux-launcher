@@ -84,6 +84,8 @@ public final class LiveSceneFrame {
     /** The frame glass samples now, or null: glass draws its still frame. Main thread, per draw. */
     @Nullable
     public static Frame current() {
+        // DIAG(scene-flash2): "live" puts every glass back on its still frame.
+        if (com.termux.app.chrome.FlashBisect.skips("live")) return null;
         return sFrame;
     }
 

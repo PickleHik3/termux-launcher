@@ -383,7 +383,10 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         if (live != null) {
             // The live frame is a hardware bitmap: a software pass (a RealtimeBlurView capturing
             // the window) sits it out rather than throwing.
-            if (canvas.isHardwareAccelerated()) drawLive(canvas, bounds, live);
+            // DIAG(scene-flash2): "shared" leaves the live draw out.
+            if (canvas.isHardwareAccelerated() && !FlashBisect.skips("shared")) {
+                drawLive(canvas, bounds, live);
+            }
             return;
         }
         // The scene went off: the still frame goes back on the paints.
