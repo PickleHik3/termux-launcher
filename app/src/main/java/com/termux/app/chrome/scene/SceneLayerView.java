@@ -1056,6 +1056,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         diagPlacement("attach"); // DIAG(scene-flash)
+        com.termux.app.chrome.BackdropRecording.register(this);
         mDestroyed = false;
         kick();
     }
@@ -1064,6 +1065,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         diagPlacement("detach"); // DIAG(scene-flash)
+        com.termux.app.chrome.BackdropRecording.unregister(this);
         mRun = false;
         mMain.removeCallbacks(mPoll);
         mPolling = false;
