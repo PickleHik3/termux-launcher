@@ -23,6 +23,7 @@ import com.termux.app.chrome.GlassFilters;
 import com.termux.app.chrome.GlassMotionGate;
 import com.termux.app.chrome.GlassMotionLight;
 import com.termux.app.chrome.GlassMotionModel;
+import com.termux.app.chrome.GlassEdgeModel;
 import com.termux.app.chrome.GlassRefraction;
 import com.termux.app.chrome.LiveGlassEffect;
 import com.termux.app.chrome.LivePicture;
@@ -105,6 +106,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * written by {@link #driveMotionLight}; (0, 0) on the shipped model, the light fixed to the slab.
      */
     private final float[] mRoomKey = new float[2];
+    /** The scale of the page this slab stands on, read with its tilt ({@link #readTilt}). */
+    private float mPageScale = 1f;
     /** Living glass's gate, shared by the motion light and the tilt; built on first use. */
     @Nullable private GlassMotionLight.Gate mMotionGate;
     /**
@@ -918,10 +921,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private boolean readTilt() {
         float rotationX = 0f;
         float rotationY = 0f;
+        float scale = 1f;
         View current = this;
         while (true) {
             rotationX += current.getRotationX();
             rotationY += current.getRotationY();
+            scale *= current.getScaleX();
             android.view.ViewParent parent = current.getParent();
             if (!(parent instanceof View)) break;
             current = (View) parent;
@@ -929,6 +934,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         float lastX = mTilt[0];
         float lastY = mTilt[1];
         GlassRefraction.tiltVector(rotationX, rotationY, mTilt);
+        // The page's scale for the real slab (GlassEdgeModel), flat where the glass may not move.
+        mPageScale = scale == 1f || motionGate().multiplier() > 0f ? scale : 1f;
         if (mTilt[0] == 0f && mTilt[1] == 0f) {
             // Flat: the next tip asks the gate afresh.
             mTiltAllowed = TILT_UNASKED;
@@ -1185,7 +1192,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 mGrain.setBounds(0, 0, width, height);
                 mGrain.draw(canvas);
             }
-            if (mRim != null) {
+            // The thin and real edges draw the slab's one rim in the program; the rim drawable
+            // over it made two outlines that met as if stitched.
+            if (mRim != null && !GlassEdgeModel.thinNow()) {
                 mRim.setBounds(0, 0, width, height);
                 mRim.draw(canvas);
             }
@@ -1287,6 +1296,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 }
                 program.setTilt(mTilt[0], mTilt[1]);
                 if (mPreviousProgram != null) mPreviousProgram.setTilt(mTilt[0], mTilt[1]);
+                program.setRealScale(mPageScale);
+                if (mPreviousProgram != null) mPreviousProgram.setRealScale(mPageScale);
             }
             if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
                 || width != mLastWidth || height != mLastHeight || parallax != mLastParallax) {

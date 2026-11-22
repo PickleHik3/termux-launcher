@@ -755,6 +755,11 @@ public final class GlassRefraction {
         // Experiment (GlassEdgeModel, debug.tl.glass_edge): 0 today's rim; 1 the thin edge; 2 the
         // thin edge with a clearer frame of its own bound as sharp.
         "uniform float uThinEdge;\n" +
+        // Experiment (GlassRealOptics, debug.tl.glass_edge=real): x 1 on; y the picture's shift
+        // through the turned slab, px; z the magnification; w the rim lines' width share. And the
+        // glint: its centre from the slab's centre, px, its half width, px, and its white.
+        "uniform float4 uReal;\n" +
+        "uniform float4 uGlint;\n" +
         // How far toward the clearer picture the rim goes while the slab moves, at a whole lean:
         // LIVE_CLARITY while a clearer frame of its own is bound, 0 while sharp is the frost
         // itself (or nothing), so a live rim then reads no extra sample.
@@ -887,6 +892,10 @@ public final class GlassRefraction {
         "const float kThinSpec = " + GlassEdgeModel.SPEC + ";\n" +
         "const float kThinDark = " + GlassEdgeModel.DARK + ";\n" +
         "const float kThinDarkAll = " + GlassEdgeModel.DARK_ALL + ";\n" +
+        "const float kRealBevel = " + (float) Math.toRadians(GlassRealOptics.BEVEL_DEG) + ";\n" +
+        "const float kRealF0 = " + GlassRealOptics.F0 + ";\n" +
+        "const float kRealFresnelGain = " + GlassRealOptics.FRESNEL_GAIN + ";\n" +
+        "const float kRealFarDark = " + GlassRealOptics.FAR_DARK + ";\n" +
         "const float kLagBend = " + GlassRefraction.LAG_BEND + ";\n" +
         "const float kLagBand = " + GlassRefraction.LAG_BAND + ";\n" +
         "const float kLagLean = " + GlassRefraction.LAG_LEAN_GAIN + ";\n" +
@@ -1057,6 +1066,19 @@ public final class GlassRefraction {
         "    float u = dot(p, dir);\n" +
         "    float ease = smoothstep(0.0, max(rimW, 2.0 * (shift + m * h)), inside);\n" +
         "    return dir * ((m * (u * u / h - h / 3.0) - shift) * ease);\n" +
+        "}\n" +
+        // The thin edge's key-light cosine (GlassEdgeModel), so main never reads uKeyLight itself.
+        "float thinKeyCos(float2 n) {\n" +
+        "    return dot(n, uKeyLight);\n" +
+        "}\n" +
+        // The far bevel's Fresnel gain over rest at a turn of sine s, facing away by along.
+        // rimFresnel in GlassRealOptics.
+        "float realFresnel(float s, float along) {\n" +
+        "    if (along <= 0.0) { return 0.0; }\n" +
+        "    float a = min(kRealBevel + asin(min(s, 1.0)) * along, 1.5707963);\n" +
+        "    float m = 1.0 - cos(a);\n" +
+        "    float m0 = 1.0 - cos(kRealBevel);\n" +
+        "    return kRealFresnelGain * max((1.0 - kRealF0) * (m * m * m * m * m - m0 * m0 * m0 * m0 * m0), 0.0);\n" +
         "}\n" +
         "half4 main(float2 fragCoord) {\n" +
         "    float2 center = (uRectMin + uRectMax) * 0.5;\n" +
@@ -1252,6 +1274,18 @@ public final class GlassRefraction {
         "    if (tilted) {\n" +
         "        sampleCoord = sampleCoord + tiltOffset(p, b, inside, rimW);\n" +
         "    }\n" +
+        // The real slab (GlassRealOptics): turned, the picture shifts by the slab's thickness
+        // instead of the soft face shift; scaled, it is magnified a little. Flat and unscaled,
+        // nothing.
+        "    if (thin && uReal.x > 0.0) {\n" +
+        "        if (tilted) {\n" +
+        "            float2 rd = uTilt / length(uTilt);\n" +
+        "            sampleCoord = sampleCoord - tiltOffset(p, b, inside, rimW) - rd * uReal.y;\n" +
+        "        }\n" +
+        "        if (uReal.z != 1.0 && uReal.z > 0.0) {\n" +
+        "            sampleCoord = center + (sampleCoord - center) / uReal.z;\n" +
+        "        }\n" +
+        "    }\n" +
         // A finger on the glass: its reach, 1 under the fingertip and 0 at uTouchRadius. The
         // picture is drawn a little toward the touch (a shallow lens, uTouchLens of the distance
         // at most), and the glow and the rim light below reuse the same reach.
@@ -1390,14 +1424,33 @@ public final class GlassRefraction {
         // round, darkest facing away; the same white on every channel, so no colour is added.
         // lineWeight, specShare, darkShare and lit in GlassEdgeModel.
         "    if (thin) {\n" +
-        "        float tc = dot(n, uKeyLight);\n" +
+        "        float tc = thinKeyCos(n);\n" +
         "        float tlc = kThinLineDp * uDensity * (1.0 + kThinTiltLine * thinLean);\n" +
         "        float tlw = max(kThinLineWDp * uDensity, kThinLineMinPx);\n" +
+        "        if (uReal.x > 0.0 && uReal.w > 0.0) {\n" +
+        "            tlw = tlw * uReal.w;\n" +
+        "        }\n" +
         "        float td = (max(inside, 0.0) - tlc) / tlw;\n" +
         "        float tline = exp(-td * td);\n" +
         "        float tspec = tc > 0.0 ? kThinSpec * tc * tc : 0.0;\n" +
         "        float tdark = kThinDark * (kThinDarkAll + (1.0 - kThinDarkAll) * (tc < 0.0 ? tc * tc : 0.0));\n" +
+        // The real slab turned: the bevel facing away catches more light (Fresnel) and darkens a
+        // little behind it (a longer path through the glass).
+        "        if (uReal.x > 0.0 && tilted) {\n" +
+        "            float rs = length(uTilt);\n" +
+        "            float ra = dot(n, uTilt / rs);\n" +
+        "            tspec = tspec + realFresnel(rs, ra);\n" +
+        "            tdark = tdark + kRealFarDark * rs * max(ra, 0.0);\n" +
+        "        }\n" +
         "        col.rgb = min(half3(col.a), col.rgb * half(1.0 - tdark * tline) + half3(tspec * tline) * col.a);\n" +
+        // The real slab's glint: a soft streak across its travel, longer than wide, white.
+        "        if (uReal.x > 0.0 && uGlint.w > 0.0 && tilted) {\n" +
+        "            float2 gd = uTilt / length(uTilt);\n" +
+        "            float2 gq = p - uGlint.xy;\n" +
+        "            float ga = dot(gq, gd) / uGlint.z;\n" +
+        "            float gc = dot(gq, float2(-gd.y, gd.x)) / (3.0 * uGlint.z);\n" +
+        "            col.rgb = min(half3(col.a), col.rgb + half3(uGlint.w * exp(-ga * ga - gc * gc)) * col.a);\n" +
+        "        }\n" +
         "    }\n" +
         "    if (!thin)\n" +
         "    if (inside < kGlowReachDp * uDensity) {\n" +
@@ -2524,6 +2577,13 @@ public final class GlassRefraction {
         private float mRoomX, mRoomY;
         /** {@code uThinEdge} as last written ({@link GlassEdgeModel}); 0 is today's rim. */
         private float mThinEdge;
+        /** Whether the edge switch asks for the real slab ({@link GlassRealOptics}), its scale, and {@code uReal}/{@code uGlint} as written and next. */
+        private boolean mRealMode;
+        private float mRealScale = 1f;
+        private final float[] mReal = new float[4];
+        private final float[] mRealNext = new float[4];
+        private final float[] mGlint = new float[4];
+        private final float[] mGlintNext = new float[4];
         private final float[] mKeyNext = new float[2];
         /** Whether {@code sharp} is a clearer frame of its own, not the frost bound in its place. */
         private boolean mSharpDistinct;
@@ -2948,6 +3008,7 @@ public final class GlassRefraction {
             mTiltY = y;
             mShader.setFloatUniform("uTilt", x, y);
             syncKeyLight();
+            syncReal();
         }
 
         /**
@@ -2995,9 +3056,55 @@ public final class GlassRefraction {
          */
         private void syncThinEdge() {
             float want = GlassEdgeModel.thinNow() ? (mSharpBound && mSharpDistinct ? 2f : 1f) : 0f;
-            if (want == mThinEdge) return;
-            mThinEdge = want;
-            mShader.setFloatUniform("uThinEdge", want);
+            mRealMode = GlassEdgeModel.realNow();
+            if (want != mThinEdge) {
+                mThinEdge = want;
+                mShader.setFloatUniform("uThinEdge", want);
+            }
+            syncReal();
+        }
+
+        /**
+         * Experiment: the page's scale the slab stands at (1 unscaled), for the real slab's
+         * magnification and lines ({@link GlassRealOptics}). Written only on a change.
+         */
+        public void setRealScale(float scale) {
+            if (!(scale > 0f)) scale = 1f;
+            if (scale == mRealScale) return;
+            mRealScale = scale;
+            syncReal();
+        }
+
+        /** {@code uReal} and {@code uGlint} for the pose so far; written only when they moved. */
+        private void syncReal() {
+            float[] r = mRealNext;
+            float[] g = mGlintNext;
+            if (mThinEdge > 0f && mRealMode) {
+                float tiltX = Float.isNaN(mTiltX) ? 0f : mTiltX;
+                float tiltY = Float.isNaN(mTiltX) ? 0f : mTiltY;
+                r[0] = 1f;
+                r[1] = GlassRealOptics.shiftPx((float) Math.hypot(tiltX, tiltY), mDensity);
+                r[2] = GlassRealOptics.magnify(mRealScale);
+                r[3] = GlassRealOptics.lineScale(mRealScale);
+                GlassRealOptics.glint(tiltX, tiltY, mDensity, g);
+            } else {
+                r[0] = 0f;
+                r[1] = 0f;
+                r[2] = 0f;
+                r[3] = 0f;
+                g[0] = 0f;
+                g[1] = 0f;
+                g[2] = 0f;
+                g[3] = 0f;
+            }
+            if (!java.util.Arrays.equals(r, mReal)) {
+                System.arraycopy(r, 0, mReal, 0, 4);
+                mShader.setFloatUniform("uReal", r[0], r[1], r[2], r[3]);
+            }
+            if (!java.util.Arrays.equals(g, mGlint)) {
+                System.arraycopy(g, 0, mGlint, 0, 4);
+                mShader.setFloatUniform("uGlint", g[0], g[1], g[2], g[3]);
+            }
         }
 
         public void clearMotion() {

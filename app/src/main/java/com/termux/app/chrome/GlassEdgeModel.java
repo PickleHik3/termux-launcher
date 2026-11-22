@@ -56,9 +56,19 @@ public final class GlassEdgeModel {
     private static final DebugChoice CHOICE =
         new DebugChoice(PROP, "", DebugSwitch.SYSTEM_PROPERTIES);
 
-    /** Whether a property value names the thin edge. */
+    /** Whether a property value names the thin edge: {@code thin}, or {@code real}, which wears it too. */
     public static boolean isThin(@Nullable String value) {
-        return "thin".equals(value);
+        return "thin".equals(value) || isReal(value);
+    }
+
+    /** Whether a property value names the real slab ({@link GlassRealOptics}) over the thin edge. */
+    public static boolean isReal(@Nullable String value) {
+        return "real".equals(value);
+    }
+
+    /** Whether {@code debug.tl.glass_edge} picks the real slab now. */
+    public static boolean realNow() {
+        return isReal(CHOICE.get(SystemClock.uptimeMillis()));
     }
 
     /** Whether {@code debug.tl.glass_edge} picks the thin edge now. */
