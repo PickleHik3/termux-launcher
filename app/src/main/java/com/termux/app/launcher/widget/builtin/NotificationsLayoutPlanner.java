@@ -148,6 +148,53 @@ final class NotificationsLayoutPlanner {
         return SwipeAction.DISMISS;
     }
 
+    /** The shortest a row can be: its padding round the tile, whatever the text. */
+    private static final float ROW_MIN_DP = 2f * ROW_PAD_V_DP + TILE_TOP_DP + TILE_DP;
+    /** The ratio the ink on an accent must reach against it. */
+    private static final double INK_CONTRAST = 4.5;
+    /** The dark ink on a light accent is the accent at this share of its brightness. */
+    private static final float DARK_INK_SHARE = 0.15f;
+
+    /**
+     * The most rows a card {@code heightDp} tall can show, whatever their text: what icons are
+     * loaded for. At least one.
+     */
+    static int maxRows(float heightDp) {
+        float room = heightDp - PAD_TOP_DP - PAD_BOTTOM_DP + ROW_GAP_DP;
+        return Math.max(1, (int) Math.floor(room / (ROW_MIN_DP + ROW_GAP_DP)));
+    }
+
+    /**
+     * The ink to draw on {@code accent}: {@code preferred} (the scheme's on-colour) where it
+     * reads, else the better of white and the accent darkened, so it is dark on a light accent
+     * and light on a dark one.
+     */
+    static int inkOn(int accent, int preferred) {
+        if (contrast(preferred, accent) >= INK_CONTRAST) return preferred;
+        int dark = 0xFF000000
+            | Math.round(((accent >> 16) & 0xFF) * DARK_INK_SHARE) << 16
+            | Math.round(((accent >> 8) & 0xFF) * DARK_INK_SHARE) << 8
+            | Math.round((accent & 0xFF) * DARK_INK_SHARE);
+        int light = 0xFFFFFFFF;
+        return contrast(dark, accent) >= contrast(light, accent) ? dark : light;
+    }
+
+    /** WCAG contrast ratio of two opaque colours. */
+    static double contrast(int a, int b) {
+        double la = luminance(a), lb = luminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    private static double luminance(int color) {
+        return 0.2126 * linear((color >> 16) & 0xFF) + 0.7152 * linear((color >> 8) & 0xFF)
+            + 0.0722 * linear(color & 0xFF);
+    }
+
+    private static double linear(int channel) {
+        double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
     /** The words the plan shows, from the app's strings; a test passes English ones. */
     interface Words {
         /** "Messages", over a list that starts with people. */

@@ -77,12 +77,16 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     private static final int LIMIT = 50;
     private static final long DEBOUNCE_MS = 300L;
     /**
-     * The icon cache's budget in bytes of pixels: six icons at xxxhdpi (a 28 dp tile is 112 px
-     * square, 50 KB), the most one read loads, and about seventeen at 2.6 density (22 KB each).
+     * The icon cache's budget in bytes of pixels: {@link #ICON_ROWS_MAX} icons at xxxhdpi (a
+     * 28 dp tile is 112 px square, 50 KB each, 602 KB), and about 27 at 2.6 density (22 KB each).
      */
-    private static final int ICON_BUDGET_BYTES = 384 * 1024;
-    /** The icons a read loads: the most rows a tall card lists. */
-    private static final int ICON_PACKAGES = 6;
+    private static final int ICON_BUDGET_BYTES = 640 * 1024;
+    /**
+     * The most rows' icons a read loads: more rows than a Home page's grid gives a card. A read
+     * loads the icons of the rows the card's height can show ({@link
+     * NotificationsLayoutPlanner#maxRows}), at most this many.
+     */
+    private static final int ICON_ROWS_MAX = 12;
     /** The Reply and Dismiss glyphs (Font Awesome's reply and times, in the Nerd font). */
     private static final String GLYPH_REPLY = WidgetIcons.REPLY;
     private static final String GLYPH_DISMISS = WidgetIcons.CLOSE;
@@ -118,6 +122,8 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     private int generation;
     /** The reply composer while it is open. */
     @Nullable private PopupWindow replyPopup;
+    /** A tile drew the bell for want of an icon; the card asks once for the icons its rows need. */
+    private boolean iconMissing, iconsAsked;
     /** When the card was last drawn, for the rows' times. */
     private long renderedAtMs;
 
@@ -185,24 +191,28 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         final int ticket = generation;
         final Context context = services.context();
         final int iconPx = style().dp(NotificationsLayoutPlanner.TILE_DP);
+        final int iconRows = getHeight() <= 0 ? ICON_ROWS_MAX : Math.min(ICON_ROWS_MAX,
+            NotificationsLayoutPlanner.maxRows(getHeight() / style().density));
         try {
             services.io().execute(() -> {
                 NotificationsWidgetData.Snapshot next =
                     NotificationsWidgetData.select(readRows(context), System.currentTimeMillis(), LIMIT,
                         LauncherCtlNotificationListener.activeSilentKeys(),
                         LauncherCtlNotificationListener.replyableKeys());
-                loadIcons(context, next.iconPackages(ICON_PACKAGES), icons, iconPx);
-                services.main().post(() -> apply(ticket, next));
+                boolean drawnNew = loadIcons(context, next.iconPackages(iconRows), icons, iconPx);
+                services.main().post(() -> apply(ticket, next, drawnNew));
             });
         } catch (RejectedExecutionException ignored) {
             // The page is going away.
         }
     }
 
-    private void apply(int ticket, @NonNull NotificationsWidgetData.Snapshot next) {
+    private void apply(int ticket, @NonNull NotificationsWidgetData.Snapshot next,
+                       boolean iconsDrawn) {
         if (ticket != generation || !isStarted()) return;
         // The times on the rows age, so a quiet shade is still redrawn about once a minute.
-        boolean changed = !access || !next.sameAs(snapshot)
+        iconsAsked = false;
+        boolean changed = !access || iconsDrawn || !next.sameAs(snapshot)
             || System.currentTimeMillis() - renderedAtMs >= TIME_REFRESH_MS;
         access = true;
         snapshot = next;
@@ -227,11 +237,15 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         return LauncherCtlNotificationStore.getInstance().query(filter);
     }
 
-    /** Rasterises each package's icon at {@code px} square into {@code cache}, once. */
+    /**
+     * Rasterises each package's icon at {@code px} square into {@code cache}, once; whether any
+     * was new.
+     */
     @WorkerThread
-    private static void loadIcons(@NonNull Context context, @NonNull List<String> packages,
+    private static boolean loadIcons(@NonNull Context context, @NonNull List<String> packages,
                                   @NonNull LruCache<String, BitmapDrawable> cache, int px) {
         PackageManager pm = context.getPackageManager();
+        boolean drawnNew = false;
         for (String pkg : packages) {
             if (cache.get(pkg) != null) continue;
             try {
@@ -240,10 +254,12 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                 icon.setBounds(0, 0, px, px);
                 icon.draw(new Canvas(bitmap));
                 cache.put(pkg, new BitmapDrawable(context.getResources(), bitmap));
+                drawnNew = true;
             } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
                 // The bell stands in for an app we cannot draw.
             }
         }
+        return drawnNew;
     }
 
     private void clearAll() {
@@ -528,6 +544,12 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                         rtl, density), place(part.box, density, rtl, widthPx));
                 }
             }
+            // A taller card than the last read counted on needs more icons: ask once.
+            if (iconMissing && !iconsAsked && !isPreview() && isStarted()) {
+                iconsAsked = true;
+                services.main().post(reload);
+            }
+            iconMissing = false;
             // Clear last, so its tall touch area wins over the first row it reaches into.
             WidgetLayoutPlan.Part clear = plan.part("clear.touch");
             if (clear != null && !isPreview()) {
@@ -619,8 +641,10 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
             ground.setBackground(groundShape);
             ground.setVisibility(INVISIBLE);
             addView(ground, matchParent());
-            replyMark = mark(ui, plan.part(id + "reply"), box.box, GLYPH_REPLY, s.onPrimary, density);
-            dismissMark = mark(ui, plan.part(id + "dismiss"), box.box, GLYPH_DISMISS, s.onSurface,
+            replyMark = mark(ui, plan.part(id + "reply"), box.box, GLYPH_REPLY,
+                NotificationsLayoutPlanner.inkOn(primary, s.onPrimary), density);
+            dismissMark = mark(ui, plan.part(id + "dismiss"), box.box, GLYPH_DISMISS,
+                NotificationsLayoutPlanner.inkOn(dismissGround, s.onSurface),
                 density);
 
             content = new FrameLayout(context);
@@ -681,7 +705,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                     number.setText(count.text);
                     number.setTextSize(TypedValue.COMPLEX_UNIT_PX, count.sizeDp * density);
                     number.setTypeface(s.sansBold);
-                    number.setTextColor(s.onPrimary);
+                    number.setTextColor(NotificationsLayoutPlanner.inkOn(s.primary, s.onPrimary));
                     number.setGravity(Gravity.CENTER);
                     number.setSingleLine(true);
                     number.setIncludeFontPadding(false);
@@ -704,7 +728,12 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                     NotificationsLayoutPlanner.TIME_INK), at(time.box, row, density, true));
             }
             WidgetLayoutPlan.Part body = plan.part(id + "body");
-            if (body != null) content.addView(body(body, s), at(body.box, row, density));
+            if (body != null) {
+                // A little room under the last line, so a script with tall marks is not cut.
+                FrameLayout.LayoutParams at = at(body.box, row, density);
+                at.height += Math.round(0.25f * NotificationsLayoutPlanner.BODY_LINE_DP * density);
+                content.addView(body(body, s), at);
+            }
         }
 
         /** As {@link #at(WidgetLayoutPlan.Box, WidgetLayoutPlan.Box, float)}, a hair wider for text. */
@@ -761,6 +790,9 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
 
         /** Shows the row dragged {@code dragDp} toward the end, as a finger would; for the picture report. */
         void previewDrag(float dragDp) { follow(dragDp); }
+
+        /** How far the row sits from rest now, in px; for tests. */
+        float contentTranslation() { return content.getTranslationX(); }
 
         private void follow(float dragDp) {
             float travel = NotificationsLayoutPlanner.swipeTravel(dragDp, replyOffered);
@@ -918,6 +950,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
             tile.setBackground(ui.rounded(item.glyphColor, radius));
             tile.addView(ui.glyph(item.glyph, sideDp * 0.57f, 0xFFFFFFFF), matchParent());
         } else {
+            iconMissing = true;
             tile.setBackground(ui.rounded(ui.style.containerHigh, radius));
             tile.addView(ui.glyph(NotificationsLayoutPlanner.GLYPH_BELL, sideDp * 0.57f,
                 ui.style.onSurfaceVariant), matchParent());
