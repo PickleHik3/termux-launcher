@@ -14,25 +14,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Notifications widget's layout plan (spec #101, "Notifications"). A one-row span shows the
- * newest row — an app icon, the app's name in the Title weight and a body of two lines; a
- * two-row span adds a header ("Messages 5") and one row per person or app: icon, sender in the
- * Title weight, a count badge where there is more than one, and a body of two lines. A body
- * takes every line it has, up to two; where the room is short the second line goes first, then
- * the title, then whole rows from the bottom. The smallest span offered is 2×1; an existing
- * 1×1 draws a glance, legible and never scaled: a bell with the count and the top sender's name.
- * Android-free.
+ * The Notifications widget's layout plan: design N1, the icon-led list. A span of two rows or
+ * more (and whatever room a taller resize gives) draws a header, "Messages" with a count pill and
+ * a Clear button, then as many whole rows as fit under it; a one-row span draws one row and no
+ * header; a 1×1 draws a glance, legible and never scaled: a bell with the count and the top
+ * sender's name. Android-free.
  *
- * <p>Part ids: {@code icon.N}, {@code badge.N} (where the badge sits, drawn by the view) with
- * {@code count.N} (its number), {@code title.N}, {@code body.N.M}, {@code rule.N}, {@code row.N}
- * (where a tap opens the notification), {@code reply.N} and {@code dismiss.N} (its buttons, at
- * the row's right end, Reply only where the notification takes one), {@code header.title},
- * {@code header.count}, {@code clear} with
- * {@code clear.touch}, and {@code glyph}, {@code message.N}, {@code hint} for a notice.</p>
+ * <p>A row is the app's icon in a tile (with a count badge on its corner where the conversation
+ * has more than one unread), the sender with the time at its right, and under them the text, two
+ * lines at most. Rows are cut whole: a later row is kept or left out, and only the first row
+ * gives way (its second line, then its sender, then its padding) so a short card still shows
+ * something. A row can be swiped: {@link #swipeTravel} and {@link #swipeRelease} are its numbers.</p>
  *
- * <p>Rows' type follows the card's size: the body is {@link #bodySp} of the room one row has (the
- * height a one-row card gives it, or a share of a tall card's, never more than a share of the
- * width), and the other roles keep their ratio to it; the font scale multiplies on top.</p>
+ * <p>Part ids: {@code header.title}, {@code header.pill} (where the pill sits, drawn by the view)
+ * with {@code header.count}, {@code clear} with {@code clear.touch}; per row {@code r.N.box}
+ * (where a tap opens the notification and a swipe starts), {@code r.N.icon} and
+ * {@code r.N.badge} (their boxes, drawn by the view) with {@code r.N.count},
+ * {@code r.N.sender}, {@code r.N.time}, {@code r.N.body}, and the swipe's {@code r.N.reply} and
+ * {@code r.N.dismiss} marks; {@code glyph}, {@code header.count}, {@code title.0} for the glance;
+ * {@code glyph}, {@code message.N}, {@code hint} for a notice. Every {@code r.} part is drawn by
+ * the view's row, which moves as one in a swipe, not by the plan view.</p>
  */
 final class NotificationsLayoutPlanner {
     private NotificationsLayoutPlanner() { }
@@ -43,32 +44,109 @@ final class NotificationsLayoutPlanner {
     /** The bell of a notice and of an icon that cannot be drawn. */
     static final String GLYPH_BELL = WidgetIcons.BELL;
 
+    /** The prefix of every part a row draws. */
+    static final String ROW = "r.";
+
     private static final float ICON_GLANCE_DP = 24f;
-
-    private static final int MAX_BODY_LINES = 2;
-    private static final float ICON_ROW_DP = 36f;
-    private static final float ICON_LIST_DP = 28f;
     private static final float NOTICE_GLYPH_DP = 24f;
-    private static final float RULE_DP = 1f;
-    /** The narrowest a column of text beside an icon is kept at, or the icon goes. */
-    private static final float TEXT_COLUMN_MIN_DP = 72f;
-    private static final float TOUCH_DP = WidgetTokens.TOUCH_TARGET_DP;
-
-    /** The rows' body at the most and the least, in sp before the font scale. */
-    static final float BODY_MAX_SP = Role.BODY.sp;
-    static final float BODY_MIN_SP = WidgetTokens.TEXT_FLOOR_SP;
-    /** The body's sp per dp of a row's room: 12 sp in a 2x1's 68 dp, 14 from about 78 dp. */
-    static final float BODY_SP_PER_ROW_DP = 0.18f;
-    /** A row's room is at most this share of the inset's width, so a narrow card stays small. */
-    static final float ROW_WIDTH_SHARE = 0.45f;
-    /** A tall card is planned for two rows under a header: a row's room is its height over this. */
-    static final float TALL_ROWS = 2.4f;
-    /** A row button's box, square where the row is tall enough; its glyph is drawn inside. */
-    static final float BUTTON_DP = 40f;
-
     private static final float GAP_S = WidgetTokens.GAP_TIGHT_DP;
     private static final float GAP_M = WidgetTokens.GAP_DP;
-    private static final float GAP_L = WidgetTokens.GAP_LOOSE_DP;
+
+    // ----- the design's numbers, in dp and sp -------------------------------------------------
+
+    /** The card's padding: 10 above, 8 at the sides and below. */
+    static final float PAD_TOP_DP = 10f;
+    static final float PAD_SIDE_DP = 8f;
+    static final float PAD_BOTTOM_DP = 8f;
+    /** Between the header and the first row, and between rows. */
+    static final float ROW_GAP_DP = 2f;
+
+    static final float HEADER_DP = 28f;
+    static final float HEADER_SIDE_DP = 6f;
+    static final float HEADER_GAP_DP = 6f;
+    static final float PILL_DP = 18f;
+    static final float PILL_PAD_DP = 5f;
+    /** The share of the accent the count pill is tinted with. */
+    static final float PILL_TINT = 0.24f;
+    /** The title keeps at least this much room, or the pill goes. */
+    private static final float TITLE_MIN_DP = 56f;
+    /** The Clear button draws small and touches this tall. */
+    static final float CLEAR_TOUCH_DP = WidgetTokens.TOUCH_TARGET_DP;
+    private static final float CLEAR_PAD_DP = 6f;
+
+    static final float ROW_PAD_V_DP = 7f;
+    static final float ROW_PAD_H_DP = 6f;
+    static final float ICON_GAP_DP = 9f;
+    static final float TILE_DP = 28f;
+    static final float TILE_TOP_DP = 2f;
+    static final float TILE_RADIUS_DP = 9f;
+    /** The badge sits this far past the tile's top and end. */
+    private static final float BADGE_UP_DP = 6f;
+    private static final float BADGE_OUT_DP = 7f;
+    static final float BADGE_DP = 17f;
+    private static final float BADGE_PAD_DP = 4f;
+    /** The ring round the badge, in the card's colour. */
+    static final float BADGE_RING_DP = 1.5f;
+    private static final float TIME_GAP_DP = 6f;
+    /** The narrowest a column of text beside a tile is kept at, or the tile goes. */
+    private static final float TEXT_COLUMN_MIN_DP = 72f;
+    static final int BODY_LINES = 2;
+
+    static final float TITLE_SP = 14f;
+    static final float COUNT_SP = 11f;
+    static final float CLEAR_SP = 12f;
+    static final float SENDER_SP = 14f;
+    static final float TIME_SP = 11f;
+    static final float BODY_SP = 12.5f;
+    static final float BODY_LINE_DP = 16f;
+    /** The design's 10 sp; the text floor lifts it to 11. */
+    static final float BADGE_SP = 10f;
+    /** The time and the text, as a share of the card's ink. */
+    static final float TIME_INK = 0.62f;
+    static final float BODY_INK = 0.80f;
+
+    // ----- the swipe --------------------------------------------------------------------------
+
+    /** The row's travel at which its action is armed: the design draws a row slid this far. */
+    static final float SWIPE_ARM_DP = 50f;
+    /** The farthest a row travels, past the arm, however far the finger goes. */
+    static final float SWIPE_MAX_DP = 84f;
+    /** Past the arm the row follows the finger at this share. */
+    private static final float SWIPE_RESIST = 0.35f;
+    /** A row whose action is not offered gives this far and springs back. */
+    static final float SWIPE_GIVE_DP = 12f;
+    private static final float SWIPE_GIVE_SHARE = 0.25f;
+    /** The ground a swiped row slides on, and the action area's mark, inset from its end. */
+    static final float SWIPE_RADIUS_DP = 14f;
+    static final float SWIPE_MARK_DP = 18f;
+    static final float SWIPE_MARK_INSET_DP = 16f;
+    /** How long the release settles in, in ms. */
+    static final long SWIPE_SETTLE_MS = 180L;
+
+    /** What a released swipe does. */
+    enum SwipeAction { NONE, REPLY, DISMISS }
+
+    /**
+     * How far a row sits, in dp, for a finger that has dragged {@code dragDp} toward the layout's
+     * end (negative toward its start). The row follows the finger to the arm, then at a fraction,
+     * to {@link #SWIPE_MAX_DP}; where the end is not offered ({@code replyOffered} false) it only
+     * gives {@link #SWIPE_GIVE_DP}.
+     */
+    static float swipeTravel(float dragDp, boolean replyOffered) {
+        float side = Math.signum(dragDp);
+        float far = Math.abs(dragDp);
+        if (side > 0 && !replyOffered) return Math.min(far * SWIPE_GIVE_SHARE, SWIPE_GIVE_DP);
+        float travel = far <= SWIPE_ARM_DP ? far
+            : Math.min(SWIPE_MAX_DP, SWIPE_ARM_DP + (far - SWIPE_ARM_DP) * SWIPE_RESIST);
+        return side * travel;
+    }
+
+    /** What letting go at {@code dragDp} does: Reply past the arm toward the end, Dismiss toward the start. */
+    @NonNull static SwipeAction swipeRelease(float dragDp, boolean replyOffered) {
+        if (Math.abs(dragDp) < SWIPE_ARM_DP) return SwipeAction.NONE;
+        if (dragDp > 0) return replyOffered ? SwipeAction.REPLY : SwipeAction.NONE;
+        return SwipeAction.DISMISS;
+    }
 
     /** The words the plan shows, from the app's strings; a test passes English ones. */
     interface Words {
@@ -76,10 +154,12 @@ final class NotificationsLayoutPlanner {
         @NonNull String headerMessages();
         /** "Notifications", over a list with no message in it. */
         @NonNull String headerNotifications();
-        /** "Clear all". */
-        @NonNull String clearAll();
+        /** "Clear". */
+        @NonNull String clear();
         /** A count as shown: "3", "99+". */
         @NonNull String count(int count);
+        /** How long ago a notification came, short: "2m". */
+        @NonNull String time(@NonNull NotificationsWidgetData.Item item);
     }
 
     /** What a card with nothing to list says: a bell, a message, and perhaps a hint under it. */
@@ -95,41 +175,31 @@ final class NotificationsLayoutPlanner {
     /**
      * The plan for {@code span} in a {@code widthDp}×{@code heightDp} card at {@code fontScale}.
      * {@code notice} is drawn when it is not null or {@code groups} is empty; {@code canClear}
-     * offers Clear all on the wide two-row span.
+     * offers Clear on a span of two rows or more.
      */
     @NonNull static WidgetLayoutPlan plan(@NonNull BuiltinWidgetSpan span, float widthDp,
                                           float heightDp, float fontScale,
                                           @NonNull List<Group> groups, @Nullable Notice notice,
                                           boolean canClear, @NonNull Words words,
                                           @NonNull Measure measure) {
-        BuiltinWidgetSpan drawn = span;
         Box card = new Box(0f, 0f, widthDp, heightDp);
-        Box inner = WidgetLayoutPlan.insetBox(widthDp, heightDp, WidgetTokens.insetDp(drawn));
-        Builder b = new Builder(drawn, fontScale, words, measure);
+        Box inner;
+        Builder b = new Builder(span, fontScale, words, measure);
         if (notice != null || groups.isEmpty()) {
+            inner = WidgetLayoutPlan.insetBox(widthDp, heightDp, WidgetTokens.insetDp(span));
             b.notice(inner, notice == null ? new Notice("", "") : notice);
-        } else if (drawn == BuiltinWidgetSpan.ONE_BY_ONE) {
+        } else if (span == BuiltinWidgetSpan.ONE_BY_ONE) {
+            inner = WidgetLayoutPlan.insetBox(widthDp, heightDp, WidgetTokens.insetDp(span));
             b.glance(inner, groups);
         } else {
-            b.fit = bodySp(rowRoomDp(drawn, inner)) / Role.BODY.sp;
-            if (drawn.isTall()) b.tall(inner, groups, canClear && drawn.isWide());
-            else b.oneRow(inner, groups.get(0));
+            inner = new Box(PAD_SIDE_DP, PAD_TOP_DP, widthDp - 2f * PAD_SIDE_DP,
+                heightDp - PAD_TOP_DP - PAD_BOTTOM_DP);
+            b.list(inner, groups, span.isTall(), canClear && span.isTall());
         }
         // The whole card opens the history; a row opens its notification.
         b.parts.add(Part.touch("touch", card));
         return new WidgetLayoutPlan(BuiltinWidgetKind.NOTIFICATIONS, span, MAX_SPAN, fontScale,
             card, inner, b.parts);
-    }
-
-    /** The room one row has, in dp, in {@code inner} at {@code span}: what its type is sized from. */
-    static float rowRoomDp(@NonNull BuiltinWidgetSpan span, @NonNull Box inner) {
-        float height = span.isTall() ? inner.height / TALL_ROWS : inner.height;
-        return Math.max(0f, Math.min(height, inner.width * ROW_WIDTH_SHARE));
-    }
-
-    /** The rows' body in sp, before the font scale, for {@code rowDp} of room: grows with it, bounded. */
-    static float bodySp(float rowDp) {
-        return Math.max(BODY_MIN_SP, Math.min(BODY_MAX_SP, rowDp * BODY_SP_PER_ROW_DP));
     }
 
     private static final class Builder {
@@ -138,8 +208,10 @@ final class NotificationsLayoutPlanner {
         @NonNull final Words words;
         @NonNull final Measure measure;
         final List<Part> parts = new ArrayList<>();
-        /** The rows' type against the roles' own sizes: {@link #bodySp} over the Body role's. */
-        float fit = 1f;
+        /** The glance's and the notice's type against the roles' own sizes. */
+        final float fit = 1f;
+        /** The list's top edge: a badge that would poke past it, in a row cut short, is left out. */
+        float areaTop;
 
         Builder(@NonNull BuiltinWidgetSpan span, float fontScale, @NonNull Words words,
                 @NonNull Measure measure) {
@@ -150,40 +222,219 @@ final class NotificationsLayoutPlanner {
             return Math.max(WidgetTokens.TEXT_FLOOR_SP, role.sp * fit) * fontScale;
         }
 
+        /** A design size in sp, at the font scale, never under the floor. */
+        float sp(float designSp) {
+            return Math.max(WidgetTokens.TEXT_FLOOR_SP, designSp * fontScale);
+        }
+
         float line(@NonNull Role role) { return WidgetTokens.lineDp(size(role)); }
 
         float width(@NonNull String text, @NonNull Role role, boolean numeric) {
             return measure.widthDp(text, role, numeric, size(role));
         }
 
-        void text(@NonNull String id, @NonNull String text, @NonNull Role role, boolean numeric,
-                  @NonNull Ink ink, float left, float top, float room) {
-            float w = Math.min(width(text, role, numeric), Math.max(0f, room));
-            parts.add(Part.text(id, new Box(left, top, w, line(role)), text, role, numeric,
-                size(role), ink));
+        float width(@NonNull String text, @NonNull Role role, boolean numeric, float sizeDp) {
+            return measure.widthDp(text, role, numeric, sizeDp);
         }
 
-        /** The text of a notification's body: "Mum: are you coming?" for a person's message. */
-        @NonNull static String body(@NonNull Group g, boolean withSender) {
-            String text = g.newest.text;
-            if (!g.person() || !withSender) return text.isEmpty() ? g.newest.who : text;
-            return text.isEmpty() ? g.newest.who : g.newest.who + ": " + text;
+        // ----- the list ---------------------------------------------------------------------
+
+        /** One row's numbers, settled before its parts are laid. */
+        private final class RowShape {
+            final Group group;
+            boolean icon, sender;
+            int lines;
+            float padV = ROW_PAD_V_DP;
+            String body = "";
+            float textLeft, textWidth;
+            final float left, width;
+
+            RowShape(@NonNull Group g, float left, float width) {
+                this.group = g; this.left = left; this.width = width;
+                icon = width - 2f * ROW_PAD_H_DP - TILE_DP - ICON_GAP_DP >= TEXT_COLUMN_MIN_DP;
+                textLeft = left + ROW_PAD_H_DP + (icon ? TILE_DP + ICON_GAP_DP : 0f);
+                textWidth = left + width - ROW_PAD_H_DP - textLeft;
+                sender = true;
+                rewrap(BODY_LINES);
+            }
+
+            float senderLine() { return WidgetTokens.lineDp(sp(SENDER_SP)); }
+
+            float bodyLine() { return BODY_LINE_DP * fontScale; }
+
+            /** The body in at most {@code max} lines; with no sender it carries the name. */
+            void rewrap(int max) {
+                String text = group.newest.text;
+                body = sender ? text : text.isEmpty() ? group.newest.who
+                    : group.newest.who + ": " + text;
+                if (body.isEmpty()) { lines = 0; return; }
+                lines = Math.max(1, WidgetLayoutPlan.wrap(body, textWidth, max, measure, Role.BODY,
+                    sp(BODY_SP)).size());
+            }
+
+            float content() {
+                return (sender ? senderLine() : 0f) + lines * bodyLine();
+            }
+
+            float height() {
+                return 2f * padV + Math.max(icon ? TILE_TOP_DP + TILE_DP : 0f, content());
+            }
         }
 
-        /** A count badge's size in dp: a pill as tall as a label, wide enough for its number. */
-        @NonNull float[] badgeSize(@NonNull String count) {
-            float h = line(Role.LABEL) + GAP_S;
-            return new float[] { Math.max(h, width(count, Role.LABEL, true) + 2f * GAP_M), h };
+        /**
+         * The list in {@code area}: the header where the span is tall and it fits with a row
+         * under it, then rows from the top; a one-row span is its row centred.
+         */
+        void list(@NonNull Box area, @NonNull List<Group> groups, boolean tall, boolean canClear) {
+            areaTop = area.top;
+            float y = area.top;
+            RowShape first = new RowShape(groups.get(0), area.left, area.width);
+            if (tall) {
+                float headerH = Math.max(HEADER_DP, WidgetTokens.lineDp(sp(TITLE_SP)));
+                float block = headerH + ROW_GAP_DP;
+                // The header stays where it and a first row, cut to a line, both fit.
+                RowShape probe = new RowShape(groups.get(0), area.left, area.width);
+                probe.rewrap(1);
+                if (block + probe.height() <= area.height + WidgetLayoutPlan.EPSILON) {
+                    header(area, headerH, groups, canClear);
+                    y += block;
+                }
+            }
+            float avail = area.bottom() - y;
+            fit(first, avail);
+            if (!tall) y += Math.max(0f, (avail - first.height()) / 2f);
+            row(0, first, y);
+            y += first.height();
+            for (int i = 1; tall && i < groups.size(); i++) {
+                RowShape shape = new RowShape(groups.get(i), area.left, area.width);
+                if (y + ROW_GAP_DP + shape.height() > area.bottom() + WidgetLayoutPlan.EPSILON) break;
+                y += ROW_GAP_DP;
+                row(i, shape, y);
+                y += shape.height();
+            }
         }
 
-        /** The badge of group {@code n} with its number, its box top right of {@code rowBox}. */
-        void badge(int n, @NonNull String count, float right, float top) {
-            float[] size = badgeSize(count);
-            parts.add(Part.touch("badge." + n, new Box(right - size[0], top, size[0], size[1])));
-            float w = Math.min(width(count, Role.LABEL, true), size[0]);
-            parts.add(Part.text("count." + n, new Box(right - (size[0] + w) / 2f,
-                top + (size[1] - line(Role.LABEL)) / 2f, w, line(Role.LABEL)), count, Role.LABEL,
-                true, size(Role.LABEL), Ink.MOON));
+        /** Cuts the first row to {@code avail}: its second line, then its sender, then its padding. */
+        void fit(@NonNull RowShape row, float avail) {
+            while (row.height() > avail + WidgetLayoutPlan.EPSILON) {
+                if (row.lines > 1) row.rewrap(row.lines - 1);
+                else if (row.sender) { row.sender = false; row.rewrap(1); }
+                else break;
+            }
+            if (row.height() > avail + WidgetLayoutPlan.EPSILON) {
+                float tile = row.icon ? TILE_TOP_DP + TILE_DP : 0f;
+                row.padV = Math.max(0f, Math.min(ROW_PAD_V_DP,
+                    (avail - Math.max(tile, row.content())) / 2f));
+            }
+        }
+
+        void row(int n, @NonNull RowShape r, float top) {
+            Group g = r.group;
+            String id = ROW + n + ".";
+            float height = r.height();
+            Box box = new Box(r.left, top, r.width, height);
+            parts.add(Part.touch(id + "box", box));
+            float tileTop = top + r.padV + TILE_TOP_DP;
+            float tileLeft = r.left + ROW_PAD_H_DP;
+            if (r.icon) {
+                parts.add(Part.touch(id + "icon", new Box(tileLeft, tileTop, TILE_DP, TILE_DP)));
+                if (g.count > 1) {
+                    badge(id, words.count(g.count), tileLeft + TILE_DP + BADGE_OUT_DP,
+                        tileTop - BADGE_UP_DP);
+                }
+            }
+            float y = top + r.padV;
+            if (r.sender) {
+                String time = words.time(g.newest);
+                float timeSize = sp(TIME_SP);
+                float timeLine = WidgetTokens.lineDp(timeSize);
+                float timeW = Math.min(width(time, Role.BODY, true, timeSize),
+                    Math.max(0f, r.textWidth / 2f));
+                float lineH = r.senderLine();
+                float senderSize = sp(SENDER_SP);
+                String who = g.newest.who;
+                float room = Math.max(0f, r.textWidth - timeW - TIME_GAP_DP);
+                float senderW = Math.min(width(who, Role.TITLE, false, senderSize), room);
+                parts.add(Part.text(id + "sender", new Box(r.textLeft, y, senderW, lineH), who,
+                    Role.TITLE, false, senderSize, Ink.STRONG));
+                parts.add(Part.text(id + "time", new Box(r.textLeft + r.textWidth - timeW,
+                    y + (lineH - timeLine) / 2f, timeW, timeLine), time, Role.BODY, true, timeSize,
+                    Ink.SOFT));
+                y += lineH;
+            }
+            if (r.lines > 0) {
+                parts.add(Part.text(id + "body", new Box(r.textLeft, y, r.textWidth,
+                    r.lines * r.bodyLine()), r.body, Role.BODY, false, sp(BODY_SP), Ink.SOFT));
+            }
+            // The swipe's marks, at the row's ends; the view draws them under the sliding row.
+            float markTop = top + (height - SWIPE_MARK_DP) / 2f;
+            parts.add(Part.touch(id + "reply", new Box(
+                r.left + r.width - SWIPE_MARK_INSET_DP - SWIPE_MARK_DP, markTop, SWIPE_MARK_DP,
+                SWIPE_MARK_DP)));
+            parts.add(Part.touch(id + "dismiss", new Box(r.left + SWIPE_MARK_INSET_DP, markTop,
+                SWIPE_MARK_DP, SWIPE_MARK_DP)));
+        }
+
+        /** A count badge on a tile's corner: at least {@link #BADGE_DP} square, wide for its number. */
+        void badge(@NonNull String id, @NonNull String count, float right, float top) {
+            float size = sp(BADGE_SP);
+            float numberLine = WidgetTokens.lineDp(size);
+            float h = Math.max(BADGE_DP, numberLine);
+            if (top < areaTop - WidgetLayoutPlan.EPSILON) return;
+            float numberW = width(count, Role.LABEL_FORCED, true, size);
+            float w = Math.max(h, numberW + 2f * BADGE_PAD_DP);
+            parts.add(Part.touch(id + "badge", new Box(right - w, top, w, h)));
+            parts.add(Part.text(id + "count", new Box(right - (w + numberW) / 2f,
+                top + (h - numberLine) / 2f, numberW, numberLine), count, Role.LABEL_FORCED, true,
+                size, Ink.STRONG));
+        }
+
+        /** The header: title and count pill at the start, Clear at the end. */
+        void header(@NonNull Box area, float headerH, @NonNull List<Group> groups,
+                    boolean canClear) {
+            int total = 0;
+            for (Group g : groups) total += g.count;
+            String word = groups.get(0).person() ? words.headerMessages()
+                : words.headerNotifications();
+            float left = area.left + HEADER_SIDE_DP;
+            float right = area.right() - HEADER_SIDE_DP;
+            float titleSize = sp(TITLE_SP);
+            float titleLine = WidgetTokens.lineDp(titleSize);
+            float centre = area.top + headerH / 2f;
+            float clearLeft = right;
+            if (canClear) {
+                String clear = words.clear();
+                float size = sp(CLEAR_SP);
+                float w = Math.min(width(clear, Role.LABEL, false, size), area.width / 2f);
+                float line = WidgetTokens.lineDp(size);
+                clearLeft = right - w;
+                parts.add(Part.text("clear", new Box(clearLeft, centre - line / 2f, w, line), clear,
+                    Role.LABEL, false, size, Ink.MOON));
+                float touchW = Math.max(w + 2f * CLEAR_PAD_DP, CLEAR_TOUCH_DP);
+                parts.add(Part.touch("clear.touch", new Box(area.right() - touchW,
+                    Math.max(0f, centre - CLEAR_TOUCH_DP / 2f), touchW, CLEAR_TOUCH_DP)));
+            }
+            float room = Math.max(0f, clearLeft - (canClear ? HEADER_GAP_DP : 0f) - left);
+            String count = total > 0 ? words.count(total) : "";
+            float pillSize = sp(COUNT_SP);
+            float pillLine = WidgetTokens.lineDp(pillSize);
+            float pillH = Math.max(PILL_DP, pillLine);
+            float numberW = count.isEmpty() ? 0f : width(count, Role.LABEL_FORCED, true, pillSize);
+            float pillW = Math.max(pillH, numberW + 2f * PILL_PAD_DP);
+            float wordW = width(word, Role.TITLE, false, titleSize);
+            float withPill = room - pillW - HEADER_GAP_DP;
+            boolean pill = !count.isEmpty() && Math.min(wordW, withPill) >= Math.min(wordW, TITLE_MIN_DP);
+            float titleW = Math.min(wordW, Math.max(0f, pill ? withPill : room));
+            parts.add(Part.text("header.title", new Box(left, centre - titleLine / 2f, titleW,
+                titleLine), word, Role.TITLE, false, titleSize, Ink.STRONG));
+            if (pill) {
+                float pillLeft = left + titleW + HEADER_GAP_DP;
+                parts.add(Part.touch("header.pill", new Box(pillLeft, centre - pillH / 2f, pillW,
+                    pillH)));
+                parts.add(Part.text("header.count", new Box(pillLeft + (pillW - numberW) / 2f,
+                    centre - pillLine / 2f, numberW, pillLine), count, Role.LABEL_FORCED, true,
+                    pillSize, Ink.MOON));
+            }
         }
 
         // ----- 1×1 ------------------------------------------------------------------------
@@ -220,188 +471,6 @@ final class NotificationsLayoutPlanner {
                 parts.add(Part.text("title.0", new Box(inner.centerX() - w / 2f, y + rowH + GAP_S, w,
                     nameH), name, Role.LABEL, false, size(Role.LABEL), Ink.SOFT));
             }
-        }
-
-        // ----- one row --------------------------------------------------------------------
-
-        /** The body's role: Body, or the forced label where not even one line of it fits. */
-        Role bodyRole = Role.BODY;
-
-        void oneRow(@NonNull Box inner, @NonNull Group g) {
-            bodyRole = line(Role.BODY) <= inner.height ? Role.BODY : Role.LABEL_FORCED;
-            float icon = Math.min(ICON_ROW_DP, inner.height);
-            float buttonsW = buttonsWidth(g);
-            boolean buttons = buttonsFit(inner, buttonsW);
-            float right = inner.right() - (buttons ? buttonsW : 0f);
-            // The buttons keep their room before the icon does.
-            boolean showIcon = right - inner.left - icon - GAP_L >= TEXT_COLUMN_MIN_DP;
-            float left = showIcon ? inner.left + icon + GAP_L : inner.left;
-            float room = right - left;
-            String count = g.count > 1 ? words.count(g.count) : "";
-            float badgeW = count.isEmpty() ? 0f : badgeSize(count)[0];
-            String body = body(g, true);
-
-            boolean title = true;
-            int lines = MAX_BODY_LINES;
-            List<String> wrapped = WidgetLayoutPlan.wrap(body, room, lines, measure, bodyRole,
-                size(bodyRole));
-            lines = Math.max(1, wrapped.size());
-            // The second line goes first, then the title.
-            while (stack(title, lines) > inner.height + WidgetLayoutPlan.EPSILON) {
-                if (lines > 1) lines--;
-                else if (title) title = false;
-                else break;
-                wrapped = WidgetLayoutPlan.wrap(body, room, lines, measure, bodyRole, size(bodyRole));
-            }
-            float height = stack(title, wrapped.size());
-            float top = inner.top + (inner.height - height) / 2f;
-            if (showIcon) {
-                parts.add(Part.touch("icon.0", new Box(inner.left, inner.centerY() - icon / 2f,
-                    icon, icon)));
-            }
-            float y = top;
-            if (title) {
-                float titleRoom = room - (count.isEmpty() ? 0f : badgeW + GAP_M);
-                text("title.0", g.newest.app, Role.TITLE, false, Ink.STRONG, left, y, titleRoom);
-                if (!count.isEmpty()) {
-                    badge(0, count, right, y + (line(Role.TITLE) - badgeSize(count)[1]) / 2f);
-                }
-                y += line(Role.TITLE);
-            }
-            for (int i = 0; i < wrapped.size(); i++) {
-                text("body.0." + i, wrapped.get(i), bodyRole, false, Ink.SOFT, left, y, room);
-                y += line(bodyRole);
-            }
-            parts.add(Part.touch("row.0", new Box(inner.left, top, right - inner.left, height)));
-            if (buttons) buttons(0, g, inner, inner.centerY(), inner.height);
-        }
-
-        /** What a row's buttons take at its right end, with the gap before them. */
-        float buttonsWidth(@NonNull Group g) {
-            return (g.newest.canReply ? 2f : 1f) * BUTTON_DP + GAP_S;
-        }
-
-        /** Whether buttons {@code width} wide leave a column of text: never on a one-column span. */
-        boolean buttonsFit(@NonNull Box inner, float width) {
-            return span.columns >= 2 && inner.width - width >= TEXT_COLUMN_MIN_DP;
-        }
-
-        /** Row {@code n}'s Reply (where it takes one) and Dismiss, Dismiss at the far right. */
-        void buttons(int n, @NonNull Group g, @NonNull Box inner, float centerY, float maxHeight) {
-            float h = Math.min(BUTTON_DP, Math.min(maxHeight, inner.height));
-            float top = Math.max(inner.top, Math.min(inner.bottom() - h, centerY - h / 2f));
-            float x = inner.right() - BUTTON_DP;
-            parts.add(Part.touch("dismiss." + n, new Box(x, top, BUTTON_DP, h)));
-            if (g.newest.canReply) {
-                parts.add(Part.touch("reply." + n, new Box(x - BUTTON_DP, top, BUTTON_DP, h)));
-            }
-        }
-
-        float stack(boolean title, int bodyLines) {
-            return (title ? line(Role.TITLE) : 0f) + bodyLines * line(bodyRole);
-        }
-
-        // ----- two rows -------------------------------------------------------------------
-
-        void tall(@NonNull Box inner, @NonNull List<Group> groups, boolean canClear) {
-            bodyRole = line(Role.TITLE) + line(Role.BODY) <= inner.height ? Role.BODY : Role.LABEL_FORCED;
-            float icon = ICON_LIST_DP;
-            float widest = 0f;
-            for (Group g : groups) widest = Math.max(widest, buttonsWidth(g));
-            boolean buttons = buttonsFit(inner, widest);
-            // The buttons keep their room before the icons do.
-            boolean showIcon = !buttons
-                || inner.width - widest - icon - GAP_L >= TEXT_COLUMN_MIN_DP;
-            float left = showIcon ? inner.left + icon + GAP_L : inner.left;
-            float headerH = line(Role.TITLE);
-            float headerBlock = headerH + 2f * GAP_S + RULE_DP;
-            float firstMin = line(Role.TITLE) + line(bodyRole);
-            boolean header = headerBlock + firstMin <= inner.height + WidgetLayoutPlan.EPSILON;
-            float y = inner.top;
-            if (header) {
-                header(inner, groups, canClear);
-                parts.add(Part.rule("rule.header", new Box(inner.left, y + headerH + GAP_S,
-                    inner.width, RULE_DP)));
-                y += headerBlock;
-            }
-            for (int i = 0; i < groups.size(); i++) {
-                Group g = groups.get(i);
-                float ruleBefore = i > 0 ? RULE_DP + 2f * GAP_S : 0f;
-                float avail = inner.bottom() - y - ruleBefore;
-                String count = g.count > 1 ? words.count(g.count) : "";
-                float badgeW = count.isEmpty() ? 0f : badgeSize(count)[0];
-                String body = body(g, false);
-                float right = inner.right() - (buttons ? buttonsWidth(g) : 0f);
-                float room = right - left;
-                boolean title = true;
-                List<String> wrapped = WidgetLayoutPlan.wrap(body, room, MAX_BODY_LINES, measure,
-                    bodyRole, size(bodyRole));
-                int lines = Math.max(1, wrapped.size());
-                if (i > 0) {
-                    // A later row is kept whole or left out; the first one gives way to fit.
-                    if (stack(true, lines) > avail + WidgetLayoutPlan.EPSILON) break;
-                } else {
-                    while (stack(title, lines) > avail + WidgetLayoutPlan.EPSILON) {
-                        if (lines > 1) lines--;
-                        else if (title) title = false;
-                        else break;
-                        wrapped = WidgetLayoutPlan.wrap(body, room, lines, measure, bodyRole,
-                            size(bodyRole));
-                    }
-                }
-                if (i > 0) {
-                    parts.add(Part.rule("rule." + i, new Box(inner.left, y + GAP_S, inner.width,
-                        RULE_DP)));
-                    y += ruleBefore;
-                }
-                float height = stack(title, wrapped.size());
-                float side = Math.min(icon, height);
-                if (showIcon) parts.add(Part.touch("icon." + i, new Box(inner.left, y, side, side)));
-                float ty = y;
-                if (title) {
-                    float titleRoom = room - (count.isEmpty() ? 0f : badgeW + GAP_M);
-                    text("title." + i, g.person() ? g.newest.who : g.newest.app, Role.TITLE, false,
-                        Ink.STRONG, left, ty, titleRoom);
-                    if (!count.isEmpty()) {
-                        badge(i, count, right,
-                            ty + (line(Role.TITLE) - badgeSize(count)[1]) / 2f);
-                    }
-                    ty += line(Role.TITLE);
-                }
-                for (int j = 0; j < wrapped.size(); j++) {
-                    text("body." + i + "." + j, wrapped.get(j), bodyRole, false, Ink.SOFT, left,
-                        ty, room);
-                    ty += line(bodyRole);
-                }
-                parts.add(Part.touch("row." + i, new Box(inner.left, y, right - inner.left, height)));
-                if (buttons) buttons(i, g, inner, y + height / 2f, height);
-                y += height;
-            }
-        }
-
-        void header(@NonNull Box inner, @NonNull List<Group> groups, boolean canClear) {
-            int total = 0;
-            for (Group g : groups) total += g.count;
-            String word = groups.get(0).person() ? words.headerMessages() : words.headerNotifications();
-            String count = words.count(total);
-            float right = inner.right();
-            if (canClear) {
-                String clear = words.clearAll();
-                float w = Math.min(width(clear, Role.LABEL, false), inner.width / 2f);
-                float top = inner.top + (line(Role.TITLE) - line(Role.LABEL)) / 2f;
-                parts.add(Part.text("clear", new Box(right - w, top, w, line(Role.LABEL)), clear,
-                    Role.LABEL, false, size(Role.LABEL), Ink.MOON));
-                float touchTop = Math.max(0f, inner.top + line(Role.TITLE) / 2f - TOUCH_DP / 2f);
-                parts.add(Part.touch("clear.touch", new Box(right - w - GAP_L, touchTop,
-                    w + 2f * GAP_L, TOUCH_DP)));
-                right -= w + GAP_M;
-            }
-            float countW = width(count, Role.TITLE, true);
-            float titleRoom = Math.max(0f, right - inner.left - countW - GAP_S);
-            float titleW = Math.min(width(word, Role.TITLE, false), titleRoom);
-            text("header.title", word, Role.TITLE, false, Ink.STRONG, inner.left, inner.top, titleRoom);
-            text("header.count", count, Role.TITLE, true, Ink.SOFT, inner.left + titleW + GAP_S,
-                inner.top, Math.max(0f, right - (inner.left + titleW + GAP_S)));
         }
 
         // ----- notice ---------------------------------------------------------------------

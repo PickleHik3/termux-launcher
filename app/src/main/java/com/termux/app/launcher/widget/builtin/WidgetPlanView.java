@@ -104,6 +104,8 @@ final class WidgetPlanView extends View {
         float top = part.box.top * density;
         float width = part.box.width * density;
         float height = part.box.height * density;
+        // A list row draws itself, since it moves as one when swiped; the plan only boxes it.
+        if (part.id.startsWith(NotificationsLayoutPlanner.ROW)) return null;
         switch (part.type) {
             case TEXT: {
                 if (part.role == null || width <= 0f) return null;

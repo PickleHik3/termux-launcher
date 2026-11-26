@@ -42,6 +42,17 @@ public final class SignalsWidgetFormats {
         return (hours / 24) + "d ago";
     }
 
+    /** How long ago {@code thenMs} was, short, for a row's time: "now", "2m", "1h", "3d". */
+    @NonNull
+    public static String shortAgo(long thenMs, long nowMs) {
+        long minutes = Math.max(0L, (nowMs - thenMs) / 60_000L);
+        if (minutes < 1) return "now";
+        if (minutes < 60) return minutes + "m";
+        long hours = minutes / 60;
+        if (hours < 24) return hours + "h";
+        return (hours / 24) + "d";
+    }
+
     /** The "+6" beside the stacked app icons; empty when there is nothing more to count. */
     @NonNull
     public static String overflow(int more) {

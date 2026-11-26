@@ -9,6 +9,7 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -21,7 +22,9 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.format.DateFormat;
 import android.util.LruCache;
+import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -67,23 +70,39 @@ import java.util.concurrent.RejectedExecutionException;
  * notification showing; nothing is written anywhere. When the listener is not connected the
  * widget falls back to the history store's rows that are still posted. Without notification
  * access the card asks for it and a tap opens the system screen that grants it. App icons are
- * rasterised small, once per package, into a twelve-entry cache.</p>
+ * rasterised at the tile's size, once per package, into a cache bounded in bytes
+ * ({@link #ICON_BUDGET_BYTES}).</p>
  */
 public class NotificationsWidgetView extends BuiltinWidgetView {
     private static final int LIMIT = 50;
     private static final long DEBOUNCE_MS = 300L;
-    private static final int ICON_ENTRIES = 12;
-    /** The largest an app icon is drawn (the one-row layout's); icons are kept at this size. */
-    private static final int ICON_DP = 36;
-    /** A row button's glyph, at most; smaller where the row is short. */
-    private static final float BUTTON_GLYPH_SP = 16f;
+    /**
+     * The icon cache's budget in bytes of pixels: six icons at xxxhdpi (a 28 dp tile is 112 px
+     * square, 50 KB), the most one read loads, and about seventeen at 2.6 density (22 KB each).
+     */
+    private static final int ICON_BUDGET_BYTES = 384 * 1024;
+    /** The icons a read loads: the most rows a tall card lists. */
+    private static final int ICON_PACKAGES = 6;
     /** The Reply and Dismiss glyphs (Font Awesome's reply and times, in the Nerd font). */
     private static final String GLYPH_REPLY = WidgetIcons.REPLY;
     private static final String GLYPH_DISMISS = WidgetIcons.CLOSE;
-    /** Ripple ink over a row or a button, as the Tasks widget's rows. */
+    /** Ripple ink over a row, as the Tasks widget's rows. */
     private static final int RIPPLE_ALPHA = 0x1F;
+    /** How far a swiped row's ground and the dismiss area are lifted from the card toward its ink. */
+    private static final float GROUND_LIFT = 0.10f;
+    /** How far the dismiss area leans from the card toward the error colour. */
+    private static final float DISMISS_TINT = 0.35f;
+    /** The times on the rows are redrawn at least this often while the widget is in front. */
+    private static final long TIME_REFRESH_MS = 60_000L;
+    /** A dismissed row that is still there this long after it left is brought back. */
+    private static final long DISMISS_BACKSTOP_MS = 800L;
 
-    private final LruCache<String, Drawable> icons = new LruCache<>(ICON_ENTRIES);
+    private final LruCache<String, BitmapDrawable> icons =
+        new LruCache<String, BitmapDrawable>(ICON_BUDGET_BYTES) {
+            @Override protected int sizeOf(String key, BitmapDrawable value) {
+                return value.getBitmap().getByteCount();
+            }
+        };
     private final Runnable reload = this::reload;
     private final LauncherNotificationBadgeStore.Listener badgeListener = packages -> {
         services.main().removeCallbacks(reload);
@@ -99,6 +118,8 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     private int generation;
     /** The reply composer while it is open. */
     @Nullable private PopupWindow replyPopup;
+    /** When the card was last drawn, for the rows' times. */
+    private long renderedAtMs;
 
     public NotificationsWidgetView(@NonNull Context context, @NonNull BuiltinWidgetServices services,
                                    @NonNull BuiltinWidgetStyle style) {
@@ -163,14 +184,14 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         }
         final int ticket = generation;
         final Context context = services.context();
-        final int iconPx = style().dp(ICON_DP);
+        final int iconPx = style().dp(NotificationsLayoutPlanner.TILE_DP);
         try {
             services.io().execute(() -> {
                 NotificationsWidgetData.Snapshot next =
                     NotificationsWidgetData.select(readRows(context), System.currentTimeMillis(), LIMIT,
                         LauncherCtlNotificationListener.activeSilentKeys(),
                         LauncherCtlNotificationListener.replyableKeys());
-                loadIcons(context, next.iconPackages(6), icons, iconPx);
+                loadIcons(context, next.iconPackages(ICON_PACKAGES), icons, iconPx);
                 services.main().post(() -> apply(ticket, next));
             });
         } catch (RejectedExecutionException ignored) {
@@ -180,7 +201,9 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
 
     private void apply(int ticket, @NonNull NotificationsWidgetData.Snapshot next) {
         if (ticket != generation || !isStarted()) return;
-        boolean changed = !access || !next.sameAs(snapshot);
+        // The times on the rows age, so a quiet shade is still redrawn about once a minute.
+        boolean changed = !access || !next.sameAs(snapshot)
+            || System.currentTimeMillis() - renderedAtMs >= TIME_REFRESH_MS;
         access = true;
         snapshot = next;
         NotificationsSnapshotCache.put(next);
@@ -207,7 +230,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
     /** Rasterises each package's icon at {@code px} square into {@code cache}, once. */
     @WorkerThread
     private static void loadIcons(@NonNull Context context, @NonNull List<String> packages,
-                                  @NonNull LruCache<String, Drawable> cache, int px) {
+                                  @NonNull LruCache<String, BitmapDrawable> cache, int px) {
         PackageManager pm = context.getPackageManager();
         for (String pkg : packages) {
             if (cache.get(pkg) != null) continue;
@@ -385,6 +408,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         FrameLayout target = frame;
         if (target == null) return;
         target.removeAllViews();
+        renderedAtMs = System.currentTimeMillis();
         BuiltinWidgetUi ui = ui();
         NotificationsWidgetData.Snapshot data = snapshot == null
             ? NotificationsWidgetData.Snapshot.EMPTY : snapshot;
@@ -405,7 +429,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         BuiltinWidgetSpan span = span();
         float fontScale = WidgetTokens.typeScale(res);
         boolean canClear = isPreview() || LauncherCtlNotificationListener.isListenerConnected();
-        NotificationsLayoutPlanner.Words words = words();
+        NotificationsLayoutPlanner.Words words = words(renderedAtMs);
         List<NotificationsWidgetData.Group> shown = groups;
         NotificationsLayoutPlanner.Notice message = notice;
         Card card = new Card(getContext(), ui);
@@ -417,8 +441,8 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         setContentDescription(describe(data));
     }
 
-    /** The plan's words, from the app's strings. */
-    @NonNull private NotificationsLayoutPlanner.Words words() {
+    /** The plan's words, from the app's strings, with the times counted from {@code nowMs}. */
+    @NonNull private NotificationsLayoutPlanner.Words words(long nowMs) {
         Resources res = getResources();
         return new NotificationsLayoutPlanner.Words() {
             @NonNull @Override public String headerMessages() {
@@ -427,16 +451,20 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
             @NonNull @Override public String headerNotifications() {
                 return res.getString(R.string.bw_signals_notifications_caption);
             }
-            @NonNull @Override public String clearAll() {
-                return res.getString(R.string.bw_signals_notifications_clear_all);
+            @NonNull @Override public String clear() {
+                return res.getString(R.string.bw_signals_notifications_clear);
             }
             @NonNull @Override public String count(int count) { return SignalsWidgetFormats.badge(count); }
+            @NonNull @Override public String time(@NonNull NotificationsWidgetData.Item item) {
+                return SignalsWidgetFormats.shortAgo(item.time, nowMs);
+            }
         };
     }
 
     /**
      * The card: the plan's view, with what a plan cannot draw laid over it from its parts' boxes —
-     * the apps' icons, the badges' pills (under the numbers) and the rows' taps.
+     * the header's pill (under its number), each row as a view of its own (it slides when
+     * swiped) and Clear's tap.
      */
     private final class Card extends FrameLayout {
         private final BuiltinWidgetUi ui;
@@ -486,86 +514,48 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
             boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
             int widthPx = logical.getWidth();
             for (WidgetLayoutPlan.Part part : plan.parts) {
-                int n = indexOf(part.id);
-                if (part.id.startsWith("badge.")) {
+                if (part.id.equals("header.pill")) {
                     View pill = new View(getContext());
-                    pill.setBackground(ui.rounded(
-                        ColorUtils.setAlphaComponent(ui.style.primary, 48),
+                    pill.setBackground(ui.rounded(ColorUtils.setAlphaComponent(ui.style.primary,
+                        Math.round(255f * NotificationsLayoutPlanner.PILL_TINT)),
                         part.box.height * density / 2f));
                     under.addView(pill, place(part.box, density, rtl, widthPx));
-                } else if (part.id.startsWith("icon.") && n >= 0 && n < shownGroups.size()) {
-                    float side = Math.min(part.box.width, part.box.height);
-                    over.addView(icon(shownGroups.get(n).newest, Math.round(side),
-                        side * 0.7f, ui), place(part.box, density, rtl, widthPx));
-                } else if (part.id.startsWith("row.") && n >= 0 && n < shownGroups.size()) {
-                    if (!isPreview()) {
-                        View tap = new View(getContext());
-                        clickable(tap, shownGroups.get(n).newest);
-                        float radius = Math.min(ui.innerRadius(WidgetTokens.insetDp(plan.span)),
-                            part.box.height * density / 2f);
-                        tap.setBackground(ripple(radius));
-                        over.addView(tap, place(part.box, density, rtl, widthPx));
-                    }
-                } else if ((part.id.startsWith("reply.") || part.id.startsWith("dismiss."))
-                    && n >= 0 && n < shownGroups.size()) {
-                    over.addView(button(part, shownGroups.get(n).newest, density),
-                        place(part.box, density, rtl, widthPx));
-                } else if (part.id.equals("clear.touch") && !isPreview()) {
-                    View tap = new View(getContext());
-                    tap.setClickable(true);
-                    tap.setFocusable(true);
-                    tap.setContentDescription(getResources().getString(
-                        R.string.bw_signals_notifications_clear_all_description));
-                    tap.setOnClickListener(v -> clearAll());
-                    over.addView(tap, place(part.box, density, rtl, widthPx));
+                } else if (part.id.startsWith(NotificationsLayoutPlanner.ROW)
+                    && part.id.endsWith(".box")) {
+                    int n = indexOf(part.id);
+                    if (n < 0 || n >= shownGroups.size()) continue;
+                    over.addView(new RowLayer(getContext(), ui, plan, n, shownGroups.get(n),
+                        rtl, density), place(part.box, density, rtl, widthPx));
                 }
+            }
+            // Clear last, so its tall touch area wins over the first row it reaches into.
+            WidgetLayoutPlan.Part clear = plan.part("clear.touch");
+            if (clear != null && !isPreview()) {
+                View tap = new View(getContext());
+                tap.setClickable(true);
+                tap.setFocusable(true);
+                tap.setContentDescription(getResources().getString(
+                    R.string.bw_signals_notifications_clear_all_description));
+                tap.setOnClickListener(v -> clearAll());
+                over.addView(tap, place(clear.box, density, rtl, widthPx));
             }
         }
 
         private int indexOf(@NonNull String id) {
-            int dot = id.indexOf('.');
-            if (dot < 0) return -1;
-            String rest = id.substring(dot + 1);
-            int next = rest.indexOf('.');
+            String rest = id.substring(NotificationsLayoutPlanner.ROW.length());
+            int dot = rest.indexOf('.');
             try {
-                return Integer.parseInt(next < 0 ? rest : rest.substring(0, next));
+                return Integer.parseInt(dot < 0 ? rest : rest.substring(0, dot));
             } catch (NumberFormatException e) {
                 return -1;
             }
         }
 
-        /** A row's Reply or Dismiss: its glyph, a round ripple, and its name for a screen reader. */
-        @NonNull private View button(@NonNull WidgetLayoutPlan.Part part,
-                                     @NonNull NotificationsWidgetData.Item item, float density) {
-            boolean reply = part.id.startsWith("reply.");
-            float glyphSp = Math.min(BUTTON_GLYPH_SP, part.box.height * 0.45f);
-            TextView view = ui.glyph(reply ? GLYPH_REPLY : GLYPH_DISMISS, glyphSp,
-                ui.style.onSurfaceVariant);
-            if (isPreview()) return view;
-            view.setClickable(true);
-            view.setFocusable(true);
-            view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            view.setContentDescription(getResources().getString(reply
-                ? R.string.notification_card_reply_hint : R.string.notification_card_dismiss));
-            view.setBackground(ripple(Math.min(part.box.width, part.box.height) * density / 2f));
-            view.setOnClickListener(v -> {
-                if (reply) openReply(item);
-                else dismiss(item);
-            });
-            return view;
-        }
-
-        /** A ripple bounded to its view at {@code radiusPx}, with nothing drawn until pressed. */
-        @NonNull private RippleDrawable ripple(float radiusPx) {
-            GradientDrawable mask = ui.rounded(0xFFFFFFFF, radiusPx);
-            return new RippleDrawable(ColorStateList.valueOf(
-                ColorUtils.setAlphaComponent(ui.style.onSurface, RIPPLE_ALPHA)), null, mask);
-        }
-
         @NonNull private FrameLayout.LayoutParams place(@NonNull WidgetLayoutPlan.Box box,
                                                         float density, boolean rtl, int widthPx) {
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                Math.round(box.width * density), Math.round(box.height * density));
+                Math.round(box.width * density), Math.round(box.height * density),
+                Gravity.TOP | Gravity.LEFT);
             params.leftMargin = Math.round(rtl ? widthPx - (box.left + box.width) * density
                 : box.left * density);
             params.topMargin = Math.round(box.top * density);
@@ -578,31 +568,361 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
             ViewGroup.LayoutParams.MATCH_PARENT);
     }
 
+    // ----- a row ----------------------------------------------------------------------------
+
+    /**
+     * One row, drawn from its plan parts: a ground under it holding the swipe's marks, and the
+     * row itself on top, which follows a sideways drag on a 14 dp ground of its own. A tap opens
+     * the notification. The drag is claimed once it is clearly sideways: the parent is told not
+     * to take it from half the touch slop, since Home's pager decides at the slop itself, and is
+     * given the gesture back if it turns out to be vertical.
+     */
+    final class RowLayer extends FrameLayout {
+        private final NotificationsWidgetData.Item item;
+        private final boolean rtl, replyOffered;
+        private final float density;
+        private final float touchSlop;
+        private final View ground;
+        private final TextView replyMark, dismissMark;
+        private final FrameLayout content;
+        private final GradientDrawable contentGround;
+        private final GradientDrawable groundShape;
+        private final float radiusPx;
+        private final int primary, containerHigh, dismissGround;
+        private float downX, downY;
+        private boolean claimed, vertical;
+
+        RowLayer(@NonNull Context context, @NonNull BuiltinWidgetUi ui,
+                 @NonNull WidgetLayoutPlan plan, int n, @NonNull NotificationsWidgetData.Group group,
+                 boolean rtl, float density) {
+            super(context);
+            this.item = group.newest;
+            this.rtl = rtl;
+            this.density = density;
+            this.replyOffered = item.canReply;
+            this.touchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+            BuiltinWidgetStyle s = ui.style;
+            primary = s.primary;
+            // The row's own ground: the card lifted toward its ink, opaque, so it reads on any card.
+            containerHigh = ColorUtils.blendARGB(ColorUtils.setAlphaComponent(s.card, 0xFF),
+                s.onSurface, GROUND_LIFT);
+            dismissGround = ColorUtils.blendARGB(ColorUtils.setAlphaComponent(s.card, 0xFF),
+                s.error, DISMISS_TINT);
+            radiusPx = NotificationsLayoutPlanner.SWIPE_RADIUS_DP * density;
+            String id = NotificationsLayoutPlanner.ROW + n + ".";
+            WidgetLayoutPlan.Part box = plan.part(id + "box");
+            if (box == null) throw new IllegalStateException("no row box for " + id);
+            setClipChildren(true);
+
+            groundShape = ui.rounded(primary, radiusPx);
+            ground = new View(context);
+            ground.setBackground(groundShape);
+            ground.setVisibility(INVISIBLE);
+            addView(ground, matchParent());
+            replyMark = mark(ui, plan.part(id + "reply"), box.box, GLYPH_REPLY, s.onPrimary, density);
+            dismissMark = mark(ui, plan.part(id + "dismiss"), box.box, GLYPH_DISMISS, s.onSurface,
+                density);
+
+            content = new FrameLayout(context);
+            contentGround = ui.rounded(containerHigh, radiusPx);
+            // Nothing shows at rest: the ground is clear until the row moves.
+            contentGround.setAlpha(0);
+            content.setBackground(contentGround);
+            addView(content, matchParent());
+            fill(ui, plan, id, box.box);
+
+            if (!isPreview()) {
+                clickable(this, item);
+                setForeground(ripple(s, radiusPx));
+                androidx.core.view.ViewCompat.addAccessibilityAction(this,
+                    getResources().getString(R.string.notification_card_dismiss),
+                    (view, args) -> { dismissNow(); return true; });
+                if (replyOffered) {
+                    androidx.core.view.ViewCompat.addAccessibilityAction(this,
+                        getResources().getString(R.string.notification_card_reply_hint),
+                        (view, args) -> { openReply(item); return true; });
+                }
+            }
+        }
+
+        @NonNull private TextView mark(@NonNull BuiltinWidgetUi ui, @Nullable WidgetLayoutPlan.Part part,
+                                       @NonNull WidgetLayoutPlan.Box row, @NonNull String glyph,
+                                       @ColorInt int color, float density) {
+            TextView view = ui.glyph(glyph, NotificationsLayoutPlanner.SWIPE_MARK_DP, color);
+            view.setVisibility(INVISIBLE);
+            if (part != null) addView(view, at(part.box, row, density));
+            return view;
+        }
+
+        /** {@code box} in this row's own coordinates, mirrored under a right-to-left layout. */
+        @NonNull private FrameLayout.LayoutParams at(@NonNull WidgetLayoutPlan.Box box,
+                                                     @NonNull WidgetLayoutPlan.Box row,
+                                                     float density) {
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                Math.round(box.width * density), Math.round(box.height * density),
+                Gravity.TOP | Gravity.LEFT);
+            float x = box.left - row.left;
+            params.leftMargin = Math.round((rtl ? row.width - x - box.width : x) * density);
+            params.topMargin = Math.round((box.top - row.top) * density);
+            return params;
+        }
+
+        /** The row's icon tile, sender, time and text, at the plan's boxes. */
+        private void fill(@NonNull BuiltinWidgetUi ui, @NonNull WidgetLayoutPlan plan,
+                          @NonNull String id, @NonNull WidgetLayoutPlan.Box row) {
+            BuiltinWidgetStyle s = ui.style;
+            WidgetLayoutPlan.Part tile = plan.part(id + "icon");
+            if (tile != null) {
+                content.addView(tile(ui, item, tile.box.width, density), at(tile.box, row, density));
+                WidgetLayoutPlan.Part badge = plan.part(id + "badge");
+                WidgetLayoutPlan.Part count = plan.part(id + "count");
+                if (badge != null && count != null) {
+                    TextView number = new TextView(getContext());
+                    number.setText(count.text);
+                    number.setTextSize(TypedValue.COMPLEX_UNIT_PX, count.sizeDp * density);
+                    number.setTypeface(s.sansBold);
+                    number.setTextColor(s.onPrimary);
+                    number.setGravity(Gravity.CENTER);
+                    number.setSingleLine(true);
+                    number.setIncludeFontPadding(false);
+                    GradientDrawable pill = ui.rounded(s.primary, badge.box.height * density / 2f);
+                    pill.setStroke(Math.round(NotificationsLayoutPlanner.BADGE_RING_DP * density),
+                        ColorUtils.setAlphaComponent(s.card, 0xFF));
+                    number.setBackground(pill);
+                    number.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    content.addView(number, at(badge.box, row, density));
+                }
+            }
+            WidgetLayoutPlan.Part sender = plan.part(id + "sender");
+            if (sender != null) {
+                content.addView(line(sender, s.sansMedium, s.onSurface, 1f),
+                    at(sender.box, row, density, true));
+            }
+            WidgetLayoutPlan.Part time = plan.part(id + "time");
+            if (time != null) {
+                content.addView(line(time, s.sans, s.onSurface,
+                    NotificationsLayoutPlanner.TIME_INK), at(time.box, row, density, true));
+            }
+            WidgetLayoutPlan.Part body = plan.part(id + "body");
+            if (body != null) content.addView(body(body, s), at(body.box, row, density));
+        }
+
+        /** As {@link #at(WidgetLayoutPlan.Box, WidgetLayoutPlan.Box, float)}, a hair wider for text. */
+        @NonNull private FrameLayout.LayoutParams at(@NonNull WidgetLayoutPlan.Box box,
+                                                     @NonNull WidgetLayoutPlan.Box row, float density,
+                                                     boolean wider) {
+            FrameLayout.LayoutParams params = at(box, row, density);
+            if (wider && !rtl) params.width += 2;
+            else if (wider) { params.width += 2; params.leftMargin -= 2; }
+            return params;
+        }
+
+        /** One line of the card's direction, cut short with an ellipsis. */
+        @NonNull private TextView line(@NonNull WidgetLayoutPlan.Part part, @NonNull Typeface face,
+                                       @ColorInt int ink, float share) {
+            TextView view = new TextView(getContext());
+            view.setText(part.text);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_PX, part.sizeDp * density);
+            view.setTypeface(face);
+            view.setTextColor(ColorUtils.setAlphaComponent(ink, Math.round(255f * share)));
+            view.setSingleLine(true);
+            view.setEllipsize(TextUtils.TruncateAt.END);
+            view.setIncludeFontPadding(false);
+            view.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            view.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+            return view;
+        }
+
+        /**
+         * The text: two lines at most on the plan's line, laid out in the direction of its own
+         * first strong character and aligned to its own start.
+         */
+        @NonNull private TextView body(@NonNull WidgetLayoutPlan.Part part, @NonNull BuiltinWidgetStyle s) {
+            TextView view = new TextView(getContext());
+            view.setText(part.text);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_PX, part.sizeDp * density);
+            view.setTypeface(s.sans);
+            view.setTextColor(ColorUtils.setAlphaComponent(s.onSurface,
+                Math.round(255f * NotificationsLayoutPlanner.BODY_INK)));
+            int lines = Math.max(1, Math.round(part.box.height
+                / (NotificationsLayoutPlanner.BODY_LINE_DP * WidgetTokens.typeScale(getResources()))));
+            view.setMaxLines(lines);
+            view.setEllipsize(TextUtils.TruncateAt.END);
+            view.setIncludeFontPadding(false);
+            float linePx = part.box.height * density / lines;
+            view.setLineSpacing(Math.max(0f, linePx - view.getPaint().getFontSpacing()), 1f);
+            view.setGravity(Gravity.TOP);
+            view.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+            view.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
+            return view;
+        }
+
+        // ----- the swipe ------------------------------------------------------------------
+
+        /** Shows the row dragged {@code dragDp} toward the end, as a finger would; for the picture report. */
+        void previewDrag(float dragDp) { follow(dragDp); }
+
+        private void follow(float dragDp) {
+            float travel = NotificationsLayoutPlanner.swipeTravel(dragDp, replyOffered);
+            boolean toEnd = travel > 0f;
+            boolean shows = !toEnd || replyOffered;
+            groundShape.setColor(toEnd ? primary : dismissGround);
+            ground.setVisibility(shows && travel != 0f ? VISIBLE : INVISIBLE);
+            replyMark.setVisibility(toEnd && replyOffered ? VISIBLE : INVISIBLE);
+            dismissMark.setVisibility(!toEnd && travel != 0f ? VISIBLE : INVISIBLE);
+            contentGround.setAlpha(travel != 0f ? 0xFF : 0);
+            content.setTranslationX((rtl ? 1f : -1f) * travel * density);
+        }
+
+        private void rest() {
+            ground.setVisibility(INVISIBLE);
+            replyMark.setVisibility(INVISIBLE);
+            dismissMark.setVisibility(INVISIBLE);
+            contentGround.setAlpha(0);
+            content.setTranslationX(0f);
+            content.setAlpha(1f);
+        }
+
+        /** Springs the row back to rest, then {@code after}. */
+        private void settle(@Nullable Runnable after) {
+            content.animate().cancel();
+            content.animate().translationX(0f)
+                .setDuration(NotificationsLayoutPlanner.SWIPE_SETTLE_MS)
+                .withEndAction(() -> { rest(); if (after != null) after.run(); }).start();
+        }
+
+        /** Slides the row away and dismisses it; brought back if it is still here a moment later. */
+        private void dismissNow() {
+            dismiss(item);
+            float away = (rtl ? -1f : 1f) * getWidth();
+            content.animate().cancel();
+            content.animate().translationX(away).alpha(0f)
+                .setDuration(NotificationsLayoutPlanner.SWIPE_SETTLE_MS).start();
+            postDelayed(() -> { if (isAttachedToWindow()) rest(); }, DISMISS_BACKSTOP_MS);
+        }
+
+        @Override public boolean onTouchEvent(@NonNull MotionEvent e) {
+            if (isPreview()) return false;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getX(); downY = e.getY();
+                    claimed = false; vertical = false;
+                    content.animate().cancel();
+                    break;
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = e.getX() - downX, dy = e.getY() - downY;
+                    if (!claimed && !vertical) {
+                        float across = Math.abs(dx), down = Math.abs(dy);
+                        if (across > touchSlop / 2f && across > down) allowParent(true);
+                        if (across > touchSlop && across > down) {
+                            claimed = true;
+                            MotionEvent cancel = MotionEvent.obtain(e);
+                            cancel.setAction(MotionEvent.ACTION_CANCEL);
+                            super.onTouchEvent(cancel);
+                            cancel.recycle();
+                        } else if (down > touchSlop && down >= across) {
+                            vertical = true;
+                            allowParent(false);
+                        }
+                    }
+                    if (claimed) {
+                        follow(dragDp(dx));
+                        return true;
+                    }
+                    break;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (claimed) {
+                        claimed = false;
+                        release(dragDp(e.getX() - downX), e.getActionMasked() == MotionEvent.ACTION_UP);
+                        return true;
+                    }
+                    break;
+                default:
+                    break;
+            }
+            return super.onTouchEvent(e);
+        }
+
+        /** The drag toward the layout's end, in dp, counted from where it became a swipe. */
+        private float dragDp(float dx) {
+            float eased = dx - Math.signum(dx) * touchSlop;
+            return (rtl ? eased : -eased) / density;
+        }
+
+        private void release(float dragDp, boolean up) {
+            allowParent(false);
+            NotificationsLayoutPlanner.SwipeAction action = !up ? NotificationsLayoutPlanner.SwipeAction.NONE
+                : NotificationsLayoutPlanner.swipeRelease(dragDp, replyOffered);
+            switch (action) {
+                case DISMISS:
+                    dismissNow();
+                    break;
+                case REPLY:
+                    settle(null);
+                    openReply(item);
+                    break;
+                default:
+                    settle(null);
+                    break;
+            }
+        }
+
+        private void allowParent(boolean disallow) {
+            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(disallow);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            content.animate().cancel();
+            super.onDetachedFromWindow();
+        }
+
+        /** A ripple bounded to the row at {@code radiusPx}, with nothing drawn until pressed. */
+        @NonNull private RippleDrawable ripple(@NonNull BuiltinWidgetStyle s, float radiusPx) {
+            GradientDrawable mask = new GradientDrawable();
+            mask.setColor(0xFFFFFFFF);
+            mask.setCornerRadius(radiusPx);
+            return new RippleDrawable(ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(s.onSurface, RIPPLE_ALPHA)), null, mask);
+        }
+    }
+
     // ----- pieces ---------------------------------------------------------------------------
 
     /**
-     * The app's icon in a {@code boxDp} square: the cached raster, the sample's glyph in the
-     * picker, or the bell while an icon is missing.
+     * The app's icon in its tile, {@code sideDp} square with the design's corner: the cached
+     * raster clipped to the tile, the sample's glyph on its colour in the picker, or the bell
+     * on the high container while an icon is missing.
      */
     @NonNull
-    private View icon(@NonNull NotificationsWidgetData.Item item, int boxDp, float glyphDp,
-                      @NonNull BuiltinWidgetUi ui) {
-        View view;
-        Drawable cached = item.glyph == null ? icons.get(item.packageName) : null;
+    private View tile(@NonNull BuiltinWidgetUi ui, @NonNull NotificationsWidgetData.Item item,
+                      float sideDp, float density) {
+        FrameLayout tile = new FrameLayout(getContext());
+        float radius = NotificationsLayoutPlanner.TILE_RADIUS_DP * density;
+        tile.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            }
+        });
+        tile.setClipToOutline(true);
+        tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        BitmapDrawable cached = item.glyph == null ? icons.get(item.packageName) : null;
         if (cached != null) {
             ImageView image = new ImageView(getContext());
             Drawable.ConstantState state = cached.getConstantState();
             image.setImageDrawable(state != null ? state.newDrawable(getResources()) : cached);
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            view = image;
+            tile.addView(image, matchParent());
         } else if (item.glyph != null) {
-            view = ui.glyph(item.glyph, glyphDp, item.glyphColor);
+            tile.setBackground(ui.rounded(item.glyphColor, radius));
+            tile.addView(ui.glyph(item.glyph, sideDp * 0.57f, 0xFFFFFFFF), matchParent());
         } else {
-            view = ui.glyph(NotificationsLayoutPlanner.GLYPH_BELL, glyphDp,
-                ui.style.onSurfaceVariant);
+            tile.setBackground(ui.rounded(ui.style.containerHigh, radius));
+            tile.addView(ui.glyph(NotificationsLayoutPlanner.GLYPH_BELL, sideDp * 0.57f,
+                ui.style.onSurfaceVariant), matchParent());
         }
-        return view;
+        return tile;
     }
 
     /** A row that opens its notification; inert in the picker, whose card takes the tap. */
@@ -613,6 +933,13 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         view.setContentDescription(getResources().getString(
             R.string.bw_signals_notifications_open_app, item.app) + ", " + item.who + ", " + item.text);
         view.setOnClickListener(v -> openItem(item));
+    }
+
+    /** Draws {@code next} as the shade, with access on; for the picture report, which has no listener. */
+    void showForReport(@NonNull NotificationsWidgetData.Snapshot next) {
+        access = true;
+        snapshot = next;
+        render();
     }
 
     @NonNull
