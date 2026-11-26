@@ -28,6 +28,17 @@ public class SignalsWidgetFormatsTest {
         assertEquals("Mon", SignalsWidgetFormats.clockOrDay(at(5, 23, 59), now, ZONE, true, Locale.US));
     }
 
+    @Test public void shortAgoIsOneFigureAndOneLetter() {
+        long now = 1_000_000_000L;
+        assertEquals("now", SignalsWidgetFormats.shortAgo(now - 59_000L, now));
+        assertEquals("now", SignalsWidgetFormats.shortAgo(now + 60_000L, now));
+        assertEquals("2m", SignalsWidgetFormats.shortAgo(now - 2 * 60_000L - 5_000L, now));
+        assertEquals("59m", SignalsWidgetFormats.shortAgo(now - 59 * 60_000L, now));
+        assertEquals("1h", SignalsWidgetFormats.shortAgo(now - 60 * 60_000L, now));
+        assertEquals("23h", SignalsWidgetFormats.shortAgo(now - 23 * 3_600_000L, now));
+        assertEquals("3d", SignalsWidgetFormats.shortAgo(now - 72 * 3_600_000L, now));
+    }
+
     @Test public void agoSteps() {
         long now = 1_000_000_000L;
         assertEquals("just now", SignalsWidgetFormats.ago(now - 2_000L, now));
