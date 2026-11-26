@@ -352,6 +352,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         android.graphics.RenderEffect effect = builder.effect(width, height, margin,
             slabRadiusPx(mRadiusPx, mCapRadius, width, height),
             look, mPose);
+        diagRim(DIAG_RIM_LIVE, slabRadiusPx(mRadiusPx, mCapRadius, width, height),
+            effect == null ? null : builder, width, height); // DIAG(glassrim)
         if (effect == null) return false;
         android.graphics.RenderNode node = mLiveNode;
         if (node == null) {
@@ -1079,6 +1081,83 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     // DIAG(slab-route): the route each slab draws, logged once per change; reverted before merge.
     private int mDiagRoute = -1;
 
+    // DIAG(glassrim): what the slab's light runs along, logged only when it changes.
+    private static final int DIAG_RIM_LIVE = 16;
+    private int mDiagRimW = -1;
+    private int mDiagRimH = -1;
+    private float mDiagRimDressed = Float.NaN;
+    private float mDiagRimSent = Float.NaN;
+    @Nullable private Object mDiagRimProgram;
+    private boolean mDiagRimPrevious;
+    @Nullable private android.graphics.Outline mDiagRimOutline;
+
+    /**
+     * DIAG(glassrim): one {@code GLASSRIM} line when this slab's size, dressed radius, sent rect
+     * radius, program or previous program moved since the last line; never per frame.
+     * {@code why} is the aim gate's reasons (1 stale, 2 shader, 4 size, 8 radius, 16 live).
+     */
+    private void diagRim(int why, float sent, @Nullable Object program, int width, int height) {
+        boolean previous = mPreviousProgram != null;
+        if (width == mDiagRimW && height == mDiagRimH && mRadiusPx == mDiagRimDressed
+            && sent == mDiagRimSent && program == mDiagRimProgram && previous == mDiagRimPrevious) {
+            return;
+        }
+        boolean programMoved = program != mDiagRimProgram;
+        mDiagRimW = width;
+        mDiagRimH = height;
+        mDiagRimDressed = mRadiusPx;
+        mDiagRimSent = sent;
+        mDiagRimProgram = program;
+        mDiagRimPrevious = previous;
+        android.view.ViewParent parent = getParent();
+        View owner = parent instanceof View ? (View) parent : null;
+        StringBuilder reason = new StringBuilder();
+        if ((why & 1) != 0) reason.append("stale,");
+        if ((why & 2) != 0) reason.append("shader,");
+        if ((why & 4) != 0) reason.append("size,");
+        if ((why & 8) != 0) reason.append("radius,");
+        if ((why & DIAG_RIM_LIVE) != 0) reason.append("live,");
+        if (programMoved) reason.append("program,");
+        android.util.Log.i("GLASSRIM", "slab=" + Integer.toHexString(System.identityHashCode(this))
+            + " id=" + diagIdName(this)
+            + " owner=" + (owner == null ? "none" : owner.getClass().getSimpleName()
+                + "/" + diagIdName(owner))
+            + " size=" + width + "x" + height
+            + " dressed=" + mRadiusPx + " cap=" + mCapRadius + " sent=" + sent
+            + " ownClip=" + diagOutlineRadius(this)
+            + " ownerClip=" + (owner == null ? "none" : diagOutlineRadius(owner))
+            + " program=" + (program == null ? "none" : (why & DIAG_RIM_LIVE) != 0 ? "live" : "worn")
+            + " previous=" + previous + " look=" + (mLook != null)
+            + " why=" + (reason.length() == 0 ? "-" : reason.substring(0, reason.length() - 1)));
+    }
+
+    /** DIAG(glassrim): a view's id as its resource name, or "none". */
+    @NonNull
+    private static String diagIdName(@NonNull View view) {
+        int id = view.getId();
+        if (id == View.NO_ID) return "none";
+        try {
+            return view.getResources().getResourceEntryName(id);
+        } catch (RuntimeException e) {
+            return Integer.toHexString(id);
+        }
+    }
+
+    /** DIAG(glassrim): the radius {@code view} clips its outline to, or "off" when it clips none. */
+    @NonNull
+    private String diagOutlineRadius(@NonNull View view) {
+        android.view.ViewOutlineProvider provider = view.getOutlineProvider();
+        if (!view.getClipToOutline() || provider == null) return "off";
+        android.graphics.Outline outline = mDiagRimOutline;
+        if (outline == null) {
+            outline = new android.graphics.Outline();
+            mDiagRimOutline = outline;
+        }
+        outline.setEmpty();
+        provider.getOutline(view, outline);
+        return String.valueOf(outline.getRadius());
+    }
+
     private void diagRoute(boolean live, @NonNull Canvas canvas) {
         LivePicture picture = mLivePicture;
         int pageLayer = -1;
@@ -1272,6 +1351,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
                 || width != mLastWidth || height != mLastHeight || parallax != mLastParallax
                 || rectRadius != mLastRectRadius) {
+                int diagWhy = (mAimStale ? 1 : 0) | (aimShader != mLastAimShader ? 2 : 0)
+                    | (width != mLastWidth || height != mLastHeight ? 4 : 0)
+                    | (rectRadius != mLastRectRadius ? 8 : 0); // DIAG(glassrim)
                 mAimStale = false;
                 mLastRectRadius = rectRadius;
                 mLastToScreen.set(mPlacement.toScreen);
@@ -1308,6 +1390,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     // aims it.
                     if (mPreviousFrameShader != null) mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
                 }
+                diagRim(diagWhy, rectRadius, program, width, height); // DIAG(glassrim)
             }
             float progress = mCrossfade.progress();
             boolean fading = source.crossfades() && progress < 1f && mPreviousFrame != null
