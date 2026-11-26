@@ -319,6 +319,62 @@ public class NotificationsLayoutPlanTest {
         assertTrue(row.box.contains(reply.box) && row.box.contains(dismiss.box));
     }
 
+    @Test public void aRowIsAsTallAsItsTextNeedsWithTheTileAsItsFloor() {
+        WidgetLayoutPlan p = plan(BuiltinWidgetSpan.TWO_BY_TWO, 178f, 314f, 1f, design(false), null);
+        float oneLine = p.part("r.0.box").box.height;
+        float twoLines = p.part("r.2.box").box.height;
+        assertEquals(2f * 7f + 16.8f + 16f, oneLine, 1e-3f);
+        assertEquals(oneLine + 16f, twoLines, 1e-3f);
+        // No blank band: the next row starts a row gap after this one ends.
+        assertEquals(p.part("r.0.box").box.bottom() + 2f, p.part("r.1.box").box.top, 1e-3f);
+        // A message with no text is as tall as the tile asks.
+        List<Group> bare = Collections.singletonList(new Group(item("1", "Chat", "Mum", "", true), 1));
+        WidgetLayoutPlan b = plan(BuiltinWidgetSpan.TWO_BY_TWO, 178f, 314f, 1f, bare, null);
+        assertEquals(2f * 7f + 30f, b.part("r.0.box").box.height, 1e-3f);
+    }
+
+    @Test public void shortMessagesLetMoreRowsIn() {
+        List<NotificationsWidgetData.Item> shortOnes = new ArrayList<>();
+        List<NotificationsWidgetData.Item> longOnes = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            shortOnes.add(item("s" + i, "App" + i, "Who" + i, "Hi", true));
+            longOnes.add(item("l" + i, "App" + i, "Who" + i,
+                "A message long enough to need two lines in this narrow card", true));
+        }
+        int few = rows(plan(BuiltinWidgetSpan.TWO_BY_TWO, 178f, 314f, 1f,
+            NotificationsWidgetData.group(longOnes), null));
+        int many = rows(plan(BuiltinWidgetSpan.TWO_BY_TWO, 178f, 314f, 1f,
+            NotificationsWidgetData.group(shortOnes), null));
+        assertTrue(many > few);
+    }
+
+    @Test public void maxRowsCoversWhatTheCardCanShow() {
+        List<NotificationsWidgetData.Item> items = new ArrayList<>();
+        for (int i = 0; i < 30; i++) items.add(item("k" + i, "App" + i, "Who" + i, "", true));
+        List<Group> many = NotificationsWidgetData.group(items);
+        for (float h = 100f; h <= 700f; h += 7f) {
+            int most = NotificationsLayoutPlanner.maxRows(h);
+            for (float scale : FONT_SCALES) {
+                assertTrue("h=" + h, rows(plan(BuiltinWidgetSpan.TWO_BY_TWO, 178f, h, scale,
+                    many, null)) <= most);
+            }
+        }
+    }
+
+    @Test public void theInkOnAnAccentReadsOnLightAndDarkAccents() {
+        int lavender = 0xFFD0BCFF, deep = 0xFF4F378B, white = 0xFFFFFFFF, black = 0xFF000000;
+        // White does not read on the pale accent: the ink goes dark.
+        int onLight = NotificationsLayoutPlanner.inkOn(lavender, white);
+        assertTrue(NotificationsLayoutPlanner.contrast(onLight, lavender) >= 4.5);
+        assertTrue(NotificationsLayoutPlanner.contrast(white, onLight) > 4.5);
+        // A dark accent gets a light ink even when the scheme offers a dark one.
+        int onDark = NotificationsLayoutPlanner.inkOn(deep, black);
+        assertTrue(NotificationsLayoutPlanner.contrast(onDark, deep) >= 4.5);
+        assertTrue(NotificationsLayoutPlanner.contrast(onDark, white) < 2.0);
+        // The scheme's own on-colour is kept where it already reads.
+        assertEquals(0xFF381E72, NotificationsLayoutPlanner.inkOn(lavender, 0xFF381E72));
+    }
+
     // ----- the swipe --------------------------------------------------------------------------
 
     @Test public void aRowFollowsTheFingerToTheArmThenGivesWay() {

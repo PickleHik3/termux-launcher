@@ -60,6 +60,11 @@ public class NotificationsListReportTest {
 
     @Before public void setUp() {
         context = RuntimeEnvironment.getApplication();
+        applyDensity();
+    }
+
+    /** The density of every picture; setting the font scale resets it, so it is set again after. */
+    private void applyDensity() {
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         metrics.density = DENSITY;
         metrics.scaledDensity = DENSITY;
@@ -125,6 +130,12 @@ public class NotificationsListReportTest {
         return view;
     }
 
+    private static int rowCount(@NonNull View card) {
+        List<View> found = new ArrayList<>();
+        collect(card, "RowLayer", found);
+        return found.size();
+    }
+
     private static void layOut(@NonNull View view, int w, int h) {
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
@@ -173,9 +184,14 @@ public class NotificationsListReportTest {
             render("5-card-4x2", card(4, 2, 376, 192, dark, null), dark);
             render("6-card-2x1", card(2, 1, 184, 92, dark, null), dark);
         }
+        int normal = rowCount(card(2, 3, 178, 314, true, null));
         RuntimeEnvironment.setFontScale(1.3f);
+        applyDensity();
         for (boolean dark : new boolean[] { true, false }) {
-            render("7-card-2x3-font-1.3", card(2, 3, 178, 314, dark, null), dark);
+            BuiltinWidgetView large = card(2, 3, 178, 314, dark, null);
+            render("7-card-2x3-font-1.3", large, dark);
+            assertTrue("fewer rows at 1.3: " + rowCount(large) + " against " + normal,
+                rowCount(large) < normal);
         }
     }
 }
