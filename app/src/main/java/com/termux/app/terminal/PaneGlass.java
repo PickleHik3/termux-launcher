@@ -162,14 +162,15 @@ public final class PaneGlass {
             if (terminalPane && style != null) measureBarePane(style, frame);
             return false;
         }
-        // Against the frame's own size, not the window's: after four or five splits a pane is a
-        // few rows tall and the window's radius would be half of it.
-        float radiusPx = capRadius ? PaneShape.radiusForBounds(requestedRadiusPx,
-            frame.getWidth(), frame.getHeight()) : requestedRadiusPx;
+        // Capped against the slab's own size at each draw, not the window's: after four or five
+        // splits a pane is a few rows tall and the window's radius would be half of it. Not here,
+        // against the frame's size now: a new pane is dressed before its first layout, at 0, and
+        // the light then ran round a square rect that the frame's rounded clip cut off at every
+        // arc until something re-dressed it.
         backdrop.setGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
             style.paneGlassTintColor(), style.paneGlassGrainLayer(),
-            style.paneGlassGrainStrength(), radiusPx, style.paneGlassFrostFilter(),
-            style.paneGlassCrossfade());
+            style.paneGlassGrainStrength(), requestedRadiusPx, capRadius,
+            style.paneGlassFrostFilter(), style.paneGlassCrossfade());
         // The border is one drawable on the frame (PaneRim), so the slab draws none of its own: a
         // gradient rim here as well would put two borders on a lone pane.
         backdrop.setRim(NO_RIM, style);

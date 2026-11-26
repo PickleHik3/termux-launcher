@@ -142,7 +142,16 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     /** False until the first {@link #setGlass} call, so the defaults are never mistaken for a dress. */
     private boolean mDressed;
     private int mTintColor;
+    /** The radius this slab was dressed at; held to its size at draw when {@link #mCapRadius}. */
     private float mRadiusPx;
+    /**
+     * True when {@link #mRadiusPx} is the requested corner, capped against this slab's own size
+     * at each draw ({@link PaneShape#radiusForBounds}) as the frame's clip caps it, so a slab
+     * dressed before its first layout or resized without a re-dress still lights its arcs.
+     */
+    private boolean mCapRadius;
+    /** The rect radius the programs last received; compared so an unmoved one is not resent. */
+    private float mLastRectRadius = Float.NaN;
     /** Non-zero while this view paints only the corner arcs of an opaque page. */
     private float mCornerMaskRadiusPx;
     /** Painted in the arcs over the frame, or alone when there is none: a corner is never left open. */
@@ -340,7 +349,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // content holds the picture a turned slab shifts in from past its outline; a node cut at
         // the slab's own bounds held none, and the turn read a band of nothing there.
         int margin = picture.marginPx();
-        android.graphics.RenderEffect effect = builder.effect(width, height, margin, mRadiusPx,
+        android.graphics.RenderEffect effect = builder.effect(width, height, margin,
+            slabRadiusPx(mRadiusPx, mCapRadius, width, height),
             look, mPose);
         if (effect == null) return false;
         android.graphics.RenderNode node = mLiveNode;
@@ -419,6 +429,20 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     public boolean setGlass(@Nullable Bitmap frame, @NonNull Rect frameRect, int tintColor,
                             @Nullable Drawable grain, int grainStrength, float radiusPx,
                             @Nullable ColorFilter frostFilter, boolean crossfade) {
+        return setGlass(frame, frameRect, tintColor, grain, grainStrength, radiusPx, false,
+            frostFilter, crossfade);
+    }
+
+    /**
+     * {@link #setGlass(Bitmap, Rect, int, Drawable, int, float, ColorFilter, boolean)} with
+     * {@code capRadius}: true takes {@code radiusPx} as the requested corner and holds it to
+     * this slab's own size at every draw, the way the frame's clip holds it, so the rect the
+     * program lights follows the clip through a layout that never re-dresses the slab.
+     */
+    public boolean setGlass(@Nullable Bitmap frame, @NonNull Rect frameRect, int tintColor,
+                            @Nullable Drawable grain, int grainStrength, float radiusPx,
+                            boolean capRadius, @Nullable ColorFilter frostFilter,
+                            boolean crossfade) {
         Bitmap requested = frame != null && !frame.isRecycled() ? frame : null;
         // The frame kept while a fresh one is in flight is only kept while it can still be drawn:
         // a recycled one goes tint-only until the next pass hands a real frame, rather than being
@@ -426,7 +450,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         Bitmap held = mFrame != null && !mFrame.isRecycled() ? mFrame : null;
         Bitmap live = requested != null ? requested : held;
         if (mDressed && live == mFrame && mTintColor == tintColor && mRadiusPx == radiusPx
-            && mGrainStrength == grainStrength && (mGrain == null) == (grain == null)
+            && mCapRadius == capRadius && mGrainStrength == grainStrength && (mGrain == null) == (grain == null)
             && mFrostFilter == frostFilter && mFrameRect.equals(frameRect)) {
             return false;
         }
@@ -458,6 +482,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         mGrain = grain;
         mGrainStrength = grainStrength;
         mRadiusPx = radiusPx;
+        mCapRadius = capRadius;
         mFrostFilter = frostFilter;
         applyFrameFilter(0xFF);
         mFilterKeptBrightness = 0xFF;
@@ -1231,6 +1256,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 applyFrameFilter(kept);
             }
             float parallax = source.parallaxPx();
+            float rectRadius = slabRadiusPx(mRadiusPx, mCapRadius, width, height);
             GlassRefraction.Program program = mProgram;
             if (program != null && movesWithPose()) {
                 // The page's pose, never its speed: a turn or a scale changes the glass as it
@@ -1244,8 +1270,10 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 if (mPreviousProgram != null) mPreviousProgram.setPose(mPose);
             }
             if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
-                || width != mLastWidth || height != mLastHeight || parallax != mLastParallax) {
+                || width != mLastWidth || height != mLastHeight || parallax != mLastParallax
+                || rectRadius != mLastRectRadius) {
                 mAimStale = false;
+                mLastRectRadius = rectRadius;
                 mLastToScreen.set(mPlacement.toScreen);
                 mLastWidth = width;
                 mLastHeight = height;
@@ -1261,12 +1289,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                     program.setAim(aim[0], aim[1], aim[2], aim[3]);
                     program.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
                     program.setLocal(mAim.local);
-                    program.setRect(0f, 0f, width, height, mRadiusPx);
+                    program.setRect(0f, 0f, width, height, rectRadius);
                     if (mPreviousProgram != null) {
                         mPreviousProgram.setAim(aim[0], aim[1], aim[2], aim[3]);
                         mPreviousProgram.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
                         mPreviousProgram.setLocal(mAim.local);
-                        mPreviousProgram.setRect(0f, 0f, width, height, mRadiusPx);
+                        mPreviousProgram.setRect(0f, 0f, width, height, rectRadius);
                     } else if (mPreviousFrameShader != null) {
                         // No program for the retiring frame: it fades out drawn plain.
                         mAim.shaderMatrix(mFrameMatrix);
@@ -1309,6 +1337,19 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         drawDressing(canvas, width, height);
         canvas.restoreToCount(save);
     }
+    /** The radius the programs' rect is drawn at, at this slab's present size. For tests. */
+    float rectRadiusPx() {
+        return slabRadiusPx(mRadiusPx, mCapRadius, getWidth(), getHeight());
+    }
+
+    /**
+     * The corner the slab's rect is lit at: {@code radiusPx} held to {@code width} by
+     * {@code height} as the frame's clip holds it when {@code capRadius}, else as given.
+     */
+    static float slabRadiusPx(float radiusPx, boolean capRadius, int width, int height) {
+        return capRadius ? PaneShape.radiusForBounds(radiusPx, width, height) : radiusPx;
+    }
+
     /** Rebuilt only when the size or the radius changes, never per draw. */
     @NonNull
     private android.graphics.Path cornerMaskPath(int width, int height) {
