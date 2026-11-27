@@ -178,7 +178,7 @@ Hashes are on `v2-redesign`.
   Synchronous, so it holds whether or not the next commit runs first. The cost is about one frame
   of stored frost on the cards that just changed page. Pong: 100 and then 60 scripted rounds, no
   crash. Owed (device-checks): Slide, Stack, Floating.
-- **Fail-safe that shipped first.** `6dd3ae033` refuses to record a view into the display list of
+- **A cycle guard that did not land.** `6dd3ae033` (branch `diag/rt-cycle`; `closesCycle` is not in the tree) refuses to record a view into the display list of
   a view inside it (`closesCycle`, parent walk plus one hop through other pictures' lists). It
   could not see a loop through a stale display list, which is why it did not stop this crash.
   Two-hop cycles through a pages layer are not checked.
