@@ -433,6 +433,38 @@ This section supersedes the earlier notes on GPU apps above where they differ.
   reporting (interface version 2), subsurface and popup compositing. Whole desktops and proot-distro
   apps still go to X11 Display.
 
+## Pong passes on 2026-11-25 (builds ae99c4a12, b30034901; device checker)
+
+The page bar, window chips and rim tab named here were replaced by the Marks afterwards; the
+compositor-side findings stand.
+
+What the two passes found beyond what the sections above state.
+
+- **Passed on pong (ae99c4a12, Floating, keyboard up, three terminals and gtk3-demo):** the Linux
+  window wears the Linux glyph on the page bar; gtk3-demo opens between t2 and t3 in the page bar
+  and the wall; a border swipe at y 1578 steps t2, gtk, t3 and back; a new terminal from t2 lands
+  between t2 and gtk; closing gtk3-demo lands on t3; the rim menu (since retired for the Marks) offered Close,
+  Minimise and Scale; Minimise landed on t3 and the glyph left the page bar. Launcher keys typed
+  into gtk3-demo reached it (`c`, `o`, `l` selected Color Chooser).
+- **Second pass, same build: no Linux page at all.** gtk3-demo connected to the compositor
+  (`WAYLAND_DEBUG` showed the xdg_toplevel with app_id gtk3-demo and committed shm buffers;
+  `com.termux:linuxwindows` and Xwayland started) but the page bar and `ui` listed only Home, the
+  Terminals and the Assistant for 30+ s on three starts, and `launcherctl linux-app open
+  xfce4-about` showed no page either. The first pass saw the page on the same build, and the cause
+  was not found (the launcher had been up since 10:14). Not rechecked on a later build.
+- **Open on pong at that build:** with a Linux window in front, a tap on a page-bar glyph or on the
+  extra keys' Go to Terminal did nothing (6 tries, keyboard up and down; the Home key worked); a
+  drag on the page bar did not reorder the window chips, and terminals group into one glyph, so a
+  long-press drag of the gtk3-demo glyph did not either; with the Terminal group selected the
+  badge "3" sat on top of a neighbouring `>_` glyph (three terminals plus gtk3-demo); the window
+  bar's chips could not be found for a drag. `launcherctl window list` omits Linux windows and has
+  no next or previous.
+- **Driving it.** gtk3-demo is not a catalogue app: start it over ssh with
+  `WAYLAND_DISPLAY=$PREFIX/tmp/wayland-0 GDK_BACKEND=wayland` (the remote shell is fish, so wrap in
+  `bash -c` and log to `$HOME`, not `/tmp`). `launcherctl window open --print-id -- bash` adds a
+  terminal window and `window close <id>` removes it. A swipe from the top of the screen opens
+  Android's quick settings, not the window bar.
+
 ## References
 
 - Spike report: scratch, summarised above. Branch `spike/wayland-windows`, worktree

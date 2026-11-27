@@ -187,3 +187,74 @@ the 1.25x spread and the band numbers of the sections above):
     band at half the height, so the pull fell about 2.7px per px across it; the sample folded back
     and, where it turned, one row of the frame was stretched down each column, the vertical
     streaks. The concave pull's slope cap rules that out.
+
+## Findings (the page bar waves, #298, 2026-11-20 to 22)
+
+Root causes and numbers from the emulator rounds (five device-checker batches); the bubble, the
+48 dp pill and the 2x lift they were measured on are replaced by round three above, the ink rule
+and its causes are not.
+
+- **The ink rule.** One rule covers the pill's glyphs, the key's pop-up and the dock's capsules
+  (`PageMarkInk`, `docs/adr/0014`): the current mark is the accent made legible at 4.5:1 on the
+  ground's side (`OnGlass.TARGET_BODY_TEXT`); every other mark is the neutral ink at the smallest
+  alpha that reads at the current mark's contrast divided by 1.5 (4.5 over the 3:1 graphics tier),
+  so the current mark is always the strongest and the rest are at least 3:1 whenever it clears
+  4.5. The side comes from the ground's own neutral ink, never from the scheme. The first rule
+  (`PageBarInk.neutralAlpha`, halve the others when accent and ink are within a LAB distance of
+  25) failed because pale pink against pale grey is further apart than 25.
+- **Why the glyphs read badly before it.** `OnGlass.Resolution.ink` is the binding ink, the one
+  closest to its tier, which can be the graphic ink; the pill passed the raw scheme accent as that
+  graphic ink, so on a dark card in light mode the others were drawn in the dark accent
+  (light over dark wallpaper: current 3.05, others 1.56). The no-glass branch drew ink over an
+  outline while the solve measured the solid card, so dark mode gave pale lavender ink on a pale
+  pill (`583f81aa9`). Measured before the rule, pill glyphs (current / others) light+pale 5.5 /
+  2.4, night+pale 4.4 / 2.3, light+dark 3.0 / 1.6, night+dark 7.2 / 7.3. Seen on the emulator
+  after it: 5.54 / 3.64, 4.81 / 3.22, 4.77 / 3.27, 10.22 / 6.93.
+- **The "dock capsule" with one page is Home's grabber.** `PageTickStripView` returns early with
+  one page, so the short bar over the dock was `BorderGrabber` painting the raw theme primary at
+  0.6 alpha (light+pale: (38,100,137) at 0.6 over (217,225,235) is 2.40:1). Fix `733986e1d`: the
+  accent toned on the ground's side, held to 3:1, read on Home's dress pass (never per frame). Seen
+  afterwards 4.56, 3.17, 3.31 and 6.98 across the four states. With the Look not worn it keeps the
+  raw accent.
+- **Capsule air.** The dock strip's 9 dp band put the 5 dp capsule 2 dp from the slab
+  (`DockLayoutPolicy.compute`, `slabTopInsetPx`); the capsule sat 13.7 dp under the pill and
+  crowded Tray, Strip and the Floating card. Now 6 dp of air at the band's foot, 5.7 dp measured on
+  every kind, and the dock band is 4 dp taller on every `dashesAboveSlab` kind (Peek and Beads
+  included, so a switch of design does not jump).
+- **The slide's end glyphs.** The first clamp kept half the scaled glyph from the pill's end, not
+  the round cap's radius, so Home 1 was cut by the cap and the stack's plates poked through the
+  top-right outline. The clamp is max(half glyph, pill height / 2) plus the stack's overhang
+  (`474bfba3d`); checked after: Home 1 about 12 px inside the cap, plates inside the outline.
+- **Placement numbers (Home, no dock rows).** With the apps row off and A–Z on the pill sat
+  11.8 dp above the A–Z strip; with both off its bottom was 63 px (24 dp) above the screen's bottom,
+  the gesture inset. With the pill off the grid grew by 168 px (64 dp, then the band's size). The
+  pill hides under the in-app keyboard and returns when it hides. `StackLayout.contentEdgeGapPx`
+  was unread by main code, so with no dock rows the pill sat flush on the navigation band
+  (`d4f7e9b34`).
+- **Fold.** A wall with 10, 11 and 12 windows folded to one Terminal slot reading 10, 11 and 12,
+  matching `launcherctl window list`; the window bar showed 10 when the pill once read 9 and the
+  windows vanished from the pill after `launcherctl window open`: not reproduced with a diag
+  build, never explained. With ten windows the capsules were missing for about a second after Home
+  opened, and the Terminal's window bar clipped to seven chips with no scroll cue.
+- **Memory.** Emulator total PSS, fresh process, Home 1, no widget, 30 s idle: 169 / 90.0 / 89.2 MB
+  with the bar against 183.9 / 91.8 / 91.1 MB before it; Graphics was unreadable there. With the
+  bar on, `LookGlassStyle` is worn on every Home page, so the Look holds a blur frame from the
+  shared cache even with no glass widget; its size was not separated.
+- **Open.** Night with the Clear and Mist look over a pale wallpaper leaves the pill at current
+  4.43 / others 2.96 against the 4.5 / 3.0 targets, and the dock's page capsule 1.17:1 before the
+  capsule fix. The drawn body is a little paler than the solved one because the slab draws the
+  Look's frost filter (`PaneSurfaceStyle.paneGlassFrostFilter`, after the even-out) which the solve
+  leaves out, and in shared mode the solve measures the whole picture, not the patch under the
+  pill. Bringing frost into the solve changes the widget recipe too (`WidgetBody` is shared, a
+  `ColorFilter` has no colour arithmetic unless a matrix), so it is left as a decision. The pill
+  does not follow a widget that goes dark under night with glass worn: the widget slab is
+  (30,31,37), the pill stays pale glass with pale ink.
+- **Open: the page switcher key.** Holds on the key pop up on some presses and not others. After a
+  keyboard hide the first hold logged nothing at all (`PageBarController.keyDown` never ran, so a
+  gate in `ExtraKeysPageView.beginOwned` refused: no touch owner, `capAtPoint` null while the caps
+  are laid out for the old size, a dead cap, or a parent intercepting). A one-line diag in
+  `beginOwned` naming the gate would settle it on pong. The key is not in the default row; add it
+  from the setup sheet's card, from the extra-keys editor ("Page switcher"), or as
+  `'tool:app.page_switcher'` in the first row of the `extra-keys` line of `termux.properties`.
+- **Checks left unrun.** The system IME on Home (no Home field raises it); Black, Material You and
+  scheme chrome ink; the font scale 1.3 bubble label never grew long enough to ellipsize.
