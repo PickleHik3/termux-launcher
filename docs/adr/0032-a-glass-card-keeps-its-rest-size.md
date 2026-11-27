@@ -259,3 +259,68 @@ What the prototype and the crossing test (#301, `RestCardsCrossingTest`) settled
   under it (`HomeKeyboardCover.sideRailKeyboardPx`), which removes the 16 A–Z Home to Home entries:
   `RestCardsCrossingTest.KNOWN_FAILURES` holds 36. #307's shared column for a keyboard up at both
   ends stays: it is the keyboard's own column, not another element's rest.
+
+## Findings from the glass-cards wave (#304–#307, 2026-11-24 and 25)
+
+What the builds and the first pong and emulator rounds taught that the dated lines above do not
+carry.
+
+- **A new host takes ids of its own.** #304 round 2 gave the Terminal's Docked host the id
+  `terminal_surface_host`, which already names the Terminal's pane area. `findViewById` returned
+  the pane area, so the side-cards controller laid it out or hid it as the dock's host and the
+  Terminal measured 1920 px instead of ending at the stack's top. No room path was at fault. Fix
+  `f0a2412a4`: the host and its children are `terminal_dock_*`. Check every new host id against
+  `activity_termux.xml` before laying it out.
+- **Why the keys card in the row host was refused, in numbers.** Fixture pong with a foot, Docked,
+  Terminal, keyboard down (kept band 63 px, flush air 15 px). Today: the dock on the host
+  [2070–2349] plus the foot [2349–2412], the bands under the keyboard [2183–2334] over the host.
+  Split into a keys card: keys card [2085–2183], bands [2183–2334], nothing in [2334–2412]. That
+  drops the 15 px of air above the keys and leaves a 78 px bare strip at the screen's bottom. The
+  crossing property test only paired two cards, so it could not see it; property (d), a card
+  against the screen's bottom edge, was added for this (`b3c736764`). Keyboard up, and layouts with
+  no kept band or flush air, matched today's geometry exactly.
+- **A keys card cannot carry rows beside the keys.** `KeysCardLayout` lives inside the keys row
+  host and its top is that host's top, so it cannot span rows above the keys (#305, ruled out).
+- **Where the cost of two Docked hosts shows.** Dressing the Terminal's host is a second back host
+  with its own outline, seams, frame stand-down and beads; `KeysCardDress` is capsule-only and
+  `KeysCardLayout` rounds all four corners, which is why the Docked card could not reuse them.
+- **A–Z on a side edge, the lengths that re-sized.** The edge host runs from under the status bar
+  to the stack's top, so it was laid out at 239..2230 (Home, keyboard down), 239..1560 (Home,
+  keyboard up) and 239..2163 (Terminal) on pong's fixture. One card per side (#307 round 3)
+  removed the Home to Terminal re-size; the Home to Home case was closed by the keyboard cover
+  (2026-11-25, round 2 above).
+- **Dead code the foot work found.** The side bars' per-element travel alphas never ran: every
+  `PlaceChromeTravel.Rest` in production is `minimal=false`, so `dockReveal` was always 1. They
+  were deleted in #307. The status content's fade is live and stays.
+- **The glass anchor for the bands under the keyboard** now uses the scene's V_UNDER offset less
+  the column's lift (`StackRenderer#underDrawnY`), so the stored picture aims where the column is
+  drawn: a 15 px change under Floating with a foot. The ledger's "did the rect change" key
+  (`KeysCardDress#layoutOriginOnScreen`) must not take the scene's pose, or the glass rebuilds on
+  every crossing frame.
+- **First pong round of the integration tip (551b69ac1, staging, pong, 39 logged moves).** Motion
+  log totals: INVARIANT 2, foreign-writer 0, crossing-resized 0, crossing-laid-out 5. Both
+  INVARIANT events were `zero-resize-per-crossing` (pane 52x26 to 52x28 after settle) in the
+  bands-under-the-keyboard and status-on-the-plank layouts. Default round: 84 Home to Terminal
+  frames and 132 back; one brightness jump over 4 (frame 79, minus 7.2 in the 70–85 % band, the
+  Terminal's keyboard glass darkening while the keys hold). Passes: Home to Home in both Styles,
+  a short drag that springs back, side A–Z holds its x, the status band on the plank. Still shown
+  there: A–Z changes length at the landing, two Docked cards meet under the gesture pill, and
+  Docked with Home's keyboard down leaves about 63 px of bare wallpaper (the card ends flat near
+  y 2349 of 2412).
+- **The emulator baseline says most of that round's failures are older than the branch.** Built
+  from the base (221f9c6e2) and the tip on the same emulator (tl16b, API 36, 1080x2400):
+  the clipped Docked Home pins, the missing Docked Peek reflection, the Docked Beads slab to
+  outlines swap, the pane-to-extra-keys stripe, the bands-under-the-keyboard pop, the Strip's
+  content swap and the wallpaper behind the pill under Floating were all on the base too. Motion
+  log over 28 matched crossings per build: INVARIANT 0 on both, crossing-laid-out 1 (base) against
+  6 (tip). The pong-only brightness jumps (keyboard glass darkening at arrival, a one-frame pane
+  brightening as a return begins) did not reproduce on the emulator. On the tip the Docked
+  keyboard-down pins vanish entirely at Home's rest on the emulator, where the base shows them
+  clipped. The emulator's own smoke of the tip (Floating keyboard up 10 of 10, Docked keyboard
+  down 9 of 10, a turned-back swipe) logged INVARIANT 0 and crossing-laid-out 0.
+- **Driving crossings on the emulator.** Home to Terminal is a slow drag left; Terminal to Home
+  must be a drag right along the pane's bottom border (y 2210 Docked keyboard down, 1556 Floating
+  keyboard up); a drag on terminal text does not page, and a Docked keyboard-up border drag at
+  1600–1650 never took.
+- **Trap.** The disk's btrfs metadata filled during a review round ("No space left on device");
+  removing the worktree's `app/build/tmp` freed it.
