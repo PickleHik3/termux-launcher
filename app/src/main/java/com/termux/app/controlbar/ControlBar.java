@@ -870,6 +870,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onTool(@NonNull ControlBarTool tool) {
         runTool(tool);
+        // A tool that opened a card (the window's menu) keeps a raised bar up under it, as a touch
+        // outside does; the idle time drops it once the card is closed (pong round 4).
+        if (tool == ControlBarTool.WINDOW_MENU && isWindowMenuOpen()) {
+            if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
+            return;
+        }
         used();
     }
 

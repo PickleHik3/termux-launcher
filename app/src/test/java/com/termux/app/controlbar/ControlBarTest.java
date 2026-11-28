@@ -40,6 +40,7 @@ public class ControlBarTest {
     private ControlBar bar;
     private List<TilingWindow> windows = Collections.emptyList();
     private long focused = -1;
+    private boolean fullScreen;
     private final com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
 
     @Before public void setUp() {
@@ -69,6 +70,60 @@ public class ControlBarTest {
         List<Runnable> loads = new ArrayList<>();
         bar.refreshPinnedAppsWhenLoaded(false, loads::add);
         assertEquals("no scan started for the bar", 0, loads.size());
+    }
+
+    /**
+     * Pong round 4: the Window menu tool opened the menu only on some taps. Tapped through the
+     * window's views as a finger does (the bar in the pages, the card in the sheets layer over it):
+     * a tap with the menu shut opens it, a tap with it open (on the card's scrim) shuts it, and a
+     * raised full-screen bar stays up under the menu it opened.
+     */
+    @Test public void everyTapOnTheWindowMenuToolWithTheMenuShutOpensIt() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        android.widget.FrameLayout sheets = new android.widget.FrameLayout(activity);
+        sheets.setId(com.termux.R.id.window_layer_sheets);
+        bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        android.widget.FrameLayout.LayoutParams barParams = new android.widget.FrameLayout.LayoutParams(388, 96,
+            android.view.Gravity.BOTTOM);
+        root.addView(bar.view(), barParams);
+        root.addView(sheets, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        activity.setContentView(root);
+        twoWindows();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        java.util.List<Boolean> open = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            android.graphics.Rect cell = ((ControlBarView) bar.view()).toolCell(ControlBarTool.WINDOW_MENU);
+            org.junit.Assert.assertNotNull(cell);
+            float x = bar.view().getLeft() + cell.exactCenterX();
+            float y = bar.view().getTop() + cell.exactCenterY();
+            boolean shut = !bar.isWindowMenuOpen();
+            tapRoot(root, x, y);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            if (shut) open.add(bar.isWindowMenuOpen());
+            else open.add(!bar.isWindowMenuOpen());
+        }
+        assertEquals(Arrays.asList(true, true, true, true), open);
+
+        // Full screen, the bar raised by its handle: the menu opens over a bar that stays up.
+        fullScreen = true;
+        bar.onFrontChanged();
+        bar.handleView().performClick();
+        assertEquals(FullScreenBar.Mode.RAISED, bar.fullScreenMode());
+        bar.onTool(ControlBarTool.WINDOW_MENU);
+        org.junit.Assert.assertTrue(bar.isWindowMenuOpen());
+        assertEquals("the raised bar stays under its menu", FullScreenBar.Mode.RAISED, bar.fullScreenMode());
+        assertEquals(View.VISIBLE, bar.view().getVisibility());
+    }
+
+    private static void tapRoot(@NonNull android.view.ViewGroup root, float x, float y) {
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0);
+        root.dispatchTouchEvent(down);
+        root.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
     }
 
     @Test public void keyboardGoesToTheWindowInFrontWhenItTakesIt() {
@@ -144,7 +199,7 @@ public class ControlBarTest {
             calls.add("layout " + layout.key);
             return true;
         }
-        @Override public boolean frontFullScreen() { return false; }
+        @Override public boolean frontFullScreen() { return fullScreen; }
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
 
         @Override public void saveFront() { calls.add("save"); }

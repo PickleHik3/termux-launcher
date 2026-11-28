@@ -38796,6 +38796,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return floor;
         }
 
+        @NonNull @Override public int[] sideClearPx(@NonNull ViewGroup host) {
+            // The rail stands down a side: the card stands beside it (review of pong round 4).
+            View bar = mControlBar == null ? null : mControlBar.view();
+            if (bar == null || !bar.isShown() || !mControlBar.form().isRail()) return new int[] {0, 0};
+            int[] at = new int[2];
+            int[] b = new int[2];
+            host.getLocationInWindow(at);
+            bar.getLocationInWindow(b);
+            int left = b[0] - at[0];
+            return com.termux.app.terminal.keybind.TerlHintCardFit.sideClearPx(host.getWidth(), left,
+                left + bar.getWidth());
+        }
+
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
             return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
         }

@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -23,6 +24,7 @@ import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** The bar's view reports a tap on a mark, a slide along the marks and a tool's tap (#424). */
@@ -160,6 +162,40 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, markX(2), -60f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, markX(2), -60f, 0));
         assertEquals(Arrays.asList("mark 1", "mark 2"), heard);
+    }
+
+    /**
+     * Developer decision, pong round 4: a sideways swipe on the marks' row goes one window along
+     * from the focused one (window 1 here), through the bar's real touch path; a tap there does
+     * nothing and a slide up from it still raises the Workspace list.
+     */
+    @Test public void aSidewaysSwipeOnTheMarksRowGoesOneWindowAlong() {
+        float free = markX(2) + 60f;
+        swipe(free, 26f, free + 60f, 28f);
+        assertEquals("right: the next window", Arrays.asList("mark 1"), heard);
+        heard.clear();
+        swipe(free, 26f, free - 60f, 24f);
+        assertEquals("left of the first: nothing", Collections.emptyList(), heard);
+        tap(free, 26f);
+        assertEquals("a tap there does nothing", Collections.emptyList(), heard);
+        view.setListEnabled(true);
+        swipe(free, 40f, free, -60f);
+        assertEquals(Arrays.asList("list raise", "list track", "list track", "list release"), heard);
+    }
+
+    /** A swipe from the last mark outward reaches no mark, and still goes one window along. */
+    @Test public void aSwipeFromTheLastMarkOutwardStillSteps() {
+        swipe(markX(2), 26f, markX(2) + 50f, 26f);
+        assertEquals(Arrays.asList("mark 1"), heard);
+    }
+
+    private void swipe(float x0, float y0, float x1, float y1) {
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x0, y0, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, (x0 * 2 + x1) / 3f,
+            (y0 * 2 + y1) / 3f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x1, y1, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x1, y1, 0));
     }
 
     @Test public void aSlideUpFromSearchRaisesTheAzRailNotTheList() {
@@ -354,6 +390,23 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("tool KEYBOARD", "tool SEARCH", "tool NAVIGATION"), heard);
         assertEquals(null, view.labelOf(0));
         assertEquals(ControlBarView.TOOL_BASE, view.virtualViewAt(firstTool, 26f));
+    }
+
+    /**
+     * Pong round 4 (a1-kb): the one row on the keyboard ran out of room and dropped the window's
+     * menu. It keeps its room; a tool before it gives way.
+     */
+    @Test public void oneRowKeepsTheWindowMenuWhenNotEveryToolFits() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.measure(View.MeasureSpec.makeMeasureSpec(340, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 340, 52);
+        android.graphics.Rect menu = view.toolCell(ControlBarTool.WINDOW_MENU);
+        assertNotNull("the window's menu is on the one row", menu);
+        assertNotNull("Keyboard leads", view.toolCell(ControlBarTool.KEYBOARD));
+        assertEquals("a tool before it gave way", null, view.toolCell(ControlBarTool.NEW_TERMINAL));
+        tap(menu.exactCenterX(), menu.exactCenterY());
+        assertEquals(Arrays.asList("tool WINDOW_MENU"), heard);
     }
 
     @Test public void theRailHoldsTheSameZonesTopToBottom() {

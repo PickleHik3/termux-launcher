@@ -254,6 +254,10 @@ public final class ControlBarView extends View {
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
     @NonNull private final Access mAccess;
     private int mInk = 0xFFE6E1E5;
+    /** The place badge's backing for {@link #mInk} ({@link PlacePill}), worked out as the ink changes. */
+    private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, PLACE_TARGET);
+    /** The contrast the badge's words hold over any ground: body text's (OnGlass.TARGET_BODY_TEXT). */
+    static final double PLACE_TARGET = 4.5d;
     private int mAccent = 0xFFA8C7FA;
     /** The tool drawn lit (navigation mode's while it is on, #433), or null. */
     @Nullable private ControlBarTool mLitTool;
@@ -267,6 +271,8 @@ public final class ControlBarView extends View {
     @NonNull private final RectF mBadge = new RectF();
     @NonNull private final RectF mReading = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
+    /** The room the marks' row has, from {@link #mStripLeft}: the marks and the air after them. */
+    private float mStripRoom;
     private float mStripLeft;
     private float mTopRowTop;
     private float mTopRowBottom;
@@ -292,6 +298,11 @@ public final class ControlBarView extends View {
     private long mListRaisedAt;
     /** The bar's free room: a tap does nothing, a hold opens Overview. */
     private static final int TOUCH_BAR = 6;
+    /**
+     * The marks' row beside the marks: a sideways swipe goes to the window before or after the
+     * focused one (developer decision, pong round 4); a tap does nothing, a hold opens Overview.
+     */
+    private static final int TOUCH_MARK_ROW = 7;
     private int mTouch = TOUCH_NONE;
     private int mTouchIndex = -1;
     /** A mark's hold ran (#425): its menu opened, and a move now carries the mark. */
@@ -458,6 +469,7 @@ public final class ControlBarView extends View {
     public void setInk(int ink) {
         if (mInk == ink) return;
         mInk = ink;
+        mPlaceBacking = PlacePill.backingColor(mInk, mAccent, PLACE_TARGET);
         invalidate();
     }
 
@@ -465,7 +477,13 @@ public final class ControlBarView extends View {
         if (mInk == ink && mAccent == accent) return;
         mInk = ink;
         mAccent = accent;
+        mPlaceBacking = PlacePill.backingColor(mInk, mAccent, PLACE_TARGET);
         invalidate();
+    }
+
+    /** The place badge's backing now, for tests. */
+    int placeBacking() {
+        return mPlaceBacking;
     }
 
     /** Lights {@code tool} (null for none): its icon wears the accent over a faint accent cell. */
@@ -563,6 +581,7 @@ public final class ControlBarView extends View {
         mBadge.setEmpty();
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
+        mStripRoom = 0f;
         mTopRowTop = 0f;
         mTopRowBottom = 0f;
         ControlBarRows rows = mRows;
@@ -772,6 +791,7 @@ public final class ControlBarView extends View {
                     // Marks run along a row (the two rows' top); a rail has none.
                     if (vertical) break;
                     mStripLeft = cursor;
+                    mStripRoom = Math.max(0f, limit - cursor);
                     mStrip = new MarkStrip(rows.marks.size(), dp(rows.home ? DOT_CELL_DP : MARK_WIDTH_DP),
                         dp(MARK_GAP_DP), Math.max(0f, limit - cursor));
                     break;
@@ -804,7 +824,15 @@ public final class ControlBarView extends View {
                 }
                 continue;
             }
-            if (at + tool > to + gap / 2f) break;
+            // The window's menu keeps its room (pong round 4: the one row on the keyboard had none):
+            // a tool before it that would take its place gives way, as full screen keeps it first.
+            boolean menuLater = each != ControlBarTool.WINDOW_MENU
+                && rows.tools.indexOf(ControlBarTool.WINDOW_MENU) > index;
+            float reserve = menuLater ? tool + gap : 0f;
+            if (at + tool + reserve > to + gap / 2f) {
+                if (menuLater) continue;
+                break;
+            }
             mToolCells.add(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, at, at + tool));
             mToolOrder.add(each);
             at += tool + gap;
@@ -922,14 +950,16 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * The place badge: its tint is the accent's, its number, icon and name the bar's ink, the one
-     * the page under the bar was measured for (ADR 0029 section 9), so "Home" reads on any Home
-     * page's face (pong, 11-28: the accent on Home 2's orange was faint).
+     * The place badge: its number, icon and name in the bar's ink, on a backing away from the ink
+     * ({@link PlacePill}) under the accent's tint, so they read whatever the pill stands on (pong
+     * round 4: the bar's ink, chosen on the shared measurement, was 1.45:1 on Home 2's pale end).
      */
     private void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
         if (mBadge.isEmpty()) return;
-        mFill.setColor(ColorUtils.setAlphaComponent(mAccent, 51));
         float corner = Math.min(mBadge.width(), mBadge.height()) / 2f;
+        mFill.setColor(mPlaceBacking);
+        canvas.drawRoundRect(mBadge, corner, corner, mFill);
+        mFill.setColor(ColorUtils.setAlphaComponent(mAccent, PlacePill.TINT_ALPHA));
         canvas.drawRoundRect(mBadge, corner, corner, mFill);
         float iconSize = dp(BADGE_ICON_DP);
         float x = mBadge.left + dp(8f);
@@ -1084,6 +1114,9 @@ public final class ControlBarView extends View {
                     mTouchIndex = mStrip.indexAt(x - mStripLeft);
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (onMarkRow(x, y)) {
+                    mTouch = TOUCH_MARK_ROW;
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchIndex = hit(mToolCells, x, y)) >= 0) {
                     mTouch = TOUCH_TOOL;
                     mDownOnSearch = mTouchIndex < mToolOrder.size()
@@ -1149,6 +1182,13 @@ public final class ControlBarView extends View {
                     mListener.onListTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
+                if (mTouch == TOUCH_MARK_ROW && kind == BarGesture.Kind.OTHER) {
+                    // Sideways past the slop: one window along, once; the finger is spent.
+                    removeCallbacks(mHold);
+                    mTouch = TOUCH_NONE;
+                    if (Math.abs(x - mDownX) >= Math.abs(y - mDownY)) stepMark(x > mDownX ? 1 : -1);
+                    return true;
+                }
                 if (mTouch == TOUCH_MARKS) {
                     int index = mSlide.move(x - mStripLeft);
                     // A slide along the marks is no hold.
@@ -1194,8 +1234,12 @@ public final class ControlBarView extends View {
                     }
                     endCarry();
                 } else if (touch == TOUCH_MARKS) {
+                    // A swipe that reached no other mark (from the row's last one outward, say)
+                    // still goes one window along its way.
+                    int swipe = mSlide.swipe(x - mStripLeft);
                     int tap = mSlide.up();
                     if (tap >= 0) mListener.onMark(tap);
+                    else if (swipe != 0) stepMark(swipe);
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onTool(mToolOrder.get(index));
@@ -1254,7 +1298,7 @@ public final class ControlBarView extends View {
             mSearchHeld = true;
             return;
         }
-        if (mTouch == TOUCH_BAR || mTouch == TOUCH_TOOL) {
+        if (mTouch == TOUCH_BAR || mTouch == TOUCH_TOOL || mTouch == TOUCH_MARK_ROW) {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onBarHeld();
@@ -1645,6 +1689,23 @@ public final class ControlBarView extends View {
             if (done) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
             return done;
         }
+    }
+
+    /** The marks' row on a Workspace, beside the marks themselves: where a sideways swipe steps. */
+    private boolean onMarkRow(float x, float y) {
+        return mRows != null && !mRows.home && mStrip.count() > 0 && y >= mTopRowTop && y <= mTopRowBottom
+            && x >= mStripLeft && x <= mStripLeft + mStripRoom;
+    }
+
+    /** Goes to the window one along from the focused one, {@code direction} 1 right or -1 left. */
+    private void stepMark(int direction) {
+        ControlBarRows rows = mRows;
+        if (rows == null || rows.home) return;
+        int index = MarkSlide.step(rows.marks, direction);
+        if (index < 0) return;
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        mListener.onMark(index);
+        mListener.onMarksSlid();
     }
 
     private static int hit(@NonNull List<RectF> cells, float x, float y) {

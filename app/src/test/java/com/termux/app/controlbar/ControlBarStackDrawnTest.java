@@ -194,6 +194,33 @@ public class ControlBarStackDrawnTest {
             barDrawnBottom(), 0.5f);
     }
 
+    /**
+     * Pong round 4 (a1-gap): the keyboard's card stands its host's top margin below the column's
+     * top, and the bar stood on the column, so its gap was its margin and the host's (28 px). It
+     * stands on the card, its own margin over it and nothing more.
+     */
+    @Test public void withTheKeyboardUpTheGapOverTheKeyboardsCardIsTheBarsMarginOnly() {
+        LinearLayout container = new LinearLayout(column.getContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        View heightControls = new View(column.getContext());
+        heightControls.setVisibility(View.GONE);
+        container.addView(heightControls, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 36));
+        FrameLayout keys = new FrameLayout(column.getContext());
+        LinearLayout.LayoutParams keysParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            KEYBOARD - 4);
+        // UnderKeyboardBand.KEYBOARD_GAP_DP: the docked capsule's air over the keyboard.
+        keysParams.topMargin = 4;
+        container.addView(keys, keysParams);
+        column.addView(container, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        settle();
+
+        restAt(true);
+
+        float cardTop = keyboardDrawnTop() + container.getTop() + keys.getTop();
+        assertEquals("the bar's margin over the keyboard's card", cardTop - MARGIN, barDrawnBottom(), 0.5f);
+    }
+
     @Test public void withTheKeyboardDownTheBarStandsOnTheRowsItShows() {
         restAt(false);
 

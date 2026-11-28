@@ -308,9 +308,28 @@ public final class LivePicture implements GlassPicture {
         return mSurface;
     }
 
-    /** How far the recording reaches past the surface on each side, px: what the picture holds there. */
+    /**
+     * How far the recording reaches past the surface on each side, px: what the picture holds there.
+     * One blur radius, and as far again as the surface asks to be drawn past its bounds ({@link
+     * Reach}: a window growing under a gap drag shows real pixels in the room it grows into).
+     */
     public int marginPx() {
-        return mMarginPx;
+        return mMarginPx + (mSurface instanceof Reach ? Math.max(0, ((Reach) mSurface).liveReachPx()) : 0);
+    }
+
+    /**
+     * A surface that is drawn past its own bounds for a while (a window frame grown by a gap drag,
+     * by translation and outline alone): how far, px, so its picture records that much more of
+     * what is beneath on every side. A change records the picture again, so it is set once as the
+     * drag begins and back to 0 as it ends, never per move.
+     */
+    public interface Reach {
+        int liveReachPx();
+    }
+
+    /** The margin the picture drawn now was recorded at: a reach that just changed waits for its recording. */
+    private int drawnMarginPx() {
+        return mRecordedMargin >= 0 ? mRecordedMargin : marginPx();
     }
 
     /**
@@ -1273,10 +1292,10 @@ public final class LivePicture implements GlassPicture {
             // The holder (an ImageView) has already moved the canvas to its content box.
             // The recording's origin is the surface's, less the margin and the reach above it.
             if (mSecond) {
-                canvas.translate(-mMarginPx - mAimedX, -mMarginPx - mReachTopPx - mAimedY);
+                canvas.translate(-drawnMarginPx() - mAimedX, -drawnMarginPx() - mReachTopPx - mAimedY);
             } else {
-                canvas.translate(-mMarginPx - mSurface.getPaddingLeft(),
-                    -mMarginPx - mReachTopPx - mSurface.getPaddingTop());
+                canvas.translate(-drawnMarginPx() - mSurface.getPaddingLeft(),
+                    -drawnMarginPx() - mReachTopPx - mSurface.getPaddingTop());
             }
             if (layers) {
                 ((RecordingCanvas) canvas).drawRenderNode(shown);

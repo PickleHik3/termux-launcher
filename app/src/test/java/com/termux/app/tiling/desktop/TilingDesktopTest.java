@@ -360,6 +360,76 @@ public class TilingDesktopTest {
         assertTrue("the terminal resized once it was laid out", terminal.getWidth() < terminalWidth);
     }
 
+    /**
+     * Pong round 4 (a3-mid): dragging a top/bottom split's gap down left a dark slab under the top
+     * window, its glass lagging at the laid-out height. The room the frame grows into wears the
+     * window's own glass and its shell's tint, as the rest of the window does, while it drags.
+     */
+    @Test public void aGapDragGrowsTheWindowsOwnGlassNotADarkSlab() {
+        TilingDesktop desktop = start();
+        desktop.setWindowLook(glassLook());
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        assertTrue("the window wears the Windows glass", top.wearsBackdropGlass());
+        int width = top.getWidth();
+        int laid = top.getHeight();
+        // On screen before the drag, as on the phone: its glass has been drawn at its laid size.
+        top.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, laid,
+            android.graphics.Bitmap.Config.ARGB_8888)));
+
+        desktop.onGapDragBegin(TilingInput.stackGap(0));
+        desktop.onGapDrag(TilingInput.stackGap(0), 0f, 200f);
+        idle();
+
+        assertEquals("nothing laid out while it drags", laid, top.getHeight());
+        assertTrue("its Live glass records the room it may grow into", top.liveReachPx() >= 200);
+        assertEquals("the glass is drawn at the box", laid + 200, top.getBackground().getBounds().height());
+        android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(width, laid + 200,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        top.draw(new android.graphics.Canvas(shot));
+        int body = shot.getPixel(width / 2, laid - 40);
+        int grown = shot.getPixel(width / 2, laid + 100);
+        assertEquals("the grown room looks as the window's body does",
+            Integer.toHexString(body), Integer.toHexString(grown));
+
+        desktop.onGapDragEnd();
+        idle();
+        top.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, top.getHeight(),
+            android.graphics.Bitmap.Config.ARGB_8888)));
+        assertEquals("laid out on release", laid + 200, top.getHeight(), 2);
+        assertEquals("and only while it drags", 0, top.liveReachPx());
+        assertEquals("the glass is the frame's own size again", top.getHeight(),
+            top.getBackground().getBounds().height());
+    }
+
+    /**
+     * Windows that wear the stored-frame glass the activity builds ({@code SharedFrameDrawable} over
+     * a wallpaper frame, aimed where the window stands on screen), the frame one even colour.
+     */
+    @NonNull private static WindowLook.Source glassLook() {
+        android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(1000, 2000,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        frame.eraseColor(0xFF3060A0);
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 30; }
+            @Override public int glassBlurDp() { return 6; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
+                return new com.termux.app.chrome.SharedFrameDrawable(frame, new android.graphics.Rect(0, 0, 1000, 2000),
+                    null, com.termux.app.chrome.GlassAnchor.screen(anchor));
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
     @Test public void aDragOnTheGapInAStackSharesTheColumnsHeightOnRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
