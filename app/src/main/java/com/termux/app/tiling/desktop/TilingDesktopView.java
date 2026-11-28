@@ -1972,7 +1972,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mVeil == null) mVeil = new Paint();
                 mVeil.setStyle(Paint.Style.FILL);
                 mVeil.setColor(Color.argb(dim, 0, 0, 0));
-                canvas.drawRect(0, 0, getWidth(), getHeight(), mVeil);
+                canvas.drawRect(0, 0, shownWidth(), shownHeight(), mVeil);
             }
             if (mNavigationLook) {
                 if (mVeil == null) mVeil = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1982,8 +1982,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mVeil.setStyle(Paint.Style.STROKE);
                 mVeil.setStrokeWidth(stroke);
                 mVeil.setColor(WindowLook.NAVIGATION_RIM_COLOUR);
-                canvas.drawRoundRect(stroke / 2f, stroke / 2f, getWidth() - stroke / 2f, getHeight() - stroke / 2f,
-                    radius, radius, mVeil);
+                canvas.drawRoundRect(stroke / 2f, stroke / 2f, shownWidth() - stroke / 2f,
+                    shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
             }
             if (mNameTab == null || mInFloat) return;
@@ -2003,7 +2003,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             Paint.FontMetrics fm = mNamePaint.getFontMetrics();
             canvas.drawText(mNameText, 0, mNameText.length(), x, (h - fm.ascent - fm.descent) / 2f, mNamePaint);
             mNameFill.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mNameInk, NAME_RULE_ALPHA));
-            canvas.drawRect(0, h - 1f, width, h, mNameFill);
+            // The rule spans the window as shown: a gap drag's box carries it with the finger.
+            canvas.drawRect(0, h - 1f, shownWidth(), h, mNameFill);
         }
 
         /**
@@ -2053,14 +2054,38 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * once, so {@link #setDragBox} and the draw allocate nothing.
          */
         void prepareDragBox() {
-            mDragGround.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
-                com.google.android.material.color.MaterialColors.getColor(this,
-                    com.google.android.material.R.attr.colorSurface, Color.BLACK),
-                Math.max(WindowLook.glassAlpha(mLook.glassOpacity()), 0x99)));
+            mDragGround.setColor(dragGroundColour());
             int rim = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
             mDragRim.setStrokeWidth(rim);
             mDragRim.setColor(rim == 0 ? Color.TRANSPARENT
                 : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+        }
+
+        /**
+         * What fills the room the frame grew into beyond its content (pong round 4: a dark slab was
+         * drawn there). The glass under it is the frame's own, drawn at the box ({@link #setDragBox});
+         * a shell's tint is its pane's ground, which ends at the content, so the same colour is laid
+         * on. Other kinds carry their tint in the glass: nothing more.
+         */
+        private int dragGroundColour() {
+            if (mGround != GROUND_SHELL) return Color.TRANSPARENT;
+            View pane = getChildCount() > 0 ? getChildAt(0) : null;
+            Drawable ground = pane == null ? null : pane.getBackground();
+            if (ground instanceof android.graphics.drawable.ColorDrawable)
+                return ((android.graphics.drawable.ColorDrawable) ground).getColor();
+            return ground == null ? Color.TRANSPARENT : androidx.core.graphics.ColorUtils.setAlphaComponent(
+                com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK),
+                WindowLook.glassAlpha(mLook.glassOpacity()));
+        }
+
+        /** The width the frame is shown at: its drag box's while a gap drags, else its own. */
+        private float shownWidth() {
+            return mDragWidth >= 0f ? mDragWidth : getWidth();
+        }
+
+        private float shownHeight() {
+            return mDragHeight >= 0f ? mDragHeight : getHeight();
         }
 
         /** Whether a gap drag shows this frame at a size of its own ({@link #setDragBox}). */
@@ -2088,6 +2113,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mDragWidth == width && mDragHeight == height) return;
             mDragWidth = width;
             mDragHeight = height;
+            // The glass follows the box: drawn at its size, aimed where the frame stands. Its bounds
+            // go back to the frame's in clearDragBox (or with the size the release lays out).
+            Drawable glass = getBackground();
+            if (glass != null) glass.setBounds(0, 0, Math.round(width), Math.round(height));
             // The rim follows the drag box: the laid-out one would cross the window.
             mRim.setAlpha(0);
             invalidateOutline();
@@ -2100,6 +2129,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mDragWidth < 0f) return;
             mDragWidth = -1f;
             mDragHeight = -1f;
+            Drawable glass = getBackground();
+            if (glass != null) glass.setBounds(0, 0, getWidth(), getHeight());
             mRim.setAlpha(255);
             invalidateOutline();
             invalidate();
@@ -2111,8 +2142,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float w = mDragWidth;
             float h = mDragHeight;
             float radius = WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(w), Math.round(h));
-            if (w > getWidth() || h > getHeight()) {
-                // Grown past its bounds: its ground under the room the content has not taken yet.
+            if ((w > getWidth() || h > getHeight()) && Color.alpha(mDragGround.getColor()) > 0) {
+                // Grown past its content: the shell's tint over the glass the box already wears.
                 if (w > getWidth()) canvas.drawRect(getWidth(), 0f, w, h, mDragGround);
                 if (h > getHeight()) canvas.drawRect(0f, getHeight(), Math.min(w, getWidth()), h, mDragGround);
             }
