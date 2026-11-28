@@ -1,5 +1,6 @@
 package com.termux.app.settings;
 
+import com.termux.app.leader.LeaderChordSettingAdapter;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -29,7 +30,8 @@ final class SettingsReference {
     static final String PAGE = "Settings_Reference.md";
 
     private static final String[] SECTIONS = {"Colours and text", "Motion and battery",
-        "Status bar, dock and Home", "Look", "Layout sizes"};
+        "Status bar, dock and Home", "Keys", "Terminals, keyboard and Linux apps", "Look",
+        "Layout sizes"};
 
     private SettingsReference() {}
 
@@ -50,16 +52,35 @@ final class SettingsReference {
                 @Override public void set(@NonNull LookCommand.Setting setting, int value) { }
             }, () -> { }));
         adapters.add(new FontSizeSettingsAdapter(store, 1f, ""));
+        adapters.add(new LeaderChordSettingAdapter(store));
+        adapters.add(new TerminalColoursAdapter(new com.termux.app.colours.TerminalColours(
+            new com.termux.app.colours.TerminalColours.Source() {
+                @Override public boolean fromWallpaper() { return true; }
+                @Override public void setFromWallpaper(boolean on) { }
+            }, new com.termux.app.colours.ColourSchemeFile(
+                new java.io.File("build/no-such-colors.properties"))), () -> { }));
+        adapters.add(new KeySpacingAdapter(new KeySpacingAdapter.Store() {
+            @Override public float scale() {
+                return com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                    .TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_MARGIN_SCALE;
+            }
+            @Override public void setScale(float scale) { }
+        }));
         adapters.add(new LowMemoryPresetAdapter(new LowMemoryPresetAdapter.Preset() {
             @Override public boolean isOn() { return false; }
             @Override public void turnOn() { }
             @Override public void turnOff() { }
         }));
+        adapters.add(new LiveBlurSettingAdapter(new LiveBlurSettingAdapter.Memory(false)));
         adapters.add(new LayoutSettingsAdapter(layouts, new LayoutSettingsAdapter.Main() {
             @Override public <T> T call(@NonNull Callable<T> work) throws Exception {
                 return work.call();
             }
         }, () -> { }));
+        adapters.add(new UseAsAdapter(new UseAsAdapter.Store() {
+            @Nullable @Override public String read() { return null; }
+            @Override public void write(@NonNull String value) { }
+        }));
         return new SettingsRegistry(which -> store,
             SettingDeclarations.ALL, adapters);
     }
@@ -103,10 +124,14 @@ final class SettingsReference {
     @NonNull
     private static String sectionOf(@NonNull String id) {
         if (id.startsWith("look.")) return "Look";
+        if (id.startsWith("keys.")) return "Keys";
         if (id.startsWith("layout.")) return "Layout sizes";
         if (id.startsWith("motion.") || id.startsWith("battery.") || id.startsWith("glass.")
             || id.equals("terminal.effect") || id.equals("terminal.screen_events")
             || id.equals("terminal.effect_composite")) return "Motion and battery";
+        if (id.equals("terminal.core") || id.equals("terminal.scrollback")
+            || id.equals("terminal.bell") || id.startsWith("keyboard.") || id.startsWith("linux.")
+            || id.startsWith("cutout.")) return "Terminals, keyboard and Linux apps";
         if (id.startsWith("status.") || id.startsWith("dock.") || id.startsWith("notifications.")
             || id.startsWith("home.") || id.startsWith("drawer.")) return "Status bar, dock and Home";
         return "Colours and text";

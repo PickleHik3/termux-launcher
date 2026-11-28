@@ -126,6 +126,14 @@ public final class TerminalCommandPaletteController
         /** Wallpaper frost for the palette's glass; true when the frost stands in for the blur. */
         boolean applyCommandPaletteWallpaperFrost(@NonNull ImageView frost);
 
+        /**
+         * The stored wallpaper frame for the palette's glass at {@code blurDp}, for a panel the
+         * glass service has not granted Live; true when it was laid. Terl's: Global's blur.
+         */
+        default boolean applyCommandPaletteWallpaperFrost(@NonNull ImageView frost, int blurDp) {
+            return applyCommandPaletteWallpaperFrost(frost);
+        }
+
         /** The Menus and dialogs surface's Corners, as stored (dp; -1 follows the style). */
         int commandPaletteCornersDp();
 
@@ -154,6 +162,9 @@ public final class TerminalCommandPaletteController
      */
     private static final float MIN_HEIGHT = 120f;
     private static final float MAX_HEIGHT = 296f;
+    /** From the control bar: the tallest and widest the glass grows (the Terl sheets' measure). */
+    private static final float BAR_MAX_HEIGHT = 440f;
+    private static final float BAR_MAX_WIDTH = 480f;
     private static final float SEED_WIDTH = 161f;
     private static final float SEED_HEIGHT = 52f;
     private static final float STRIP_RESERVE = 46f;
@@ -375,6 +386,17 @@ public final class TerminalCommandPaletteController
     @NonNull private CommandPaletteHomeHost mHomeHost = CommandPaletteHomeHost.NONE;
     /** The palette gesture's pairing with the keyboard it raised on Home. */
     private final CommandPaletteHomeOverlay mHomeOverlay = new CommandPaletteHomeOverlay();
+    /** What the control bar's search asks of the Terl desktop; does nothing until Terl installs one. */
+    @NonNull private CommandPaletteTerlHost mTerlHost = CommandPaletteTerlHost.NONE;
+    /** The control bar's search raised its keyboard, which goes down again with the palette. */
+    private boolean mTerlRaisedKeyboard;
+    /** Global's look for this show while the control bar's search is open under Terl, else null. */
+    @Nullable private CommandPaletteTerlHost.Material mTerlMaterial;
+    /** The keyboard's glass, the palette's own outside the control bar's search. */
+    @Nullable private CommandPaletteView.GlassBaseSource mKeyboardGlass;
+    /** The open glass's sides in host coordinates; NaN for the full width less the side insets. */
+    private float mOpenLeft = Float.NaN;
+    private float mOpenRight = Float.NaN;
 
     public TerminalCommandPaletteController(@NonNull Host host) {
         this(host, ClipboardText.forContext(host.context()));
@@ -438,6 +460,54 @@ public final class TerminalCommandPaletteController
     /** Installs what runs the Home actions that need the wall; null puts back the no-op. */
     public void setHomeHost(@Nullable CommandPaletteHomeHost host) {
         mHomeHost = host == null ? CommandPaletteHomeHost.NONE : host;
+    }
+
+    /** Installs what the control bar's search asks of the Terl desktop; null puts back the no-op. */
+    public void setTerlHost(@Nullable CommandPaletteTerlHost host) {
+        mTerlHost = host == null ? CommandPaletteTerlHost.NONE : host;
+    }
+
+    /** The control bar's search, its leader binding or the Super key: opens the palette, or puts it away. */
+    public void toggleFromBar() {
+        if (mOpen) {
+            collapse();
+            return;
+        }
+        openFromBar();
+    }
+
+    /**
+     * Opens the palette from the control bar ({@link CommandPaletteContext#CONTROL_BAR}) with a
+     * keyboard to type on: one already up, or one raised now that goes down again with the palette.
+     * A keyboard raised now is laid out by the next frame; the palette sprouts from its space bar,
+     * so it opens once the keyboard stands where it will be.
+     */
+    public void openFromBar() {
+        // Open, or waiting a frame for the keyboard it raised: a second door changes nothing.
+        if (mOpen || mTerlRaisedKeyboard) return;
+        if (!mTerlHost.raiseKeyboard()) {
+            showFromBar(false);
+            return;
+        }
+        mTerlRaisedKeyboard = true;
+        mHandler.post(() -> {
+            if (mOpen || !mTerlRaisedKeyboard) return;
+            showFromBar(true);
+        });
+    }
+
+    private void showFromBar(boolean raised) {
+        mTerlRaisedKeyboard = raised;
+        show(CommandPaletteContext.CONTROL_BAR);
+        // A palette that could not open must not leave its keyboard behind.
+        if (!mOpen) endTerlOverlay();
+    }
+
+    /** The palette closed: the keyboard the control bar's search raised goes down with it. */
+    private void endTerlOverlay() {
+        if (!mTerlRaisedKeyboard) return;
+        mTerlRaisedKeyboard = false;
+        mTerlHost.lowerKeyboard();
     }
 
     /**
@@ -534,8 +604,16 @@ public final class TerminalCommandPaletteController
         // one surface summonable over anything, so the modal sheets are the ones that yield.
         mPaletteHost.dismissTerminalSheets();
         mContext = where;
+        // Read once per show: Global's look, worn whole (tint, blur, Corners) from the bar.
+        mTerlMaterial = where == CommandPaletteContext.CONTROL_BAR ? mTerlHost.material() : null;
         mEntries.clear();
-        if (where == CommandPaletteContext.HOME) {
+        if (where == CommandPaletteContext.CONTROL_BAR) {
+            // The bar's search leads with the apps (CommandPaletteTerlSet, built per query); the
+            // actions follow, the terminal's own only while a terminal is in front.
+            mEntries.addAll(TerminalCommandPalette.buildToolEntries(mUiContext,
+                !mTerlHost.terminalInFront()));
+            mEntries.addAll(TerminalCommandPalette.buildSessionEntries(mPaletteHost));
+        } else if (where == CommandPaletteContext.HOME) {
             mEntries.addAll(CommandPaletteHomeSet.orderedForHome(
                 TerminalCommandPalette.buildEntries(mUiContext, where),
                 CommandPaletteHomeSet.jumpEntries(mUiContext,
@@ -560,7 +638,8 @@ public final class TerminalCommandPaletteController
         mCaptureStroke = "";
         mCaptureConflict = null;
         mFocus = 0;
-        mListRevealed = false;
+        // The bar's search opens on its list (All apps first), as the prototype's does.
+        mListRevealed = where == CommandPaletteContext.CONTROL_BAR;
         mOpen = true;
         mPickQuery = null;
         mPickKey = null;
@@ -580,9 +659,11 @@ public final class TerminalCommandPaletteController
             CommandPaletteContacts.load(mUiContext, this::onContactsLoaded);
         }
 
+        applyGlassSource();
         mView.refreshPalette();
-        mOpenRadiusPx = dp(CommandPaletteShape.openRadiusDp(mPaletteHost.commandPaletteCornersDp(),
-            mPaletteHost.isFloatingStyle()));
+        mOpenRadiusPx = mTerlMaterial != null ? mTerlMaterial.cornerRadiusPx
+            : dp(CommandPaletteShape.openRadiusDp(mPaletteHost.commandPaletteCornersDp(),
+                mPaletteHost.isFloatingStyle()));
         mView.setArgumentMode(false, "", "");
         mView.setQuery("", mUiContext.getString(R.string.palette_search_hint));
         rebuildKeycaps(false);
@@ -611,7 +692,7 @@ public final class TerminalCommandPaletteController
         resolveAnchor();
         resolveSeed();
         mView.setModalBounds(mModalBounds);
-        mView.setOpenFrameWidth(mHost.getWidth() - 2f * dp(SIDE_INSET));
+        mView.setOpenFrameWidth(openFrameWidth());
         mView.resetScroll();
         mProgress.reset(0f);
         mHeight.reset(targetHeight());
@@ -644,6 +725,7 @@ public final class TerminalCommandPaletteController
         mProgress.target = 0f;
         kick();
         endHomeOverlay();
+        endTerlOverlay();
     }
 
     /** The palette's host for the Home exit while it is open, else null. */
@@ -664,6 +746,7 @@ public final class TerminalCommandPaletteController
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
         endHomeOverlay();
+        endTerlOverlay();
     }
 
     /** Re-resolves roles after a theme, wallpaper-color or configuration change. */
@@ -698,13 +781,14 @@ public final class TerminalCommandPaletteController
         mView = new CommandPaletteView(mUiContext);
         mView.setCallbacks(this);
         // The sheet wears the keyboard's glass: the same theme, Look, scheme and deck look.
-        mView.setGlassBaseSource(() -> {
+        mKeyboardGlass = () -> {
             com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard keyboard =
                 mPaletteHost.inAppKeyboard();
             return keyboard != null ? keyboard.glassBaseColor(mUiContext)
                 : com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory
                     .resolveDockGlassBaseColor(mUiContext);
-        });
+        };
+        mView.setGlassBaseSource(mKeyboardGlass);
         mView.setPassThroughSource(this::passThroughRects);
         mHost.addView(mView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -723,6 +807,10 @@ public final class TerminalCommandPaletteController
         View stack = mPaletteHost.findView(R.id.accessory_stack_container);
         if (stack != null) stack.addOnLayoutChangeListener(
             (v, l, t, r, b, ol, ot, or, ob) -> onStackLayoutChanged(t != ot || b != ob));
+        // From the bar the glass stays above the keys, which can be laid out late inside the stack.
+        View keyboard = mPaletteHost.findView(R.id.inapp_keyboard_container);
+        if (keyboard != null) keyboard.addOnLayoutChangeListener(
+            (v, l, t, r, b, ol, ot, or, ob) -> askPlaceCheck());
         return true;
     }
 
@@ -806,16 +894,64 @@ public final class TerminalCommandPaletteController
     private void applyBackdropMaterial() {
         ImageView frost = mPaletteHost.findView(R.id.command_palette_wallpaper_backdrop);
         View blur = mPaletteHost.findView(R.id.command_palette_blur);
+        CommandPaletteTerlHost.Material terl = terlMaterial();
+        if (terl != null) {
+            applyTerlBackdrop(terl, frost, blur);
+            return;
+        }
         boolean frosted = frost != null && mPaletteHost.applyCommandPaletteWallpaperFrost(frost);
         if (blur == null) return;
         if (!frosted) blur.setVisibility(View.VISIBLE);
         // Not Live: the entry stays, so a policy event that grants Live puts the layers up; the
         // surface draws nothing over the stored frame until then.
         if (!frosted && mBackdrop != null) {
-            mBackdrop.open(dp(Math.max(0, mPaletteHost.glassBlurDp())));
+            mBackdrop.open(dp(Math.max(0, glassBlurDp())));
         } else {
             if (mBackdrop != null) mBackdrop.close();
             blur.setVisibility(View.GONE);
+        }
+    }
+
+    /**
+     * The glass this show wears: under Terl, from the control bar, Global's material at the
+     * sheets' floor (ADR 0031 section 2); otherwise the keyboard's, as the palette always has.
+     */
+    private void applyGlassSource() {
+        CommandPaletteTerlHost.Material material = terlMaterial();
+        mView.setGlassBaseSource(material == null ? mKeyboardGlass
+            : new CommandPaletteView.GlassBaseSource() {
+                @Override public int glassBaseColor() { return material.tintColor; }
+
+                @Override public int glassBaseAlpha() { return material.tintAlpha; }
+            });
+    }
+
+    /** Global's material while the control bar's search is open under Terl, else null. */
+    @Nullable
+    private CommandPaletteTerlHost.Material terlMaterial() {
+        return mContext == CommandPaletteContext.CONTROL_BAR ? mTerlMaterial : null;
+    }
+
+    /** The blur of what is beneath the glass: Global's under Terl, the stored frame's otherwise. */
+    private int glassBlurDp() {
+        CommandPaletteTerlHost.Material material = terlMaterial();
+        return material != null ? material.blurDp : mPaletteHost.glassBlurDp();
+    }
+
+    /**
+     * Under Terl the glass is the glass service's panel, always: it opens at Global's blur and
+     * keeps its entry whatever it is granted (a policy event that grants Live puts its layers up).
+     * Not granted Live, the stored wallpaper frame stands beneath it at that same blur; v1's frost
+     * never closes the panel or brings its own radius.
+     */
+    private void applyTerlBackdrop(@NonNull CommandPaletteTerlHost.Material terl,
+                                   @Nullable ImageView frost, @Nullable View blur) {
+        if (blur != null) blur.setVisibility(View.VISIBLE);
+        boolean live = mBackdrop != null && mBackdrop.open(dp(Math.max(0, terl.blurDp)));
+        if (frost == null) return;
+        if (live || !mPaletteHost.applyCommandPaletteWallpaperFrost(frost, Math.max(0, terl.blurDp))) {
+            frost.setImageDrawable(null);
+            frost.setVisibility(View.GONE);
         }
     }
 
@@ -823,14 +959,16 @@ public final class TerminalCommandPaletteController
         if (mView == null) return;
         float p = clamp01(mProgress.value);
         float hostWidth = mHost.getWidth();
-        float openLeft = dp(SIDE_INSET);
-        float openRight = hostWidth - dp(SIDE_INSET);
+        float openLeft = Float.isNaN(mOpenLeft) ? dp(SIDE_INSET) : mOpenLeft;
+        float openRight = Float.isNaN(mOpenRight) ? hostWidth - dp(SIDE_INSET) : mOpenRight;
         // On Home the glass is centred and grows about its middle; in the Terminal it ends at the
         // anchor and grows upward. Arithmetic on the animated height only: nothing is laid out.
         float openBottom = Float.isNaN(mHomeCenterY) ? mAnchorY
             : CommandPaletteHomeOverlay.glassBottomPx(mHeight.value, mHomeCenterY,
                 mHomeHighestTop, mAnchorY);
-        float openTop = openBottom - mHeight.value;
+        // From the bar the glass never reaches above its room, on any frame of its spring.
+        float openTop = Float.isNaN(mBarRoomTop) ? openBottom - mHeight.value
+            : Math.max(mBarRoomTop, openBottom - mHeight.value);
         mFrame.set(
             lerp(mSeed.left, openLeft, p),
             lerp(mSeed.top, openTop, p),
@@ -866,17 +1004,24 @@ public final class TerminalCommandPaletteController
         float height = dp(SEED_HEIGHT);
         float centerX = mHost.getWidth() / 2f;
         float bottom = terminalBottom() - dp(4f);
+        // From the control bar: it sprouts from the bar's middle.
+        if (mContext == CommandPaletteContext.CONTROL_BAR && mTerlHost.barOnScreen(mScratchRect)) {
+            centerX = mScratchRect.exactCenterX() - mLocation[0];
+            bottom = mScratchRect.exactCenterY() - mLocation[1] + height / 2f;
+        }
         mSeed.set(centerX - width / 2f, bottom - height, centerX + width / 2f, bottom);
     }
 
     /** The bottom stack moved under an open Home palette: the glass settles above it again. */
     private void onStackLayoutChanged(boolean moved) {
-        if (!moved || !mOpen || mView == null || mContext != CommandPaletteContext.HOME) return;
-        resolveAnchor();
-        mView.setModalBounds(mModalBounds);
-        mHeight.target = targetHeight();
-        applyFrame();
-        kick();
+        if (!moved || !mOpen || mView == null || mContext == CommandPaletteContext.TERMINAL) return;
+        // From the bar, read once the pass is over: inside it the rest of the window may not
+        // have its layout yet (round 6).
+        if (mContext == CommandPaletteContext.CONTROL_BAR) {
+            askPlaceCheck();
+            return;
+        }
+        placeAgain();
     }
 
     /**
@@ -887,6 +1032,13 @@ public final class TerminalCommandPaletteController
     private void resolveAnchor() {
         float top = terminalTop();
         float bottom = terminalBottom();
+        mOpenLeft = Float.NaN;
+        mOpenRight = Float.NaN;
+        mBarRoomTop = Float.NaN;
+        if (mContext == CommandPaletteContext.CONTROL_BAR) {
+            resolveBarAnchor(barRoomTopPx(), mHost.getHeight());
+            return;
+        }
         if (mContext == CommandPaletteContext.HOME) {
             resolveHomeAnchor(top, bottom);
             return;
@@ -933,6 +1085,155 @@ public final class TerminalCommandPaletteController
         mMaxHeightPx = CommandPaletteHomeOverlay.availableHeightPx(room, inset, dp(SIDE_INSET),
             dp(MAX_HEIGHT));
         mModalBounds.set(0f, top, mHost.getWidth(), bottom - stackHeight);
+    }
+
+    /**
+     * From the control bar the glass stands in what the bar and the keyboards leave free
+     * ({@link CommandPaletteBarRoom}): above a bar in a row, beside a rail, and grows up from just
+     * above them with its keycap strip under it. Taps on the bar and the keyboard go through.
+     */
+    private void resolveBarAnchor(float top, float bottom) {
+        float[] read = mBarRoomRead;
+        readBarRoom(read, top, bottom);
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(mHost.getWidth(), read[0], read[1],
+            read[2], read[3], read[4], read[5], dp(SIDE_INSET), dp(STRIP_RESERVE),
+            dp(BAR_MAX_WIDTH));
+        mOpenLeft = room.left;
+        mOpenRight = room.right;
+        mAnchorY = room.anchor;
+        mHomeCenterY = Float.NaN;
+        mHomeHighestTop = Float.NaN;
+        // No least height: a room shorter than it shrinks the glass to fit rather than clip it.
+        mMaxHeightPx = Math.max(0f, Math.min(dp(BAR_MAX_HEIGHT), room.anchor - room.top));
+        mModalBounds.set(room.freeLeft, top, room.freeRight, room.freeBottom);
+        mBarRoomTop = room.top;
+    }
+
+    /**
+     * The highest the glass from the bar may reach (its room's top, under the status bar), or NaN
+     * in every other context. Its frame never draws above it, whatever height its spring holds
+     * (review of round 6: a keyboard that shrank the room moved the anchor at once while the
+     * height caught up on its spring, a frame with the search field above the screen).
+     */
+    private float mBarRoomTop = Float.NaN;
+
+    /** The room the glass from the bar has between its top and its anchor; MAX_VALUE elsewhere. */
+    private float barRoomHeight() {
+        return Float.isNaN(mBarRoomTop) ? Float.MAX_VALUE : Math.max(0f, mAnchorY - mBarRoomTop);
+    }
+
+    /**
+     * What the bar's placement was last read from ({@link #readBarRoom}): the room's top and
+     * bottom, the bar's left, top and right, and the keys' top, in host coordinates (NaN for none).
+     */
+    private final float[] mBarRoomRead = new float[6];
+    /** {@link #mBarRoomRead} read again before a frame is drawn, to compare. */
+    private final float[] mBarRoomNow = new float[6];
+
+    /**
+     * Reads what the glass from the bar stands in ({@link CommandPaletteBarRoom}) into {@code out}:
+     * the room from {@code top} to {@code bottom}, the bar where it is drawn now (NaN while it is
+     * not shown) and the top of the keyboard or the extra keys (NaN when none stand up).
+     */
+    private void readBarRoom(@NonNull float[] out, float top, float bottom) {
+        mHost.getLocationOnScreen(mLocation);
+        int hostX = mLocation[0];
+        int hostY = mLocation[1];
+        float barLeft = Float.NaN, barTop = Float.NaN, barRight = Float.NaN;
+        if (mTerlHost.barOnScreen(mScratchRect)) {
+            barLeft = mScratchRect.left - hostX;
+            barTop = mScratchRect.top - hostY;
+            barRight = mScratchRect.right - hostX;
+        }
+        float keysTop = Float.NaN;
+        for (int id : BAR_ROOM_KEYS) {
+            View keys = mPaletteHost.findView(id);
+            if (keys == null || !keys.isShown() || keys.getHeight() <= 0) continue;
+            keys.getLocationOnScreen(mLocation);
+            float keyTop = mLocation[1] - hostY;
+            keysTop = Float.isNaN(keysTop) ? keyTop : Math.min(keysTop, keyTop);
+        }
+        out[0] = top;
+        out[1] = bottom;
+        out[2] = barLeft;
+        out[3] = barTop;
+        out[4] = barRight;
+        out[5] = keysTop;
+    }
+
+    /**
+     * The top of the room the glass from the bar stands in, in the palette host's own
+     * coordinates: below the status bar and the camera's cutout as the window has them, never a
+     * view's place in the pages. Round 6 (pong, build 25dc7048d): read off v1's terminal host,
+     * which Terl's stacked places carry up with Home while a Workspace is in front, the room began
+     * far above the screen and the palette opened from a Workspace stood above the status bar.
+     */
+    private float barRoomTopPx() {
+        androidx.core.view.WindowInsetsCompat insets =
+            androidx.core.view.ViewCompat.getRootWindowInsets(mHost);
+        int inset = insets == null ? 0 : insets.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.statusBars()
+                | androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
+        mHost.getLocationInWindow(mLocation);
+        return Math.max(0f, inset - mLocation[1]);
+    }
+
+    /** The keys the glass from the bar stays above. */
+    private static final int[] BAR_ROOM_KEYS = {R.id.inapp_keyboard_container,
+        R.id.terminal_toolbar_host};
+
+    /**
+     * The control bar moved (laid out again, or riding the stack): an open palette from the bar
+     * checks where it stands once the window's pass is over ({@link #checkPlaceFromBar}).
+     */
+    public void onBarMoved() {
+        askPlaceCheck();
+    }
+
+    /** Books {@link #checkPlaceFromBar} after this pass, once, while the palette from the bar is open. */
+    private void askPlaceCheck() {
+        if (mPlaceCheckBooked || !mOpen || mContext != CommandPaletteContext.CONTROL_BAR) return;
+        mPlaceCheckBooked = true;
+        mHandler.post(mPlaceCheck);
+    }
+
+    private boolean mPlaceCheckBooked;
+    private final Runnable mPlaceCheck = this::checkPlaceFromBar;
+
+    /**
+     * After a pass that moved the bar, the stack or the keyboard while the palette from the bar is
+     * open: what it stands in is read again, and the glass placed again when any of it moved
+     * since it was placed. Round 6 (emulator, 27): on the first open after an install the
+     * keyboard the bar's search raised was still being laid out; the glass was placed on a
+     * reading taken in the middle of that (inside the stack's layout, before the rest of the
+     * window had its own), stood its whole height off the top of the screen, and nothing placed
+     * it again. Read after the pass, every view has its layout and its translation.
+     */
+    private void checkPlaceFromBar() {
+        mPlaceCheckBooked = false;
+        if (!mOpen || mView == null || mContext != CommandPaletteContext.CONTROL_BAR) return;
+        readBarRoom(mBarRoomNow, barRoomTopPx(), mHost.getHeight());
+        if (java.util.Arrays.equals(mBarRoomNow, mBarRoomRead)) return;
+        placeAgain();
+    }
+
+    /** The glass is placed again where it now stands, and moves there on its springs. */
+    private void placeAgain() {
+        resolveAnchor();
+        mView.setModalBounds(mModalBounds);
+        mView.setOpenFrameWidth(openFrameWidth());
+        // The height lands with the anchor: a room the keyboard shrank takes the glass down to it
+        // on this frame, and it grows back on its spring.
+        mHeight.value = Math.min(mHeight.value, barRoomHeight());
+        mHeight.target = targetHeight();
+        applyFrame();
+        kick();
+    }
+
+    /** The open glass's width, for the view's layout of its rows. */
+    private float openFrameWidth() {
+        return Float.isNaN(mOpenLeft) || Float.isNaN(mOpenRight)
+            ? mHost.getWidth() - 2f * dp(SIDE_INSET) : mOpenRight - mOpenLeft;
     }
 
     /**
@@ -1016,6 +1317,10 @@ public final class TerminalCommandPaletteController
     }
 
     private float targetHeight() {
+        // From the control bar the glass keeps one height while open, so its search line at the
+        // top never moves as typing changes how many rows there are (round 5 review P2-2).
+        if (mContext == CommandPaletteContext.CONTROL_BAR && mMaxHeightPx < Float.MAX_VALUE)
+            return Math.min(barRoomHeight(), Math.max(mView.chromeHeight(), mMaxHeightPx));
         float content = mView.measuredContentHeight();
         return Math.max(mView.chromeHeight(),
             Math.min(Math.min(dp(MAX_HEIGHT), mMaxHeightPx), content));
@@ -1090,6 +1395,10 @@ public final class TerminalCommandPaletteController
         if (!mListRevealed && mQuery.trim().isEmpty()) return;
         // A leading ">" limits the search to launcher actions; ">" alone browses them all.
         CommandPaletteRanking.Query query = CommandPaletteRanking.Query.parse(mQuery);
+        if (mContext == CommandPaletteContext.CONTROL_BAR && !query.actionsOnly) {
+            buildBarRows(rows, query);
+            return;
+        }
         boolean searching = !query.text.isEmpty();
         List<CommandPaletteFilter.Entry> ranked = searching ? rankSearch(query)
             : browseEntries(query.actionsOnly);
@@ -1131,6 +1440,68 @@ public final class TerminalCommandPaletteController
     }
 
     /**
+     * The control bar's rows ({@link CommandPaletteTerlSet}): Edit look or All apps, then the
+     * Terminal, Linux apps and Android apps sections under their headers, each row ending in what
+     * its tap does; then the actions, contacts and sessions, ranked against the query when there is
+     * one and grouped under their own headers in that order. The sections are kept while typing
+     * (the prototype's): an app is found by where it lives, and the ranking orders each section.
+     */
+    private void buildBarRows(@NonNull List<CommandPaletteView.Row> rows,
+                              @NonNull CommandPaletteRanking.Query query) {
+        boolean searching = !query.text.isEmpty();
+        List<com.termux.app.launcher.model.LauncherAppEntry> apps = mAppProvider.getAllApps();
+        // Each section keeps the palette's own order: what a query was picked for comes first.
+        List<CommandPaletteTerlSet.Row> lead = CommandPaletteTerlSet.arrangeInOrder(
+            searching ? CommandPaletteTerlSet.rankApps(mUiContext, apps, query.text, mAppUsage,
+                mRowUsage, mQueryMemory.picksFor(mQuery, System.currentTimeMillis()))
+                : mAppUsageStats.rankForAz(apps), query.text, true,
+            searching ? TerminalCommandPalette.APP_ROWS_FILTERED
+                : TerminalCommandPalette.APP_ROWS_UNFILTERED);
+        CommandPaletteTerlSet.Section shown = null;
+        for (CommandPaletteTerlSet.Row row : lead) {
+            if (row.section.headed && row.section != shown) {
+                rows.add(CommandPaletteView.Row.category(
+                    upper(mUiContext.getString(CommandPaletteTerlSet.headerOf(row.section)))));
+                mRowEntries.add(null);
+            }
+            shown = row.section;
+            String hint = CommandPaletteTerlSet.hintText(mUiContext,
+                CommandPaletteTerlSet.hintOf(row, mTerlHost::windowOpen));
+            CommandPaletteFilter.Entry entry =
+                CommandPaletteTerlSet.entryFor(mUiContext, row, hint, mAppShortcuts);
+            if (row.entry != null && entry.iconKey != null) {
+                Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, row.entry);
+                if (artwork != null) mRowIcons.put(entry.iconKey, artwork);
+            }
+            addEntryRow(rows, entry);
+        }
+        List<CommandPaletteFilter.Entry> rest = searching ? rankRest(query, false)
+            : new ArrayList<>(mEntries);
+        Map<String, List<CommandPaletteFilter.Entry>> byCategory = new LinkedHashMap<>();
+        for (CommandPaletteFilter.Entry entry : rest) {
+            List<CommandPaletteFilter.Entry> group = byCategory.get(entry.category);
+            if (group == null) {
+                group = new ArrayList<>();
+                byCategory.put(entry.category, group);
+            }
+            group.add(entry);
+        }
+        for (Map.Entry<String, List<CommandPaletteFilter.Entry>> group : byCategory.entrySet()) {
+            rows.add(CommandPaletteView.Row.category(
+                upper(TerminalCommandPalette.categoryLabel(mUiContext, group.getKey()))));
+            mRowEntries.add(null);
+            for (CommandPaletteFilter.Entry entry : group.getValue()) addEntryRow(rows, entry);
+        }
+        if (searching && !mContactsAccess && !mContactsRequested)
+            addEntryRow(rows, TerminalCommandPalette.buildContactsAllowEntry(mUiContext));
+        if (lead.isEmpty() && rest.isEmpty()) {
+            rows.add(0, CommandPaletteView.Row.notice(
+                mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
+            mRowEntries.add(0, null);
+        }
+    }
+
+    /**
      * The unfiltered catalogue: every action, then the most-used apps unless only actions were
      * asked for.
      */
@@ -1162,6 +1533,7 @@ public final class TerminalCommandPaletteController
         TerminalCommandPalette.AppSection.ANDROID, TerminalCommandPalette.AppSection.LINUX};
     private static final TerminalCommandPalette.AppSection[] TERMINAL_APP_SECTIONS = {
         TerminalCommandPalette.AppSection.ALL};
+    private static final TerminalCommandPalette.AppSection[] NO_APP_SECTIONS = {};
 
     /**
      * One list for a search: the matching actions, apps and contacts gathered here, ordered by
@@ -1170,11 +1542,18 @@ public final class TerminalCommandPaletteController
     @NonNull
     private List<CommandPaletteFilter.Entry> rankSearch(
         @NonNull CommandPaletteRanking.Query query) {
+        return rankRest(query, true);
+    }
+
+    /** {@link #rankSearch}, with the apps left out unless {@code withApps} (the bar's have sections). */
+    @NonNull
+    private List<CommandPaletteFilter.Entry> rankRest(
+        @NonNull CommandPaletteRanking.Query query, boolean withApps) {
         List<CommandPaletteRanking.Candidate> candidates =
             CommandPaletteRanking.actionCandidates(mEntries, query.text);
         if (!query.actionsOnly) {
             Map<String, Integer> appScores = new HashMap<>();
-            for (TerminalCommandPalette.AppSection section
+            for (TerminalCommandPalette.AppSection section : !withApps ? NO_APP_SECTIONS
                 : mContext == CommandPaletteContext.HOME ? HOME_APP_SECTIONS : TERMINAL_APP_SECTIONS) {
                 for (CommandPaletteFilter.Entry app : TerminalCommandPalette.buildAppEntries(
                     mUiContext, mAppProvider, mAppUsageStats, query.text, mAppShortcuts, mRowIcons,
@@ -1899,8 +2278,11 @@ public final class TerminalCommandPaletteController
         }
         // The row's own title becomes the binding's --label, so the keybind legend names the app
         // or the contact instead of repeating "Launch app" for every chord captured this way.
-        String error = TerminalBindingConfigWriter.bind(mCaptureStroke, tool, arguments,
-            pending.title);
+        // The file keeps bindings leader-relative: a chord typed under a Custom leader is written
+        // as the leader's binding, so it moves with the leader (ADR 0042).
+        String error = TerminalBindingConfigWriter.bind(
+            TerminalKeyBindingResolver.getInstance().leader().canonicalSequence(mCaptureStroke),
+            tool, arguments, pending.title);
         if (error != null) {
             Logger.logWarn(LOG_TAG, "Could not write binding: " + error);
             AppNotice.show(mUiContext, mUiContext.getString(R.string.palette_capture_failed, error), false);
@@ -2033,6 +2415,10 @@ public final class TerminalCommandPaletteController
         if (CommandPaletteShape.dismissesInPlace(entry.toolName)) dismissImmediately();
         // Home's own rows need the wall, which the dispatcher does not reach.
         if (CommandPaletteHomeSet.runHostAction(entry, mHomeHost)) return;
+        // From the control bar an app opens as the desktop opens it (its open window, if any),
+        // and Edit look and All apps are the desktop's own.
+        if (mContext == CommandPaletteContext.CONTROL_BAR
+            && CommandPaletteTerlSet.runHostRow(entry, mTerlHost, this::appByStableId)) return;
         JSONObject result = TerminalActionDispatcher.getInstance().execute(entry.toolName,
             entry.arguments == null ? new JSONObject() : entry.arguments);
         if (!result.optBoolean("ok", false)) {
@@ -2046,6 +2432,14 @@ public final class TerminalCommandPaletteController
         if (mContext == CommandPaletteContext.HOME
             && CommandPaletteHomeSet.CATEGORY_WINDOWS.equals(entry.category))
             mHomeHost.goToTerminal();
+    }
+
+    /** The catalogue's app with {@code stableId}, from the warm cache; null when it is gone. */
+    @Nullable
+    private com.termux.app.launcher.model.LauncherAppEntry appByStableId(@NonNull String stableId) {
+        for (com.termux.app.launcher.model.LauncherAppEntry app : mAppProvider.getAllApps())
+            if (stableId.equals(app.appRef.stableId())) return app;
+        return null;
     }
 
     /**
@@ -2118,8 +2512,10 @@ public final class TerminalCommandPaletteController
         if (mMode == Mode.LIST && CommandPaletteRanking.Query.parse(mQuery).actionsOnly) return;
         String command = mQuery.trim();
         collapse();
-        // Home has no shell in front of the user to hand the query to.
+        // Home has no shell in front of the user to hand the query to, nor has the bar's search
+        // with no terminal in front.
         if (mContext == CommandPaletteContext.HOME) return;
+        if (mContext == CommandPaletteContext.CONTROL_BAR && !mTerlHost.terminalInFront()) return;
         if (command.isEmpty()) return;
         com.termux.terminal.TerminalSession session = mPaletteHost.currentSession();
         if (session == null) {

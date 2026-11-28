@@ -1,0 +1,2643 @@
+package com.termux.app.tiling.desktop;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.animation.PathInterpolator;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.R;
+import com.termux.app.chrome.GlassAnchor;
+import com.termux.app.haptics.Haptics;
+import com.termux.app.terminal.HostedFloatSlot;
+import com.termux.app.tiling.DwindleTree;
+import com.termux.app.tiling.FloatGeometry;
+import com.termux.app.tiling.GapPreview;
+import com.termux.app.tiling.ScrollingLayoutPolicy;
+import com.termux.app.tiling.TilingInput;
+import com.termux.app.tiling.TilingLivePolicy;
+import com.termux.app.tiling.WallpaperTap;
+import com.termux.app.tiling.navigation.NavigationDrop;
+import com.termux.app.tiling.navigation.NavigationEdgePan;
+import com.termux.app.tiling.navigation.NavigationGesture;
+import com.termux.app.tiling.navigation.NavigationSettle;
+import com.termux.app.wall.BorderDrag;
+import com.termux.app.wall.BorderGrabber;
+import com.termux.app.wall.BorderHold;
+import com.termux.app.wall.BorderHoldGlyph;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The tiling desktop's Workspaces on screen (#418): one page per live Workspace, stacked below
+ * Home, which is v1's Home underneath this view. Each page holds its windows' frames on a strip
+ * that scrolls sideways; a frame is a {@link HostedFloatSlot} the pane controller draws a shell in.
+ *
+ * <p>Motion is derived from one number, the position ({@link TilingLivePolicy#offsetPx}): moving
+ * between places animates it and only sets each page's translation, so no frame lays anything out.
+ * At rest on Home the view is invisible and takes no touches; while any Workspace shows, it takes
+ * every touch that lands on it (windows get theirs; the air around them and the gaps between
+ * tiles are the border hold's, {@link TilingInput#zoneAt}). A still finger there steps one window
+ * or place that way after {@link BorderHold#HOLD_MS}, then again every {@link BorderHold#REPEAT_MS};
+ * a finger that drags on a gap between two windows (side by side or top over bottom, in a strip
+ * {@link TilingInput#GAP_STRIP_DP} wide) resizes it at once, a double tap on it snaps it. While it
+ * drags the frames follow the finger by translation and a cut alone, with a handle on the gap; the
+ * controller lays them out once when the finger lifts (ADR 0019), so nothing resizes per frame.
+ *
+ * <p>Floats (#421) stand above the tiles: each page has a Float layer over its strip, and the
+ * pinned Floats share one layer over every page, which stays put while the Workspaces slide under
+ * it and leaves with them for Home. A Home page's Floats stand in Home's own float layer
+ * ({@link #setHomeFloats}), so they ride with Home's pages as v1's floats do. A Float is moved by
+ * a drag on its name strip and sized by a drag on its bottom-right corner; the drag moves only its
+ * translation (a resize draws its outline), and the new box goes to the controller on lift.
+ *
+ * <p>Navigation mode (#433) takes every touch on the view: one finger slides the whole stack, the
+ * places by the position and the page nearest the view sideways by its strip's translation, so
+ * nothing is laid out while it slides; a long press on a window carries it ({@link NavigationGesture},
+ * {@link NavigationDrop}, {@link NavigationEdgePan}, {@link NavigationSettle}).
+ *
+ * <p>The controller ({@link TilingDesktop}) decides what is shown; this view only applies it.
+ */
+@SuppressLint("ViewConstructor")
+public final class TilingDesktopView extends FrameLayout implements com.termux.app.chrome.LiveBackdrop.Container {
+
+    /** What the view tells its controller. */
+    public interface Listener {
+        /** A hold ran its time on {@code zone} (an edge or a gap); the zone's side is the way it steps. */
+        void onEdgeHold(@NonNull TilingInput.Zone zone);
+
+        /** Whether a hold on {@code zone} has a window or place to step to. */
+        boolean canStep(@NonNull TilingInput.Zone zone);
+
+        /** A finger landed on window {@code windowId}'s frame; the frame's content gets the touch too. */
+        void onWindowPressed(long windowId);
+
+        /** The empty Workspace's New terminal was tapped. */
+        void onNewTerminalPressed();
+
+        /** The room the Workspaces have changed size; posted, never from inside a layout pass. */
+        void onRoomChanged();
+
+        /** A finger on gap {@code zone} (a column gap, a stack gap or a Dwindle split's) began to drag it. */
+        void onGapDragBegin(@NonNull TilingInput.Zone zone);
+
+        /** The drag has moved {@code dx}, {@code dy} px from where the finger went down. */
+        void onGapDrag(@NonNull TilingInput.Zone zone, float dx, float dy);
+
+        /** The gap drag ended (finger up or cancelled): the frames are laid out where it left them. */
+        void onGapDragEnd();
+
+        /** A double tap on gap {@code zone}: it snaps to the nearest preset. */
+        void onGapSnap(@NonNull TilingInput.Zone zone);
+
+        /** A tap on window {@code windowId}'s tab in a tabbed tile's strip: that window shows. */
+        void onTabPressed(long windowId);
+
+        /** A drag on Float {@code windowId}'s name strip, edge or corner ended: it stands at {@code box} now. */
+        void onFloatBoxChanged(long windowId, @NonNull FloatGeometry.Box box);
+
+        /** A move between places came to rest. */
+        void onMoveSettled();
+
+        /**
+         * A navigation pan was let go and found no window to settle on: the desktop decides at rest
+         * what the pan built (live window residency, ADR 0029 section 4).
+         */
+        default void onNavigationReleased() {}
+
+        /**
+         * v1's Home has gone {@code travel} of the way up ({@link TilingLivePolicy#homeTravel}),
+         * 1 when none of it shows. Told as the position moves: a translation, never a layout.
+         */
+        default void onHomeMoved(float travel) {}
+
+        /** Navigation mode (#433): the view slid (a pan or a carried window at an edge); the live set may follow. */
+        void onNavigationMoved();
+
+        /** Navigation mode: a slide was let go; the view settles on {@code target}. */
+        void onNavigationSettle(@NonNull NavigationSettle.Target target);
+
+        /** Navigation mode: a tap on window {@code windowId} of the place at {@code level}: it is focused and the mode ends. */
+        void onNavigationTap(int level, long windowId);
+
+        /** Navigation mode: carried window {@code windowId} was let go on the place at {@code level} as {@code drop} says. */
+        void onNavigationDrop(long windowId, int level, @NonNull NavigationDrop.Drop drop);
+    }
+
+    /** One Float as the controller shows it. */
+    static final class FloatSpec {
+        final long windowId;
+        @NonNull final String name;
+        /** Where it stands in its layer's room, already clamped into it. */
+        @NonNull final FloatGeometry.Box box;
+        final boolean focused;
+        final boolean pinned;
+
+        FloatSpec(long windowId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
+                  boolean pinned) {
+            this.windowId = windowId;
+            this.name = name;
+            this.box = box;
+            this.focused = focused;
+            this.pinned = pinned;
+        }
+    }
+
+    /** The air around a Workspace's windows, which is also the border hold's band, in dp. */
+    public static final float EDGE_DP = 12f;
+    /** The gap between two columns, in dp. */
+    public static final float GAP_DP = 8f;
+    /** A window frame's corner radius, in dp. */
+    public static final float CORNER_DP = 14f;
+    /** A tabbed Dwindle tile's tab strip, in dp. */
+    public static final float TAB_STRIP_DP = 26f;
+
+    /** The name strip along a tiled window's top edge (#422), in dp: drawn over the content, answering no touch. */
+    public static final float TILE_NAME_STRIP_DP = 16f;
+    /** The name strip's text size, in sp, and the room before its icon, in dp (the prototype's 10 px). */
+    static final float NAME_TEXT_SP = 10f;
+    static final float NAME_PAD_DP = 10f;
+    /** The strip's ink and the hairline under it, as alphas of the window's on-surface colour. */
+    static final int NAME_INK_ALPHA = 0xA6;
+    static final int NAME_RULE_ALPHA = 0x1A;
+    /** A Float's name strip along its top, which moves it, in dp. */
+    public static final float NAME_STRIP_DP = 22f;
+    /** The square at a Float's bottom-right corner that sizes it, in dp. */
+    static final float FLOAT_CORNER_DP = 32f;
+    /** The band along a Float's sides and bottom that moves it, as its name strip does, in dp. */
+    static final float FLOAT_EDGE_DP = 12f;
+    /** The focused window's rim, in dp. */
+    static final float RIM_DP = 2f;
+    /** How long a move between places takes, in ms. */
+    static final long MOVE_MS = StackMotion.MOVE_MS;
+    /** The band along a gap a carried window lands in as a column of its own, in dp. */
+    static final float NAVIGATION_GAP_CATCH_DP = 28f;
+    /** The band along the screen's edges where a carried window keeps the view moving, in dp. */
+    static final float NAVIGATION_EDGE_DP = 48f;
+    /** How fast a carried window held at the very edge moves the view, in dp per ms. */
+    static final float NAVIGATION_EDGE_SPEED_DP_PER_MS = 0.9f;
+    /** How often a carried window held at an edge moves the view, in ms (it moves by the time that passed). */
+    static final long NAVIGATION_EDGE_TICK_MS = 16L;
+    /** How long a carried window waits at an edge before the view moves. */
+    static final long NAVIGATION_EDGE_DWELL_MS = 250L;
+    /** The carried window's own frame, faded where it stood. */
+    static final float CARRIED_ALPHA = 0.35f;
+    /** The carried window's picture under the finger, against its frame's size. */
+    static final float CARRIED_SCALE = 0.5f;
+
+    @NonNull private final Listener mListener;
+    @NonNull private final Map<Integer, Page> mPages = new HashMap<>();
+    @NonNull private final BorderHold mHold = new BorderHold(true);
+    @NonNull private final BorderHoldGlyph mGlyph = new BorderHoldGlyph();
+    @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
+    @NonNull private final Runnable mHoldElapsed = this::onHoldElapsed;
+    private final float mDensity;
+    private final int mTouchSlop;
+    @NonNull private WindowLook.Source mLook = WindowLook.DEFAULT;
+    private boolean mHasHome;
+    private float mPosition;
+    @Nullable private ValueAnimator mMotion;
+    /** What a move looks like now: the slide, or the quick fade under Remove animations (#434). */
+    @NonNull private StackMotion.Kind mMotionKind = StackMotion.Kind.SLIDE;
+    /** Android's bars over the view's top and bottom: the edge bands stand inside them. */
+    private int mInsetTop;
+    private int mInsetBottom;
+    /** Where the windows stand, in px as every page's viewport is laid out: the air around it is the hold's. */
+    @NonNull private final Rect mRoomPx = new Rect();
+    /** The room a full-screen page stands in (#426): no air round it, Android's bars still clear. */
+    @NonNull private final Rect mFullRoomPx = new Rect();
+    private float mHoldX;
+    private float mHoldY;
+    /** The zone the finger went down in; CONTENT when the view is not tracking a hold or a gap. */
+    @NonNull private TilingInput.Zone mZone = TilingInput.zoneNone();
+    private boolean mTracking;
+    private float mDownX;
+    private float mDownY;
+    /** A gap drag is running; a hold that has stepped never turns into one. */
+    private boolean mGapResizing;
+    private boolean mStepped;
+    private long mLastTapMs;
+    /** The gap the last quick tap landed on, for its double tap; null for none. */
+    @Nullable private String mLastTapGap;
+    private int mGroundColor = Color.BLACK;
+    /** Called on a tap on empty wallpaper while edit mode listens; null at rest. */
+    @Nullable private Runnable mWallpaperTap;
+    @NonNull private final WallpaperTap mTap;
+    /** Called on a tap on any window while edit mode listens (#451); null at rest. */
+    @Nullable private Runnable mWindowTap;
+    /** The pinned Floats' layer: over every page, moving only as the Workspaces leave for Home. */
+    @NonNull private final FrameLayout mPinnedHost;
+    @NonNull private final FloatLayer mPinned;
+    /** Home's own float layer's Floats, or null before the controller hands one over. */
+    @Nullable private FloatLayer mHomeFloats;
+    /** Navigation mode is on (#433): every touch on the view is the mode's. */
+    private boolean mNavigating;
+    @NonNull private final NavigationGesture mNav;
+    @NonNull private final NavigationEdgePan mEdgePan;
+    /** Each page's strip as a slide in navigation mode left it, by level; none until one moves it. */
+    @NonNull private final Map<Integer, Float> mPanScroll = new HashMap<>();
+    /** The levels the view may slide between: Home (or Workspace 1) to the last Workspace. */
+    private int mFirstLevel;
+    private int mLastLevel;
+    private float mNavDownX;
+    private float mNavDownY;
+    @NonNull private final Runnable mLongPress = this::onNavigationLongPress;
+    @NonNull private final Runnable mEdgeFrame = this::onEdgeFrame;
+    private boolean mEdgeFrameQueued;
+    @NonNull private final float[] mEdgeStep = new float[2];
+    /** The window carried, or {@link NavigationDrop#NO_WINDOW}; where the finger holds it, and its picture's size. */
+    private long mCarried = NavigationDrop.NO_WINDOW;
+    private float mCarryX;
+    private float mCarryY;
+    private float mCarriedWidth;
+    private float mCarriedHeight;
+    /** Where the carried window would land now and on which place's page; null for nowhere. */
+    @Nullable private NavigationDrop.Drop mDropAt;
+    private int mDropLevel;
+    @NonNull private final Paint mNavPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final RectF mNavRect = new RectF();
+
+    public TilingDesktopView(@NonNull Context context, @NonNull Listener listener, boolean hasHome) {
+        super(context);
+        mTap = new WallpaperTap(ViewConfiguration.get(context).getScaledTouchSlop(),
+            ViewConfiguration.getTapTimeout());
+        mListener = listener;
+        mHasHome = hasHome;
+        mDensity = getResources().getDisplayMetrics().density;
+        mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mNav = new NavigationGesture(mTouchSlop, ViewConfiguration.getLongPressTimeout());
+        mEdgePan = new NavigationEdgePan(NAVIGATION_EDGE_DP * mDensity,
+            NAVIGATION_EDGE_SPEED_DP_PER_MS * mDensity, NAVIGATION_EDGE_DWELL_MS);
+        mFirstLevel = hasHome ? 0 : 1;
+        mLastLevel = 1;
+        setWillNotDraw(false);
+        setClipChildren(true);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mPosition = hasHome ? 0f : 1f;
+        // Every frame on a Float's path is a container Live blur can record through, so a Float's
+        // glass shows the tiles and lower places beneath it (glass on glass, live window residency).
+        mPinnedHost = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
+        mPinnedHost.setClipChildren(false);
+        // The pinned layer slides away with Workspace 1 by translation: glass inside follows it.
+        GlassAnchor.markCarrier(mPinnedHost);
+        addView(mPinnedHost, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        mPinned = new FloatLayer(mPinnedHost);
+        placePinned();
+        applyVisibility();
+    }
+
+    /** Home came or went (Use Terl as): without Home the view stands over the wallpaper at rest. */
+    void setHasHome(boolean hasHome) {
+        if (mHasHome == hasHome) return;
+        mHasHome = hasHome;
+        placePinned();
+        placeHome();
+        applyVisibility();
+    }
+
+    // ---- what the controller sets ----------------------------------------------------------------
+
+    /** The windows' look (#423): every frame wears it now and as it is made. */
+    void setLook(@NonNull WindowLook.Source look) {
+        mLook = look;
+        for (Page page : mPages.values()) {
+            for (WindowFrame frame : page.mFrames.values()) frame.restyle();
+            for (FloatFrame floating : page.mFloats.mFrames.values()) floating.restyle();
+        }
+        for (FloatFrame floating : mPinned.mFrames.values()) floating.restyle();
+        if (mHomeFloats != null) for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.restyle();
+    }
+
+    /**
+     * The colour a Float stands on and a carried window's picture wears. A Workspace's page has no
+     * ground of its own: the wallpaper shows between and around its windows, whose look is the
+     * only tint (round 3's grey slab).
+     */
+    void setGroundColor(int color) {
+        mGroundColor = color;
+    }
+
+    /**
+     * The room the windows stand in ({@code room}, in the view's coordinates) and how far
+     * Android's bars reach over the view's top and bottom. The pages' viewports and the border
+     * hold both read it, as {@link #roomBounds} rounds it.
+     */
+    void setRoom(@NonNull RectF room, @NonNull RectF fullRoom, int top, int bottom) {
+        mInsetTop = Math.max(0, top);
+        mInsetBottom = Math.max(0, bottom);
+        roomBounds(room, mRoomPx);
+        roomBounds(fullRoom, mFullRoomPx);
+    }
+
+    /** The width and height a full-screen window fills, in px (each page reads it for itself). */
+    int fullRoomWidth() {
+        return mFullRoomPx.width();
+    }
+
+    int fullRoomHeight() {
+        return mFullRoomPx.height();
+    }
+
+    /** The room {@code page} stands in: the full one when its window is full screen. */
+    @NonNull
+    private Rect roomOf(@Nullable Page page) {
+        return page != null && page.mFullScreen ? mFullRoomPx : mRoomPx;
+    }
+
+
+    /** {@code room} in whole px, as a page's viewport is laid out. */
+    static void roomBounds(@NonNull RectF room, @NonNull Rect out) {
+        int left = Math.round(room.left);
+        int top = Math.round(room.top);
+        out.set(left, top, left + Math.max(0, Math.round(room.width())),
+            top + Math.max(0, Math.round(room.height())));
+    }
+
+    /** Whether a gap drag is running: the controller lays out without sliding the strip. */
+    boolean isResizingGap() {
+        return mGapResizing;
+    }
+
+    /** The page for the Workspace at {@code level}, made if it is not there. */
+    @NonNull
+    Page pageAt(int level) {
+        Page page = mPages.get(level);
+        if (page == null) {
+            page = new Page(getContext());
+            mPages.put(level, page);
+            addView(page, indexOfChild(mPinnedHost), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+            placePage(level, page);
+        }
+        return page;
+    }
+
+    /** Drops every page whose level is not in {@code live}. */
+    void keepPages(@NonNull Set<Integer> live) {
+        for (Iterator<Map.Entry<Integer, Page>> it = mPages.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Integer, Page> entry = it.next();
+            if (live.contains(entry.getKey())) continue;
+            removeView(entry.getValue());
+            it.remove();
+        }
+    }
+
+    /** Told once whenever the windows come to rest after moving without a layout; null for none. */
+    @Nullable private Runnable mRestListener;
+
+    /**
+     * {@code listener} hears once each time the windows come to rest after a motion no layout
+     * follows (a move between places, a column strip's slide or fade, a strip's jump): edit
+     * mode's outlines are measured again then (round 5 review P2-3). Never per frame.
+     */
+    void setRestListener(@Nullable Runnable listener) {
+        mRestListener = listener;
+    }
+
+    private void notifyRest() {
+        Runnable listener = mRestListener;
+        if (listener != null) listener.run();
+    }
+
+    /** Where a window stands on screen, for edit mode's outlines. */
+    interface WindowSpot {
+        void window(long windowId, int left, int top, int right, int bottom, float radiusPx);
+    }
+
+    /**
+     * Each window of the place in front as it stands on screen, with its corner: the Workspace's
+     * windows and Floats, then the pinned Floats and Home's, wherever they show. Read once per
+     * change by edit mode; nothing is held.
+     */
+    void forEachWindowOnScreen(@NonNull WindowSpot spot) {
+        int[] at = new int[2];
+        Page front = mPages.get(Math.round(mPosition));
+        if (front != null && front.isShown()) {
+            for (Map.Entry<Long, WindowFrame> entry : front.mFrames.entrySet())
+                spot(entry.getKey(), entry.getValue(), entry.getValue().radiusPx(), at, spot);
+            for (Map.Entry<Long, FloatFrame> entry : front.mFloats.mFrames.entrySet())
+                spot(entry.getKey(), entry.getValue(), entry.getValue().floatRadiusPx(), at, spot);
+        }
+        for (Map.Entry<Long, FloatFrame> entry : mPinned.mFrames.entrySet())
+            spot(entry.getKey(), entry.getValue(), entry.getValue().floatRadiusPx(), at, spot);
+        if (mHomeFloats != null) {
+            for (Map.Entry<Long, FloatFrame> entry : mHomeFloats.mFrames.entrySet())
+                spot(entry.getKey(), entry.getValue(), entry.getValue().floatRadiusPx(), at, spot);
+        }
+    }
+
+    private static void spot(long windowId, @NonNull View frame, float radiusPx, @NonNull int[] at,
+                             @NonNull WindowSpot spot) {
+        if (!frame.isShown() || frame.getWidth() <= 0 || frame.getHeight() <= 0) return;
+        frame.getLocationOnScreen(at);
+        spot.window(windowId, at[0], at[1], at[0] + frame.getWidth(), at[1] + frame.getHeight(), radiusPx);
+    }
+
+    /** The frame of window {@code windowId} on any page, or null. */
+    @Nullable
+    WindowFrame frameOf(long windowId) {
+        for (Page page : mPages.values()) {
+            WindowFrame frame = page.mFrames.get(windowId);
+            if (frame != null) return frame;
+            FloatFrame floating = page.mFloats.mFrames.get(windowId);
+            if (floating != null) return floating.mContent;
+        }
+        FloatFrame floating = mPinned.mFrames.get(windowId);
+        if (floating == null && mHomeFloats != null) floating = mHomeFloats.mFrames.get(windowId);
+        return floating == null ? null : floating.mContent;
+    }
+
+    /** The Float frame of window {@code windowId} in any layer, or null. */
+    @Nullable
+    FloatFrame floatFrameOf(long windowId) {
+        WindowFrame frame = frameOf(windowId);
+        return frame != null && frame.getParent() instanceof FloatFrame ? (FloatFrame) frame.getParent() : null;
+    }
+
+    /** Shows the pinned Floats ({@code floats}, in {@code room}) over every page. */
+    void setPinnedFloats(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
+        mPinned.set(floats, room);
+    }
+
+    /** The pinned Floats' layer, which every page slides under. */
+    @NonNull
+    ViewGroup pinnedLayer() {
+        return mPinnedHost;
+    }
+
+    /**
+     * Shows a Home page's Floats ({@code floats}, in {@code room} in its coordinates) in Home's own
+     * float layer {@code layer}, as frames of their own beside v1's floats; none when
+     * {@code layer} is null.
+     */
+    void setHomeFloats(@Nullable ViewGroup layer, @NonNull List<FloatSpec> floats,
+                       @NonNull FloatGeometry.Room room) {
+        if (mHomeFloats != null && mHomeFloats.mHost != layer) {
+            mHomeFloats.set(Collections.<FloatSpec>emptyList(), room);
+            mHomeFloats = null;
+        }
+        if (layer == null) return;
+        if (mHomeFloats == null) mHomeFloats = new FloatLayer(layer);
+        mHomeFloats.set(floats, room);
+    }
+
+    /** Whether a move between places is running. */
+    boolean isMoving() {
+        return mMotion != null;
+    }
+
+    /** The position, a level: 0 Home, n Workspace n. */
+    float position() {
+        return mPosition;
+    }
+
+    /** Sets what the next moves look like: {@link StackMotion#kindFor}. */
+    void setMotionKind(@NonNull StackMotion.Kind kind) {
+        mMotionKind = kind;
+    }
+
+    /** Fades the stack in over {@link StackMotion#FADE_MS}: the move that replaces a slide. */
+    /** A fade to the destination is running: rest comes when it ends (review P3-5). */
+    private boolean mFading;
+
+    /** Whether a fade to a place is still running. */
+    boolean isFading() {
+        return mFading;
+    }
+
+    /** Fades the stack in at its new place; at the end it is at rest, and says so. */
+    private void fadeIn() {
+        animate().cancel();
+        setAlpha(StackMotion.FADE_FROM);
+        mFading = true;
+        animate().alpha(1f).setDuration(StackMotion.FADE_MS).withEndAction(() -> {
+            if (!mFading) return;
+            mFading = false;
+            mListener.onMoveSettled();
+            notifyRest();
+        }).start();
+    }
+
+    /**
+     * Moves to {@code level}: slides there when {@code animate}, fades in place when Remove
+     * animations has {@link #setMotionKind} on {@link StackMotion.Kind#FADE}.
+     */
+    void moveTo(int level, boolean animate) {
+        if (mMotion != null) mMotion.cancel();
+        mMotion = null;
+        // A fade cut short by another move ends here (its end action does not run when cancelled).
+        if (mFading) {
+            mFading = false;
+            animate().cancel();
+            setAlpha(1f);
+        }
+        if (!animate || getHeight() <= 0 || mPosition == level) {
+            setPosition(level);
+            // The pages moved by their translations alone: at rest at once.
+            post(this::notifyRest);
+            return;
+        }
+        // A jump across several places fades to the destination: the places between stay cold.
+        if (StackMotion.kindForMove(mMotionKind, mPosition, level) == StackMotion.Kind.FADE) {
+            setPosition(level);
+            // Rest is told when the fade ends, not before: rest work waits for it.
+            fadeIn();
+            return;
+        }
+        ValueAnimator motion = ValueAnimator.ofFloat(mPosition, level);
+        motion.setDuration(StackMotion.MOVE_MS);
+        motion.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
+            StackMotion.EASE[2], StackMotion.EASE[3]));
+        motion.addUpdateListener(a -> setPosition((float) a.getAnimatedValue()));
+        motion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationCancel(Animator animation) {
+                if (mMotion == animation) mMotion = null;
+            }
+
+            @Override public void onAnimationEnd(Animator animation) {
+                boolean settled = mMotion == animation;
+                if (settled) mMotion = null;
+                setPosition(level);
+                if (settled) mListener.onMoveSettled();
+                if (settled) notifyRest();
+            }
+        });
+        mMotion = motion;
+        // The view shows before the first frame, so the page sliding in is drawn from its start.
+        setPosition(mPosition);
+        motion.start();
+    }
+
+    private void setPosition(float position) {
+        mPosition = position;
+        for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
+        placePinned();
+        placeHome();
+        applyVisibility();
+    }
+
+    /**
+     * The glass commit's word (ADR 0029 section 10, {@link WindowGlassAim}): each shown window
+     * whose glass wears the blurred wallpaper and whose place on screen moved since it was last
+     * drawn draws again, aimed where it is now. The pages and their strips move windows by a
+     * transform alone (a slide in navigation mode, a settle, a focus that scrolls the strip, the
+     * move through places), which draws nothing, so without it each window kept the wallpaper
+     * from where it had stood: a blur no look draws (the developer, 11-28). Nothing moved,
+     * nothing draws. Returns how many windows were drawn again.
+     */
+    int aimGlass() {
+        if (getVisibility() != VISIBLE) return 0;
+        int drawn = 0;
+        for (Page page : mPages.values()) {
+            if (page.getVisibility() != VISIBLE) continue;
+            for (WindowFrame frame : page.mFrames.values()) if (frame.aimIfMoved()) drawn++;
+            drawn += page.mFloats.aimIfMoved();
+        }
+        drawn += mPinned.aimIfMoved();
+        if (mHomeFloats != null) drawn += mHomeFloats.aimIfMoved();
+        return drawn;
+    }
+
+    private float mHomeTravel = Float.NaN;
+
+    /** v1's Home rides above Workspace 1: told only when how far it has gone changed. */
+    private void placeHome() {
+        float travel = TilingLivePolicy.homeTravel(mHasHome, mPosition);
+        if (travel == mHomeTravel) return;
+        mHomeTravel = travel;
+        mListener.onHomeMoved(travel);
+    }
+
+    /** The pinned layer stands still over the Workspaces and slides away with Workspace 1 toward Home. */
+    private void placePinned() {
+        float y = mHasHome ? Math.max(0f, TilingLivePolicy.offsetPx(1, mPosition, getHeight())) : 0f;
+        if (mPinnedHost.getTranslationY() != y) mPinnedHost.setTranslationY(y);
+    }
+
+    private void placePage(int level, @NonNull Page page) {
+        float y = TilingLivePolicy.offsetPx(level, mPosition, getHeight());
+        if (page.getTranslationY() != y) page.setTranslationY(y);
+        int visibility = TilingLivePolicy.onScreen(level, mPosition) ? VISIBLE : INVISIBLE;
+        if (page.getVisibility() != visibility) page.setVisibility(visibility);
+    }
+
+    /** At rest on Home nothing of it shows, so it neither draws nor takes Home's touches. */
+    private void applyVisibility() {
+        boolean shown = mMotion != null || mPosition > 0f || !mHasHome || mNavigating;
+        int visibility = shown ? VISIBLE : INVISIBLE;
+        if (getVisibility() != visibility) setVisibility(visibility);
+    }
+
+    // ---- size ------------------------------------------------------------------------------------
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
+        placePinned();
+        // Home's column is written after the pass, never from inside it (review of round 3).
+        post(this::placeHome);
+        // The pages are laid out again from the controller after this pass, never from inside it:
+        // windows resized from inside the layout pass that resized the desktop kept their old size
+        // (round 2, full screen's grey gap). Their new layout params lay out in the next pass.
+        post(mListener::onRoomChanged);
+    }
+
+    // ---- touch: the border hold ------------------------------------------------------------------
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        // Navigation mode: windows take no input, every touch is the mode's.
+        if (mNavigating) return true;
+        if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return mTracking;
+        if (mMotion != null) return true;
+        // A Float above the tiles takes its own touches: its content, its strip and its corner.
+        if (floatAt(ev.getX(), ev.getY())) return false;
+        TilingInput.Zone zone = zoneAt(ev.getX(), ev.getY());
+        if (zone.kind == TilingInput.Zone.Kind.CONTENT) return false;
+        beginHold(zone, ev.getX(), ev.getY());
+        return true;
+    }
+
+    private float gapCentreX() {
+        Page front = mPages.get(Math.round(mPosition));
+        if (front == null || front.mLayout == null) return mZone.centreX;
+        return TilingInput.gapCentreX(mZone, front.mLayout, roomOf(front).left, -front.mStrip.getTranslationX());
+    }
+
+    private float gapCentreY() {
+        Page front = mPages.get(Math.round(mPosition));
+        if (front == null || front.mLayout == null) return mZone.centreY;
+        return TilingInput.gapCentreY(mZone, front.mLayout, roomOf(front).top);
+    }
+
+    /** Whether a Float of the place in front, or a pinned one, stands at ({@code x}, {@code y}). */
+    private boolean floatAt(float x, float y) {
+        if (mPinned.holds(x - mPinnedHost.getTranslationX(), y - mPinnedHost.getTranslationY())) return true;
+        Page front = mPages.get(Math.round(mPosition));
+        return front != null && front.mFloats.holds(x - front.getTranslationX(), y - front.getTranslationY());
+    }
+
+    /** Ends a running gap drag without a word to the listener: the controller has already committed it. */
+    void endGapDrag() {
+        endGapPreview();
+        if (!mGapResizing) return;
+        mGapResizing = false;
+        mZone = TilingInput.zoneNone();
+        invalidate();
+    }
+
+    /** The zone at ({@code x}, {@code y}) on the Workspace in front: its air, its gaps, or its windows. */
+    @NonNull
+    private TilingInput.Zone zoneAt(float x, float y) {
+        Page front = mPages.get(Math.round(mPosition));
+        Rect room = roomOf(front);
+        if (front != null && front.mTiles != null) {
+            return TilingInput.zoneAtTiles(x, y, getWidth(), mInsetTop, getHeight() - mInsetBottom,
+                room.left, room.top, room.right, room.bottom, front.mTiles, TilingInput.GAP_STRIP_DP * mDensity);
+        }
+        ScrollingLayoutPolicy.Layout layout = front == null ? null : front.mLayout;
+        if (layout == null) layout = ScrollingLayoutPolicy.layout(ScrollingLayoutPolicy.State.EMPTY,
+            new ScrollingLayoutPolicy.Viewport(0f, 0f, 0f, false));
+        float scroll = front == null ? 0f : -front.mStrip.getTranslationX();
+        return TilingInput.zoneAt(x, y, getWidth(), mInsetTop, getHeight() - mInsetBottom,
+            room.left, room.top, room.right, room.bottom, layout, scroll, TilingInput.GAP_STRIP_DP * mDensity);
+    }
+
+    /**
+     * Listens for a tap on any window (a tile, a Float or Home's Float, of any kind): while it
+     * listens a window's body takes the tap for it and acts on nothing, so the window under the
+     * finger neither types nor scrolls. The desktop's gestures outside a body (the border hold, the
+     * gap drag, a swipe) go on as ever; null stops.
+     */
+    public void setWindowTap(@Nullable Runnable tap) {
+        mWindowTap = tap;
+    }
+
+    /**
+     * Listens for a tap on the empty wallpaper: the air round the windows or the ground between
+     * them, never a window or a gap. It only watches; every gesture of the desktop goes on as ever.
+     */
+    public void setWallpaperTap(@Nullable Runnable tap) {
+        mWallpaperTap = tap;
+        mTap.cancel();
+    }
+
+    private void watchForWallpaperTap(@NonNull MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (mZone.kind == TilingInput.Zone.Kind.OUTER
+                    || mZone.kind == TilingInput.Zone.Kind.CONTENT) {
+                    mTap.down(ev.getX(), ev.getY(), ev.getEventTime());
+                } else {
+                    mTap.cancel();
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                mTap.move(ev.getX(), ev.getY());
+                break;
+            case MotionEvent.ACTION_UP:
+                if (mTap.up(ev.getX(), ev.getY(), ev.getEventTime())) {
+                    Runnable tap = mWallpaperTap;
+                    if (tap != null) post(tap);
+                }
+                break;
+            default:
+                mTap.cancel();
+                break;
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent ev) {
+        if (mNavigating) return onNavigationTouch(ev);
+        if (mWallpaperTap != null) watchForWallpaperTap(ev);
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                if (mZone.resizes() && !mStepped) {
+                    float dx = ev.getX() - mDownX;
+                    float dy = ev.getY() - mDownY;
+                    if (!mGapResizing && dx * dx + dy * dy > (float) mTouchSlop * mTouchSlop) {
+                        endHold();
+                        mGapResizing = true;
+                        mListener.onGapDragBegin(mZone);
+                    }
+                    if (mGapResizing) {
+                        mHoldX = ev.getX();
+                        mHoldY = ev.getY();
+                        mListener.onGapDrag(mZone, dx, dy);
+                        // The handle follows the finger: a redraw of this view, no layout.
+                        invalidate();
+                        break;
+                    }
+                }
+                if (mHold.isFilling()) {
+                    mHold.moved(ev.getX(), ev.getY(), mTouchSlop, false, SystemClock.uptimeMillis());
+                    if (!mHold.isFilling()) endHold();
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+                finishTouch(true);
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                finishTouch(false);
+                break;
+            default:
+                break;
+        }
+        // Whatever reaches the view itself (the air, the ground between windows) is the desktop's:
+        // nothing passes through to Home underneath.
+        return true;
+    }
+
+    /** The finger is up: a gap drag ends, or a quick tap on a gap counts toward its double tap. */
+    private void finishTouch(boolean up) {
+        boolean tap = up && !mGapResizing && !mStepped && mZone.resizes()
+            && mHold.side() != BorderDrag.Border.NONE;
+        TilingInput.Zone zone = mZone;
+        boolean wasResizing = mGapResizing;
+        endHold();
+        mTracking = false;
+        mGapResizing = false;
+        mZone = TilingInput.zoneNone();
+        if (wasResizing) {
+            invalidate();
+            mListener.onGapDragEnd();
+            endGapPreview();
+            return;
+        }
+        if (!tap) {
+            mLastTapGap = null;
+            return;
+        }
+        String key = zone.kind + ":" + zone.column + ":" + zone.split;
+        long now = SystemClock.uptimeMillis();
+        if (key.equals(mLastTapGap) && now - mLastTapMs <= ViewConfiguration.getDoubleTapTimeout()) {
+            mLastTapGap = null;
+            mListener.onGapSnap(zone);
+        } else {
+            mLastTapGap = key;
+            mLastTapMs = now;
+        }
+    }
+
+    // ---- a gap drag's look (round 3; review: nothing allocated or laid out per move) -------------
+
+    /** The running drag's plan, the frames it moves (found once, as it began) and their laid-out corners. */
+    @Nullable private GapPreview mGapPlan;
+    @Nullable private WindowFrame[] mGapFrames;
+    @Nullable private float[] mGapLaidLeft;
+    @Nullable private float[] mGapLaidTop;
+    private float mGapDelta;
+
+    /**
+     * A gap drag began with {@code plan}: the frames it moves are found once here and dressed for
+     * the drag ({@link WindowFrame#prepareDragBox}), so each move only sets numbers.
+     */
+    void beginGapPreview(@NonNull GapPreview plan) {
+        Page front = mPages.get(Math.round(mPosition));
+        int n = plan.count();
+        WindowFrame[] frames = new WindowFrame[n];
+        float[] laidLeft = new float[n];
+        float[] laidTop = new float[n];
+        for (int i = 0; i < n; i++) {
+            WindowFrame frame = front == null ? null : front.mFrames.get(plan.ids[i]);
+            if (frame == null || !(frame.getLayoutParams() instanceof LayoutParams)) continue;
+            LayoutParams params = (LayoutParams) frame.getLayoutParams();
+            frames[i] = frame;
+            laidLeft[i] = params.leftMargin;
+            laidTop[i] = params.topMargin;
+            frame.prepareDragBox(Math.round(plan.maxGrowth(i)));
+        }
+        mGapPlan = plan;
+        mGapFrames = frames;
+        mGapLaidLeft = laidLeft;
+        mGapLaidTop = laidTop;
+        mGapDelta = 0f;
+    }
+
+    /**
+     * The gap has travelled {@code d} px: each frame the plan moves stands where it will after the
+     * drag, moved by translation and cut (or grown) by its outline, the handle with the gap.
+     * Allocation-free: this runs per touch move.
+     */
+    void previewGap(float d) {
+        GapPreview plan = mGapPlan;
+        WindowFrame[] frames = mGapFrames;
+        float[] laidLeft = mGapLaidLeft;
+        float[] laidTop = mGapLaidTop;
+        if (plan == null || frames == null || laidLeft == null || laidTop == null) return;
+        mGapDelta = d;
+        for (int i = 0; i < frames.length; i++) {
+            WindowFrame frame = frames[i];
+            if (frame == null) continue;
+            frame.setDragBox(plan.leftAt(i, d) - laidLeft[i], plan.topAt(i, d) - laidTop[i],
+                plan.widthAt(i, d), plan.heightAt(i, d));
+        }
+        invalidate();
+    }
+
+    /** The drag is over: its frames are laid out next (or go back where they stand). */
+    private void endGapPreview() {
+        WindowFrame[] frames = mGapFrames;
+        if (frames != null) for (WindowFrame frame : frames) if (frame != null) frame.clearDragBox();
+        mGapPlan = null;
+        mGapFrames = null;
+        mGapLaidLeft = null;
+        mGapLaidTop = null;
+        mGapDelta = 0f;
+    }
+
+    /** The gap handle's long side and its breadth, in dp, drawn while a gap drag runs. */
+    static final float GAP_HANDLE_LENGTH_DP = 36f;
+    static final float GAP_HANDLE_BREADTH_DP = 4f;
+    @NonNull private final Paint mHandlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final android.graphics.RectF mHandleRect = new android.graphics.RectF();
+    {
+        mHandlePaint.setColor(Color.WHITE);
+    }
+
+    /** The handle on the dragged gap, under the finger along it: a pill drawn by this view, never laid out. */
+    private void drawGapHandle(@NonNull Canvas canvas) {
+        if (!placeGapHandle()) return;
+        float breadth = GAP_HANDLE_BREADTH_DP * mDensity;
+        canvas.drawRoundRect(mHandleRect, breadth / 2f, breadth / 2f, mHandlePaint);
+    }
+
+    /** Puts the handle's rectangle on the dragged gap, under the finger along it; false when no drag shows it. */
+    private boolean placeGapHandle() {
+        GapPreview plan = mGapPlan;
+        Page front = mPages.get(Math.round(mPosition));
+        if (plan == null || front == null) return false;
+        Rect room = roomOf(front);
+        boolean sideways = plan.sideways;
+        float centre = plan.centreAt(mGapDelta);
+        float scroll = front.mTiles != null ? 0f : -front.mStrip.getTranslationX();
+        float length = GAP_HANDLE_LENGTH_DP * mDensity;
+        float breadth = GAP_HANDLE_BREADTH_DP * mDensity;
+        float x = sideways ? room.left + centre - scroll
+            : Math.max(room.left + length / 2f, Math.min(room.right - length / 2f, mHoldX));
+        float y = sideways ? Math.max(room.top + length / 2f, Math.min(room.bottom - length / 2f, mHoldY))
+            : room.top + centre;
+        float halfW = (sideways ? breadth : length) / 2f;
+        float halfH = (sideways ? length : breadth) / 2f;
+        mHandleRect.set(x - halfW, y - halfH, x + halfW, y + halfH);
+        return true;
+    }
+
+    /** Where the handle stands now, for tests: its middle in this view, or null when no drag shows it. */
+    @Nullable
+    float[] gapHandleCentre() {
+        if (!mGapResizing || !placeGapHandle()) return null;
+        return new float[] {mHandleRect.centerX(), mHandleRect.centerY()};
+    }
+
+    /** Whether a gap drag runs now (for tests): the handle shows. */
+    boolean showsGapHandle() {
+        return mGapResizing;
+    }
+
+    private void beginHold(@NonNull TilingInput.Zone zone, float x, float y) {
+        mZone = zone;
+        mTracking = true;
+        mGapResizing = false;
+        mStepped = false;
+        mDownX = x;
+        mDownY = y;
+        mHoldX = x;
+        mHoldY = y;
+        mHold.begin(zone.side, x, y, SystemClock.uptimeMillis());
+        mHandler.removeCallbacks(mHoldElapsed);
+        mHandler.postDelayed(mHoldElapsed, mHold.beatMs());
+        invalidate();
+    }
+
+    private void endHold() {
+        mHandler.removeCallbacks(mHoldElapsed);
+        if (mHold.side() == BorderDrag.Border.NONE) return;
+        mHold.end();
+        invalidate();
+    }
+
+    /** The beat is spent: one step, a tick, and the next beat if the finger stays. */
+    private void onHoldElapsed() {
+        BorderDrag.Border side = mHold.side();
+        long now = SystemClock.uptimeMillis();
+        if (!mHold.fires(now, side != BorderDrag.Border.NONE && mListener.canStep(mZone))) {
+            invalidate();
+            return;
+        }
+        mStepped = true;
+        Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
+        mListener.onEdgeHold(mZone);
+        // The hold goes on: the next step comes a beat later, if there is still somewhere to go.
+        mHold.repeat(now);
+        mHandler.postDelayed(mHoldElapsed, mHold.beatMs());
+        invalidate();
+    }
+
+    /** The windows' glass aim at the glass commit ({@link WindowGlassAim}). */
+    @NonNull private final WindowGlassAim mGlassAim = new WindowGlassAim(this, this::aimGlass);
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mGlassAim.attach();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        mGlassAim.detach();
+        mHandler.removeCallbacks(mHoldElapsed);
+        mHandler.removeCallbacks(mLongPress);
+        mHandler.removeCallbacks(mEdgeFrame);
+        mEdgeFrameQueued = false;
+        if (mMotion != null) mMotion.cancel();
+        super.onDetachedFromWindow();
+    }
+
+    /** The hold's chevron at the held edge, pointing the way it steps, drawn only while it fills. */
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (mNavigating) drawNavigation(canvas);
+        if (mGapResizing) drawGapHandle(canvas);
+        if (!mHold.isFilling()) return;
+        long now = SystemClock.uptimeMillis();
+        float strength = mHold.glyph(now);
+        if (strength > 0f) {
+            BorderDrag.Border side = mHold.side();
+            int color = BorderGrabber.accent(getContext());
+            int save = canvas.save();
+            float inset = BorderHoldGlyph.INSET_DP * mDensity;
+            if (mZone.kind == TilingInput.Zone.Kind.COLUMN_GAP) {
+                // The chevron's tip stands in the gap, pointing the way the hold steps.
+                // Read from the layout as it is now: a step slides the strip under the held finger.
+                mGlyph.draw(canvas, side, gapCentreX() + BorderHold.steps(side) * inset, mHoldY,
+                    strength, mDensity, color);
+                side = BorderDrag.Border.NONE;
+            } else if (mZone.kind == TilingInput.Zone.Kind.TILE_GAP) {
+                // The chevron stands under the finger, pointing at the tile the hold goes to.
+                if (side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT) {
+                    mGlyph.draw(canvas, side, mHoldX + BorderHold.steps(side) * inset, mHoldY,
+                        strength, mDensity, color);
+                } else {
+                    boolean up = side == BorderDrag.Border.TOP;
+                    canvas.translate(mHoldX, mHoldY + (up ? -inset : inset));
+                    canvas.rotate(90f);
+                    mGlyph.draw(canvas, up ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, 0f, 0f,
+                        strength, mDensity, color);
+                }
+                side = BorderDrag.Border.NONE;
+            } else if (mZone.kind == TilingInput.Zone.Kind.STACK_GAP) {
+                boolean up = side == BorderDrag.Border.TOP;
+                canvas.translate(mHoldX, gapCentreY() + (up ? -inset : inset));
+                canvas.rotate(90f);
+                mGlyph.draw(canvas, up ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, 0f, 0f,
+                    strength, mDensity, color);
+                side = BorderDrag.Border.NONE;
+            }
+            switch (side) {
+                case LEFT:
+                    mGlyph.draw(canvas, side, 0f, mHoldY, strength, mDensity, color);
+                    break;
+                case RIGHT:
+                    mGlyph.draw(canvas, side, getWidth(), mHoldY, strength, mDensity, color);
+                    break;
+                case TOP:
+                    // A left chevron turned a quarter clockwise points up.
+                    canvas.translate(mHoldX, mInsetTop);
+                    canvas.rotate(90f);
+                    mGlyph.draw(canvas, BorderDrag.Border.LEFT, 0f, 0f, strength, mDensity, color);
+                    break;
+                case BOTTOM:
+                    canvas.translate(mHoldX, getHeight() - mInsetBottom);
+                    canvas.rotate(90f);
+                    mGlyph.draw(canvas, BorderDrag.Border.RIGHT, 0f, 0f, strength, mDensity, color);
+                    break;
+                default:
+                    break;
+            }
+            canvas.restoreToCount(save);
+        }
+        if (mHold.fill(now) < 1f) postInvalidateOnAnimation();
+    }
+
+    // ---- navigation mode (#433) -----------------------------------------------------------------
+
+    /**
+     * Navigation mode on or off. On, the view shows even at rest on Home and takes every touch;
+     * off, a carried window goes back and any slide is forgotten (the controller has settled it).
+     */
+    void setNavigating(boolean on) {
+        if (mNavigating == on) return;
+        mNavigating = on;
+        mHandler.removeCallbacks(mLongPress);
+        // Every window wears the mode's look (dimmed, a white rim): one redraw each, nothing per frame.
+        for (Page page : mPages.values()) {
+            for (WindowFrame frame : page.mFrames.values()) frame.setNavigationLook(on);
+            for (FloatFrame floating : page.mFloats.mFrames.values()) floating.mContent.setNavigationLook(on);
+        }
+        for (FloatFrame floating : mPinned.mFrames.values()) floating.mContent.setNavigationLook(on);
+        if (mHomeFloats != null) {
+            for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.mContent.setNavigationLook(on);
+        }
+        if (!on) {
+            mNav.cancel();
+            endCarry();
+            mPanScroll.clear();
+        }
+        applyVisibility();
+        invalidate();
+    }
+
+    boolean isNavigating() {
+        return mNavigating;
+    }
+
+    /** The levels the view may slide between: {@code first} (Home 0, else 1) to {@code last}. */
+    void setLevelBounds(int first, int last) {
+        mFirstLevel = first;
+        mLastLevel = Math.max(first, last);
+    }
+
+    /** Where navigation mode has slid the strip of the page at {@code level}, or NaN when it has not. */
+    float panScroll(int level) {
+        Float scroll = mPanScroll.get(level);
+        return scroll == null ? Float.NaN : scroll;
+    }
+
+    /** The scroll {@code page} at {@code level} shows: a slide's, else its strip's own. */
+    private float scrollOf(int level, @NonNull Page page) {
+        Float scroll = mPanScroll.get(level);
+        return scroll != null ? scroll : -page.mStrip.getTranslationX();
+    }
+
+    /** What {@code page} lays out: its Dwindle tiles' windows or its columns; null before its first. */
+    @Nullable
+    private static ScrollingLayoutPolicy.Layout layoutOf(@NonNull Page page) {
+        return page.mTiles != null ? page.mTiles.layout : page.mLayout;
+    }
+
+    private boolean onNavigationTouch(@NonNull MotionEvent ev) {
+        float x = ev.getX();
+        float y = ev.getY();
+        long now = ev.getEventTime();
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                // A settle still sliding stops where it is drawn (a cancelled move would jump to its
+                // end), and the finger takes the stack from there.
+                if (mMotion != null) {
+                    float drawn = mPosition;
+                    mMotion.cancel();
+                    mMotion = null;
+                    setPosition(drawn);
+                }
+                for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
+                    Page page = entry.getValue();
+                    page.mStrip.animate().cancel();
+                }
+                mNav.down(x, y, now);
+                mNavDownX = x;
+                mNavDownY = y;
+                mHandler.removeCallbacks(mLongPress);
+                mHandler.postAtTime(mLongPress, mNav.longPressAt());
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (mNav.phase() == NavigationGesture.Phase.CARRYING) {
+                    mCarryX = x;
+                    mCarryY = y;
+                    updateDrop();
+                    scheduleEdgeFrame();
+                    invalidate();
+                    break;
+                }
+                if (mNav.move(x, y, now) == NavigationGesture.Phase.PANNING) {
+                    mHandler.removeCallbacks(mLongPress);
+                    // The stack follows the finger: dragging it down shows the places above.
+                    panBy(-mNav.stepX(), -mNav.stepY());
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+                mHandler.removeCallbacks(mLongPress);
+                finishNavigation(mNav.up(x, y, now), x, y);
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                mHandler.removeCallbacks(mLongPress);
+                finishNavigation(mNav.cancel(), x, y);
+                break;
+            default:
+                break;
+        }
+        return true;
+    }
+
+    private void finishNavigation(@NonNull NavigationGesture.Outcome outcome, float x, float y) {
+        switch (outcome) {
+            case TAP: {
+                Hit hit = windowAt(x, y);
+                if (hit != null) mListener.onNavigationTap(hit.level, hit.windowId);
+                // A tap beside every window leaves the view where it rests (a settle it stopped goes on).
+                else settle();
+                break;
+            }
+            case SETTLE:
+                settle();
+                break;
+            case DROP: {
+                // Where the finger lifts, not where it last moved.
+                mCarryX = x;
+                mCarryY = y;
+                updateDrop();
+                long carried = mCarried;
+                NavigationDrop.Drop drop = mDropAt;
+                int level = mDropLevel;
+                endCarry();
+                if (drop != null && drop.type != NavigationDrop.Type.NONE) {
+                    mPanScroll.clear();
+                    mListener.onNavigationDrop(carried, level, drop);
+                } else {
+                    settle();
+                }
+                break;
+            }
+            case CANCEL:
+                endCarry();
+                settle();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Slides the stack: {@code dx} px along the strip of the page nearest the view (toward its
+     * later columns when positive), {@code dy} px through the places (toward the lower ones).
+     * Only translations change. False when it stood at the end already and nothing moved.
+     */
+    private boolean panBy(float dx, float dy) {
+        boolean moved = false;
+        int height = getHeight();
+        if (dy != 0f && height > 0) {
+            float position = Math.max(mFirstLevel, Math.min(mLastLevel, mPosition + dy / height));
+            if (position != mPosition) {
+                setPosition(position);
+                moved = true;
+            }
+        }
+        if (dx != 0f) {
+            int level = Math.round(mPosition);
+            Page page = mPages.get(level);
+            ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
+            if (page != null && layout != null && page.mTiles == null && !page.mFullScreen) {
+                float max = Math.max(0f, layout.stripWidth - roomOf(page).width());
+                float scroll = Math.max(0f, Math.min(max, scrollOf(level, page) + dx));
+                if (scroll != scrollOf(level, page)) moved = true;
+                mPanScroll.put(level, scroll);
+                if (page.mStrip.getTranslationX() != -scroll) page.mStrip.setTranslationX(-scroll);
+            }
+        }
+        // Clamped at the end of the stack: nothing moved, nothing to lay out or draw again.
+        if (moved) mListener.onNavigationMoved();
+        return moved;
+    }
+
+    /** The slide was let go: the window nearest the view's centre, across places, is where it settles. */
+    private void settle() {
+        List<NavigationSettle.Candidate> candidates = new ArrayList<>();
+        int height = getHeight();
+        if (mHasHome && mFirstLevel == 0) {
+            float top = TilingLivePolicy.offsetPx(0, mPosition, height);
+            candidates.add(new NavigationSettle.Candidate(0, NavigationSettle.NO_WINDOW, 0f, top, getWidth(),
+                top + height));
+        }
+        for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
+            int level = entry.getKey();
+            Page page = entry.getValue();
+            Rect room = roomOf(page);
+            float scroll = scrollOf(level, page);
+            float top = page.getTranslationY() + room.top;
+            ScrollingLayoutPolicy.Layout layout = layoutOf(page);
+            if (layout == null || layout.placements.isEmpty()) {
+                candidates.add(new NavigationSettle.Candidate(level, NavigationSettle.NO_WINDOW, room.left, top,
+                    room.right, top + room.height()));
+                continue;
+            }
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                candidates.add(new NavigationSettle.Candidate(level, p.windowId, room.left + p.left - scroll,
+                    top + p.top, room.left + p.right - scroll, top + p.bottom));
+            }
+        }
+        mPanScroll.clear();
+        NavigationSettle.Target target = NavigationSettle.nearest(candidates, mRoomPx.exactCenterX(),
+            mRoomPx.exactCenterY());
+        if (target != null) mListener.onNavigationSettle(target);
+        else mListener.onNavigationReleased();
+    }
+
+    /** A window under the finger: its place's level, its id, and whether it is a Float. */
+    private static final class Hit {
+        final int level;
+        final long windowId;
+        final boolean floating;
+
+        Hit(int level, long windowId, boolean floating) {
+            this.level = level;
+            this.windowId = windowId;
+            this.floating = floating;
+        }
+    }
+
+    /**
+     * The window drawn at ({@code x}, {@code y}), top-down: the pinned Floats, Home's Floats, a
+     * page's Floats, then its tiles; overlapping Floats by the order they are drawn. Null over no
+     * window.
+     */
+    @Nullable
+    private Hit windowAt(float x, float y) {
+        if (mPinnedHost.getVisibility() == VISIBLE) {
+            long pinned = mPinned.idAt(x - mPinnedHost.getTranslationX(), y - mPinnedHost.getTranslationY());
+            if (pinned != NavigationDrop.NO_WINDOW) return new Hit(Math.round(mPosition), pinned, true);
+        }
+        if (mHomeFloats != null && mHasHome && TilingLivePolicy.onScreen(0, mPosition)) {
+            long home = mHomeFloats.idAtOver(this, x, y);
+            if (home != NavigationDrop.NO_WINDOW) return new Hit(0, home, true);
+        }
+        for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
+            Page page = entry.getValue();
+            float py = y - page.getTranslationY();
+            if (page.getVisibility() != VISIBLE || py < 0f || py >= getHeight()) continue;
+            int level = entry.getKey();
+            long floating = page.mFloats.idAt(x - page.getTranslationX(), py);
+            if (floating != NavigationDrop.NO_WINDOW) return new Hit(level, floating, true);
+            Rect room = roomOf(page);
+            ScrollingLayoutPolicy.Layout layout = layoutOf(page);
+            if (layout == null) return null;
+            float sx = x - room.left + scrollOf(level, page);
+            float sy = py - room.top;
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                if (sx >= p.left && sx < p.right && sy >= p.top && sy < p.bottom) return new Hit(level, p.windowId, false);
+            }
+            return null;
+        }
+        return null;
+    }
+
+    /** The long press ran its time: a still finger on a tile picks it up; on a Float nothing (Floats are not carried). */
+    private void onNavigationLongPress() {
+        Hit hit = windowAt(mNavDownX, mNavDownY);
+        if (!mNav.longPress(SystemClock.uptimeMillis(), hit != null && !hit.floating)) return;
+        mCarried = hit.windowId;
+        mCarryX = mNavDownX;
+        mCarryY = mNavDownY;
+        WindowFrame frame = frameOf(mCarried);
+        float min = 64f * mDensity;
+        mCarriedWidth = Math.max(min, (frame == null ? getWidth() : frame.getWidth()) * CARRIED_SCALE);
+        mCarriedHeight = Math.max(min, (frame == null ? getHeight() : frame.getHeight()) * CARRIED_SCALE);
+        if (frame != null) frame.setAlpha(CARRIED_ALPHA);
+        mEdgePan.reset();
+        Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
+        updateDrop();
+        // Picked up already in the edge band: the hold pans without waiting for a move.
+        scheduleEdgeFrame();
+        invalidate();
+    }
+
+    /** The carried window goes back to looking as it did; nothing is carried. */
+    private void endCarry() {
+        if (mCarried != NavigationDrop.NO_WINDOW) {
+            WindowFrame frame = frameOf(mCarried);
+            if (frame != null) frame.setAlpha(1f);
+        }
+        mCarried = NavigationDrop.NO_WINDOW;
+        mDropAt = null;
+        mEdgePan.reset();
+        mHandler.removeCallbacks(mEdgeFrame);
+        mEdgeFrameQueued = false;
+        invalidate();
+    }
+
+    /** Where the carried window would land with the finger where it is now. */
+    private void updateDrop() {
+        mDropAt = null;
+        if (mCarried == NavigationDrop.NO_WINDOW) return;
+        for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
+            Page page = entry.getValue();
+            float py = mCarryY - page.getTranslationY();
+            if (page.getVisibility() != VISIBLE || py < 0f || py >= getHeight()) continue;
+            int level = entry.getKey();
+            Rect room = roomOf(page);
+            float scroll = scrollOf(level, page);
+            ScrollingLayoutPolicy.Layout layout = layoutOf(page);
+            List<NavigationDrop.Tile> tiles = new ArrayList<>();
+            if (layout != null) {
+                for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                    tiles.add(new NavigationDrop.Tile(p.windowId, p.column, p.left, p.top, p.right, p.bottom));
+                }
+            }
+            float[] span = {scroll, 0f, scroll + room.width(), room.height()};
+            mDropAt = NavigationDrop.at(tiles, page.mTiles != null, mCarried, mCarryX - room.left + scroll,
+                py - room.top, NAVIGATION_GAP_CATCH_DP * mDensity, span);
+            mDropLevel = level;
+            return;
+        }
+    }
+
+    private void scheduleEdgeFrame() {
+        if (mEdgeFrameQueued) return;
+        mEdgeFrameQueued = true;
+        mHandler.postDelayed(mEdgeFrame, NAVIGATION_EDGE_TICK_MS);
+    }
+
+    /** A tick while a window is carried: held at an edge, the view moves on that way. */
+    private void onEdgeFrame() {
+        mEdgeFrameQueued = false;
+        if (mCarried == NavigationDrop.NO_WINDOW) return;
+        boolean inBand = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(), getHeight() - mInsetBottom,
+            SystemClock.uptimeMillis(), mEdgeStep);
+        if (!inBand) return;
+        if ((mEdgeStep[0] != 0f || mEdgeStep[1] != 0f) && panBy(mEdgeStep[0], mEdgeStep[1])) {
+            updateDrop();
+            invalidate();
+        }
+        scheduleEdgeFrame();
+    }
+
+    /** The mode's scrim and outline; where a carried window would land, and its picture under the finger. */
+    private void drawNavigation(@NonNull Canvas canvas) {
+        int accent = BorderGrabber.accent(getContext());
+        float radius = WindowLook.cornerPx(mLook.cornerDp(), mDensity, getWidth(), getHeight());
+        // The mode shows on the windows themselves (dimmed, a white rim each: WindowFrame), over
+        // the wallpaper, as the prototype has it; no scrim over the screen and no frame round it.
+        float stroke = RIM_DP * mDensity;
+        mNavPaint.setStrokeWidth(stroke);
+        if (mCarried == NavigationDrop.NO_WINDOW) return;
+        NavigationDrop.Drop drop = mDropAt;
+        Page dropPage = drop == null ? null : mPages.get(mDropLevel);
+        if (drop != null && dropPage != null && drop.type != NavigationDrop.Type.NONE) {
+            Rect room = roomOf(dropPage);
+            float dx = room.left - scrollOf(mDropLevel, dropPage);
+            float dy = dropPage.getTranslationY() + room.top;
+            mNavRect.set(drop.left + dx, drop.top + dy, drop.right + dx, drop.bottom + dy);
+            mNavPaint.setStyle(Paint.Style.FILL);
+            mNavPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0x40));
+            canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
+            mNavPaint.setStyle(Paint.Style.STROKE);
+            mNavPaint.setColor(accent);
+            canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
+        }
+        mNavRect.set(mCarryX - mCarriedWidth / 2f, mCarryY - mCarriedHeight / 2f, mCarryX + mCarriedWidth / 2f,
+            mCarryY + mCarriedHeight / 2f);
+        mNavPaint.setStyle(Paint.Style.FILL);
+        mNavPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mGroundColor, 0xCC));
+        canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
+        mNavPaint.setStyle(Paint.Style.STROKE);
+        mNavPaint.setColor(accent);
+        canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
+    }
+
+    // ---- a Workspace's page ----------------------------------------------------------------------
+
+    /** One Workspace: its viewport, the strip of window frames in it, or the empty Workspace's button; its Floats over them. */
+    /** Live blur records what is beneath a glass through this view (glass on glass). */
+    @Override
+    public void drawChildForBackdrop(@NonNull Canvas canvas, @NonNull View child) {
+        drawChild(canvas, child, getDrawingTime());
+    }
+
+    final class Page extends FrameLayout implements com.termux.app.chrome.LiveBackdrop.Container {
+        @NonNull final Map<Long, WindowFrame> mFrames = new HashMap<>();
+        /** The layout last set, in the viewport's coordinates; the hold's hit test reads it. */
+        @Nullable ScrollingLayoutPolicy.Layout mLayout;
+        /** The Dwindle tiles last set, or null for a Scrolling page; the hold's hit test reads them. */
+        @Nullable DwindleTree.Tiles mTiles;
+        /** Each tabbed tile's strip, by the first window of its tile. */
+        @NonNull private final Map<Long, TilingTabStrip> mTabStrips = new HashMap<>();
+        /** Whether a window of this page is full screen: the page stands in the full room. */
+        boolean mFullScreen;
+        @NonNull private final FrameLayout mViewport;
+        @NonNull private final FrameLayout mStrip;
+        /** The page's own Floats, over its tiles and its New terminal. */
+        @NonNull private final FrameLayout mFloatHost;
+        @NonNull final FloatLayer mFloats;
+        @Nullable private TextView mNewTerminal;
+
+        Page(@NonNull Context context) {
+            super(context);
+            // The page moves through the places and its strip along the columns by translation
+            // alone: a pane slab inside aims through both (GlassAnchor.place, its SlabAim).
+            GlassAnchor.markCarrier(this);
+            mViewport = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
+            mViewport.setClipChildren(true);
+            mStrip = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
+            mStrip.setClipChildren(false);
+            GlassAnchor.markCarrier(mStrip);
+            mViewport.addView(mStrip, new LayoutParams(0, 0));
+            addView(mViewport, new LayoutParams(0, 0));
+            mFloatHost = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
+            mFloatHost.setClipChildren(false);
+            addView(mFloatHost, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+            mFloats = new FloatLayer(mFloatHost);
+        }
+
+        /** Live blur records the page's tiles beneath its Floats through it. */
+        @Override
+        public void drawChildForBackdrop(@NonNull Canvas canvas, @NonNull View child) {
+            drawChild(canvas, child, getDrawingTime());
+        }
+
+        /** Shows the page's own Floats ({@code floats}, in {@code room}), over its tiles. */
+        void setFloats(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
+            mFloats.set(floats, room);
+        }
+
+        /** Where the windows stand: the room inside the page's air ({@link #setRoom}), in the page's coordinates. */
+        /** Where the page's windows stand now: {left, top, width, height}, in the page's coordinates. */
+        @NonNull
+        int[] viewportBounds() {
+            LayoutParams params = (LayoutParams) mViewport.getLayoutParams();
+            return new int[] {params.leftMargin, params.topMargin, params.width, params.height};
+        }
+
+        void setViewport(boolean fullScreen) {
+            mFullScreen = fullScreen;
+            LayoutParams params = (LayoutParams) mViewport.getLayoutParams();
+            Rect room = fullScreen ? mFullRoomPx : mRoomPx;
+            int left = room.left;
+            int top = room.top;
+            int width = room.width();
+            int height = room.height();
+            if (params.leftMargin == left && params.topMargin == top && params.width == width
+                && params.height == height) return;
+            params.leftMargin = left;
+            params.topMargin = top;
+            params.width = width;
+            params.height = height;
+            mViewport.setLayoutParams(params);
+        }
+
+        /**
+         * Shows {@code layout}'s windows at {@code scroll}, the focused one with its rim: a frame
+         * per window, kept while its window stays, so a shell already drawn in one stays there.
+         * Frames of windows no longer here are dropped and returned, for the controller to let
+         * their shells go.
+         */
+        @NonNull
+        List<WindowFrame> setWindows(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll,
+                                     long focusedId, @NonNull Set<Long> live, boolean animate) {
+            if (mTiles != null) {
+                mTiles = null;
+                setTabStrips(java.util.Collections.<DwindleTree.TabStrip>emptyList(),
+                    java.util.Collections.<Long, TilingTabStrip.Tab>emptyMap());
+            }
+            return placeWindows(layout, scroll, focusedId, live, animate);
+        }
+
+        /**
+         * Shows a Dwindle Workspace's {@code tiles}: each tile's shown window as
+         * {@link #setWindows} would, and a tab strip over each tabbed tile, its tabs named by
+         * {@code tabs}. Returns the frames dropped, as {@link #setWindows} does.
+         */
+        @NonNull
+        List<WindowFrame> setTiles(@NonNull DwindleTree.Tiles tiles, long focusedId, @NonNull Set<Long> live,
+                                   @NonNull Map<Long, TilingTabStrip.Tab> tabs) {
+            mTiles = tiles;
+            List<WindowFrame> dropped = placeWindows(tiles.layout, 0f, focusedId, live, false);
+            setTabStrips(tiles.strips, tabs);
+            return dropped;
+        }
+
+        /**
+         * Gives each frame the name strip of {@code names} (#422); a frame with no entry shows none
+         * (tabbed tiles, and everything while a window is full screen).
+         */
+        void setNameStrips(@NonNull Map<Long, TilingTabStrip.Tab> names) {
+            for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) e.getValue().setNameStrip(names.get(e.getKey()));
+        }
+
+        private void setTabStrips(@NonNull List<DwindleTree.TabStrip> strips,
+                                  @NonNull Map<Long, TilingTabStrip.Tab> tabs) {
+            Map<Long, TilingTabStrip> keep = new HashMap<>();
+            for (DwindleTree.TabStrip strip : strips) {
+                long key = strip.windows[0];
+                TilingTabStrip view = mTabStrips.remove(key);
+                if (view == null) {
+                    view = new TilingTabStrip(getContext(), mListener::onTabPressed,
+                        BorderGrabber.accent(getContext()));
+                    mStrip.addView(view, new LayoutParams(0, 0));
+                }
+                placeAt(view, strip.left, strip.top, strip.right, strip.bottom);
+                // A gap drag moved it by translation alone; laid out now, it stands where it is.
+                if (view.getTranslationX() != 0f) view.setTranslationX(0f);
+                if (view.getTranslationY() != 0f) view.setTranslationY(0f);
+                List<TilingTabStrip.Tab> line = new ArrayList<>();
+                for (long id : strip.windows) {
+                    TilingTabStrip.Tab tab = tabs.get(id);
+                    if (tab != null) line.add(tab);
+                }
+                view.setTabs(line, strip.shown, strip.right - strip.left);
+                keep.put(key, view);
+            }
+            for (TilingTabStrip gone : mTabStrips.values()) mStrip.removeView(gone);
+            mTabStrips.clear();
+            mTabStrips.putAll(keep);
+        }
+
+        @NonNull
+        private List<WindowFrame> placeWindows(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll,
+                                               long focusedId, @NonNull Set<Long> live, boolean animate) {
+            mLayout = layout;
+            Map<Long, WindowFrame> keep = new HashMap<>();
+            for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
+                if (!live.contains(placement.windowId)) continue;
+                WindowFrame frame = mFrames.remove(placement.windowId);
+                if (frame == null) {
+                    frame = new WindowFrame(getContext(), placement.windowId, false);
+                    frame.setNavigationLook(mNavigating);
+                    mStrip.addView(frame, new LayoutParams(0, 0));
+                }
+                frame.place(placement);
+                frame.setFocusedRim(placement.windowId == focusedId);
+                // A frame made again while its window is carried (#433) stays faded where it stood.
+                frame.setAlpha(placement.windowId == mCarried ? CARRIED_ALPHA : 1f);
+                keep.put(placement.windowId, frame);
+            }
+            List<WindowFrame> dropped = new ArrayList<>(mFrames.values());
+            for (WindowFrame frame : dropped) mStrip.removeView(frame);
+            mFrames.clear();
+            mFrames.putAll(keep);
+            LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
+            int stripWidth = (int) Math.ceil(layout.stripWidth);
+            int stripHeight = ViewGroup.LayoutParams.MATCH_PARENT;
+            if (strip.width != stripWidth || strip.height != stripHeight) {
+                strip.width = stripWidth;
+                strip.height = stripHeight;
+                mStrip.setLayoutParams(strip);
+            }
+            // A focus that scrolls slides the strip there: only its translation moves.
+            mStrip.animate().cancel();
+            if (mStrip.getTranslationX() != -scroll) {
+                if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
+                    mStrip.setTranslationX(-scroll);
+                    mStrip.setAlpha(StackMotion.FADE_FROM);
+                    mStrip.animate().alpha(1f).setDuration(StackMotion.FADE_MS)
+                        .withEndAction(TilingDesktopView.this::notifyRest).start();
+                } else if (animate && isShown()) {
+                    mStrip.animate().translationX(-scroll).setDuration(StackMotion.MOVE_MS)
+                        .withEndAction(TilingDesktopView.this::notifyRest).start();
+                } else {
+                    mStrip.setTranslationX(-scroll);
+                    post(TilingDesktopView.this::notifyRest);
+                }
+            }
+            showNewTerminal(layout.placements.isEmpty());
+            return dropped;
+        }
+
+        private void showNewTerminal(boolean show) {
+            if (!show) {
+                if (mNewTerminal != null && mNewTerminal.getVisibility() != GONE) mNewTerminal.setVisibility(GONE);
+                return;
+            }
+            if (mNewTerminal == null) {
+                TextView button = new TextView(getContext());
+                button.setText(R.string.tiling_new_terminal);
+                button.setTextColor(Color.WHITE);
+                button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+                int pad = Math.round(16f * mDensity);
+                button.setPadding(pad, pad, pad, pad);
+                button.setGravity(Gravity.CENTER);
+                GradientDrawable ground = new GradientDrawable();
+                ground.setCornerRadius(WindowLook.cornerPx(mLook.cornerDp(), mDensity, 1 << 16, 1 << 16));
+                ground.setColor(0x33FFFFFF);
+                button.setBackground(ground);
+                button.setOnClickListener(v -> mListener.onNewTerminalPressed());
+                mNewTerminal = button;
+                addView(button, indexOfChild(mFloatHost), new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+            }
+            if (mNewTerminal.getVisibility() != VISIBLE) mNewTerminal.setVisibility(VISIBLE);
+        }
+    }
+
+    /** Places {@code view} at a rectangle of its strip, rounded as a frame is; nothing is set when it is already there. */
+    static void placeAt(@NonNull View view, float l, float t, float r, float b) {
+        LayoutParams params = (LayoutParams) view.getLayoutParams();
+        int left = Math.round(l);
+        int top = Math.round(t);
+        int width = Math.max(0, Math.round(r) - left);
+        int height = Math.max(0, Math.round(b) - top);
+        if (params.leftMargin == left && params.topMargin == top && params.width == width
+            && params.height == height) return;
+        params.leftMargin = left;
+        params.topMargin = top;
+        params.width = width;
+        params.height = height;
+        view.setLayoutParams(params);
+    }
+
+    // ---- a window's frame ------------------------------------------------------------------------
+
+    /**
+     * One window's place on its strip, and the slot the pane controller draws its shell in. In a
+     * Float it is the content under the name strip: its top corners square, its press the Float's.
+     */
+    final class WindowFrame extends FrameLayout implements HostedFloatSlot,
+            com.termux.app.chrome.LivePicture.Reach {
+        final long mWindowId;
+        private final boolean mInFloat;
+        @NonNull private final WallpaperTap mBodyTap = new WallpaperTap(mTouchSlop,
+            ViewConfiguration.getLongPressTimeout());
+        @NonNull private final GradientDrawable mRim = new GradientDrawable();
+        private boolean mFocused;
+
+        WindowFrame(@NonNull Context context, long windowId, boolean inFloat) {
+            super(context);
+            mWindowId = windowId;
+            mInFloat = inFloat;
+            setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    // A gap drag cuts (or grows) the frame to its drag box (round 3).
+                    int width = mDragWidth >= 0f ? Math.round(mDragWidth) : view.getWidth();
+                    int height = mDragHeight >= 0f ? Math.round(mDragHeight) : view.getHeight();
+                    float radius = mDragWidth >= 0f
+                        ? WindowLook.cornerPx(mLook.cornerDp(), mDensity, width, height) : radiusPx();
+                    // Under a Float's name strip the top corners are the strip's: square here.
+                    outline.setRoundRect(0, inFloat ? -Math.round(radius) : 0, width, height, radius);
+                }
+            });
+            setClipToOutline(true);
+            mRim.setCornerRadius(radiusPx());
+            mRim.setColor(Color.TRANSPARENT);
+            setForeground(mRim);
+            setWillNotDraw(false);
+        }
+
+        // The window look (#423): the card every kind wears. Drawn once per change, never per frame.
+        private int mLinuxOpacity = -1;
+        @Nullable private GradientDrawable mGlass;
+        private float mRadiusPx = -1f;
+        @Nullable private Paint mVeil;
+
+        /** The corner radius now: Global's, clamped for a small tile. */
+        private float radiusPx() {
+            return WindowLook.cornerPx(mLook.cornerDp(), mDensity, getWidth(), getHeight());
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            float radius = radiusPx();
+            if (radius == mRadiusPx) return;
+            mRadiusPx = radius;
+            mRim.setCornerRadius(radius);
+            if (mGlass != null) mGlass.setCornerRadius(radius);
+            else if (mGlassBlur > 0 || mGround == GROUND_SHELL) wearGround();
+            invalidateOutline();
+        }
+
+        /** What this frame's ground is: a shell's (the pane draws it), a Linux app's, or a card's. */
+        private static final int GROUND_SHELL = 0;
+        private static final int GROUND_LINUX = 1;
+        private static final int GROUND_CARD = 2;
+        private int mGround = GROUND_SHELL;
+        private boolean mGroundWorn;
+
+        /**
+         * A Linux window fades whole (its view's alpha) over the window's own glass, which shows
+         * through a see-through app. Other kinds (-1) draw their own ground.
+         */
+        void setLinuxOpacity(int percent) {
+            int tintAlpha = WindowLook.glassAlpha(mLook.glassOpacity());
+            if (mLinuxOpacity == percent && mGround == GROUND_LINUX && mGroundWorn
+                && mGlassAlpha == tintAlpha && mGlassBlur == mLook.glassBlurDp()) return;
+            mLinuxOpacity = percent;
+            mGround = GROUND_LINUX;
+            View content = getChildCount() > 0 ? getChildAt(0) : null;
+            if (content != null) content.setAlpha(WindowLook.linuxAlpha(percent));
+            wearGround();
+        }
+
+        /** The Display and the Assistant stand on the same glass, at the Windows Opacity and Blur. */
+        void setCardGround() {
+            if (mGround == GROUND_CARD && mGroundWorn && mGlassAlpha == WindowLook.glassAlpha(mLook.glassOpacity())
+                && mGlassBlur == mLook.glassBlurDp()) return;
+            mGround = GROUND_CARD;
+            wearGround();
+        }
+
+        private int mGlassAlpha = -1;
+        private int mGlassBlur = -1;
+
+        /**
+         * The ground as the look has it: over the shared blurred wallpaper when the Windows Blur is
+         * on (no sampler of its own), else a flat tint. A shell's tint is the pane's own, so only
+         * its backdrop is worn here.
+         */
+        private void wearGround() {
+            int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
+            mGlassAlpha = WindowLook.glassAlpha(mLook.glassOpacity());
+            mGlassBlur = mLook.glassBlurDp();
+            mGroundWorn = true;
+            // Live through the glass service: the route the desktop set at rest picks the draw.
+            // Asked at no blur too: the glass service lets the window's entry go.
+            Drawable glass = mLook.glass(radiusPx(), this, tintPercent, mWindowId, mInFloat);
+            if (glass != null) {
+                mGlass = null;
+                setBackground(glass);
+                return;
+            }
+            if (mGround == GROUND_SHELL) {
+                mGlass = null;
+                setBackground(null);
+                return;
+            }
+            if (mGlass == null) mGlass = new GradientDrawable();
+            mGlass.setCornerRadius(radiusPx());
+            if (getBackground() != mGlass) setBackground(mGlass);
+            mGlass.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
+                com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK), mGlassAlpha));
+        }
+
+        /** Takes the look again: corners, rim, dim, and the ground. */
+        void restyle() {
+            mRadiusPx = -1f;
+            // The name's icon keeps clear of the corner, which the look may have changed.
+            mNameLaidWidth = -1;
+            onSizeChanged(getWidth(), getHeight(), getWidth(), getHeight());
+            mRimLaid = false;
+            applyRim();
+            if (mGround == GROUND_LINUX && mLinuxOpacity >= 0) {
+                View content = getChildCount() > 0 ? getChildAt(0) : null;
+                if (content != null) content.setAlpha(WindowLook.linuxAlpha(mLinuxOpacity));
+            }
+            wearGround();
+            invalidate();
+        }
+
+        private boolean mRimLaid;
+        /** A Float's content has no rim of its own (the Float wears it); this is its focus, for the dim. */
+        private boolean mDimFocus;
+
+        void setDimFocus(boolean focused) {
+            if (mDimFocus == focused) return;
+            mDimFocus = focused;
+            if (mLook.unfocusedDimPercent() > 0) invalidate();
+        }
+
+        private void applyRim() {
+            int width = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
+            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT
+                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+            mRimLaid = true;
+        }
+
+        // The name strip (#422): drawn over the content in dispatchDraw, never a view, so every touch
+        // reaches the content. Laid out again only when the name, icon or width changes.
+        @Nullable private TilingTabStrip.Tab mNameTab;
+        @Nullable private Drawable mNameIcon;
+        @Nullable private CharSequence mNameText;
+        private int mNameLaidWidth = -1;
+        @Nullable private Paint mNamePaint;
+        @Nullable private Paint mNameFill;
+        private int mNameInk = Color.WHITE;
+
+        /** Where the icon starts: clear of the window's corner ({@link NameStripPolicy#leadPx}). */
+        private float mNameLead;
+
+        void setNameStrip(@Nullable TilingTabStrip.Tab tab) {
+            if (java.util.Objects.equals(mNameTab, tab)) return;
+            mNameTab = tab;
+            mNameLaidWidth = -1;
+            mNameIcon = null;
+            mNameText = null;
+            invalidate();
+        }
+
+        private void layOutName(int width) {
+            TilingTabStrip.Tab tab = mNameTab;
+            if (tab == null) return;
+            if (mNamePaint == null) {
+                mNamePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                // A quiet line in the window's own glass (the prototype's): muted ink, no band.
+                mNameInk = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    com.google.android.material.color.MaterialColors.getColor(this,
+                        com.google.android.material.R.attr.colorOnSurface, Color.WHITE), NAME_INK_ALPHA);
+                mNamePaint.setColor(mNameInk);
+                mNamePaint.setTextSize(NAME_TEXT_SP * getResources().getDisplayMetrics().scaledDensity);
+                mNameFill = new Paint();
+            }
+            Drawable icon = tab.icon != null ? new android.graphics.drawable.BitmapDrawable(getResources(), tab.icon)
+                : androidx.core.content.ContextCompat.getDrawable(getContext(), TilingTabStrip.kindIcon(tab.kind));
+            int size = Math.round(10f * mDensity);
+            if (icon != null) {
+                icon = icon.mutate();
+                icon.setBounds(0, 0, size, size);
+                if (tab.icon == null) icon.setTint(mNameInk);
+            }
+            mNameIcon = icon;
+            float pad = NAME_PAD_DP * mDensity;
+            float lead = NameStripPolicy.leadPx(radiusPx(), (TILE_NAME_STRIP_DP * mDensity - size) / 2f, pad);
+            mNameLead = lead;
+            float room = width - lead - pad - (icon == null ? 0f : size + 4f * mDensity);
+            mNameText = TextUtils.ellipsize(tab.name, new android.text.TextPaint(mNamePaint), Math.max(0f, room),
+                TextUtils.TruncateAt.END);
+            mNameLaidWidth = width;
+            // Read once per name and width, never per draw (a drag redraws the frame every move).
+            Paint.FontMetrics fm = mNamePaint.getFontMetrics();
+            mNameBaseline = (TILE_NAME_STRIP_DP * mDensity - fm.ascent - fm.descent) / 2f;
+        }
+
+        /** The name's baseline in the strip, worked out as the name is laid out. */
+        private float mNameBaseline;
+
+        /** Navigation mode's look: every window dimmed but the focused one, and a white rim on each. */
+        private boolean mNavigationLook;
+
+        void setNavigationLook(boolean on) {
+            if (mNavigationLook == on) return;
+            mNavigationLook = on;
+            invalidate();
+        }
+
+        boolean wearsNavigationLook() {
+            return mNavigationLook;
+        }
+
+        /** Whether the frame wears the Windows glass over the blurred wallpaper (not a flat tint). */
+        boolean wearsBackdropGlass() {
+            return mGlassBlur > 0 && getBackground() != null && getBackground() != mGlass;
+        }
+
+        /** Where the window stood on screen when its glass was last drawn; MIN_VALUE until then. */
+        private final int[] mAimedAt = {Integer.MIN_VALUE, Integer.MIN_VALUE};
+        private final int[] mAimNow = new int[2];
+
+        /**
+         * Draws the window again when it wears the blurred wallpaper and stands somewhere else on
+         * screen than when its glass was last aimed ({@link #aimGlass}); true when it did.
+         * Allocation-free.
+         */
+        boolean aimIfMoved() {
+            if (!wearsBackdropGlass() || !isShown()) return false;
+            getLocationOnScreen(mAimNow);
+            if (mAimNow[0] == mAimedAt[0] && mAimNow[1] == mAimedAt[1]) return false;
+            invalidate();
+            return true;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            // The glass reads its place as it is drawn (GlassAnchor.screen): this is where it aimed.
+            if (wearsBackdropGlass()) getLocationOnScreen(mAimedAt);
+            super.draw(canvas);
+            drawDragBox(canvas);
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            drawGrownGround(canvas);
+            super.dispatchDraw(canvas);
+            int dim = WindowLook.veilAlpha(mInFloat ? mDimFocus : mFocused, mLook.unfocusedDimPercent(),
+                mNavigationLook);
+            if (dim > 0) {
+                if (mVeil == null) mVeil = new Paint();
+                mVeil.setStyle(Paint.Style.FILL);
+                mVeil.setColor(Color.argb(dim, 0, 0, 0));
+                canvas.drawRect(0, 0, shownWidth(), shownHeight(), mVeil);
+            }
+            if (mNavigationLook) {
+                if (mVeil == null) mVeil = new Paint(Paint.ANTI_ALIAS_FLAG);
+                float stroke = WindowLook.NAVIGATION_RIM_DP * mDensity;
+                float radius = radiusPx();
+                mVeil.setAntiAlias(true);
+                mVeil.setStyle(Paint.Style.STROKE);
+                mVeil.setStrokeWidth(stroke);
+                mVeil.setColor(WindowLook.NAVIGATION_RIM_COLOUR);
+                canvas.drawRoundRect(stroke / 2f, stroke / 2f, shownWidth() - stroke / 2f,
+                    shownHeight() - stroke / 2f, radius, radius, mVeil);
+                mVeil.setStyle(Paint.Style.FILL);
+            }
+            if (mNameTab == null || mInFloat) return;
+            int width = getWidth();
+            if (mNameLaidWidth != width) layOutName(width);
+            if (mNamePaint == null || mNameText == null) return;
+            float h = TILE_NAME_STRIP_DP * mDensity;
+            float x = mNameLead;
+            if (mNameIcon != null) {
+                int size = mNameIcon.getBounds().height();
+                canvas.save();
+                canvas.translate(x, (h - size) / 2f);
+                mNameIcon.draw(canvas);
+                canvas.restore();
+                x += size + 4f * mDensity;
+            }
+            canvas.drawText(mNameText, 0, mNameText.length(), x, mNameBaseline, mNamePaint);
+            mNameFill.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mNameInk, NAME_RULE_ALPHA));
+            // The rule spans the window as shown: a gap drag's box carries it with the finger.
+            canvas.drawRect(0, h - 1f, shownWidth(), h, mNameFill);
+        }
+
+        /**
+         * A terminal in this frame keeps its text below the name strip: its own top inset, so the
+         * band is inside the terminal view (touches on it still reach the terminal) and no row is
+         * covered. Other kinds stay under the overlay. Only an inset this strip set is changed.
+         */
+        void syncTerminalInset() {
+            com.termux.view.TerminalView terminal = terminalIn(this, 0);
+            if (terminal == null) return;
+            int strip = NameStripPolicy.insetPx(TILE_NAME_STRIP_DP, mDensity, mNameTab != null && !mInFloat);
+            int now = terminal.getTextTopInsetPx();
+            int ours = NameStripPolicy.insetPx(TILE_NAME_STRIP_DP, mDensity, true);
+            if (strip > 0 && now != strip) terminal.setTextTopInsetPx(strip);
+            else if (strip == 0 && now == ours) terminal.setTextTopInsetPx(0);
+        }
+
+        @Nullable
+        private com.termux.view.TerminalView terminalIn(@NonNull View view, int depth) {
+            if (view instanceof com.termux.view.TerminalView) return (com.termux.view.TerminalView) view;
+            if (depth > 3 || !(view instanceof ViewGroup)) return null;
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                com.termux.view.TerminalView found = terminalIn(group.getChildAt(i), depth + 1);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        void place(@NonNull ScrollingLayoutPolicy.Placement placement) {
+            clearDragBox();
+            placeAt(this, placement.left, placement.top, placement.right, placement.bottom);
+        }
+
+        // A gap drag's box (round 3, ADR 0019): the frame shown moved by (dx, dy) and cut or grown to
+        // width × height, while its laid-out bounds, and so its content's size, stay as they were.
+        private float mDragWidth = -1f;
+        private float mDragHeight = -1f;
+        @NonNull private final Paint mDragGround = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @NonNull private final Paint mDragRim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        {
+            mDragRim.setStyle(Paint.Style.STROKE);
+        }
+
+        /**
+         * Dresses the frame for a drag that is beginning: its ground and rim colours are read here,
+         * once, so {@link #setDragBox} and the draw allocate nothing.
+         */
+        void prepareDragBox(int reachPx) {
+            mDragGround.setColor(dragGroundColour());
+            mLiveReach = Math.max(0, reachPx);
+            int rim = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
+            mDragRim.setStrokeWidth(rim);
+            mDragRim.setColor(rim == 0 ? Color.TRANSPARENT
+                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+        }
+
+        /**
+         * What fills the room the frame grew into beyond its content (pong round 4: a dark slab was
+         * drawn there). The glass under it is the frame's own, drawn at the box ({@link #setDragBox});
+         * a shell's tint is its pane's ground, which ends at the content, so the same colour is laid
+         * on. Other kinds carry their tint in the glass: nothing more.
+         */
+        private int dragGroundColour() {
+            if (mGround != GROUND_SHELL) return Color.TRANSPARENT;
+            View pane = getChildCount() > 0 ? getChildAt(0) : null;
+            Drawable ground = pane == null ? null : pane.getBackground();
+            if (ground instanceof android.graphics.drawable.ColorDrawable)
+                return ((android.graphics.drawable.ColorDrawable) ground).getColor();
+            return ground == null ? Color.TRANSPARENT : androidx.core.graphics.ColorUtils.setAlphaComponent(
+                com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK),
+                WindowLook.glassAlpha(mLook.glassOpacity()));
+        }
+
+        /** The width the frame is shown at: its drag box's while a gap drags, else its own. */
+        private float shownWidth() {
+            return mDragWidth >= 0f ? mDragWidth : getWidth();
+        }
+
+        private float shownHeight() {
+            return mDragHeight >= 0f ? mDragHeight : getHeight();
+        }
+
+        /** How far past its bounds a running gap drag may draw this frame; its Live glass records that far. */
+        private int mLiveReach;
+
+        @Override public int liveReachPx() {
+            return mLiveReach;
+        }
+
+        /** Whether a gap drag shows this frame at a size of its own ({@link #setDragBox}). */
+        boolean hasDragBox() {
+            return mDragWidth >= 0f;
+        }
+
+        float dragWidth() {
+            return mDragWidth;
+        }
+
+        float dragHeight() {
+            return mDragHeight;
+        }
+
+        /**
+         * Shows the frame moved by ({@code dx}, {@code dy}) at {@code width} × {@code height}: its
+         * translation and its outline (the cut) change, and where it grows past its bounds its
+         * ground is drawn; nothing is laid out, so the terminal keeps its grid, anchored at the top
+         * left, until the drag's single layout.
+         */
+        void setDragBox(float dx, float dy, float width, float height) {
+            if (getTranslationX() != dx) setTranslationX(dx);
+            if (getTranslationY() != dy) setTranslationY(dy);
+            if (mDragWidth == width && mDragHeight == height) return;
+            mDragWidth = width;
+            mDragHeight = height;
+            // The glass follows the box: drawn at its size, aimed where the frame stands. Its bounds
+            // go back to the frame's in clearDragBox (or with the size the release lays out).
+            Drawable glass = getBackground();
+            if (glass != null) glass.setBounds(0, 0, Math.round(width), Math.round(height));
+            // The rim follows the drag box: the laid-out one would cross the window.
+            mRim.setAlpha(0);
+            invalidateOutline();
+            invalidate();
+        }
+
+        void clearDragBox() {
+            if (getTranslationX() != 0f) setTranslationX(0f);
+            if (getTranslationY() != 0f) setTranslationY(0f);
+            mLiveReach = 0;
+            if (mDragWidth < 0f) return;
+            mDragWidth = -1f;
+            mDragHeight = -1f;
+            Drawable glass = getBackground();
+            if (glass != null) glass.setBounds(0, 0, getWidth(), getHeight());
+            mRim.setAlpha(255);
+            invalidateOutline();
+            invalidate();
+        }
+
+        /**
+         * Where a gap drag grew the frame past its content: the shell's tint over the glass the box
+         * already wears. Drawn before the content, so the dim and the rims stay over it as over the
+         * pane's own tint.
+         */
+        private void drawGrownGround(@NonNull Canvas canvas) {
+            if (mDragWidth < 0f || Color.alpha(mDragGround.getColor()) == 0) return;
+            float w = mDragWidth;
+            float h = mDragHeight;
+            if (w > getWidth()) canvas.drawRect(getWidth(), 0f, w, h, mDragGround);
+            if (h > getHeight()) canvas.drawRect(0f, getHeight(), Math.min(w, getWidth()), h, mDragGround);
+        }
+
+        /** A gap drag's box: the rim round the box. */
+        private void drawDragBox(@NonNull Canvas canvas) {
+            if (mDragWidth < 0f) return;
+            float w = mDragWidth;
+            float h = mDragHeight;
+            float radius = WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(w), Math.round(h));
+            float rim = mDragRim.getStrokeWidth();
+            if (rim > 0f) {
+                float inset = rim / 2f;
+                canvas.drawRoundRect(inset, inset, w - inset, h - inset, radius, radius, mDragRim);
+            }
+        }
+
+        void setFocusedRim(boolean focused) {
+            if (mFocused == focused && mRimLaid) return;
+            mFocused = focused;
+            applyRim();
+            if (mLook.unfocusedDimPercent() > 0) invalidate();
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            // Edit mode presses nothing: focus would move the tile under the finger before the tap is read.
+            if (!mInFloat && mWindowTap == null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                mListener.onWindowPressed(mWindowId);
+            }
+            if (mWindowTap != null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                // Edit mode: the body is the card's door, not the window's own.
+                mBodyTap.down(ev.getX(), ev.getY(), ev.getEventTime());
+                return true;
+            }
+            return false;
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (mWindowTap == null) return super.onTouchEvent(ev);
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    mBodyTap.move(ev.getX(), ev.getY());
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (mBodyTap.up(ev.getX(), ev.getY(), ev.getEventTime())) {
+                        Runnable tap = mWindowTap;
+                        if (tap != null) post(tap);
+                    }
+                    break;
+                case MotionEvent.ACTION_DOWN:
+                    break;
+                default:
+                    mBodyTap.cancel();
+                    break;
+            }
+            return true;
+        }
+
+        @NonNull @Override public FrameLayout paneFrame() {
+            return this;
+        }
+
+        /** In a Float the whole Float rises over the keyboard, its name strip with it. */
+        @NonNull @Override public View liftTarget() {
+            return mInFloat && getParent() instanceof FloatFrame ? (View) getParent() : this;
+        }
+
+        /**
+         * Global's radius as asked, not as clamped to a frame that has no size yet: the pane clamps it
+         * against its own bounds, and a terminal is dressed before its frame is laid out.
+         */
+        @Override public float cornerRadiusPx() {
+            return Math.max(0, mLook.cornerDp()) * mDensity;
+        }
+
+        /** A terminal's ground is the Windows glass, as a Linux frame's is: side by side they match. */
+        @Override public int groundAlpha() {
+            return WindowLook.glassAlpha(mLook.glassOpacity());
+        }
+    }
+
+    // ---- Floats (#421) ---------------------------------------------------------------------------
+
+    /**
+     * The Floats of one layer (a page's, the pinned one or Home's): a frame per Float, kept while
+     * its window stays in the layer, so what it shows stays in it. Their order is the order they
+     * came in; nothing is raised.
+     */
+    final class FloatLayer {
+        /** {@link WindowFrame#aimIfMoved} for each Float; how many were drawn again. */
+        int aimIfMoved() {
+            int drawn = 0;
+            for (FloatFrame floating : mFrames.values()) if (floating.mContent.aimIfMoved()) drawn++;
+            return drawn;
+        }
+
+        @NonNull final ViewGroup mHost;
+        @NonNull final Map<Long, FloatFrame> mFrames = new HashMap<>();
+
+        FloatLayer(@NonNull ViewGroup host) {
+            mHost = host;
+        }
+
+        void set(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
+            Map<Long, FloatFrame> keep = new HashMap<>();
+            for (FloatSpec spec : floats) {
+                FloatFrame frame = mFrames.remove(spec.windowId);
+                if (frame == null) {
+                    frame = new FloatFrame(getContext(), spec.windowId);
+                    mHost.addView(frame, new FrameLayout.LayoutParams(0, 0));
+                }
+                frame.show(spec, room);
+                keep.put(spec.windowId, frame);
+            }
+            for (FloatFrame gone : mFrames.values()) {
+                gone.endDrag();
+                mHost.removeView(gone);
+            }
+            mFrames.clear();
+            mFrames.putAll(keep);
+        }
+
+        /** Whether a Float of this layer stands at ({@code x}, {@code y}) in the layer's coordinates. */
+        boolean holds(float x, float y) {
+            return idAt(x, y) != NavigationDrop.NO_WINDOW;
+        }
+
+        /** The window of the Float at ({@code x}, {@code y}) in the layer's coordinates, or {@link NavigationDrop#NO_WINDOW}. */
+        long idAt(float x, float y) {
+            if (mHost.getVisibility() != VISIBLE) return NavigationDrop.NO_WINDOW;
+            // Top-down, as they are drawn: the higher Z, then the later child, is over the others.
+            FloatFrame top = null;
+            for (int i = mHost.getChildCount() - 1; i >= 0; i--) {
+                View child = mHost.getChildAt(i);
+                if (!(child instanceof FloatFrame) || child.getVisibility() != VISIBLE) continue;
+                FloatFrame frame = (FloatFrame) child;
+                if (mFrames.get(frame.mWindowId) != frame) continue;
+                float left = frame.getLeft() + frame.getTranslationX();
+                float y0 = frame.getTop() + frame.getTranslationY();
+                boolean holds = x >= left && x < left + frame.getWidth() && y >= y0 && y < y0 + frame.getHeight();
+                if (holds && (top == null || frame.getZ() > top.getZ())) top = frame;
+            }
+            return top == null ? NavigationDrop.NO_WINDOW : top.mWindowId;
+        }
+
+        /** {@link #idAt} for ({@code x}, {@code y}) in {@code over}'s coordinates, a layer elsewhere in the window (Home's). */
+        long idAtOver(@NonNull View over, float x, float y) {
+            if (!mHost.isShown()) return NavigationDrop.NO_WINDOW;
+            int[] at = new int[2];
+            over.getLocationInWindow(at);
+            float ox = at[0];
+            float oy = at[1];
+            mHost.getLocationInWindow(at);
+            return idAt(x + ox - at[0], y + oy - at[1]);
+        }
+    }
+
+    /**
+     * One Float: its name strip along the top and a thin band along its other edges (a drag there
+     * moves it), its window's frame under the strip, and a corner that sizes it. It stands at its
+     * box by its margins; a move only translates it while the finger is down and a resize draws
+     * the new outline on the layer, so either lays out once, on lift. Its own translation up is
+     * the keyboard's lift: the whole Float rises, name strip and all ({@link WindowFrame#liftTarget}).
+     */
+    final class FloatFrame extends FrameLayout {
+        /** Edit mode: a tap anywhere on the Float, strip and edges included, opens the card. */
+        @NonNull private final WallpaperTap mEditTap = new WallpaperTap(mTouchSlop,
+            ViewConfiguration.getLongPressTimeout());
+
+        private static final int DRAG_NONE = 0;
+        private static final int DRAG_MOVE = 1;
+        private static final int DRAG_RESIZE = 2;
+
+        final long mWindowId;
+        @NonNull final WindowFrame mContent;
+        @NonNull private final TextView mName;
+        @NonNull private final GradientDrawable mRim = new GradientDrawable();
+        @NonNull private final GradientDrawable mGhost = new GradientDrawable();
+        @NonNull private final Paint mGrip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        @Nullable private FloatGeometry.Box mBox;
+        @Nullable private FloatGeometry.Room mRoom;
+        @Nullable private FloatGeometry.Box mDragged;
+        private boolean mFocused;
+        private boolean mPinned;
+        private int mDrag = DRAG_NONE;
+        private boolean mDragging;
+        private float mDownRawX;
+        private float mDownRawY;
+        /** The lift the Float had as the drag began, kept under the drag's own offset. */
+        private float mDragBaseY;
+        /** A committed move's offset waits for the new margins' layout to go, so nothing jumps. */
+        private boolean mSettleTranslation;
+
+        FloatFrame(@NonNull Context context, long windowId) {
+            super(context);
+            mWindowId = windowId;
+            float radius = floatRadiusPx();
+            setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), floatRadiusPx());
+                }
+            });
+            setClipToOutline(true);
+            GradientDrawable ground = new GradientDrawable();
+            ground.setColor(mGroundColor);
+            setBackground(ground);
+            mRim.setCornerRadius(radius);
+            mRim.setColor(Color.TRANSPARENT);
+            setForeground(mRim);
+            int strip = Math.round(NAME_STRIP_DP * mDensity);
+            mName = new TextView(context);
+            mName.setSingleLine(true);
+            mName.setEllipsize(TextUtils.TruncateAt.END);
+            mName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            mName.setTextColor(0xE6FFFFFF);
+            mName.setGravity(Gravity.CENTER_VERTICAL);
+            mName.setIncludeFontPadding(false);
+            int pad = Math.round(NameStripPolicy.floatTitleLeadPx(radius, RIM_DP * mDensity,
+                NAME_PAD_DP * mDensity));
+            mName.setPaddingRelative(pad, 0, pad, 0);
+            mName.setCompoundDrawablePadding(Math.round(4f * mDensity));
+            // The strip is a quiet line on the Float's own ground, not a band of its own.
+            mName.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addView(mName, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, strip, Gravity.TOP));
+            mContent = new WindowFrame(context, windowId, true);
+            mContent.setNavigationLook(mNavigating);
+            LayoutParams content = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT);
+            content.topMargin = strip;
+            addView(mContent, content);
+            mGrip.setStyle(Paint.Style.STROKE);
+            mGrip.setStrokeWidth(Math.max(1f, 1.5f * mDensity));
+            mGrip.setStrokeCap(Paint.Cap.ROUND);
+            mGrip.setColor(0x99FFFFFF);
+            mGhost.setCornerRadius(radius);
+            mGhost.setColor(Color.TRANSPARENT);
+            mGhost.setStroke(Math.max(1, Math.round(RIM_DP * mDensity)), BorderGrabber.accent(context));
+            setWillNotDraw(false);
+        }
+
+        private float floatRadiusPx() {
+            return WindowLook.cornerPx(mLook.cornerDp(), mDensity, getWidth() > 0 ? getWidth() : 1 << 16,
+                getHeight() > 0 ? getHeight() : 1 << 16);
+        }
+
+        /**
+         * The title clears the Float's corner and rim as a tile's name clears its window's
+         * ({@link NameStripPolicy#floatTitleLeadPx}); set only when it moved.
+         */
+        private void applyTitleLead() {
+            int lead = titleLeadPx();
+            if (mName.getPaddingStart() != lead || mName.getPaddingEnd() != lead)
+                mName.setPaddingRelative(lead, 0, lead, 0);
+        }
+
+        /** A title lead is posted for this size: one post per size change, none while one waits. */
+        private boolean mTitleLeadPosted;
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            // A small Float clamps its corner, so the lead follows its size: set after this layout,
+            // never from inside it (review P3-3), and only when it moves.
+            if (mTitleLeadPosted || titleLeadPx() == mName.getPaddingStart()) return;
+            mTitleLeadPosted = true;
+            post(() -> {
+                mTitleLeadPosted = false;
+                applyTitleLead();
+            });
+        }
+
+        private int titleLeadPx() {
+            return Math.round(NameStripPolicy.floatTitleLeadPx(floatRadiusPx(), RIM_DP * mDensity,
+                NAME_PAD_DP * mDensity));
+        }
+
+        /** Takes the look again: the Float's corners, rim and its content's. */
+        void restyle() {
+            mRim.setCornerRadius(floatRadiusPx());
+            applyTitleLead();
+            applyFloatRim();
+            invalidateOutline();
+            mContent.restyle();
+        }
+
+        private void applyFloatRim() {
+            int width = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
+            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT
+                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+        }
+
+        /** Stands at {@code spec}'s box in {@code room}; nothing is set that is already so. */
+        void show(@NonNull FloatSpec spec, @NonNull FloatGeometry.Room room) {
+            if (!spec.name.contentEquals(mName.getText())) mName.setText(spec.name);
+            if (getContentDescription() == null || !spec.name.contentEquals(getContentDescription()))
+                setContentDescription(spec.name);
+            if (mPinned != spec.pinned) {
+                mPinned = spec.pinned;
+                mName.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    spec.pinned ? R.drawable.ic_tiling_float_pinned_placeholder : 0, 0, 0, 0);
+            }
+            if (mFocused != spec.focused) {
+                mFocused = spec.focused;
+                applyFloatRim();
+            }
+            mContent.setDimFocus(spec.focused);
+            mRoom = room;
+            // A drag in hand keeps the finger's box until it lifts.
+            if (mDragging) return;
+            mBox = spec.box;
+            applyBox(spec.box);
+        }
+
+        /** Stands at {@code box}: its margins and size, laid out only when they changed. */
+        private void applyBox(@NonNull FloatGeometry.Box box) {
+            FloatGeometry.Room room = mRoom;
+            if (room == null || !(getLayoutParams() instanceof MarginLayoutParams)) return;
+            MarginLayoutParams params = (MarginLayoutParams) getLayoutParams();
+            int left = Math.round((room.left + box.left) * mDensity);
+            int top = Math.round((room.top + box.top) * mDensity);
+            int width = Math.max(1, Math.round(box.width * mDensity));
+            int height = Math.max(1, Math.round(box.height * mDensity));
+            if (params.leftMargin == left && params.topMargin == top && params.width == width
+                && params.height == height) return;
+            params.leftMargin = left;
+            params.topMargin = top;
+            params.width = width;
+            params.height = height;
+            setLayoutParams(params);
+        }
+
+        /** The drag's offset from where the Float stands, over the lift it had. */
+        private void offsetBy(float dx, float dy) {
+            float y = mDragBaseY + dy;
+            if (getTranslationX() != dx) setTranslationX(dx);
+            if (getTranslationY() != y) setTranslationY(y);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            super.onLayout(changed, left, top, right, bottom);
+            // The new margins stand now: the move's offset goes in the same frame.
+            if (!mSettleTranslation) return;
+            mSettleTranslation = false;
+            offsetBy(0f, 0f);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (mWindowTap != null) {
+                // Edit mode: the strip, edges and corner open the card too; nothing moves or sizes.
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    mEditTap.down(ev.getX(), ev.getY(), ev.getEventTime());
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                return true;
+            }
+            if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return mDrag != DRAG_NONE;
+            mListener.onWindowPressed(mWindowId);
+            mDrag = dragAt(ev.getX(), ev.getY());
+            if (mDrag == DRAG_NONE) return false;
+            mDownRawX = ev.getRawX();
+            mDownRawY = ev.getRawY();
+            mDragBaseY = getTranslationY();
+            mSettleTranslation = false;
+            mDragging = false;
+            // Nothing beneath (a page's swipe, the border hold) takes the drag from the Float.
+            getParent().requestDisallowInterceptTouchEvent(true);
+            return true;
+        }
+
+        /** What a press at ({@code x}, {@code y}) drags: the corner sizes, the name strip and the edges move. */
+        private int dragAt(float x, float y) {
+            float corner = FLOAT_CORNER_DP * mDensity;
+            float edge = FLOAT_EDGE_DP * mDensity;
+            if (x >= getWidth() - corner && y >= getHeight() - corner) return DRAG_RESIZE;
+            if (y < NAME_STRIP_DP * mDensity) return DRAG_MOVE;
+            if (x < edge || x >= getWidth() - edge || y >= getHeight() - edge) return DRAG_MOVE;
+            return DRAG_NONE;
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (mWindowTap != null) {
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_MOVE:
+                        mEditTap.move(ev.getX(), ev.getY());
+                        break;
+                    case MotionEvent.ACTION_UP:
+                        if (mEditTap.up(ev.getX(), ev.getY(), ev.getEventTime())) {
+                            Runnable tap = mWindowTap;
+                            if (tap != null) post(tap);
+                        }
+                        break;
+                    case MotionEvent.ACTION_DOWN:
+                        break;
+                    default:
+                        mEditTap.cancel();
+                        break;
+                }
+                return true;
+            }
+            // A press on the body that no content took is still the Float's: nothing under it sees it.
+            if (mDrag == DRAG_NONE) return true;
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    drag(ev.getRawX() - mDownRawX, ev.getRawY() - mDownRawY);
+                    return true;
+                case MotionEvent.ACTION_UP: {
+                    FloatGeometry.Box box = mDragging ? mDragged : null;
+                    endDrag();
+                    if (box != null && !box.equals(mBox)) {
+                        mBox = box;
+                        // The offset stays until the new margins are laid out (onLayout).
+                        mSettleTranslation = true;
+                        applyBox(box);
+                        mListener.onFloatBoxChanged(mWindowId, box);
+                    } else {
+                        offsetBy(0f, 0f);
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_CANCEL:
+                    endDrag();
+                    offsetBy(0f, 0f);
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        private void drag(float dxPx, float dyPx) {
+            FloatGeometry.Box box = mBox;
+            FloatGeometry.Room room = mRoom;
+            if (box == null || room == null) return;
+            if (!mDragging) {
+                if (dxPx * dxPx + dyPx * dyPx <= (float) mTouchSlop * mTouchSlop) return;
+                mDragging = true;
+                if (mDrag == DRAG_RESIZE) ((ViewGroup) getParent()).getOverlay().add(mGhost);
+            }
+            if (mDrag == DRAG_MOVE) {
+                mDragged = FloatGeometry.moved(box, dxPx / mDensity, dyPx / mDensity, room);
+                offsetBy((mDragged.left - box.left) * mDensity, (mDragged.top - box.top) * mDensity);
+            } else {
+                mDragged = FloatGeometry.resized(box, dxPx / mDensity, dyPx / mDensity, room);
+                // The outline shows the size the lift will give; nothing is laid out meanwhile.
+                mGhost.setBounds(Math.round((room.left + mDragged.left) * mDensity),
+                    Math.round((room.top + mDragged.top) * mDensity),
+                    Math.round((room.left + mDragged.right()) * mDensity),
+                    Math.round((room.top + mDragged.bottom()) * mDensity));
+            }
+        }
+
+        /** Ends a drag in hand: the outline goes, and the frame is free to be placed again. */
+        void endDrag() {
+            if (mDragging && mDrag == DRAG_RESIZE && getParent() instanceof ViewGroup)
+                ((ViewGroup) getParent()).getOverlay().remove(mGhost);
+            mDrag = DRAG_NONE;
+            mDragging = false;
+            mDragged = null;
+        }
+
+        /** The corner that sizes it: two short strokes, drawn over the content. */
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            super.dispatchDraw(canvas);
+            float w = getWidth();
+            float h = getHeight();
+            float inset = 5f * mDensity;
+            float a = 8f * mDensity;
+            float b = 4f * mDensity;
+            canvas.drawLine(w - inset - a, h - inset, w - inset, h - inset - a, mGrip);
+            canvas.drawLine(w - inset - b, h - inset, w - inset, h - inset - b, mGrip);
+        }
+    }
+}

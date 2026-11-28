@@ -58,6 +58,8 @@ public final class TermuxInAppKeyboardLayoutLoader {
     private volatile KeyboardData mLastKnownGood;
     private int mGeneration;
     private boolean mClosed;
+    /** For the Terl desktop switch, read as the bundled layout loads ({@link TerlKeyboardLayout}). */
+    private final Context mContext;
 
     /**
      * Creates the production loader. Custom layouts should be updated atomically by writing a
@@ -89,6 +91,7 @@ public final class TermuxInAppKeyboardLayoutLoader {
                                     ErrorReporter errorReporter) {
         mFallbackResId = fallbackResId;
         Context appContext = Objects.requireNonNull(context, "context").getApplicationContext();
+        mContext = appContext != null ? appContext : context;
         mResources = context.getResources();
         mLayoutFile = Objects.requireNonNull(layoutFile, "layoutFile");
         mBackgroundExecutor = Objects.requireNonNull(backgroundExecutor, "backgroundExecutor");
@@ -105,7 +108,7 @@ public final class TermuxInAppKeyboardLayoutLoader {
     /** Rechecks the file signature and parses only when path, size, or mtime changed. */
     public void recheck(Listener listener) {
         Objects.requireNonNull(listener, "listener");
-        final Signature signature = Signature.read(mLayoutFile);
+        final Signature signature = currentSignature();
         final int generation;
         synchronized (this) {
             if (mClosed || signature.equals(mCachedSignature))
@@ -115,6 +118,17 @@ public final class TermuxInAppKeyboardLayoutLoader {
         }
 
         mBackgroundExecutor.execute(() -> load(signature, generation, listener));
+    }
+
+    /**
+     * The file as it is now; as a missing file while Terl shows a layout of its own, since the
+     * launcher layout's file is the layout only when Custom is chosen ({@link TerlKeyboardLayout}).
+     */
+    private Signature currentSignature() {
+        if (mFallbackResId == TerlKeyboardLayout.LAUNCHER
+            && TerlKeyboardLayout.ignoresMainFile(mContext))
+            return new Signature(mLayoutFile.getAbsolutePath(), false, false, -1L, -1L);
+        return Signature.read(mLayoutFile);
     }
 
     public KeyboardData getLastKnownGood() {
@@ -139,7 +153,7 @@ public final class TermuxInAppKeyboardLayoutLoader {
      * back and reports as usual.
      */
     public KeyboardData loadFileNow() {
-        Signature signature = Signature.read(mLayoutFile);
+        Signature signature = currentSignature();
         synchronized (this) {
             if (mClosed) return null;
             if (mLastKnownGood != null) return mLastKnownGood;
@@ -200,7 +214,8 @@ public final class TermuxInAppKeyboardLayoutLoader {
     }
 
     private KeyboardData loadBundled() {
-        KeyboardData bundled = KeyboardData.load(mResources, mFallbackResId);
+        KeyboardData bundled = KeyboardData.load(mResources,
+            TerlKeyboardLayout.forTerl(mFallbackResId, mContext));
         if (bundled == null)
             throw new IllegalStateException("Bundled layout could not be parsed");
         return LayoutModifier.modify(bundled, mLayoutOptions, mResources);

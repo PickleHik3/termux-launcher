@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
+import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.theme.NightMode;
 
 import java.util.ArrayList;
@@ -24,14 +25,18 @@ public final class SettingDeclarations {
 
     private SettingDeclarations() {}
 
-    /** Theme: System, Light or Dark, kept in termux.properties as night-mode system, false or true. */
+    /**
+     * Theme: System, Light, Dark or Black, kept in termux.properties as night-mode system, false,
+     * true or black.
+     */
     @NonNull
     public static final SettingDeclaration THEME_MODE = SettingDeclaration.choice("theme.mode",
         SettingDeclaration.Store.PROPERTIES, "night-mode",
-        Arrays.asList("system", "light", "dark"),
-        Arrays.asList(NightMode.SYSTEM.getName(), NightMode.FALSE.getName(), NightMode.TRUE.getName()),
+        Arrays.asList("system", "light", "dark", "black"),
+        Arrays.asList(NightMode.SYSTEM.getName(), NightMode.FALSE.getName(), NightMode.TRUE.getName(),
+            NightMode.BLACK.getName()),
         "system", false, SettingRefresh.THEME).described("Theme",
-        "Whether the launcher follows the system's light or dark setting, or stays light or dark.")
+        "Whether the launcher follows the system's light or dark setting, stays light or dark, or goes dark on true black.")
         .saidAs("too bright", "my eyes hurt at night", "eyes hurt at night", "dark mode",
             "light mode", "switch to the dark theme", "the screen is blinding");
 
@@ -147,14 +152,8 @@ public final class SettingDeclarations {
         .saidAs("swiping between pages is laggy", "my phone feels slow",
             "the glass looks too fancy");
 
-    /** Glass that blurs the live picture behind it as it changes. */
-    @NonNull
-    public static final SettingDeclaration LIVE_BLUR = SettingDeclaration.bool(
-        "glass.live_blur", SettingDeclaration.Store.APP_PREFERENCES, "live_blur", false,
-        SettingRefresh.RESTYLE).described("Live blur",
-        "Blurs whatever moves behind glass surfaces, not just the wallpaper.")
-        .saidAs("my battery drains too fast", "swiping between pages is laggy",
-            "the blur looks stale").notOffered();
+    // Live blur (glass.live_blur) answers through the app's LiveBlurSettingAdapter: its default
+    // depends on the desktop and the phone's RAM (ADR 0041), which no plain declaration can hold.
 
     /** The retro look of the terminal screen. */
     @NonNull
@@ -273,15 +272,447 @@ public final class SettingDeclarations {
         "Most-used apps page", "Adds a drawer page ranked by how often you open each app.")
         .saidAs("I want my most used apps first", "add a page of my favourite apps");
 
+    // ---- Terminals ----
+
+    /** The engine a new terminal runs on: Termux's own, or libghostty where this phone can load it. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_CORE = SettingDeclaration.choice(
+        "terminal.core", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERMINAL_ENGINE,
+        Arrays.asList("termux", "libghostty"), Arrays.asList("standard", "ghostty"), "termux", false,
+        SettingRefresh.LISTENER).described("Terminal core",
+        "Which engine new terminals run on.")
+        .saidAs("the terminal is slow", "use ghostty", "switch the terminal engine",
+            "the terminal draws some glyphs wrong").notOffered();
+
+    /** How many lines a terminal keeps, in termux.properties. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_SCROLLBACK = SettingDeclaration.integer(
+        "terminal.scrollback", SettingDeclaration.Store.PROPERTIES,
+        TermuxPropertyConstants.KEY_TERMINAL_TRANSCRIPT_ROWS,
+        TermuxPropertyConstants.IVALUE_TERMINAL_TRANSCRIPT_ROWS_MIN,
+        TermuxPropertyConstants.IVALUE_TERMINAL_TRANSCRIPT_ROWS_MAX, 100,
+        TermuxPropertyConstants.DEFAULT_IVALUE_TERMINAL_TRANSCRIPT_ROWS, SettingRefresh.RESTYLE)
+        .described("Scrollback", "How many lines a terminal keeps for scrolling back.")
+        .saidAs("I can't scroll back far enough", "keep more history in the terminal",
+            "the terminal forgets old output");
+
+    /** What the terminal bell does, in termux.properties. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_BELL = SettingDeclaration.choice(
+        "terminal.bell", SettingDeclaration.Store.PROPERTIES,
+        TermuxPropertyConstants.KEY_BELL_BEHAVIOUR,
+        Arrays.asList("vibrate", "beep", "ignore"),
+        Arrays.asList(TermuxPropertyConstants.VALUE_BELL_BEHAVIOUR_VIBRATE,
+            TermuxPropertyConstants.VALUE_BELL_BEHAVIOUR_BEEP,
+            TermuxPropertyConstants.VALUE_BELL_BEHAVIOUR_IGNORE),
+        TermuxPropertyConstants.DEFAULT_VALUE_BELL_BEHAVIOUR, false, SettingRefresh.RESTYLE)
+        .described("Bell", "What a terminal does when a program rings its bell.")
+        .saidAs("the phone vibrates when I press tab", "stop the terminal beeping",
+            "turn off the bell");
+
+    /** The terminal cursor's shape, in termux.properties; a program may still change it. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_CURSOR_STYLE = SettingDeclaration.choice(
+        "terminal.cursor_style", SettingDeclaration.Store.PROPERTIES,
+        TermuxPropertyConstants.KEY_TERMINAL_CURSOR_STYLE, Arrays.asList("block", "bar", "underline"),
+        Arrays.asList(TermuxPropertyConstants.VALUE_TERMINAL_CURSOR_STYLE_BLOCK,
+            TermuxPropertyConstants.VALUE_TERMINAL_CURSOR_STYLE_BAR,
+            TermuxPropertyConstants.VALUE_TERMINAL_CURSOR_STYLE_UNDERLINE),
+        "block", false, SettingRefresh.CURSOR)
+        .described("Cursor", "The terminal cursor's shape: a block, a bar or an underline.")
+        .saidAs("I want a thin cursor", "the cursor is too big", "use a bar cursor",
+            "I can't see the cursor");
+
+    /** How often a blinking cursor blinks, in termux.properties; what On writes. */
+    public static final int CURSOR_BLINK_ON_RATE = 600;
+
+    /**
+     * Whether the terminal cursor blinks, in termux.properties: a rate the terminal blinks at reads
+     * on, anything else off ({@link #cursorBlinkRate}), and On writes {@link #CURSOR_BLINK_ON_RATE}.
+     */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_CURSOR_BLINK = SettingDeclaration.choice(
+        "terminal.cursor_blink", SettingDeclaration.Store.PROPERTIES,
+        TermuxPropertyConstants.KEY_TERMINAL_CURSOR_BLINK_RATE, Arrays.asList("off", "on"),
+        Arrays.asList("0", Integer.toString(CURSOR_BLINK_ON_RATE)), "off", false,
+        SettingRefresh.CURSOR)
+        .readingStoredAs(SettingDeclarations::cursorBlinkStored)
+        .described("Cursor blink", "Whether the terminal cursor blinks.")
+        .saidAs("the cursor blinking is distracting", "make the cursor blink",
+            "stop the cursor blinking");
+
+    /** Lets the terminal's colours move with what is behind the glass, to stay readable. */
+    @NonNull
+    public static final SettingDeclaration TERMINAL_ADAPTIVE_LEGIBILITY = SettingDeclaration.bool(
+        "terminal.adaptive_legibility", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, false, SettingRefresh.RESTYLE)
+        .described("Adaptive legibility",
+            "Shifts the terminal's colours with what is behind the glass, so text stays readable.")
+        .saidAs("text is hard to read on my wallpaper", "the terminal text gets lost on the glass")
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
+    // ---- Linux apps ----
+
+    /** Which display Linux apps open on, in a build with the Wayland host. */
+    @NonNull
+    public static final SettingDeclaration LINUX_DISPLAY_SERVER = SettingDeclaration.choice(
+        "linux.display_server", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND, Arrays.asList("x11", "wayland"),
+        Arrays.asList("x11", "wayland"), TERMUX_APP.DEFAULT_LINUX_DISPLAY_BACKEND, false,
+        SettingRefresh.LISTENER).described("Display server",
+        "Whether Linux apps open on X11 or on Wayland, each app in its own window.")
+        .saidAs("open linux apps in their own windows", "use wayland", "go back to x11")
+        .notOffered();
+
+    // ---- Camera cutout ----
+
+    /** How the bar's rail and Floats keep clear of the camera: the phone's own report, or Custom. */
+    @NonNull
+    public static final SettingDeclaration CUTOUT_MODE = SettingDeclaration.choice(
+        "cutout.mode", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MODE, Arrays.asList("automatic", "custom"),
+        Arrays.asList(TERMUX_APP.STATUS_BAR_CUTOUT_AUTO, TERMUX_APP.STATUS_BAR_CUTOUT_CUSTOM),
+        "automatic", false, SettingRefresh.RESTYLE).described("Camera cutout",
+        "Keeps clear of the camera where the phone reports it, or where you place it.")
+        .saidAs("the camera covers the bar", "something is hidden under the camera",
+            "my phone reports the camera in the wrong place");
+
+    /** The room kept around the camera cutout, in dp. */
+    @NonNull
+    public static final SettingDeclaration CUTOUT_INSET = SettingDeclaration.integer(
+        "cutout.inset", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MARGIN, TERMUX_APP.MIN_STATUS_BAR_CUTOUT_MARGIN,
+        TERMUX_APP.MAX_STATUS_BAR_CUTOUT_MARGIN, 1, TERMUX_APP.DEFAULT_STATUS_BAR_CUTOUT_MARGIN,
+        SettingRefresh.RESTYLE).described("Room around the camera",
+        "How much space is kept clear around the camera cutout, in dp.")
+        .saidAs("things sit too close to the camera", "leave more room around the camera");
+
+    // ---- Keyboard: typing ----
+
+    @NonNull
+    public static final SettingDeclaration KEYBOARD_KEY_SOUND = SettingDeclaration.bool(
+        "keyboard.key_sound", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_SOUND_ENABLED,
+        TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_SOUND_ENABLED, SettingRefresh.LISTENER)
+        .described("Key sound", "Plays a click as you type on the launcher keyboard.")
+        .saidAs("the keyboard is silent", "turn off the typing sound", "keys should click");
+
+    @NonNull
+    public static final SettingDeclaration KEYBOARD_KEY_POPUP = SettingDeclaration.bool(
+        "keyboard.key_popup", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_POPUP, TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_POPUP,
+        SettingRefresh.LISTENER).described("Key preview",
+        "Shows the letter above your finger as you press a key.")
+        .saidAs("I can't see which key I pressed", "hide the key popups");
+
+    @NonNull
+    public static final SettingDeclaration KEYBOARD_HAPTICS = SettingDeclaration.bool(
+        "keyboard.haptics", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_IN_APP_KEYBOARD_HAPTICS_ENABLED,
+        TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_HAPTICS_ENABLED, SettingRefresh.LISTENER)
+        .described("Vibrate on keypress", "Gives a short vibration for each key you press.")
+        .saidAs("the keyboard vibrates too much", "stop the keyboard buzzing",
+            "I want to feel the keys");
+
+    /**
+     * The switch for Terl's tiling desktop and edit mode, off by default until the switch-over.
+     * Not in Settings and never offered by the Assistant; set it with {@code launcherctl config}.
+     */
+    @NonNull
+    public static final SettingDeclaration TERL_DESKTOP = SettingDeclaration.bool(
+        "terl.desktop", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_DESKTOP,
+        TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP, SettingRefresh.RESTYLE).described("Terl desktop",
+        "Opens on Home and Workspaces of windows, in place of the dock and status bar.")
+        .saidAs("turn on the tiling desktop", "try Terl").notOffered();
+
+    /**
+     * Under the Terl desktop, the extra-keys row above the keyboard; off by default (#424). Not
+     * offered by the Assistant until the switch-over, as {@link #TERL_DESKTOP} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration TERL_EXTRA_KEYS = SettingDeclaration.bool(
+        "terl.extra_keys", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_EXTRA_KEYS,
+        TERMUX_APP.DEFAULT_VALUE_TERL_EXTRA_KEYS, SettingRefresh.RESTYLE).described("Extra keys row",
+        "Shows a row of extra keys above the keyboard, for typing with your phone's own keyboard.")
+        .saidAs("show the extra keys", "bring back the key row above the keyboard").notOffered();
+
+    /**
+     * Under the Terl desktop, the control bar's Drawer item in Home's row; on by default (#436).
+     * Not offered by the Assistant until the switch-over, as {@link #TERL_DESKTOP} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration TERL_DRAWER_TOOL = SettingDeclaration.bool(
+        "terl.drawer_tool", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_DRAWER_TOOL,
+        TERMUX_APP.DEFAULT_VALUE_TERL_DRAWER_TOOL, SettingRefresh.RESTYLE).described("Drawer item",
+        "Shows the drawer's button in Home's bottom row.")
+        .saidAs("show the drawer button", "hide the drawer button").notOffered();
+
+    /**
+     * Under the Terl desktop, whether the control bar stays shown under the open app drawer; off
+     * by default, the drawer then reaching the screen's bottom edge. Its row is Terl Settings ›
+     * Home › App drawer; not offered by the Assistant until the switch-over, as
+     * {@link #TERL_DESKTOP} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration TERL_BAR_IN_DRAWER = SettingDeclaration.bool(
+        "terl.bar_in_drawer", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_IN_DRAWER, TERMUX_APP.DEFAULT_VALUE_TERL_BAR_IN_DRAWER,
+        SettingRefresh.LISTENER).described("Show the control bar in the drawer",
+        "Keeps the control bar under the app drawer while it is open.")
+        .saidAs("keep the bar when the drawer is open", "the drawer hides the control bar",
+            "make the drawer full height").notOffered();
+
+    /**
+     * Under the Terl desktop, the side the control bar's rail stands down in landscape (#427). Its
+     * row comes with the Control bar card (#452); until the switch-over it is not offered by the
+     * Assistant, as {@link #TERL_DESKTOP} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_RAIL_SIDE = SettingDeclaration.choice(
+        "bar.rail_side", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE, Arrays.asList("right", "left"),
+        Arrays.asList(TERMUX_APP.TERL_BAR_RAIL_SIDE_RIGHT, TERMUX_APP.TERL_BAR_RAIL_SIDE_LEFT),
+        "right", false, SettingRefresh.RESTYLE).described("Rail side",
+        "Which side of the screen the control bar stands down in landscape.")
+        .saidAs("move the bar to the left in landscape", "put the rail on the other side")
+        .notOffered();
+
+    /**
+     * Under the Terl desktop, the edge Home's A–Z letters stand along: off by default (the Home
+     * card's A–Z row). Terl's own value; v1's stored layout is not read for it.
+     */
+    @NonNull
+    public static final SettingDeclaration HOME_AZ_EDGE = SettingDeclaration.choice(
+        "home.az_edge", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_HOME_AZ_EDGE, Arrays.asList("off", "left", "right", "bottom"),
+        Arrays.asList(TERMUX_APP.TERL_HOME_AZ_EDGE_OFF, TERMUX_APP.TERL_HOME_AZ_EDGE_LEFT,
+            TERMUX_APP.TERL_HOME_AZ_EDGE_RIGHT, TERMUX_APP.TERL_HOME_AZ_EDGE_BOTTOM),
+        "off", false, SettingRefresh.RESTYLE).described("A–Z letters",
+        "Where Home's A–Z letters stand: off, or along the left, right or bottom edge.")
+        .saidAs("show the alphabet on Home", "put the letters on the right").notOffered();
+
+    /**
+     * Under the Terl desktop, whether Home's page glyph row stands under the Home grid (the Home
+     * card's Page dots): off by default, the control bar showing a dot per Home page.
+     */
+    @NonNull
+    public static final SettingDeclaration HOME_PAGE_DOTS = SettingDeclaration.bool(
+        "home.page_dots", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_HOME_PAGE_DOTS,
+        TERMUX_APP.DEFAULT_VALUE_TERL_HOME_PAGE_DOTS, SettingRefresh.RESTYLE).described("Page dots",
+        "Shows a row of Home's pages under the Home grid, beside the control bar's dots.")
+        .saidAs("show the page dots on Home", "hide the page row").notOffered();
+
+    /**
+     * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
+     * off by default. Its row is Terl Settings › Home; not offered by the Assistant until the
+     * switch-over, as {@link #TERL_DESKTOP} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration HOME_AI_PAGE = SettingDeclaration.bool(
+        "home.ai_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_AI_PAGE,
+        TERMUX_APP.DEFAULT_VALUE_TERL_AI_PAGE, SettingRefresh.LISTENER).described("AI page",
+        "Adds the Assistant as a page to the left of your first Home page.")
+        .saidAs("where is the assistant", "add the AI page", "I want to chat with the assistant",
+            "remove the assistant page").notOffered();
+
+    // ---- Home's icons and labels (Settings › Home; the Home card holds Labels too) ----
+
+    /** Whether Home's icons and folders carry their names (the Home card's Labels). */
+    @NonNull
+    public static final SettingDeclaration HOME_LABELS = SettingDeclaration.bool(
+        "home.labels", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_labels_shown",
+        true, SettingRefresh.RESTYLE).described("Labels",
+        "Shows the names under Home's icons and folders.")
+        .saidAs("hide the app names on Home", "show the names under the icons",
+            "no text under the icons");
+
+    /** The size of the names under Home's icons and folders. */
+    @NonNull
+    public static final SettingDeclaration HOME_LABEL_SIZE = SettingDeclaration.choice(
+        "home.label_size", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_label_size",
+        Arrays.asList("small", "default", "large"), Arrays.asList("small", "default", "large"),
+        "default", false, SettingRefresh.RESTYLE).described("Label size",
+        "How large the names under Home's icons and folders are.")
+        .saidAs("the names on Home are too small", "make the icon labels bigger",
+            "make the app names smaller");
+
+    /** A soft shadow under Home's names. */
+    @NonNull
+    public static final SettingDeclaration HOME_LABEL_SHADOW = SettingDeclaration.bool(
+        "home.label_shadow", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_home_label_shadow", true, SettingRefresh.RESTYLE).described("Label shadow",
+        "Puts a soft shadow under Home's names, so they read on a light wallpaper.")
+        .saidAs("can't read the app names on a light wallpaper", "remove the shadow under the labels");
+
+    /** A long name under a Home icon may take a second line. */
+    @NonNull
+    public static final SettingDeclaration HOME_LABEL_TWO_LINES = SettingDeclaration.bool(
+        "home.label_two_lines", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_home_label_two_lines", false, SettingRefresh.RESTYLE).described(
+        "Two-line labels", "Lets a long name under a Home icon take a second line.")
+        .saidAs("app names are cut off", "show the whole app name");
+
+    /** How tightly a Home folder packs its apps. */
+    @NonNull
+    public static final SettingDeclaration HOME_FOLDERS = SettingDeclaration.choice(
+        "home.folders", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_folder_density",
+        Arrays.asList("compact", "default", "comfortable"),
+        Arrays.asList("compact", "default", "comfortable"), "default", false,
+        SettingRefresh.RESTYLE).described("Folders", "How tightly a Home folder packs its apps.")
+        .saidAs("folders are too crowded", "fit more apps in a folder");
+
+    /** The face of the numbers on Home's clock and widgets. */
+    @NonNull
+    public static final SettingDeclaration HOME_NUMERALS = SettingDeclaration.choice(
+        "home.numerals", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, Arrays.asList("sans", "mono"),
+        Arrays.asList("sans", "mono"), TERMUX_APP.DEFAULT_APP_LAUNCHER_BUILTIN_WIDGET_STYLE, false,
+        SettingRefresh.RESTYLE).described("Widget numerals",
+        "Whether Home's clock and widgets draw their numbers plain or evenly spaced.")
+        .saidAs("change the clock's font", "use monospaced numbers on the widgets");
+
+    /** App icons drawn in grey. */
+    @NonNull
+    public static final SettingDeclaration HOME_MONOCHROME_ICONS = SettingDeclaration.bool(
+        "home.monochrome_icons", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_APP_LAUNCHER_BW_ICONS, TERMUX_APP.DEFAULT_APP_LAUNCHER_BW_ICONS,
+        SettingRefresh.RESTYLE).described("Monochrome icons", "Draws every app icon in grey.")
+        .saidAs("make the icons black and white", "the icons are too colourful");
+
+    // ---- Keys: the leader every desktop binding starts from ----
+
+    /**
+     * The leader (ADR 0042): the Terl key, Ctrl+Alt, or a Custom chord ({@code keys.leader_chord},
+     * which the app's adapter judges). The launcher's preference listener re-reads it.
+     */
+    @NonNull
+    public static final SettingDeclaration KEYS_LEADER = SettingDeclaration.choice("keys.leader",
+        SettingDeclaration.Store.APP_PREFERENCES, "keys_leader",
+        Arrays.asList("terl", "ctrl+alt", "custom"), Arrays.asList("terl", "ctrl+alt", "custom"),
+        "terl", false, SettingRefresh.LISTENER).described("Leader",
+        "What starts every shortcut: the Terl key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, "
+            + "or keys you choose.")
+        .saidAs("my shortcuts clash with an app", "Ctrl+Alt shortcuts get in the way",
+            "change the shortcut key", "use a different key for shortcuts");
+
+    /**
+     * The launcher keyboard's layout under Terl. Custom is the user's own layout.xml; the app's
+     * TerlKeyboardLayout holds the same names.
+     */
+    @NonNull
+    public static final SettingDeclaration KEYBOARD_LAYOUT = SettingDeclaration.choice(
+        "keyboard.layout", SettingDeclaration.Store.APP_PREFERENCES, "terl_keyboard_layout",
+        Arrays.asList("qwerty", "qwertz", "azerty", "dvorak", "colemak", "custom"),
+        Arrays.asList("qwerty", "qwertz", "azerty", "dvorak", "colemak", "custom"), "qwerty", false,
+        SettingRefresh.LISTENER).described("Keyboard layout",
+        "The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or "
+            + "your own layout.")
+        .saidAs("I use a different keyboard layout", "switch to dvorak", "use azerty",
+            "the keys are in the wrong place");
+
+    /**
+     * Under the Terl desktop, whether the control bar's reading slot stands (#428); on by default.
+     * Its row comes with the Control bar card (#452); until the switch-over it is not offered by
+     * the Assistant, as {@link #TERL_DESKTOP} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_READING = SettingDeclaration.bool(
+        "bar.reading", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_READING,
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING, SettingRefresh.RESTYLE).described("Reading",
+        "Shows one reading (CPU, GPU, memory, battery, weather or media) at the end of the bar's top row.")
+        .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
+
+    /**
+     * The reading the slot shows, as a tap on it chose last (#428). The slot's own tap writes it;
+     * not offered by the Assistant, as {@link #BAR_READING} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_READING_KIND = SettingDeclaration.choice(
+        "bar.reading_kind", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_READING_KIND,
+        Arrays.asList("cpu", "gpu", "ram", "battery", "weather", "media"),
+        Arrays.asList("cpu", "gpu", "ram", "battery", "weather", "media"),
+        "battery", false, SettingRefresh.RESTYLE).described("Reading shown",
+        "Which reading stands at the end of the bar's top row.")
+        .saidAs("show the weather on the bar", "show the memory on the bar").notOffered();
+
+    /**
+     * Under the Terl desktop, the control bar's margin in dp (#452); 0 stands it flush with square
+     * bottom corners. Until the switch-over it is not offered by the Assistant, as
+     * {@link #TERL_DESKTOP} is not.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
+        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_MARGIN,
+        TERMUX_APP.MIN_TERL_BAR_MARGIN, TERMUX_APP.MAX_TERL_BAR_MARGIN, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_MARGIN, SettingRefresh.RESTYLE).described("Margin",
+        "The air around the control bar, in dp. 0 stands it flush with the screen's edges.")
+        .saidAs("make the bar flush", "the bar floats too far from the edge").notOffered();
+
+    /** Under the Terl desktop, the gap between windows in dp (#423). Not offered until the switch-over. */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_GAP = SettingDeclaration.integer(
+        "windows.gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
+        TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Gap",
+        "The air between windows, in dp.").saidAs("windows are too close together").notOffered();
+
+    /** Whether the focused window wears a rim (#423). */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_RIM = SettingDeclaration.bool(
+        "windows.rim", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_RIM,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_RIM, SettingRefresh.RESTYLE).described("Rim",
+        "A line round the window that has the keys.").saidAs("I can't tell which window is focused")
+        .notOffered();
+
+    /** The rim's colour (#423): the accent, or one named colour. */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_RIM_COLOUR = SettingDeclaration.choice(
+        "windows.rim_colour", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR,
+        Arrays.asList("accent", "white", "red", "orange", "green", "blue"),
+        Arrays.asList("accent", "white", "red", "orange", "green", "blue"),
+        "accent", false, SettingRefresh.RESTYLE).described("Rim colour",
+        "The colour of the focused window's rim. Accent follows the Tint.")
+        .saidAs("change the window border colour", "the focused window outline colour").notOffered();
+
+    /** How much an unfocused window is dimmed, in percent (#423). */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_UNFOCUSED_DIM = SettingDeclaration.integer(
+        "windows.unfocused_dim", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TERL_WINDOWS_UNFOCUSED_DIM,
+        TERMUX_APP.MAX_TERL_WINDOWS_UNFOCUSED_DIM, 5,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
+        .described("Unfocused dim", "How much the windows without the keys are darkened, in percent.")
+        .saidAs("dim the windows I'm not typing in").notOffered();
+
+    /** A Linux window's opacity in percent (#423); an app may have its own. */
+    @NonNull
+    public static final SettingDeclaration LINUX_OPACITY = SettingDeclaration.integer(
+        "linux.opacity", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_LINUX_OPACITY,
+        TERMUX_APP.MIN_TERL_LINUX_OPACITY, TERMUX_APP.MAX_TERL_LINUX_OPACITY, 5,
+        TERMUX_APP.DEFAULT_VALUE_TERL_LINUX_OPACITY, SettingRefresh.RESTYLE).described("Opacity",
+        "How see-through Linux windows are, in percent. An app's own page can set its own.")
+        .saidAs("make Linux windows see-through").notOffered();
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
         Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST, TEXT_SIZE,
             ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
-            WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION, LIVE_BLUR,
+            WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION,
             TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
-            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE));
+            NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE,
+            TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
+            TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
+            CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_MARGIN,
+            HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
+            HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
+            WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, LINUX_OPACITY,
+            KEYS_LEADER,
+            KEYBOARD_LAYOUT));
 
     /**
      * The app-preferences keys the {@code group} reset removes: its declarations' keys, and the
@@ -314,6 +745,28 @@ public final class SettingDeclarations {
                 && declaration.key.equals(key)) return declaration;
         }
         return null;
+    }
+
+    /**
+     * The blink rate a stored {@code terminal-cursor-blink-rate} puts in force, read as Termux reads
+     * it: a rate inside the terminal's range blinks, anything else (0, too fast, too slow, not a
+     * number) is off and reads 0.
+     */
+    public static int cursorBlinkRate(@Nullable String stored) {
+        if (stored == null) return 0;
+        try {
+            int rate = Integer.parseInt(stored.trim());
+            return rate >= TermuxPropertyConstants.IVALUE_TERMINAL_CURSOR_BLINK_RATE_MIN
+                && rate <= TermuxPropertyConstants.IVALUE_TERMINAL_CURSOR_BLINK_RATE_MAX ? rate : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** A stored blink rate as the Blink choice reads it ({@link #cursorBlinkRate}): on or off. */
+    @NonNull
+    static String cursorBlinkStored(@Nullable String stored) {
+        return cursorBlinkRate(stored) > 0 ? Integer.toString(CURSOR_BLINK_ON_RATE) : "0";
     }
 
     @NonNull

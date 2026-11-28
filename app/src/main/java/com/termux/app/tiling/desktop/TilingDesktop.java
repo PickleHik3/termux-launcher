@@ -1,0 +1,3593 @@
+package com.termux.app.tiling.desktop;
+
+import android.content.Context;
+import android.graphics.RectF;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import com.termux.R;
+import com.termux.app.notice.AppNotice;
+import com.termux.app.terminal.DwindleTilingPolicy;
+import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.tiling.DwindleTree;
+import com.termux.app.tiling.GapPreview;
+import com.termux.app.tiling.FloatGeometry;
+import com.termux.app.tiling.LinuxRelaunch;
+import com.termux.app.tiling.LinuxWindowReturn;
+import com.termux.app.tiling.MaximisedLayout;
+import com.termux.app.tiling.SavedWorkspace;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.ScrollingColumns;
+import com.termux.app.tiling.ScrollingLayoutPolicy;
+import com.termux.app.tiling.TilingDesktopStore;
+import com.termux.app.tiling.TilingHostedIds;
+import com.termux.app.tiling.TilingInput;
+import com.termux.app.glass.GlassResidency;
+import com.termux.app.tiling.TilingLivePolicy;
+import com.termux.app.tiling.TilingStack;
+import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingWorkspace;
+import com.termux.app.tiling.TileGroup;
+import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.WorkspaceLayout;
+import com.termux.app.tiling.navigation.NavigationDrop;
+import com.termux.app.tiling.navigation.NavigationSettle;
+import com.termux.app.wall.BorderDrag;
+import com.termux.shared.logger.Logger;
+import com.termux.terminal.TerminalColors;
+import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TextStyle;
+import com.termux.view.TerminalView;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The tiling desktop's tracer (#418, behind the Terl switch): Home, which is v1's Home, then
+ * Workspaces of terminal windows below it, each laid out by Scrolling or Dwindle (#420, its
+ * {@link DwindleTree}). It joins the stack model
+ * ({@link TilingStack}), the Scrolling geometry ({@link ScrollingColumns}), the view
+ * ({@link TilingDesktopView}) and the activity ({@link Host}).
+ *
+ * <p>Each shell window's shell is drawn as one of the pane controller's hosted floats, the way a
+ * Terminal widget's is ({@link TilingHostedIds} names it), so it types, selects and scrolls as any
+ * pane does and takes the keyboard while focused. Only the Workspace in front and its neighbours,
+ * and in each only the windows on screen and a screen either side, hold a terminal view
+ * ({@link TilingLivePolicy}); the others' shells keep running with no view ("parked"), claimed
+ * here so v1's Terminal never adopts them ({@link #claimsShell}).
+ *
+ * <p>Every other kind is a tile too (#419): a Linux app and the X11 Display open as windows after
+ * the focused one, and draw through their kind's {@link TilingWindowContent}, which the activity
+ * lends ({@link Host#content}). The Assistant is no window: it is the AI page left of Home 1
+ * (ADR 0043). A Linux app outlives the launcher in the Linux windows
+ * host; after a restart the host replays what it runs and each app slots back into its saved
+ * window ({@link LinuxWindowReturn}); a saved window whose app is no longer running closes (it is
+ * not launched again).
+ *
+ * <p>A window can float (#421): a Float stands above its place's tiles at its own box
+ * ({@link FloatGeometry}, saved with the window), a Workspace's on its page and a Home page's in
+ * Home's own float layer ({@link Host#homeFloatLayer}). A pinned Float shows on every Workspace
+ * (one frame, in the view's pinned layer) and stays live while any Workspace is in front; a press
+ * on one owned by another place brings it into the Workspace in front.
+ *
+ * <p>The saved form ({@link TilingDesktopStore}) is written a second after a change and at once
+ * when the launcher pauses; a restart reads it back: a shell still running reattaches by its
+ * handle, and one that is gone opens again in its saved directory.
+ */
+public final class TilingDesktop implements TilingDesktopView.Listener {
+
+    /** What the desktop needs from the activity. */
+    public interface Host {
+        @Nullable TerminalPaneController panes();
+
+        /** Whether shells may be started now: the launcher's start has settled. */
+        boolean shellsReady();
+
+        /** The running shell with handle {@code handle}, or null. */
+        @Nullable TerminalSession liveShell(@NonNull String handle);
+
+        /** A new shell in {@code cwd} (null: the home directory), or null when none could start. */
+        @Nullable TerminalSession createShell(@Nullable String cwd);
+
+        /**
+         * A new shell running {@code command} (a program and its arguments) that stays behind as a
+         * shell when it ends; null when none could start, and the desktop then opens a plain one.
+         */
+        @Nullable default TerminalSession createCommandShell(@NonNull java.util.List<String> command,
+                                                             @Nullable String cwd, @Nullable String title) {
+            return null;
+        }
+
+        /**
+         * As {@link #createCommandShell(java.util.List, String, String)}; with {@code stayBehind}
+         * false the shell ends with its command (a window opened for one program closes with it).
+         */
+        @Nullable default TerminalSession createCommandShell(@NonNull java.util.List<String> command,
+                                                             @Nullable String cwd, @Nullable String title,
+                                                             boolean stayBehind) {
+            return createCommandShell(command, cwd, title);
+        }
+
+        void killShell(@NonNull TerminalSession shell);
+
+        /**
+         * Runs {@code close} at once, or after the user agrees when {@code shell} runs a program
+         * other than itself (v1's pane close prompt).
+         */
+        void confirmClose(@NonNull TerminalSession shell, @NonNull Runnable close);
+
+        /** Whether moves between places jump rather than slide. */
+        boolean reducedMotion();
+
+        /** What a window of {@code kind} shows, for every kind but a shell; null when this launcher has none. */
+        @Nullable TilingWindowContent content(@NonNull WindowKind kind);
+
+        /**
+         * Home's own float layer, pinned to Home's pages over their grid, where a Home page's
+         * Floats stand (#421); null when there is none.
+         */
+        @Nullable
+        default ViewGroup homeFloatLayer() {
+            return null;
+        }
+
+        /**
+         * Home's pages by their own ids, in order (v1's page ids, as v1's floats keep them); empty
+         * when that is not known yet. A Home page's Floats follow its id wherever it moves.
+         */
+        @NonNull
+        default List<Integer> homePageIds() {
+            return Collections.emptyList();
+        }
+
+        /** The Home page in front (or last in front), counting from 0. */
+        default int homePageInFront() {
+            return 0;
+        }
+
+        /**
+         * v1's Home (its pages and whatever stands with them) rides above Workspace 1: it has gone
+         * {@code travel} of its own height up (0 at rest, 1 wholly off the screen). A Workspace's
+         * air is see-through, so Home must never stand behind it. Called as the stack slides, so
+         * only a translation is set, and the visibility once it is away or back.
+         */
+        default void moveHome(float travel) {}
+
+        /** The Linux side of saved Workspaces (#431); null where Linux apps have no windows here. */
+        @Nullable default SavedLinuxApps savedLinuxApps() {
+            return null;
+        }
+    }
+
+    /**
+     * Told when the place in front is committed: the stack's own place, not a slide on its way (a
+     * drag toward Home that is let go back never reaches here). On every commit, the same place
+     * again included.
+     */
+    public interface CommitListener {
+        void frontCommitted(@NonNull Place front);
+    }
+
+    /** What saving and loading a saved Workspace's Linux apps needs from the Linux side (#431). */
+    public interface SavedLinuxApps {
+        /** The catalogue key Linux host window {@code linuxId} was launched from, or null. */
+        @Nullable String launchKey(long linuxId);
+
+        /**
+         * Launches each app again as a window of its own, finding it in the Linux app catalogue off
+         * the main thread; each answer comes back through {@code answer} on the main thread.
+         */
+        void relaunch(@NonNull List<SavedWorkspace.Relaunch> apps, @NonNull RelaunchAnswer answer);
+
+        /**
+         * The catalogue key when Linux host window {@code linuxId} is the window of a relaunch still
+         * outstanding (and it now answers it), else null: a window the user opens is never one.
+         */
+        @Nullable String claimRelaunched(long linuxId);
+    }
+
+    /** How a relaunch went (#431), by the desktop's window id. */
+    public interface RelaunchAnswer {
+        void launched(long windowId, @NonNull String key);
+
+        void notFound(long windowId);
+    }
+
+    /**
+     * Told after the desktop renders: the place in front, its windows or the focus may have
+     * changed. The control bar reads the front through {@link #front} and friends and redraws
+     * only when what it shows changed.
+     */
+    public interface FrontListener {
+        void onFrontChanged();
+    }
+
+    private static final String LOG_TAG = "TilingDesktop";
+    /** The smallest a window of another kind is usable at when it reports no minimum of its own, in dp. */
+    static final float DEFAULT_MIN_WIDTH_DP = 240f;
+    static final float DEFAULT_MIN_HEIGHT_DP = 200f;
+    /** A terminal cell when no terminal is shown to measure, in dp (the default font's). */
+    private static final float DEFAULT_CELL_WIDTH_DP = 7.2f;
+    private static final float DEFAULT_CELL_HEIGHT_DP = 15f;
+    /** How long after the last change the saved form is written. */
+    static final long SAVE_DEBOUNCE_MS = 1000L;
+    /**
+     * The longest saved Linux windows wait for the host's replay after the desktop starts: a host
+     * that runs but never replays must not leave them as empty frames for good.
+     */
+    static final long LINUX_REPLAY_BACKSTOP_MS = 5000L;
+    /**
+     * The longest a loaded saved Workspace's Linux window waits for its app to open again (#431):
+     * an app that never shows a window must not leave an empty frame for good.
+     */
+    static final long LINUX_RELAUNCH_BACKSTOP_MS = 60_000L;
+    private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "tiling-desktop-save");
+        thread.setDaemon(true);
+        return thread;
+    });
+    /**
+     * The saved form as last written in this process: an activity that comes back in the same
+     * process reads it rather than the file, which may still be on its way to disk.
+     */
+    @Nullable private static volatile String sProcessCopy;
+
+    @NonNull private final Host mHost;
+    @NonNull private WindowLook.Source mLook = WindowLook.DEFAULT;
+    /** {@link WindowLook#fingerprint} of the look the frames wear; null before the first. */
+    @Nullable private String mLookWorn;
+    @NonNull private final TilingDesktopStore mStore;
+    @NonNull private final Executor mWriter;
+    @NonNull private final TilingDesktopView mView;
+    private boolean mHasHome;
+    private final float mDensity;
+    @NonNull private TilingStack mStack;
+    /** Shell window id to the handle of its shell. */
+    @NonNull private final Map<Long, String> mShells = new HashMap<>();
+    /** Linux window id to the Linux windows host's id for the window it shows. */
+    @NonNull private final Map<Long, Long> mLinux = new HashMap<>();
+    /**
+     * Saved Linux windows waiting, after a restart, for the host's replay ({@link #linuxReplayEnded}):
+     * window id to the host id it showed, or {@link LinuxWindowReturn#NO_LINUX_ID}.
+     */
+    @NonNull private final Map<Long, Long> mLinuxWaiting = new HashMap<>();
+    /** What the host replayed so far, matched when the replay ends. */
+    @NonNull private final List<LinuxWindowReturn.Running> mReplayed = new ArrayList<>();
+    /** The replay ended (or there was no host to replay): a replayed window is a new one now. */
+    private boolean mLinuxSettled;
+    /** Loaded saved Workspaces' Linux windows waiting for their apps to open again (#431). */
+    @NonNull private final LinuxRelaunch mRelaunch = new LinuxRelaunch();
+    /** This desktop started in a new process, not as an activity recreated in the same one. */
+    private final boolean mStartedCold;
+    /** Windows of the other kinds whose content is in their frame now. */
+    @NonNull private final Set<Long> mAttached = new HashSet<>();
+    /** The window of another kind holding the keyboard, or {@link TilingStack#NO_WINDOW}. */
+    private long mContentFocus = TilingStack.NO_WINDOW;
+    /** Each Workspace's Scrolling state as last laid out, by the Workspace itself (numbers move). */
+    @NonNull private final Map<TilingWorkspace, ScrollingLayoutPolicy.State> mScrolling = new IdentityHashMap<>();
+    /** Each Dwindle Workspace's split tree, by the Workspace itself (numbers move). */
+    @NonNull private final Map<TilingWorkspace, DwindleTree> mDwindle = new IdentityHashMap<>();
+    /** The Dwindle Workspace in front as last laid out, for its holds; null when it is not Dwindle. */
+    @Nullable private DwindleTree.Tiles mFrontTiles;
+    /** The columns of minimised windows, kept aside so each comes back at its width (#425). */
+    @NonNull private final Map<Long, ScrollingLayoutPolicy.Column> mMinimisedColumns = new HashMap<>();
+    /** The Workspace's columns as a gap drag began; the release resizes from them. */
+    @Nullable private ScrollingLayoutPolicy.State mGapBase;
+    /**
+     * The running gap drag, worked out as it began ({@link GapPreview}): each move shows the frames
+     * moved and cut by its travel alone, no state, no allocation, no layout (ADR 0019, round 3);
+     * the release makes the change once.
+     */
+    @Nullable private GapPreview mGapPlan;
+    /** The drag's travel so far, as the plan lets the gap follow the finger. */
+    private float mGapDelta;
+    /** Which gap: the zone it began on. */
+    @Nullable private TilingInput.Zone mGapZone;
+    /** The Workspace the running gap drag resizes. */
+    @Nullable private TilingWorkspace mGapWorkspace;
+    /** A Dwindle gap drag's split ratio and span as it began. */
+    private float mGapBaseRatio;
+    private float mGapSpan;
+    private int mGapSplitCount;
+    /** The render after a gap drag lays the dragged columns out as they are, not pulled whole (see {@link #render}). */
+    private boolean mKeepDragged;
+    @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
+    @NonNull private final Runnable mSaveNow = this::saveNow;
+    @NonNull private final Runnable mReplayBackstop = this::linuxReplayBackstop;
+    @NonNull private final RectF mRoom = new RectF();
+    private boolean mDestroyed;
+    /**
+     * The desktop of the activity alive now: a relaunch answered after a recreate reaches the new
+     * desktop, which keeps the same windows waiting ({@link TilingDesktopStore.Saved#relaunch}).
+     */
+    @Nullable private static TilingDesktop sLive;
+    /** Relaunch answers for whichever desktop is alive when they come. */
+    private static final RelaunchAnswer LIVE_ANSWER = new RelaunchAnswer() {
+        @Override public void launched(long windowId, @NonNull String key) {
+            TilingDesktop desktop = sLive;
+            if (desktop != null) desktop.relaunchLaunched(windowId, key);
+        }
+        @Override public void notFound(long windowId) {
+            TilingDesktop desktop = sLive;
+            if (desktop != null) desktop.relaunchNotFound(windowId);
+        }
+    };
+    @Nullable private FrontListener mFrontListener;
+    /** The command the next new shell window of the focused window runs, while {@link #newTerminalRunning} opens it. */
+    @Nullable private java.util.List<String> mNextCommand;
+    @Nullable private String mNextTitle;
+    @NonNull private final RectF mFullRoom = new RectF();
+    /** Navigation mode is on (#433). */
+    private boolean mNavigating;
+    /** Navigation mode's centre with its band (live window residency): moves only past 0.75 of a level. */
+    private int mNavCentre;
+    /** The rings of places and windows and the routes of their glass (live window residency). */
+    @NonNull private final WindowResidency mResidency;
+    /** Levels a gesture is predicted to land on: warm ahead of it. */
+    @NonNull private final Set<Integer> mLandingLevels = new HashSet<>();
+    /** The levels the last render held views for. */
+    @NonNull private Set<Integer> mHeldLevels = Collections.emptySet();
+    /** A render is posted because the warm cap let go of a window this one built. */
+    private boolean mRerenderPosted;
+    /** A rest render when a warm window's dwell runs out. */
+    @NonNull private final Runnable mResidencyRest = this::residencyRest;
+    /** What the last render in navigation mode kept live around: the level, and its page's slid scroll (NaN for none). */
+    private int mNavRenderedCentre = Integer.MIN_VALUE;
+    private float mNavRenderedScroll = Float.NaN;
+
+    /**
+     * The desktop as it was left, or a first start: Home (when {@code hasHome}; without Home the
+     * stack starts at 1), then Workspace 1 with one terminal. Its view is {@link #view()}, for the
+     * activity to place.
+     */
+    public TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
+                         boolean hasHome) {
+        this(context, host, store, hasHome, WRITER);
+    }
+
+    /** {@link #TilingDesktop(Context, Host, TilingDesktopStore, boolean)} writing through {@code writer}. */
+    @VisibleForTesting
+    TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
+                  boolean hasHome, @NonNull Executor writer) {
+        mHost = host;
+        mWriter = writer;
+        mStore = store;
+        mHasHome = hasHome;
+        mDensity = context.getResources().getDisplayMetrics().density;
+        mResidency = new WindowResidency(com.termux.app.chrome.LiveBlurSwitch.residencyTier(context));
+        String copy = sProcessCopy;
+        mStartedCold = copy == null;
+        TilingDesktopStore.Saved saved = copy != null ? TilingDesktopStore.decode(copy) : store.load();
+        // Home is one level of the stack; paging among its pages stays v1's Home's own, and the
+        // stack keeps a page per Home page, by its id, for their Floats. Pages not known yet keep
+        // the saved ones.
+        int homePages = !hasHome ? 0 : Math.max(1, saved != null ? saved.stack.homePageCount() : 1);
+        if (saved != null) {
+            mStack = saved.stack;
+            // A fresh start (read from the file, not this process's copy) never comes back full
+            // screen: the home screen returns with its bar (round 4); a recreate keeps it.
+            if (copy == null) mStack.leaveAllFullScreen();
+            mStack.setHomePageCount(homePages);
+            mShells.putAll(saved.shells);
+            // Windows of a loaded saved Workspace still waiting for their apps keep waiting (#431).
+            for (long id : saved.relaunch.windows()) {
+                mRelaunch.await(id, saved.relaunch.appIdOf(id), saved.relaunch.keyOf(id));
+            }
+            // Linux windows wait for the host's replay; until then their frames stand empty.
+            for (TilingWindow window : allWindows()) {
+                if (window.kind() != WindowKind.LINUX_APP || mRelaunch.isWaiting(window.id())) continue;
+                Long linuxId = saved.linux.get(window.id());
+                mLinuxWaiting.put(window.id(), linuxId != null ? linuxId : LinuxWindowReturn.NO_LINUX_ID);
+            }
+        } else {
+            mStack = TilingStack.firstStart(homePages, null);
+        }
+        if (hasHome) syncHomePages();
+        mView = new TilingDesktopView(context, this, hasHome);
+        int background = TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND];
+        mView.setGroundColor(ColorUtils.blendARGB(background | 0xFF000000, 0xFF000000, 0.35f));
+        mView.moveTo(currentLevel(), false);
+        mHandler.postDelayed(mReplayBackstop, LINUX_REPLAY_BACKSTOP_MS);
+        if (!mRelaunch.isEmpty()) armRelaunchBackstop(mRelaunch.windows());
+        sLive = this;
+        Logger.logInfo(LOG_TAG, "Started " + (saved != null ? "from the saved form" : "fresh") + " on "
+            + mStack.current() + " with " + mStack.workspaceCount() + " Workspaces");
+    }
+
+    /**
+     * Use Terl as changed at runtime. Terminal drops Home: its Floats move to the waiting Workspace
+     * as Floats and the desktop opens on Workspace 1 when Home was in front. Home screen puts Home
+     * back above Workspace 1; the Workspaces and their windows stay as they were.
+     */
+    public void setHasHome(boolean hasHome) {
+        if (mDestroyed || mHasHome == hasHome) return;
+        mHasHome = hasHome;
+        mStack.setHomePageCount(hasHome ? 1 : 0);
+        if (hasHome) syncHomePages();
+        mView.setHasHome(hasHome);
+        placeChanged();
+    }
+
+    /**
+     * The windows' look (#423): the gap, corners, rim, dim and a Linux window's opacity, as the
+     * settings give them. Called when the desktop is made and whenever one of them changes.
+     */
+    public void setWindowLook(@NonNull WindowLook.Source look) {
+        if (mDestroyed) return;
+        mLook = look;
+        String worn = WindowLook.fingerprint(look);
+        boolean changed = !worn.equals(mLookWorn);
+        mLookWorn = worn;
+        if (changed) mView.setLook(look);
+        applyLinuxLooks();
+        if (changed && mView.getWidth() > 0) render();
+    }
+
+    /** Every attached Linux window takes its opacity (its app's own, else the global one). */
+    private void applyLinuxLooks() {
+        for (Long id : mAttached) {
+            Long linuxId = mLinux.get(id);
+            TilingDesktopView.WindowFrame frame = linuxId == null ? null : mView.frameOf(id);
+            if (frame != null) frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(linuxId)));
+        }
+    }
+
+    /** Whether the stack has a Home now. */
+    public boolean hasHome() {
+        return mHasHome;
+    }
+
+    @NonNull
+    public View view() {
+        return mView;
+    }
+
+    // ---- reading ---------------------------------------------------------------------------------
+
+    @VisibleForTesting
+    @NonNull
+    TilingStack stack() {
+        return mStack;
+    }
+
+    /** The handle of window {@code windowId}'s shell, or null. */
+    @VisibleForTesting
+    @Nullable
+    String handleOf(long windowId) {
+        return mShells.get(windowId);
+    }
+
+    /** Forgets this process's copy of the saved form, as a new process starts without one. */
+    @VisibleForTesting
+    static void forgetProcessCopy() {
+        sProcessCopy = null;
+    }
+
+    /** Whether a Workspace, not Home, is the place in front. */
+    public boolean isWorkspaceInFront() {
+        return !mStack.current().isHome();
+    }
+
+    /**
+     * The kind of the window in front, or null on Home and in an empty Workspace: the control bar
+     * shows a kind's own tools from it.
+     */
+    @Nullable
+    public WindowKind frontKind() {
+        return isWorkspaceInFront() ? mStack.frontKind() : null;
+    }
+
+    /** The window showing Linux host window {@code linuxId}, or {@link TilingStack#NO_WINDOW}. */
+    @VisibleForTesting
+    long windowOfLinux(long linuxId) {
+        for (Map.Entry<Long, Long> entry : mLinux.entrySet()) {
+            if (entry.getValue() == linuxId) return entry.getKey();
+        }
+        return TilingStack.NO_WINDOW;
+    }
+
+    /**
+     * The control bar's Mouse mode, for the focused window of the Workspace in front: its content
+     * switches between touchpad and direct touch ({@link TilingWindowContent#toggleMouseMode}).
+     * False when nothing switched: Home, a shell, a kind with no mouse mode, a window not on screen.
+     */
+    public boolean toggleFrontMouseMode() {
+        long id = frontFocusedWindowId();
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        TilingWindowContent content = window == null || !mAttached.contains(id) ? null
+            : mHost.content(window.kind());
+        return content != null && content.toggleMouseMode(id, contentIdOf(window));
+    }
+
+    /**
+     * The control bar's Keyboard, for the focused window of the Workspace in front when it is of a
+     * kind with content of its own ({@link TilingWindowContent#toggleKeyboard}). False when the
+     * window did not take it: a shell's keyboard is the launcher's own, which the caller toggles.
+     */
+    public boolean toggleFrontKeyboard() {
+        long id = frontFocusedWindowId();
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        TilingWindowContent content = window == null || !mAttached.contains(id) ? null
+            : mHost.content(window.kind());
+        return content != null && content.toggleKeyboard(id, contentIdOf(window));
+    }
+
+    /** Whoever reads the place in front ({@link FrontListener}); null for none. */
+    public void setFrontListener(@Nullable FrontListener listener) {
+        mFrontListener = listener;
+    }
+
+    @Nullable private CommitListener mCommitListener;
+
+    /** Who hears the place in front committed ({@link CommitListener}); null for none. */
+    public void setCommitListener(@Nullable CommitListener listener) {
+        mCommitListener = listener;
+    }
+
+    /** The place in front: a Home page or a Workspace. */
+    @NonNull
+    public Place front() {
+        return mStack.current();
+    }
+
+    /** The windows of the Workspace in front in the order they stand, Floats last; none on Home. */
+    @NonNull
+    public List<TilingWindow> frontWindows() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return workspace == null ? Collections.emptyList() : workspace.windows();
+    }
+
+    /** The window whose icon stands for the Workspace in front; null on Home or when it is empty. */
+    @Nullable
+    public TilingWindow frontMainWindow() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return workspace == null ? null : workspace.mainWindow();
+    }
+
+    /** The focused window of the Workspace in front, or {@link TilingStack#NO_WINDOW}. */
+    public long frontFocusedWindowId() {
+        return isWorkspaceInFront() ? mStack.focusedWindowId() : TilingStack.NO_WINDOW;
+    }
+
+    /**
+     * Focuses window {@code windowId}, going to its place; a minimised window is shown again (a tap
+     * on its mark). False when there is no such window.
+     */
+    public boolean focusWindow(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        if (mDestroyed || window == null) return false;
+        // A minimised window in focus (the only one its Workspace had) is shown by going to it.
+        if (mStack.focusedWindowId() == windowId && isWorkspaceInFront() && !window.isMinimised()) return true;
+        Place before = mStack.current();
+        if (!mStack.focusWindow(windowId)) return false;
+        if (!before.equals(mStack.current())) placeChanged();
+        else focusChanged();
+        return true;
+    }
+
+    // ---- Overview (#430) -------------------------------------------------------------------------
+
+    /**
+     * A copy of the stack as it stands, for Overview to read its rows from; changing the copy
+     * changes nothing here. Its window ids are the desktop's own, and each Dwindle Workspace's
+     * layout state is its tree as last laid out (the stack's own is written only on a save).
+     */
+    @NonNull
+    public TilingStack snapshot() {
+        try {
+            TilingStack copy = TilingStack.fromJson(mStack.toJson());
+            for (int number = 1; number <= mStack.workspaceCount(); number++) {
+                TilingWorkspace workspace = mStack.workspace(number);
+                DwindleTree tree = workspace == null ? null : mDwindle.get(workspace);
+                if (tree != null && workspace.layout() == WorkspaceLayout.DWINDLE) {
+                    copy.setLayoutState(number, tree.encode());
+                }
+            }
+            return copy;
+        } catch (TilingStack.SavedFormException e) {
+            // The stack writes what it reads; a failure here is a bug, and an empty stack shows it.
+            Logger.logError(LOG_TAG, "Could not copy the stack: " + e.getMessage());
+            return TilingStack.empty(mHasHome ? 1 : 0);
+        }
+    }
+
+    /** Window {@code windowId}'s running shell; null for another kind or while it has none. */
+    @Nullable
+    public TerminalSession windowShell(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        return window == null || window.kind() != WindowKind.SHELL ? null : shellOf(windowId);
+    }
+
+    /** What window {@code windowId}'s shell titles itself now; null for another kind or none. */
+    @Nullable
+    public String shellTitle(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        if (window == null || window.kind() != WindowKind.SHELL) return null;
+        TerminalSession shell = shellOf(windowId);
+        return shell == null ? null : shell.getTitle();
+    }
+
+    /**
+     * Moves window {@code windowId} to {@code place}, last in it ({@link TilingStack#moveWindow});
+     * the place in front stays. False when nothing moved.
+     */
+    public boolean moveWindow(long windowId, @NonNull Place place) {
+        if (mDestroyed) return false;
+        int before = currentLevel();
+        if (!mStack.moveWindow(windowId, place)) return false;
+        afterRearrange(before);
+        return true;
+    }
+
+    /**
+     * Window {@code windowId} joins {@code targetId}'s tile as a tab, wherever either stands
+     * ({@link TilingStack#joinTab}). False when nothing changed.
+     */
+    public boolean joinTab(long windowId, long targetId) {
+        if (mDestroyed) return false;
+        int before = currentLevel();
+        if (!mStack.joinTab(windowId, targetId)) return false;
+        afterRearrange(before);
+        return true;
+    }
+
+    // ---- a held mark's window menu (#425) ---------------------------------------------------------
+
+    /**
+     * Window {@code windowId} takes {@code targetId}'s slot in their Workspace's tile order (a mark
+     * dragged sideways onto another): before it when it came from the right, after it from the
+     * left; a window sharing a tile leaves it. Under Dwindle the tiles stay and the windows move
+     * through them. False when nothing moved (a Float, another Workspace's window, the same slot).
+     */
+    public boolean reorderWindow(long windowId, long targetId) {
+        if (mDestroyed || windowId == targetId) return false;
+        Place place = mStack.placeOf(windowId);
+        if (place == null || place.isHome() || !place.equals(mStack.placeOf(targetId))) return false;
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        TilingWindow window = mStack.window(windowId);
+        TilingWindow target = mStack.window(targetId);
+        if (workspace == null || window == null || target == null || window.isFloat() || target.isFloat())
+            return false;
+        int from = groupIndexOf(workspace, windowId);
+        int to = groupIndexOf(workspace, targetId);
+        boolean alone = workspace.groups().get(from).windows().size() == 1;
+        if (from == to && alone) return false;
+        // Counted once the window has left its slot: a lone window's going shifts the later ones back.
+        int index = to < from ? to : (alone ? to : to + 1);
+        if (from == to) index = to + 1;
+        if (!mStack.moveWithin(windowId, index)) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
+        if (tree != null) tree.reorder(DwindleTree.tilesOf(workspace));
+        focusChanged();
+        return true;
+    }
+
+    /**
+     * Stacks window {@code windowId} below {@code targetId} in its column ({@link TilingStack#stack});
+     * refused under Dwindle and where the column is full. False when nothing changed.
+     */
+    public boolean stackWindow(long windowId, long targetId) {
+        if (mDestroyed) return false;
+        int before = currentLevel();
+        if (!mStack.stack(windowId, targetId)) return false;
+        afterRearrange(before);
+        return true;
+    }
+
+    /** Window {@code windowId} leaves its stack or tabs as a tile of its own just after them; false when it shares none. */
+    public boolean separateWindow(long windowId) {
+        if (mDestroyed) return false;
+        Place place = mStack.placeOf(windowId);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        int group = workspace == null ? -1 : groupIndexOf(workspace, windowId);
+        if (group < 0 || workspace.groups().get(group).windows().size() < 2) return false;
+        if (!mStack.moveWithin(windowId, group + 1)) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        focusChanged();
+        return true;
+    }
+
+    /**
+     * Minimises window {@code windowId} or shows it again ({@link TilingStack#setMinimised}): it
+     * keeps its mark, dimmed, and a tap on the mark (focusing it) shows it. False when nothing changed.
+     */
+    public boolean setWindowMinimised(long windowId, boolean minimised) {
+        if (mDestroyed) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        Place place = mStack.placeOf(windowId);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        // Its column is kept aside, so it comes back at the width it had.
+        ScrollingLayoutPolicy.Column column = minimised && workspace != null
+            ? ScrollingColumns.columnOf(mScrolling.get(workspace), windowId) : null;
+        if (!mStack.setMinimised(windowId, minimised)) return false;
+        if (column != null) mMinimisedColumns.put(windowId, column);
+        focusChanged();
+        return true;
+    }
+
+    /** Maximises tile {@code windowId}, or puts it back ({@link TilingStack#setMaximised}); false when nothing changed. */
+    public boolean toggleWindowMaximised(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        if (mDestroyed || window == null) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        if (!mStack.setMaximised(windowId, !window.isMaximised())) return false;
+        focusChanged();
+        return true;
+    }
+
+    /**
+     * Sets the column of Scrolling tile {@code windowId} in the Workspace in front to {@code fraction}
+     * of the viewport, a preset for the orientation ({@link ScrollingLayoutPolicy#setWidthPreset});
+     * false when nothing changed.
+     */
+    public boolean setWindowWidth(long windowId, float fraction) {
+        if (mDestroyed) return false;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        ScrollingLayoutPolicy.State state = workspace == null ? null : mScrolling.get(workspace);
+        if (state == null || workspace.layout() != WorkspaceLayout.SCROLLING) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        ScrollingLayoutPolicy.State next = ScrollingLayoutPolicy.setWidthPreset(state, viewport(), windowId, fraction);
+        if (next == state) return false;
+        mScrolling.put(workspace, next);
+        render();
+        scheduleSave();
+        return true;
+    }
+
+    /** Whether the screen is in landscape: the width a new window opens at. */
+    public boolean landscapeNow() {
+        return screenLandscape();
+    }
+
+    private boolean screenLandscape() {
+        return mView.getResources().getConfiguration().orientation
+            == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    /** Whether window {@code windowId}'s content takes a scale of its own (a Wayland app's window). */
+    public boolean windowTakesScale(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        TilingWindowContent content = window == null ? null : mHost.content(window.kind());
+        return content != null && content.takesScale(windowId, contentIdOf(window));
+    }
+
+    /** Puts out window {@code windowId}'s Scale control; false when its content has none or is not shown. */
+    public boolean showWindowScale(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        TilingWindowContent content = window == null || !mAttached.contains(windowId) ? null
+            : mHost.content(window.kind());
+        return content != null && content.showScale(windowId, contentIdOf(window));
+    }
+
+    /**
+     * Closes window {@code windowId} as the Close key does: it is focused first, and a shell running
+     * a program asks before it goes ({@link Host#confirmClose}).
+     */
+    public void closeWindowAsked(long windowId) {
+        if (mDestroyed || !focusWindow(windowId)) return;
+        closeFocused();
+    }
+
+    /**
+     * {@code state} with the columns kept aside for {@code workspace}'s windows that are shown again
+     * (#425); each is used once. A window gone, or moved to another Workspace, drops its column.
+     */
+    @Nullable
+    private ScrollingLayoutPolicy.State withRestoredColumns(@NonNull TilingWorkspace workspace,
+                                                            @Nullable ScrollingLayoutPolicy.State state) {
+        if (mMinimisedColumns.isEmpty()) return state;
+        for (java.util.Iterator<Map.Entry<Long, ScrollingLayoutPolicy.Column>> it =
+                mMinimisedColumns.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Long, ScrollingLayoutPolicy.Column> entry = it.next();
+            TilingWindow window = mStack.window(entry.getKey());
+            if (window == null || window.isFloat()) {
+                it.remove();
+                continue;
+            }
+            if (window.isMinimised() || !workspace.tiledWindows().contains(window)) continue;
+            it.remove();
+            if (state != null && ScrollingColumns.columnOf(state, window.id()) == null)
+                state = ScrollingColumns.withColumn(state, entry.getValue());
+        }
+        return state;
+    }
+
+    private static int groupIndexOf(@NonNull TilingWorkspace workspace, long windowId) {
+        List<TileGroup> groups = workspace.groups();
+        for (int i = 0; i < groups.size(); i++)
+            for (TilingWindow window : groups.get(i).windows()) if (window.id() == windowId) return i;
+        return -1;
+    }
+
+    /** Goes to {@code place}, landing on the window it last had focused; false when it is not there. */
+    public boolean goTo(@NonNull Place place) {
+        if (mDestroyed) return false;
+        if (place.equals(mStack.current())) return true;
+        if (!mStack.goTo(place)) return false;
+        placeChanged();
+        return true;
+    }
+
+    /**
+     * Windows moved between or within places: a Workspace left empty goes and the ones below it
+     * renumber, so the place in front may stand at another level now.
+     */
+    private void afterRearrange(int levelBefore) {
+        if (mView.isResizingGap()) endDragOnChange();
+        if (currentLevel() != levelBefore) placeChanged();
+        else focusChanged();
+    }
+
+    /**
+     * Split (round 3): a new terminal, in the focused window's directory, divides the focused window
+     * along its longer side ({@link ScrollingLayoutPolicy#splitWay}): top over bottom stacks it
+     * under the focused window in its column; side by side halves the column into two columns
+     * ({@link ScrollingLayoutPolicy#splitBeside}). Under Dwindle a new window already splits the
+     * focused tile along its longer side (or joins it as a tab when too small), so Split is a new
+     * window there; from Home, on a Float or with nothing focused it is a new window too.
+     */
+    public void split() {
+        split(false);
+    }
+
+    /**
+     * {@link #split()} along the window's longer side, or the other way when {@code otherWay}
+     * (leader+Shift+J, K2): top over bottom where Split would go side by side and the reverse
+     * (where the other way has no room, Split's own way); under Dwindle the new window takes the
+     * focused tile's shorter side.
+     */
+    private void split(boolean otherWay) {
+        if (mDestroyed) return;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        long focused = workspace == null ? TilingStack.NO_WINDOW : mStack.focusedWindowId();
+        TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        if (otherWay && workspace != null && window != null && !window.isFloat() && !window.isMinimised()
+            && workspace.layout() == WorkspaceLayout.DWINDLE) {
+            splitDwindleAcross(workspace, focused);
+            return;
+        }
+        if (workspace == null || window == null || window.isFloat() || window.isMinimised()
+            || workspace.layout() != WorkspaceLayout.SCROLLING) {
+            openTerminal();
+            return;
+        }
+        if (mView.isResizingGap()) endDragOnChange();
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
+        if (before == null) before = ScrollingColumns.sync(workspace, ScrollingColumns.decode(workspace.layoutState()), viewport);
+        ScrollingLayoutPolicy.SplitWay way = ScrollingLayoutPolicy.splitWay(before, viewport, focused);
+        if (otherWay) way = ScrollingLayoutPolicy.otherWay(before, viewport, focused, way);
+        long opened = openShellTile(null, false);
+        if (opened == TilingStack.NO_WINDOW || opened == focused) {
+            focusChanged();
+            return;
+        }
+        if (way == ScrollingLayoutPolicy.SplitWay.STACK && mStack.stack(opened, focused)) {
+            focusChanged();
+            return;
+        }
+        // Side by side: the column and the new one share what the column had.
+        ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
+        mScrolling.put(workspace, ScrollingLayoutPolicy.splitBeside(synced, viewport, focused, opened));
+        focusChanged();
+    }
+
+    /** Leader+Shift+J under Dwindle: a new terminal takes the focused tile's shorter side, or joins it as a tab when too small. */
+    private void splitDwindleAcross(@NonNull TilingWorkspace workspace, long focused) {
+        DwindleTree tree = treeOf(workspace);
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        tree.sync(DwindleTree.tilesOf(workspace), viewport.width, viewport.height, viewport.gap);
+        float[] room = tree.roomOf(focused, viewport.width, viewport.height, viewport.gap);
+        DwindleTree.Tile tile = tree.tileOf(focused);
+        // Opened as a plain tile: the fit is judged here, on the axis this split takes (the
+        // shorter side), not on the longer one a new window's own check would use.
+        long opened = mStack.open(shellSpec(null));
+        if (room == null || tile == null || opened == focused) {
+            focusChanged();
+            return;
+        }
+        float width = room[2] - room[0];
+        float height = room[3] - room[1];
+        boolean sideBySide = width <= height;
+        if (fit(viewport).splitsAcross(width, height, tile, new DwindleTree.Tile(new long[] {opened}, opened),
+                sideBySide)) {
+            tree.placeBeside(opened, focused, sideBySide, false);
+            mDwindle.put(workspace, tree);
+        } else {
+            mStack.joinTab(opened, focused);
+        }
+        focusChanged();
+    }
+
+    // ---- the chord table's moves (round 3, K1-K10) -----------------------------------------------
+
+    /** Under Dwindle, focus the tile on {@code side} of the focused one; false when there is none (or not Dwindle). */
+    private boolean focusTileToward(@NonNull BorderDrag.Border side) {
+        if (!isWorkspaceInFront() || mFrontTiles == null) return false;
+        long next = tileToward(side);
+        if (next == ScrollingLayoutPolicy.NO_WINDOW || !mStack.focusWindow(next)) return false;
+        focusChanged();
+        return true;
+    }
+
+    /** Leader+PageUp / PageDown (K6): the place above or below, Home at the top. */
+    private void stepPlace(int step) {
+        int target = currentLevel() + step;
+        if (target < (mHasHome ? 0 : 1) || target > mStack.workspaceCount()) return;
+        goTo(target == 0 ? Place.home(mStack.homePage()) : Place.workspace(target));
+    }
+
+    /**
+     * Leader+[ and ] (K3, {@link TilingStack#consumeOrExpel}): the column a window joins keeps its
+     * width; a window leaving a stack and the stack keep the stack's.
+     */
+    private void consumeOrExpelFront(int step) {
+        long id = mStack.focusedWindowId();
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        if (workspace == null || id == TilingStack.NO_WINDOW || workspace.layout() != WorkspaceLayout.SCROLLING) return;
+        if (mView.isResizingGap()) endDragOnChange();
+        int g = groupIndexOf(workspace, id);
+        if (g < 0) return;
+        TileGroup group = workspace.groups().get(g);
+        ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
+        // The column whose width the result keeps: the stack being left, or the neighbour joined.
+        ScrollingLayoutPolicy.Column kept = null;
+        long other = TilingStack.NO_WINDOW;
+        if (before != null) {
+            if (group.windows().size() > 1) {
+                kept = ScrollingColumns.columnOf(before, group.windows().get(0).id());
+                other = group.windows().get(0).id() == id ? group.windows().get(1).id() : group.windows().get(0).id();
+            } else if (g + step >= 0 && g + step < workspace.groups().size()) {
+                kept = ScrollingColumns.columnOf(before, workspace.groups().get(g + step).windows().get(0).id());
+            }
+        }
+        if (!mStack.consumeOrExpel(id, step)) return;
+        if (before != null && kept != null) {
+            ScrollingLayoutPolicy.Viewport viewport = viewport();
+            ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
+            synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, id, kept.widthFraction, kept.preset);
+            if (other != TilingStack.NO_WINDOW) {
+                synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, other, kept.widthFraction, kept.preset);
+            }
+            mScrolling.put(workspace, synced);
+        }
+        focusChanged();
+    }
+
+    /**
+     * The width each column had before leader+Shift+F made it full (K8): the column's, kept under
+     * every window it holds, so focus moving within a stack still finds it; a window's entry goes
+     * when it closes, and the column's when the toggle gives the width back.
+     */
+    @NonNull private final Map<Long, ScrollingLayoutPolicy.Column> mBeforeFullWidth = new HashMap<>();
+
+    /**
+     * The keys' resizes (K1, K8): under Scrolling the focused column's width steps (R), moves by a
+     * tenth (minus, equals) or goes full and back, and a stacked window's height moves by a tenth;
+     * under Dwindle a tenth moves the nearest split that way.
+     */
+    private void resizeFront(@NonNull TilingInput.Command command) {
+        long id = mStack.focusedWindowId();
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (workspace == null || window == null || window.isFloat()) return;
+        if (mView.isResizingGap()) endDragOnChange();
+        float nudge = ScrollingLayoutPolicy.NUDGE;
+        if (workspace.layout() == WorkspaceLayout.DWINDLE) {
+            DwindleTree tree = mDwindle.get(workspace);
+            if (tree == null) return;
+            boolean changed;
+            switch (command) {
+                case NARROWER: changed = tree.resizeTile(id, true, -nudge); break;
+                case WIDER: changed = tree.resizeTile(id, true, nudge); break;
+                case SHORTER: changed = tree.resizeTile(id, false, -nudge); break;
+                case TALLER: changed = tree.resizeTile(id, false, nudge); break;
+                default: changed = false; break;
+            }
+            if (changed) focusChanged();
+            return;
+        }
+        ScrollingLayoutPolicy.State state = mScrolling.get(workspace);
+        if (state == null) return;
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        ScrollingLayoutPolicy.State next;
+        switch (command) {
+            case WIDTH_NEXT: next = ScrollingLayoutPolicy.cycleWidth(state, viewport, id, 1); break;
+            case WIDTH_PREVIOUS: next = ScrollingLayoutPolicy.cycleWidth(state, viewport, id, -1); break;
+            case NARROWER: next = ScrollingLayoutPolicy.nudgeWidth(state, viewport, id, -nudge); break;
+            case WIDER: next = ScrollingLayoutPolicy.nudgeWidth(state, viewport, id, nudge); break;
+            case SHORTER: next = ScrollingLayoutPolicy.nudgeHeight(state, viewport, id, -nudge); break;
+            case TALLER: next = ScrollingLayoutPolicy.nudgeHeight(state, viewport, id, nudge); break;
+            case FULL_WIDTH: {
+                ScrollingLayoutPolicy.Column column = ScrollingColumns.columnContaining(state, id);
+                if (column == null) return;
+                ScrollingLayoutPolicy.Column was = mBeforeFullWidth.get(id);
+                for (int row = 0; row < column.windowCount(); row++) mBeforeFullWidth.remove(column.windowAt(row));
+                if (column.widthFraction >= 1f && was != null) {
+                    next = ScrollingLayoutPolicy.withWidthOf(state, viewport, id, was.widthFraction, was.preset);
+                } else {
+                    if (column.widthFraction < 1f) {
+                        for (int row = 0; row < column.windowCount(); row++) mBeforeFullWidth.put(column.windowAt(row), column);
+                    }
+                    next = ScrollingLayoutPolicy.withWidthOf(state, viewport, id, 1f, true);
+                }
+                break;
+            }
+            default: return;
+        }
+        if (next == state) return;
+        mScrolling.put(workspace, next);
+        render();
+        scheduleSave();
+    }
+
+    /** How many windows hold a full-width toggle's width to give back, for tests. */
+    int fullWidthEntriesForTest() {
+        return mBeforeFullWidth.size();
+    }
+
+    /** Leader+C (K9): the strip scrolls the focused column to the middle. */
+    private void centreFront() {
+        long id = mStack.focusedWindowId();
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        ScrollingLayoutPolicy.State state = workspace == null ? null : mScrolling.get(workspace);
+        if (state == null || id == TilingStack.NO_WINDOW || workspace.layout() != WorkspaceLayout.SCROLLING) return;
+        ScrollingLayoutPolicy.State next = ScrollingLayoutPolicy.centre(state, viewport(), id);
+        if (next.scroll == state.scroll) return;
+        mScrolling.put(workspace, next);
+        render();
+        scheduleSave();
+    }
+
+    /** Leader+O (K7): the focused tile floats and pins to every Workspace, as the window menu's Float and pin. */
+    private void popOutFront() {
+        long id = mStack.focusedWindowId();
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (window == null || !isWorkspaceInFront()) return;
+        if (!window.isFloat() && !toggleFrontFloat()) return;
+        if (!window.isPinned()) toggleFrontPin();
+    }
+
+    /** Whether {@code shell} is a window's of this desktop, shown or parked: v1 leaves it alone. */
+    public boolean claimsShell(@Nullable TerminalSession shell) {
+        return shell != null && shell.mHandle != null && mShells.containsValue(shell.mHandle);
+    }
+
+    // ---- the Workspace's layout (#420) -----------------------------------------------------------
+
+    /** The layout of the Workspace in front, or null on Home. */
+    @Nullable
+    public WorkspaceLayout frontLayout() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return workspace == null ? null : workspace.layout();
+    }
+
+    /**
+     * Lays the Workspace in front out by {@code layout}: to Dwindle its windows split the room in
+     * their order, each stacked window a tile of its own and tabs one tile; back to Scrolling each
+     * tile is a full column. False on Home or when it already is.
+     */
+    public boolean setFrontLayout(@NonNull WorkspaceLayout layout) {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        if (mDestroyed || workspace == null || workspace.layout() == layout) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        int number = currentLevel();
+        mStack.setLayout(number, layout);
+        // The state kept was the other layout's; the new one starts from the windows' order.
+        mStack.setLayoutState(number, null);
+        mScrolling.remove(workspace);
+        mDwindle.remove(workspace);
+        if (layout == WorkspaceLayout.DWINDLE) {
+            // Each column splits the tile before it where that fits, else joins it as a tab.
+            ScrollingLayoutPolicy.Viewport viewport = viewport();
+            DwindleTree tree = DwindleTree.empty();
+            TilingWindow focused = workspace.focusedWindow();
+            for (DwindleTree.Join join : tree.build(DwindleTree.tilesOf(workspace), viewport.width,
+                viewport.height, viewport.gap, fit(viewport))) {
+                mStack.joinTab(join.window, join.target);
+            }
+            // A minimised window in focus stays minimised: focusing it would show it.
+            if (focused != null && !focused.isMinimised()) mStack.focusWindow(focused.id());
+            mDwindle.put(workspace, tree);
+        }
+        focusChanged();
+        return true;
+    }
+
+    /** Names Workspace {@code number} (blank clears it); false when there is no such Workspace. */
+    public boolean renameWorkspace(int number, @Nullable String name) {
+        if (mDestroyed || !mStack.renameWorkspace(number, name)) return false;
+        focusChanged();
+        return true;
+    }
+
+    /** Switches the Workspace in front between Scrolling and Dwindle; false on Home. */
+    public boolean toggleFrontLayout() {
+        WorkspaceLayout layout = frontLayout();
+        if (layout == null) return false;
+        return setFrontLayout(layout == WorkspaceLayout.DWINDLE ? WorkspaceLayout.SCROLLING : WorkspaceLayout.DWINDLE);
+    }
+
+    // ---- Floats (#421) ---------------------------------------------------------------------------
+
+    /**
+     * The focused window of the Workspace in front floats above its tiles, or a Float tiles again
+     * (last, as a new column or split). Focus stays on it. False on Home, whose windows are all
+     * Floats, or with nothing focused.
+     */
+    public boolean toggleFrontFloat() {
+        if (mDestroyed || !isWorkspaceInFront()) return false;
+        long id = mStack.focusedWindowId();
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (window == null) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        if (!mStack.setFloat(id, !window.isFloat())) return false;
+        focusChanged();
+        return true;
+    }
+
+    // ---- full screen (#426) ----------------------------------------------------------------------
+
+    /** Whether moves jump rather than slide, as the host says. */
+    public boolean reducedMotionNow() {
+        return mHost.reducedMotion();
+    }
+
+    /** Whether the window in focus of the Workspace in front is full screen; false on Home. */
+    public boolean frontFullScreen() {
+        return isWorkspaceInFront() && mStack.fullScreenWindow(currentLevel()) != null;
+    }
+
+    /**
+     * Makes the window in focus of the Workspace in front take the whole room (the layout stays as
+     * it was under it), or gives the room back. False on Home, with no window in focus, or when it
+     * already is so.
+     */
+    public boolean setFrontFullScreen(boolean fullScreen) {
+        if (mDestroyed || !isWorkspaceInFront()) return false;
+        TilingWindow current = mStack.fullScreenWindow(currentLevel());
+        long id = fullScreen ? mStack.focusedWindowId() : current == null ? TilingStack.NO_WINDOW : current.id();
+        if (id == TilingStack.NO_WINDOW || !mStack.setFullScreen(id, fullScreen)) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        focusChanged();
+        return true;
+    }
+
+    /**
+     * The focused Float shows on every Workspace, or (pinned already) only on its own place again.
+     * False when the focused window is a tile, or nothing is focused.
+     */
+    public boolean toggleFrontPin() {
+        if (mDestroyed) return false;
+        long id = mStack.focusedWindowId();
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (window == null || !window.isFloat()) return false;
+        if (!mStack.setPinned(id, !window.isPinned())) return false;
+        focusChanged();
+        return true;
+    }
+
+    /**
+     * Home's pages changed (one added or gone) or another came to rest in front: the stack keeps
+     * a page per Home page, and the Floats of the page in front show.
+     */
+    public void onHomePagesChanged() {
+        if (mDestroyed || !mHasHome) return;
+        boolean changed = syncHomePages();
+        changed |= syncHomePage();
+        if (changed) focusChanged();
+    }
+
+    /**
+     * The stack's Home pages follow Home's by id: a page removed or moved anywhere keeps every
+     * other page's Floats on their own page ({@link TilingStack#setHomePages}). True when they moved.
+     */
+    private boolean syncHomePages() {
+        if (!mHasHome) return false;
+        List<Integer> ids = mHost.homePageIds();
+        if (ids.isEmpty() || ids.equals(mStack.homePageIds())) return false;
+        mStack.setHomePages(ids);
+        return true;
+    }
+
+    /**
+     * A tap on Home beside its Floats (v1's float layer heard it and let the focus go): the
+     * Float that had it keeps none, so nothing gives it back until it is pressed again.
+     */
+    public void onTapBesideHomeFloats() {
+        if (mDestroyed || isWorkspaceInFront()) return;
+        if (mStack.clearHomeFocus()) scheduleSave();
+    }
+
+    /** On Home, the stack's Home page follows the one Home shows; true when it moved. */
+    private boolean syncHomePage() {
+        if (isWorkspaceInFront() || mStack.homePageCount() == 0) return false;
+        int page = Math.max(0, Math.min(mHost.homePageInFront(), mStack.homePageCount() - 1));
+        if (mStack.current().homePage() == page) return false;
+        return mStack.goTo(Place.home(page));
+    }
+
+    /** Full screen on, or off; false on Home or with no window in focus. */
+    public boolean toggleFrontFullScreen() {
+        return setFrontFullScreen(!frontFullScreen());
+    }
+
+    // ---- saved Workspaces (#431) ------------------------------------------------------------------
+
+    /**
+     * Whether this desktop started in a new process (the launcher's start after a reboot, an update
+     * or a crash), not as an activity recreated in the same one: saved Workspaces marked Open at
+     * start load only then.
+     */
+    public boolean startedCold() {
+        return mStartedCold;
+    }
+
+    /** The name of the Workspace in front; null on Home or when it has none. */
+    @Nullable
+    public String frontName() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return workspace == null ? null : workspace.name();
+    }
+
+    /**
+     * The Workspace in front as a saved Workspace, as it stands: its layout as laid out, its
+     * shells' directories now and the catalogue key of each Linux app the launcher launched.
+     * Null on Home and for an empty Workspace.
+     */
+    @Nullable
+    public SavedWorkspace frontAsSaved() {
+        if (mDestroyed || !isWorkspaceInFront()) return null;
+        int number = currentLevel();
+        writeIntoStack(number);
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null) return null;
+        Map<Long, String> keys = new HashMap<>();
+        SavedLinuxApps apps = mHost.savedLinuxApps();
+        for (TilingWindow window : workspace.windows()) {
+            Long linuxId = mLinux.get(window.id());
+            String key = linuxId == null || apps == null ? null : apps.launchKey(linuxId);
+            if (key == null) key = mRelaunch.keyOf(window.id());
+            if (key != null && !key.isEmpty()) keys.put(window.id(), key);
+        }
+        return SavedWorkspace.of(mStack, number, keys);
+    }
+
+    /** Whether this desktop's activity is still alive. */
+    public boolean isLive() {
+        return !mDestroyed;
+    }
+
+    /**
+     * The Workspace holding window {@code windowId} was saved as {@code name}, saved Workspace
+     * {@code savedId}: it takes the name and the mark. False when no Workspace holds the window.
+     */
+    public boolean nameWorkspaceOf(long windowId, @NonNull String name, @Nullable String savedId) {
+        Place place = mDestroyed ? null : mStack.placeOf(windowId);
+        if (place == null || place.isHome() || !mStack.renameWorkspace(place.workspaceNumber(), name)) return false;
+        mStack.setSavedId(place.workspaceNumber(), savedId);
+        focusChanged();
+        return true;
+    }
+
+    /**
+     * Whether a Workspace of the stack is {@code saved}'s (saved as it or loaded from it); a saved
+     * Workspace written without an id is known by its name {@code name}.
+     */
+    public boolean holdsSaved(@NonNull SavedWorkspace saved, @NonNull String name) {
+        for (int number = 1; number <= mStack.workspaceCount(); number++) {
+            TilingWorkspace workspace = mStack.workspace(number);
+            if (workspace == null) continue;
+            if (saved.id() != null ? saved.id().equals(workspace.savedId()) : name.equals(workspace.name())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Saved Workspace {@code savedId} was renamed from {@code from} to {@code to}: each Workspace of
+     * it that still carries the old name takes the new one. A Workspace the user renamed keeps its own.
+     */
+    public void savedRenamed(@Nullable String savedId, @NonNull String from, @NonNull String to) {
+        if (mDestroyed || savedId == null) return;
+        boolean changed = false;
+        for (int number = 1; number <= mStack.workspaceCount(); number++) {
+            TilingWorkspace workspace = mStack.workspace(number);
+            if (workspace != null && savedId.equals(workspace.savedId()) && from.equals(workspace.name())) {
+                changed |= mStack.renameWorkspace(number, to);
+            }
+        }
+        if (changed) focusChanged();
+    }
+
+    /**
+     * Loads {@code saved} as a new Workspace named {@code name}, before the waiting one: its shells
+     * start in their directories as they are drawn, its Linux apps are launched again and each
+     * window they open goes into its saved window ({@link LinuxRelaunch}); a Linux app that
+     * cannot be launched, or never opens a window, leaves its window closed. With {@code goThere}
+     * the desktop goes to it, else the place in front stays. False when nothing was loaded.
+     */
+    public boolean loadSaved(@NonNull SavedWorkspace saved, @Nullable String name, boolean goThere) {
+        if (mDestroyed) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        int before = currentLevel();
+        SavedWorkspace.Loaded loaded = saved.loadInto(mStack, name);
+        if (loaded == null) return false;
+        SavedLinuxApps apps = mHost.savedLinuxApps();
+        List<Long> relaunched = new ArrayList<>();
+        for (SavedWorkspace.Relaunch app : loaded.linux) {
+            if (apps != null) {
+                mRelaunch.await(app.windowId, app.appId, app.key);
+                relaunched.add(app.windowId);
+            } else {
+                // No Linux windows here: nothing can open again in it.
+                Logger.logWarn(LOG_TAG, "No Linux windows to launch " + app.appId + " again into");
+                mStack.close(app.windowId);
+            }
+        }
+        if (apps != null && !loaded.linux.isEmpty()) apps.relaunch(loaded.linux, LIVE_ANSWER);
+        armRelaunchBackstop(relaunched);
+        long first = TilingStack.NO_WINDOW;
+        for (long id : loaded.ids.values()) {
+            if (mStack.window(id) != null) {
+                first = id;
+                break;
+            }
+        }
+        if (first == TilingStack.NO_WINDOW) {
+            if (currentLevel() != before) placeChanged();
+            return false;
+        }
+        if (goThere) {
+            Place place = mStack.placeOf(first);
+            if (place != null) mStack.goTo(place);
+        }
+        Logger.logInfo(LOG_TAG, "Loaded a saved Workspace as " + mStack.placeOf(first) + " with "
+            + loaded.ids.size() + " windows, " + relaunched.size() + " Linux apps to launch again");
+        if (goThere || currentLevel() != before) placeChanged();
+        else focusChanged();
+        return true;
+    }
+
+    /** A relaunch found its app and launched it from catalogue key {@code key}: its window is claimed by it. */
+    void relaunchLaunched(long windowId, @NonNull String key) {
+        if (mDestroyed || !mRelaunch.isWaiting(windowId)) return;
+        mRelaunch.await(windowId, mRelaunch.appIdOf(windowId), key);
+    }
+
+    /** A relaunch found no app to launch: its tile closes at once, saying so. */
+    void relaunchNotFound(long windowId) {
+        if (mDestroyed || !mRelaunch.isWaiting(windowId)) return;
+        TilingWindow window = mStack.window(windowId);
+        String app = window == null ? null : window.name();
+        if (app == null || app.trim().isEmpty()) app = window == null || window.appId() == null ? "" : window.appId();
+        Logger.logWarn(LOG_TAG, "No Linux app " + app + " to launch again for a saved Workspace");
+        closeWindow(windowId);
+        AppNotice.show(mView.getContext(), mView.getContext().getString(R.string.saved_workspace_app_not_found,
+            app.isEmpty() ? mView.getContext().getString(R.string.control_bar_kind_linux_app) : app));
+    }
+
+    /** Window {@code waiting} (a relaunch's, or none) shows Linux host window {@code linuxId}; false for none. */
+    private boolean slotRelaunched(long waiting, long linuxId, @Nullable String name) {
+        if (waiting == TilingStack.NO_WINDOW || mStack.window(waiting) == null) return false;
+        mLinux.put(waiting, linuxId);
+        if (name != null && !name.isEmpty()) mStack.renameWindow(waiting, name);
+        focusChanged();
+        return true;
+    }
+
+    private void armRelaunchBackstop(@NonNull List<Long> windows) {
+        if (windows.isEmpty()) return;
+        List<Long> copy = new ArrayList<>(windows);
+        mHandler.postDelayed(() -> relaunchBackstop(copy), LINUX_RELAUNCH_BACKSTOP_MS);
+    }
+
+    /** Loaded Linux windows whose apps did not open in time close. */
+    private void relaunchBackstop(@NonNull List<Long> windows) {
+        if (mDestroyed) return;
+        for (long id : windows) {
+            if (!mRelaunch.isWaiting(id)) continue;
+            Logger.logWarn(LOG_TAG, "A saved Workspace's Linux app did not open in "
+                + LINUX_RELAUNCH_BACKSTOP_MS + " ms; its window closes");
+            closeWindow(id);
+        }
+    }
+
+    // ---- the activity's moments ------------------------------------------------------------------
+
+    /** The service is there: shells still running come back into their windows. */
+    public void onServiceConnected() {
+        render();
+    }
+
+    /** The start has settled ({@link Host#shellsReady}): windows without a shell get one. */
+    public void onShellsReady() {
+        render();
+    }
+
+    // ---- the other kinds' windows (#419) ----------------------------------------------------------
+
+    /**
+     * The Linux windows host has window {@code linuxId} of app {@code appId}. A new one (the user
+     * opened an app) opens as a window after the focused one, in front; one the host
+     * {@code replayed} after a restart waits for the replay's end to slot back into its saved
+     * window. A window already shown here stays where it is.
+     */
+    public void linuxWindowOpened(long linuxId, @Nullable String appId, @Nullable String name, boolean replayed) {
+        linuxWindowOpened(linuxId, appId, name, replayed, false);
+    }
+
+    private void linuxWindowOpened(long linuxId, @Nullable String appId, @Nullable String name, boolean replayed,
+                                   boolean deferred) {
+        if (mDestroyed || windowOfLinux(linuxId) != TilingStack.NO_WINDOW) return;
+        if (replayed && !mLinuxSettled) {
+            mReplayed.add(new LinuxWindowReturn.Running(linuxId, appId));
+            return;
+        }
+        // The window of an app a loaded saved Workspace launched again goes into its saved tile
+        // (#431); only a relaunch's own window, never one the user opens.
+        if (!mRelaunch.isEmpty()) {
+            SavedLinuxApps apps = mHost.savedLinuxApps();
+            String key = apps == null ? null : apps.claimRelaunched(linuxId);
+            if (key == null && apps != null && !deferred) {
+                // The runner may hear of the window just after this does: ask again after it.
+                mHandler.post(() -> linuxWindowOpened(linuxId, appId, name, replayed, true));
+                return;
+            }
+            if (key != null && slotRelaunched(mRelaunch.claim(appId, key), linuxId, name)) return;
+        }
+        WindowSpec spec = WindowSpec.linuxApp(appId == null ? "" : appId, name);
+        if (replayed) {
+            // Not asked for now: it joins the Workspace in front (else the waiting one) without moving there.
+            mLinux.put(openQuietly(spec), linuxId);
+            focusChanged();
+            return;
+        }
+        openInFront(spec, linuxId);
+    }
+
+    /**
+     * The host's replay ended (or there is no host, so nothing will replay): each running app
+     * slots back into its saved window, a saved window whose app is no longer running closes, and
+     * an app no saved window takes joins as a new window.
+     */
+    public void linuxReplayEnded() {
+        if (mDestroyed) return;
+        if (mLinuxSettled && mReplayed.isEmpty()) return;
+        List<LinuxWindowReturn.Saved> waiting = new ArrayList<>();
+        for (Map.Entry<Long, Long> entry : mLinuxWaiting.entrySet()) {
+            TilingWindow window = mStack.window(entry.getKey());
+            if (window == null) continue;
+            waiting.add(new LinuxWindowReturn.Saved(window.id(), window.appId(), entry.getValue()));
+        }
+        LinuxWindowReturn.Result result = LinuxWindowReturn.match(waiting, mReplayed);
+        mLinuxWaiting.clear();
+        mReplayed.clear();
+        mLinuxSettled = true;
+        for (Map.Entry<Long, Long> entry : result.returned.entrySet()) mLinux.put(entry.getValue(), entry.getKey());
+        SavedLinuxApps apps = mHost.savedLinuxApps();
+        for (LinuxWindowReturn.Running window : result.unclaimed) {
+            // A relaunched app that came up while the launcher was away goes into its saved tile.
+            String key = apps == null ? null : apps.claimRelaunched(window.linuxId);
+            if (key == null && apps != null) key = apps.launchKey(window.linuxId);
+            if (!mRelaunch.isEmpty() && slotRelaunched(mRelaunch.claim(window.appId, key), window.linuxId, null)) {
+                continue;
+            }
+            mLinux.put(openQuietly(WindowSpec.linuxApp(window.appId, null)), window.linuxId);
+        }
+        int before = currentLevel();
+        boolean closed = false;
+        for (long id : result.gone) closed |= mStack.close(id);
+        if (closed && currentLevel() != before) placeChanged();
+        else focusChanged();
+        Logger.logInfo(LOG_TAG, "Linux windows back: " + result.returned.size() + " returned, "
+            + result.gone.size() + " gone, " + result.unclaimed.size() + " new");
+    }
+
+    /** The replay did not come in time ({@link #LINUX_REPLAY_BACKSTOP_MS}): the saved Linux windows stop waiting. */
+    private void linuxReplayBackstop() {
+        if (mLinuxSettled) return;
+        Logger.logWarn(LOG_TAG, "No Linux windows replay in " + LINUX_REPLAY_BACKSTOP_MS + " ms; saved Linux windows close");
+        linuxReplayEnded();
+    }
+
+    /**
+     * Linux host window {@code linuxId}'s app id or name changed (an app that names itself after
+     * it appears): its window keeps them, so the saved form matches it after a restart.
+     */
+    public void linuxWindowChanged(long linuxId, @Nullable String appId, @Nullable String name) {
+        long id = windowOfLinux(linuxId);
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (window == null) return;
+        String app = appId == null ? "" : appId;
+        boolean changed = false;
+        if (!app.equals(window.appId() == null ? "" : window.appId())) changed |= mStack.setAppId(id, app);
+        if (name != null && !name.equals(window.name())) changed |= mStack.renameWindow(id, name);
+        if (changed) scheduleSave();
+    }
+
+    /** The Linux host window ids this desktop's windows show. */
+    @NonNull
+    public java.util.Collection<Long> linuxWindowIds() {
+        return new ArrayList<>(mLinux.values());
+    }
+
+    /** Linux host window {@code linuxId} is gone (its app closed it or ended): its window closes. */
+    public void linuxWindowGone(long linuxId) {
+        long id = windowOfLinux(linuxId);
+        if (id != TilingStack.NO_WINDOW) closeWindow(id);
+    }
+
+    /**
+     * Every Linux window the host showed is gone (it stopped or died): their windows close. Saved
+     * windows still waiting for a replay keep waiting.
+     */
+    public void linuxWindowsGone() {
+        for (long id : new ArrayList<>(mLinux.keySet())) closeWindow(id);
+    }
+
+    /** Goes to the window showing Linux host window {@code linuxId}; false when none does. */
+    public boolean showLinuxWindow(long linuxId) {
+        long id = windowOfLinux(linuxId);
+        if (id == TilingStack.NO_WINDOW) return false;
+        goToWindow(id);
+        return true;
+    }
+
+    /** Whether a Linux window is open whose host window id {@code hostIds} accepts, in any place. */
+    public boolean hasLinuxApp(@NonNull java.util.function.LongPredicate hostIds) {
+        return linuxAppWindow(hostIds) != TilingStack.NO_WINDOW;
+    }
+
+    /** Goes to the Linux window whose host window id {@code hostIds} accepts; false when none is open. */
+    public boolean showLinuxApp(@NonNull java.util.function.LongPredicate hostIds) {
+        long id = linuxAppWindow(hostIds);
+        if (mDestroyed || id == TilingStack.NO_WINDOW) return false;
+        goToWindow(id);
+        return true;
+    }
+
+    /** The window showing a Linux host window {@code hostIds} accepts; the focused one when it does. */
+    private long linuxAppWindow(@NonNull java.util.function.LongPredicate hostIds) {
+        long focused = mStack.focusedWindowId();
+        Long focusedHost = mLinux.get(focused);
+        if (focusedHost != null && hostIds.test(focusedHost)) return focused;
+        for (Map.Entry<Long, Long> entry : mLinux.entrySet()) {
+            if (hostIds.test(entry.getValue()) && mStack.window(entry.getKey()) != null) return entry.getKey();
+        }
+        return TilingStack.NO_WINDOW;
+    }
+
+    /** Whether a terminal window is open, in any place. */
+    public boolean hasTerminal() {
+        return mStack.firstOfKind(WindowKind.SHELL) != null;
+    }
+
+    /** Goes to a terminal window (the focused one when it is one); false when none is open. */
+    public boolean showTerminal() {
+        if (mDestroyed) return false;
+        long focused = mStack.focusedWindowId();
+        TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        if (window != null && window.kind() == WindowKind.SHELL) {
+            goToWindow(focused);
+            return true;
+        }
+        TilingWindow first = mStack.firstOfKind(WindowKind.SHELL);
+        if (first == null) return false;
+        goToWindow(first.id());
+        return true;
+    }
+
+    /**
+     * A new terminal after the focused window that runs {@code command} (a Linux app that wants a
+     * terminal) in its shell, which stays behind when it ends. The window is the current Workspace's.
+     */
+    public void newTerminalRunning(@NonNull java.util.List<String> command, @Nullable String title) {
+        if (mDestroyed) return;
+        mNextCommand = command;
+        mNextTitle = title;
+        try {
+            openTerminal();
+        } finally {
+            mNextCommand = null;
+            mNextTitle = null;
+        }
+    }
+
+    /** A new terminal after the focused window (the Terminal entry's New window here). */
+    public void newTerminalHere() {
+        if (!mDestroyed) openTerminal();
+    }
+
+    /**
+     * A new terminal running {@code command} in {@code cwd} (null: the focused terminal's
+     * directory), titled {@code title} ({@code launcherctl window open} under Terl). Its shell is
+     * started first, so a refusal (the terminal limit, shells not ready yet) inserts nothing and
+     * answers null. With {@code focus} the window opens as a new terminal does (from Home in the
+     * waiting Workspace, on a Workspace after the focused window) and is gone to; without it, it
+     * opens where a window nobody asked for joins ({@link #quietPlace}) and the focus stays where it
+     * was. With {@code stayBehind} false the window closes when the command exits.
+     */
+    @Nullable
+    public TerminalSession openCommandTerminal(@NonNull java.util.List<String> command, @Nullable String cwd,
+                                               @Nullable String title, boolean focus, boolean stayBehind) {
+        if (mDestroyed || !mHost.shellsReady()) return null;
+        String dir = cwd != null ? cwd : focusedShellDirectory();
+        TerminalSession shell = mHost.createCommandShell(command, dir, title, stayBehind);
+        if (shell == null) return null;
+        long id;
+        if (focus) {
+            Place before = mStack.current();
+            id = openTiled(WindowSpec.shell(dir));
+            mShells.put(id, shell.mHandle);
+            if (!before.equals(mStack.current())) placeChanged();
+            else focusChanged();
+        } else {
+            long kept = mStack.focusedWindowId();
+            Place keptPlace = kept == TilingStack.NO_WINDOW ? null : mStack.placeOf(kept);
+            id = openQuietly(WindowSpec.shell(dir));
+            mShells.put(id, shell.mHandle);
+            // The focus stays with the window that had it, where that window still stands.
+            if (keptPlace != null && keptPlace.equals(mStack.placeOf(id))) mStack.focusWindow(kept);
+            focusChanged();
+        }
+        return shell;
+    }
+
+    /** The focused terminal's directory, or null for the home directory. */
+    @Nullable
+    private String focusedShellDirectory() {
+        long focused = mStack.focusedWindowId();
+        TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        if (window == null || window.kind() != WindowKind.SHELL) return null;
+        TerminalSession shell = shellOf(focused);
+        return shell != null ? shell.getCwd() : window.workingDirectory();
+    }
+
+    /**
+     * A new terminal as a Float of the place in front (the Terminal entry's New float here): on a
+     * Home page a Float of that page, on a Workspace a Float over its tiles; focused, the place
+     * staying in front.
+     */
+    public void newFloatHere() {
+        if (mDestroyed) return;
+        long id = mStack.openIn(mStack.current(), WindowSpec.shell(focusedShellDirectory()), true);
+        mStack.focusWindow(id);
+        focusChanged();
+    }
+
+    /** Every window of the stack (each Workspace's, then each Home page's Floats), for the local API. */
+    @NonNull
+    public List<TilingWindow> windows() {
+        return allWindows();
+    }
+
+    /** Where window {@code windowId} stands; null when there is none. */
+    @Nullable
+    public Place placeOfWindow(long windowId) {
+        return mStack.placeOf(windowId);
+    }
+
+    /**
+     * {@code listener} hears once each time the windows come to rest after moving without a
+     * layout (a move between places, a column strip's slide): edit mode measures its outlines
+     * again (round 5 review P2-3). Null stops.
+     */
+    public void setRestListener(@Nullable Runnable listener) {
+        mView.setRestListener(listener);
+    }
+
+    /** A window as it stands on screen, its name with it: edit mode's outlines (round 5). */
+    public interface WindowOnScreen {
+        void window(@NonNull String name, int left, int top, int right, int bottom, float radiusPx);
+    }
+
+    /**
+     * Each window of the place in front as it stands on screen (screen px), with its corner and
+     * its name: the Workspace's windows and Floats, the pinned Floats and Home's where they show.
+     */
+    public void forEachWindowOnScreen(@NonNull WindowOnScreen out) {
+        mView.forEachWindowOnScreen((id, left, top, right, bottom, radius) -> {
+            String name = windowName(id);
+            out.window(name == null ? "" : name, left, top, right, bottom, radius);
+        });
+    }
+
+    /** What window {@code windowId} is called on its strip (its name, its shell's title, else its kind); null when gone. */
+    @Nullable
+    public String windowName(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        return window == null ? null : tabName(window);
+    }
+
+    /** Goes to the X11 Display's window, opening it after the focused window when there is none. */
+    public void openDisplay() {
+        if (mDestroyed) return;
+        TilingWindow existing = mStack.firstOfKind(WindowKind.DISPLAY);
+        if (existing != null) {
+            goToWindow(existing.id());
+            return;
+        }
+        openInFront(WindowSpec.display(), LinuxWindowReturn.NO_LINUX_ID);
+    }
+
+    /** Opens {@code spec} after the focused window and goes there (from Home: the waiting Workspace). */
+    private void openInFront(@NonNull WindowSpec spec, long linuxId) {
+        Place before = mStack.current();
+        long id = openTiled(spec);
+        if (linuxId != LinuxWindowReturn.NO_LINUX_ID) mLinux.put(id, linuxId);
+        if (!before.equals(mStack.current())) placeChanged();
+        else focusChanged();
+    }
+
+    /** Focuses window {@code id} and goes to its place. */
+    private void goToWindow(long id) {
+        int before = currentLevel();
+        boolean wasHome = !isWorkspaceInFront();
+        if (!mStack.focusWindow(id)) return;
+        if (wasHome || currentLevel() != before) placeChanged();
+        else focusChanged();
+    }
+
+    /**
+     * Opens {@code spec} in front as {@link TilingStack#open} does; under Dwindle it then joins the
+     * window that had focus as a tab when a split would leave either too small.
+     */
+    private long openTiled(@NonNull WindowSpec spec) {
+        long focused = isWorkspaceInFront() ? mStack.focusedWindowId() : TilingStack.NO_WINDOW;
+        long id = mStack.open(spec);
+        joinAsTabIfTooSmall(focused, id);
+        return id;
+    }
+
+    /**
+     * Opens {@code spec} in front left of the focused window ({@link TilingStack#openLeft}). Under
+     * Dwindle it splits the focused tile along its longer side standing first (left or top), or
+     * joins it as a tab when a split would leave either too small.
+     */
+    private long openTiledLeft(@NonNull WindowSpec spec) {
+        long focused = isWorkspaceInFront() ? mStack.focusedWindowId() : TilingStack.NO_WINDOW;
+        long id = mStack.openLeft(spec);
+        joinAsTabIfTooSmall(focused, id);
+        Place place = mStack.placeOf(id);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        TilingWindow before = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        if (workspace == null || workspace.layout() != WorkspaceLayout.DWINDLE || before == null
+            || before.isFloat() || groupIndexOf(workspace, id) == groupIndexOf(workspace, focused)) return id;
+        DwindleTree tree = treeOf(workspace);
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        float[] room = tree.roomOf(focused, viewport.width, viewport.height, viewport.gap);
+        if (room != null) {
+            tree.placeBeside(id, focused, room[2] - room[0] > room[3] - room[1], true);
+            mDwindle.put(workspace, tree);
+        }
+        return id;
+    }
+
+    /** Opens {@code spec} where a window nobody asked for joins ({@link #quietPlace}), as {@link #openTiled} does. */
+    private long openQuietly(@NonNull WindowSpec spec) {
+        Place place = quietPlace();
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        TilingWindow focused = workspace == null ? null : workspace.focusedWindow();
+        long id = mStack.openIn(place, spec, false);
+        joinAsTabIfTooSmall(focused == null ? TilingStack.NO_WINDOW : focused.id(), id);
+        return id;
+    }
+
+    /**
+     * Under Dwindle, window {@code opened} (just opened after {@code focused}) splits
+     * {@code focused}'s tile along its longer side, unless either half would be too small for its
+     * windows ({@link DwindleFit}, judged on the tile's whole room as the tree splits it): then it
+     * joins that tile as a tab.
+     */
+    private void joinAsTabIfTooSmall(long focused, long opened) {
+        Place place = mStack.placeOf(opened);
+        TilingWindow before = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        TilingWindow window = mStack.window(opened);
+        if (place == null || place.isHome() || before == null || window == null || focused == opened
+            || before.isFloat()) return;
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        if (workspace == null || workspace.layout() != WorkspaceLayout.DWINDLE) return;
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        // The tree as it was before the window came, to measure the focused tile.
+        List<DwindleTree.Tile> tiles = new ArrayList<>();
+        for (DwindleTree.Tile tile : DwindleTree.tilesOf(workspace)) {
+            if (!(tile.windows.length == 1 && tile.windows[0] == opened)) tiles.add(tile);
+        }
+        DwindleTree tree = treeOf(workspace);
+        tree.sync(tiles, viewport.width, viewport.height, viewport.gap);
+        float[] room = tree.roomOf(focused, viewport.width, viewport.height, viewport.gap);
+        DwindleTree.Tile tile = tree.tileOf(focused);
+        if (room == null || tile == null) return;
+        boolean splits = fit(viewport).splits(room[2] - room[0], room[3] - room[1], tile,
+            new DwindleTree.Tile(new long[] {opened}, opened));
+        if (!splits) mStack.joinTab(opened, focused);
+    }
+
+    /** The split check for this desktop's windows in {@code viewport}. */
+    @NonNull
+    private DwindleFit fit(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
+        float[] cell = cellSize();
+        return new DwindleFit(new DwindleFit.Minimums() {
+            @Override public float width(long windowId) { return minimumOf(windowId, cell)[0]; }
+            @Override public float height(long windowId) { return minimumOf(windowId, cell)[1]; }
+        }, viewport.gap, TilingDesktopView.TAB_STRIP_DP * mDensity);
+    }
+
+    /**
+     * The smallest window {@code windowId} is usable at, in px: a terminal of
+     * {@link DwindleTilingPolicy#TERMINAL_MIN_COLUMNS} by {@link DwindleTilingPolicy#TERMINAL_MIN_ROWS}
+     * cells; another kind's own minimum where its content reports one, else
+     * {@link #DEFAULT_MIN_WIDTH_DP} by {@link #DEFAULT_MIN_HEIGHT_DP}.
+     */
+    @NonNull
+    private float[] minimumOf(long windowId, @NonNull float[] cell) {
+        TilingWindow window = mStack.window(windowId);
+        if (window == null || window.kind() == WindowKind.SHELL) {
+            return new float[] {
+                DwindleTilingPolicy.minWidthForColumns(DwindleTilingPolicy.TERMINAL_MIN_COLUMNS, cell[0]),
+                DwindleTilingPolicy.minHeightForRows(DwindleTilingPolicy.TERMINAL_MIN_ROWS, cell[1])};
+        }
+        TilingWindowContent content = mHost.content(window.kind());
+        int[] own = content == null ? null : content.minimumSizePx(windowId, contentIdOf(window));
+        if (own != null && own.length == 2 && own[0] > 0 && own[1] > 0) return new float[] {own[0], own[1]};
+        return new float[] {DEFAULT_MIN_WIDTH_DP * mDensity, DEFAULT_MIN_HEIGHT_DP * mDensity};
+    }
+
+    /** A terminal cell's width and height in px, from a shown terminal, else the default font's. */
+    @NonNull
+    private float[] cellSize() {
+        TerminalPaneController panes = mHost.panes();
+        TerminalView view = panes == null ? null : panes.getActivePaneView();
+        if (view != null && view.mRenderer != null && view.mRenderer.getFontWidth() > 0f) {
+            return new float[] {view.mRenderer.getFontWidth(), view.mRenderer.getFontLineSpacing()};
+        }
+        return new float[] {DEFAULT_CELL_WIDTH_DP * mDensity, DEFAULT_CELL_HEIGHT_DP * mDensity};
+    }
+
+    /** Where a window nobody asked for joins: the Workspace in front, else the waiting one. */
+    @NonNull
+    private Place quietPlace() {
+        return isWorkspaceInFront() ? mStack.current() : Place.workspace(mStack.workspaceCount());
+    }
+
+    /** A kind's content changed under its windows (the display's frame was rebuilt): they draw it again. */
+    public void onContentChanged() {
+        render();
+    }
+
+    /** The launcher pauses or stops: the saved form is written now. */
+    public void onPause() {
+        saveNow();
+    }
+
+    /** The activity goes: the saved form is written; the shells keep running in the service. */
+    public void onDestroy() {
+        if (mDestroyed) return;
+        saveNow();
+        mDestroyed = true;
+        if (sLive == this) sLive = null;
+        mHandler.removeCallbacksAndMessages(null);
+        // The windows' routes and the area budget go with the desktop: v1's glass is unbounded.
+        com.termux.app.glass.GlassService glass = com.termux.app.glass.GlassService.of(mView);
+        if (glass != null) {
+            glass.setRoutes(GLASS_OWNER, Collections.<String, com.termux.app.glass.GlassRegistry.Routing>emptyMap());
+            glass.setEffectAreaBudget(Long.MAX_VALUE);
+        }
+    }
+
+    /**
+     * A memory signal ({@code TRIM_MEMORY_*}, live window residency section 4.8): views beyond the
+     * adjacent ring go, the warm count halves, and from RUNNING_LOW (and when the UI hides) every
+     * place but the one in front lets its views go. Shells keep running.
+     */
+    public void onTrimMemory(int level) {
+        if (mDestroyed || !GlassResidency.trim(level).any()) return;
+        mResidency.trim(level);
+        render();
+    }
+
+    /** The window is back in front after a trim: the rings are rebuilt around the place in front. */
+    public void onResume() {
+        if (mDestroyed) return;
+        if (mResidency.resumed()) render();
+    }
+
+    /**
+     * A gesture is predicted to land on {@code level} (a Workspace list row or an Overview row
+     * under the finger, a fling's settle target): that place is warm ahead of it (live window
+     * residency section 4.4). Cleared by {@link #clearExpectedLanding} or when a move settles.
+     */
+    public void expectLanding(int level) {
+        if (mDestroyed || !mLandingLevels.add(level)) return;
+        render();
+    }
+
+    /** No landing is predicted any more; places beyond the adjacent ring leave after their dwell. */
+    public void clearExpectedLanding() {
+        if (mDestroyed || mLandingLevels.isEmpty()) return;
+        mLandingLevels.clear();
+        render();
+    }
+
+    /** A navigation pan was let go with nowhere to settle: what it built is decided now, at rest. */
+    @Override
+    public void onNavigationReleased() {
+        if (mDestroyed || !mPanning) return;
+        mPanning = false;
+        render();
+    }
+
+    /** A warm window's dwell ran out: a rest render lets it go, never mid-motion. */
+    private void residencyRest() {
+        if (mDestroyed) return;
+        if (inGesture()) {
+            mHandler.postDelayed(mResidencyRest, GlassResidency.DWELL_MS / 4);
+            return;
+        }
+        render();
+    }
+
+    /**
+     * A hosted float's shell ended on its own; true when it was one of this desktop's windows,
+     * which then closes.
+     */
+    public boolean onHostedShellEnded(int hostedId) {
+        if (!TilingHostedIds.isTilingWindow(hostedId)) return false;
+        closeWindow(TilingHostedIds.windowId(hostedId));
+        return true;
+    }
+
+    /**
+     * A shell ended ({@code TerminalHost.onShellFinished}, before v1 drops anything). A parked
+     * window's shell has no pane for v1's finish path to close, so its window closes here; a
+     * shown window's closes through {@link #onHostedShellEnded}. True when it was a parked one.
+     */
+    public boolean onShellFinished(@NonNull TerminalSession shell) {
+        long id = windowOfShell(shell);
+        if (id == TilingStack.NO_WINDOW) return false;
+        TerminalPaneController panes = mHost.panes();
+        if (panes != null && panes.hostedFloatFor(TilingHostedIds.hostedId(id)) != null) return false;
+        closeWindow(id);
+        return true;
+    }
+
+    // ---- input -----------------------------------------------------------------------------------
+
+    /** One of v1's tools ({@link TilingInput#forTool}); true when the stack took it. */
+    public boolean onTool(@Nullable String tool) {
+        // A number past the Workspaces there are, or a send with no window, is declined, not
+        // taken silently: the caller says so (#439).
+        int go = TilingInput.workspaceToGo(tool);
+        if (go != 0) {
+            if (go > mStack.workspaceCount()) return false;
+            goTo(Place.workspace(go));
+            return true;
+        }
+        int send = TilingInput.workspaceToSendTo(tool);
+        if (send != 0) return sendFrontWindowTo(send);
+        TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront());
+        if (command == TilingInput.Command.NONE) return false;
+        // Float and Pin say when they changed nothing, so a caller can tell (launcherctl, a binding).
+        if (command == TilingInput.Command.FLOAT) return toggleFrontFloat();
+        if (command == TilingInput.Command.PIN) return toggleFrontPin();
+        run(command);
+        return true;
+    }
+
+    /** The home press: Home in front. */
+    public void home() {
+        leaveNavigation();
+        if (mStack.home()) placeChanged();
+    }
+
+    /** Runs {@code command}; always true for a command the stack owns, moved or not. */
+    public boolean run(@NonNull TilingInput.Command command) {
+        if (mDestroyed) return false;
+        switch (command) {
+            case LEFT:
+                if (isWorkspaceInFront() && mStack.focusLeft()) focusChanged();
+                return true;
+            case RIGHT:
+                if (isWorkspaceInFront() && mStack.focusRight()) focusChanged();
+                return true;
+            case UP:
+                if (!focusTileToward(BorderDrag.Border.TOP)) moveVertically(mStack.focusUp());
+                return true;
+            case DOWN:
+                if (!focusTileToward(BorderDrag.Border.BOTTOM)) moveVertically(mStack.focusDown());
+                return true;
+            case WORKSPACE_UP:
+                stepPlace(-1);
+                return true;
+            case WORKSPACE_DOWN:
+                stepPlace(1);
+                return true;
+            case SPLIT_OTHER:
+                split(true);
+                return true;
+            case CONSUME_LEFT:
+                consumeOrExpelFront(-1);
+                return true;
+            case CONSUME_RIGHT:
+                consumeOrExpelFront(1);
+                return true;
+            case WIDTH_NEXT:
+            case WIDTH_PREVIOUS:
+            case NARROWER:
+            case WIDER:
+            case SHORTER:
+            case TALLER:
+            case FULL_WIDTH:
+                resizeFront(command);
+                return true;
+            case CENTRE:
+                centreFront();
+                return true;
+            case FOCUS_FIRST:
+            case FOCUS_LAST:
+                if (isWorkspaceInFront() && mStack.focusEnd(command == TilingInput.Command.FOCUS_LAST)) focusChanged();
+                return true;
+            case POP_OUT:
+                popOutFront();
+                return true;
+            case NEW_TERMINAL:
+                openTerminal();
+                return true;
+            case NEW_TERMINAL_LEFT:
+                openTerminalLeft();
+                return true;
+            case SPLIT:
+                split();
+                return true;
+            case CLOSE:
+                closeFocused();
+                return true;
+            case TOGGLE_LAYOUT:
+                toggleFrontLayout();
+                return true;
+            case FLOAT:
+                toggleFrontFloat();
+                return true;
+            case PIN:
+                toggleFrontPin();
+                return true;
+            case TOGGLE_FULLSCREEN:
+                toggleFrontFullScreen();
+                return true;
+            case MOVE_LEFT:
+                moveFrontSideways(-1);
+                return true;
+            case MOVE_RIGHT:
+                moveFrontSideways(1);
+                return true;
+            case MOVE_UP:
+                moveFrontVertically(-1);
+                return true;
+            case MOVE_DOWN:
+                moveFrontVertically(1);
+                return true;
+            case TAB:
+                tabFrontWithNeighbour();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // ---- navigation mode (#433) -----------------------------------------------------------------
+
+    /** Whether navigation mode is on: windows take no input and one finger slides the stack. */
+    public boolean isNavigating() {
+        return mNavigating;
+    }
+
+    /** The bar's four-arrow button: navigation mode on, or off again. */
+    public void toggleNavigation() {
+        setNavigating(!mNavigating);
+    }
+
+    /** Leaves navigation mode (Back, the home press); false when it was not on. */
+    public boolean leaveNavigation() {
+        if (!mNavigating) return false;
+        setNavigating(false);
+        return true;
+    }
+
+    private void setNavigating(boolean on) {
+        if (mDestroyed || mNavigating == on) return;
+        mNavigating = on;
+        mNavCentre = currentLevel();
+        mPanning = false;
+        mView.setNavigating(on);
+        if (!on) {
+            // Whatever the finger left mid-slide goes back to the place in front.
+            mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
+            mView.moveTo(currentLevel(), true);
+        }
+        render();
+    }
+
+    /**
+     * The level the live set follows: the place in front, or in navigation mode the place nearest
+     * the view, so the places on either side of where it slides are ready.
+     */
+    private int liveCentre() {
+        if (!mNavigating) return currentLevel();
+        // A band of 0.75 of a level, not rounding's half: a finger hovering between two places
+        // changes nothing (live window residency section 4.5).
+        mNavCentre = GlassResidency.navigationCentre(mNavCentre, mView.position(), mHasHome ? 0 : 1,
+            Math.max(mHasHome ? 0 : 1, mStack.workspaceCount()));
+        return mNavCentre;
+    }
+
+    @Override
+    public void onNavigationMoved() {
+        if (mDestroyed || !mNavigating) return;
+        // A pan under the finger: renders build views, nothing is decided until it settles.
+        mPanning = true;
+        int centre = liveCentre();
+        float scroll = mView.panScroll(centre);
+        float half = viewport().width / 2f;
+        boolean slidFar = !Float.isNaN(scroll)
+            && (Float.isNaN(mNavRenderedScroll) || Math.abs(scroll - mNavRenderedScroll) > half);
+        // Laid out again only when the view nears places or columns that hold no views yet.
+        if (centre != mNavRenderedCentre || slidFar) render();
+    }
+
+    @Override
+    public void onNavigationSettle(@NonNull NavigationSettle.Target target) {
+        if (mDestroyed) return;
+        mPanning = false;
+        if (target.windowId != NavigationSettle.NO_WINDOW && mStack.window(target.windowId) != null) {
+            mStack.focusWindow(target.windowId);
+        } else if (target.level == 0) {
+            mStack.goTo(Place.home(mStack.homePage()));
+        } else {
+            mStack.goTo(Place.workspace(target.level));
+        }
+        // Always a move: the view may stand between places, or the strip beside its focus.
+        placeChanged();
+    }
+
+    @Override
+    public void onNavigationTap(int level, long windowId) {
+        if (mDestroyed) return;
+        mPanning = false;
+        if (mStack.window(windowId) != null) mStack.focusWindow(windowId);
+        mNavigating = false;
+        mView.setNavigating(false);
+        placeChanged();
+    }
+
+    @Override
+    public void onNavigationDrop(long windowId, int level, @NonNull NavigationDrop.Drop drop) {
+        if (mDestroyed) return;
+        mPanning = false;
+        if (mView.isResizingGap()) endDragOnChange();
+        dropWindow(windowId, level, drop);
+        // The view follows the window to where it landed, focused.
+        if (mStack.window(windowId) != null) mStack.focusWindow(windowId);
+        placeChanged();
+    }
+
+    /**
+     * Window {@code windowId} carried in navigation mode and let go on the page of Workspace
+     * {@code level} as {@code drop} says ({@link NavigationDrop}). False when nothing changed.
+     */
+    @VisibleForTesting
+    boolean dropWindow(long windowId, int level, @NonNull NavigationDrop.Drop drop) {
+        TilingWindow window = mStack.window(windowId);
+        if (window == null || window.isFloat() || level < 1) return false;
+        switch (drop.type) {
+            case TAB:
+                return mStack.joinTab(windowId, drop.targetId);
+            case COLUMN:
+                if (drop.targetId == NavigationDrop.NO_WINDOW) return mStack.moveWindow(windowId, Place.workspace(level));
+                return tileBeside(windowId, drop.targetId, drop.side);
+            case SIDE:
+                return tileBeside(windowId, drop.targetId, drop.side);
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Window {@code windowId} takes {@code side} of {@code targetId}, moving to its Workspace first:
+     * under Scrolling left and right are a column of its own beside the target's, top and bottom
+     * stack it into the target's column; under Dwindle it splits the target's tile.
+     */
+    private boolean tileBeside(long windowId, long targetId, @NonNull NavigationDrop.Side side) {
+        Place place = mStack.placeOf(targetId);
+        if (place == null || place.isHome() || windowId == targetId) return false;
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        if (workspace == null) return false;
+        boolean dwindle = workspace.layout() == WorkspaceLayout.DWINDLE;
+        boolean across = side == NavigationDrop.Side.LEFT || side == NavigationDrop.Side.RIGHT;
+        if (!dwindle && !across) {
+            return side == NavigationDrop.Side.TOP ? mStack.stackAbove(windowId, targetId)
+                : mStack.stack(windowId, targetId);
+        }
+        boolean moved = false;
+        if (!place.equals(mStack.placeOf(windowId))) {
+            if (!mStack.moveWindow(windowId, place)) return false;
+            moved = true;
+        }
+        boolean first = side == NavigationDrop.Side.LEFT || side == NavigationDrop.Side.TOP;
+        int target = groupIndexOf(workspace, targetId);
+        int own = groupIndexOf(workspace, windowId);
+        if (target < 0 || own < 0) return moved;
+        // Counted once the window has left its slot (TilingStack#moveWithin).
+        int index = target + (first ? 0 : 1);
+        if (workspace.groups().get(own).windows().size() == 1 && own < index) index--;
+        boolean reordered = mStack.moveWithin(windowId, index);
+        if (dwindle) {
+            DwindleTree tree = treeOf(workspace);
+            mDwindle.put(workspace, tree);
+            return tree.placeBeside(windowId, targetId, across, first) || reordered || moved;
+        }
+        return reordered || moved;
+    }
+
+    // ---- the view's listener ---------------------------------------------------------------------
+
+    @Override
+    public void onEdgeHold(@NonNull TilingInput.Zone zone) {
+        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) {
+            holdOnTileGap(zone);
+            return;
+        }
+        if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP || zone.kind == TilingInput.Zone.Kind.STACK_GAP) {
+            holdOnGap(zone);
+            return;
+        }
+        stepToward(zone.side);
+    }
+
+    private void stepToward(@NonNull BorderDrag.Border side) {
+        // Under Dwindle a hold steps by geometry: the nearest tile that way, else (up, down) the place.
+        long next = tileToward(side);
+        if (next != ScrollingLayoutPolicy.NO_WINDOW) {
+            if (mStack.focusWindow(next)) focusChanged();
+            return;
+        }
+        if (mFrontTiles != null && (side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT)) return;
+        switch (side) {
+            case LEFT: run(TilingInput.Command.LEFT); break;
+            case RIGHT: run(TilingInput.Command.RIGHT); break;
+            case TOP: run(TilingInput.Command.UP); break;
+            case BOTTOM: run(TilingInput.Command.DOWN); break;
+            default: break;
+        }
+    }
+
+    /**
+     * A hold on a gap acts on that gap: the window beside it on the held side takes the focus;
+     * once it has it, a column gap goes on stepping that way, a stack gap has no further to go.
+     */
+    private void holdOnGap(@NonNull TilingInput.Zone zone) {
+        ScrollingLayoutPolicy.State state = frontState();
+        if (state == null) return;
+        long target = TilingInput.gapTarget(state, zone);
+        if (target == ScrollingLayoutPolicy.NO_WINDOW) return;
+        if (target != state.focusedWindow) {
+            if (mStack.focusWindow(target)) focusChanged();
+        } else if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP) {
+            stepToward(zone.side);
+        }
+    }
+
+    /** The Dwindle tile nearest the focused one on {@code side}, or {@link ScrollingLayoutPolicy#NO_WINDOW}. */
+    private long tileToward(@NonNull BorderDrag.Border side) {
+        DwindleTree.Tiles tiles = mFrontTiles;
+        long focused = mStack.focusedWindowId();
+        if (tiles == null || focused == TilingStack.NO_WINDOW) return ScrollingLayoutPolicy.NO_WINDOW;
+        return DwindleTree.neighbour(tiles.layout.placements, focused, side);
+    }
+
+    /** The Dwindle tile a hold on gap {@code zone} acts on, or {@link ScrollingLayoutPolicy#NO_WINDOW}. */
+    private long tileGapTarget(@NonNull TilingInput.Zone zone) {
+        DwindleTree.Tiles tiles = mFrontTiles;
+        if (tiles == null || zone.column < 0 || zone.column >= tiles.layout.placements.size())
+            return ScrollingLayoutPolicy.NO_WINDOW;
+        return tiles.layout.placements.get(zone.column).windowId;
+    }
+
+    /**
+     * A hold on a gap between Dwindle tiles: the tile on the held side takes focus, then each beat
+     * the next tile on from the focused one that way ({@link DwindleTree#gapHoldStep}).
+     */
+    private void holdOnTileGap(@NonNull TilingInput.Zone zone) {
+        long next = tileGapStep(zone);
+        if (next != ScrollingLayoutPolicy.NO_WINDOW && mStack.focusWindow(next)) focusChanged();
+    }
+
+    private long tileGapStep(@NonNull TilingInput.Zone zone) {
+        DwindleTree.Tiles tiles = mFrontTiles;
+        long target = tileGapTarget(zone);
+        if (tiles == null || target == ScrollingLayoutPolicy.NO_WINDOW) return ScrollingLayoutPolicy.NO_WINDOW;
+        return DwindleTree.gapHoldStep(tiles.layout.placements, target, mStack.focusedWindowId(), zone.side);
+    }
+
+    @Override
+    public boolean canStep(@NonNull TilingInput.Zone zone) {
+        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) return tileGapStep(zone) != ScrollingLayoutPolicy.NO_WINDOW;
+        if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP || zone.kind == TilingInput.Zone.Kind.STACK_GAP) {
+            ScrollingLayoutPolicy.State state = frontState();
+            if (state == null) return false;
+            long target = TilingInput.gapTarget(state, zone);
+            if (target == ScrollingLayoutPolicy.NO_WINDOW) return false;
+            if (target != state.focusedWindow) return true;
+            return zone.kind == TilingInput.Zone.Kind.COLUMN_GAP && canStep(zone.side);
+        }
+        return canStep(zone.side);
+    }
+
+    private boolean canStep(@NonNull BorderDrag.Border side) {
+        int level = currentLevel();
+        if (mFrontTiles != null) {
+            if (tileToward(side) != ScrollingLayoutPolicy.NO_WINDOW) return true;
+            if (side == BorderDrag.Border.TOP) return level > (mHasHome ? 0 : 1);
+            if (side == BorderDrag.Border.BOTTOM) return level < mStack.workspaceCount();
+            return false;
+        }
+        switch (side) {
+            case TOP:
+                return level > (mHasHome ? 0 : 1) || focusedRow() == 1;
+            case BOTTOM:
+                return level < mStack.workspaceCount() || focusedRow() == 0 && focusedColumnHeight() > 1;
+            case LEFT:
+                return focusedColumn() > 0;
+            case RIGHT: {
+                ScrollingLayoutPolicy.State state = frontState();
+                return state != null && focusedColumn() >= 0 && focusedColumn() < state.columnCount() - 1;
+            }
+            default:
+                return false;
+        }
+    }
+
+    @Override
+    public void onWindowPressed(long windowId) {
+        if (mDestroyed) return;
+        TilingWindow window = mStack.window(windowId);
+        Place place = mStack.placeOf(windowId);
+        if (window == null || place == null) return;
+        if (isWorkspaceInFront() && window.isPinned() && !place.equals(mStack.current())) {
+            // A pinned Float of another place, used here: it is this Workspace's now, focused.
+            int before = currentLevel();
+            if (!mStack.moveWindow(windowId, mStack.current())) return;
+            if (currentLevel() != before) placeChanged();
+            else focusChanged();
+            return;
+        }
+        if (mStack.focusedWindowId() == windowId) {
+            // Focused already, but the keyboard may have gone back to Home meanwhile.
+            applyFocus();
+            return;
+        }
+        if (mStack.focusWindow(windowId)) focusChanged();
+    }
+
+    @Override
+    public void onHomeMoved(float travel) {
+        if (!mDestroyed) mHost.moveHome(travel);
+    }
+
+    @Override
+    public void onMoveSettled() {
+        // The move landed: no landing is predicted any more.
+        mLandingLevels.clear();
+        // The pinned Floats rode the move to Home; at rest there they park.
+        render();
+    }
+
+    @Override
+    public void onFloatBoxChanged(long windowId, @NonNull FloatGeometry.Box box) {
+        if (mDestroyed || !mStack.setFloatBox(windowId, box)) return;
+        render();
+        scheduleSave();
+    }
+
+    @Override
+    public void onTabPressed(long windowId) {
+        // The tab's window shows in its tile and takes the focus.
+        focusWindow(windowId);
+    }
+
+    @Override
+    public void onNewTerminalPressed() {
+        openTerminal();
+    }
+
+    @Override
+    public void onRoomChanged() {
+        render();
+    }
+
+    @Override
+    public void onGapDragBegin(@NonNull TilingInput.Zone zone) {
+        clearGapDrag();
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        // A full-screen or maximised window stands over the gaps: nothing there to drag.
+        if (mDestroyed || workspace == null || mStack.fullScreenWindow(currentLevel()) != null
+            || maximisedOf(workspace) != TilingStack.NO_WINDOW) return;
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        GapPreview plan;
+        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) {
+            DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
+            DwindleTree.Tiles tiles = mFrontTiles;
+            if (tree == null || tiles == null || zone.split < 0 || zone.split >= tiles.gaps.size()) return;
+            DwindleTree.Gap gap = tiles.gaps.get(zone.split);
+            // Each side keeps its windows' minimums (nested splits included) and the tree's own floor.
+            float[] min = tree.sideMinimums(zone.split, viewport.gap, sizes(viewport));
+            float floor = DwindleTree.MIN_RATIO * gap.span;
+            plan = GapPreview.split(tiles, zone.split, Math.max(min[0], floor), Math.max(min[1], floor));
+            mGapBaseRatio = tree.ratioOf(zone.split);
+            mGapSpan = gap.span;
+            mGapSplitCount = tree.splitCount();
+        } else {
+            ScrollingLayoutPolicy.State state = frontState();
+            if (state == null) return;
+            ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(state, viewport);
+            float room = Math.max(0f, viewport.height - Math.min(viewport.gap, viewport.height));
+            plan = zone.kind == TilingInput.Zone.Kind.STACK_GAP
+                ? GapPreview.stackGap(layout, zone.column, ScrollingLayoutPolicy.MIN_TOP_SHARE * room)
+                : GapPreview.columnGap(layout, zone.column,
+                    ScrollingLayoutPolicy.widthPx(ScrollingLayoutPolicy.MIN_WIDTH_FRACTION, viewport),
+                    ScrollingLayoutPolicy.widthPx(1f, viewport));
+            mGapBase = state;
+        }
+        mGapWorkspace = workspace;
+        mGapZone = zone;
+        mGapPlan = plan;
+        mGapDelta = 0f;
+        mView.beginGapPreview(plan);
+    }
+
+    /**
+     * The drag has moved {@code dx}, {@code dy} px from where the finger went down: the gap follows
+     * as far as its plan allows and the frames follow it ({@link TilingDesktopView#previewGap}),
+     * moved and cut without a layout, so no terminal grid or Linux app resizes until the finger
+     * lifts (ADR 0019, round 3). Nothing is allocated here: this runs per touch move.
+     */
+    @Override
+    public void onGapDrag(@NonNull TilingInput.Zone zone, float dx, float dy) {
+        GapPreview plan = mGapPlan;
+        if (mDestroyed || plan == null) return;
+        mGapDelta = plan.delta(dx, dy);
+        mView.previewGap(mGapDelta);
+    }
+
+    /** Whether {@code workspace} no longer holds the windows the running gap drag began with. */
+    private boolean windowsChanged(@NonNull TilingWorkspace workspace) {
+        if (mGapPlan == null) return false;
+        if (mGapBase == null) {
+            DwindleTree tree = mDwindle.get(workspace);
+            return tree == null || tree.splitCount() != mGapSplitCount;
+        }
+        Set<Long> now = new HashSet<>();
+        // A minimised window has no column, so it is not among the dragged state's.
+        for (TilingWindow window : workspace.tiledWindows()) if (!window.isMinimised()) now.add(window.id());
+        Set<Long> then = new HashSet<>();
+        for (long id : mGapBase.windowIdsInOrder()) then.add(id);
+        return !now.equals(then);
+    }
+
+    /**
+     * A window came or went mid-drag (or something else rearranged the Workspace): the drag ends
+     * here and what it dragged is kept; the caller (or the next render) lays it out.
+     */
+    private void endDragOnChange() {
+        mView.endGapDrag();
+        commitGapDrag();
+        scheduleSave();
+    }
+
+    /** Keeps what the running drag made: the dragged columns, a stack's share, or a split's ratio. */
+    private boolean commitGapDrag() {
+        TilingWorkspace workspace = mGapWorkspace;
+        TilingInput.Zone zone = mGapZone;
+        float d = mGapDelta;
+        boolean committed = false;
+        if (workspace != null && zone != null && d != 0f) {
+            ScrollingLayoutPolicy.Viewport viewport = viewport();
+            if (mGapBase != null && workspace.layout() == WorkspaceLayout.SCROLLING) {
+                mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
+                    ? ScrollingLayoutPolicy.resizeStackGap(mGapBase, viewport, zone.column, d)
+                    : ScrollingLayoutPolicy.resizeFromGap(mGapBase, viewport, zone.column, d));
+                committed = true;
+            } else if (mGapBase == null && mGapSpan > 0f) {
+                DwindleTree tree = mDwindle.get(workspace);
+                if (tree != null && tree.splitCount() == mGapSplitCount) {
+                    committed = tree.setRatio(zone.split, mGapBaseRatio + d / mGapSpan);
+                }
+            }
+        }
+        clearGapDrag();
+        return committed;
+    }
+
+    private void clearGapDrag() {
+        mGapBase = null;
+        mGapPlan = null;
+        mGapZone = null;
+        mGapDelta = 0f;
+        mGapWorkspace = null;
+        mGapSpan = 0f;
+    }
+
+    /** The smallest each Dwindle tile is usable at, in px, its tab strip included (as {@link #fit}). */
+    @NonNull
+    private DwindleTree.Sizes sizes(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
+        float[] cell = cellSize();
+        float strip = TilingDesktopView.TAB_STRIP_DP * mDensity;
+        return new DwindleTree.Sizes() {
+            @Override public float minWidth(@NonNull DwindleTree.Tile tile) {
+                float min = 0f;
+                for (long id : tile.windows) min = Math.max(min, minimumOf(id, cell)[0]);
+                return min;
+            }
+
+            @Override public float minHeight(@NonNull DwindleTree.Tile tile) {
+                float min = 0f;
+                for (long id : tile.windows) min = Math.max(min, minimumOf(id, cell)[1]);
+                return min + (tile.windows.length > 1 ? strip : 0f);
+            }
+        };
+    }
+
+    /** The finger lifted: one layout lays the dragged frames out at their new sizes, and each resizes once. */
+    @Override
+    public void onGapDragEnd() {
+        if (mGapPlan == null) return;
+        if (!commitGapDrag()) {
+            // Nothing moved: the frames go back where they stand.
+            render();
+            return;
+        }
+        mKeepDragged = true;
+        try {
+            render();
+        } finally {
+            mKeepDragged = false;
+        }
+        scheduleSave();
+    }
+
+    @Override
+    public void onGapSnap(@NonNull TilingInput.Zone zone) {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        if (mDestroyed || workspace == null) return;
+        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) {
+            DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
+            if (tree == null || !tree.snapRatio(zone.split)) return;
+        } else {
+            ScrollingLayoutPolicy.State state = frontState();
+            if (state == null) return;
+            mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
+                ? ScrollingLayoutPolicy.doubleTapStackGap(state, viewport(), zone.column)
+                : ScrollingLayoutPolicy.doubleTapGap(state, viewport(), zone.column));
+        }
+        render();
+        scheduleSave();
+    }
+
+    // ---- moves -----------------------------------------------------------------------------------
+
+    private void moveVertically(boolean moved) {
+        if (moved) placeChanged();
+    }
+
+    /**
+     * Leader+Shift+left or right (round 3, {@link TilingStack#moveSideways}): a window stacked in a
+     * column joins the column beside it when that has room, else leaves as a column of its own;
+     * the column it joins keeps its width, and the column it leaves (and, leaving, its own) keeps
+     * the stack's. Any other tile swaps with its neighbour.
+     */
+    private void moveFrontSideways(int step) {
+        long id = mStack.focusedWindowId();
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        if (workspace == null || id == TilingStack.NO_WINDOW) return;
+        if (mView.isResizingGap()) endDragOnChange();
+        int g = groupIndexOf(workspace, id);
+        TileGroup group = g < 0 ? null : workspace.groups().get(g);
+        boolean stacked = group != null && group.mode() == TileGroup.Mode.STACK && group.windows().size() > 1;
+        long mate = TilingStack.NO_WINDOW;
+        if (stacked) mate = group.windows().get(0).id() == id ? group.windows().get(1).id() : group.windows().get(0).id();
+        ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
+        ScrollingLayoutPolicy.Column stack = stacked ? ScrollingColumns.columnContaining(before, id) : null;
+        TileGroup beside = stacked && g + step >= 0 && g + step < workspace.groups().size()
+            ? workspace.groups().get(g + step) : null;
+        ScrollingLayoutPolicy.Column joined = beside == null ? null
+            : ScrollingColumns.columnContaining(before, beside.windows().get(0).id());
+        if (!mStack.moveSideways(id, step)) return;
+        // Under Dwindle the tiles stay where they stand and the windows move through them.
+        DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
+        if (tree != null) tree.reorder(DwindleTree.tilesOf(workspace));
+        if (stack != null && before != null && workspace.layout() == WorkspaceLayout.SCROLLING) {
+            ScrollingLayoutPolicy.Viewport viewport = viewport();
+            ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
+            synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, mate, stack.widthFraction, stack.preset);
+            boolean consumed = groupIndexOf(workspace, id) != groupIndexOf(workspace, mate)
+                && mStack.window(id) != null && groupSize(workspace, id) > 1;
+            ScrollingLayoutPolicy.Column own = consumed && joined != null ? joined : stack;
+            synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, id, own.widthFraction, own.preset);
+            mScrolling.put(workspace, synced);
+        }
+        focusChanged();
+    }
+
+    private static int groupSize(@NonNull TilingWorkspace workspace, long windowId) {
+        int g = groupIndexOf(workspace, windowId);
+        return g < 0 ? 0 : workspace.groups().get(g).windows().size();
+    }
+
+    /** The focused window goes to the Workspace above ({@code -1}) or below and the view follows it. */
+    private void moveFrontVertically(int step) {
+        long id = mStack.focusedWindowId();
+        Place here = mStack.current();
+        if (!isWorkspaceInFront() || id == TilingStack.NO_WINDOW) return;
+        int target = here.workspaceNumber() + step;
+        if (target < 1 || target > mStack.workspaceCount()) return;
+        int before = currentLevel();
+        if (!mStack.moveWindow(id, Place.workspace(target))) return;
+        mStack.focusWindow(id);
+        afterRearrange(before);
+    }
+
+    /** The focused window goes to Workspace {@code number}, the view staying where it is (#439). */
+    private boolean sendFrontWindowTo(int number) {
+        long id = mStack.focusedWindowId();
+        if (!isWorkspaceInFront() || id == TilingStack.NO_WINDOW
+            || number > mStack.workspaceCount()) return false;
+        moveWindow(id, Place.workspace(number));
+        return true;
+    }
+
+    /** The focused window joins its neighbour's tab group, or leaves the one it is in (#439). */
+    private void tabFrontWithNeighbour() {
+        long id = mStack.focusedWindowId();
+        if (!isWorkspaceInFront() || id == TilingStack.NO_WINDOW) return;
+        int before = currentLevel();
+        if (!mStack.toggleTab(id)) return;
+        afterRearrange(before);
+    }
+
+    /** A new terminal after the focused window, in its directory; from Home in a new Workspace. */
+    private void openTerminal() {
+        openTerminal(null);
+    }
+
+    /** {@link #openTerminal()} in {@code cwd}; null takes the focused terminal's directory. */
+    private void openTerminal(@Nullable String cwdOrNull) {
+        Place before = mStack.current();
+        openShellTile(cwdOrNull, false);
+        if (!before.equals(mStack.current())) placeChanged();
+        else focusChanged();
+    }
+
+    /** Leader+Shift+Enter (round 3): a new terminal left of the focused window; from Home in a new Workspace. */
+    private void openTerminalLeft() {
+        Place before = mStack.current();
+        openShellTile(null, true);
+        if (!before.equals(mStack.current())) placeChanged();
+        else focusChanged();
+    }
+
+    /**
+     * Opens a terminal tile in {@code cwd} (null takes the focused terminal's directory) right of
+     * the focused window, or left of it when {@code left}; nothing is laid out yet. Returns its id.
+     */
+    private long openShellTile(@Nullable String cwdOrNull, boolean left) {
+        WindowSpec spec = shellSpec(cwdOrNull);
+        return left ? openTiledLeft(spec) : openTiled(spec);
+    }
+
+    /** A shell in {@code cwdOrNull}, else in the focused terminal's directory. */
+    @NonNull
+    private WindowSpec shellSpec(@Nullable String cwdOrNull) {
+        String cwd = cwdOrNull;
+        long focused = mStack.focusedWindowId();
+        TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        if (cwd == null && window != null && window.kind() == WindowKind.SHELL) {
+            TerminalSession shell = shellOf(focused);
+            cwd = shell != null ? shell.getCwd() : window.workingDirectory();
+        }
+        return WindowSpec.shell(cwd);
+    }
+
+    /** Closes the focused window, its shell with it. */
+    /**
+     * Closes the focused window and its shell, asking first as v1's pane close does when the
+     * shell runs a program ({@link Host#confirmClose}); an idle or ended shell closes at once.
+     */
+    private void closeFocused() {
+        if (!isWorkspaceInFront()) return;
+        long id = mStack.focusedWindowId();
+        if (id == TilingStack.NO_WINDOW) return;
+        TilingWindow window = mStack.window(id);
+        if (window != null && window.kind() != WindowKind.SHELL) {
+            TilingWindowContent content = mHost.content(window.kind());
+            long contentId = contentIdOf(window);
+            // A Linux window still waiting for its app has nothing to ask: it closes.
+            boolean waiting = window.kind() == WindowKind.LINUX_APP && contentId == LinuxWindowReturn.NO_LINUX_ID;
+            if (waiting || content == null || content.close(id, contentId)) closeWindow(id);
+            return;
+        }
+        TerminalSession shell = shellOf(id);
+        if (shell == null) {
+            closeWindow(id);
+            return;
+        }
+        mHost.confirmClose(shell, () -> {
+            // The answer may come after the window went another way, or its shell changed.
+            if (mDestroyed || mStack.window(id) == null || shellOf(id) != shell) return;
+            TerminalPaneController panes = mHost.panes();
+            TerminalPaneController.Window hosted = panes == null ? null
+                : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+            if (hosted != null) panes.removeWindow(hosted);
+            closeWindow(id);
+            mHost.killShell(shell);
+        });
+    }
+
+    /**
+     * Closes shell window {@code id} at once, asking nothing, its shell killed with it (the local
+     * API's window close, whose caller opened it): the window leaves the stack whether or not its
+     * shell has a process yet. True when the window is gone.
+     */
+    public boolean closeShellWindowNow(long id) {
+        TilingWindow window = mStack.window(id);
+        if (mDestroyed || window == null || window.kind() != WindowKind.SHELL) return false;
+        TerminalSession shell = shellOf(id);
+        TerminalPaneController panes = mHost.panes();
+        TerminalPaneController.Window hosted = panes == null ? null
+            : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+        if (hosted != null) panes.removeWindow(hosted);
+        closeWindow(id);
+        if (shell != null) mHost.killShell(shell);
+        return mStack.window(id) == null;
+    }
+
+    /**
+     * Takes window {@code id} out of the stack. An emptied Workspace above the one in front goes
+     * and renumbers it, so the view follows the level in front whenever it moved.
+     */
+    private void closeWindow(long id) {
+        mShells.remove(id);
+        TilingWindow window = mStack.window(id);
+        if (window != null && window.kind() != WindowKind.SHELL) letContentGo(window);
+        mLinux.remove(id);
+        mLinuxWaiting.remove(id);
+        mRelaunch.forget(id);
+        mBeforeFullWidth.remove(id);
+        int before = currentLevel();
+        if (!mStack.close(id)) return;
+        if (currentLevel() != before) placeChanged();
+        else focusChanged();
+    }
+
+    private void focusChanged() {
+        render();
+        scheduleSave();
+    }
+
+    private void placeChanged() {
+        CommitListener commits = mCommitListener;
+        if (commits != null) commits.frontCommitted(mStack.current());
+        mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
+        mView.moveTo(currentLevel(), true);
+        render();
+        scheduleSave();
+    }
+
+    // ---- rendering -------------------------------------------------------------------------------
+
+    /**
+     * Lays the live Workspaces' windows into their pages, gives each live window its shell and
+     * parks the rest, then hands the keyboard to the focused window of the place in front.
+     */
+    private void render() {
+        if (mDestroyed) return;
+        // A page moved on Home tells no one: its Floats follow it here.
+        syncHomePages();
+        syncHomePage();
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        int current = currentLevel();
+        int count = mStack.workspaceCount();
+        int liveCentre = liveCentre();
+        mView.setLevelBounds(mHasHome ? 0 : 1, count);
+        // Live window residency: the places that hold views are the centre's ring with its band
+        // and dwell, worked out here, at a render, never per frame.
+        mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
+        Set<Integer> heldLevels = mResidency.holdLevels(mHasHome ? 0 : 1, count);
+        mHeldLevels = heldLevels;
+        Set<Integer> liveLevels = new HashSet<>();
+        Map<Long, TilingDesktopView.WindowFrame> liveFrames = new HashMap<>();
+        Map<TilingWorkspace, ScrollingLayoutPolicy.State> states = new IdentityHashMap<>();
+        Map<TilingWorkspace, DwindleTree> trees = new IdentityHashMap<>();
+        mFrontTiles = null;
+        for (int number = 1; number <= count; number++) {
+            TilingWorkspace workspace = mStack.workspace(number);
+            if (workspace == null) continue;
+            if (workspace.layout() == WorkspaceLayout.DWINDLE) {
+                renderDwindle(number, workspace, viewport, current, heldLevels, trees, liveLevels, liveFrames);
+                continue;
+            }
+            // If the Workspace's windows changed under a running gap drag, the drag ends, keeping what it dragged.
+            if (workspace == mGapWorkspace && windowsChanged(workspace)) endDragOnChange();
+            ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
+            if (before == null) before = ScrollingColumns.decode(workspace.layoutState());
+            before = withRestoredColumns(workspace, before);
+            // The release of a gap drag lays out the dragged state as it is: sync would pull the
+            // focused column whole and slide the gap out from under the finger.
+            ScrollingLayoutPolicy.State state = number == current && mKeepDragged
+                && mScrolling.containsKey(workspace) ? before : ScrollingColumns.sync(workspace, before, viewport);
+            states.put(workspace, state);
+            if (!heldLevels.contains(number)) continue;
+            liveLevels.add(number);
+            TilingDesktopView.Page page = mView.pageAt(number);
+            TilingWindow fullScreen = mStack.fullScreenWindow(number);
+            page.setViewport(fullScreen != null);
+            // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
+            float slid = mNavigating && fullScreen == null ? mView.panScroll(number) : Float.NaN;
+            ScrollingLayoutPolicy.State shownState = Float.isNaN(slid) ? state
+                : ScrollingColumns.withScroll(state, slid);
+            ScrollingLayoutPolicy.Layout layout = fullScreen != null
+                ? ScrollingLayoutPolicy.single(fullScreen.id(), mView.fullRoomWidth(), mView.fullRoomHeight())
+                : ScrollingLayoutPolicy.layout(state, viewport);
+            // Maximised (#425): the focused window alone over the room, the bar still shown.
+            long maximised = fullScreen != null ? TilingStack.NO_WINDOW : maximisedOf(workspace);
+            ScrollingLayoutPolicy.Layout shown = maximised == TilingStack.NO_WINDOW ? layout
+                : MaximisedLayout.over(layout, maximised, shownState.scroll, viewport.width, viewport.height);
+            Set<Long> live = fullScreen != null || shown != layout ? heldTiles(number, shown)
+                : heldColumns(number, shownState, viewport);
+            mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
+            page.setWindows(shown, fullScreen != null ? 0f : shownState.scroll,
+                fullScreen != null ? fullScreen.id() : state.focusedWindow, live,
+                number == current && !mView.isResizingGap()
+                    && fullScreen == null && Float.isNaN(slid));
+            page.setNameStrips(fullScreen != null ? Collections.<Long, TilingTabStrip.Tab>emptyMap()
+                : nameStrips(live, Collections.<DwindleTree.TabStrip>emptyList()));
+            for (long id : live) {
+                TilingDesktopView.WindowFrame frame = mView.frameOf(id);
+                if (frame != null) liveFrames.put(id, frame);
+            }
+            // A full-screen window keeps the area it had: the Workspace's mark does not change with it.
+            if (fullScreen == null) {
+                for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
+                    mStack.reportArea(placement.windowId, (long) placement.width() * (long) placement.height());
+                }
+            }
+        }
+        mScrolling.clear();
+        mScrolling.putAll(states);
+        mDwindle.clear();
+        mDwindle.putAll(trees);
+        mView.keepPages(liveLevels);
+        mNavRenderedCentre = liveCentre;
+        mNavRenderedScroll = mView.panScroll(liveCentre);
+        renderFloats(liveLevels, liveFrames);
+        applyResidency();
+        bindWindows(liveFrames);
+        for (TilingDesktopView.WindowFrame frame : liveFrames.values()) frame.syncTerminalInset();
+        sizeShownTerminalsSoon(liveFrames.keySet());
+        applyFocus();
+        FrontListener listener = mFrontListener;
+        if (listener != null) listener.onFrontChanged();
+    }
+
+    /** The live shell windows the next {@link #mSizeShownTerminals} pass looks at. */
+    @NonNull private final Set<Long> mLiveWindows = new HashSet<>();
+
+    /**
+     * After the layout this render asks for, each live terminal window on screen checks its grid
+     * against its size (review of round 2). A window laid out at a new size while the grid was held
+     * (a rotation) and hidden when the hold ended lost that size, and shown again at the same
+     * pixel size it gets no resize of its own: the shell kept the old columns. A render follows a
+     * room change (the rotation) and a settled move (the window shown); updateSize is a no-op when
+     * the grid fits, and only marks it owed while a hold is open.
+     */
+    private void sizeShownTerminalsSoon(@NonNull Set<Long> live) {
+        mLiveWindows.clear();
+        mLiveWindows.addAll(live);
+        mView.removeCallbacks(mSizeShownTerminals);
+        mView.post(mSizeShownTerminals);
+    }
+
+    @NonNull private final Runnable mSizeShownTerminals = this::sizeShownTerminals;
+
+    private void sizeShownTerminals() {
+        TerminalPaneController panes = mHost.panes();
+        if (mDestroyed || panes == null) return;
+        for (long id : mLiveWindows) {
+            TerminalView view = panes.getViewForSession(shellOf(id));
+            if (view != null && view.isShown()) view.updateSize();
+        }
+    }
+
+    /**
+     * A Dwindle Workspace: its tree follows the stack's tiles and, when the Workspace is live,
+     * every tile's shown window is laid out (they all stand on screen) with a tab strip over each
+     * tabbed tile; the tabs not shown are parked.
+     */
+    private void renderDwindle(int number, @NonNull TilingWorkspace workspace,
+                               @NonNull ScrollingLayoutPolicy.Viewport viewport, int current,
+                               @NonNull Set<Integer> heldLevels,
+                               @NonNull Map<TilingWorkspace, DwindleTree> trees, @NonNull Set<Integer> liveLevels,
+                               @NonNull Map<Long, TilingDesktopView.WindowFrame> liveFrames) {
+        DwindleTree tree = treeOf(workspace);
+        tree.sync(DwindleTree.tilesOf(workspace), viewport.width, viewport.height, viewport.gap);
+        trees.put(workspace, tree);
+        if (!heldLevels.contains(number)) return;
+        liveLevels.add(number);
+        DwindleTree.Tiles laidOut = tree.layout(viewport.width, viewport.height, viewport.gap,
+            TilingDesktopView.TAB_STRIP_DP * mDensity);
+        TilingWindow fullScreen = mStack.fullScreenWindow(number);
+        long maximised = maximisedOf(workspace);
+        DwindleTree.Tiles tiles = maximised == TilingStack.NO_WINDOW ? laidOut
+            : MaximisedLayout.over(laidOut, maximised, viewport.width, viewport.height);
+        if (number == current && fullScreen == null) mFrontTiles = tiles;
+        TilingDesktopView.Page page = mView.pageAt(number);
+        page.setViewport(fullScreen != null);
+        if (fullScreen != null) {
+            // One window over the whole room; the tree and the tabs wait under it, as they were.
+            ScrollingLayoutPolicy.Layout single = ScrollingLayoutPolicy.single(fullScreen.id(),
+                mView.fullRoomWidth(), mView.fullRoomHeight());
+            Set<Long> held = heldTiles(number, single);
+            page.setWindows(single, 0f, fullScreen.id(), held, false);
+            page.setNameStrips(Collections.<Long, TilingTabStrip.Tab>emptyMap());
+            TilingDesktopView.WindowFrame frame = held.isEmpty() ? null : mView.frameOf(fullScreen.id());
+            if (frame != null) liveFrames.put(fullScreen.id(), frame);
+            return;
+        }
+        // Every tile of a Dwindle place stands on its screen: as far as the place is, under the
+        // warm cap like every other window.
+        Set<Long> live = heldTiles(number, tiles.layout);
+        Map<Long, TilingTabStrip.Tab> tabs = new HashMap<>();
+        for (DwindleTree.TabStrip strip : tiles.strips) {
+            for (long id : strip.windows) {
+                TilingWindow window = mStack.window(id);
+                if (window != null) tabs.put(id, new TilingTabStrip.Tab(id, window.kind(), tabName(window), tabIcon(window)));
+            }
+        }
+        TilingWindow focused = workspace.focusedWindow();
+        page.setTiles(tiles, focused == null ? TilingStack.NO_WINDOW : focused.id(), live, tabs);
+        page.setNameStrips(nameStrips(live, tiles.strips));
+        for (long id : live) {
+            TilingDesktopView.WindowFrame frame = mView.frameOf(id);
+            if (frame != null) liveFrames.put(id, frame);
+        }
+        for (ScrollingLayoutPolicy.Placement placement : laidOut.layout.placements) {
+            mStack.reportArea(placement.windowId, (long) placement.width() * (long) placement.height());
+        }
+    }
+
+    /**
+     * {@code workspace}'s focused window when it is maximised (#425): it alone fills the room.
+     * {@link TilingStack#NO_WINDOW} otherwise; a maximised window not in focus stands in its tile.
+     */
+    private static long maximisedOf(@NonNull TilingWorkspace workspace) {
+        TilingWindow focused = workspace.focusedWindow();
+        return focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()
+            ? focused.id() : TilingStack.NO_WINDOW;
+    }
+
+    /**
+     * The Floats (#421): each live Workspace's own on its page, the pinned ones over the Workspace
+     * in front (and over the Workspaces while they slide away toward Home, both ways alike; none at
+     * rest on Home), and the Floats of the Home page in front in Home's float layer while Home is
+     * live. Without Home, Home's layer holds none of them. A Float with no box yet gets where a
+     * new one opens. Each shown Float's frame joins {@code liveFrames}.
+     */
+    private void renderFloats(@NonNull Set<Integer> liveLevels,
+                              @NonNull Map<Long, TilingDesktopView.WindowFrame> liveFrames) {
+        boolean workspaceFront = isWorkspaceInFront();
+        // The pinned layer leaves with the Workspaces: its Floats stay listed until the move settles.
+        boolean pinnedOver = workspaceFront || mView.isMoving();
+        FloatGeometry.Room room = floatRoom();
+        boolean laidOut = room.width > 0f && room.height > 0f;
+        long focused = mStack.focusedWindowId();
+        List<Long> shown = new ArrayList<>();
+        for (int level : liveLevels) {
+            TilingWorkspace workspace = mStack.workspace(level);
+            if (workspace == null) continue;
+            List<TilingWindow> own = new ArrayList<>();
+            if (laidOut) for (TilingWindow window : workspace.floats())
+                if (!window.isPinned() && !window.isMinimised()) own.add(window);
+            long pageFocus = workspaceFront && level == currentLevel() ? focused : TilingStack.NO_WINDOW;
+            mView.pageAt(level).setFloats(floatSpecs(own, room, pageFocus, shown, level), room);
+        }
+        List<TilingWindow> pinned = new ArrayList<>();
+        if (pinnedOver && laidOut) for (TilingWindow window : mStack.pinnedFloats())
+            if (!window.isMinimised()) pinned.add(window);
+        mView.setPinnedFloats(floatSpecs(pinned, room, focused, shown, PINNED_LEVEL), room);
+        ViewGroup layer = mHasHome ? mHost.homeFloatLayer() : null;
+        if (layer != null) {
+            FloatGeometry.Room homeRoom = homeFloatRoom(layer, room);
+            List<TilingWindow> home = new ArrayList<>();
+            boolean homeLive = mHeldLevels.contains(0);
+            if (homeLive && homeRoom.width > 0f && homeRoom.height > 0f) {
+                int page = workspaceFront
+                    ? Math.max(0, Math.min(mHost.homePageInFront(), mStack.homePageCount() - 1))
+                    : mStack.current().homePage();
+                // While the pinned layer shows, Home's pinned Floats stand in it instead.
+                for (TilingWindow window : mStack.homeFloats(page))
+                    if ((!pinnedOver || !window.isPinned()) && !window.isMinimised()) home.add(window);
+            }
+            mView.setHomeFloats(layer, floatSpecs(home, homeRoom,
+                workspaceFront ? TilingStack.NO_WINDOW : focused, shown, 0), homeRoom);
+        } else {
+            // Home went (Use Terl as Terminal), or has no layer: none of its frames stay behind.
+            mView.setHomeFloats(null, Collections.<TilingDesktopView.FloatSpec>emptyList(), room);
+        }
+        for (long id : shown) {
+            TilingDesktopView.WindowFrame frame = mView.frameOf(id);
+            if (frame != null) liveFrames.put(id, frame);
+        }
+    }
+
+    /**
+     * How {@code windows} show in {@code room}, {@code focused} with its rim; each id joins
+     * {@code shown}, and the residency notes it as a Float of {@code level} ({@link #PINNED_LEVEL}
+     * for the pinned ones, shown over the place in front). A Float the rings let go (beyond the
+     * adjacent ring, past the warm cap) is left out: its views go.
+     */
+    @NonNull
+    private List<TilingDesktopView.FloatSpec> floatSpecs(@NonNull List<TilingWindow> windows,
+                                                         @NonNull FloatGeometry.Room room, long focused,
+                                                         @NonNull List<Long> shown, int level) {
+        List<TilingDesktopView.FloatSpec> specs = new ArrayList<>();
+        float distance = level == PINNED_LEVEL ? 0f : mResidency.levelDistance(level);
+        int margin = windowMarginPx();
+        boolean landing = level != PINNED_LEVEL && mResidency.isLanding(level);
+        for (TilingWindow window : windows) {
+            FloatGeometry.Box box = FloatGeometry.clamp(boxOf(window, room), room);
+            boolean holds = mResidency.holdsWindow(window.id(), distance, landing);
+            mResidency.note(window.id(), distance, landing, GlassResidency.Surface.FLOAT,
+                WindowResidency.effectAreaPx(box.width * mDensity, box.height * mDensity, margin), level, holds);
+            if (!holds) continue;
+            specs.add(new TilingDesktopView.FloatSpec(window.id(), tabName(window), box,
+                window.id() == focused, window.isPinned()));
+            shown.add(window.id());
+        }
+        return specs;
+    }
+
+    /** The level a pinned Float is noted on: none of its own, it shows over the place in front. */
+    private static final int PINNED_LEVEL = WindowResidency.PINNED_LEVEL;
+
+    // ---- live window residency ----------------------------------------------------------------
+
+    /** The Windows Blur in px: the margin each side of a window's effect layer. */
+    private int windowMarginPx() {
+        return Math.round(Math.max(0, mLook.glassBlurDp()) * mDensity);
+    }
+
+    /**
+     * The columns of the Scrolling place at {@code level} that hold views, slid as {@code shown}:
+     * each column's distance is the larger of its place's and its own off the screen, asked of the
+     * rings with their band and dwell; every column is noted, held or not.
+     */
+    @NonNull
+    private Set<Long> heldColumns(int level, @NonNull ScrollingLayoutPolicy.State shown,
+                                  @NonNull ScrollingLayoutPolicy.Viewport viewport) {
+        Set<Long> held = new HashSet<>();
+        float levelDistance = mResidency.levelDistance(level);
+        boolean landingLevel = mResidency.isLanding(level);
+        int margin = windowMarginPx();
+        for (ScrollingLayoutPolicy.Placement placement : ScrollingLayoutPolicy.layout(shown, viewport).placements) {
+            float across = TilingLivePolicy.screensAway(placement.left, placement.right, shown.scroll, viewport.width);
+            float distance = Math.max(levelDistance, across);
+            boolean landing = landingLevel && across <= GlassResidency.ENTER_SCREENS;
+            boolean holds = mResidency.holdsWindow(placement.windowId, distance, landing);
+            if (holds) held.add(placement.windowId);
+            mResidency.note(placement.windowId, distance, landing, GlassResidency.Surface.TILE,
+                WindowResidency.effectAreaPx(placement.width(), placement.height(), margin), level, holds);
+        }
+        return held;
+    }
+
+    /**
+     * The tiles of the place at {@code level} laid out by {@code layout}, all on its screen (a
+     * Dwindle place, a full-screen or maximised window), that hold views: as far as the place is,
+     * asked of the rings like every window, so the warm cap bounds them too. Every tile is noted.
+     */
+    @NonNull
+    private Set<Long> heldTiles(int level, @NonNull ScrollingLayoutPolicy.Layout layout) {
+        Set<Long> held = new HashSet<>();
+        float distance = mResidency.levelDistance(level);
+        boolean landing = mResidency.isLanding(level);
+        int margin = windowMarginPx();
+        for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
+            boolean holds = mResidency.holdsWindow(placement.windowId, distance, landing);
+            if (holds) held.add(placement.windowId);
+            mResidency.note(placement.windowId, distance, landing, GlassResidency.Surface.TILE,
+                WindowResidency.effectAreaPx(placement.width(), placement.height(), margin), level, holds);
+        }
+        return held;
+    }
+
+    /** The glass service's owner of the windows' routes. */
+    static final String GLASS_OWNER = "terl-windows";
+    /** The routes given at the last rest. */
+    @NonNull private Map<String, com.termux.app.glass.GlassRegistry.Routing> mRestRoutes = Collections.emptyMap();
+    /** A navigation pan is under the finger: nothing is decided until it settles. */
+    private boolean mPanning;
+
+    /** Whether a gesture runs now: a slide between places or a navigation pan (ADR 0029 section 4). */
+    private boolean inGesture() {
+        return mPanning || mView.isMoving() || mView.isFading();
+    }
+
+    /**
+     * The render's end. At rest: the rings move, every window's glass gets its route and area, and
+     * the glass service takes them as one policy event (only when something moved); a dwell
+     * running out books a rest render, and a window the warm cap let go books one now. While a
+     * gesture runs nothing is decided: windows the render built anew register on a provisional
+     * route, no grant moves, and the move's settle renders at rest (review P2-3).
+     */
+    private void applyResidency() {
+        com.termux.app.glass.GlassService glass = com.termux.app.glass.GlassService.of(mView);
+        if (inGesture()) {
+            if (glass != null) glass.setRoutes(GLASS_OWNER, mResidency.provisional(mRestRoutes));
+            return;
+        }
+        android.util.DisplayMetrics screen = mView.getResources().getDisplayMetrics();
+        WindowResidency.Commit commit = mResidency.commit(screen.widthPixels, screen.heightPixels);
+        mRestRoutes = commit.routes;
+        if (glass != null) {
+            glass.setEffectAreaBudget(commit.effectAreaBudgetPx);
+            glass.setRoutes(GLASS_OWNER, commit.routes);
+        }
+        mHandler.removeCallbacks(mResidencyRest);
+        if (commit.nextChangeMs != Long.MAX_VALUE) mHandler.postAtTime(mResidencyRest, commit.nextChangeMs);
+        if (commit.rerender && !mRerenderPosted) {
+            mRerenderPosted = true;
+            mHandler.post(() -> {
+                mRerenderPosted = false;
+                render();
+            });
+        }
+    }
+
+    /** {@code window}'s box; one where a new Float opens among its place's Floats when it has none yet. */
+    @NonNull
+    private FloatGeometry.Box boxOf(@NonNull TilingWindow window, @NonNull FloatGeometry.Room room) {
+        FloatGeometry.Box box = window.floatBox();
+        if (box != null) return box;
+        Place place = mStack.placeOf(window.id());
+        List<TilingWindow> neighbours = place == null ? Collections.<TilingWindow>emptyList()
+            : place.isHome() ? mStack.homeFloats(place.homePage())
+            : mStack.workspace(place.workspaceNumber()).floats();
+        List<FloatGeometry.Box> others = new ArrayList<>();
+        for (TilingWindow other : neighbours) {
+            if (other != window && other.floatBox() != null) others.add(FloatGeometry.clamp(other.floatBox(), room));
+        }
+        box = FloatGeometry.newFloat(room, others);
+        mStack.setFloatBox(window.id(), box);
+        scheduleSave();
+        return box;
+    }
+
+    /**
+     * The room a Workspace's Floats stand in, in dp in the view: the windows' room, and clear of
+     * a cutout at either side.
+     */
+    @NonNull
+    private FloatGeometry.Room floatRoom() {
+        int width = mView.getWidth();
+        int height = mView.getHeight();
+        if (width <= 0 || height <= 0 || mRoom.isEmpty()) return FloatGeometry.Room.of(0f, 0f, 0f, 0f, 0f, 0f);
+        float clearLeft = mRoom.left;
+        float clearRight = width - mRoom.right;
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mView);
+        if (insets != null) {
+            androidx.core.graphics.Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            int[] at = new int[2];
+            mView.getLocationOnScreen(at);
+            int screenWidth = mView.getRootView().getWidth();
+            clearLeft = Math.max(clearLeft, cutout.left - at[0]);
+            clearRight = Math.max(clearRight, cutout.right - Math.max(0, screenWidth - (at[0] + width)));
+        }
+        float d = mDensity;
+        return FloatGeometry.Room.of(width / d, height / d, clearLeft / d, mRoom.top / d, clearRight / d,
+            (height - mRoom.bottom) / d);
+    }
+
+    /**
+     * {@code room} (the Workspaces') as it stands in Home's float layer {@code layer}: the same
+     * place on screen in the layer's own coordinates, as Home rests.
+     */
+    @NonNull
+    private FloatGeometry.Room homeFloatRoom(@NonNull ViewGroup layer, @NonNull FloatGeometry.Room room) {
+        int width = layer.getWidth();
+        int height = layer.getHeight();
+        if (width <= 0 || height <= 0 || room.width <= 0f || room.height <= 0f)
+            return FloatGeometry.Room.of(0f, 0f, 0f, 0f, 0f, 0f);
+        int[] view = new int[2];
+        mView.getLocationInWindow(view);
+        int[] at = new int[2];
+        layer.getLocationInWindow(at);
+        float d = mDensity;
+        // The layer rides with Home's swipe; its resting place is where its Floats are measured from.
+        float left = (view[0] - (at[0] - layer.getTranslationX())) / d + room.left;
+        float top = (view[1] - (at[1] - layer.getTranslationY())) / d + room.top;
+        return FloatGeometry.Room.of(width / d, height / d, left, top,
+            width / d - left - room.width, height / d - top - room.height);
+    }
+
+    /** {@code workspace}'s tree as last laid out, else as saved, else a new one (built from its order on sync). */
+    @NonNull
+    private DwindleTree treeOf(@NonNull TilingWorkspace workspace) {
+        DwindleTree tree = mDwindle.get(workspace);
+        if (tree == null) tree = DwindleTree.decode(workspace.layoutState());
+        if (tree == null) tree = DwindleTree.empty();
+        mDwindle.put(workspace, tree);
+        return tree;
+    }
+
+    /**
+     * The name strips (#422) of the tiled windows in {@code live}: every one but those on a tab
+     * strip, which names them there.
+     */
+    @NonNull
+    private Map<Long, TilingTabStrip.Tab> nameStrips(@NonNull Collection<Long> live,
+                                                     @NonNull List<DwindleTree.TabStrip> strips) {
+        Map<Long, TilingTabStrip.Tab> names = new HashMap<>();
+        for (long id : NameStripPolicy.named(live, strips)) {
+            TilingWindow window = mStack.window(id);
+            if (window != null) names.put(id, new TilingTabStrip.Tab(id, window.kind(), tabName(window), tabIcon(window)));
+        }
+        return names;
+    }
+
+    /** A tab's own icon: a Linux app's (#419's icon lookup), else none and its kind's shows. */
+    @Nullable
+    private android.graphics.Bitmap tabIcon(@NonNull TilingWindow window) {
+        if (window.kind() == WindowKind.SHELL) return null;
+        TilingWindowContent content = mHost.content(window.kind());
+        return content == null ? null : content.icon(window.id(), contentIdOf(window));
+    }
+
+    /** A tab's short name: the window's own, its shell's title, else its kind's. */
+    @NonNull
+    private String tabName(@NonNull TilingWindow window) {
+        String name = window.name();
+        if (name == null || name.isEmpty()) {
+            TerminalSession shell = window.kind() == WindowKind.SHELL ? shellOf(window.id()) : null;
+            name = shell == null ? null : shell.getTitle();
+        }
+        if (name != null && !name.trim().isEmpty()) return name.trim();
+        switch (window.kind()) {
+            case LINUX_APP: return mView.getContext().getString(R.string.control_bar_kind_linux_app);
+            case DISPLAY: return mView.getContext().getString(R.string.control_bar_kind_display);
+            case ASSISTANT: return mView.getContext().getString(R.string.control_bar_kind_assistant);
+            case SHELL:
+            default: return mView.getContext().getString(R.string.control_bar_kind_terminal);
+        }
+    }
+
+    /**
+     * Each live window's content drawn in its frame (a shell started or reattached first); every
+     * other window of this desktop parked: its view goes, what it shows keeps running.
+     */
+    private void bindWindows(@NonNull Map<Long, TilingDesktopView.WindowFrame> liveFrames) {
+        for (TilingWindow window : allWindows()) {
+            if (window.kind() != WindowKind.SHELL) bindContent(window, liveFrames.get(window.id()));
+        }
+        bindShells(liveFrames);
+    }
+
+    /** A window of another kind: its content in {@code frame}, or parked when it has none. */
+    private void bindContent(@NonNull TilingWindow window, @Nullable TilingDesktopView.WindowFrame frame) {
+        long id = window.id();
+        if (frame == null) {
+            if (mAttached.contains(id)) letContentGo(window);
+            return;
+        }
+        TilingWindowContent content = mHost.content(window.kind());
+        long contentId = contentIdOf(window);
+        // A Linux window still waiting for its app shows its empty frame until the replay ends.
+        if (content == null || window.kind() == WindowKind.LINUX_APP && contentId == LinuxWindowReturn.NO_LINUX_ID) return;
+        if (content.attach(id, contentId, frame)) {
+            mAttached.add(id);
+            if (window.kind() == WindowKind.LINUX_APP) frame.setLinuxOpacity(mLook.linuxOpacity(mLook.appIdOf(contentId)));
+            else frame.setCardGround();
+        } else if (mAttached.contains(id)) letContentGo(window);
+    }
+
+    /** Window {@code window}'s content leaves its frame, and the keyboard with it. */
+    private void letContentGo(@NonNull TilingWindow window) {
+        long id = window.id();
+        boolean attached = mAttached.remove(id);
+        TilingWindowContent content = mHost.content(window.kind());
+        if (content == null) return;
+        long contentId = contentIdOf(window);
+        if (mContentFocus == id) {
+            mContentFocus = TilingStack.NO_WINDOW;
+            content.focus(id, contentId, false);
+        }
+        if (attached) content.park(id, contentId);
+    }
+
+    /** What window {@code window} shows within its kind ({@link TilingWindowContent}). */
+    private long contentIdOf(@NonNull TilingWindow window) {
+        if (window.kind() != WindowKind.LINUX_APP) return 0L;
+        Long linuxId = mLinux.get(window.id());
+        return linuxId == null ? LinuxWindowReturn.NO_LINUX_ID : linuxId;
+    }
+
+    /**
+     * Each live window's shell drawn in its frame, starting or reattaching it first; every other
+     * shell window parked: its view goes, its shell keeps running.
+     */
+    private void bindShells(@NonNull Map<Long, TilingDesktopView.WindowFrame> liveFrames) {
+        TerminalPaneController panes = mHost.panes();
+        if (panes == null) return;
+        boolean changed = false;
+        for (TilingWindow window : allWindows()) {
+            if (window.kind() != WindowKind.SHELL) continue;
+            long id = window.id();
+            int hostedId = TilingHostedIds.hostedId(id);
+            if (hostedId == TilingHostedIds.NONE) continue;
+            TerminalPaneController.Window hosted = panes.hostedFloatFor(hostedId);
+            TilingDesktopView.WindowFrame frame = liveFrames.get(id);
+            if (frame == null) {
+                if (hosted != null) {
+                    rememberDirectory(window);
+                    panes.removeWindow(hosted);
+                }
+                continue;
+            }
+            if (hosted == null) {
+                TerminalSession shell = shellOf(id);
+                if (shell == null) {
+                    // A new window, or one whose shell is gone: a shell in its directory once
+                    // the start has settled (before then the bootstrap may not be in place).
+                    if (!mHost.shellsReady()) continue;
+                    if (mNextCommand != null && id == mStack.focusedWindowId()) {
+                        shell = mHost.createCommandShell(mNextCommand, window.workingDirectory(), mNextTitle);
+                        mNextCommand = null;
+                    }
+                    if (shell == null) shell = mHost.createShell(window.workingDirectory());
+                    if (shell == null) continue;
+                    mShells.put(id, shell.mHandle);
+                    changed = true;
+                }
+                hosted = panes.openHostedFloat(shell, hostedId);
+            }
+            panes.attachHostedFloat(hosted, frame);
+        }
+        if (changed) scheduleSave();
+    }
+
+    /**
+     * The keyboard goes to the focused window of the Workspace in front, whatever its kind; on
+     * Home to the page's focused Float while it is shown, else it leaves.
+     */
+    private void applyFocus() {
+        long id = mStack.focusedWindowId();
+        // On Home only a Home page's Float shown now takes the keyboard; else Home keeps it.
+        if (!isWorkspaceInFront() && (id == TilingStack.NO_WINDOW || mView.frameOf(id) == null))
+            id = TilingStack.NO_WINDOW;
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        long contentFront = window != null && window.kind() != WindowKind.SHELL && mAttached.contains(id)
+            ? id : TilingStack.NO_WINDOW;
+        if (mContentFocus != TilingStack.NO_WINDOW && mContentFocus != contentFront) {
+            TilingWindow before = mStack.window(mContentFocus);
+            TilingWindowContent content = before == null ? null : mHost.content(before.kind());
+            long beforeId = mContentFocus;
+            mContentFocus = TilingStack.NO_WINDOW;
+            if (content != null) content.focus(beforeId, contentIdOf(before), false);
+        }
+        TerminalPaneController panes = mHost.panes();
+        if (panes != null) {
+            TerminalPaneController.Window focusedFloat = panes.focusedHomeFloat();
+            boolean oursFocused = focusedFloat != null
+                && TilingHostedIds.isTilingWindow(focusedFloat.hostedWidgetId());
+            TerminalPaneController.Window hosted = id == TilingStack.NO_WINDOW ? null
+                : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+            if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
+                if (focusedFloat != hosted) panes.focusHomeFloat(hosted);
+            } else if (oursFocused) {
+                panes.releaseHomeFloatFocus();
+            }
+        }
+        if (contentFront != TilingStack.NO_WINDOW && mContentFocus != contentFront) {
+            TilingWindowContent content = mHost.content(window.kind());
+            if (content != null) {
+                mContentFocus = contentFront;
+                content.focus(contentFront, contentIdOf(window), true);
+            }
+        }
+    }
+
+    // ---- saving ----------------------------------------------------------------------------------
+
+    private void scheduleSave() {
+        if (mDestroyed) return;
+        mHandler.removeCallbacks(mSaveNow);
+        mHandler.postDelayed(mSaveNow, SAVE_DEBOUNCE_MS);
+    }
+
+    /** Writes the saved form now: the stack, each Workspace's columns, each shell's directory. */
+    private void saveNow() {
+        if (mDestroyed) return;
+        mHandler.removeCallbacks(mSaveNow);
+        // Home pages' Floats keep their directories too; each Workspace writes its own.
+        for (int page = 0; page < mStack.homePageCount(); page++) {
+            for (TilingWindow window : mStack.homeFloats(page)) rememberDirectory(window);
+        }
+        for (int number = 1; number <= mStack.workspaceCount(); number++) writeIntoStack(number);
+        Map<Long, Long> linux = new HashMap<>(mLinuxWaiting);
+        linux.putAll(mLinux);
+        String encoded = TilingDesktopStore.encode(mStack, mShells, linux, mRelaunch);
+        sProcessCopy = encoded;
+        TilingDesktopStore store = mStore;
+        mWriter.execute(() -> {
+            try {
+                store.save(encoded);
+            } catch (IOException e) {
+                Logger.logWarn(LOG_TAG, "Could not save the tiling desktop: " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Workspace {@code number}'s layout as last laid out and its shells' directories, written into
+     * the stack, which keeps them only when asked.
+     */
+    private void writeIntoStack(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null) return;
+        for (TilingWindow window : workspace.windows()) rememberDirectory(window);
+        if (workspace.layout() == WorkspaceLayout.DWINDLE) {
+            DwindleTree tree = mDwindle.get(workspace);
+            if (tree != null) mStack.setLayoutState(number, tree.encode());
+            return;
+        }
+        ScrollingLayoutPolicy.State state = mScrolling.get(workspace);
+        if (state != null) mStack.setLayoutState(number, ScrollingColumns.encode(state));
+    }
+
+    /** A running shell's directory, kept with its window so a new shell can start there. */
+    private void rememberDirectory(@NonNull TilingWindow window) {
+        if (window.kind() != WindowKind.SHELL) return;
+        TerminalSession shell = shellOf(window.id());
+        String cwd = shell == null ? null : shell.getCwd();
+        if (cwd != null && !cwd.isEmpty()) mStack.setWorkingDirectory(window.id(), cwd);
+    }
+
+    // ---- small helpers ---------------------------------------------------------------------------
+
+    /** Every window of the desktop: each Workspace's, tiles then Floats, then each Home page's Floats. */
+    @NonNull
+    private List<TilingWindow> allWindows() {
+        List<TilingWindow> all = new ArrayList<>();
+        for (int number = 1; number <= mStack.workspaceCount(); number++) {
+            TilingWorkspace workspace = mStack.workspace(number);
+            if (workspace != null) all.addAll(workspace.windows());
+        }
+        for (int page = 0; page < mStack.homePageCount(); page++) all.addAll(mStack.homeFloats(page));
+        return all;
+    }
+
+    /** Whether the window showing {@code shell} is a Float (a tile is not); null when no window shows it. */
+    @Nullable
+    public Boolean shellWindowFloats(@NonNull TerminalSession shell) {
+        long id = windowOfShell(shell);
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        return window == null ? null : window.isFloat();
+    }
+
+    /** The window showing {@code shell}, shown or parked, or {@link TilingStack#NO_WINDOW}. */
+    private long windowOfShell(@NonNull TerminalSession shell) {
+        if (shell.mHandle == null) return TilingStack.NO_WINDOW;
+        for (Map.Entry<Long, String> entry : mShells.entrySet()) {
+            if (shell.mHandle.equals(entry.getValue())) return entry.getKey();
+        }
+        return TilingStack.NO_WINDOW;
+    }
+
+    @Nullable
+    private TerminalSession shellOf(long windowId) {
+        String handle = mShells.get(windowId);
+        return handle == null ? null : mHost.liveShell(handle);
+    }
+
+    private int currentLevel() {
+        return TilingLivePolicy.level(mStack.current());
+    }
+
+    @Nullable
+    private ScrollingLayoutPolicy.State frontState() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        return workspace == null ? null : mScrolling.get(workspace);
+    }
+
+    /** The focused window's column in the Workspace in front, or -1. */
+    private int focusedColumn() {
+        ScrollingLayoutPolicy.State state = frontState();
+        if (state == null) return -1;
+        for (int i = 0; i < state.columnCount(); i++) {
+            ScrollingLayoutPolicy.Column column = state.column(i);
+            for (int row = 0; row < column.windowCount(); row++)
+                if (column.windowAt(row) == state.focusedWindow) return i;
+        }
+        return -1;
+    }
+
+    /** The focused window's row in its column (0 top), or -1. */
+    private int focusedRow() {
+        ScrollingLayoutPolicy.State state = frontState();
+        int index = focusedColumn();
+        if (state == null || index < 0) return -1;
+        ScrollingLayoutPolicy.Column column = state.column(index);
+        for (int row = 0; row < column.windowCount(); row++)
+            if (column.windowAt(row) == state.focusedWindow) return row;
+        return -1;
+    }
+
+    private int focusedColumnHeight() {
+        ScrollingLayoutPolicy.State state = frontState();
+        int index = focusedColumn();
+        return state == null || index < 0 ? 0 : state.column(index).windowCount();
+    }
+
+    /**
+     * The Workspaces' viewport: the view less Android's bars where it reaches under them, less
+     * the air around the windows. {@link #mRoom} keeps it in the view's coordinates.
+     */
+    @NonNull
+    private ScrollingLayoutPolicy.Viewport viewport() {
+        int width = mView.getWidth();
+        int height = mView.getHeight();
+        int top = 0;
+        int bottom = 0;
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mView);
+        if (insets != null && height > 0) {
+            int[] at = new int[2];
+            mView.getLocationOnScreen(at);
+            int screenHeight = mView.getRootView().getHeight();
+            int bars = WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout();
+            top = Math.max(0, insets.getInsets(bars).top - at[1]);
+            int below = Math.max(0, screenHeight - (at[1] + height));
+            bottom = Math.max(0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom - below);
+        }
+        float edge = TilingDesktopView.EDGE_DP * mDensity;
+        mRoom.set(edge, top + edge, Math.max(edge, width - edge), Math.max(top + edge, height - bottom - edge));
+        // Portrait or landscape is the screen's: a Workspace the keyboard leaves wider than tall is
+        // still a portrait one (its widths, the window menu's presets).
+        ScrollingLayoutPolicy.Viewport viewport = new ScrollingLayoutPolicy.Viewport(mRoom.width(),
+            mRoom.height(), mLook.gapDp() * mDensity, screenLandscape());
+        // A full-screen page takes the whole room: no air round it, only Android's bars stay clear. The
+        // layout policies keep the viewport above, so the columns and splits under it do not move; each
+        // page picks its own room.
+        mFullRoom.set(0f, top, width, Math.max(top, height - bottom));
+        mView.setRoom(mRoom, mFullRoom, top, bottom);
+        return viewport;
+    }
+}

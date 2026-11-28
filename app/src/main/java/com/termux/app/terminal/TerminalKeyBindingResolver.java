@@ -5,6 +5,9 @@ import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.leader.KeyTokens;
+import com.termux.app.leader.Leader;
+import com.termux.launcherctl.TerlDefaultBindings;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
 
@@ -13,10 +16,12 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Maps a hardware {@link KeyEvent} to a registry action ID using the
@@ -155,28 +160,71 @@ public final class TerminalKeyBindingResolver {
     }
 
     private static TerminalKeyBindingResolver instance;
+    /** The leader the next table is built for; {@link #setLeader} rebuilds the live one. */
+    @NonNull private static Leader sLeader = Leader.TERL_KEY;
+    /**
+     * Whether Terl's desktop is on. Off, an unbound leader chord is swallowed in the terminal, as
+     * v1 swallowed every unbound Ctrl+Alt stroke; on, it goes to whatever is in front (ADR 0042).
+     */
+    private static volatile boolean sTerlDesktop;
+    /**
+     * Whether the table is Terl's: the desktop is running (it is built at launch, so a flip of the
+     * switch waits for the next one), not merely switched on. Follows {@link #sTerlDesktop} unless
+     * {@link #setLeader(Leader, boolean, boolean)} says otherwise.
+     */
+    private static volatile boolean sTerlTable;
 
-    /** stroke -> claims, in registration order. */
+    /**
+     * The prefix the hint card asks {@link #hintsForPrefix} for while the Terl key is down: the
+     * bindings under the leader whatever it is, as they are stored ({@link Leader#CANONICAL_PREFIX}).
+     */
+    public static final String LEADER_HINT_PREFIX = "leader+";
+
+    @NonNull private final LauncherToolRegistry registry;
+    @NonNull private final TerminalBindingConfig.Result config;
+    @NonNull private final Leader leader;
+    /** Whether the table was built from Terl's defaults ({@link TerlDefaultBindings}), not v1's. */
+    private final boolean terlDefaults;
+    /**
+     * Root bindings as they are stored, leader-relative ones under {@link Leader#CANONICAL_PREFIX}:
+     * what the Terl key asks, and what the hint card lists under the leader.
+     */
+    private final Map<String, List<Claim>> canonicalBindings;
+    /** stroke -> claims, in registration order, as the active leader is typed. */
     private final Map<String, List<Claim>> bindings;
     /** Sequence prefixes that can lead to at least one full binding. */
     private final Map<String, List<Claim>> prefixes;
     private final Map<String, Map<String, List<Claim>>> modalBindings;
     private final Map<String, Map<String, List<Claim>>> modalPrefixes;
+    /** Each mode's bindings as stored, for the Terl key (see {@link #canonicalBindings}). */
+    private final Map<String, Map<String, List<Claim>>> modalCanonicalBindings;
     @NonNull private final Map<String, TerminalBindingConfig.Mode> modes;
     /** The {@code leader} stroke from the user file, or null when none is declared. */
     @Nullable private final String leaderStroke;
     /** Strokes claimed twice under conditions that can both hold. */
     private final Map<String, List<String>> conflicts;
+    /** Terl defaults Android takes under the leader in force, by tool: bound to nothing, with why. */
+    private final Map<String, DroppedDefault> droppedDefaults;
     @NonNull private final List<String> configErrors;
     private final List<String> pendingStrokes = new ArrayList<>();
     private final List<String> modeStack = new ArrayList<>();
 
     private TerminalKeyBindingResolver(@NonNull LauncherToolRegistry registry,
-                                       @NonNull TerminalBindingConfig.Result config) {
+                                       @NonNull TerminalBindingConfig.Result config,
+                                       @NonNull Leader leader) {
+        this.registry = registry;
+        this.config = config;
+        this.leader = leader;
+        this.terlDefaults = sTerlTable;
         Map<String, List<Claim>> map = new LinkedHashMap<>();
         Map<String, List<String>> clashes = new LinkedHashMap<>();
-        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools()) {
-            for (LauncherToolRegistry.Binding binding : tool.defaultBindings) {
+        // With Terl's desktop on its own table owns its strokes (#439): a v1 default on one of
+        // them gives way, and the table's bindings come first in the order Settings lists them.
+        Map<String, DroppedDefault> dropped = new LinkedHashMap<>();
+        Map<String, List<LauncherToolRegistry.Binding>> defaults = defaultBindings(registry, sTerlTable,
+            leader, clashes, dropped);
+        for (Map.Entry<String, List<LauncherToolRegistry.Binding>> tool : defaults.entrySet()) {
+            for (LauncherToolRegistry.Binding binding : tool.getValue()) {
                 String stroke = normalizeSequenceSpec(binding.stroke);
                 List<Claim> claims = map.get(stroke);
                 if (claims == null) {
@@ -197,13 +245,13 @@ public final class TerminalKeyBindingResolver {
                         claimants.add(clashing.toolName);
                         clashes.put(stroke, claimants);
                     }
-                    claimants.add(tool.name);
+                    claimants.add(tool.getKey());
                     Logger.logWarn(LOG_TAG, "Binding '" + stroke + "' claimed by both '"
                         + clashing.toolName + "' (" + clashing.condition.label + ") and '"
-                        + tool.name + "' (" + binding.condition.label + "); keeping the first");
+                        + tool.getKey() + "' (" + binding.condition.label + "); keeping the first");
                     continue;
                 }
-                claims.add(new Claim(tool.name, binding.condition));
+                claims.add(new Claim(tool.getKey(), binding.condition));
 
             }
         }
@@ -211,9 +259,15 @@ public final class TerminalKeyBindingResolver {
         // Mentioning a sequence in the user file replaces all defaults for that
         // exact sequence. Repeating map lines for the same condition creates one
         // ordered action list; unmap leaves the sequence absent.
-        for (String sequence : config.overriddenSequences) map.remove(sequence);
+        // Under Terl's table every shell is a window (ADR 0037): a line of the file that only splits
+        // a pane (v1's leader+Enter, kept in a file written before the switch) does not resolve,
+        // and the sequence it names keeps Terl's default instead of losing it (retiredSequences).
+        Set<String> retired = retiredSequences(config, terlDefaults);
+        for (String sequence : config.overriddenSequences)
+            if (!retired.contains(sequence)) map.remove(sequence);
         for (TerminalBindingConfig.Mapping mapping : config.mappings) {
             if (!mapping.mode.isEmpty()) continue;
+            if (retiredLine(mapping.actions, terlDefaults)) continue;
             List<Claim> claims = map.get(mapping.sequence);
             if (claims == null) {
                 claims = new ArrayList<>(2);
@@ -240,6 +294,46 @@ public final class TerminalKeyBindingResolver {
             claims.add(configured);
         }
 
+        canonicalBindings = freezeTable(map);
+        // Bindings are leader-relative (ADR 0042): a Custom leader replaces the Ctrl+Alt every
+        // leader-relative binding is stored under. A stroke that already holds the place it would
+        // move to keeps it, and the clash is recorded like any other.
+        if (leader.chord != null) {
+            Map<String, List<Claim>> typed = new LinkedHashMap<>();
+            for (Map.Entry<String, List<Claim>> entry : map.entrySet()) {
+                if (!entry.getKey().startsWith(Leader.CANONICAL_PREFIX))
+                    typed.put(entry.getKey(), entry.getValue());
+            }
+            // Unshifted first: under a leader that holds Shift, leader+X and leader+Shift+X are
+            // the same keys, and the one without Shift is the one kept.
+            List<Map.Entry<String, List<Claim>>> moving = new ArrayList<>();
+            for (Map.Entry<String, List<Claim>> entry : map.entrySet()) {
+                String key = entry.getKey();
+                if (key.startsWith(Leader.CANONICAL_PREFIX)
+                    && !key.startsWith(Leader.CANONICAL_PREFIX + "shift+")) moving.add(entry);
+            }
+            for (Map.Entry<String, List<Claim>> entry : map.entrySet()) {
+                if (entry.getKey().startsWith(Leader.CANONICAL_PREFIX + "shift+")) moving.add(entry);
+            }
+            for (Map.Entry<String, List<Claim>> entry : moving) {
+                String physical = leader.physicalSequence(entry.getKey());
+                List<Claim> holding = typed.get(physical);
+                if (holding != null) {
+                    List<String> claimants = clashes.get(physical);
+                    if (claimants == null) {
+                        claimants = new ArrayList<>();
+                        for (Claim claim : holding) claimants.add(claim.toolName);
+                        clashes.put(physical, claimants);
+                    }
+                    for (Claim claim : entry.getValue()) claimants.add(claim.toolName);
+                    continue;
+                }
+                typed.put(physical, entry.getValue());
+            }
+            map.clear();
+            map.putAll(typed);
+        }
+
         // tmux-style prefix: every root Ctrl+Alt stroke also answers to "<leader> then the same
         // key", which is the whole point on a keyboard where holding three keys is awkward. The
         // aliases are ordinary sequences, so the pending-chord overlay, the timeout and the
@@ -249,7 +343,7 @@ public final class TerminalKeyBindingResolver {
         if (leaderStroke != null) {
             String aliasPrefix = leaderStroke + ">";
             for (Map.Entry<String, List<Claim>> entry
-                    : new ArrayList<>(map.entrySet())) {
+                    : new ArrayList<>(canonicalBindings.entrySet())) {
                 String stroke = entry.getKey();
                 if (stroke.indexOf('>') >= 0 || !stroke.startsWith("ctrl+alt+")) continue;
                 String aliasSequence = aliasPrefix + stroke.substring("ctrl+alt+".length());
@@ -283,15 +377,23 @@ public final class TerminalKeyBindingResolver {
         prefixes = Collections.unmodifiableMap(frozenPrefixes);
 
         Map<String, Map<String, List<Claim>>> modeTables = new LinkedHashMap<>();
-        for (String mode : config.modes.keySet()) modeTables.put(mode, new LinkedHashMap<>());
+        Map<String, Map<String, List<Claim>>> modeCanonical = new LinkedHashMap<>();
+        for (String mode : config.modes.keySet()) {
+            modeTables.put(mode, new LinkedHashMap<>());
+            modeCanonical.put(mode, new LinkedHashMap<>());
+        }
         for (TerminalBindingConfig.Mapping mapping : config.mappings) {
             if (mapping.mode.isEmpty()) continue;
             Map<String, List<Claim>> table = modeTables.get(mapping.mode);
             if (table == null) continue;
-            List<Claim> claims = table.get(mapping.sequence);
+            // A mode's leader-relative bindings follow the leader as the root's do; the stored
+            // spelling is kept beside them for the Terl key.
+            String typed = leader.physicalSequence(mapping.sequence);
+            List<Claim> claims = table.get(typed);
             if (claims == null) {
                 claims = new ArrayList<>(2);
-                table.put(mapping.sequence, claims);
+                table.put(typed, claims);
+                modeCanonical.get(mapping.mode).put(mapping.sequence, claims);
             }
             Claim configured = new Claim(mapping.actions, mapping.condition, mapping.label);
             Claim clashing = null;
@@ -322,10 +424,119 @@ public final class TerminalKeyBindingResolver {
             frozenModePrefixes.put(entry.getKey(), freezeTable(buildPrefixes(entry.getValue())));
         }
         modalBindings = Collections.unmodifiableMap(frozenModes);
+        Map<String, Map<String, List<Claim>>> frozenModeCanonical = new LinkedHashMap<>();
+        for (Map.Entry<String, Map<String, List<Claim>>> entry : modeCanonical.entrySet())
+            frozenModeCanonical.put(entry.getKey(), freezeTable(entry.getValue()));
+        modalCanonicalBindings = Collections.unmodifiableMap(frozenModeCanonical);
         modalPrefixes = Collections.unmodifiableMap(frozenModePrefixes);
         modes = config.modes;
         conflicts = Collections.unmodifiableMap(clashes);
+        droppedDefaults = Collections.unmodifiableMap(dropped);
         configErrors = config.errors;
+    }
+
+    /**
+     * The default bindings by tool: the registry's (v1's) with the switch off. With it on, Terl's
+     * table ({@link TerlDefaultBindings}) replacing v1's Ctrl+Alt defaults wholly (#439), beside
+     * v1's defaults that are not leader chords;
+     * a user's file still adds to and overrides it. A Terl binding that Android takes on a
+     * hardware keyboard under {@code leader} is left out, recorded in {@code clashes} and
+     * {@code dropped} (Settings says so in the row) instead of bound silently.
+     */
+    @NonNull
+    private static Map<String, List<LauncherToolRegistry.Binding>> defaultBindings(
+            @NonNull LauncherToolRegistry registry, boolean terlDesktop, @NonNull Leader leader,
+            @NonNull Map<String, List<String>> clashes,
+            @NonNull Map<String, DroppedDefault> dropped) {
+        Map<String, List<LauncherToolRegistry.Binding>> out = new LinkedHashMap<>();
+        if (!terlDesktop) {
+            for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(false))
+                out.put(tool.name, tool.defaultBindings);
+            return out;
+        }
+        for (Map.Entry<String, List<String>> entry : TerlDefaultBindings.table().entrySet()) {
+            List<LauncherToolRegistry.Binding> bindings = new ArrayList<>();
+            for (String stored : entry.getValue()) {
+                String reason = TerlDefaultBindings.reservation(leader, stored);
+                if (reason != null) {
+                    String typed = leader.physicalSequence(stored);
+                    List<String> claimants = clashes.get(typed);
+                    if (claimants == null) {
+                        claimants = new ArrayList<>();
+                        clashes.put(typed, claimants);
+                    }
+                    claimants.add(entry.getKey());
+                    claimants.add(reason);
+                    dropped.put(entry.getKey(), new DroppedDefault(stored, reason));
+                    continue;
+                }
+                bindings.add(LauncherToolRegistry.Binding.of(stored));
+            }
+            out.put(entry.getKey(), bindings);
+        }
+        // Only v1's Ctrl+Alt (leader-relative) defaults are replaced; its others (Ctrl+Shift+V
+        // paste, Ctrl+Shift+C copy, ...) are not the leader's and stay.
+        for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true)) {
+            if (TerlDefaultBindings.table().containsKey(tool.name)) continue;
+            if (LauncherToolRegistry.retired(tool.name, true)) continue;
+            List<LauncherToolRegistry.Binding> kept = new ArrayList<>();
+            for (LauncherToolRegistry.Binding binding : tool.defaultBindings)
+                if (!normalizeSequenceSpec(binding.stroke).startsWith(Leader.CANONICAL_PREFIX)) kept.add(binding);
+            if (!kept.isEmpty()) out.put(tool.name, kept);
+        }
+        return out;
+    }
+
+    /**
+     * Whether every action of a line is retired under the table being built
+     * ({@link LauncherToolRegistry#retired}, ADR 0037: no panes split inside a window).
+     */
+    private static boolean retiredLine(@NonNull List<TerminalBindingConfig.Action> actions,
+                                       boolean terlTable) {
+        if (actions.isEmpty()) return false;
+        for (TerminalBindingConfig.Action action : actions)
+            if (!LauncherToolRegistry.retired(action.diagnosticName(), terlTable)) return false;
+        return true;
+    }
+
+    /**
+     * Root sequences whose every map line is retired: under Terl's table they override nothing,
+     * so its default for the sequence stands, even when the file also unmaps the sequence (the
+     * unmap made room for the split). A sequence the file maps to anything else stays the file's;
+     * one it only unmaps, with no retired map line, stays unbound.
+     */
+    @NonNull
+    private static Set<String> retiredSequences(@NonNull TerminalBindingConfig.Result config,
+                                                boolean terlTable) {
+        Set<String> retired = new HashSet<>();
+        Set<String> kept = new HashSet<>();
+        for (TerminalBindingConfig.Mapping mapping : config.mappings) {
+            if (!mapping.mode.isEmpty()) continue;
+            if (retiredLine(mapping.actions, terlTable)) retired.add(mapping.sequence);
+            else kept.add(mapping.sequence);
+        }
+        retired.removeAll(kept);
+        return retired;
+    }
+
+    /** A Terl default left unbound because Android takes the chord: the stored stroke and why. */
+    public static final class DroppedDefault {
+        @NonNull public final String stored;
+        @NonNull public final String reason;
+
+        DroppedDefault(@NonNull String stored, @NonNull String reason) {
+            this.stored = stored;
+            this.reason = reason;
+        }
+    }
+
+    /**
+     * The default of {@code toolName} that Android takes under the leader in force, so it is
+     * unbound, or null: Settings shows the reason in the row, the hint card leaves the chord out.
+     */
+    @Nullable
+    public DroppedDefault droppedDefault(@NonNull String toolName) {
+        return droppedDefaults.get(toolName);
     }
 
     @NonNull
@@ -358,7 +569,8 @@ public final class TerminalKeyBindingResolver {
     public static synchronized TerminalKeyBindingResolver getInstance() {
         if (instance == null) {
             LauncherToolRegistry registry = LauncherToolRegistry.getInstance();
-            instance = new TerminalKeyBindingResolver(registry, TerminalBindingConfig.load(registry));
+            instance = new TerminalKeyBindingResolver(registry, TerminalBindingConfig.load(registry),
+                sLeader);
         }
         return instance;
     }
@@ -367,17 +579,95 @@ public final class TerminalKeyBindingResolver {
     @NonNull
     public static synchronized TerminalKeyBindingResolver reloadUserBindings() {
         LauncherToolRegistry registry = LauncherToolRegistry.getInstance();
-        instance = new TerminalKeyBindingResolver(registry, TerminalBindingConfig.load(registry));
+        instance = new TerminalKeyBindingResolver(registry, TerminalBindingConfig.load(registry),
+            sLeader);
         return instance;
+    }
+
+    /**
+     * Makes {@code leader} the leader bindings are typed under, rebuilding the live table from the
+     * file it was built from; a leader already in force changes nothing.
+     */
+    public static synchronized void setLeader(@NonNull Leader leader) {
+        setLeader(leader, sTerlDesktop);
+    }
+
+    /**
+     * {@link #setLeader(Leader)} for the stored leader and the Terl desktop switch: with the switch
+     * off the leader in force is v1's Ctrl+Alt ({@link Leader#effective}).
+     */
+    public static synchronized void setLeader(@NonNull Leader stored, boolean terlDesktop) {
+        setLeader(stored, terlDesktop, terlDesktop);
+    }
+
+    /**
+     * As {@link #setLeader(Leader, boolean)} with the table given apart from the switch: Terl's
+     * table follows the running desktop, the leader follows the switch.
+     */
+    public static synchronized void setLeader(@NonNull Leader stored, boolean terlDesktop,
+                                              boolean terlTable) {
+        sTerlDesktop = terlDesktop;
+        sTerlTable = terlTable;
+        LauncherToolRegistry.setTerlDesktop(terlTable);
+        Leader leader = Leader.effective(stored, terlDesktop);
+        boolean tableChanged = instance != null && instance.terlDefaults != terlTable;
+        if (leader.equals(sLeader) && !tableChanged) return;
+        sLeader = leader;
+        if (instance != null)
+            instance = new TerminalKeyBindingResolver(instance.registry, instance.config, leader);
+    }
+
+    /** Whether the table in force is Terl's (#439) rather than v1's. */
+    public static boolean terlTableInForce() {
+        return sTerlTable;
+    }
+
+    /** Whether an unbound leader chord is swallowed in the terminal: only with Terl's desktop off. */
+    public static boolean swallowsUnboundLeaderChords() {
+        return !sTerlTable;
+    }
+
+    /**
+     * Whether a binding claims {@code event} now: it runs one, starts or continues a sequence.
+     * A surface with a meaning of its own for a chord (the terminal's hardware copy) defers to it.
+     */
+    public synchronized boolean claims(@NonNull KeyEvent event,
+                                       @NonNull LauncherToolRegistry.ActionContext context) {
+        if (!pendingStrokes.isEmpty()) return true;
+        String stroke = strokeFor(event);
+        if (stroke == null) return false;
+        String modeName = getCurrentMode();
+        Map<String, List<Claim>> table = modeName.isEmpty() ? bindings : modalBindings.get(modeName);
+        Map<String, List<Claim>> prefixTable = modeName.isEmpty() ? prefixes : modalPrefixes.get(modeName);
+        return firstHolding(table == null ? null : table.get(stroke), context) != null
+            || firstHolding(prefixTable == null ? null : prefixTable.get(stroke), context) != null;
+    }
+
+    /** Whether the user's bindings file changes anything: maps, unmaps, modes or a leader. */
+    public boolean hasCustomisedBindings() {
+        return config.filePresent && (!config.mappings.isEmpty()
+            || !config.overriddenSequences.isEmpty() || !config.modes.isEmpty()
+            || config.leader != null);
+    }
+
+    /** The leader the live table is typed under. */
+    @NonNull
+    public Leader leader() {
+        return leader;
     }
 
     /** Resets the singleton for unit tests. */
     static synchronized void resetForTesting() {
         instance = null;
+        sLeader = Leader.TERL_KEY;
+        sTerlDesktop = false;
+        sTerlTable = false;
+        LauncherToolRegistry.setTerlDesktop(false);
     }
 
     static synchronized void installConfigForTesting(@NonNull TerminalBindingConfig.Result config) {
-        instance = new TerminalKeyBindingResolver(LauncherToolRegistry.getInstance(), config);
+        instance = new TerminalKeyBindingResolver(LauncherToolRegistry.getInstance(), config,
+            sLeader);
     }
 
     /** Immutable stroke -> claims view, for the binding editor and diagnostics. */
@@ -396,7 +686,12 @@ public final class TerminalKeyBindingResolver {
     public Map<String, Hint> hintsForPrefix(@NonNull String prefix,
                                             @NonNull LauncherToolRegistry.ActionContext context) {
         Map<String, Hint> hints = new LinkedHashMap<>();
-        for (Map.Entry<String, List<Claim>> entry : bindings.entrySet()) {
+        Map<String, List<Claim>> table = bindings;
+        if (prefix.startsWith(LEADER_HINT_PREFIX)) {
+            table = canonicalBindings;
+            prefix = Leader.CANONICAL_PREFIX + prefix.substring(LEADER_HINT_PREFIX.length());
+        }
+        for (Map.Entry<String, List<Claim>> entry : table.entrySet()) {
             String stroke = entry.getKey();
             if (!stroke.startsWith(prefix)) continue;
             String suffix = stroke.substring(prefix.length());
@@ -417,6 +712,36 @@ public final class TerminalKeyBindingResolver {
             hints.put(suffix, new Hint(claim.toolName, claim.label));
         }
         return hints;
+    }
+
+    /**
+     * Who holds each single-stroke root binding as it is stored (leader-relative ones under
+     * {@link Leader#CANONICAL_PREFIX}): stroke to the first claim that is not an unmap. Drives the
+     * bindings page.
+     */
+    @NonNull
+    public Map<String, Hint> holdersByStoredStroke() {
+        return holders(canonicalBindings);
+    }
+
+    /** As {@link #holdersByStoredStroke}, keyed by the stroke as the leader in force is typed. */
+    @NonNull
+    public Map<String, Hint> holdersByTypedStroke() {
+        return holders(bindings);
+    }
+
+    @NonNull
+    private static Map<String, Hint> holders(@NonNull Map<String, List<Claim>> table) {
+        Map<String, Hint> out = new LinkedHashMap<>();
+        for (Map.Entry<String, List<Claim>> entry : table.entrySet()) {
+            if (entry.getKey().indexOf('>') >= 0) continue;
+            for (Claim claim : entry.getValue()) {
+                if ("unmap".equals(claim.toolName)) continue;
+                out.put(entry.getKey(), new Hint(claim.toolName, claim.label));
+                break;
+            }
+        }
+        return Collections.unmodifiableMap(out);
     }
 
     /** The configured tmux-style prefix stroke, or null when the file declares none. */
@@ -485,6 +810,55 @@ public final class TerminalKeyBindingResolver {
             }
         }
         return result;
+    }
+
+    /**
+     * Whether {@code event} is typed under the leader, so a surface that keeps every other chord
+     * for itself offers this one to the bindings first: the leader's modifiers held, the stroke
+     * of a prefix leader, or any stroke while a sequence waits for its next key.
+     */
+    public synchronized boolean isLeaderStroke(@NonNull KeyEvent event) {
+        if (!pendingStrokes.isEmpty()) return true;
+        if (leader.chord != null && leader.chord.isPrefix())
+            return leader.chord.spec().equals(strokeFor(event));
+        return leader.held(event.isCtrlPressed(), event.isAltPressed(), event.isShiftPressed())
+            != null;
+    }
+
+    /**
+     * One key pressed under the Terl key: the leader-relative binding for it (in the current mode,
+     * if one is on), whatever the leader is typed as. A key nothing is bound to is
+     * {@link Step.Kind#NONE}: Terl takes a leader chord only when it is bound, so the caller sends
+     * the key on without the Terl key, which no app ever receives. A binding that continues with
+     * another key leaves the sequence pending, as typing the leader would.
+     *
+     * @param event the key with the modifiers held beside the Terl key (Shift), never the leader's
+     */
+    @NonNull
+    public synchronized Step advanceLeaderKey(@NonNull KeyEvent event,
+                                              @NonNull LauncherToolRegistry.ActionContext context) {
+        pendingStrokes.clear();
+        String key = keyToken(event.getKeyCode());
+        if (key == null) return Step.none();
+        String canonical = Leader.CANONICAL_PREFIX + (event.isShiftPressed() ? "shift+" : "") + key;
+        String physical = leader.physicalSequence(canonical);
+        String modeName = getCurrentMode();
+        Map<String, List<Claim>> activePrefixes = modeName.isEmpty()
+            ? prefixes : modalPrefixes.get(modeName);
+        Claim prefix = firstHolding(activePrefixes == null ? null : activePrefixes.get(physical),
+            context);
+        if (prefix != null) {
+            pendingStrokes.addAll(splitSequence(physical));
+            return Step.pending(physical);
+        }
+        // The stored table, not the typed one: under a leader whose chord an app binding already
+        // holds (Ctrl+Shift+V pastes), the Terl key still reaches the leader's binding.
+        Map<String, List<Claim>> stored = modeName.isEmpty()
+            ? canonicalBindings : modalCanonicalBindings.get(modeName);
+        Claim exact = firstHolding(stored == null ? null : stored.get(canonical), context);
+        // Unbound: the chord is not Terl's, so the key goes to whatever is in front (ADR 0042).
+        if (exact == null) return Step.none();
+        return Step.match(new Match(exact, argumentsFor(event.getKeyCode()), canonical, modeName));
     }
 
     /** Whether a multi-stroke binding is currently waiting for another key. */
@@ -750,87 +1124,22 @@ public final class TerminalKeyBindingResolver {
         return result.toString();
     }
 
+    /** {@link KeyTokens#keyToken}: the stroke token for a key code, or null when none. */
+    @Nullable
     public static String keyToken(int keyCode) {
-        if (keyCode >= KeyEvent.KEYCODE_A && keyCode <= KeyEvent.KEYCODE_Z) {
-            return String.valueOf((char) ('a' + (keyCode - KeyEvent.KEYCODE_A)));
-        }
-        if (keyCode >= KeyEvent.KEYCODE_0 && keyCode <= KeyEvent.KEYCODE_9) {
-            return String.valueOf((char) ('0' + (keyCode - KeyEvent.KEYCODE_0)));
-        }
-        if (keyCode >= KeyEvent.KEYCODE_F1 && keyCode <= KeyEvent.KEYCODE_F12) {
-            return "f" + (keyCode - KeyEvent.KEYCODE_F1 + 1);
-        }
-        switch (keyCode) {
-            case KeyEvent.KEYCODE_DPAD_LEFT: return "left";
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return "right";
-            case KeyEvent.KEYCODE_DPAD_UP: return "up";
-            case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
-            case KeyEvent.KEYCODE_LEFT_BRACKET: return "[";
-            case KeyEvent.KEYCODE_RIGHT_BRACKET: return "]";
-            // Spelled out because '+' is the stroke separator and '=' / '-' read
-            // badly in a config file.
-            case KeyEvent.KEYCODE_MINUS: return "minus";
-            case KeyEvent.KEYCODE_EQUALS: return "equals";
-            case KeyEvent.KEYCODE_PLUS: return "plus";
-            case KeyEvent.KEYCODE_SLASH: return "/";
-            case KeyEvent.KEYCODE_BACKSLASH: return "\\";
-            case KeyEvent.KEYCODE_SEMICOLON: return ";";
-            case KeyEvent.KEYCODE_APOSTROPHE: return "'";
-            case KeyEvent.KEYCODE_COMMA: return ",";
-            case KeyEvent.KEYCODE_PERIOD: return ".";
-            case KeyEvent.KEYCODE_GRAVE: return "`";
-            case KeyEvent.KEYCODE_SPACE: return "space";
-            case KeyEvent.KEYCODE_TAB: return "tab";
-            case KeyEvent.KEYCODE_ENTER: return "enter";
-            case KeyEvent.KEYCODE_ESCAPE: return "escape";
-            case KeyEvent.KEYCODE_DEL: return "backspace";
-            case KeyEvent.KEYCODE_FORWARD_DEL: return "delete";
-            case KeyEvent.KEYCODE_PAGE_UP: return "pageup";
-            case KeyEvent.KEYCODE_PAGE_DOWN: return "pagedown";
-            case KeyEvent.KEYCODE_MOVE_HOME: return "home";
-            case KeyEvent.KEYCODE_MOVE_END: return "end";
-            default: return null;
-        }
+        return KeyTokens.keyToken(keyCode);
     }
 
-    /**
-     * The stroke token a printable character would carry, so a soft key that only knows the
-     * character it types can still be matched against a binding. Public because the in-app
-     * keyboard uses it for both jobs it has here: lighting the caps a prefix binds, and turning a
-     * pressed cap into the key event the resolver reads.
-     */
+    /** {@link KeyTokens#tokenForChar}. */
     @NonNull
     public static String tokenForChar(char c) {
-        char lower = Character.toLowerCase(c);
-        switch (lower) {
-            // Spelled out for the same reason keyToken spells them out.
-            case '-': return "minus";
-            case '=': return "equals";
-            case '+': return "plus";
-            case ' ': return "space";
-            default: return String.valueOf(lower);
-        }
+        return KeyTokens.tokenForChar(c);
     }
 
+    /** {@link KeyTokens#keyCodeForToken}. */
     @Nullable
     public static Integer keyCodeForToken(@NonNull String token) {
-        for (int keyCode = KeyEvent.KEYCODE_A; keyCode <= KeyEvent.KEYCODE_Z; keyCode++)
-            if (token.equals(keyToken(keyCode))) return keyCode;
-        for (int keyCode = KeyEvent.KEYCODE_0; keyCode <= KeyEvent.KEYCODE_9; keyCode++)
-            if (token.equals(keyToken(keyCode))) return keyCode;
-        for (int keyCode = KeyEvent.KEYCODE_F1; keyCode <= KeyEvent.KEYCODE_F12; keyCode++)
-            if (token.equals(keyToken(keyCode))) return keyCode;
-        int[] supported = {KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_LEFT_BRACKET,
-            KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_EQUALS,
-            KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_SLASH, KeyEvent.KEYCODE_BACKSLASH,
-            KeyEvent.KEYCODE_SEMICOLON, KeyEvent.KEYCODE_APOSTROPHE, KeyEvent.KEYCODE_COMMA,
-            KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_GRAVE, KeyEvent.KEYCODE_SPACE,
-            KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ESCAPE,
-            KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_PAGE_UP,
-            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_MOVE_END};
-        for (int keyCode : supported) if (token.equals(keyToken(keyCode))) return keyCode;
-        return null;
+        return KeyTokens.keyCodeForToken(token);
     }
 
     /**

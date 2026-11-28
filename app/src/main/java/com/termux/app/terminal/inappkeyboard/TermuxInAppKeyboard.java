@@ -133,6 +133,8 @@ public final class TermuxInAppKeyboard {
     private KeyboardData mGreekMathKeyboardData;
     /** Parsed bundled text layouts, keyed by catalogue id. Dropped whenever extra keys move. */
     private final Map<String, KeyboardData> mTextLayoutCache = new HashMap<>();
+    /** {@link #terlLayoutStamp} when the layouts were last built. */
+    private String mTerlLayoutStamp = "";
     /** One-entry memo of the parted layout: what it was parted from, by how much, and the result. */
     @Nullable private KeyboardData mPartedSource;
     @Nullable private KeyboardData mPartedResult;
@@ -258,6 +260,7 @@ public final class TermuxInAppKeyboard {
             updatePasteOffer();
         });
         mExtraKeysStoredValue = mPreferences.getInAppKeyboardExtraKeys();
+        mTerlLayoutStamp = terlLayoutStamp(context);
         mLayoutOptions = buildLayoutOptions(mExtraKeysStoredValue);
         if (layoutFile == null) {
             mLayoutLoader = new TermuxInAppKeyboardLayoutLoader(
@@ -337,7 +340,7 @@ public final class TermuxInAppKeyboard {
         mHeightScale = mPreferences.getInAppKeyboardHeightScale();
         mFloatingHeightScale = mPreferences.getInAppKeyboardFloatingHeightScale();
         mKeyMarginScale = mPreferences.getInAppKeyboardKeyMarginScale();
-        mKeyCornerRadiusDp = mPreferences.getInAppKeyboardKeyCornerRadiusDp();
+        mKeyCornerRadiusDp = storedKeyCornerRadiusDp();
         mKeyOpacity = mPreferences.getInAppKeyboardKeyOpacity();
         reloadLayoutRing(false);
         mSelectedLayoutId = mActiveTextLayoutId;
@@ -524,7 +527,7 @@ public final class TermuxInAppKeyboard {
             mHeightScale = mPreferences.getInAppKeyboardHeightScale();
             mFloatingHeightScale = mPreferences.getInAppKeyboardFloatingHeightScale();
             mKeyMarginScale = mPreferences.getInAppKeyboardKeyMarginScale();
-            mKeyCornerRadiusDp = mPreferences.getInAppKeyboardKeyCornerRadiusDp();
+            mKeyCornerRadiusDp = storedKeyCornerRadiusDp();
             mKeyOpacity = mPreferences.getInAppKeyboardKeyOpacity();
             mEnabled = true;
             mVisible = !mPreferences.isKeyboardTurnedOff();
@@ -552,7 +555,11 @@ public final class TermuxInAppKeyboard {
             if (mKeyPopup != null)
                 mKeyPopup.setEnabled(mPreferences.isInAppKeyboardKeyPopupEnabled());
             String extraKeys = mPreferences.getInAppKeyboardExtraKeys();
-            if (!Objects.equals(mExtraKeysStoredValue, extraKeys)) {
+            // Terl's layout choice (and the switch) re-reads the launcher layout like extra keys do.
+            String terlLayout = terlLayoutStamp(requireContainer().getContext());
+            boolean terlLayoutChanged = !Objects.equals(mTerlLayoutStamp, terlLayout);
+            mTerlLayoutStamp = terlLayout;
+            if (terlLayoutChanged || !Objects.equals(mExtraKeysStoredValue, extraKeys)) {
                 mExtraKeysStoredValue = extraKeys;
                 onExtraKeysChanged();
             }
@@ -562,7 +569,7 @@ public final class TermuxInAppKeyboard {
             if (!mHeightAdjusting) {
                 applyHeightScale(mPreferences.getInAppKeyboardHeightScale());
                 applyKeyMarginScale(mPreferences.getInAppKeyboardKeyMarginScale());
-                applyKeyCornerRadiusDp(mPreferences.getInAppKeyboardKeyCornerRadiusDp());
+                applyKeyCornerRadiusDp(storedKeyCornerRadiusDp());
                 applyKeyOpacity(mPreferences.getInAppKeyboardKeyOpacity());
                 applyTextScale();
                 // The gap slider is global and lands on the next resume, like the rows above.
@@ -829,7 +836,10 @@ public final class TermuxInAppKeyboard {
             return;
         mPreferences.setInAppKeyboardHeightScale(mHeightScale);
         mPreferences.setInAppKeyboardKeyMarginScale(mKeyMarginScale);
-        mPreferences.setInAppKeyboardKeyCornerRadiusDp(mKeyCornerRadiusDp);
+        // A radius the look puts on the keys is the look's: v1's stored one stays as it was.
+        KeyCorners corners = mKeyCorners;
+        if (corners == null || !corners.worn())
+            mPreferences.setInAppKeyboardKeyCornerRadiusDp(mKeyCornerRadiusDp);
         finishHeightAdjustment();
     }
 
@@ -1651,7 +1661,14 @@ public final class TermuxInAppKeyboard {
      * layout is stale once the selection changes: rebuild the options, drop the caches, point
      * the loader at the new options, and re-render the current layout.
      */
+    /** The Terl switch and layout choice as stored now, to tell when either moved. */
+    private static String terlLayoutStamp(android.content.Context context) {
+        return TerlKeyboardLayout.isOn(context)
+            ? TerlKeyboardLayout.choice(context) + "/" + TerlKeyboardLayout.base(context) : "";
+    }
+
     private void onExtraKeysChanged() {
+        mTextLayoutCache.clear();
         mLayoutOptions = buildLayoutOptions(mExtraKeysStoredValue);
         mMainKeyboardData = null;
         mNumericKeyboardData = null;
@@ -1777,6 +1794,66 @@ public final class TermuxInAppKeyboard {
     private final InAppKeyboardPaletteFactory.GlassMemo mGlassMemo =
         new InAppKeyboardPaletteFactory.GlassMemo(4);
 
+    /** Names the accent the glass tint mixes in, in place of the stored one; given the stored one. */
+    public interface TintHue {
+        @NonNull
+        String hue(@NonNull String stored);
+    }
+
+    @Nullable private TintHue mTintHue;
+
+    /** Has the keyboard's glass take its tint accent from {@code hue} (Terl's Tint colour); null keeps the stored one. */
+    public void setTintHue(@Nullable TintHue hue) {
+        mTintHue = hue;
+    }
+
+    /** Names the keys' corner radius in place of the stored one, in dp; given the stored one. */
+    public interface KeyCorners {
+        float radiusDp(float stored);
+
+        /**
+         * Whether the keys wear a radius of their own now (Terl's, from the look) rather than the
+         * stored one: then the stored value is never written over with it.
+         */
+        boolean worn();
+    }
+
+    @Nullable private KeyCorners mKeyCorners;
+
+    /** Under the Terl switch the keys' corners follow the look's (null: the stored radius). */
+    public void setKeyCorners(@Nullable KeyCorners corners) {
+        mKeyCorners = corners;
+    }
+
+    /** The keys' corner radius as stored, through {@link #setKeyCorners}. */
+    private float storedKeyCornerRadiusDp() {
+        float stored = mPreferences.getInAppKeyboardKeyCornerRadiusDp();
+        KeyCorners corners = mKeyCorners;
+        return corners == null ? stored : corners.radiusDp(stored);
+    }
+
+    /** The radius {@link #setKeyCorners} answers moved: the keys are drawn at it. */
+    public void onKeyCornersChanged() {
+        if (!mEnabled || mDestroyed || mHeightAdjusting)
+            return;
+        applyKeyCornerRadiusDp(storedKeyCornerRadiusDp());
+    }
+
+    /** The tint accent {@link #setTintHue} answers moved: the palette is rebuilt in its colour. */
+    public void onTintHueChanged() {
+        if (!mEnabled || mDestroyed)
+            return;
+        refreshPalette();
+    }
+
+    @NonNull
+    private com.termux.app.chrome.GlassLook glassLook() {
+        TintHue override = mTintHue;
+        if (override == null || mPreferences == null) return com.termux.app.chrome.GlassLook.of(mPreferences);
+        return com.termux.app.chrome.GlassLook.of(mPreferences.getSurfaceGlassTint(),
+            mPreferences.getSurfaceGlassRim(), override.hue(mPreferences.getSurfaceGlassTintHue()));
+    }
+
     private juloo.keyboard2.Theme.Palette createPalette() {
         return createPalette(mGlassFaces, mGlassTone);
     }
@@ -1792,7 +1869,7 @@ public final class TermuxInAppKeyboard {
         try {
             InAppKeyboardPaletteFactory.GlassInputs inputs =
                 InAppKeyboardPaletteFactory.glassInputs(context, theme,
-                    com.termux.app.chrome.GlassLook.of(mPreferences), glassFaces, mKeyOpacity,
+                    glassLook(), glassFaces, mKeyOpacity,
                     glassTone);
             palette = mGlassMemo.get(inputs);
             if (palette == null) {
@@ -1831,7 +1908,7 @@ public final class TermuxInAppKeyboard {
             return InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(fallback);
         Context context = requireContainer().getContext();
         int base = InAppKeyboardPaletteFactory.resolveGlassBase(context,
-            com.termux.app.chrome.GlassLook.of(mPreferences));
+            glassLook());
         int bed = createPalette().keyboardBackground;
         return android.graphics.Color.alpha(bed) == 0 ? base
             : androidx.core.graphics.ColorUtils.compositeColors(bed, base);
@@ -1957,7 +2034,7 @@ public final class TermuxInAppKeyboard {
     @NonNull
     private String paletteInputsSignature() {
         return mPreferences.getInAppKeyboardTheme() + "|" + mPreferences.getInAppKeyboardColorScheme()
-            + "|" + mPreferences.getSurfaceGlassTint()
+            + "|" + mPreferences.getSurfaceGlassTint() + "|" + glassLook().hue
             + "|" + InAppKeyboardPaletteFactory.signature(requireContainer().getContext());
     }
 
@@ -2397,7 +2474,9 @@ public final class TermuxInAppKeyboard {
 
     private KeyboardData loadBundledLayout(int resourceId) {
         KeyboardData keyboard = InAppKeyboardLayoutSource.loadBundled(
-            requireContainer().getResources(), resourceId, mLayoutOptions);
+            requireContainer().getResources(),
+            TerlKeyboardLayout.forTerl(resourceId, requireContainer().getContext()),
+            mLayoutOptions);
         if (keyboard == null)
             mHost.debugLog("Failed to load bundled in-app keyboard layout " + resourceId);
         return keyboard;

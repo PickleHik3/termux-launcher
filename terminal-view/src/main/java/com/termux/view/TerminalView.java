@@ -1294,6 +1294,7 @@ public final class TerminalView extends View {
         mRenderer.setUrlUnderlineColor(mUrlUnderlineColor);
         mRenderer.setContrastBackdrop(mContrastBackdrop);
         mRenderer.setContrastFloor(mContrastFloor);
+        mRenderer.setContrastHeldPale(mContrastHeldPale);
         mRenderer.setCursorSuppressed(mCursorSuppressed);
         relayoutIfFirstRowMoved(replaced);
         // The new renderer has taken everything worth inheriting; the old one's per-row recordings
@@ -1317,6 +1318,7 @@ public final class TerminalView extends View {
             r.mFallbackTypefaces, r.mSymbolExpansion, r);
         mRenderer.setContrastBackdrop(mContrastBackdrop);
         mRenderer.setContrastFloor(mContrastFloor);
+        mRenderer.setContrastHeldPale(mContrastHeldPale);
         mRenderer.setCursorSuppressed(mCursorSuppressed);
         relayoutIfFirstRowMoved(null);
         updateSize();
@@ -1367,6 +1369,19 @@ public final class TerminalView extends View {
         if (mContrastFloor == text) return;
         mContrastFloor = text;
         if (mRenderer != null) mRenderer.setContrastFloor(text);
+        invalidate();
+    }
+
+    private boolean mContrastHeldPale;
+
+    /**
+     * Whether this pane's text is held pale ({@link TerminalRenderer#setContrastHeldPale}): never
+     * darkened to reach its floor. Survives a renderer rebuild; set on change only.
+     */
+    public void setContrastHeldPale(boolean heldPale) {
+        if (mContrastHeldPale == heldPale) return;
+        mContrastHeldPale = heldPale;
+        if (mRenderer != null) mRenderer.setContrastHeldPale(heldPale);
         invalidate();
     }
 
@@ -1477,6 +1492,7 @@ public final class TerminalView extends View {
         mRenderer.setUrlUnderlineColor(mUrlUnderlineColor);
         mRenderer.setContrastBackdrop(mContrastBackdrop);
         mRenderer.setContrastFloor(mContrastFloor);
+        mRenderer.setContrastHeldPale(mContrastHeldPale);
         mRenderer.setCursorSuppressed(mCursorSuppressed);
         relayoutIfFirstRowMoved(replaced);
         replaced.release();
@@ -2830,6 +2846,8 @@ public final class TerminalView extends View {
         return super.onKeyPreIme(keyCode, event);
     }
 
+    @Nullable private String mSelectedTextAtKeyDown;
+
     /**
      * Key presses in software keyboards will generally NOT trigger this listener, although some
      * may elect to do so in some situations. Do not rely on this to catch software key presses.
@@ -2941,10 +2959,20 @@ public final class TerminalView extends View {
         if (isCtrlSpacePassThrough(keyCode, event)) {
             return super.onKeyDown(keyCode, event);
         }
-        if (isSelectingText()) {
-            stopTextSelectionMode();
+        // A modifier alone leaves the selection up, so a chord (Ctrl+Shift+C) can still copy it;
+        // the key that follows ends it, and the client may read what it held during this press.
+        boolean clientHandled;
+        try {
+            if (!KeyEvent.isModifierKey(keyCode)) {
+                mSelectedTextAtKeyDown = getSelectedText();
+                if (isSelectingText()) stopTextSelectionMode();
+            }
+            clientHandled = mClient.onKeyDown(keyCode, event, mTermSession);
+        } finally {
+            // Held only for the client's call: the view keeps no selection text at rest.
+            mSelectedTextAtKeyDown = null;
         }
-        if (mClient.onKeyDown(keyCode, event, mTermSession)) {
+        if (clientHandled) {
             invalidate();
             return true;
         } else if (event.isSystem() && (!mClient.shouldBackButtonBeMappedToEscape() || keyCode != KeyEvent.KEYCODE_BACK)) {
@@ -5152,6 +5180,15 @@ public final class TerminalView extends View {
             return mTextSelectionCursorController.getSelectedText();
         else
             return null;
+    }
+
+    /**
+     * The text that was selected when the key now being handled went down, before that key ended
+     * the selection; null when nothing was. Valid only inside {@code mClient.onKeyDown}.
+     */
+    @Nullable
+    public String getSelectedTextAtKeyDown() {
+        return mSelectedTextAtKeyDown;
     }
 
     /**

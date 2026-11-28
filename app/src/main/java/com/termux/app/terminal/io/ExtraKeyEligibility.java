@@ -201,6 +201,44 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_DELETE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_PICKER, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_SAVE_PROMPT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_FLOAT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_PIN, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, Band.MULTIPLEX);
+        // The Terl desktop's own (#439): the leader's moves, tab group, search, edit mode, and
+        // go to / send to Workspace 1 to 9 (the prefixes are the constants, the names are the tools).
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_MOVE_UP, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_MOVE_DOWN, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_TAB, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_SPLIT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_SPLIT_OTHER, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_CONSUME_LEFT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_CONSUME_RIGHT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_WIDTH_PREVIOUS, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_NARROWER, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_WIDER, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_SHORTER, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_TALLER, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_FOCUS_UP, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_FOCUS_DOWN, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_NEXT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_POP_OUT, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_CENTRE, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_FOCUS_FIRST, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_FOCUS_LAST, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_BAR_SEARCH, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_EDIT_MODE_OPEN, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + 10, Band.MULTIPLEX);
+        for (int n = 1; n <= 9; n++) {
+            tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, Band.MULTIPLEX);
+            tools.put(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX + n, Band.MULTIPLEX);
+        }
         tools.put(LauncherToolRegistry.TOOL_TERMINAL_TOGGLE_SCRATCHPAD, Band.MULTIPLEX);
 
         // ---------------------------------------------------------------- the terminal's own

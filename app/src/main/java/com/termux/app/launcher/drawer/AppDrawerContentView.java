@@ -164,8 +164,17 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** Distance from the content's bottom edge to its last element; see {@link #setBottomInsetPx}. */
     private int mBottomInsetPx;
+    /** Terl's sheet: the section switch (the chips) at the bottom, above the search bar. */
+    public void setSwitchAtBottom(boolean enabled) {
+        if (mSwitchAtBottom == enabled) return;
+        mSwitchAtBottom = enabled;
+        applyViewType();
+    }
+
     /** Settings › Search bar at the bottom; read once per open. */
     private boolean mSearchAtBottom;
+    /** Terl's sheet: the category chips stand above the search bar at the bottom. */
+    private boolean mSwitchAtBottom;
     private final AppDrawerSearchPillView mPill;
     private final AppDrawerSearchInputView mInput;
     /**
@@ -1153,17 +1162,19 @@ public final class AppDrawerContentView extends FrameLayout
      * compares first; runs on an inset, placement or type change, never per frame.
      */
     private void applyBottomChrome(@NonNull AppDrawerChromeLayout.Result r) {
-        int inset = r.foldBandPx > 0 ? r.foldBandPx : r.innerBottomInsetPx;
+        // Terl's sheet: the list ends above its chips and search, which never cover a row, so it
+        // keeps no band of its own inside.
+        int inset = r.listClearsBand ? 0 : r.foldBandPx > 0 ? r.foldBandPx : r.innerBottomInsetPx;
         float rowTrailing = AppDrawerGridMetrics.rowBottomPx(mDensity);
         // A bar at the bottom: the list runs to the card's edge and keeps the bar's band as end
         // padding (the band is the button's clearance too), so the last row rests above the
         // capsule; scrolled rows pass under it, the capsule floating over the list.
-        int listPadding = r.foldBandPx > 0 ? r.foldBandPx
+        int listPadding = r.foldBandPx > 0 && !r.listClearsBand ? r.foldBandPx
             : AppDrawerContentInsetPolicy.listBottomPaddingPx(inset, rowTrailing);
         if (mGrid.getPaddingBottom() != listPadding) {
             mGrid.setPadding(0, mGrid.getPaddingTop(), 0, listPadding);
         }
-        int listBottom = r.foldBandPx > 0 ? 0 : r.contentBottomPx;
+        int listBottom = r.foldBandPx > 0 && !r.listClearsBand ? 0 : r.contentBottomPx;
         setBottomMargin(mGrid, listBottom);
         setBottomMargin(mColumn, r.contentBottomPx);
         setBottomMargin(mCategoryView, listBottom);
@@ -1309,7 +1320,7 @@ public final class AppDrawerContentView extends FrameLayout
         int switchHeight = Math.round(AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity);
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(mDensity, getWidth(),
             shown, switchHeight, mSearchAtBottom, mBottomInsetPx, getHeight(),
-            searchButtonAtLeft(), mSearchCollapsed));
+            searchButtonAtLeft(), mSearchCollapsed, mSwitchAtBottom));
     }
 
     /** Settings › Search bar at the bottom; read once per open. */
@@ -1575,7 +1586,7 @@ public final class AppDrawerContentView extends FrameLayout
         mSectionSwitch.setPagesActive(shown && defaultPagesActive());
         mSectionSwitch.setMaxWidthPx(r.switchMaxWidthPx);
         mSectionSwitch.invalidate();
-        if (shown) setTopMargin(mSectionSwitch, r.switchTopPx);
+        if (shown) placeSectionSwitch(r);
         mGridBaseTopMarginPx = r.contentTopPx;
         setTopMargin(mHorizontalPager, r.contentTopPx);
         mCategoryView.setTopInsetPx(r.contentTopPx);
@@ -1583,6 +1594,20 @@ public final class AppDrawerContentView extends FrameLayout
         setTopMargin(mNoResults, r.contentTopPx + dp(NO_RESULTS_BELOW_CONTENT_DP));
         applyBottomChrome(r);
         applySwitchGlass();
+    }
+
+    /** The switch at the top by its margin, or at the bottom above the search bar. */
+    private void placeSectionSwitch(@NonNull AppDrawerChromeLayout.Result r) {
+        LayoutParams params = (LayoutParams) mSectionSwitch.getLayoutParams();
+        boolean down = r.switchBottomMarginPx > 0;
+        int gravity = (down ? Gravity.BOTTOM : Gravity.TOP) | Gravity.CENTER_HORIZONTAL;
+        int top = down ? 0 : r.switchTopPx;
+        int bottom = down ? r.switchBottomMarginPx : 0;
+        if (params.gravity == gravity && params.topMargin == top && params.bottomMargin == bottom) return;
+        params.gravity = gravity;
+        params.topMargin = top;
+        params.bottomMargin = bottom;
+        mSectionSwitch.setLayoutParams(params);
     }
 
     private void applyChromeForWidth() {

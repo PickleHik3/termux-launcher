@@ -178,6 +178,53 @@ public final class ResolvedArrangement {
         return out;
     }
 
+    /**
+     * This arrangement as it is drawn with the Terl control bar standing in for v1's bars (#424,
+     * ADR 0038): the status bar, the pinned apps and the alphabets hidden, the extra keys hidden
+     * unless {@code extraKeys} (Terl's own switch). Only what is drawn: the store, and every layout
+     * editor that reads and writes it, never sees it, so v1's stored layouts stay as they were.
+     */
+    @NonNull
+    public ResolvedArrangement underControlBar(boolean extraKeys) {
+        // Home's A–Z stands as the Home card set it (an edge, or put away): bare letters, which
+        // the Workspaces and every other page never show.
+        return standing(underControlBar(mLayout, extraKeys, mPage.isHome()));
+    }
+
+    /**
+     * {@link #underControlBar(boolean)} with Home's A–Z standing where Terl's own setting puts it
+     * ({@code home.az_edge}): along {@code homeAz}, or put away when it is null. v1's stored
+     * alphabets are not read; every other page's are hidden as always.
+     */
+    @NonNull
+    public ResolvedArrangement underControlBar(boolean extraKeys, @Nullable Edge homeAz) {
+        PlaceLayout layout = underControlBar(mLayout, extraKeys, false);
+        if (mPage.isHome() && homeAz != null) {
+            Slot az = layout.slot(Element.AZ);
+            layout = layout.withSlot(Element.AZ, az.withEdge(homeAz).withHidden(false));
+        }
+        return standing(layout);
+    }
+
+    /** {@code layout} with the control bar standing in for v1's bars ({@link #underControlBar(boolean)}). */
+    @NonNull
+    public static PlaceLayout underControlBar(@NonNull PlaceLayout layout, boolean extraKeys) {
+        return underControlBar(layout, extraKeys, false);
+    }
+
+    /** As {@link #underControlBar(PlaceLayout, boolean)}; {@code keepAz} leaves the alphabets as stored (Home's). */
+    @NonNull
+    public static PlaceLayout underControlBar(@NonNull PlaceLayout layout, boolean extraKeys,
+                                              boolean keepAz) {
+        for (Element element : Element.values()) {
+            boolean hide = (element != Element.EXTRA_KEYS || !extraKeys)
+                && !(keepAz && element == Element.AZ);
+            Slot slot = layout.slot(element);
+            if (hide && !slot.hidden) layout = layout.withSlot(element, slot.withHidden(true));
+        }
+        return layout;
+    }
+
     // ---- What it was resolved from ----
 
     @NonNull

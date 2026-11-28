@@ -42,6 +42,14 @@ import java.util.Map;
  * exercised on its refusal path instead.
  */
 class FakeTerminalHost implements TerminalHost {
+    /** What the tiling desktop says of a shell's window ({@link #tilingWindowFloats}); null for none. */
+    @androidx.annotation.Nullable Boolean tilingFloats;
+
+    @androidx.annotation.Nullable @Override
+    public Boolean tilingWindowFloats(@androidx.annotation.NonNull com.termux.terminal.TerminalSession session) {
+        return tilingFloats;
+    }
+
 
     /** Every host method the client under test called, in order, by name. */
     final List<String> calls = new ArrayList<>();
@@ -726,6 +734,30 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override public void createNewWindow() {
         record("createNewWindow");
+    }
+
+    /** The one tool the tiling desktop takes, or null while it is off. */
+    @Nullable String tilingTakes;
+
+    /** Whether the fake stands for a running Terl desktop. */
+    boolean terlOn;
+
+    @Override public boolean isTerlDesktopOn() {
+        return terlOn;
+    }
+
+    /** The stack's windows the window routes read under Terl; null for v1's row. */
+    @Nullable TerlWindows terlWindows;
+
+    @Override @Nullable public TerlWindows terlWindows() {
+        return terlWindows;
+    }
+
+    /** Tools the tiling desktop takes besides {@link #tilingTakes}. */
+    final java.util.Set<String> tilingAlsoTakes = new java.util.HashSet<>();
+
+    @Override public boolean tilingDesktopRunsTool(@NonNull String toolName) {
+        return toolName.equals(tilingTakes) || tilingAlsoTakes.contains(toolName);
     }
 
     @Override public void closeCurrentWindow() {

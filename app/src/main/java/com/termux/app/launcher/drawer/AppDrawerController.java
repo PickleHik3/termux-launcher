@@ -262,6 +262,39 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         default boolean drawerCloseLowersKeyboard() { return false; }
 
         /**
+         * The built-in keyboard was scrolled (or dragged) away from under the open drawer: the
+         * drawer only slid it out of sight. Under the control bar the keyboard goes down for real
+         * here, so the bar and the drawer's own band take the room back and a close does not bring
+         * it up again (pong, 11-28). v1 keeps it as it was. Told once the slide has carried it all
+         * the way out (or the drawer closes first), never while it is still on screen.
+         */
+        default void keyboardScrolledAway() {}
+
+        /**
+         * Whether a scroll down the list puts the built-in keyboard down even when it was up before
+         * the drawer opened (which the drawer otherwise leaves where it is): under the control bar
+         * the scroll puts it down, Docked and Floating alike (pong, 11-28). v1 keeps it.
+         */
+        default boolean scrollPutsKeyboardDown() { return false; }
+
+        /**
+         * The band the drawer ends above as drawn on this frame, or -1 when it is the rest's
+         * ({@link #sheetsBandPx}) on every frame. Under the control bar it is the bar's drawn top:
+         * the sheet's bottom follows the bar through its ride (the keyboard the scroll sends away
+         * carries the bar down, and the sheet with it: one settle). The content keeps the rest's.
+         */
+        default int liveSheetsBandPx() { return -1; }
+
+        /**
+         * How far this frame slides the built-in keyboard's band down from where it stands up
+         * ({@link AppDrawerKeyboardSeparation#keyboardSlidePx}; 0 at its top, all of it at reveal
+         * 0), -1 while it moves none (no band, a keyboard that stays, the system keyboard); told
+         * before the frame reads {@link #liveSheetsBandPx}, so what rides on the keyboard (the
+         * control bar) moves on the same frame.
+         */
+        default void keyboardBandSlid(float slidePx) {}
+
+        /**
          * The Android-keyboard search: the drawer's own text field takes focus from the terminal and
          * the system keyboard is shown for it. The built-in keyboard, if enabled, yields without
          * moving — the plane covers it and the accessory stack must not relayout under an open plane.
@@ -482,7 +515,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // the shell. isSearchActive() reads mOpen, so an unbuilt drawer still claims nothing.
         mSearch.setHost(this);
         TermuxAppSharedPreferences preferences = host.preferences();
-        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.from(preferences);
+        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
     }
 
     // ------------------------------------------------------------------ state
@@ -844,7 +877,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             preferences.setAppLauncherDrawerRows(
                 AppDrawerGridChoices.valueAt(AppDrawerGridChoices.ROW_VALUES, rowIndex));
         }
-        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.from(preferences);
+        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
         if (config.equals(mLayoutConfig)) return;
         mLayoutConfig = config;
         applyLayoutConfig();
@@ -882,7 +915,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void onPreferencesReloaded() {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         AppDrawerLayoutConfig config = preferences == null ? AppDrawerLayoutConfig.defaults()
-            : AppDrawerLayoutConfig.from(preferences);
+            : AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
         if (config.equals(mLayoutConfig)) return;
         if (mEngaged || mOpen) closeImmediate();
         mLayoutConfig = config;
@@ -1241,9 +1274,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mHost.dismissSearchSystemKeyboard();
             return;
         }
+        takeStayingKeyboardForScroll();
         AppDrawerAccessoryChoreography.Band keyboard = mKeyboardBand;
         // Only a keyboard the reveal has up: one still rising, or one already going, is left be.
-        // One that was up before the drawer opened is the Terminal's and stays where it is.
+        // One that was up before the drawer opened is the Terminal's and stays where it is, unless
+        // the host puts it down on a scroll (under the bar).
         if (keyboard == null || !hasRevealableKeyboard() || keyboardStaysUp()
             || (!mKeyboardScrollHolding && mReveal.target < 1f)) return;
         mKeyboardScrollPx = AppDrawerKeyboardScrollHide.accumulate(mKeyboardScrollPx, dy);
@@ -1281,6 +1316,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mHost.dismissSearchSystemKeyboard();
             return;
         }
+        takeStayingKeyboardForScroll();
         if (!hasRevealableKeyboard() || keyboardStaysUp() || mReveal.target <= 0f) return;
         finishKeyboardScrollAway();
     }
@@ -1313,6 +1349,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         applyFrame(mProgress.value);
         retakeBackdropForKeyboardGone();
         kick();
+        mKeyboardDownOwed = true;
+        payKeyboardDownIfSlidAway();
     }
 
     /**
@@ -1607,7 +1645,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mLiftPx = AppDrawerPullGeometry.liftPxFor(pull, dp(DOCK_LIFT_DP));
         mSlopPx = ViewConfiguration.get(mHost.context()).getScaledTouchSlop();
 
-        mAccessorySurface = dock;
+        mAccessorySurface = isControlBarSeed(dock) ? null : dock;
         mAppsPager = mHost.findView(R.id.apps_bar_viewpager);
         mAzRow = mHost.findView(R.id.apps_bar_az_row);
         mIndicatorBand = mHost.findView(R.id.apps_bar_indicator_band);
@@ -1672,6 +1710,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         FrameLayout host = mHostLayout;
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return null;
         host.getLocationOnScreen(mHostLocation);
+        // The band this rect ends above: a frame whose band is drawn elsewhere shifts by the
+        // difference (AppDrawerKeyboardSeparation#withBandAt).
+        mOpenRectBandPx = sheetsBandPx();
         if (!mRoundedStyle) {
             return AppDrawerKeyboardSeparation.dockedCardRestFrame(host.getWidth(),
                 host.getHeight(), hostBleedTopPx(), sheetsBandPx(), mHost.searchKeyboardMarginPx());
@@ -1710,6 +1751,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         ViewGroup.MarginLayoutParams margins = hostMargins();
         return margins == null ? 0f : Math.max(0f, -margins.topMargin);
     }
+
+    /** The band {@link #mOpenRect} was resolved to end above ({@link #sheetsBandPx}). */
+    private float mOpenRectBandPx;
 
     /** The band at the screen's bottom the host reaches through, from the one owner. */
     private float sheetsBandPx() {
@@ -1753,7 +1797,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         Frame keyboard = isBandVisible(mKeyboardView)
             ? (resting ? restingFrameOf(mKeyboardView) : frameOf(mKeyboardView)) : null;
         // Read at the pull only: a keyboard the search raises later is the drawer's, not this.
-        if (!resting) mKeyboardUpAtPull = keyboard != null;
+        if (!resting) {
+            mKeyboardUpAtPull = keyboard != null;
+            mStayingKeyboardTaken = false;
+        }
         // The card inside the keyboard band, at the band's resting place: the Floating scrim's hole
         // adds the band's live translation to it each frame.
         mKeyboardCardView = mHost.findView(R.id.inapp_keyboard_view_host);
@@ -1803,7 +1850,17 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             default: break;
         }
         if (view != null && view.getWidth() > 0 && view.getHeight() > 0) return view;
-        return mHost.findView(R.id.accessory_surface_host);
+        View dock = mHost.findView(R.id.accessory_surface_host);
+        if (dock != null && dock.getWidth() > 0 && dock.getHeight() > 0) return dock;
+        // Under Terl v1's dock stands down: the sheet grows from the control bar, which it leaves
+        // where it is ({@link #isControlBarSeed}).
+        View bar = mHost.findView(R.id.control_bar);
+        return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : dock;
+    }
+
+    /** Whether the seed is Terl's control bar: its rect only, never faded or lifted as v1's dock is. */
+    private static boolean isControlBarSeed(@Nullable View seed) {
+        return seed != null && seed.getId() == R.id.control_bar;
     }
 
     @Nullable
@@ -1974,26 +2031,43 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = mContent;
         if (content == null) return;
         content.setOpenOnlyMatch(DrawerSettings.openOnlyMatch(mHost.context()));
-        content.setAzSide(DrawerSettings.azSide(mHost.context()));
+        // Terl's sheet: the rail is always there on the user's side, the search bar and the chips
+        // stand at the bottom in thumb reach, and the list starts under the Recent row.
+        TermuxAppSharedPreferences sheetPrefs = mHost.preferences();
+        boolean sheet = sheetPrefs != null && sheetPrefs.isTerlDesktopEnabled();
+        AppDrawerAzSide azSide = DrawerSettings.azSide(mHost.context());
+        content.setAzSide(sheet ? azSide.forSheet() : azSide);
+        content.setSwitchAtBottom(sheet);
         content.setRememberPosition(DrawerSettings.rememberPosition(mHost.context()));
         // A drawer that opens onto the keyboard has no lower half to offer: the search is up.
         TermuxAppSharedPreferences preferences = mHost.preferences();
         boolean keyboardOnOpen = preferences != null
             && preferences.isAppLauncherDrawerSearchOnOpenEnabled();
-        content.setLowerStart(DrawerSettings.lowerStart(mHost.context()) && !keyboardOnOpen);
-        content.setSearchAtBottom(DrawerSettings.searchBottom(mHost.context()));
+        content.setLowerStart(DrawerSettings.lowerStart(mHost.context()) && !keyboardOnOpen && !sheet);
+        content.setSearchAtBottom(sheet || DrawerSettings.searchBottom(mHost.context()));
     }
 
     /** Raises the overlay and picks its backdrop material for this open. */
+    /**
+     * The drawer's tint opacity, 0..1: the sheets' glass (Global's at the sheets' floor, ADR 0031
+     * section 2), with Terl on or off: the drawer draws layered Live glass of what is beneath it,
+     * windows included, so it needs no floor of its own. What {@link #prepareOverlay} paints the
+     * plane with.
+     */
+    public static float overlayOpacity(@Nullable TermuxAppSharedPreferences preferences) {
+        if (preferences == null) return 0.5f;
+        return com.termux.app.chrome.SheetGlass.of(preferences).tintAlpha();
+    }
+
     private void prepareOverlay() {
         FrameLayout host = mHostLayout;
         FrameLayout glass = mGlass;
         AppDrawerPlaneView plane = mPlane;
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
-        // Global's glass at the sheets' opacity floor (ADR 0031).
+        // Global's glass at the sheets' opacity floor (ADR 0031), Terl's drawer too.
         com.termux.app.chrome.ElementGlass sheets = com.termux.app.chrome.SheetGlass.of(preferences);
-        float opacity = preferences == null ? 0.5f : sheets.tintAlpha();
+        float opacity = overlayOpacity(preferences);
         int grain = preferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN
             : sheets.grainPercent;
@@ -2272,6 +2346,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
+     * The band the drawer ends above ({@link Host#sheetsBandPx}) moved without its host laying out
+     * (the control bar settled for the keyboard going): the open rect is read again, as a host
+     * layout reads it.
+     */
+    public void onSheetsBandChanged() {
+        onHostLayoutChanged();
+    }
+
+    /**
      * Recomputes <em>only</em> the open rect. Not the bands, not the gap, not the dock rect: those
      * are frozen for the life of the transition on purpose, and a layout pass provoked by the system
      * IME rising is precisely the moment re-reading them would bake the transforms already applied
@@ -2297,7 +2380,14 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void applyBackdropMaterial() {
         ImageView frost = mHost.findView(R.id.app_drawer_wallpaper_backdrop);
         View blur = mHost.findView(R.id.app_drawer_blur);
-        boolean frosted = frost != null && mHost.applyWallpaperFrost(frost);
+        // An opaque plane (Terl's sheets) shows nothing under it: no frost or picture is taken or
+        // held for it (round 5 review P3-1).
+        boolean opaque = overlayOpacity(mHost.preferences()) >= 1f;
+        if (opaque && frost != null) {
+            if (frost.getDrawable() != null) frost.setImageDrawable(null);
+            if (frost.getVisibility() != View.GONE) frost.setVisibility(View.GONE);
+        }
+        boolean frosted = !opaque && frost != null && mHost.applyWallpaperFrost(frost);
         if (!(blur instanceof ImageView)) return;
         if (mBackdrop == null) {
             mBackdrop = new com.termux.app.chrome.PanelBackdrop((ImageView) blur, blur, DRAWER_GLASS);
@@ -2308,7 +2398,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         }
         TermuxAppSharedPreferences preferences = mHost.preferences();
         boolean wallpaperMode = preferences != null && preferences.isUseSystemWallpaperEnabled();
-        boolean wanted = frosted || !wallpaperMode;
+        boolean wanted = !opaque && (frosted || !wallpaperMode);
         if (wanted) blur.setVisibility(View.VISIBLE);
         // Not Live: the entry stays, so a policy event that grants Live puts the layers up; the
         // surface draws nothing over the stored frame until then.
@@ -2357,6 +2447,55 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * first — the rounded accessory recipe pins the keyboard to its bottom edge.
      */
     private void applyFrame(float progress) {
+        mApplyingFrame = true;
+        try {
+            applyFrameNow(progress);
+        } finally {
+            mApplyingFrame = false;
+        }
+        if (!mCapturingSettledScene) payKeyboardDownIfSlidAway();
+    }
+
+    /** True while {@link #applyFrame} writes: what it tells the host may answer back, not re-enter. */
+    private boolean mApplyingFrame;
+
+    /**
+     * The control bar's drawn top moved outside this drawer's frame (its layout landed, or the
+     * stack it rides was drawn): the sheet ending at its top is drawn again now, so the two never
+     * stand a frame apart (round 6: a frame of the settle showed the sheet over the bar).
+     */
+    public void onBarRode() {
+        if (!mEngaged || mApplyingFrame || mCapturingSettledScene) return;
+        // The frame already drawn carried this band (a sheet-band change in the same pass): one
+        // geometry pass, nothing drawn twice.
+        if (mHost.liveSheetsBandPx() == mFrameLiveBandPx) return;
+        applyFrame(mProgress.value);
+    }
+
+    /** The live band the last frame ended above ({@link Host#liveSheetsBandPx}). */
+    private int mFrameLiveBandPx = Integer.MIN_VALUE;
+
+    /**
+     * A keyboard the scroll sent away goes down for real once the reveal has slid it all the way
+     * out ({@link Host#keyboardScrolledAway}): before that the keyboard, its keys still on it,
+     * carries the bar down on the drawer's own frames. Round 6: a list drag put it down at once,
+     * its keys vanished, and its layout landed while the bar was still riding the empty card.
+     */
+    private boolean mKeyboardDownOwed;
+
+    /** Puts the keyboard down for real once it is slid away; a reveal sent back up keeps it. */
+    private void payKeyboardDownIfSlidAway() {
+        if (!mKeyboardDownOwed) return;
+        if (mReveal.target > 0f) {
+            mKeyboardDownOwed = false;
+            return;
+        }
+        if (revealFraction() > 0f) return;
+        mKeyboardDownOwed = false;
+        mHost.keyboardScrolledAway();
+    }
+
+    private void applyFrameNow(float progress) {
         AppDrawerPlaneView plane = mPlane;
         Frame dockRect = mDockRect;
         Frame openRect = mOpenRect;
@@ -2386,8 +2525,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                 mHostLayout.getHeight(), p) : 0f;
 
         float lift = -mLiftPx * AppDrawerTransitionGeometry.dockLiftFraction(p);
-        Frame frame = AppDrawerTransitionGeometry.resolvePlaneFrame(dockRect, openRect, p,
-            lift + seedOffset);
         // The search keyboard's reveal only ever shortens the plane from the bottom. At k = 0 this
         // is skipped entirely, so an open drawer with nothing typed into it draws the same rectangle
         // it drew in B-1 — down to the allocation, which is why the branch is on k and not on
@@ -2413,6 +2550,20 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             ? AppDrawerKeyboardSeparation.keyboardSlidePx(mHostLayout.getHeight(),
                 mKeyboardBand.topPx, k)
             : 0f;
+        // What rides the keyboard moves first; the rest's bottom then follows the band as drawn.
+        // A band the drawer moves is told at every reveal, its slide at 0 being all of it (gone):
+        // the frame a scroll's dismissal ends on, before the keyboard goes down for real, already
+        // stands at the keyboard-down rest.
+        boolean bandMoves = mKeyboardBand != null && hasRevealableKeyboard() && !keyboardStaysUp()
+            && mImePinTopPx <= 0f;
+        mHost.keyboardBandSlid(!bandMoves ? -1f : keyboardSlides ? keyboardSlidePx
+            : AppDrawerKeyboardSeparation.keyboardSlidePx(mHostLayout.getHeight(),
+                mKeyboardBand.topPx, k));
+        mFrameLiveBandPx = mHost.liveSheetsBandPx();
+        openRect = AppDrawerKeyboardSeparation.withBandAt(openRect, mOpenRectBandPx,
+            mFrameLiveBandPx);
+        Frame frame = AppDrawerTransitionGeometry.resolvePlaneFrame(dockRect, openRect, p,
+            lift + seedOffset);
         boolean scrimAroundKeyboard = scrimRunsAroundKeyboard(k,
             mImePinTopPx > 0f, mKeyboardCardFrame != null);
         if (!mRoundedStyle) {
@@ -2550,8 +2701,26 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * {@link AppDrawerKeyboardSeparation#keyboardStaysUp}.
      */
     private boolean keyboardStaysUp() {
+        return !mStayingKeyboardTaken && staysUpAtPull();
+    }
+
+    /** {@link AppDrawerKeyboardSeparation#keyboardStaysUp} for the keyboard as it was at the pull. */
+    private boolean staysUpAtPull() {
         return AppDrawerKeyboardSeparation.keyboardStaysUp(mRoundedStyle, mImePinTopPx > 0f,
             mTextFieldSearch, mKeyboardUpAtPull);
+    }
+
+    /**
+     * A keyboard up before the drawer opened was taken by a scroll down the list
+     * ({@link Host#scrollPutsKeyboardDown}): from then on it is the drawer's, and goes as a keyboard
+     * the search raised goes, then down for real ({@link Host#keyboardScrolledAway}).
+     */
+    private boolean mStayingKeyboardTaken;
+
+    /** The scroll takes a keyboard that was up at the pull, where the host puts it down on a scroll. */
+    private void takeStayingKeyboardForScroll() {
+        if (mStayingKeyboardTaken || !staysUpAtPull() || !mHost.scrollPutsKeyboardDown()) return;
+        mStayingKeyboardTaken = true;
     }
 
     /** Whether the built-in keyboard was up when the drawer was pulled; false once it is shut. */
@@ -2737,6 +2906,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * silently stops responding to every style and height change.
      */
     private void onClosed(boolean userDriven, boolean homePress) {
+        // A close before the slide finished still puts the keyboard the scroll sent away down.
+        if (mKeyboardDownOwed) {
+            mKeyboardDownOwed = false;
+            mHost.keyboardScrolledAway();
+        }
         mHost.onDrawerOpenSettled(false, userDriven);
         try {
             // First, and before anything that can throw: a full-screen grid left interactive and
@@ -2777,6 +2951,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             mRaisedKeyboardDockRect = null;
             mLowering = false;
             mKeyboardUpAtPull = false;
+            mStayingKeyboardTaken = false;
             applyAlpha(mAccessorySurface, 1f);
             applyGroupTranslationY(mDockLiftGroup, 0f);
             applyGroupAlpha(mDockRowFadeGroup, 1f);

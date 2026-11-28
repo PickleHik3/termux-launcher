@@ -338,7 +338,13 @@ public final class TerminalActionDispatcher {
     /** Whether {@code toolName} is a terminal action handled by this dispatcher. */
     public static boolean handles(@Nullable String toolName) {
         if (toolName == null) return false;
+        // The tools only the Terl desktop runs (#439) all arrive here and go to it first.
+        if (LauncherToolRegistry.isTerlOnlyTool(toolName)) return true;
         switch (toolName) {
+            // The tiling desktop's own (#420, #421): it answers them before the switch below.
+            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
+            case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
+            case LauncherToolRegistry.TOOL_WINDOW_PIN:
             case TOOL_TERMINAL_STATE:
             case TOOL_WORKSPACE_SAVE:
             case TOOL_WORKSPACE_LOAD:
@@ -478,6 +484,7 @@ public final class TerminalActionDispatcher {
         final boolean session = host != null && host.currentSession() != null;
         final boolean selection = host != null && hasSelectedText(host);
         final boolean inAppKeyboard = host != null && host.isInAppKeyboardEnabled();
+        final boolean terl = host != null && host.isTerlDesktopOn();
         return new LauncherToolRegistry.ActionContext() {
             @Override
             public boolean isSplitPanesEnabled() {
@@ -497,6 +504,11 @@ public final class TerminalActionDispatcher {
             @Override
             public boolean isInAppKeyboardEnabled() {
                 return inAppKeyboard;
+            }
+
+            @Override
+            public boolean isTerlDesktopEnabled() {
+                return terl;
             }
         };
     }
@@ -607,6 +619,13 @@ public final class TerminalActionDispatcher {
             return error(409, "activity_not_running",
                 "The terminal is not in the foreground, so '" + toolName + "' cannot run");
         }
+        // With the tiling desktop on, its windows answer the window and session tools (#418).
+        if (host.tilingDesktopRunsTool(toolName)) return ok();
+        // Under the Terl desktop a window move that the desktop declined (Home in front) is not
+        // v1's: say so rather than moving a v1 window nobody sees.
+        if (host.isTerlDesktopOn() && (LauncherToolRegistry.TOOL_WINDOW_MOVE_LEFT.equals(toolName)
+            || LauncherToolRegistry.TOOL_WINDOW_MOVE_RIGHT.equals(toolName)))
+            return error(409, "not_applicable", "Nothing to move: no tiled window is focused on a Workspace");
 
         try {
             switch (toolName) {
@@ -842,6 +861,17 @@ public final class TerminalActionDispatcher {
                         columns = opened.getEmulator().mColumns;
                         rows = opened.getEmulator().mRows;
                     }
+                    // Under Terl the ids are the stack's: what window list and window focus take.
+                    TerlWindows terl = host.terlWindows();
+                    if (terl != null) {
+                        int index = terlIndexOfShell(terl, opened.mHandle);
+                        return ok().put("id", opened.mHandle)
+                            .put("pane", opened.mHandle)
+                            .put("window", index)
+                            .put("windowId", index < 0 ? JSONObject.NULL : terl.windows().get(index).id)
+                            .put("columns", columns)
+                            .put("rows", rows);
+                    }
                     TerminalPaneController openedIn = host.paneController();
                     TerminalPaneController.Window openedWindow =
                         openedIn == null ? null : openedIn.windowOf(opened);
@@ -855,6 +885,7 @@ public final class TerminalActionDispatcher {
                         .put("rows", rows);
                 }
                 case TOOL_PANE_LIST: {
+                    if (host.terlWindows() != null) return terlPaneList(host, host.terlWindows());
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     JSONArray windows = new JSONArray();
@@ -947,6 +978,14 @@ public final class TerminalActionDispatcher {
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
                 case TOOL_WINDOW_FOCUS: {
+                    TerlWindows terl = host.terlWindows();
+                    if (terl != null) {
+                        int index = terlWindowArgument(terl, arguments);
+                        if (index < 0) return windowNotFound(arguments);
+                        TerlWindows.Window window = terl.windows().get(index);
+                        if (!terl.focus(window.id)) return windowNotFound(arguments);
+                        return ok().put("window", terlWindowRecord(host, terl.windows(), index));
+                    }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     TerminalPaneController.Window window = windowArgument(host, arguments);
@@ -964,6 +1003,26 @@ public final class TerminalActionDispatcher {
                     return ok().put("window", windowRecord(host, window, index));
                 }
                 case TOOL_WINDOW_CLOSE_BY_ID: {
+                    TerlWindows terl = host.terlWindows();
+                    if (terl != null) {
+                        // Under Terl the id is the stack's window (or a pane in it); only a window
+                        // window.open made closes. It leaves the stack now, its shell killed, even
+                        // before the shell has a process; closed is said only once it has gone,
+                        // and the window stays owned until then.
+                        int index = terlWindowArgument(terl, arguments);
+                        if (index < 0) return windowNotFound(arguments);
+                        TerlWindows.Window window = terl.windows().get(index);
+                        TerminalSession shell = window.shell;
+                        if (shell == null || !AgentPaneRegistry.getInstance().isOwned(shell.mHandle)) {
+                            return error(403, "not_owned",
+                                "'" + toolName + "' only applies to windows opened through window.open");
+                        }
+                        if (!terl.close(window.id)) {
+                            return error(409, "not_closed", "The window could not be closed");
+                        }
+                        AgentPaneRegistry.getInstance().forget(shell.mHandle);
+                        return ok().put("id", window.id).put("closed", true).put("panes", 1);
+                    }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     TerminalPaneController.Window window = windowArgument(host, arguments);
@@ -1749,7 +1808,20 @@ public final class TerminalActionDispatcher {
                     return ok();
                 }
 
+                case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
+                    return error(409, "not_applicable", "Only a Workspace of the tiling desktop has a layout to switch");
+                // The tiling desktop runs these two (#421); here it changed nothing, or is off.
+                case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
+                    return error(409, "not_applicable",
+                        "Nothing to float: no tiled or floating window is focused on a Workspace");
+                case LauncherToolRegistry.TOOL_WINDOW_PIN:
+                    return error(409, "not_applicable", "Nothing to pin: the focused window is not floating");
                 default:
+                    // The desktop declined it (Home in front, no such Workspace, nothing to move):
+                    // a refusal the person sees, never a silent key.
+                    if (LauncherToolRegistry.isTerlOnlyTool(toolName))
+                        return error(409, "not_applicable",
+                            "Nothing to do: the Terl desktop has no window or Workspace for this");
                     return error(501, "not_implemented", "Unhandled terminal action: " + toolName);
             }
         } catch (TerminalWorkspace.WorkspaceException e) {
@@ -2052,7 +2124,9 @@ public final class TerminalActionDispatcher {
         TerminalPaneController controller = host.paneController();
         TerminalPaneController.Window window = controller == null ? null : controller.windowOf(session);
         record.put("window", window == null ? JSONObject.NULL : window.id);
-        record.put("floating", controller != null && controller.isFloating(session));
+        // A Terl window is a hosted float to the controller: the tiling desktop says what it is (round 3).
+        Boolean tiling = host.tilingWindowFloats(session);
+        record.put("floating", tiling != null ? tiling : controller != null && controller.isFloating(session));
         int[] geometry = controller == null ? null : controller.paneCellGeometry(session);
         record.put("geometry", geometry == null ? JSONObject.NULL : new JSONObject()
             .put("left", geometry[0]).put("top", geometry[1])
@@ -2206,6 +2280,73 @@ public final class TerminalActionDispatcher {
             TerminalPaneController controller = host.paneController();
             TerminalSession pane = host.findPaneById(id);
             return controller == null || pane == null ? null : controller.windowOf(pane);
+        }
+    }
+
+    // ---- Terl's windows on the window routes (terl-integration-1) ----
+
+    /** {@code pane.list} (and {@code window list}) under Terl: the stack's windows, each with its shell. */
+    @NonNull
+    private static JSONObject terlPaneList(@NonNull TerminalHost host, @NonNull TerlWindows terl)
+            throws JSONException {
+        List<TerlWindows.Window> all = terl.windows();
+        JSONArray windows = new JSONArray();
+        TerminalSession active = null;
+        for (int i = 0; i < all.size(); i++) {
+            windows.put(terlWindowRecord(host, all, i));
+            if (all.get(i).current && all.get(i).shell != null) active = all.get(i).shell;
+        }
+        return ok().put("windows", windows)
+            .put("activePane", active == null ? JSONObject.NULL : active.mHandle)
+            .put("layout", JSONObject.NULL)
+            .put("features", new JSONArray(java.util.Arrays.asList(PANE_API_FEATURES)));
+    }
+
+    /** Window {@code index} of {@code all} as the window routes report one under Terl. */
+    @NonNull
+    private static JSONObject terlWindowRecord(@NonNull TerminalHost host, @NonNull List<TerlWindows.Window> all,
+                                               int index) throws JSONException {
+        TerlWindows.Window window = all.get(index);
+        JSONObject record = new JSONObject();
+        record.put("index", index);
+        record.put("rowIndex", index);
+        record.put("id", window.id);
+        record.put("name", window.name == null ? JSONObject.NULL : window.name);
+        record.put("place", window.place);
+        record.put("kind", window.kind);
+        record.put("current", window.current);
+        record.put("focusedPane", window.shell == null ? JSONObject.NULL : window.shell.mHandle);
+        record.put("owned", window.shell != null
+            && AgentPaneRegistry.getInstance().get(window.shell.mHandle) != null);
+        record.put("layout", JSONObject.NULL);
+        JSONArray panes = new JSONArray();
+        if (window.shell != null) panes.put(paneRecord(host, window.shell).put("window", window.id));
+        record.put("panes", panes);
+        return record;
+    }
+
+    /** The index of the window whose shell has handle {@code handle}, or -1. */
+    static int terlIndexOfShell(@NonNull TerlWindows terl, @Nullable String handle) {
+        if (handle == null) return -1;
+        List<TerlWindows.Window> all = terl.windows();
+        for (int i = 0; i < all.size(); i++) {
+            TerminalSession shell = all.get(i).shell;
+            if (shell != null && handle.equals(shell.mHandle)) return i;
+        }
+        return -1;
+    }
+
+    /** The window an {@code id} argument names under Terl (a window id, or a pane id in it), or -1. */
+    static int terlWindowArgument(@NonNull TerlWindows terl, @NonNull JSONObject arguments) {
+        String id = arguments.optString("id", "").trim();
+        if (id.isEmpty()) return -1;
+        try {
+            long windowId = Long.parseLong(id);
+            List<TerlWindows.Window> all = terl.windows();
+            for (int i = 0; i < all.size(); i++) if (all.get(i).id == windowId) return i;
+            return -1;
+        } catch (NumberFormatException notAWindowId) {
+            return terlIndexOfShell(terl, id);
         }
     }
 

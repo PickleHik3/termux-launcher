@@ -71,7 +71,8 @@ public class TerminalActionDispatcherTest {
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
             "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
             "pane.open", "pane.list", "pane.focus", "pane.close", "pane.write", "pane.read", "pane.split",
-            "window.move", "window.move_left", "window.move_right", "pane.consume", "pane.expel"};
+            "window.move", "window.move_left", "window.move_right", "pane.consume", "pane.expel",
+            "window.float", "window.pin", "workspace.layout.toggle"};
         for (String name : handled) {
             assertTrue(name, TerminalActionDispatcher.handles(name));
         }
@@ -462,6 +463,18 @@ public class TerminalActionDispatcherTest {
         assertEquals("activity_not_running", result.getString("error"));
     }
 
+    /** Round 3: under Terl every window is a hosted float; a tile is reported as no Float. */
+    @Test
+    public void aPanesRecordTakesTheTilingDesktopsWordOnFloating() throws Exception {
+        FakeTerminalHost host = attach();
+        com.termux.terminal.TerminalSession shell = new com.termux.terminal.TerminalSession("/bin/sh", "/",
+            new String[0], new String[0], 2000, null);
+        host.tilingFloats = false;
+        assertFalse(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
+        host.tilingFloats = true;
+        assertTrue(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
+    }
+
     /** A visible host shows its action hint exactly as before; only the stopped case suppresses it. */
     @Test
     public void aVisibleHostStillShowsItsActionHint() throws Exception {
@@ -539,6 +552,71 @@ public class TerminalActionDispatcherTest {
 
         assertFalse(dispatcher.execute("window.new", new JSONObject()).getBoolean("ok"));
         assertNull(host.lastActionHint);
+    }
+
+    /** With the tiling desktop on (#418), a tool it takes goes no further; off, nothing changes. */
+    @Test
+    public void aToolTheTilingDesktopTakesGoesNoFurther() throws Exception {
+        FakeTerminalHost host = attach();
+        host.tilingTakes = "window.new";
+
+        assertTrue(dispatcher.execute("window.new", new JSONObject()).getBoolean("ok"));
+        assertFalse(host.called("createNewWindow"));
+        assertTrue(dispatcher.execute("window.next", new JSONObject()).getBoolean("ok"));
+        assertEquals(Boolean.TRUE, host.lastSwitchWindowForward);
+    }
+
+    /** Float and Pin (#421) succeed only when the desktop changed something; else they say so. */
+    @Test
+    public void aFloatOrPinThatChangedNothingIsNotDone() throws Exception {
+        FakeTerminalHost host = attach();
+        host.tilingTakes = "window.float";
+
+        assertTrue(dispatcher.execute("window.float", new JSONObject()).getBoolean("ok"));
+        JSONObject pin = dispatcher.execute("window.pin", new JSONObject());
+        assertFalse(pin.getBoolean("ok"));
+        assertEquals(409, pin.getInt("_statusCode"));
+        assertEquals("not_applicable", pin.getString("error"));
+        host.tilingTakes = null;
+        assertEquals(409, dispatcher.execute("window.float", new JSONObject()).getInt("_statusCode"));
+    }
+
+    /**
+     * Every tool of the Terl table reaches the desktop through execute(), the one door of a
+     * binding, the palette and launcherctl (#439): handles() must let each one in.
+     */
+    @Test
+    public void everyTerlToolReachesTheDesktop() throws Exception {
+        FakeTerminalHost host = attach();
+        java.util.List<String> tools = new java.util.ArrayList<>(
+            com.termux.launcherctl.TerlDefaultBindings.tools());
+        tools.add("window.pin");
+        for (String tool : tools) {
+            host.tilingAlsoTakes.clear();
+            host.tilingAlsoTakes.add(tool);
+            assertTrue(tool, TerminalActionDispatcher.handles(tool));
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertTrue(tool + " " + result, result.getBoolean("ok"));
+        }
+    }
+
+    @Test
+    public void aTerlToolTheDesktopDeclinesIsRefusedNotUnhandled() throws Exception {
+        attach();
+        for (String tool : new String[] {"workspace.go.9", "window.send.3", "window.move_up",
+                "window.move_down", "window.tab", "bar.search", "edit_mode.open", "window.fullscreen"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertFalse(tool, result.getBoolean("ok"));
+            assertEquals(tool, 409, result.getInt("_statusCode"));
+        }
+    }
+
+    @Test
+    public void aWindowMoveOnHomeUnderTerlIsNotV1sMove() throws Exception {
+        FakeTerminalHost host = attach();
+        host.terlOn = true;
+        JSONObject result = dispatcher.execute("window.move_left", new JSONObject());
+        assertEquals(409, result.getInt("_statusCode"));
     }
 
     @Test

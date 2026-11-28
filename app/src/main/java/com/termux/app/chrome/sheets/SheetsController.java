@@ -993,7 +993,9 @@ public final class SheetsController {
         if (mHomeGestureWatch == null) {
             mHomeGestureWatch = (store, key) -> {
                 if (com.termux.app.launcher.home.HomeGestures.movedBy(key,
-                        com.termux.app.launcher.home.HomeGestures.Gesture.SWIPE_UP))
+                        com.termux.app.launcher.home.HomeGestures.Gesture.SWIPE_UP)
+                    || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                        .TERMUX_APP.KEY_TERL_DESKTOP.equals(key))
                     mHomePaletteGesture = null;
             };
             com.termux.app.launcher.home.HomeSettings.watch(mHost.activity(), mHomeGestureWatch);
@@ -1082,6 +1084,11 @@ public final class SheetsController {
     /** Wallpaper frost for the command palette glass; true when the live blur should rest. */
     public boolean applyCommandPaletteWallpaperFrost(@NonNull android.widget.ImageView frost) {
         return mHost.chromeFrost().applyCommandPalette(frost);
+    }
+
+    /** {@link #applyCommandPaletteWallpaperFrost(android.widget.ImageView)} at {@code blurDp} (Terl's). */
+    public boolean applyCommandPaletteWallpaperFrost(@NonNull android.widget.ImageView frost, int blurDp) {
+        return mHost.chromeFrost().applyCommandPalette(frost, blurDp);
     }
 
     /** Wallpaper frost for the sheet plane's glass; true when the live blur should rest. */

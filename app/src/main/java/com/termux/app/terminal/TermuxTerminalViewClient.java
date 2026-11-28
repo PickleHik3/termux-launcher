@@ -58,6 +58,8 @@ import com.termux.terminal.TerminalLinks;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.UrlDetector;
 import com.termux.view.TerminalView;
+import com.termux.app.terminal.inappkeyboard.EditKeyPolicy;
+import com.termux.app.terminal.inappkeyboard.FieldKeys;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -432,6 +434,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         }
         if (handleVirtualKeys(keyCode, e, true))
             return true;
+        if (handleHardwareEditKey(keyCode, e))
+            return true;
         if (keyCode == KeyEvent.KEYCODE_ENTER && !currentSession.isRunning()) {
             mTermuxTerminalSessionActivityClient.removeFinishedSession(currentSession);
             return true;
@@ -484,8 +488,47 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * terminal historically swallowed unbound Ctrl+Alt strokes.
      */
     public boolean consumeLauncherChord(@NonNull KeyEvent e) {
-        if (!e.isCtrlPressed() || !e.isAltPressed()) return false;
+        // The leader's chords, whatever the leader is typed as (Ctrl+Alt unless a Custom leader
+        // says otherwise, ADR 0042).
+        if (!TerminalKeyBindingResolver.getInstance().isLeaderStroke(e)) return false;
         return handleRegistryKeybinds(e, false);
+    }
+
+    /**
+     * A hardware key seen by the activity before any screen: a held leader shows the hint card
+     * whichever screen is in front, not only over a terminal (ADR 0042).
+     */
+    public void trackLeaderHold(@NonNull KeyEvent e) {
+        if (mHardwareModifiers.track(e)) refreshKeybindHints();
+    }
+
+    /**
+     * A key pressed under the in-app keyboard's Terl key (ADR 0042). The Terl key is the leader
+     * whatever the leader setting says. Terl takes the chord only when it is bound: false for a
+     * key nothing is bound to, which the caller then sends on without the Terl key.
+     */
+    public boolean consumeTerlKeyChord(@NonNull KeyEvent e) {
+        TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
+        // '?' asks what the leader can do, as it does under a held Ctrl+Alt.
+        if (e.getKeyCode() == KeyEvent.KEYCODE_SLASH && e.isShiftPressed()) {
+            mHost.toggleKeybindHintFullPopup();
+            return true;
+        }
+        if (e.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) {
+            resolver.cancelPendingSequence();
+            clearPendingKeyChordNotice();
+            mHost.onKeybindHintConsumed();
+            return true;
+        }
+        TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
+        TerminalKeyBindingResolver.Step step =
+            resolver.advanceLeaderKey(e, dispatcher.actionContext());
+        if (step.kind == TerminalKeyBindingResolver.Step.Kind.NONE) {
+            mHost.onKeybindHintConsumed();
+            return false;
+        }
+        handleStep(resolver, dispatcher, step, e, false);
+        return true;
     }
 
     /**
@@ -524,7 +567,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // it toggles the full hint table on the top card. Both keyboards arrive here — hardware
         // types it as Ctrl+Alt+Shift+/ and the in-app keyboard routes its '?' cap the same way.
         if (e.getKeyCode() == KeyEvent.KEYCODE_SLASH && e.isShiftPressed()
-            && e.isCtrlPressed() && e.isAltPressed()) {
+            && holdsLeader(resolver, e)) {
             if (e.getAction() == KeyEvent.ACTION_DOWN)
                 mHost.toggleKeybindHintFullPopup();
             return true;
@@ -551,11 +594,27 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         }
 
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
-        TerminalKeyBindingResolver.Step step = resolver.advance(e, dispatcher.actionContext());
+        return handleStep(resolver, dispatcher, resolver.advance(e, dispatcher.actionContext()), e,
+            swallowUnbound);
+    }
+
+    /** Whether {@code e} holds the leader down (Ctrl+Alt unless a Custom leader says otherwise). */
+    private static boolean holdsLeader(@NonNull TerminalKeyBindingResolver resolver,
+                                       @NonNull KeyEvent e) {
+        return resolver.leader().held(e.isCtrlPressed(), e.isAltPressed(), e.isShiftPressed())
+            != null;
+    }
+
+    /** Acts on one step of the binding state machine; true when the stroke was the launcher's. */
+    private boolean handleStep(@NonNull TerminalKeyBindingResolver resolver,
+                               @NonNull TerminalActionDispatcher dispatcher,
+                               @NonNull TerminalKeyBindingResolver.Step step, @NonNull KeyEvent e,
+                               boolean swallowUnbound) {
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.NONE) {
-            // Preserve the historical Termux contract: unmatched Ctrl+Alt strokes
-            // are swallowed while hardware shortcuts are enabled.
-            return swallowUnbound && e.isAltPressed() && e.isCtrlPressed();
+            // v1's contract: unmatched Ctrl+Alt strokes are swallowed while hardware shortcuts are
+            // enabled. Under Terl an unbound leader chord goes to whatever is in front (ADR 0042).
+            return swallowUnbound && holdsLeader(resolver, e)
+                && TerminalKeyBindingResolver.swallowsUnboundLeaderChords();
         }
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.PASSTHROUGH)
             return false;
@@ -747,11 +806,16 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * dead while hardware shortcuts are turned off, because no stroke would fire.
      */
     private void refreshKeybindHints() {
+        com.termux.app.leader.Leader.Held held = TerminalKeyBindingResolver.getInstance()
+            .leader().held(mHardwareModifiers.isCtrlHeld(), mHardwareModifiers.isAltHeld(),
+                mHardwareModifiers.isShiftHeld());
         String prefix = mPendingSequencePrefix != null ? mPendingSequencePrefix
-            : (mHardwareModifiers.isCtrlAltHeld() ? "ctrl+alt+" : null);
+            : (held != null ? held.prefix : null);
         if (prefix != null && mHost.properties().areHardwareKeyboardShortcutsDisabled())
             prefix = null;
-        mHost.setHardwareKeybindHintPrefix(prefix, mHardwareModifiers.isShiftHeld());
+        boolean shift = mPendingSequencePrefix != null || held == null
+            ? mHardwareModifiers.isShiftHeld() : held.shift;
+        mHost.setHardwareKeybindHintPrefix(prefix, shift);
     }
 
     private void refreshKeyModeUi(@NonNull TerminalKeyBindingResolver resolver) {
@@ -783,6 +847,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // through on its own would reach the shell behind that surface.
         if (mHost.overlaysConsumeKeyUp(keyCode))
             return true;
+        if (keyCode == mEditKeyUpPending && keyCode != 0) {
+            mEditKeyUpPending = 0;
+            return true;
+        }
         // If emulator is not set, like if bootstrap installation failed and user dismissed the error
         // dialog, then just exit the activity, otherwise they will be stuck in a broken state.
         if (keyCode == KeyEvent.KEYCODE_BACK && mHost.focusedView().mEmulator == null) {
@@ -1568,6 +1636,40 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mHost.runOnUiThread(() -> ReportActivity.startReportActivity(mContext, reportInfo));
         });
     }
+
+    /**
+     * A hardware keyboard's Ctrl+Shift+C and Ctrl+Shift+V copy the selection and paste, as Linux
+     * terminals do ({@link EditKeyPolicy}); plain Ctrl+C is left to the program.
+     */
+    private boolean handleHardwareEditKey(int keyCode, @Nullable KeyEvent e) {
+        if (e == null || e.getDeviceId() == KeyCharacterMap.VIRTUAL_KEYBOARD) return false;
+        FieldKeys.Edit edit = EditKeyPolicy.terminalHardwareEdit(keyCode, e.isCtrlPressed(),
+            e.isShiftPressed(), e.isAltPressed());
+        if (edit == FieldKeys.Edit.NONE) return false;
+        // A binding the user gave this chord wins over the terminal's own meaning for it, and so
+        // does a leader that starts with it (a Custom Ctrl+Shift+C prefix) or a pending sequence.
+        if (TerminalKeyBindingResolver.getInstance().claims(e,
+            TerminalActionDispatcher.getInstance().actionContext()))
+            return false;
+        mEditKeyUpPending = keyCode;
+        if (edit == FieldKeys.Edit.PASTE) {
+            doPaste();
+            return true;
+        }
+        TerminalView view = mHost.focusedView();
+        // The press ended the selection before it got here; the view kept what it held.
+        String selected = view == null ? null : view.getSelectedTextAtKeyDown();
+        if (selected == null || selected.isEmpty())
+            selected = view == null ? null : view.getSelectedText();
+        if (selected == null || selected.isEmpty())
+            selected = view == null ? null : view.getStoredSelectedText();
+        if (selected != null && !selected.isEmpty())
+            ClipboardHistory.copy(mContext, selected);
+        return true;
+    }
+
+    /** The key whose press a hardware edit chord took, until its release is taken too; 0 for none. */
+    private int mEditKeyUpPending;
 
     /** Ctrl+Alt+V, the palette's and the local API's {@code clipboard.paste}: into the current pane. */
     public void doPaste() {

@@ -1,0 +1,155 @@
+package com.termux.app.editmode;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.look.TerlLookIds;
+import com.termux.app.look.TerlProperty;
+import com.termux.app.look.TerlSurface;
+
+import org.junit.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class EditModeControlsTest {
+
+    @Test
+    public void aSurfacesOwnValuesLiveOnItsCard() {
+        assertEquals(EditModeController.Card.BAR,
+            EditModeControls.cardOf(TerlLookIds.of(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY)));
+        assertEquals(EditModeController.Card.KEYBOARD,
+            EditModeControls.cardOf(TerlLookIds.of(TerlSurface.KEYBOARD, TerlProperty.BLUR)));
+        assertEquals(EditModeController.Card.WINDOWS,
+            EditModeControls.cardOf(TerlLookIds.of(TerlSurface.WINDOWS, TerlProperty.OPACITY)));
+    }
+
+    @Test
+    public void theLookCornersTintAndCustomLiveOnTheGlobalCard() {
+        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TerlLookIds.LOOK));
+        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TerlLookIds.CORNERS));
+        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TerlLookIds.TINT));
+        assertEquals(EditModeController.Card.GLOBAL,
+            EditModeControls.cardOf(TerlLookIds.ofCustom(TerlProperty.BLUR)));
+    }
+
+    @Test
+    public void everyRowAndItsCard() {
+        assertEquals(EditModeController.Card.BAR, EditModeControls.cardOf("bar.margin"));
+        assertEquals(EditModeController.Card.WINDOWS, EditModeControls.cardOf("windows.gap"));
+        assertEquals(EditModeController.Card.HOME, EditModeControls.cardOf("home.az_edge"));
+        assertEquals(EditModeController.Card.HOME,
+            EditModeControls.of(EditSession.Setting.COLUMNS).card);
+        assertEquals(EditModeController.Card.WALLPAPER,
+            EditModeControls.of(EditSession.Setting.DIM).card);
+        assertNull(EditModeControls.cardOf("look.sheets.opacity"));
+    }
+
+    private static String source() throws IOException {
+        for (String root : new String[] {"src/main", "app/src/main"}) {
+            Path path = Paths.get(root, "java/com/termux/app/editmode/EditModeController.java");
+            if (Files.exists(path)) return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+        }
+        throw new IOException("EditModeController.java not found");
+    }
+
+    private static String body(String source, String method) {
+        int start = source.indexOf(method + "(@NonNull Context context)");
+        assertTrue(method, start >= 0);
+        return source.substring(start, source.indexOf("\n    }\n", start));
+    }
+
+    private void assertPlaces(String body, EditModeController.Card card) throws Exception {
+        Matcher setting = Pattern.compile("EditSession\\.Setting\\.([A-Z_]+)\\b(?!\\()").matcher(body);
+        while (setting.find()) {
+            java.lang.reflect.Field field = EditSession.Setting.class.getDeclaredField(setting.group(1));
+            field.setAccessible(true);
+            EditModeControls.Control control = EditModeControls.of((EditSession.Setting) field.get(null));
+            assertNotNull(setting.group(1) + " is on the " + card + " card but not in EditModeControls", control);
+            assertTrue(setting.group(1), control.card == card || control.alsoOn == card);
+        }
+        Matcher own = Pattern.compile("TerlSurface\\.([A-Z_]+), TerlProperty\\.([A-Z_]+)").matcher(body);
+        while (own.find()) {
+            EditModeControls.Control control = EditModeControls.of(EditSession.Setting.own(
+                TerlSurface.valueOf(own.group(1)), TerlProperty.valueOf(own.group(2))));
+            assertNotNull(own.group(), control);
+            assertEquals(own.group(), card, control.card);
+        }
+        Matcher keyed = Pattern.compile("Keyed\\.([A-Z_]+)\\b").matcher(body);
+        while (keyed.find()) {
+            String key = (String) EditSession.Keyed.class.getField(keyed.group(1)).get(null);
+            boolean found = false;
+            for (EditModeControls.Control control : EditModeControls.all()) {
+                found |= control.card == card && (control.setting.equals(EditSession.Setting.keyedNumber(key))
+                    || control.setting.equals(EditSession.Setting.keyedChoice(key)));
+            }
+            assertTrue(keyed.group() + " is on the " + card + " card but not in EditModeControls", found);
+        }
+        if (card == EditModeController.Card.GLOBAL) {
+            for (TerlProperty property : TerlProperty.values()) {
+                assertNotNull(property.name(), EditModeControls.of(EditSession.Setting.custom(property)));
+            }
+        }
+    }
+
+    /** The card builders place only what the one list puts on their card (Custom included). */
+    @Test
+    public void theCardBuildersPlaceWhatTheListPutsOnTheirCard() throws Exception {
+        String source = source();
+        assertPlaces(body(source, "buildKeyboardCard"), EditModeController.Card.KEYBOARD);
+        assertPlaces(body(source, "buildGlobalCard"), EditModeController.Card.GLOBAL);
+        assertPlaces(body(source, "buildWallpaperCard"), EditModeController.Card.WALLPAPER);
+        assertPlaces(body(source, "buildHomeCard"), EditModeController.Card.HOME);
+        assertPlaces(body(source, "buildBarCard"), EditModeController.Card.BAR);
+        assertPlaces(body(source, "buildWindowsCard"), EditModeController.Card.WINDOWS);
+    }
+
+    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Window tab's and the Keyboard card's new rows. */
+    @Test
+    public void theRoundTwoRowsLiveOnTheirCards() {
+        EditModeController.Card win = EditModeController.Card.WINDOWS;
+        EditModeController.Card kb = EditModeController.Card.KEYBOARD;
+        assertEquals(win, EditModeControls.cardOf("windows.rim"));
+        assertEquals(win, EditModeControls.cardOf(com.termux.app.settings.TerminalColoursAdapter.ID));
+        assertEquals(win, EditModeControls.cardOf("terminal.cursor_style"));
+        assertEquals(win, EditModeControls.cardOf("terminal.cursor_blink"));
+        assertEquals(win, EditModeControls.cardOf(
+            com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE));
+        for (String effect : new String[] {"terminal.screen_events", "terminal.effect_composite",
+            "motion.idle_animations", "motion.idle_tear_rate", "terminal.adaptive_legibility"}) {
+            assertEquals(effect, win, EditModeControls.cardOf(effect));
+        }
+        assertEquals(kb, EditModeControls.cardOf("terl.extra_keys"));
+        assertEquals(kb, EditModeControls.cardOf(com.termux.app.settings.KeySpacingAdapter.ID));
+        assertEquals(kb, EditModeControls.of(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_HEIGHT)).card);
+    }
+
+    /** A control's id is one the registry answers for, so Copy as config has a line to copy. */
+    @Test
+    public void everyControlsIdIsARegistryId() {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (com.termux.shared.termux.settings.registry.SettingDeclaration each
+            : com.termux.shared.termux.settings.registry.SettingDeclarations.ALL) ids.add(each.id);
+        ids.add(com.termux.app.settings.TerminalColoursAdapter.ID);
+        ids.add(com.termux.app.settings.KeySpacingAdapter.ID);
+        ids.add(com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE);
+        for (EditModeControls.Control control : EditModeControls.all()) {
+            if (control.id == null || control.id.equals("look") || control.id.startsWith("look.")) continue;
+            assertTrue(control.id, ids.contains(control.id));
+        }
+    }
+
+    @org.junit.Test public void aRowsTitleNamesItsControlsRegistryId() {
+        org.junit.Assert.assertEquals("windows.rim_colour", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_rim_colour));
+        org.junit.Assert.assertEquals("bar.reading", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_reading));
+        org.junit.Assert.assertNull("Font has no config line", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_font));
+        org.junit.Assert.assertNull(EditModeControls.idOfTitle(0));
+    }
+}

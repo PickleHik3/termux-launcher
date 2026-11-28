@@ -211,6 +211,9 @@ public class TermuxApplication extends Application {
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
         }
+        // terl.conf: one watch, and a check for a file changed while Terl was off.
+        com.termux.app.settings.TerlConfWatcher.start(context,
+            () -> com.termux.app.terminal.TerminalActionDispatcher.getInstance().redressChrome());
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server
         TermuxShellEnvironment.init(this);
         if (isTermuxFilesDirectoryAccessible) {
@@ -284,6 +287,7 @@ public class TermuxApplication extends Application {
         TerminalContrastLevel level =
             com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences);
         Configuration effectiveConfig = withPinnedNightMode(newConfig);
+        boolean terl = preferences.isTerlDesktopEnabled();
         ThemeTemplates.exportPaletteAndRunPassAsync(context, () -> {
             Context configuredContext = context.createConfigurationContext(effectiveConfig);
             // In the app-only picture's colours while the launcher wears them (ADR 0011).
@@ -292,7 +296,9 @@ public class TermuxApplication extends Application {
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
-            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level);
+            // Terl's windows wear pale ink in the dark theme, as the activity's own build has them.
+            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level,
+                terl);
         }, palettes -> new Handler(Looper.getMainLooper()).post(
             () -> TermuxTerminalSessionActivityClient.pushExportedPaletteToLiveSessions(
                 palettes.active())));
@@ -316,7 +322,7 @@ public class TermuxApplication extends Application {
         if (nightMode == NightMode.SYSTEM) return config;
         Configuration pinned = new Configuration(config);
         pinned.uiMode = (pinned.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
-            | (nightMode == NightMode.TRUE
+            | (nightMode.forcesNight()
                 ? Configuration.UI_MODE_NIGHT_YES
                 : Configuration.UI_MODE_NIGHT_NO);
         return pinned;

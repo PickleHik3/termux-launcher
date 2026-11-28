@@ -1533,6 +1533,139 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_LAZY_MODE = false;
 
         /**
+         * Terl's tiling desktop in place of v1's dock, status bar and sessions, and edit mode's
+         * doors. Off by default until the switch-over (#444); read once as the launcher starts.
+         */
+        public static final String KEY_TERL_DESKTOP = "terl_desktop";
+        public static final boolean DEFAULT_VALUE_TERL_DESKTOP = false;
+
+        /**
+         * Under the Terl desktop, whether the extra-keys row shows above the keyboard. Off by
+         * default: the launcher keyboard has Ctrl, Alt, Esc, Tab and arrows (#424). v1's own
+         * extra-keys placement is untouched by it.
+         */
+        public static final String KEY_TERL_EXTRA_KEYS = "terl_extra_keys";
+        public static final boolean DEFAULT_VALUE_TERL_EXTRA_KEYS = false;
+
+        /**
+         * Under the Terl desktop, the control bar's Drawer item in Home's row (#436); on by
+         * default. The item opens the drawer sheet.
+         */
+        public static final String KEY_TERL_DRAWER_TOOL = "terl_drawer_tool";
+        public static final boolean DEFAULT_VALUE_TERL_DRAWER_TOOL = true;
+
+        /**
+         * Under the Terl desktop, whether the control bar stays shown under the open app drawer;
+         * off by default: the drawer reaches the screen's bottom edge and the bar comes back when
+         * it closes.
+         */
+        public static final String KEY_TERL_BAR_IN_DRAWER = "terl_bar_in_drawer";
+        public static final boolean DEFAULT_VALUE_TERL_BAR_IN_DRAWER = false;
+
+        /**
+         * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
+         * 0043). Off by default; a one-time tip on Home invites the user to turn it on.
+         */
+        public static final String KEY_TERL_AI_PAGE = "terl_ai_page";
+        public static final boolean DEFAULT_VALUE_TERL_AI_PAGE = false;
+
+        /** Whether the one-time tip inviting the user to turn the AI page on was shown. */
+        public static final String KEY_TERL_AI_PAGE_NUDGED = "terl_ai_page_nudged";
+
+        /**
+         * Under the Terl desktop, the side the control bar's rail stands down in landscape (#427):
+         * {@code right} (the default) or {@code left}.
+         */
+        public static final String KEY_TERL_BAR_RAIL_SIDE = "terl_bar_rail_side";
+
+        /**
+         * Under the Terl desktop, the edge Home's A–Z letters stand along ({@code home.az_edge}):
+         * {@code off} (the default), {@code left}, {@code right} or {@code bottom}. Terl's own
+         * value: v1's stored layout keeps its alphabets for v1.
+         */
+        public static final String KEY_TERL_HOME_AZ_EDGE = "terl_home_az_edge";
+        public static final String TERL_HOME_AZ_EDGE_OFF = "off";
+        public static final String TERL_HOME_AZ_EDGE_LEFT = "left";
+        public static final String TERL_HOME_AZ_EDGE_RIGHT = "right";
+        public static final String TERL_HOME_AZ_EDGE_BOTTOM = "bottom";
+        public static final String DEFAULT_VALUE_TERL_HOME_AZ_EDGE = TERL_HOME_AZ_EDGE_OFF;
+
+        /**
+         * Under the Terl desktop, whether Home's page glyph row stands under the Home grid
+         * ({@code home.page_dots}, the Home card's Page dots); off by default: the control bar
+         * shows a dot per Home page. Terl's own value: v1's page indicator stays v1's.
+         */
+        public static final String KEY_TERL_HOME_PAGE_DOTS = "terl_home_page_dots";
+        public static final boolean DEFAULT_VALUE_TERL_HOME_PAGE_DOTS = false;
+        public static final String TERL_BAR_RAIL_SIDE_RIGHT = "right";
+        public static final String TERL_BAR_RAIL_SIDE_LEFT = "left";
+        public static final String DEFAULT_VALUE_TERL_BAR_RAIL_SIDE = TERL_BAR_RAIL_SIDE_RIGHT;
+
+        /**
+         * Under the Terl desktop, whether the control bar's reading slot stands (#428); on by
+         * default. Off takes the slot out of every shape of the bar and stops the sampling it
+         * asked for.
+         */
+        public static final String KEY_TERL_BAR_READING = "terl_bar_reading";
+        public static final boolean DEFAULT_VALUE_TERL_BAR_READING = true;
+
+        /**
+         * The reading the slot shows (#428), as a tap on it chose last: cpu, gpu, ram, battery
+         * (the default), weather or media.
+         */
+        public static final String KEY_TERL_BAR_READING_KIND = "terl_bar_reading_kind";
+        public static final String DEFAULT_VALUE_TERL_BAR_READING_KIND = "battery";
+
+        /**
+         * Under the Terl desktop, the control bar's margin in dp (#452): its air on the sides and
+         * below it. 0 stands the bar flush: full width, on Android's navigation, with square bottom
+         * corners.
+         */
+        public static final String KEY_TERL_BAR_MARGIN = "terl_bar_margin";
+        public static final int MIN_TERL_BAR_MARGIN = 0;
+        public static final int MAX_TERL_BAR_MARGIN = 24;
+        public static final int DEFAULT_VALUE_TERL_BAR_MARGIN = 6;
+
+        /**
+         * Under the Terl desktop, the windows' look (#423), every kind alike: the gap between
+         * windows in dp, the focused window's rim (on, in the accent unless a colour is chosen),
+         * how much an unfocused window is dimmed in percent, and a Linux window's opacity in
+         * percent (per app on the app's page; this is the one every app without its own follows).
+         */
+        public static final String KEY_TERL_WINDOWS_GAP = "terl_windows_gap";
+        public static final int MIN_TERL_WINDOWS_GAP = 0;
+        public static final int MAX_TERL_WINDOWS_GAP = 24;
+        public static final int DEFAULT_VALUE_TERL_WINDOWS_GAP = 8;
+        public static final String KEY_TERL_WINDOWS_RIM = "terl_windows_rim";
+        public static final boolean DEFAULT_VALUE_TERL_WINDOWS_RIM = true;
+        public static final String KEY_TERL_WINDOWS_RIM_COLOUR = "terl_windows_rim_colour";
+        public static final String DEFAULT_VALUE_TERL_WINDOWS_RIM_COLOUR = "accent";
+        public static final String KEY_TERL_WINDOWS_UNFOCUSED_DIM = "terl_windows_unfocused_dim";
+        public static final int MIN_TERL_WINDOWS_UNFOCUSED_DIM = 0;
+        public static final int MAX_TERL_WINDOWS_UNFOCUSED_DIM = 60;
+        public static final int DEFAULT_VALUE_TERL_WINDOWS_UNFOCUSED_DIM = 0;
+        public static final String KEY_TERL_LINUX_OPACITY = "terl_linux_opacity";
+        public static final int MIN_TERL_LINUX_OPACITY = 20;
+        public static final int MAX_TERL_LINUX_OPACITY = 100;
+        public static final int DEFAULT_VALUE_TERL_LINUX_OPACITY = 100;
+
+        /**
+         * Under the Terl desktop, the tools the control bar's bottom row holds for Home, a
+         * terminal and a Linux app (#452), as tool names in order, separated by commas. Unset: the
+         * bar's own list for that place.
+         */
+        public static final String KEY_TERL_BAR_TOOLS_HOME = "terl_bar_tools_home";
+        public static final String KEY_TERL_BAR_TOOLS_TERMINAL = "terl_bar_tools_terminal";
+        public static final String KEY_TERL_BAR_TOOLS_LINUX = "terl_bar_tools_linux";
+
+        /**
+         * Under the Terl desktop, the first-run hints whose gesture is done or that were dismissed
+         * (#443), as hint names separated by commas. Unset: none is, so a fresh Terl shows all
+         * three once. Tips in Settings clears it.
+         */
+        public static final String KEY_TERL_TIPS_DONE = "terl_tips_done";
+
+        /**
          * The Low-memory preset switch of Settings → App behavior. On means the preset is applied
          * and {@link #KEY_LOW_MEMORY_PRESET_SNAPSHOT} holds what it replaced.
          */
