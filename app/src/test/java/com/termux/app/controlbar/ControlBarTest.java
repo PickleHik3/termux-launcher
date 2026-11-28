@@ -71,6 +71,15 @@ public class ControlBarTest {
         assertEquals("no scan started for the bar", 0, loads.size());
     }
 
+    /** Pong round 4: the place badge wears its own ink, solved on the face under it; a crossing blends both. */
+    @Test public void thePlaceBadgeWearsItsOwnInk() {
+        ControlBarView view = (ControlBarView) bar.view();
+        bar.reink();
+        assertEquals(0xFF202020, view.placeInk());
+        bar.showInks(0xFFFFFFFF, 0xFF404040);
+        assertEquals(0xFF404040, view.placeInk());
+    }
+
     @Test public void keyboardGoesToTheWindowInFrontWhenItTakesIt() {
         frontTakesKeyboard = true;
         bar.onTool(ControlBarTool.KEYBOARD);
@@ -278,6 +287,7 @@ public class ControlBarTest {
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
         @Override public float cornerRadiusPx() { return 0f; }
         @Override public int ink() { return 0xFFFFFFFF; }
+        @Override public int placeInk() { return 0xFF202020; }
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { calls.add("overview"); }
     }
