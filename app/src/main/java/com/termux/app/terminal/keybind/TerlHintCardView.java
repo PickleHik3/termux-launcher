@@ -43,6 +43,16 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
         /** The card's bottom edge in {@code host}'s coordinates: above the bar and the keyboard. */
         int floorPx(@NonNull ViewGroup host);
 
+        /**
+         * How far the card keeps clear of {@code host}'s left and right edges for the bar standing
+         * down a side (the landscape rail), {@code {left, right}} px ({@link TerlHintCardFit#sideClearPx});
+         * none by default.
+         */
+        @NonNull
+        default int[] sideClearPx(@NonNull ViewGroup host) {
+            return new int[] {0, 0};
+        }
+
         /** The card's top edge in {@code host}'s coordinates: under Android's status bar. */
         default int topPx(@NonNull ViewGroup host) {
             androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(host);
@@ -117,7 +127,9 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return;
         boolean entering = getParent() == null || mLeaving;
         int gap = dp(GAP_DP);
-        int width = Math.max(0, host.getWidth() - 2 * gap);
+        // Beside the rail, never over it.
+        int[] clear = mHost.sideClearPx(host);
+        int width = Math.max(0, host.getWidth() - clear[0] - clear[1] - 2 * gap);
         int top = Math.max(0, mHost.topPx(host)) + gap;
         int floor = Math.max(top, Math.min(host.getHeight(), mHost.floorPx(host)) - dp(FLOOR_GAP_DP));
         // Never past the floor, however little room is left: the card scrolls instead.
@@ -134,7 +146,7 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
         showScrollCue(fit.scrolls);
         LayoutParams params = new LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP | Gravity.START);
-        params.leftMargin = gap;
+        params.leftMargin = clear[0] + gap;
         params.topMargin = top;
         if (getParent() == null) {
             host.addView(this, params);

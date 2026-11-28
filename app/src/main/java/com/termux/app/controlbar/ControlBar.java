@@ -809,7 +809,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void reink() {
         mView.setInks(mHost.ink(), mHost.accent());
-        mView.setPlaceInk(placeInk());
     }
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
@@ -817,36 +816,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setInk(ink);
     }
 
-    /** A crossing's frame: the bar's ink and the place badge's, each blended between the two pages'. */
-    public void showInks(int ink, int placeInk) {
-        mView.setInk(ink);
-        mView.setPlaceInk(placeInk);
-    }
-
-    /**
-     * A {@link Host} that solves the place badge's ink on the face under the badge itself (pong
-     * round 4); a host without it gives the badge the bar's ink.
-     */
-    public interface PlaceInkHost {
-        int placeInk();
-    }
-
-    private int placeInk() {
-        return mHost instanceof PlaceInkHost ? ((PlaceInkHost) mHost).placeInk() : mHost.ink();
-    }
-
-    /** Where the place badge stands in the bar, in the bar's own px; empty when the form has none. */
-    @NonNull
-    public android.graphics.RectF placeBounds() {
-        return mView.zoneBounds(ControlBarRows.Zone.PLACE);
-    }
-
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */
     public void restyle() {
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
-        mView.setPlaceInk(placeInk());
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.

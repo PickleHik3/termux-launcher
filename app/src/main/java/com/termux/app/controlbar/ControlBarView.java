@@ -254,8 +254,10 @@ public final class ControlBarView extends View {
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
     @NonNull private final Access mAccess;
     private int mInk = 0xFFE6E1E5;
-    /** The place badge's ink: solved on the face under the pill, not the whole bar's. */
-    private int mPlaceInk = 0xFFE6E1E5;
+    /** The place badge's backing for {@link #mInk} ({@link PlacePill}), worked out as the ink changes. */
+    private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, PLACE_TARGET);
+    /** The contrast the badge's words hold over any ground: body text's (OnGlass.TARGET_BODY_TEXT). */
+    static final double PLACE_TARGET = 4.5d;
     private int mAccent = 0xFFA8C7FA;
     /** The tool drawn lit (navigation mode's while it is on, #433), or null. */
     @Nullable private ControlBarTool mLitTool;
@@ -467,27 +469,21 @@ public final class ControlBarView extends View {
     public void setInk(int ink) {
         if (mInk == ink) return;
         mInk = ink;
+        mPlaceBacking = PlacePill.backingColor(mInk, mAccent, PLACE_TARGET);
         invalidate();
     }
 
     public void setInks(int ink, int accent) {
-        if (mInk == ink && mAccent == accent && mPlaceInk == ink) return;
+        if (mInk == ink && mAccent == accent) return;
         mInk = ink;
-        mPlaceInk = ink;
         mAccent = accent;
+        mPlaceBacking = PlacePill.backingColor(mInk, mAccent, PLACE_TARGET);
         invalidate();
     }
 
-    /** The place badge's own ink ({@link ControlBarLegibility#placeInk}); set after {@link #setInks}. */
-    public void setPlaceInk(int ink) {
-        if (mPlaceInk == ink) return;
-        mPlaceInk = ink;
-        invalidate();
-    }
-
-    /** The place badge's ink now, for tests. */
-    int placeInk() {
-        return mPlaceInk;
+    /** The place badge's backing now, for tests. */
+    int placeBacking() {
+        return mPlaceBacking;
     }
 
     /** Lights {@code tool} (null for none): its icon wears the accent over a faint accent cell. */
@@ -954,14 +950,16 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * The place badge: its tint is the accent's, its number, icon and name in its own ink, solved
-     * on the face under the pill itself (pong round 4: the bar's ink, chosen on the whole bar's
-     * mean, was 1.45:1 on Home 2's pale end), kept per page as the bar's is (ADR 0029 section 9).
+     * The place badge: its number, icon and name in the bar's ink, on a backing away from the ink
+     * ({@link PlacePill}) under the accent's tint, so they read whatever the pill stands on (pong
+     * round 4: the bar's ink, chosen on the shared measurement, was 1.45:1 on Home 2's pale end).
      */
     private void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
         if (mBadge.isEmpty()) return;
-        mFill.setColor(ColorUtils.setAlphaComponent(mAccent, ControlBarLegibility.PLACE_TINT_ALPHA));
         float corner = Math.min(mBadge.width(), mBadge.height()) / 2f;
+        mFill.setColor(mPlaceBacking);
+        canvas.drawRoundRect(mBadge, corner, corner, mFill);
+        mFill.setColor(ColorUtils.setAlphaComponent(mAccent, PlacePill.TINT_ALPHA));
         canvas.drawRoundRect(mBadge, corner, corner, mFill);
         float iconSize = dp(BADGE_ICON_DP);
         float x = mBadge.left + dp(8f);
@@ -972,7 +970,7 @@ public final class ControlBarView extends View {
         }
         if (!rows.home) {
             String number = String.valueOf(rows.workspaceNumber);
-            mText.setColor(mPlaceInk);
+            mText.setColor(mInk);
             Paint.FontMetrics metrics = mText.getFontMetrics();
             float baseline = mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f;
             canvas.drawText(number, x, baseline, mText);
@@ -980,12 +978,12 @@ public final class ControlBarView extends View {
         }
         if (icon != null) {
             mScratch.set(x, mBadge.centerY() - iconSize / 2f, x + iconSize, mBadge.centerY() + iconSize / 2f);
-            drawIcon(canvas, icon, mScratch, iconSize, mPlaceInk);
+            drawIcon(canvas, icon, mScratch, iconSize, mInk);
             x += iconSize;
         }
         String label = badgeLabel(rows);
         if (label != null) {
-            mText.setColor(mPlaceInk);
+            mText.setColor(mInk);
             Paint.FontMetrics metrics = mText.getFontMetrics();
             canvas.drawText(label, x + dp(BADGE_LABEL_GAP_DP),
                 mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f, mText);
@@ -999,25 +997,25 @@ public final class ControlBarView extends View {
         if (rows.home || rows.badgeKind == null) {
             if (!rows.home) {
                 String number = String.valueOf(rows.workspaceNumber);
-                mText.setColor(mPlaceInk);
+                mText.setColor(mInk);
                 Paint.FontMetrics metrics = mText.getFontMetrics();
                 canvas.drawText(number, cx - mText.measureText(number) / 2f,
                     mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f, mText);
             } else if (icon != null) {
                 mScratch.set(cx - iconSize / 2f, mBadge.centerY() - iconSize / 2f, cx + iconSize / 2f,
                     mBadge.centerY() + iconSize / 2f);
-                drawIcon(canvas, icon, mScratch, iconSize, mPlaceInk);
+                drawIcon(canvas, icon, mScratch, iconSize, mInk);
             }
             return;
         }
         String number = String.valueOf(rows.workspaceNumber);
-        mText.setColor(mPlaceInk);
+        mText.setColor(mInk);
         Paint.FontMetrics metrics = mText.getFontMetrics();
         float top = mBadge.top + dp(6f);
         canvas.drawText(number, cx - mText.measureText(number) / 2f, top - metrics.ascent, mText);
         float iconTop = top + textHeight() + dp(4f);
         mScratch.set(cx - iconSize / 2f, iconTop, cx + iconSize / 2f, iconTop + iconSize);
-        if (icon != null) drawIcon(canvas, icon, mScratch, iconSize, mPlaceInk);
+        if (icon != null) drawIcon(canvas, icon, mScratch, iconSize, mInk);
     }
 
     private void drawMarks(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {

@@ -93,6 +93,16 @@ public final class GapPreview {
         return height[i] + kHeight[i] * d;
     }
 
+    /**
+     * The most window {@code i} grows past its laid-out width or height over the gap's whole
+     * travel, px: how far past its bounds it may be drawn during the drag.
+     */
+    public float maxGrowth(int i) {
+        float atMin = Math.max(kWidth[i] * minDelta, kHeight[i] * minDelta);
+        float atMax = Math.max(kWidth[i] * maxDelta, kHeight[i] * maxDelta);
+        return Math.max(0f, Math.max(atMin, atMax));
+    }
+
     /** The gap's middle across it after a travel of {@code d}. */
     public float centreAt(float d) {
         return centre + d;

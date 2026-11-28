@@ -46,4 +46,11 @@ public class TerlHintCardFitTest {
         org.junit.Assert.assertArrayEquals(new int[] {0}, TerlHintCardFit.columnStarts(sizes, 1));
         assertEquals("never more columns than sections", 2, TerlHintCardFit.columnStarts(new int[] {3, 3}, 4).length);
     }
+
+    @Test
+    public void aRailDownASideIsStoodBesideAndABarAcrossIsNot() {
+        org.junit.Assert.assertArrayEquals(new int[] {0, 160}, TerlHintCardFit.sideClearPx(2400, 2240, 2400));
+        org.junit.Assert.assertArrayEquals(new int[] {170, 0}, TerlHintCardFit.sideClearPx(2400, 10, 170));
+        org.junit.Assert.assertArrayEquals(new int[] {0, 0}, TerlHintCardFit.sideClearPx(1080, 16, 1064));
+    }
 }

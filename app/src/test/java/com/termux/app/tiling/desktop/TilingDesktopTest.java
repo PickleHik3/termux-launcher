@@ -384,6 +384,7 @@ public class TilingDesktopTest {
         idle();
 
         assertEquals("nothing laid out while it drags", laid, top.getHeight());
+        assertTrue("its Live glass records the room it may grow into", top.liveReachPx() >= 200);
         assertEquals("the glass is drawn at the box", laid + 200, top.getBackground().getBounds().height());
         android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(width, laid + 200,
             android.graphics.Bitmap.Config.ARGB_8888);
@@ -398,12 +399,19 @@ public class TilingDesktopTest {
         top.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, top.getHeight(),
             android.graphics.Bitmap.Config.ARGB_8888)));
         assertEquals("laid out on release", laid + 200, top.getHeight(), 2);
+        assertEquals("and only while it drags", 0, top.liveReachPx());
         assertEquals("the glass is the frame's own size again", top.getHeight(),
             top.getBackground().getBounds().height());
     }
 
-    /** Windows that wear a see-through white glass, as the glass service's would over the wall. */
+    /**
+     * Windows that wear the stored-frame glass the activity builds ({@code SharedFrameDrawable} over
+     * a wallpaper frame, aimed where the window stands on screen), the frame one even colour.
+     */
     @NonNull private static WindowLook.Source glassLook() {
+        android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(1000, 2000,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        frame.eraseColor(0xFF3060A0);
         return new WindowLook.Source() {
             @Override public int gapDp() { return 8; }
             @Override public int cornerDp() { return 14; }
@@ -411,7 +419,8 @@ public class TilingDesktopTest {
             @Override public int glassBlurDp() { return 6; }
             @Override public android.graphics.drawable.Drawable glass(float radiusPx,
                     @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
-                return new android.graphics.drawable.ColorDrawable(0x40FFFFFF);
+                return new com.termux.app.chrome.SharedFrameDrawable(frame, new android.graphics.Rect(0, 0, 1000, 2000),
+                    null, com.termux.app.chrome.GlassAnchor.screen(anchor));
             }
             @Override public boolean rimOn() { return true; }
             @NonNull @Override public String rimColour() { return "accent"; }

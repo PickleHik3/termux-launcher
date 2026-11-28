@@ -97,4 +97,16 @@ public final class TerlHintCardFit {
         for (float step : STEPS) if (heights.heightAt(step) <= roomPx) return new Choice(step, false);
         return new Choice(STEPS[STEPS.length - 1], true);
     }
+
+    /**
+     * How far the card stands clear of a side, px, for a bar standing down that side from
+     * {@code barLeft} to {@code barRight} in a host {@code hostWidth} wide (the landscape rail):
+     * {@code {left, right}}, the rail's whole reach on its own side and nothing on the other.
+     * A bar across the host (wider than half of it) stands under the card, not beside it: none.
+     */
+    public static int[] sideClearPx(int hostWidth, int barLeft, int barRight) {
+        if (barRight <= barLeft || barRight - barLeft > hostWidth / 2) return new int[] {0, 0};
+        boolean left = barLeft + barRight < hostWidth;
+        return left ? new int[] {Math.max(0, barRight), 0} : new int[] {0, Math.max(0, hostWidth - barLeft)};
+    }
 }

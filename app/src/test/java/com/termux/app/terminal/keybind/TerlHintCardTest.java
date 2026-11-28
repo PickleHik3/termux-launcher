@@ -411,6 +411,46 @@ public class TerlHintCardTest {
             <= barTop - Math.round(TerlHintCardView.FLOOR_GAP_DP * density));
     }
 
+    /**
+     * Review of pong round 4: in landscape the bar is a rail down the right side, and the card,
+     * the host's width less its gaps, ran over it. It stands beside the rail.
+     */
+    @Test
+    @Config(qualifiers = "w918dp-h411dp-land-420dpi")
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void inLandscapeTheCardStandsBesideTheRail() {
+        Application app = ApplicationProvider.getApplicationContext();
+        float density = app.getResources().getDisplayMetrics().density;
+        int width = 2412;
+        int height = 1080;
+        int railLeft = width - 170;
+        FrameLayout sheets = new FrameLayout(app);
+        sheets.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        sheets.layout(0, 0, width, height);
+        TerlHintCardView view = new TerlHintCardView(app, new TerlHintCardView.Host() {
+            @Override public ViewGroup sheetsHost() { return sheets; }
+            @Override public int floorPx(@NonNull ViewGroup host) { return height; }
+            @Override public int topPx(@NonNull ViewGroup host) { return 0; }
+            @NonNull @Override public int[] sideClearPx(@NonNull ViewGroup host) {
+                return TerlHintCardFit.sideClearPx(host.getWidth(), railLeft, width);
+            }
+            @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+            @Override public float cornerRadiusPx() { return 20f; }
+            @Override public int ink() { return 0xFFFFFFFF; }
+            @Override public boolean isReducedMotionEnabled() { return true; }
+            @Override public void fire(@NonNull String chord) { }
+        });
+        TerlHintCardPresenter presenter = new TerlHintCardPresenter(view, new FakeClock(), terl(null), LABELS);
+        presenter.setTerlKeyHeld(true);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        int gap = Math.round(6f * density);
+        assertEquals(gap, params.leftMargin);
+        assertTrue("clear of the rail: " + (params.leftMargin + params.width),
+            params.leftMargin + params.width <= railLeft - gap);
+        assertTrue("columns side by side in landscape", view.columnCount() >= 3);
+    }
+
     @NonNull
     private static TerlHintCardView cardOn(@NonNull Application app, int width, int height, int top, int floor) {
         FrameLayout sheets = new FrameLayout(app);

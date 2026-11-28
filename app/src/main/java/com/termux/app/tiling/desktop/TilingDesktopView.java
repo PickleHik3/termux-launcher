@@ -881,7 +881,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             frames[i] = frame;
             laidLeft[i] = params.leftMargin;
             laidTop[i] = params.topMargin;
-            frame.prepareDragBox();
+            frame.prepareDragBox(Math.round(plan.maxGrowth(i)));
         }
         mGapPlan = plan;
         mGapFrames = frames;
@@ -1717,7 +1717,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * One window's place on its strip, and the slot the pane controller draws its shell in. In a
      * Float it is the content under the name strip: its top corners square, its press the Float's.
      */
-    final class WindowFrame extends FrameLayout implements HostedFloatSlot {
+    final class WindowFrame extends FrameLayout implements HostedFloatSlot,
+            com.termux.app.chrome.LivePicture.Reach {
         final long mWindowId;
         private final boolean mInFloat;
         @NonNull private final WallpaperTap mBodyTap = new WallpaperTap(mTouchSlop,
@@ -1918,7 +1919,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mNameText = TextUtils.ellipsize(tab.name, new android.text.TextPaint(mNamePaint), Math.max(0f, room),
                 TextUtils.TruncateAt.END);
             mNameLaidWidth = width;
+            // Read once per name and width, never per draw (a drag redraws the frame every move).
+            Paint.FontMetrics fm = mNamePaint.getFontMetrics();
+            mNameBaseline = (TILE_NAME_STRIP_DP * mDensity - fm.ascent - fm.descent) / 2f;
         }
+
+        /** The name's baseline in the strip, worked out as the name is laid out. */
+        private float mNameBaseline;
 
         /** Navigation mode's look: every window dimmed but the focused one, and a white rim on each. */
         private boolean mNavigationLook;
@@ -1965,6 +1972,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
+            drawGrownGround(canvas);
             super.dispatchDraw(canvas);
             int dim = WindowLook.veilAlpha(mInFloat ? mDimFocus : mFocused, mLook.unfocusedDimPercent(),
                 mNavigationLook);
@@ -2000,8 +2008,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 canvas.restore();
                 x += size + 4f * mDensity;
             }
-            Paint.FontMetrics fm = mNamePaint.getFontMetrics();
-            canvas.drawText(mNameText, 0, mNameText.length(), x, (h - fm.ascent - fm.descent) / 2f, mNamePaint);
+            canvas.drawText(mNameText, 0, mNameText.length(), x, mNameBaseline, mNamePaint);
             mNameFill.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mNameInk, NAME_RULE_ALPHA));
             // The rule spans the window as shown: a gap drag's box carries it with the finger.
             canvas.drawRect(0, h - 1f, shownWidth(), h, mNameFill);
@@ -2053,8 +2060,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Dresses the frame for a drag that is beginning: its ground and rim colours are read here,
          * once, so {@link #setDragBox} and the draw allocate nothing.
          */
-        void prepareDragBox() {
+        void prepareDragBox(int reachPx) {
             mDragGround.setColor(dragGroundColour());
+            mLiveReach = Math.max(0, reachPx);
             int rim = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
             mDragRim.setStrokeWidth(rim);
             mDragRim.setColor(rim == 0 ? Color.TRANSPARENT
@@ -2086,6 +2094,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         private float shownHeight() {
             return mDragHeight >= 0f ? mDragHeight : getHeight();
+        }
+
+        /** How far past its bounds a running gap drag may draw this frame; its Live glass records that far. */
+        private int mLiveReach;
+
+        @Override public int liveReachPx() {
+            return mLiveReach;
         }
 
         /** Whether a gap drag shows this frame at a size of its own ({@link #setDragBox}). */
@@ -2126,6 +2141,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void clearDragBox() {
             if (getTranslationX() != 0f) setTranslationX(0f);
             if (getTranslationY() != 0f) setTranslationY(0f);
+            mLiveReach = 0;
             if (mDragWidth < 0f) return;
             mDragWidth = -1f;
             mDragHeight = -1f;
@@ -2136,17 +2152,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             invalidate();
         }
 
-        /** A gap drag's box: the ground where the frame grew past its bounds, and the rim round the box. */
+        /**
+         * Where a gap drag grew the frame past its content: the shell's tint over the glass the box
+         * already wears. Drawn before the content, so the dim and the rims stay over it as over the
+         * pane's own tint.
+         */
+        private void drawGrownGround(@NonNull Canvas canvas) {
+            if (mDragWidth < 0f || Color.alpha(mDragGround.getColor()) == 0) return;
+            float w = mDragWidth;
+            float h = mDragHeight;
+            if (w > getWidth()) canvas.drawRect(getWidth(), 0f, w, h, mDragGround);
+            if (h > getHeight()) canvas.drawRect(0f, getHeight(), Math.min(w, getWidth()), h, mDragGround);
+        }
+
+        /** A gap drag's box: the rim round the box. */
         private void drawDragBox(@NonNull Canvas canvas) {
             if (mDragWidth < 0f) return;
             float w = mDragWidth;
             float h = mDragHeight;
             float radius = WindowLook.cornerPx(mLook.cornerDp(), mDensity, Math.round(w), Math.round(h));
-            if ((w > getWidth() || h > getHeight()) && Color.alpha(mDragGround.getColor()) > 0) {
-                // Grown past its content: the shell's tint over the glass the box already wears.
-                if (w > getWidth()) canvas.drawRect(getWidth(), 0f, w, h, mDragGround);
-                if (h > getHeight()) canvas.drawRect(0f, getHeight(), Math.min(w, getWidth()), h, mDragGround);
-            }
             float rim = mDragRim.getStrokeWidth();
             if (rim > 0f) {
                 float inset = rim / 2f;

@@ -15248,13 +15248,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mBarInkHere = inks[0];
                 mBarInkThere = inks[1];
                 mBarInkBlendOn = true;
-                // The place badge's ink crosses on its own faces, from the same kept corrections.
-                int[] place = com.termux.app.controlbar.ControlBarLegibility.crossingPlaceInks(store,
-                    hereKey, thereKey, resolveAzGestureAccentColor(),
-                    MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface,
-                        Color.WHITE), mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
-                mPlaceInkHere = place != null ? place[0] : inks[0];
-                mPlaceInkThere = place != null ? place[1] : inks[1];
             }
         }
         com.termux.app.glass.LegibilityCorrection from =
@@ -15308,8 +15301,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mBarInkBlendOn;
     @androidx.annotation.ColorInt private int mBarInkHere;
     @androidx.annotation.ColorInt private int mBarInkThere;
-    @androidx.annotation.ColorInt private int mPlaceInkHere;
-    @androidx.annotation.ColorInt private int mPlaceInkThere;
     private boolean mTilesInkBlendOn;
     private boolean mPromptInkBlendOn;
     private boolean mKeyboardBlendOn;
@@ -15318,9 +15309,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The bar's inks over each page's ground cross on the same share (#283).
         mTopStackRenderer.setInkShare(share);
         if (mBarInkBlendOn && mControlBar != null) {
-            mControlBar.showInks(com.termux.app.controlbar.ControlBarLegibility.blend(mBarInkHere,
-                mBarInkThere, share), com.termux.app.controlbar.ControlBarLegibility.blend(mPlaceInkHere,
-                mPlaceInkThere, share));
+            mControlBar.showInk(com.termux.app.controlbar.ControlBarLegibility.blend(mBarInkHere,
+                mBarInkThere, share));
         }
         if (mLegendBlendOn) {
             applyExtraKeysInk(com.termux.app.glass.LegibilityBlend.color(mLegendInkHere,
@@ -38806,6 +38796,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return floor;
         }
 
+        @NonNull @Override public int[] sideClearPx(@NonNull ViewGroup host) {
+            // The rail stands down a side: the card stands beside it (review of pong round 4).
+            View bar = mControlBar == null ? null : mControlBar.view();
+            if (bar == null || !bar.isShown() || !mControlBar.form().isRail()) return new int[] {0, 0};
+            int[] at = new int[2];
+            int[] b = new int[2];
+            host.getLocationInWindow(at);
+            bar.getLocationInWindow(b);
+            int left = b[0] - at[0];
+            return com.termux.app.terminal.keybind.TerlHintCardFit.sideClearPx(host.getWidth(), left,
+                left + bar.getWidth());
+        }
+
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
             return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
         }
@@ -39127,17 +39130,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
     }
 
-    /** The bar's face and its place badge's, as {@link #controlBarFace} last read them. */
-    @NonNull private final int[] mControlBarFaces = new int[2];
-
-    /**
-     * The face under the bar's glass on the page under it, kept per page; transparent for none.
-     * The face under its place badge is kept beside it ({@link #mControlBarFaces}).
-     */
+    /** The face under the bar's glass on the page under it, kept per page; transparent for none. */
     @androidx.annotation.ColorInt
     private int controlBarFace() {
-        mControlBarFaces[0] = 0;
-        mControlBarFaces[1] = 0;
         if (mControlBar == null || mPreferences == null || mChrome == null) return 0;
         View bar = mControlBar.view();
         if (bar.getWidth() <= 0 || bar.getHeight() <= 0) return 0;
@@ -39162,16 +39157,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, new Rect(l, t, r, b),
                 opacity / 100f, mChrome.glass().tintBase(tint));
         java.util.List<Integer> homeIds = wallPages().homePageIdsForRepository();
-        // The place badge's own face (pong round 4): its label stands on the pill, not the bar's mean.
-        android.graphics.RectF badge = mControlBar.placeBounds();
-        int placeLeft = left + Math.round(badge.left);
-        int placeTop = top + Math.round(badge.top);
-        int placeRight = left + Math.round(badge.right);
-        int placeBottom = top + Math.round(badge.bottom);
-        com.termux.app.controlbar.ControlBarLegibility.faces(store, page, left, top, right, bottom, look,
-            wallpaperPanAtRestPx(here, homeIds), placeLeft, placeTop, placeRight, placeBottom, measure,
-            mControlBarFaces);
-        int face = mControlBarFaces[0];
+        int face = com.termux.app.controlbar.ControlBarLegibility.face(store, page, left, top, right,
+            bottom, look, wallpaperPanAtRestPx(here, homeIds), measure);
         // Every Home page a swipe from here can reach is measured once at rest, before its first
         // crossing, so the crossing blends two kept faces (ADR 0029 section 9), each at its own
         // place on a panning wallpaper.
@@ -39181,8 +39168,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.wall.PageRef.of(com.termux.app.page.PageKind.HOME, id);
                 if (legibilityKey(other) == page) continue;
                 com.termux.app.controlbar.ControlBarLegibility.prepare(store, legibilityKey(other),
-                    left, top, right, bottom, look, wallpaperPanAtRestPx(other, homeIds), placeLeft,
-                    placeTop, placeRight, placeBottom, measure);
+                    left, top, right, bottom, look, wallpaperPanAtRestPx(other, homeIds), measure);
             }
         }
         return face;
@@ -39214,8 +39200,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar reads and does through the activity. */
-    private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host,
-            com.termux.app.controlbar.ControlBar.PlaceInkHost {
+    private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
         @Override public int homePageCount() {
             return mWidgetPaneController == null ? 1 : mWidgetPaneController.homePageCount();
         }
@@ -39294,15 +39279,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int ink() {
             return controlBarInk();
-        }
-
-        @Override public int placeInk() {
-            int theme = MaterialColors.getColor(TermuxActivity.this,
-                com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
-            if (mChrome == null) return theme;
-            controlBarFace();
-            return com.termux.app.controlbar.ControlBarLegibility.placeInk(mControlBarFaces[1],
-                resolveAzGestureAccentColor(), theme, mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
         }
 
         @Override public int accent() {

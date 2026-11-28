@@ -148,69 +148,6 @@ public class ControlBarLegibilityTest {
                 (l, t, r, b) -> PALE));
     }
 
-    /**
-     * Pong round 4 (a10-home2, a10-bar-zoom): on Home 2 the "Home" pill stood on pale beige at the
-     * bar's left end while the rest of the bar stood on blue. The bar's ink, chosen on the whole
-     * bar's mean, read 1.45:1 there. The wallpaper here is pong's, as Home 2's pan places it: the
-     * pill's label is solved on the face under the pill and holds the body-text floor (ADR 0014).
-     */
-    @Test
-    public void homeTwosPlacePillLabelHoldsTheFloorOnTheFaceUnderThePill() {
-        long home1 = LegibilityStore.pageKey(0, 1);
-        long home2 = LegibilityStore.pageKey(0, 2);
-        // pong, a10-bar-zoom: the face under the pill and the ink; the rest of the bar's face dark
-        // enough that the bar kept that pale ink, as it did on pong.
-        int beige = 0xFFD5B7A5;
-        int blue = 0xFF08304A;
-        int theme = 0xFFF8DDD1;
-        int accent = 0xFFFFB590;
-        float home2Pan = 1080f;
-        // Home 2's screen on the wallpaper: its left third pale beige, the rest deep blue; Home 1's dark.
-        ControlBarLegibility.RectMeasure wallpaper = (l, t, r, b) -> meanOver(l, r, x ->
-            x < 1080 ? DARK : x < 1080 + 360 ? beige : blue);
-        int barLeft = 16;
-        int barRight = 1064;
-        int[] badge = {barLeft + 16, 2010, barLeft + 270, 2080};
-        int[] faces = new int[2];
-        ControlBarLegibility.faces(store, home1, barLeft, 2000, barRight, 2250, 7, 0f,
-            badge[0], badge[1], badge[2], badge[3], wallpaper, faces);
-        assertTrue("Home 2 measured once at rest at its own place",
-            ControlBarLegibility.prepare(store, home2, barLeft, 2000, barRight, 2250, 7, home2Pan,
-                badge[0], badge[1], badge[2], badge[3], wallpaper));
-        ControlBarLegibility.faces(store, home2, barLeft, 2000, barRight, 2250, 7, home2Pan,
-            badge[0], badge[1], badge[2], badge[3], (l, t, r, b) -> PALE, faces);
-        assertEquals("kept, not measured again", beige, faces[1]);
-
-        int body = ControlBarLegibility.placeBody(beige, accent);
-        int barInk = ControlBarLegibility.ink(faces[0], theme, 4.5);
-        int placeInk = ControlBarLegibility.placeInk(faces[1], accent, theme, 4.5);
-        assertTrue("the bar's ink was faint on the pill: " + contrast(barInk, body),
-            contrast(barInk, body) < 4.5);
-        assertTrue("the pill's label reads on what it stands on: " + contrast(placeInk, body),
-            contrast(placeInk, body) >= 4.5);
-
-        store.beginCrossing();
-        int[] crossing = ControlBarLegibility.crossingPlaceInks(store, home1, home2, accent, theme, 4.5);
-        store.endCrossing();
-        assertEquals("a crossing lands on the ink Home 2 keeps", placeInk, crossing[1]);
-    }
-
-    private static int meanOver(int left, int right, java.util.function.IntUnaryOperator wallpaper) {
-        long red = 0, green = 0, blue = 0;
-        int n = Math.max(1, right - left);
-        for (int x = left; x < left + n; x++) {
-            int c = wallpaper.applyAsInt(x);
-            red += Color.red(c);
-            green += Color.green(c);
-            blue += Color.blue(c);
-        }
-        return Color.rgb((int) (red / n), (int) (green / n), (int) (blue / n));
-    }
-
-    private static double contrast(int ink, int ground) {
-        return androidx.core.graphics.ColorUtils.calculateContrast(ink | 0xFF000000, ground | 0xFF000000);
-    }
-
     private static double luminance(int color) {
         return 0.2126 * Color.red(color) + 0.7152 * Color.green(color) + 0.0722 * Color.blue(color);
     }
