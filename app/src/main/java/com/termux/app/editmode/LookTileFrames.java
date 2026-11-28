@@ -32,13 +32,25 @@ final class LookTileFrames {
         if (tile == source) tile = source.copy(Bitmap.Config.ARGB_8888, true);
         int radius = radiusPx(blurDp, density, screenWidthPx, source.getWidth(), crop.width());
         if (radius > 0) {
+            if (needsSoftwareCopy(tile.getConfig(), tile.isMutable())) {
+                // A hardware frame from the blur cache has no pixel access: copy the 64px tile
+                // (never the frame). A failed copy leaves the tile unblurred rather than crashing.
+                Bitmap soft = tile.copy(Bitmap.Config.ARGB_8888, true);
+                if (soft == null) return tile;
+                if (tile != source) tile.recycle();
+                tile = soft;
+            }
             int[] pixels = new int[SIDE_PX * SIDE_PX];
             tile.getPixels(pixels, 0, SIDE_PX, 0, 0, SIDE_PX, SIDE_PX);
             blur(pixels, SIDE_PX, SIDE_PX, radius);
-            if (!tile.isMutable()) tile = tile.copy(Bitmap.Config.ARGB_8888, true);
             tile.setPixels(pixels, 0, SIDE_PX, 0, 0, SIDE_PX, SIDE_PX);
         }
         return tile;
+    }
+
+    /** Whether a tile of {@code config} must be copied to a mutable software bitmap before pixels are read or written. */
+    static boolean needsSoftwareCopy(@Nullable Bitmap.Config config, boolean mutable) {
+        return config == null || config == Bitmap.Config.HARDWARE || !mutable;
     }
 
     /**
