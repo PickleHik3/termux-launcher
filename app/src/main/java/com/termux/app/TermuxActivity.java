@@ -39214,7 +39214,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar reads and does through the activity. */
-    private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
+    private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host,
+            com.termux.app.controlbar.ControlBar.PlaceInkHost {
         @Override public int homePageCount() {
             return mWidgetPaneController == null ? 1 : mWidgetPaneController.homePageCount();
         }

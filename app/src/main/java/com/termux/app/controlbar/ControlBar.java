@@ -303,11 +303,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The ink for marks and tools on the bar's glass. */
         int ink();
 
-        /** The place badge's ink, solved on the face under the badge itself; the bar's by default. */
-        default int placeInk() {
-            return ink();
-        }
-
         /** The scheme's accent, for what is lit. */
         int accent();
 
@@ -814,7 +809,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void reink() {
         mView.setInks(mHost.ink(), mHost.accent());
-        mView.setPlaceInk(mHost.placeInk());
+        mView.setPlaceInk(placeInk());
     }
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
@@ -828,6 +823,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setPlaceInk(placeInk);
     }
 
+    /**
+     * A {@link Host} that solves the place badge's ink on the face under the badge itself (pong
+     * round 4); a host without it gives the badge the bar's ink.
+     */
+    public interface PlaceInkHost {
+        int placeInk();
+    }
+
+    private int placeInk() {
+        return mHost instanceof PlaceInkHost ? ((PlaceInkHost) mHost).placeInk() : mHost.ink();
+    }
+
     /** Where the place badge stands in the bar, in the bar's own px; empty when the form has none. */
     @NonNull
     public android.graphics.RectF placeBounds() {
@@ -839,7 +846,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
-        mView.setPlaceInk(mHost.placeInk());
+        mView.setPlaceInk(placeInk());
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
@@ -889,6 +896,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onTool(@NonNull ControlBarTool tool) {
         runTool(tool);
+        // A tool that opened a card (the window's menu) keeps a raised bar up under it, as a touch
+        // outside does; the idle time drops it once the card is closed (pong round 4).
+        if (tool == ControlBarTool.WINDOW_MENU && isWindowMenuOpen()) {
+            if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
+            return;
+        }
         used();
     }
 
