@@ -58,4 +58,31 @@ public class MarkSlideTest {
         assertEquals(MarkStrip.NONE, slide.move(100f));
         assertEquals(MarkStrip.NONE, slide.up());
     }
+
+    /** Developer decision, pong round 4: a sideways swipe on the row goes one window along. */
+    @Test
+    public void aSwipeStepsOneWindowFromTheLitOnePassingOverMinimisedOnes() {
+        java.util.List<ControlBarRows.Mark> marks = ControlBarRows.of(ControlBarFront.workspace(1,
+            com.termux.app.tiling.WindowKind.SHELL, java.util.Arrays.asList(
+                new ControlBarFront.Window(1, com.termux.app.tiling.WindowKind.SHELL),
+                new ControlBarFront.Window(2, com.termux.app.tiling.WindowKind.SHELL),
+                new ControlBarFront.Window(3, com.termux.app.tiling.WindowKind.SHELL, null, true),
+                new ControlBarFront.Window(4, com.termux.app.tiling.WindowKind.SHELL)), 2)).marks;
+        assertEquals(3, MarkSlide.step(marks, 1));
+        assertEquals(0, MarkSlide.step(marks, -1));
+        assertEquals("the row's end", MarkStrip.NONE, MarkSlide.step(marks.subList(0, 2), 1));
+    }
+
+    @Test
+    public void aSlideThatReachesNoOtherMarkIsASwipeOneThatDoesIsNot() {
+        MarkSlide slide = new MarkSlide(8f);
+        assertTrue(slide.down(mStrip, 120f));
+        assertEquals("clamped at the last mark", MarkStrip.NONE, slide.move(200f));
+        assertEquals(1, slide.swipe(200f));
+        slide.up();
+        assertTrue(slide.down(mStrip, 16f));
+        assertEquals(1, slide.move(50f));
+        assertEquals(0, slide.move(16f));
+        assertEquals("a slide that went elsewhere is no swipe", 0, slide.swipe(16f));
+    }
 }
