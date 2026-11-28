@@ -29,7 +29,8 @@ import java.util.Locale;
  * The Terl key's hint card on screen (ADR 0042; round 3's layout): a glass panel in the sheets
  * layer anchored to the top of the screen under the status bar, the screen's width less a gap each
  * side, listing every binding by intent in as many columns as fit, its height capped above the bar
- * and the keyboard. It takes no focus and no touch outside itself, so the hold that raised it keeps
+ * and the keyboard. It fits that room by {@link TerlHintCardFit}: two columns in portrait, rows and
+ * type stepped down to a floor, and a scroll with a visible cue only when it still does not fit. It takes no focus and no touch outside itself, so the hold that raised it keeps
  * working underneath; a tap on a key cap fires that chord, as a second finger on the keyboard does.
  */
 public final class TerlHintCardView extends FrameLayout implements TerlHintCardPresenter.Surface {
@@ -68,11 +69,14 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
     }
 
     private static final float GAP_DP = 6f;
+    /** The room kept between the card and the bar (or the keyboard) under it: the bar's glass edge shows. */
+    static final float FLOOR_GAP_DP = 12f;
     private static final float PAD_DP = 12f;
-    /** The narrowest a column of rows may be; the card takes as many as fit, up to {@link #MAX_COLUMNS}. */
-    static final float COLUMN_DP = 240f;
-    static final int MAX_COLUMNS = 4;
-    private static final float CAP_DP = 26f;
+    /** A row's height and a key cap's, at the roomiest step. */
+    private static final float ROW_DP = 30f;
+    private static final float CAP_DP = 24f;
+    /** The cue that the card scrolls: its last rows fade out over this. */
+    private static final float CUE_DP = 28f;
     private static final float SLIDE_DP = 24f;
     private static final long ENTER_MS = 200L;
     private static final long EXIT_MS = 140L;
@@ -114,10 +118,20 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
         boolean entering = getParent() == null || mLeaving;
         int gap = dp(GAP_DP);
         int width = Math.max(0, host.getWidth() - 2 * gap);
-        populate(leaderName, sections, columnsFor(width));
         int top = Math.max(0, mHost.topPx(host)) + gap;
-        int floor = Math.max(top, Math.min(host.getHeight(), mHost.floorPx(host)) - gap);
-        mScroll.mMaxHeight = Math.max(dp(120f), floor - top);
+        int floor = Math.max(top, Math.min(host.getHeight(), mHost.floorPx(host)) - dp(FLOOR_GAP_DP));
+        // Never past the floor, however little room is left: the card scrolls instead.
+        int room = floor - top;
+        mScroll.mMaxHeight = room;
+        int columns = columnsFor(width);
+        TerlHintCardFit.Choice fit = TerlHintCardFit.choose(room, step -> {
+            populate(leaderName, sections, columns, step);
+            mContent.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            return mContent.getMeasuredHeight();
+        });
+        if (fit.step != mStep) populate(leaderName, sections, columns, fit.step);
+        showScrollCue(fit.scrolls);
         LayoutParams params = new LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP | Gravity.START);
         params.leftMargin = gap;
@@ -182,72 +196,93 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
 
     // ---------------------------------------------------------------- content
 
-    /** As many columns of at least {@link #COLUMN_DP} as the card's width {@code widthPx} holds, one to {@link #MAX_COLUMNS}. */
+    /** As many columns as the card's width {@code widthPx} holds ({@link TerlHintCardFit#columnsFor}). */
     int columnsFor(int widthPx) {
-        int fit = (int) ((widthPx - 2 * dp(PAD_DP)) / (COLUMN_DP * mDensity));
-        return Math.max(1, Math.min(MAX_COLUMNS, fit));
+        return TerlHintCardFit.columnsFor((widthPx - 2 * dp(PAD_DP)) / mDensity);
+    }
+
+    /** The step the card's rows and type stand at now ({@link TerlHintCardFit#STEPS}). */
+    private float mStep = -1f;
+    private boolean mScrolls;
+
+    /** A card that still does not fit at the floor step scrolls, and shows that it does. */
+    private void showScrollCue(boolean scrolls) {
+        mScrolls = scrolls;
+        mScroll.setVerticalScrollBarEnabled(scrolls);
+        mScroll.setScrollbarFadingEnabled(!scrolls);
+        mScroll.setVerticalFadingEdgeEnabled(scrolls);
+        mScroll.setFadingEdgeLength(scrolls ? dp(CUE_DP) : 0);
+        if (!scrolls) mScroll.scrollTo(0, 0);
+    }
+
+    /** Whether the card scrolls with its cue showing (it did not fit at the floor step), for tests. */
+    boolean scrollsWithCue() {
+        return mScrolls && mScroll.isVerticalScrollBarEnabled() && !mScroll.isScrollbarFadingEnabled();
+    }
+
+    /** The step the card stands at, for tests. */
+    float step() {
+        return mStep;
     }
 
     /** Every cell and title in reading order, for the test helpers. */
     @NonNull private final java.util.List<View> mReading = new java.util.ArrayList<>();
 
     private void populate(@NonNull String leaderName, @NonNull List<TerlHintCard.Section> sections,
-                          int columns) {
+                          int columns, float step) {
         mContent.removeAllViews();
         mReading.clear();
+        mStep = step;
         int ink = mHost.ink();
         TextView header = text(getContext().getString(R.string.terl_hints_header, leaderName)
-            .toUpperCase(Locale.ROOT), ink, 12f, true);
+            .toUpperCase(Locale.ROOT), ink, TerlHintCardFit.typeSp(12f, step), true);
         header.setLetterSpacing(0.08f);
         header.setTextColor(ColorUtils.setAlphaComponent(ink, 190));
         mContent.addView(header);
         mReading.add(header);
-        // The sections flow down the columns in order, each column taking about an equal share of
-        // the lines (a title counts as one), a section never split between two.
-        int lines = 0;
-        for (TerlHintCard.Section section : sections) lines += section.rows.size() + 1;
-        int share = (lines + columns - 1) / columns;
+        // The sections flow down the columns in order, whole, split so the tallest column is as
+        // short as it can be (a title counts as one line).
+        int[] sizes = new int[sections.size()];
+        for (int i = 0; i < sizes.length; i++) sizes[i] = sections.get(i).rows.size() + 1;
+        int[] starts = TerlHintCardFit.columnStarts(sizes, columns);
         LinearLayout grid = new LinearLayout(getContext());
         grid.setOrientation(LinearLayout.HORIZONTAL);
         mContent.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout column = null;
-        int inColumn = 0;
         int made = 0;
-        for (TerlHintCard.Section section : sections) {
-            int size = section.rows.size() + 1;
-            if (column == null || (inColumn > 0 && inColumn + size > share && made < columns)) {
+        for (int s = 0; s < sections.size(); s++) {
+            TerlHintCard.Section section = sections.get(s);
+            if (column == null || (made < starts.length && starts[made] == s)) {
                 column = new LinearLayout(getContext());
                 column.setOrientation(LinearLayout.VERTICAL);
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (made > 0) params.leftMargin = dp(8f);
+                if (made > 0) params.leftMargin = dp(TerlHintCardFit.COLUMN_GAP_DP);
                 grid.addView(column, params);
                 made++;
-                inColumn = 0;
             }
             TextView title = text(getContext().getString(groupTitle(section.group))
-                .toUpperCase(Locale.ROOT), ink, 11f, true);
+                .toUpperCase(Locale.ROOT), ink, TerlHintCardFit.typeSp(11f, step), true);
             title.setLetterSpacing(0.06f);
             title.setTextColor(ColorUtils.setAlphaComponent(ink, 150));
             LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            titleParams.topMargin = dp(10f);
+            titleParams.topMargin = dp(8f * step);
             titleParams.bottomMargin = dp(2f);
             column.addView(title, titleParams);
             mReading.add(title);
             for (TerlHintCard.Row row : section.rows) {
-                View cell = cell(row, labelOf(row), ink);
+                View cell = cell(row, labelOf(row), ink, step);
                 column.addView(cell, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
                 mReading.add(cell);
             }
-            inColumn += size;
         }
         // Columns not reached keep the others' widths.
         for (int i = made; i < columns; i++) {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, 0, 1f);
-            params.leftMargin = dp(8f);
+            params.leftMargin = dp(TerlHintCardFit.COLUMN_GAP_DP);
             grid.addView(new View(getContext()), params);
         }
     }
@@ -262,18 +297,19 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
     }
 
     @NonNull
-    private View cell(@NonNull TerlHintCard.Row row, @NonNull String label, int ink) {
+    private View cell(@NonNull TerlHintCard.Row row, @NonNull String label, int ink, float step) {
         LinearLayout cell = new LinearLayout(getContext());
         cell.setOrientation(LinearLayout.HORIZONTAL);
         cell.setGravity(Gravity.CENTER_VERTICAL);
-        cell.setMinimumHeight(dp(32f));
-        cell.setPadding(dp(4f), dp(2f), dp(4f), dp(2f));
+        cell.setMinimumHeight(dp(ROW_DP * step));
+        cell.setPadding(dp(2f), dp(1f), dp(2f), dp(1f));
+        int capSize = dp(CAP_DP * step);
         for (TerlHintCard.Cap cap : row.caps) {
-            TextView face = text(cap.text, ink, 12f, true);
+            TextView face = text(cap.text, ink, TerlHintCardFit.typeSp(12f, step), true);
             face.setGravity(Gravity.CENTER);
-            face.setMinWidth(dp(CAP_DP));
-            face.setMinimumWidth(dp(CAP_DP));
-            face.setPadding(dp(6f), 0, dp(6f), 0);
+            face.setMinWidth(capSize);
+            face.setMinimumWidth(capSize);
+            face.setPadding(dp(5f * step), 0, dp(5f * step), 0);
             GradientDrawable chip = new GradientDrawable();
             chip.setCornerRadius(dp(8f));
             chip.setColor(ColorUtils.setAlphaComponent(ink, 0x1F));
@@ -290,13 +326,14 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
                 face.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(CAP_DP));
-            params.rightMargin = dp(4f);
+                ViewGroup.LayoutParams.WRAP_CONTENT, capSize);
+            params.rightMargin = dp(3f);
             cell.addView(face, params);
         }
-        TextView words = text(label, ink, 12.5f, false);
+        TextView words = text(label, ink, TerlHintCardFit.typeSp(12.5f, step), false);
         words.setTextColor(ColorUtils.setAlphaComponent(ink, 200));
-        words.setSingleLine(true);
+        // A narrow column wraps a long name onto a second line rather than cutting it.
+        words.setMaxLines(2);
         words.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
