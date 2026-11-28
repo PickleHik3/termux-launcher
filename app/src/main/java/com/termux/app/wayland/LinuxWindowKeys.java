@@ -42,6 +42,27 @@ public final class LinuxWindowKeys {
             || (code >= KeyEvent.KEYCODE_F1 && code <= KeyEvent.KEYCODE_F12);
     }
 
+    /** What a hardware keyboard's key event does for a Linux window that holds the keys. */
+    public enum Hardware {
+        /** Not a key the host maps: it stays with Android (Back, volume, media keys). */
+        PASS,
+        /** The key goes down in the app. */
+        DOWN,
+        /** The key comes up in the app. */
+        UP,
+        /** Taken and dropped: the app repeats a held key itself. */
+        SWALLOW
+    }
+
+    /** Where hardware key event ({@code keyCode}, {@code action}, {@code repeatCount}) goes. */
+    @NonNull
+    public static Hardware hardware(int keyCode, int action, int repeatCount) {
+        if (!isForwarded(keyCode)) return Hardware.PASS;
+        if (action == KeyEvent.ACTION_DOWN) return repeatCount == 0 ? Hardware.DOWN : Hardware.SWALLOW;
+        if (action == KeyEvent.ACTION_UP) return Hardware.UP;
+        return Hardware.SWALLOW;
+    }
+
     /**
      * Types {@code value} with the held modifiers. Values that are the keyboard's own business
      * (layout switches, settings, launcher tools, compose state, macros) send nothing; the caller
