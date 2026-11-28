@@ -42,10 +42,25 @@ public final class StackDrawnTop {
         return Math.max(0, Math.round(rows.getTop() + (atRest ? 0f : rows.getTranslationY()) + top));
     }
 
-    /** The keyboard column's top in its parent's coordinates, as drawn, or -1 when it is not shown. */
+    /**
+     * The keyboard column's drawn top in its parent's coordinates, or -1 when it is not shown: the
+     * top of the highest thing it shows (the keyboard's card stands a gap below the column's top,
+     * its host's top margin; pong round 4: the bar stood that gap higher than its own margin), the
+     * column's own top when it holds nothing shown.
+     */
     public static int keyboardTopPx(@Nullable View column, boolean atRest) {
         if (!shows(column)) return -1;
-        return Math.max(0, Math.round(column.getTop() + (atRest ? 0f : column.getTranslationY())));
+        float inner = 0f;
+        if (column instanceof ViewGroup && ((ViewGroup) column).getChildCount() > 0) {
+            ViewGroup group = (ViewGroup) column;
+            float top = Float.MAX_VALUE;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                float child = childTopPx(group.getChildAt(i), column.getWidth(), atRest);
+                if (!Float.isNaN(child)) top = Math.min(top, child);
+            }
+            if (top != Float.MAX_VALUE) inner = top;
+        }
+        return Math.max(0, Math.round(column.getTop() + (atRest ? 0f : column.getTranslationY()) + inner));
     }
 
     /**
