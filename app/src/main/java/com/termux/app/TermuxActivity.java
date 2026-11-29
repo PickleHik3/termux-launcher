@@ -18102,6 +18102,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
+        public boolean offerTrackpadKey(@NonNull KeyEvent event) {
+            return mTilingDesktop != null && mTilingDesktop.onTrackpadKey(event);
+        }
+
+        @Override
         public boolean offerLeaderKey(@NonNull KeyEvent down) {
             return mTermuxTerminalViewClient != null
                 && mTermuxTerminalViewClient.consumeTerlKeyChord(down);

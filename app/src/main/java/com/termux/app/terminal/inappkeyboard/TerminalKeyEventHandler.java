@@ -388,6 +388,10 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
             metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, VIRTUAL_KEY_SOURCE);
         KeyEvent up = new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0,
             metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, VIRTUAL_KEY_SOURCE);
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE && mHostActions.offerTrackpadKey(down)) {
+            mHostActions.offerTrackpadKey(up);
+            return;
+        }
         mTerminalSink.dispatchKeyEvent(keyCode, down, up);
     }
 
