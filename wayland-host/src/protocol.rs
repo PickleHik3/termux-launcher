@@ -19,6 +19,7 @@ pub const POINTER_BUTTON_DOWN: i32 = 1;
 pub const POINTER_BUTTON_UP: i32 = 2;
 pub const POINTER_SCROLL: i32 = 3;
 pub const POINTER_LEAVE: i32 = 4;
+pub const POINTER_SCROLL_FINGER: i32 = 5;
 
 /// Linux input button codes (BTN_LEFT, BTN_RIGHT, BTN_MIDDLE).
 pub const BTN_LEFT: i32 = 272;
@@ -55,7 +56,7 @@ pub const LAYER_KEYBOARD_ON_DEMAND: i32 = 2;
 pub const MAX_TOUCH_POINTERS: i32 = 10;
 
 /// `(name, value)` of every constant above, for the drift test.
-pub const TABLE: [(&str, i32); 31] = [
+pub const TABLE: [(&str, i32); 32] = [
     ("TOUCH_DOWN", TOUCH_DOWN),
     ("TOUCH_UP", TOUCH_UP),
     ("TOUCH_MOVE", TOUCH_MOVE),
@@ -67,6 +68,7 @@ pub const TABLE: [(&str, i32); 31] = [
     ("POINTER_BUTTON_UP", POINTER_BUTTON_UP),
     ("POINTER_SCROLL", POINTER_SCROLL),
     ("POINTER_LEAVE", POINTER_LEAVE),
+    ("POINTER_SCROLL_FINGER", POINTER_SCROLL_FINGER),
     ("BTN_LEFT", BTN_LEFT),
     ("BTN_RIGHT", BTN_RIGHT),
     ("BTN_MIDDLE", BTN_MIDDLE),

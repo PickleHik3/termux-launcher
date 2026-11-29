@@ -206,6 +206,17 @@ pub fn stop(state: &mut State) {
     }
 }
 
+/// Puts `window` above the other X windows. Xwayland turns a touch or a pointer event on a
+/// window's wl_surface into root coordinates, and the X server hands it to the top X window
+/// there; every window sits at the root's origin, so a press on any but the top one reached
+/// another app. Nothing is sent when it is on top already.
+pub fn raise(state: &mut State, window: &X11Surface) {
+    let Some(wm) = state.xwayland.as_mut().and_then(|x| x.wm.as_mut()) else { return };
+    if let Err(e) = wm.raise_window(window) {
+        lwarn!("X11 raise: {e}");
+    }
+}
+
 fn x11_index(state: &State, window: &X11Surface) -> Option<usize> {
     state.toplevels.iter().position(|t| matches!(&t.shell, Shell::X11(w) if w == window))
 }
@@ -259,8 +270,8 @@ impl XwmHandler for State {
         if x11_index(self, &window).is_some() {
             return;
         }
-        // Every window sits at the root's origin; each has its own wl_surface, so input never
-        // has to be picked by position.
+        // Every window sits at the root's origin; each has its own wl_surface, so the launcher
+        // never picks a window by position. The X server does (see `raise`).
         let size = window.geometry().size;
         let _ = window.configure(Rectangle::new((0, 0).into(), size));
         self.add_toplevel(Shell::X11(window));

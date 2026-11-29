@@ -65,6 +65,11 @@ oneway interface ILinuxWindows {
     const int POINTER_SCROLL = 3;
     /** The pointer left the view. */
     const int POINTER_LEAVE = 4;
+    /**
+     * x, y: a two-finger scroll's distance in view pixels, positive right and down, from a finger
+     * rather than a wheel; both zero when the fingers lift (the scroll stops).
+     */
+    const int POINTER_SCROLL_FINGER = 5;
 
     // Linux input button codes.
     const int BTN_LEFT = 272;

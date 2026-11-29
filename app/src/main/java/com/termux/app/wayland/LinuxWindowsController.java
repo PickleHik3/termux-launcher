@@ -39,6 +39,7 @@ import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.app.wall.WallLinux;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
+import com.termux.app.x11.X11AppSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +64,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     private static final String LOG_TAG = "TLWayland";
     private static final int MAX_POINTS = ILinuxWindows.MAX_TOUCH_POINTERS;
+    /** Trackpad: a finger moving this far (dp) in one event moves the pointer twice as far. */
+    private static final float POINTER_ACCEL_DP = 16f;
 
     /** What the controller asks of the activity: the session's row and its notices. */
     public interface Host {
@@ -188,6 +191,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         final int[] slots = new int[MAX_POINTS];
         final float[] xs = new float[MAX_POINTS];
         final float[] ys = new float[MAX_POINTS];
+        /** The touch mode this gesture took at its first finger ({@link LinuxTouchModes}). */
+        @NonNull String touchMode = X11AppSettings.TOUCH_TOUCH;
+        /** Direct and Trackpad: the fingers as a mouse, and their positions in view pixels. */
+        @Nullable LinuxTouchPointer touchPointer;
+        @Nullable LinuxTouchPointer.Sink pointerSink;
+        @Nullable LinuxPointerCursor cursor;
+        final float[] viewXs = new float[MAX_POINTS];
+        final float[] viewYs = new float[MAX_POINTS];
 
         Win(long id) {
             this.id = id;
@@ -317,6 +328,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private boolean front;
     private long focusedId;
     @Nullable private com.termux.app.x11.X11AppSettingsStore appSettings;
+    @Nullable private LinuxTouchModes touchModes;
+    @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener touchModesListener;
     private final LinuxClipboardBridge clipboard;
     /** The screen stays on while a window that holds an idle inhibitor is in front. */
     private final LinuxIdleInhibit idle;
@@ -1004,6 +1017,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (w == null) return;
         if (fullscreen.gone(id)) hideReveal();
         detachViews(w);
+        if (w.cursor != null) w.cursor.hide();
         windows.remove(id);
         cancelForceClose(id);
         attention.clear((int) id);
@@ -1451,6 +1465,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         long now = SystemClock.uptimeMillis();
         if (fingerIsMouse) {
             sendPointer(w, ILinuxWindows.POINTER_BUTTON_UP, w.mouseButton, 0f, 0f, now);
+        } else if (!X11AppSettings.TOUCH_TOUCH.equals(w.touchMode)) {
+            if (w.touchPointer != null && w.pointerSink != null) {
+                w.touchPointer.event(ILinuxWindows.TOUCH_CANCEL, 0, 0, w.viewXs, w.viewYs, now, w.pointerSink);
+            }
         } else if (service != null) {
             try {
                 service.touch(w.id, ILinuxWindows.TOUCH_CANCEL, 0, now, 0, w.slots, w.xs, w.ys);
@@ -2386,7 +2404,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return onMouse(w, e);
         if (w.id == fullscreen.fullscreenId() && edgeTouch(w, e)) return true;
         int action = e.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) tapped(w);
+        if (action == MotionEvent.ACTION_DOWN) {
+            tapped(w);
+            w.touchMode = touchModeOf(w);
+        }
+        if (!X11AppSettings.TOUCH_TOUCH.equals(w.touchMode)) return touchAsPointer(w, e, action);
         int n = Math.min(e.getPointerCount(), MAX_POINTS);
         for (int i = 0; i < n; i++) {
             w.slots[i] = e.getPointerId(i);
@@ -2399,6 +2421,60 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         } catch (RemoteException ignored) {
         }
         return true;
+    }
+
+    /** Direct and Trackpad: the fingers drive the pointer and never reach the window as touches. */
+    private boolean touchAsPointer(@NonNull Win w, @NonNull MotionEvent e, int action) {
+        LinuxTouchPointer p = w.touchPointer;
+        if (p == null) {
+            p = w.touchPointer = new LinuxTouchPointer();
+            float density = context.getResources().getDisplayMetrics().density;
+            p.configure(android.view.ViewConfiguration.get(context).getScaledTouchSlop(), POINTER_ACCEL_DP * density);
+            final Win win = w;
+            w.pointerSink = (a, button, x, y, time) -> sendPointer(win, a, button, x, y, time);
+        }
+        boolean trackpad = X11AppSettings.TOUCH_TRACKPAD.equals(w.touchMode);
+        if (action == MotionEvent.ACTION_DOWN) {
+            p.setTrackpad(trackpad);
+            p.setBounds(viewWidth(w), viewHeight(w));
+            if (!trackpad && w.cursor != null) w.cursor.hide();
+        }
+        int n = Math.min(e.getPointerCount(), MAX_POINTS);
+        for (int i = 0; i < n; i++) {
+            w.viewXs[i] = e.getX(i);
+            w.viewYs[i] = e.getY(i);
+        }
+        p.event(action, e.getActionIndex(), n, w.viewXs, w.viewYs, e.getEventTime(), w.pointerSink);
+        if (p.pointerShown() && w.view != null) {
+            if (w.cursor == null) w.cursor = new LinuxPointerCursor(context);
+            w.cursor.show(w.view, p.pointerX(), p.pointerY());
+        }
+        return true;
+    }
+
+    /** The touch mode window {@code w} takes now: its app's, else the display's; Touch if unknown. */
+    @NonNull
+    private String touchModeOf(@NonNull Win w) {
+        try {
+            return touchModes().modeFor(WaylandAppRunner.shared(context).appFor(w.id), w.appId);
+        } catch (RuntimeException e) {
+            return X11AppSettings.TOUCH_TOUCH;
+        }
+    }
+
+    @NonNull
+    private LinuxTouchModes touchModes() {
+        LinuxTouchModes modes = touchModes;
+        if (modes == null) {
+            final LinuxTouchModes created = LinuxTouchModes.over(context, appSettings());
+            // Held by the field: the preferences keep a listener only weakly.
+            touchModesListener = (prefs, key) -> created.invalidate();
+            context.getSharedPreferences(
+                com.termux.shared.termux.TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
+                Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(touchModesListener);
+            touchModes = modes = created;
+        }
+        return modes;
     }
 
     private boolean onMouse(@NonNull Win w, @NonNull MotionEvent e) {
