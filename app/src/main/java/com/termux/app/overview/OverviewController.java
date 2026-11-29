@@ -193,8 +193,47 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         }
         mStack = stack;
         // However it closes (a card's tap, a title, Back), a Settings return is spent with it.
-        if (stack != null) stack.setOnClosed(() -> mBackReturn = null);
+        if (stack != null) {
+            stack.setOnClosed(() -> mBackReturn = null);
+            stack.setBackHandler(this::onBack);
+        }
     }
+
+    /** Whether the stack's Overview (the Terl one) is up. */
+    public boolean isStackOpen() {
+        return mStack != null && mStack.isOpen();
+    }
+
+    /** The stack's on-screen keyboard claim; null with no stack. */
+    @Nullable
+    public com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler.KeyValueInterceptor stackKeys() {
+        return mStack == null ? null : mStack.keyInterceptor();
+    }
+
+    /**
+     * The stack's keys when another view holds the focus and the key chain reaches the overlays:
+     * Overview spends them while it is up. Back is not handled here (the registry's Back route
+     * closes it, and swallows the release).
+     */
+    @NonNull
+    public OverlayRegistry.TypedOverlay keys() {
+        return mKeys;
+    }
+
+    @NonNull private final OverlayRegistry.TypedOverlay mKeys = new OverlayRegistry.TypedOverlay() {
+        @Override public boolean onBack() { return false; }
+        @Override public boolean isOpen() { return isStackOpen(); }
+        @Override public boolean onKeyDown(int keyCode, @NonNull android.view.KeyEvent event) {
+            return mStack != null && mStack.handleKey(keyCode, event);
+        }
+        @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
+            // A system IME's text has no use here: spent, never typed behind the sheet.
+            return isStackOpen();
+        }
+        @Override public boolean swallowsKeyUp() { return isStackOpen(); }
+        @Override public void closeImmediately(@NonNull OverlayRegistry.CloseReason reason) { }
+        @Override public void exitViews(@NonNull List<View> out) { }
+    };
 
     /** Who keeps the sessions of each Workspace's place; null for no session rows. */
     public void setSessionRows(@Nullable SessionRows rows) {

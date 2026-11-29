@@ -23145,6 +23145,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // Overview: Back and the close button return to the page it was opened from.
         // terl-back: OVERVIEW
+        registry.register(overview().keys());
         registry.register(overview());
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
             // The dictation card floats over every other surface, so its editor is innermost.
@@ -24725,8 +24726,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean folderRename = mSheets.isFolderRenameActive();
         mInAppKeyboard.setTextFieldHoldsFocus(isFrontPageFieldTyping());
         switch (com.termux.app.terminal.inappkeyboard.TypingClaim.owner(palette, sheet,
-            folderRename || isTerminalRenameActive(), drawer, isDisplayWindowTyping(),
-            isFrontPageFieldTyping())) {
+            folderRename || isTerminalRenameActive(), mOverview != null && mOverview.isStackOpen(),
+            drawer, isDisplayWindowTyping(), isFrontPageFieldTyping())) {
+            case OVERVIEW:
+                mInAppKeyboard.setKeyValueInterceptor(mOverview.stackKeys());
+                break;
             case COMMAND_PALETTE:
                 mInAppKeyboard.setKeyValueInterceptor(getCommandPaletteController());
                 break;
@@ -38161,6 +38165,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.overview.StackOverview stackOverview = new com.termux.app.overview.StackOverview(this,
             new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
         overview().setStack(stackOverview);
+        // The keyboard types into Overview while it is up and hands the keys back as it closes.
+        stackOverview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
         // A row the finger rests on is made ready ahead of the go (live window residency).
         final com.termux.app.tiling.desktop.TilingDesktop landingDesktop = mTilingDesktop;
         stackOverview.setLandingListener(place -> {

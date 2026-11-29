@@ -21,7 +21,7 @@ import java.util.List;
 public class OverlayExitStatedTest {
 
     /** The registrations in {@code createOverlayRegistry}, so a new one has to be counted here. */
-    private static final int REGISTERED = 24;
+    private static final int REGISTERED = 25;
 
     @Test
     public void everyRegisteredOverlayStatesItsExitViews() throws IOException {
@@ -43,7 +43,8 @@ public class OverlayExitStatedTest {
             Files.readAllBytes(file.resolveSibling("overview/OverviewController.java")),
             StandardCharsets.UTF_8).contains("void exitViews(");
         for (int i = 1; i < parts.length; i++) {
-            boolean viaController = parts[i].startsWith("overview())") && controllerStates;
+            boolean viaController = (parts[i].startsWith("overview())") || parts[i].startsWith("overview().keys())"))
+                && controllerStates;
             if (!viaController && !parts[i].contains("exitViews(")) silent.add("registration #" + i);
         }
         assertEquals("overlays that have not stated their exit views: " + silent,
