@@ -6,8 +6,8 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 /**
- * What a terminal tab says (spec section 04, decisions of 2026-11-29): the running program's title
- * while a program runs, else its folder, home-relative ({@code ~}); unknown is the fallback name.
+ * What a terminal tab says (spec section 04, decisions of 2026-11-29): the running program's short
+ * name while a program runs ({@link #program}), else its folder, home-relative ({@code ~}); unknown is the fallback name.
  * Fitted to a tab, the folder loses its leading ancestors first ({@code …/src}), then its last
  * component is cut in the middle. Two tabs whose short labels would read the same each keep the
  * parents that tell them apart. Pure.
@@ -16,6 +16,9 @@ final class TabLabels {
 
     /** The mark standing for what a label left out. */
     static final String ELLIPSIS = "…";
+
+    /** The most code points a running program's name keeps; a longer one ends in {@link #ELLIPSIS}. */
+    static final int PROGRAM_MAX_CHARS = 16;
 
     /** Measures a label's width in px; the header's text paint, or a stand-in in tests. */
     interface Measure {
@@ -38,13 +41,44 @@ final class TabLabels {
     }
 
     /**
-     * A terminal tab's label: the program's {@code title} while {@code running}, else its
-     * {@link #folder}, else {@code fallback}.
+     * A terminal tab's label: the program's short name ({@link #program}) from its {@code title}
+     * while {@code running}, else its {@link #folder}, else {@code fallback}.
      */
     @NonNull
     static String label(boolean running, @Nullable String title, @Nullable String folder, @NonNull String fallback) {
-        if (running && title != null && !title.trim().isEmpty()) return title.trim();
+        String program = running ? program(title) : null;
+        if (program != null) return program;
         return folder != null ? folder : fallback;
+    }
+
+    /**
+     * The program a terminal {@code title} names, short: its first word holding a letter or digit
+     * (a leading status mark such as {@code ✳} is skipped), that word's basename when it is a path,
+     * without arguments or a trailing colon, and at most {@link #PROGRAM_MAX_CHARS} code points
+     * (the last an {@link #ELLIPSIS} when cut). Null when the title names nothing.
+     */
+    @Nullable
+    static String program(@Nullable String title) {
+        if (title == null) return null;
+        for (String word : title.trim().split("\\s+")) {
+            String name = word;
+            int slash = name.lastIndexOf('/');
+            if (slash >= 0 && slash < name.length() - 1) name = name.substring(slash + 1);
+            while (name.endsWith(":") || name.endsWith(",")) name = name.substring(0, name.length() - 1);
+            if (!hasLetterOrDigit(name)) continue;
+            if (name.codePointCount(0, name.length()) <= PROGRAM_MAX_CHARS) return name;
+            return name.substring(0, name.offsetByCodePoints(0, PROGRAM_MAX_CHARS - 1)) + ELLIPSIS;
+        }
+        return null;
+    }
+
+    private static boolean hasLetterOrDigit(@NonNull String text) {
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            if (Character.isLetterOrDigit(cp)) return true;
+            i += Character.charCount(cp);
+        }
+        return false;
     }
 
     /** Whether {@code label} is a path a tab may shorten by its ancestors. */

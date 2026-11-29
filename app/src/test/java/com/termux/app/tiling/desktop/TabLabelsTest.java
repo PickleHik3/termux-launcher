@@ -31,10 +31,37 @@ public class TabLabelsTest {
 
     @Test
     public void aRunningProgramsTitleWinsOverTheFolder() {
-        assertEquals("vim notes.md", TabLabels.label(true, " vim notes.md ", "~", "Terminal"));
+        assertEquals("vim", TabLabels.label(true, " vim notes.md ", "~", "Terminal"));
         assertEquals("~", TabLabels.label(false, "vim", "~", "Terminal"));
         assertEquals("~", TabLabels.label(true, " ", "~", "Terminal"));
         assertEquals("Terminal", TabLabels.label(false, null, null, "Terminal"));
+        // A title that names nothing keeps the folder rule.
+        assertEquals("~/src", TabLabels.label(true, "✳ ·", "~/src", "Terminal"));
+    }
+
+    @Test
+    public void aRunningProgramShowsItsShortName() {
+        // Arguments go: the first word is the program.
+        assertEquals("python3", TabLabels.program("python3 -m http.server 8080"));
+        assertEquals("ssh", TabLabels.program("ssh -p 2222 user@example.org"));
+        // A path's basename.
+        assertEquals("vim", TabLabels.program("/data/data/com.termux/files/usr/bin/vim ~/notes.md"));
+        assertEquals("htop", TabLabels.program("~/bin/htop"));
+        assertEquals("node", TabLabels.program("./node_modules/.bin/node"));
+        // A leading status mark is skipped.
+        assertEquals("Claude", TabLabels.program("✳ Claude Code"));
+        assertEquals("Claude", TabLabels.program("⠂ Claude Code"));
+        // A shell's "user@host: folder" title keeps its first word, without the colon.
+        assertEquals("user@pong", TabLabels.program("user@pong: ~/src"));
+        // A long OSC title is cut to 16 code points, the last the ellipsis.
+        String cut = TabLabels.program("averyveryverylongprogramname --flag");
+        assertEquals("averyveryverylo" + TabLabels.ELLIPSIS, cut);
+        assertEquals(TabLabels.PROGRAM_MAX_CHARS, cut.codePointCount(0, cut.length()));
+        assertEquals("exactlysixteen16", TabLabels.program("exactlysixteen16"));
+        String emoji = TabLabels.program("😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀a");
+        assertEquals(TabLabels.PROGRAM_MAX_CHARS, emoji.codePointCount(0, emoji.length()));
+        assertNull(TabLabels.program("  "));
+        assertNull(TabLabels.program(null));
     }
 
     @Test
