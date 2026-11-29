@@ -33,6 +33,8 @@ public final class LayeredTapDraft {
     @NonNull private final List<LayeredTaps.Tap> mTaps;
     private int mNextId;
     private boolean mRunning;
+    /** A reset came while a tap ran: that tap is not added when it ends. */
+    private boolean mDropRunning;
     @Nullable private Point mWaiting;
 
     /** A draft opening on {@code saved}, with {@code current} as the list (the saved one unless restored). */
@@ -93,7 +95,8 @@ public final class LayeredTapDraft {
      */
     @Nullable
     public Point finished(@Nullable LayeredTaps.Tap done) {
-        if (done != null && !full()) mTaps.add(done);
+        if (done != null && !full() && !mDropRunning) mTaps.add(done);
+        mDropRunning = false;
         Point next = mWaiting;
         mWaiting = null;
         mRunning = next != null;
@@ -107,10 +110,15 @@ public final class LayeredTapDraft {
         return true;
     }
 
-    /** Back to the automatic subject; false when it already was. */
+    /**
+     * Back to the automatic subject; false when it already was. The tap running is dropped when it
+     * ends and the waiting one never runs, so nothing tapped before the reset comes back after it.
+     */
     public boolean reset() {
-        if (mTaps.isEmpty()) return false;
+        boolean changed = !mTaps.isEmpty() || mRunning || mWaiting != null;
         mTaps.clear();
-        return true;
+        mWaiting = null;
+        if (mRunning) mDropRunning = true;
+        return changed;
     }
 }
