@@ -228,7 +228,7 @@ public final class DepthMaker {
     }
 
     @NonNull
-    private static Photo decodePhoto(@NonNull File file) throws IOException {
+    static Photo decodePhoto(@NonNull File file) throws IOException {
         if (!file.isFile() || !file.canRead()) throw new IOException("Cannot read " + file.getName());
         String path = file.getPath();
         BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -254,7 +254,7 @@ public final class DepthMaker {
     // ---- The real graph --------------------------------------------------------------------
 
     /** The stock LiteRT interpreter: XNNPACK on, {@code min(4, cores)} threads, cancellable. */
-    private static final class InterpreterOpener implements GraphOpener {
+    static final class InterpreterOpener implements GraphOpener {
         @NonNull
         @Override
         public Graph open(@NonNull File model) throws IOException {

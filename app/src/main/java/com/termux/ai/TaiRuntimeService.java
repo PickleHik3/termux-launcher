@@ -425,7 +425,7 @@ public final class TaiRuntimeService extends Service {
             || TaiRuntimeIpc.OP_UNLOAD_CHAT_MODEL.equals(operation)
             || TaiRuntimeIpc.OP_UNLOAD_EMBEDDER.equals(operation)
             || TaiRuntimeIpc.OP_TTS_STOP.equals(operation) || TaiRuntimeIpc.OP_IMAGE_CANCEL.equals(operation)
-            || TaiRuntimeIpc.OP_DEPTH_CANCEL.equals(operation)
+            || TaiRuntimeIpc.OP_DEPTH_CANCEL.equals(operation) || TaiRuntimeIpc.OP_SUBJECT_CANCEL.equals(operation)
             || TaiRuntimeIpc.OP_TTS_PAUSE.equals(operation) || TaiRuntimeIpc.OP_TTS_RESUME.equals(operation)
             || TaiRuntimeIpc.OP_TTS_STATE.equals(operation)
             || TaiRuntimeIpc.OP_BENCH_SKIP_WAIT.equals(operation)
@@ -456,7 +456,7 @@ public final class TaiRuntimeService extends Service {
 
     /** The depth maker runs on {@link #depthExecutor}; its cancel is a control operation, not one of these. */
     static boolean isDepthOperation(@NonNull String operation) {
-        return TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation);
+        return TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation) || TaiRuntimeIpc.OP_SUBJECT_MAKE.equals(operation);
     }
 
     /** Image generation runs on {@link #imageExecutor}; its cancel is a control operation, not one of these. */
@@ -510,7 +510,7 @@ public final class TaiRuntimeService extends Service {
                 || TaiRuntimeIpc.OP_OPENAI_COMPLETION_STREAM.equals(operation)
                 || TaiRuntimeIpc.OP_TTS_SYNTHESIZE.equals(operation)
                 || TaiRuntimeIpc.OP_IMAGE_GENERATE.equals(operation)
-                || TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation)
+                || isDepthOperation(operation)
                 || bench) {
                 runStreamRequest(replyTo, requestId, operation, payload);
                 return;
@@ -613,6 +613,8 @@ public final class TaiRuntimeService extends Service {
                 return manager.images().cancelImage();
             case TaiRuntimeIpc.OP_DEPTH_CANCEL:
                 return manager.depth().cancel();
+            case TaiRuntimeIpc.OP_SUBJECT_CANCEL:
+                return manager.subject().cancel();
             case TaiRuntimeIpc.OP_GPU_PROBE:
                 return TaiPlatformCaps.probeReply(TaiPlatformCaps.probe(this));
             default:
@@ -644,6 +646,8 @@ public final class TaiRuntimeService extends Service {
             manager.images().generateImageToEvents(body, sink);
         } else if (TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation)) {
             manager.depth().makeToEvents(body, sink);
+        } else if (TaiRuntimeIpc.OP_SUBJECT_MAKE.equals(operation)) {
+            manager.subject().makeToEvents(body, sink);
         } else if (TaiRuntimeIpc.OP_BENCH_RUN.equals(operation)) {
             manager.benchHost().benchRun(body, sink);
         } else if (TaiRuntimeIpc.OP_OPENAI_CHAT_STREAM.equals(operation)) {
