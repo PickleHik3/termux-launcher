@@ -192,4 +192,43 @@ public class WallFramingTest {
         WallFraming.uprightToRawInto(upright, 400, 300, 270, out);
         assertArrayEquals(new float[] {180, 10, 380, 110}, out, EPS);
     }
+
+    @Test
+    public void theHomeRectIsTheHomeViewInThePhotosPixels() {
+        WallFraming f = photo(6000, 4000, 0f);
+        f.set(1000f, 500f, 1f);
+        float[] home = new float[4];
+        f.homeRectInto(home);
+        assertArrayEquals(new float[] {1000, 500, 1000 + SW, 500 + SH}, home, EPS);
+    }
+
+    @Test
+    public void theCanvasAroundTheDefaultHomeIsTheDefaultCanvas() {
+        // A Layered photo framed where the step opened is cut exactly as before framing existed.
+        float[] margins = new float[4];
+        LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, margins);
+        int[] canvas = new int[4];
+        int[] home = new int[4];
+        WallCanvas.defaultFraming(9000, 3000, SW, SH, WallCanvas.STANDARD_REACH_LEFT,
+            WallCanvas.STANDARD_REACH_RIGHT, margins, canvas, home);
+        int[] around = new int[4];
+        WallFraming.canvasAroundHomeInto(home, 9000, 3000, SW, SH, WallCanvas.STANDARD_REACH_LEFT,
+            WallCanvas.STANDARD_REACH_RIGHT, margins, around);
+        for (int i = 0; i < 4; i++) assertEquals("side " + i, canvas[i], around[i], 2);
+    }
+
+    @Test
+    public void theCanvasAroundAMovedHomeStaysInsideThePhoto() {
+        float[] margins = new float[4];
+        LayeredPhotoLayers.marginsInto(0f, WallCanvas.STANDARD_REACH_RIGHT, margins);
+        // Home view at the photo's right edge, zoomed in: no reach is left on the right.
+        int[] home = {5000 - 540, 1000, 5000, 1000 + 1200};
+        int[] around = new int[4];
+        WallFraming.canvasAroundHomeInto(home, 5000, 4000, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT,
+            margins, around);
+        assertEquals(5000, around[WallCanvas.RIGHT]);
+        assertEquals(home[WallCanvas.LEFT] - Math.round(margins[WallCanvas.LEFT] * 540), around[WallCanvas.LEFT], 1);
+        assertTrue(around[WallCanvas.TOP] < home[WallCanvas.TOP]);
+        assertTrue(around[WallCanvas.BOTTOM] > home[WallCanvas.BOTTOM] && around[WallCanvas.BOTTOM] <= 4000);
+    }
 }

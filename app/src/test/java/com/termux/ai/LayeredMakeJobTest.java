@@ -100,6 +100,22 @@ public class LayeredMakeJobTest {
     }
 
     @Test
+    public void aFallbackModelFetchedInTheSubjectStepShowsAsADownload() {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        ports.subjectDownload = new int[] {0, 40, 100};
+        Recorder sink = new Recorder();
+        job(ports, sink, photo, Float.NaN).run();
+        int subject = sink.events.indexOf("subject:0");
+        int fetched = sink.events.lastIndexOf("download:40");
+        assertTrue("the fallback's percent is reported", subject >= 0 && fetched > subject);
+        assertTrue(sink.events.indexOf("subject:50") > fetched);
+        for (int i = 1; i < sink.overall.size(); i++) {
+            assertTrue("overall fell at " + i, sink.overall.get(i) >= sink.overall.get(i - 1));
+        }
+        assertNotNull(sink.done);
+    }
+
+    @Test
     public void savesTheDepthSubjectBackgroundAndChoices() throws Exception {
         LayeredFakePorts ports = new LayeredFakePorts();
         Recorder sink = new Recorder();

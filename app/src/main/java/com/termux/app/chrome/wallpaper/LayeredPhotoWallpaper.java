@@ -26,6 +26,7 @@ import com.termux.app.page.PageKind;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
+import com.termux.app.wall.WallFraming;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
 import com.termux.shared.logger.Logger;
@@ -203,7 +204,8 @@ public final class LayeredPhotoWallpaper {
         String error;
         try {
             int[] portrait = ManagedWallpaper.portraitSize(app);
-            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app))) {
+            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app),
+                new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
             error = setter.set(app, framed);
@@ -217,6 +219,8 @@ public final class LayeredPhotoWallpaper {
             ShaderStore.apply(app, prefs, WallpaperMotion.photo());
         }
         remember(prefs, dir.getName());
+        // Applied again after the making screen changed its front: the held pictures are stale.
+        sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
         return null;
     }
@@ -227,6 +231,27 @@ public final class LayeredPhotoWallpaper {
             TermuxAppSharedPreferences.build(context.getApplicationContext(), false);
         if (preferences != null) forget(preferences.getSharedPreferences());
     }
+
+    /**
+     * The name the user's framing is kept under in a Layered photo's folder: its home view record
+     * ({@link WallCanvasRecord#fileFor}) names the home view in the folder's photo's pixels. A
+     * folder without one (made from the shell) is framed by the canvas's default.
+     */
+    public static final String HOME_VIEW_NAME = "home";
+
+    /**
+     * Keeps the framing written beside {@code framedPhoto} (the framing step's whole photo) as the
+     * home view of the Layered photo in {@code dir}; the folder is made when missing. Any thread.
+     */
+    public static boolean keepHomeView(@NonNull File framedPhoto, @NonNull File dir) {
+        if (!WallCanvasRecord.fileFor(framedPhoto).isFile()) return false;
+        if (!dir.isDirectory() && !dir.mkdirs()) return false;
+        WallCanvasRecord.carry(framedPhoto, new File(dir, HOME_VIEW_NAME));
+        return WallCanvasRecord.fileFor(new File(dir, HOME_VIEW_NAME)).isFile();
+    }
+
+    /** Counts applies, so the same id applied again (its layers changed) loads its pictures again. */
+    private static volatile int sRevision;
 
     /** Where the framed picture is cut to before it is set; removed once set. */
     @VisibleForTesting
@@ -246,6 +271,19 @@ public final class LayeredPhotoWallpaper {
     @WorkerThread
     static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
                          boolean pageLeftOfHome) {
+        return frame(photo, to, screenWidth, screenHeight, pageLeftOfHome, null);
+    }
+
+    /**
+     * As {@link #frame(File, File, int, int, boolean)}, but around the home view the user framed
+     * when {@code homeView}'s record fits the photo ({@link #HOME_VIEW_NAME}): the canvas is that
+     * home view grown by the same reach and margins, as far as the photo goes
+     * ({@link WallFraming#canvasAroundHomeInto}).
+     */
+    @VisibleForTesting
+    @WorkerThread
+    static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
+                         boolean pageLeftOfHome, @Nullable File homeView) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(photo.getPath(), bounds);
@@ -260,8 +298,17 @@ public final class LayeredPhotoWallpaper {
         LayeredPhotoLayers.marginsInto(reachLeft, reachRight, margins);
         int[] canvas = new int[4];
         int[] home = new int[4];
-        WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-            reachRight, margins, canvas, home);
+        WallCanvasRecord framedHome = homeView == null ? null
+            : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
+        if (framedHome != null && framedHome.home[WallCanvas.RIGHT] > framedHome.home[WallCanvas.LEFT]
+            && framedHome.home[WallCanvas.BOTTOM] > framedHome.home[WallCanvas.TOP]) {
+            System.arraycopy(framedHome.home, 0, home, 0, 4);
+            WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
+                reachLeft, reachRight, margins, canvas);
+        } else {
+            WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
+                reachRight, margins, canvas, home);
+        }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
         int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
@@ -344,6 +391,8 @@ public final class LayeredPhotoWallpaper {
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
     /** True once a load for {@code mWant*} has finished, made or not: it is not tried again. */
     private boolean mSettled;
+    /** {@link #sRevision} when the held or pending pictures were asked for. */
+    private int mWantRevision;
     private int mGeneration;
     private boolean mAnimationsOn = true;
 
@@ -424,7 +473,8 @@ public final class LayeredPhotoWallpaper {
             release();
             return;
         }
-        if (id.equals(mWantId) && placement.equals(mWantPlacement)) return;
+        int revision = sRevision;
+        if (id.equals(mWantId) && placement.equals(mWantPlacement) && revision == mWantRevision) return;
         File dir;
         try {
             dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
@@ -436,6 +486,7 @@ public final class LayeredPhotoWallpaper {
         release();
         mWantId = id;
         mWantPlacement = placement;
+        mWantRevision = revision;
         mSettled = false;
         final int generation = mGeneration;
         final String loadId = id;

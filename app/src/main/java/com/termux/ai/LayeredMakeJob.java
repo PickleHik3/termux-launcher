@@ -125,9 +125,13 @@ final class LayeredMakeJob {
         /** Makes the depth map of {@code photo} at {@code out}. */
         @NonNull Result depth(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent);
 
-        /** The subject model's mask of {@code photo} at {@code out}, by the phone's own policy. */
+        /**
+         * The subject model's mask of {@code photo} at {@code out}, by the phone's own policy.
+         * {@code downloading} hears the percent of a model fetched on the way (the CPU fallback,
+         * when the set's model does not open), so that wait shows as a download too.
+         */
         @NonNull SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
-                                       @NonNull IntConsumer percent);
+                                       @NonNull IntConsumer percent, @NonNull IntConsumer downloading);
 
         /** Hardens the mask file in place ({@link LayeredMath#harden}) and says whether what is left is empty. */
         @NonNull MaskResult harden(@NonNull File mask);
@@ -346,7 +350,9 @@ final class LayeredMakeJob {
         long created = clock.getAsLong();
         boolean modelKnownMissing = ports.remembered() == TaiSubjectChoice.Outcome.NONE;
         if (!modelKnownMissing) {
-            SubjectResult s = ports.subject(photo, subjectFile, allowMetered, pct -> report(step, pct));
+            // A fallback model fetched here reports as the download step; the overall percent holds.
+            SubjectResult s = ports.subject(photo, subjectFile, allowMetered, pct -> report(step, pct),
+                pct -> report(Step.DOWNLOAD, pct));
             if (s.cancelled || isCancelled()) {
                 cancelDone();
                 return null;
