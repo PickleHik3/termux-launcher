@@ -51,18 +51,6 @@ public class ControlBarPlacementTest {
     }
 
     @Test
-    public void theBarIsTwoRowsAndItsPadding() {
-        assertEquals(2 * 44 + 2 * 4, ControlBarPlacement.HEIGHT_DP, 0.001f);
-    }
-
-    @Test
-    public void oneRowAndTheRailAreOneRowThick() {
-        assertEquals(96f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS), 0.001f);
-        assertEquals(44f + 8f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW), 0.001f);
-        assertEquals(44f + 8f, ControlBarPlacement.thicknessDp(ControlBarForm.RAIL), 0.001f);
-    }
-
-    @Test
     public void theStackDrawnIsItsLayoutLessItsTranslation() {
         assertEquals(700f, ControlBarPlacement.drawnStackPx(700, 0f), 0f);
         // The keyboard laid out but down: the stack is drawn its keys lower.
@@ -137,5 +125,28 @@ public class ControlBarPlacementTest {
         assertEquals(0, ControlBarPlacement.workspacesBottomPx(false, 0, -5));
         assertEquals("standing on the stack: its settled bottom", 60,
             ControlBarPlacement.workspacesBottomPx(true, 60, 140));
+    }
+
+    @Test
+    public void thicknessDependsOnThePlaceOnlyInTwoRows() {
+        ControlBarPlacement.Place home = ControlBarPlacement.Place.HOME;
+        ControlBarPlacement.Place workspace = ControlBarPlacement.Place.WORKSPACE;
+        assertEquals(120f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, home), 0f);
+        assertEquals(104f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, workspace), 0f);
+        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
+            assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place), 0f);
+            assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.RAIL, place), 0f);
+        }
+    }
+
+    /** The view lays its rows from the row heights; they must sum to the size the layout asks for. */
+    @Test
+    public void theRowsAndPaddingSumToTheTwoRowThickness() {
+        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
+            assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place),
+                2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()
+                    + ControlBarPlacement.bottomRowDp(place), 0f);
+        }
+        assertEquals(44f, ControlBarPlacement.topRowDp(), 0f);
     }
 }

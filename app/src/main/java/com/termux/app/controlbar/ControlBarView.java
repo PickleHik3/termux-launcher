@@ -659,14 +659,20 @@ public final class ControlBarView extends View {
         // A–Z letters, when they are a row of the card, take the band above the bottom padding.
         float pad = dp(ControlBarPlacement.PAD_DP);
         float side = dp(SIDE_PAD_DP);
-        float row = Math.max(0f, height - mAzBandPx - 2 * pad) / lines.size();
+        boolean tall = lines.size() == 2;
+        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows.home);
+        float shared = Math.max(0f, height - mAzBandPx - 2 * pad) / lines.size();
+        float top = pad;
         for (int i = 0; i < lines.size(); i++) {
-            float top = pad + i * row;
+            // Two rows are Placement's own heights (the bar is laid out to their sum); one row is the room.
+            float row = !tall ? shared : dp(i == 0 ? ControlBarPlacement.topRowDp()
+                : ControlBarPlacement.bottomRowDp(place));
             if (lines.get(i).contains(ControlBarRows.Zone.MARKS)) {
                 mTopRowTop = top;
                 mTopRowBottom = top + row;
             }
             placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP), side, width - side);
+            top += row;
         }
     }
 
