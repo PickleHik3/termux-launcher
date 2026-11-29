@@ -485,6 +485,14 @@ screen shows. The user frames it in the wallpaper picker; every other page's vie
 from it, to its right and, for the AI page, to its left. Decided 2026-11-29 (ADR 0047), not built.
 _Avoid_: crop, safe area, focus area
 
+**Quick reply** (tiling desktop, 2026-11-29):
+A card opened by a swipe up on the **control bar** (not from Search, whose slide raises the A–Z rail,
+nor from the four-arrow button, the **Switcher**'s): the newest notification that takes a typed reply,
+with its app icon, sender, conversation title, last few lines and the reply field, typed with the
+launcher's own keyboard. Sideways moves to the next or previous conversation, Send replies and
+closes; Back, a tap outside or a swipe down closes with no change. A sheet.
+_Avoid_: reply popup, notification card (the held icon's slab)
+
 **Reach**:
 The picture a **managed wallpaper** keeps beyond its **home view**, on any of the four sides: the
 room **parallax** travels into, and for a **Layered photo** the little extra its layers need. A side

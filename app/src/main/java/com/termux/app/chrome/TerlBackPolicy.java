@@ -27,6 +27,8 @@ public final class TerlBackPolicy {
         EDIT_MODE,
         /** The Workspace list. */
         LIST,
+        /** The bar's quick reply card. */
+        QUICK_REPLY,
         /** A reading's card or a held mark's window menu. */
         SHEET,
         /** Overview. */
