@@ -35328,7 +35328,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean joinTab(long windowId, long targetId) { return mDesktop.joinTab(windowId, targetId); }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
-        @Nullable @Override public Bitmap picture(long windowId) { return mDesktop.pictureOf(windowId); }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
             // A Home page's card: the wall owns Home's page, so it moves first (review: the desktop
             // first read the wall's old page back and the Floats jumped). From a Workspace it
@@ -38283,6 +38282,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.overview.StackOverview stackOverview = new com.termux.app.overview.StackOverview(this,
             new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
         overview().setStack(stackOverview);
+        // Overview's cards show the window pictures the desktop takes.
+        stackOverview.setPictures(mTilingDesktop::pictureOf);
         // The keyboard types into Overview while it is up and hands the keys back as it closes.
         stackOverview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
         // A row the finger rests on is made ready ahead of the go (live window residency).

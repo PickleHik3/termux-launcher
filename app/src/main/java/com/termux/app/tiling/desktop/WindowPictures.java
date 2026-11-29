@@ -28,6 +28,8 @@ public final class WindowPictures {
 
     /** How long after a move a queued picture waits for the desktop to come to rest, in ms. */
     public static final long REST_DELAY_MS = 400L;
+    /** The wait between two pictures: about a frame, so at most one is taken per frame. */
+    static final long NEXT_MS = 16L;
 
     /** The window's frame, as laid out on the desktop; null when it has none now. */
     public interface Frames {
@@ -57,7 +59,7 @@ public final class WindowPictures {
             if (next != null) take(next[0], (int) next[1]);
             if (!mQueue.isEmpty()) {
                 mPosted = true;
-                mHost.postOnAnimation(this);
+                mHost.postDelayed(this, NEXT_MS);
             }
         }
     };
@@ -122,8 +124,7 @@ public final class WindowPictures {
     private void post(long delayMs) {
         if (mPosted) return;
         mPosted = true;
-        if (delayMs <= 0L) mHost.postOnAnimation(mDrain);
-        else mHost.postDelayed(mDrain, delayMs);
+        mHost.postDelayed(mDrain, Math.max(NEXT_MS, delayMs));
     }
 
     /** Window {@code windowId} closed: its picture goes at once. */
