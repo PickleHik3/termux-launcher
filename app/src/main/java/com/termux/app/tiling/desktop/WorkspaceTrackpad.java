@@ -1,6 +1,7 @@
 package com.termux.app.tiling.desktop;
 
 import android.os.SystemClock;
+import android.view.Choreographer;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
@@ -227,6 +228,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         CursorTarget.at(mScene, x, y, mTarget);
         if (mTarget.part != CursorTarget.Part.BODY) return;
         long id = mTarget.windowId;
+        flushMove();
         View view = mDesk.contentOf(id);
         if (view instanceof TerminalView) {
             ((TerminalView) view).workspacePointer(TerminalView.POINTER_SCROLL, 0, dx, dy, time);
@@ -285,6 +287,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         long id = mHovered;
         mHovered = CursorTarget.NO_WINDOW;
         if (id == CursorTarget.NO_WINDOW) return;
+        flushMove();
         View view = mDesk.contentOf(id);
         if (view != null && !(view instanceof TerminalView)) {
             dispatchGeneric(view, MotionEvent.ACTION_HOVER_EXIT, mGesture.x(), mGesture.y(), 0f, 0f, time);
@@ -300,11 +303,22 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             ((TerminalView) view).workspacePointer(action, button, mCoords[0].x, mCoords[0].y, time);
             return;
         }
+        if (action == TerminalView.POINTER_MOVE) {
+            // Motion for a Linux window or the Display is sent once a frame, the last position.
+            mMoveId = id;
+            mMoveButton = button;
+            mMoveX = x;
+            mMoveY = y;
+            mMoveTime = time;
+            if (!mMovePosted) {
+                mMovePosted = true;
+                Choreographer.getInstance().postFrameCallback(mMoveFrame);
+            }
+            return;
+        }
+        // Any other event for a window comes after the motion that preceded it.
+        flushMove();
         switch (action) {
-            case TerminalView.POINTER_MOVE:
-                if (mPressedOn == id && !mPressedHeader) dispatchTouch(view, MotionEvent.ACTION_MOVE, x, y, button, time);
-                else dispatchGeneric(view, MotionEvent.ACTION_HOVER_MOVE, x, y, 0f, 0f, time);
-                break;
             case TerminalView.POINTER_DOWN:
                 dispatchTouch(view, MotionEvent.ACTION_DOWN, x, y, button, time);
                 break;
@@ -313,6 +327,31 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
                 break;
             default:
                 break;
+        }
+    }
+
+    private boolean mMovePosted;
+    private long mMoveId = CursorTarget.NO_WINDOW;
+    private int mMoveButton;
+    private float mMoveX;
+    private float mMoveY;
+    private long mMoveTime;
+    private final Choreographer.FrameCallback mMoveFrame = frameTimeNanos -> {
+        mMovePosted = false;
+        flushMove();
+    };
+
+    /** Sends the motion waiting for the frame, if any, and forgets it. */
+    private void flushMove() {
+        long id = mMoveId;
+        if (id == CursorTarget.NO_WINDOW) return;
+        mMoveId = CursorTarget.NO_WINDOW;
+        View view = mDesk.contentOf(id);
+        if (view == null || view instanceof TerminalView) return;
+        if (mPressedOn == id && !mPressedHeader) {
+            dispatchTouch(view, MotionEvent.ACTION_MOVE, mMoveX, mMoveY, mMoveButton, mMoveTime);
+        } else {
+            dispatchGeneric(view, MotionEvent.ACTION_HOVER_MOVE, mMoveX, mMoveY, 0f, 0f, mMoveTime);
         }
     }
 
