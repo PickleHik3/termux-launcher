@@ -313,6 +313,34 @@ A wallpaper set through the launcher's own picker, of which the launcher keeps i
 Only a managed wallpaper can move with parallax; a wallpaper set anywhere else stays still.
 _Avoid_: custom wallpaper, in-app wallpaper
 
+**Layered photo**:
+A **managed wallpaper** made from one photo and held as a background, an optional **wallpaper
+clock** and the subject in front. It is made once, on purpose, from the Photo section of the
+wallpaper picker. Decided 2026-11-29 (ADR 0044, spec #464), not built.
+_Avoid_: depth wallpaper, depth photo (Depth is a glass setting), 3D wallpaper
+
+**Subject mask**:
+The part of a **Layered photo** that stands in front of the **wallpaper clock**: found by the
+phone, then added to or taken from by the user's taps, or on a smaller phone the near part of the
+picture. One mask per photo, however it was arrived at.
+_Avoid_: cut-out, foreground, segmentation
+
+**Wallpaper clock**:
+The clock drawn inside a **Layered photo**, between its background and its subject. It is part of
+the wallpaper on every page, centred when the **home page** is in front, and moves with the
+wallpaper. It is not a widget and takes no touches.
+_Avoid_: depth clock, lock clock, clock widget (that is the built-in widget on a Home page)
+
+**Wallpaper tilt**:
+A **Layered photo**'s layers moving as the phone is tilted, on Home pages only. Off unless the
+user switches it on. Tilt alone names a page motion.
+_Avoid_: gyro parallax, 3D parallax; **parallax** is the pan while pages slide
+
+**Slide depth**:
+The subject of a **Layered photo** travelling a little further than its background while the
+pages slide. Always on; it adds to **parallax** and stops when the pages stop.
+_Avoid_: layer parallax, depth parallax
+
 **Minimal mode**:
 A second saved **Terminal** layout, and nothing more. It starts with only each window's content, so
 by default the bars, the A–Z index, the extra keys and the keyboard go away, and it changes no
