@@ -722,6 +722,10 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/ai/layered/download` | `tai layered download`: downloads the whole set as one job with one progress figure |
 | POST | `/v1/ai/layered/cancel` | Stops the set's download in flight |
 | POST | `/v1/ai/layered/delete` | `tai layered delete`: removes the subject and tap-to-choose models (not the depth model) and forgets which subject model the phone runs |
+| POST | `/v1/ai/layered/make` | `tai layered make`: makes a Layered photo of one photo (download, depth, subject, fill, save) and answers when it ends |
+| POST | `/v1/ai/layered/make/cancel` | Stops the make in flight and removes its folder |
+| GET | `/v1/ai/layered/photos` | `tai layered list`: the made Layered photos, newest first |
+| POST | `/v1/ai/layered/remove` | `tai layered remove ID`: deletes a Layered photo's folder |
 
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
 
@@ -861,8 +865,23 @@ is lines: `size MB` (the whole megabytes to fetch), `download PERCENT`, then `do
 `POST /v1/ai/layered/cancel` stops it. `POST /v1/ai/layered/delete` removes the subject and tap-to-choose models
 (never the depth model, which photo shader wallpapers also use) and forgets the remembered subject choice: `{ok, deleted: [ids], failed: [ids]}`.
 
-`tai layered [status|download|cancel|delete]` calls these routes (`tai layered download` allows mobile data, shows the size,
-then one percentage; Ctrl-C cancels; `tai --json layered ...` prints the response).
+`POST /v1/ai/layered/make` takes `{photo, id, level, stream}` and makes a Layered photo of the photo at that path, in the
+app's own process (the models run in the AI runtime process as for `tai subject`), as one job with the steps `download`,
+`depth`, `subject`, `fill` and `save`. `id` instead of `photo` retries a failed make and skips the steps whose files are
+already in its folder. `level` (0 to 1) is where the depth map is cut on a phone that runs no subject model. It answers
+when the make ends, with status 200 whether it worked or not: `{ok, cancelled, code, message, id, folder, front:
+"subject"|"depth"|"none", model, empty, level, ms: {download, depth, subject, fill, save}}`; `front` is `none` when the photo
+has no usable front (the make still completes). One make at a time (`make_busy`); other codes are the depth and subject
+runs' (`insufficient_memory`, `photo_unreadable`, `depth_busy`, `runtime_unavailable`) and the download's, each with a
+plain `message`. The files are `photo.*`, `depth.png`, `subject.png`, `background.png` and `choices.json` under
+`files/wallpaper/layered/<id>/`. With `stream` and `X-TAI-Output: text` the answer is lines: `step NAME STEPPERCENT PERCENT`,
+then `done ID FOLDER` and `measure` lines, `cancelled` or `error CODE: message`; a client that leaves cancels the make.
+`POST /v1/ai/layered/make/cancel` stops it and removes its folder. `GET /v1/ai/layered/photos` answers `{ok, photos: [{id,
+folder, front, model, empty, level, createdAt}]}` and `POST /v1/ai/layered/remove` with `{id}` answers `{ok, removed, code, message}`.
+
+`tai layered [status|download|cancel|delete|list|remove ID|make --image PHOTO [--level 0-1] [--id ID]|make --stop]` calls these
+routes (`tai layered download` and `make` allow mobile data, show their progress; Ctrl-C cancels; `tai --json layered ...`
+prints the response).
 
 #### `POST /v1/tokenize`
 

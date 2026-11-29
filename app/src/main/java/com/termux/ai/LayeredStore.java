@@ -1,0 +1,299 @@
+package com.termux.ai;
+
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Where a Layered photo's files live, beside the shaders: one folder per Layered
+ * photo, new id per make.
+ *
+ * <pre>
+ * files/wallpaper/layered/&lt;id&gt;/photo.&lt;ext&gt;   the photo as given to the make (the original extension)
+ * files/wallpaper/layered/&lt;id&gt;/depth.png        the depth map: 8-bit grey, white = near
+ * files/wallpaper/layered/&lt;id&gt;/subject.png      the Subject mask: 8-bit grey at the photo's aspect, white = front
+ * files/wallpaper/layered/&lt;id&gt;/background.png   the photo with the area behind the subject filled
+ * files/wallpaper/layered/&lt;id&gt;/choices.json     {@link Choices}: how the front was found and what was chosen
+ * </pre>
+ *
+ * <p>A folder is a made Layered photo once its choices say {@code made}; until then it is a make in
+ * progress or a failed one that a retry with the same id resumes from the files it already holds
+ * ({@link #held}). Removing the Layered photo is {@link #delete}: the folder and everything in it.
+ * The plain Photo kind keeps its single managed picture elsewhere and is not touched here. The
+ * File-based methods carry no Context so the making job tests on plain files.</p>
+ */
+public final class LayeredStore {
+    static final String WALLPAPER_DIR = "wallpaper";
+    static final String LAYERED_DIR = "layered";
+    public static final String PHOTO_BASE = "photo";
+    public static final String DEPTH_FILE = "depth.png";
+    public static final String SUBJECT_FILE = "subject.png";
+    public static final String BACKGROUND_FILE = "background.png";
+    public static final String CHOICES_FILE = "choices.json";
+    /** The choices' schema; a file written by a newer schema reads as not made. */
+    public static final int SCHEMA_VERSION = 1;
+    /** A choices file longer than this is not read (it is a few hundred bytes). */
+    static final long MAX_CHOICES_BYTES = 1L << 16;
+
+    /** How the front (the subject mask) was found. */
+    public enum Front {
+        /** The subject model's mask. */
+        SUBJECT("subject"),
+        /** The depth map cut at a level, where no subject model runs. */
+        DEPTH("depth"),
+        /** No front was made yet. */
+        NONE("none");
+
+        @NonNull public final String stored;
+
+        Front(@NonNull String stored) {
+            this.stored = stored;
+        }
+
+        @NonNull
+        public static Front parse(@Nullable String value) {
+            for (Front front : values()) {
+                if (front.stored.equals(value)) return front;
+            }
+            return NONE;
+        }
+    }
+
+    /** What the make and the user chose, saved as {@link #CHOICES_FILE}; immutable. */
+    public static final class Choices {
+        @NonNull public final Front front;
+        /** The subject model that made the mask ({@code ormbg}, {@code u2net}); empty when it was not a model. */
+        @NonNull public final String model;
+        /** The depth-cut level 0..1 when {@link #front} is {@link Front#DEPTH}; NaN otherwise. */
+        public final float level;
+        /** The mask covers too little to be a front: the clock is drawn on top and the background is the photo. */
+        public final boolean empty;
+        /** Every layer is saved: the Layered photo can be opened without running a model. */
+        public final boolean made;
+        public final long createdAtMs;
+
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs) {
+            this.front = front;
+            this.model = model;
+            this.level = level;
+            this.empty = empty;
+            this.made = made;
+            this.createdAtMs = createdAtMs;
+        }
+
+        @NonNull
+        public Choices madeNow() {
+            return new Choices(front, model, level, empty, true, createdAtMs);
+        }
+
+        @NonNull
+        public String toJson() {
+            try {
+                JSONObject json = new JSONObject().put("version", SCHEMA_VERSION).put("front", front.stored)
+                    .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs);
+                if (!Float.isNaN(level)) json.put("level", (double) level);
+                return json.toString();
+            } catch (JSONException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        /** The choices {@code text} holds; null when it is not this schema's JSON. */
+        @Nullable
+        public static Choices parse(@Nullable String text) {
+            if (text == null) return null;
+            try {
+                JSONObject json = new JSONObject(text);
+                if (json.optInt("version", 0) != SCHEMA_VERSION) return null;
+                float level = json.has("level") ? (float) json.optDouble("level", Double.NaN) : Float.NaN;
+                return new Choices(Front.parse(json.optString("front", "")), json.optString("model", ""), level,
+                    json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L));
+            } catch (JSONException e) {
+                return null;
+            }
+        }
+    }
+
+    private LayeredStore() {}
+
+    /** One path segment: not empty, no separators, not {@code .} or {@code ..}, at most 128 chars. */
+    static boolean safeName(@Nullable String name) {
+        if (name == null || name.isEmpty() || name.length() > 128) return false;
+        if (".".equals(name) || "..".equals(name)) return false;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '/' || c == '\\' || c == '\0' || c == '\n' || c == ':') return false;
+        }
+        return true;
+    }
+
+    // ---- Context-based ----------------------------------------------------------------------
+
+    @NonNull
+    public static File root(@NonNull Context context) {
+        return rootIn(context.getFilesDir());
+    }
+
+    @NonNull
+    public static File dir(@NonNull Context context, @NonNull String id) {
+        return dirIn(root(context), id);
+    }
+
+    /** The made Layered photos, newest first. */
+    @WorkerThread
+    @NonNull
+    public static List<Entry> list(@NonNull Context context) {
+        return listIn(root(context));
+    }
+
+    /** Removes the Layered photo's folder and everything in it; true when it is gone. */
+    @WorkerThread
+    public static boolean delete(@NonNull Context context, @NonNull String id) {
+        return deleteIn(root(context), id);
+    }
+
+    // ---- File-based -------------------------------------------------------------------------
+
+    @NonNull
+    public static File rootIn(@NonNull File filesDir) {
+        return new File(new File(filesDir, WALLPAPER_DIR), LAYERED_DIR);
+    }
+
+    @NonNull
+    public static File dirIn(@NonNull File root, @NonNull String id) {
+        if (!safeName(id)) throw new IllegalArgumentException("bad layered id");
+        return new File(root, id);
+    }
+
+    /** A new id: safe as a folder name, unique in practice, as the shader store makes them. */
+    @NonNull
+    public static String newId() {
+        return "l" + Long.toString(System.currentTimeMillis(), 36)
+            + Integer.toString(new java.util.Random().nextInt(36 * 36), 36);
+    }
+
+    /** One made Layered photo as a list shows it. */
+    public static final class Entry {
+        @NonNull public final String id;
+        @NonNull public final Choices choices;
+
+        Entry(@NonNull String id, @NonNull Choices choices) {
+            this.id = id;
+            this.choices = choices;
+        }
+    }
+
+    @NonNull
+    public static List<Entry> listIn(@NonNull File root) {
+        List<Entry> out = new ArrayList<>();
+        File[] dirs = root.listFiles();
+        if (dirs == null) return out;
+        for (File dir : dirs) {
+            String id = dir.getName();
+            if (!dir.isDirectory() || !safeName(id)) continue;
+            Choices choices = readChoices(dir);
+            if (choices != null && choices.made) out.add(new Entry(id, choices));
+        }
+        Collections.sort(out, (a, b) -> {
+            int c = Long.compare(b.choices.createdAtMs, a.choices.createdAtMs);
+            return c != 0 ? c : a.id.compareTo(b.id);
+        });
+        return out;
+    }
+
+    /** Removes the folder and its files; true when it is gone (also when it never was). */
+    public static boolean deleteIn(@NonNull File root, @NonNull String id) {
+        return deleteDir(dirIn(root, id));
+    }
+
+    /** Removes {@code dir} and its files. */
+    public static boolean deleteDir(@NonNull File dir) {
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        dir.delete();
+        return !dir.exists();
+    }
+
+    /**
+     * Removes every folder under {@code root} that is not a made Layered photo, except {@code keepId}'s:
+     * the leftovers of failed makes, which only a retry with their own id could resume.
+     */
+    public static void deleteUnfinishedIn(@NonNull File root, @Nullable String keepId) {
+        File[] dirs = root.listFiles();
+        if (dirs == null) return;
+        for (File dir : dirs) {
+            String id = dir.getName();
+            if (!dir.isDirectory() || id.equals(keepId)) continue;
+            Choices choices = readChoices(dir);
+            if (choices == null || !choices.made) deleteDir(dir);
+        }
+    }
+
+    /** The names of the layer files {@code dir} already holds (non-empty), among depth, subject and background. */
+    @NonNull
+    public static List<String> held(@NonNull File dir) {
+        List<String> names = new ArrayList<>();
+        for (String name : new String[] {DEPTH_FILE, SUBJECT_FILE, BACKGROUND_FILE}) {
+            File file = new File(dir, name);
+            if (file.isFile() && file.length() > 0L) names.add(name);
+        }
+        return names;
+    }
+
+    /** The photo file inside {@code dir} (whatever its extension), or null. */
+    @Nullable
+    public static File photoIn(@NonNull File dir) {
+        File[] files = dir.listFiles();
+        if (files == null) return null;
+        for (File f : files) {
+            String name = f.getName();
+            if (f.isFile() && name.startsWith(PHOTO_BASE + ".")) return f;
+        }
+        return null;
+    }
+
+    /** The choices of {@code dir}; null when there are none or they are not readable. */
+    @Nullable
+    public static Choices readChoices(@NonNull File dir) {
+        File file = new File(dir, CHOICES_FILE);
+        if (!file.isFile() || file.length() > MAX_CHOICES_BYTES) return null;
+        try {
+            return Choices.parse(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Writes the choices through a temporary file, so a reader never sees half of them. */
+    public static void writeChoices(@NonNull File dir, @NonNull Choices choices) throws IOException {
+        File tmp = new File(dir, CHOICES_FILE + ".tmp");
+        Files.write(tmp.toPath(), choices.toJson().getBytes(StandardCharsets.UTF_8));
+        Files.move(tmp.toPath(), new File(dir, CHOICES_FILE).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** True when {@code dir} holds a made Layered photo: the three layers and choices that say so. */
+    public static boolean isMade(@NonNull File dir) {
+        Choices choices = readChoices(dir);
+        return choices != null && choices.made && held(dir).size() == 3;
+    }
+}
