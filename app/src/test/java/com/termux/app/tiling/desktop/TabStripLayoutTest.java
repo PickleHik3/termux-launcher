@@ -119,10 +119,11 @@ public class TabStripLayoutTest {
         assertEquals(3, h.controls());
         assertEquals((360f - 10f - 144f + 6f) * D, h.controlsLeft, EPS);
         assertTrue(h.titled);
-        // The handle moves left of the middle only to keep its target clear of the controls; the
-        // title takes the room before it.
-        assertEquals((360f - 10f - 144f + 6f - 4f - 24f) * D, h.handleCentre, EPS);
-        assertEquals(146f * D, h.tabs.widths[0], EPS);
+        // The handle sits in the middle when its target clears the controls (it does at 360dp),
+        // and moves left of it only when it would not; the title takes the room before it.
+        assertEquals(Math.min(180f, 360f - 10f - 144f + 6f - 4f - 24f) * D, h.handleCentre, EPS);
+        // The title takes the room up to the handle's target, which starts 24dp before its centre.
+        assertEquals(142f * D, h.tabs.widths[0], EPS);
         assertTrue(h.hasGrip());
         assertEquals(h.tabsRight + TabStripLayout.GAP_DP * D, h.gripLeft, EPS);
         assertEquals(h.controlsLeft - TabStripLayout.GAP_DP * D, h.gripRight, EPS);
