@@ -15,7 +15,10 @@ import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
 import com.termux.ai.LayeredStore;
+import com.termux.app.chrome.CompositionSink;
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.WallpaperBlurCache;
+import com.termux.app.wall.LayeredGlassFrame;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
@@ -65,6 +68,63 @@ public final class LayeredPhotoWallpaper {
     public interface Listener {
         void onPicturesChanged();
     }
+
+    /**
+     * What re-cutting glass's shared frame needs from the activity (ticket 473): the frame, whether
+     * the row rests, and a main-thread clock. {@link #glassHost} builds it from a handler.
+     */
+    public interface GlassHost {
+        /** The shared frame glass samples; null while there is none. */
+        @Nullable CompositionSink glassFrame();
+
+        /** True while the row stands exactly on a page and nothing moves it. */
+        boolean rowAtRest();
+
+        /** Runs {@code check} on the main thread after {@code delayMs}. */
+        void postDelayed(@NonNull Runnable check, long delayMs);
+
+        /** Forgets {@code check} if it has not run. */
+        void cancel(@NonNull Runnable check);
+
+        /** Uptime, ms. */
+        long uptimeMs();
+    }
+
+    /** A {@link GlassHost} on {@code main}'s looper. */
+    @NonNull
+    public static GlassHost glassHost(@NonNull android.os.Handler main,
+                                      @NonNull java.util.function.Supplier<CompositionSink> frame,
+                                      @NonNull java.util.function.BooleanSupplier rowAtRest) {
+        return new GlassHost() {
+            @Nullable @Override public CompositionSink glassFrame() {
+                return frame.get();
+            }
+
+            @Override public boolean rowAtRest() {
+                return rowAtRest.getAsBoolean();
+            }
+
+            @Override public void postDelayed(@NonNull Runnable check, long delayMs) {
+                main.postDelayed(check, delayMs);
+            }
+
+            @Override public void cancel(@NonNull Runnable check) {
+                main.removeCallbacks(check);
+            }
+
+            @Override public long uptimeMs() {
+                return android.os.SystemClock.uptimeMillis();
+            }
+        };
+    }
+
+    /**
+     * How long the pan must stand still before the row is asked whether it rests. Not a tuning of
+     * when glass changes: the row's own state decides; this only keeps the question off the
+     * frames of a slide, which move the pan every frame.
+     */
+    @VisibleForTesting
+    static final long REST_CHECK_QUIET_MS = 120L;
 
     /** Makes the pictures; {@link LayeredPhotoPictures#load} outside tests. */
     @VisibleForTesting
@@ -287,6 +347,24 @@ public final class LayeredPhotoWallpaper {
     private int mGeneration;
     private boolean mAnimationsOn = true;
 
+    // ---- Glass's shared frame (ticket 473): main thread, but for mComposePictures ----
+    @Nullable private GlassHost mGlass;
+    /** The composed frame last asked of glass at rest; {@link LayeredGlassFrame#FLAT} at first. */
+    private long mToldKey = LayeredGlassFrame.FLAT;
+    /** True from the first frame the layers leave the told rest until the row rests again. */
+    private boolean mGlassMoving;
+    private long mLastMovedMs;
+    private boolean mRestCheckPosted;
+    @NonNull private final Runnable mRestCheck = this::checkRest;
+    /** The pictures the worker composes from; null once they are let go. */
+    @Nullable private volatile LayeredPhotoPictures mComposePictures;
+    /** Draws the held pictures onto glass's capture, on the blur worker. Made once. */
+    @NonNull private final WallpaperBlurCache.Composer mComposer = (frame, frameRect, key) -> {
+        LayeredPhotoPictures pictures = mComposePictures;
+        return pictures == null ? null
+            : LayeredFrameComposer.compose(frame, frameRect, pictures, key);
+    };
+
     public LayeredPhotoWallpaper(@NonNull File filesDir, @NonNull Executor worker,
                                  @NonNull Executor mainThread, @NonNull Listener listener) {
         this(filesDir, worker, mainThread, listener, LayeredPhotoPictures::load,
@@ -394,10 +472,12 @@ public final class LayeredPhotoWallpaper {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: " + load.status);
             return;
         }
+        mComposePictures = null;
         if (!mStore.offer(load.pictures)) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: over budget");
             return;
         }
+        mComposePictures = load.pictures;
         mListener.onPicturesChanged();
     }
 
@@ -412,6 +492,8 @@ public final class LayeredPhotoWallpaper {
         mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
+        mComposePictures = null;
+        backToFlatGlass();
         LayeredPhotoPictures held = mStore.take();
         if (held == null) return;
         mListener.onPicturesChanged();
@@ -459,6 +541,86 @@ public final class LayeredPhotoWallpaper {
             mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_Y],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_X],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_Y]);
+        noteGlassPlacement();
+    }
+
+    // ---- Glass's shared frame ------------------------------------------------------------------
+
+    /**
+     * Re-cuts glass's shared frame where the layers part (ticket 473), through {@code host}; null
+     * stops it. The composed picture is named from {@link #mOffsets}, the very answer the
+     * wallpaper's own view was handed, so glass and the view agree on where the subject stands.
+     */
+    @MainThread
+    public void setGlassHost(@Nullable GlassHost host) {
+        if (mGlass == host) return;
+        backToFlatGlass();
+        mGlass = host;
+    }
+
+    /**
+     * Per frame the layers are placed: the first that leaves the rest glass was last told about
+     * holds glass's frame, and every one pushes the rest check back. Allocates nothing.
+     */
+    private void noteGlassPlacement() {
+        GlassHost host = mGlass;
+        if (host == null) return;
+        if (!mGlassMoving) {
+            if (LayeredGlassFrame.keyFor(mOffsets, mAnimationsOn) == mToldKey) return;
+            mGlassMoving = true;
+            CompositionSink sink = host.glassFrame();
+            if (sink != null) sink.holdComposition();
+        }
+        mLastMovedMs = host.uptimeMs();
+        if (!mRestCheckPosted) {
+            mRestCheckPosted = true;
+            host.postDelayed(mRestCheck, REST_CHECK_QUIET_MS);
+        }
+    }
+
+    /**
+     * The pan has stood still: if the row rests, glass is told which composed frame this rest
+     * wants. If it does not (a finger holds the page), the next placement looks again.
+     */
+    @VisibleForTesting
+    void checkRest() {
+        mRestCheckPosted = false;
+        GlassHost host = mGlass;
+        if (host == null || !mGlassMoving) return;
+        long quietMs = host.uptimeMs() - mLastMovedMs;
+        if (quietMs < REST_CHECK_QUIET_MS) {
+            mRestCheckPosted = true;
+            host.postDelayed(mRestCheck, REST_CHECK_QUIET_MS - quietMs);
+            return;
+        }
+        if (!host.rowAtRest()) return;
+        mGlassMoving = false;
+        long key = mStore.held() == null ? LayeredGlassFrame.FLAT
+            : LayeredGlassFrame.keyFor(mOffsets, mAnimationsOn);
+        mToldKey = key;
+        CompositionSink sink = host.glassFrame();
+        if (sink != null) sink.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : mComposer);
+    }
+
+    /** Glass goes back to the photo's frames; nothing when it already samples them. */
+    private void backToFlatGlass() {
+        GlassHost host = mGlass;
+        if (host == null) return;
+        if (mRestCheckPosted) {
+            mRestCheckPosted = false;
+            host.cancel(mRestCheck);
+        }
+        if (!mGlassMoving && mToldKey == LayeredGlassFrame.FLAT) return;
+        mGlassMoving = false;
+        mToldKey = LayeredGlassFrame.FLAT;
+        CompositionSink sink = host.glassFrame();
+        if (sink != null) sink.wantComposition(LayeredGlassFrame.FLAT, null);
+    }
+
+    /** The composed frame last asked of glass. For tests. */
+    @VisibleForTesting
+    long toldGlassKey() {
+        return mToldKey;
     }
 
     /** The policy's last answer, in {@link LayeredPhotoLayers#answerInto}'s slots. For tests. */
