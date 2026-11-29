@@ -293,7 +293,7 @@ public final class DockIconCache {
     }
 
     @NonNull
-    private LauncherIconStore.Artwork rawArtworkDetailed(@NonNull LauncherAppEntry entry) {
+    public LauncherIconStore.Artwork rawArtworkDetailed(@NonNull LauncherAppEntry entry) {
         if (entry.icon != null) return LauncherIconStore.Artwork.kept(entry.icon);
         LauncherIconStore.Artwork stored = artworkSource == null
             ? LauncherIconStore.Artwork.kept(null) : artworkSource.artworkDetailed(entry);
