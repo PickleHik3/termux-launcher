@@ -9822,8 +9822,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         placeLayeredPhoto(mWallpaperParallax.offsetPx());
                     }
                 });
+            // Glass's shared frame is re-cut where the layers part, once the row rests (#473).
+            mLayeredPhoto.setGlassHost(com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper
+                .glassHost(main, () -> mChrome == null ? null : mChrome.blurCache(),
+                    this::wallpaperRowAtRest));
         }
         return mLayeredPhoto;
+    }
+
+    /**
+     * True while the wallpaper's row stands exactly on a stop and nothing moves it: no drag or
+     * slide of the wall, no settle of the pan, no Home swipe or window nudge part way.
+     */
+    private boolean wallpaperRowAtRest() {
+        if (mWallpaperParallaxHeld || mWallpaperParallaxSettle != null
+            || mPaneWallController == null || mPaneWallController.wall().isMoving()) {
+            return false;
+        }
+        float at = mPaneWallController.rowPosition();
+        return Math.abs(at - Math.round(at)) < 1e-3f;
     }
 
     /**
