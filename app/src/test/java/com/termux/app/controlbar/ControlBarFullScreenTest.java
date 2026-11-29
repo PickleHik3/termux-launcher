@@ -43,6 +43,7 @@ public class ControlBarFullScreenTest {
     private boolean fullScreen;
     private int leaveCalls;
     private boolean surface;
+    private List<TilingWindow> frontWindows = Collections.emptyList();
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
 
@@ -229,6 +230,16 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
+    @Test public void theIdleDropWaitsWhileTheWorkspaceMenuIsUp() {
+        // The menu opens on a Workspace that holds a window.
+        frontWindows = com.termux.app.tiling.TilingStack.firstStart(0, "/home").workspace(1).windows();
+        enterFullScreen();
+        raiseByHandle();
+        bar.onPlaceHeld();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS * 3));
+        assertTrue(barShown());
+    }
+
     @Test public void theCardBringUpWhileRaisedKeepsTheBarUpUntilItCloses() {
         enterFullScreen();
         raiseByHandle();
@@ -361,7 +372,7 @@ public class ControlBarFullScreenTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return Place.workspace(1); }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
+        @NonNull @Override public List<TilingWindow> frontWindows() { return frontWindows; }
         @Nullable @Override public TilingWindow frontMainWindow() { return null; }
         @Override public long frontFocusedWindowId() { return -1; }
         @Override public boolean focusWindow(long windowId) { return true; }

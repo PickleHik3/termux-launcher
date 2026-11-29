@@ -246,6 +246,84 @@ public class TilingDesktopTest {
         assertEquals(bounds(frame(desktop, 1))[2], bounds(frame(desktop, 3))[2]);
     }
 
+    /**
+     * Window 1 opened full width, then New window here twice: the first halves it (window 2 a half
+     * column right of it), the second stacks window 3 under window 2. Returns column 1, the stack.
+     */
+    private int stackedColumn(@NonNull TilingDesktop desktop) {
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        idle();
+        desktop.split();
+        idle();
+        assertEquals("two columns, the second a stack", 2, desktop.stack().workspace(1).groups().size());
+        assertEquals(2, desktop.stack().workspace(1).groups().get(1).windows().size());
+        return 1;
+    }
+
+    @Test public void newWindowHereHalvesThenStacksThenOpensANewColumn() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int whole = bounds(frame(desktop, 1))[2];
+
+        desktop.split();
+        idle();
+        assertEquals("a full column halves", 2, desktop.stack().workspace(1).groups().size());
+        assertEquals(bounds(frame(desktop, 1))[2], bounds(frame(desktop, 2))[2], 1);
+        assertTrue("narrower than it was", bounds(frame(desktop, 1))[2] < whole);
+
+        desktop.split();
+        idle();
+        assertEquals("a half column stacks", 2, desktop.stack().workspace(1).groups().size());
+        assertEquals(2, desktop.stack().workspace(1).groups().get(1).windows().size());
+
+        desktop.split();
+        idle();
+        assertEquals("a stacked window opens a new column", 3, desktop.stack().workspace(1).groups().size());
+        assertEquals(4, desktop.frontFocusedWindowId());
+    }
+
+    @Test public void splitStacksANewTerminalBelowTheFocusedOne() {
+        TilingDesktop desktop = start();
+        stackedColumn(desktop);
+
+        TilingWorkspace one = desktop.stack().workspace(1);
+        assertEquals("one column holds both", Arrays.asList(2L, 3L),
+            Arrays.asList(one.groups().get(1).windows().get(0).id(), one.groups().get(1).windows().get(1).id()));
+        assertEquals(3, desktop.frontFocusedWindowId());
+    }
+
+    @Test public void splitInPortraitStacksTheNewTerminalUnderTheFocusedOne() {
+        TilingDesktop desktop = start();
+        stackedColumn(desktop);
+
+        int[] top = bounds(frame(desktop, 2));
+        int[] bottom = bounds(frame(desktop, 3));
+        assertEquals("the new terminal is as wide as the one above", top[2], bottom[2]);
+        assertTrue("top over bottom", top[1] + top[3] <= bottom[1]);
+        assertEquals(3, desktop.frontFocusedWindowId());
+    }
+
+    @Test public void theWindowMenusSplitSplitsThatWindow() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        desktop.focusWindow(1);
+        idle();
+        com.termux.app.controlbar.ControlBar.WindowActions actions =
+            com.termux.app.controlbar.ControlBar.windowActionsOf(desktop);
+
+        assertTrue(actions.split(2));
+        idle();
+
+        TilingWorkspace one = desktop.stack().workspace(1);
+        assertEquals("window 2's column holds the new terminal under it", 2, one.groups().get(1).windows().size());
+        assertEquals(2, one.groups().get(1).windows().get(0).id());
+    }
+
     @Test public void splitInLandscapeHalvesTheColumnIntoTwoSideBySide() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+land");
         TilingDesktop desktop = start();
@@ -347,6 +425,58 @@ public class TilingDesktopTest {
      * window, its glass lagging at the laid-out height. The room the frame grows into wears the
      * window's own glass and its shell's tint, as the rest of the window does, while it drags.
      */
+    @Test public void aGapDragGrowsTheWindowsOwnGlassNotADarkSlab() {
+        TilingDesktop desktop = start();
+        desktop.setWindowLook(glassLook());
+        int column = stackedColumn(desktop);
+        TilingDesktopView.WindowFrame top = frame(desktop, 2);
+        assertTrue("the window wears the Windows glass", top.wearsBackdropGlass());
+        int width = top.getWidth();
+        int laid = top.getHeight();
+        // On screen before the drag, as on the phone: its glass has been drawn at its laid size.
+        top.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, laid,
+            android.graphics.Bitmap.Config.ARGB_8888)));
+
+        desktop.onGapDragBegin(TilingInput.stackGap(column));
+        desktop.onGapDrag(TilingInput.stackGap(column), 0f, 200f);
+        idle();
+
+        assertEquals("nothing laid out while it drags", laid, top.getHeight());
+        assertTrue("its Live glass records the room it may grow into", top.liveReachPx() >= 200);
+        assertEquals("the glass is drawn at the box", laid + 200, top.getBackground().getBounds().height());
+        android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(width, laid + 200,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        top.draw(new android.graphics.Canvas(shot));
+        int body = shot.getPixel(width / 2, laid - 40);
+        int grown = shot.getPixel(width / 2, laid + 100);
+        assertEquals("the grown room looks as the window's body does",
+            Integer.toHexString(body), Integer.toHexString(grown));
+
+        desktop.onGapDragEnd();
+        idle();
+        top.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, top.getHeight(),
+            android.graphics.Bitmap.Config.ARGB_8888)));
+        assertEquals("laid out on release", laid + 200, top.getHeight(), 2);
+        assertEquals("and only while it drags", 0, top.liveReachPx());
+        assertEquals("the glass is the frame's own size again", top.getHeight(),
+            top.getBackground().getBounds().height());
+    }
+
+    @Test public void aDragOnTheGapInAStackSharesTheColumnsHeightOnRelease() {
+        TilingDesktop desktop = start();
+        int column = stackedColumn(desktop);
+        int topBefore = bounds(frame(desktop, 2))[3];
+
+        desktop.onGapDragBegin(TilingInput.stackGap(column));
+        desktop.onGapDrag(TilingInput.stackGap(column), 0f, 120f);
+        idle();
+        assertEquals("nothing laid out yet", topBefore, bounds(frame(desktop, 2))[3]);
+        desktop.onGapDragEnd();
+        idle();
+
+        assertEquals(topBefore + 120, bounds(frame(desktop, 2))[3], 2);
+    }
+
     /**
      * Windows that wear the stored-frame glass the activity builds ({@code SharedFrameDrawable} over
      * a wallpaper frame, aimed where the window stands on screen), the frame one even colour.
@@ -607,6 +737,30 @@ public class TilingDesktopTest {
         assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
         idle();
         assertEquals("back to the width it had", half, bounds(frame(desktop, 2))[2]);
+    }
+
+    @Test public void theFullWidthToggleBelongsToTheColumnAndForgetsClosedWindows() {
+        TilingDesktop desktop = start();
+        stackedColumn(desktop);
+        desktop.focusWindow(2);
+        idle();
+        int half = bounds(frame(desktop, 2))[2];
+
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
+        idle();
+        assertTrue(bounds(frame(desktop, 2))[2] > half);
+        // Focus moves within the stack; the chord still gives the column its width back.
+        desktop.focusWindow(3);
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
+        idle();
+        assertEquals(half, bounds(frame(desktop, 2))[2]);
+        assertEquals(0, desktop.fullWidthEntriesForTest());
+
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
+        assertEquals(2, desktop.fullWidthEntriesForTest());
+        desktop.closeShellWindowNow(3);
+        idle();
+        assertEquals("a closed window's entry goes", 1, desktop.fullWidthEntriesForTest());
     }
 
     @Test public void shiftArrowOnAStackedWindowJoinsTheNeighboursColumnAtItsWidth() {
@@ -2006,6 +2160,40 @@ public class TilingDesktopTest {
         assertFalse(desktop.isWorkspaceInFront());
         assertTrue("the settled slide commits Home", !host.commits.isEmpty()
             && host.commits.get(host.commits.size() - 1).isHome());
+    }
+
+    @Test public void aWindowCarriedOntoAnothersCentreJoinsItAsATab() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        float[] from = centreOf(frame(desktop, 2));
+        float[] one = centreOf(frame(desktop, 1));
+
+        desktop.toggleNavigation();
+        idle();
+        carry(from[0], from[1], one[0], one[1]);
+
+        assertEquals(1, desktop.stack().workspace(1).groups().size());
+        assertEquals(TileGroup.Mode.TABS, desktop.stack().workspace(1).groups().get(0).mode());
+    }
+
+    @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        float[] from = centreOf(frame(desktop, 2));
+        float[] one = centreOf(frame(desktop, 1));
+        float nearEdge = one[0] - frame(desktop, 1).getWidth() * 0.45f;
+
+        desktop.toggleNavigation();
+        idle();
+        // The last move is on window 1's left edge band; the lift, in its centre.
+        carry(from[0], from[1], nearEdge, one[1], one[0], one[1]);
+
+        assertEquals("joined as a tab", 1, desktop.stack().workspace(1).groups().size());
+        assertEquals(TileGroup.Mode.TABS, desktop.stack().workspace(1).groups().get(0).mode());
     }
 
     @Test public void aDropBeforeTheFirstColumnOrIntoAnEmptyWorkspaceMovesTheWindowThere() {

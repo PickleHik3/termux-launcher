@@ -25,6 +25,21 @@ public class StackOverviewModelTest {
     // ---- rows ------------------------------------------------------------------------------------
 
     @Test
+    public void aWorkspaceRowCarriesItsNameAndLayoutAndEveryRowTakesWindows() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.renameWorkspace(1, "build");
+
+        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();
+
+        assertEquals("build", rows.get(1).name);
+        assertEquals(WorkspaceLayout.AUTO, rows.get(1).layout);
+        assertNull(rows.get(0).layout);
+        assertTrue("Home's, as Floats", rows.get(0).takesWindows);
+        assertTrue(rows.get(1).takesWindows);
+        assertTrue(rows.get(2).takesWindows);
+    }
+
+    @Test
     public void oneRowForHomeThenEveryWorkspaceTopToBottomEndingWithTheWaitingOne() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         stack.openIn(Place.workspace(2), SHELL, false);
