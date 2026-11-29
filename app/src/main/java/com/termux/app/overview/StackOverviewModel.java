@@ -3,7 +3,6 @@ package com.termux.app.overview;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.DwindleTree;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 import com.termux.app.tiling.TileGroup;
@@ -267,10 +266,8 @@ public final class StackOverviewModel {
     static final float ROOM_HEIGHT = 1600f;
 
     /**
-     * {@code workspace}'s layout as a card draws it, window {@code lit}'s tile (or Float) lit. Under
-     * Scrolling every tile group is a column of equal width, a stacked column's windows one over
-     * the other; under Dwindle the Workspace's own split tree (its layout state, as the desktop
-     * keeps it) with its splits where they are. A group of tabs is one tile, lit when any of its
+     * {@code workspace}'s layout as a card draws it, window {@code lit}'s tile (or Float) lit. Every
+     * tile group is a column of equal width, a stacked column's windows one over the other. A group of tabs is one tile, lit when any of its
      * tabs is. Floats stand over the tiles, each a step down and right of the last. No text: the
      * panes are blocks. A minimised window is not drawn (its card stays, and a tap on it shows it);
      * a maximised window in focus fills the picture.
@@ -283,9 +280,6 @@ public final class StackOverviewModel {
         TilingWindow focused = workspace.focusedWindow();
         if (focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()) {
             return new CardFacts.Workspace(pane(focused.id() == lit), floating(floats, lit));
-        }
-        if (workspace.layout() == WorkspaceLayout.DWINDLE) {
-            return new CardFacts.Workspace(dwindleTree(workspace, lit), floating(floats, lit));
         }
         List<CardFacts.Node> tiles = new ArrayList<>();
         for (TileGroup group : workspace.groups()) {
@@ -342,89 +336,6 @@ public final class StackOverviewModel {
         }
         return node;
     }
-
-    /**
-     * A Dwindle Workspace's tree as panes: its saved tree brought to its tiles (a tile the tree has
-     * not met yet splits the one before it, as the desktop would) and laid out with no gaps, then
-     * read back into splits from the tiles' rooms.
-     */
-    @Nullable
-    private static CardFacts.Node dwindleTree(@NonNull TilingWorkspace workspace, long lit) {
-        List<DwindleTree.Tile> tiles = DwindleTree.tilesOf(workspace);
-        if (tiles.isEmpty()) return null;
-        DwindleTree saved = DwindleTree.decode(workspace.layoutState());
-        DwindleTree tree = saved != null ? saved : DwindleTree.empty();
-        tree.sync(tiles, ROOM_WIDTH, ROOM_HEIGHT, 0f);
-        List<ScrollingLayoutPolicy.Placement> placements =
-            tree.layout(ROOM_WIDTH, ROOM_HEIGHT, 0f, 0f).layout.placements;
-        List<Room> rooms = new ArrayList<>(placements.size());
-        for (ScrollingLayoutPolicy.Placement p : placements) {
-            boolean on = false;
-            for (DwindleTree.Tile tile : tiles) {
-                if (tile.shown != p.windowId) continue;
-                for (long id : tile.windows) on |= id == lit;
-            }
-            rooms.add(new Room(p.left, p.top, p.right, p.bottom, pane(on || p.windowId == lit)));
-        }
-        return guillotine(rooms, 0f, 0f, ROOM_WIDTH, ROOM_HEIGHT);
-    }
-
-    /** One tile's room in a laid-out tree. */
-    static final class Room {
-        final float left;
-        final float top;
-        final float right;
-        final float bottom;
-        @NonNull final CardFacts.Pane pane;
-
-        Room(float left, float top, float right, float bottom, @NonNull CardFacts.Pane pane) {
-            this.left = left;
-            this.top = top;
-            this.right = right;
-            this.bottom = bottom;
-            this.pane = pane;
-        }
-    }
-
-    /**
-     * The splits that cut {@code rooms}, which tile ({@code l}, {@code t}, {@code r}, {@code b})
-     * with no gaps: the first straight cut across the whole room that leaves every room on one side
-     * (side by side before stacked), each side read the same way. Rooms no straight cut separates
-     * share the room evenly, side by side.
-     */
-    @NonNull
-    static CardFacts.Node guillotine(@NonNull List<Room> rooms, float l, float t, float r, float b) {
-        if (rooms.size() == 1) return rooms.get(0).pane;
-        for (int pass = 0; pass < 2; pass++) {
-            boolean across = pass == 0;
-            for (Room room : rooms) {
-                float cut = across ? room.right : room.bottom;
-                if (cut <= (across ? l : t) + EPSILON || cut >= (across ? r : b) - EPSILON) continue;
-                List<Room> first = new ArrayList<>();
-                List<Room> second = new ArrayList<>();
-                boolean clean = true;
-                for (Room other : rooms) {
-                    float start = across ? other.left : other.top;
-                    float end = across ? other.right : other.bottom;
-                    if (end <= cut + EPSILON) first.add(other);
-                    else if (start >= cut - EPSILON) second.add(other);
-                    else {
-                        clean = false;
-                        break;
-                    }
-                }
-                if (!clean || first.isEmpty() || second.isEmpty()) continue;
-                CardFacts.Node a = across ? guillotine(first, l, t, cut, b) : guillotine(first, l, t, r, cut);
-                CardFacts.Node c = across ? guillotine(second, cut, t, r, b) : guillotine(second, l, cut, r, b);
-                return new CardFacts.Split(across, cut - (across ? l : t), (across ? r : b) - cut, a, c);
-            }
-        }
-        List<CardFacts.Node> panes = new ArrayList<>(rooms.size());
-        for (Room room : rooms) panes.add(room.pane);
-        return even(panes, true);
-    }
-
-    private static final float EPSILON = 0.5f;
 
     private static boolean blank(@Nullable String text) {
         return text == null || text.trim().isEmpty();

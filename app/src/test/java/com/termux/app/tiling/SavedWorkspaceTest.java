@@ -136,33 +136,6 @@ public class SavedWorkspaceTest {
     }
 
     @Test
-    public void aDwindleTreeFollowsItsWindowsToTheirNewIds() {
-        TilingStack source = TilingStack.empty(0);
-        long a = source.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long b = source.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
-        long c = source.openIn(Place.workspace(1), WindowSpec.shell("/c"), false);
-        source.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertTrue(source.joinTab(c, b));
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(source.workspace(1)), 1000f, 2000f, 8f);
-        source.setLayoutState(1, tree.encode());
-        float[] before = tree.roomOf(b, 1000f, 2000f, 8f);
-
-        TilingStack target = TilingStack.firstStart(0, "/home");
-        SavedWorkspace.Loaded loaded = SavedWorkspace.of(source, 1, Collections.emptyMap()).loadInto(target, null);
-
-        TilingWorkspace workspace = target.workspace(loaded.number);
-        DwindleTree restored = DwindleTree.decode(workspace.layoutState());
-        assertNotNull(restored);
-        restored.sync(DwindleTree.tilesOf(workspace), 1000f, 2000f, 8f);
-        long newB = loaded.ids.get(b);
-        assertTrue(Arrays.equals(before, restored.roomOf(newB, 1000f, 2000f, 8f)));
-        DwindleTree.Tile tile = restored.tileOf(newB);
-        assertTrue(Arrays.equals(new long[] {newB, loaded.ids.get(c)}, tile.windows));
-        assertNotNull(restored.tileOf(loaded.ids.get(a)));
-    }
-
-    @Test
     public void aDisplayTheStackHasAlreadyAndAnyAssistantAreLeftOut() {
         TilingStack source = TilingStack.empty(0);
         source.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);

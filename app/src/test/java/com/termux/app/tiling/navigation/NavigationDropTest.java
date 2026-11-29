@@ -28,7 +28,7 @@ public class NavigationDropTest {
         tile(4L, 2, 1020f, 0f, 1510f, 2000f));
 
     private static NavigationDrop.Drop scrolling(long carried, float x, float y) {
-        return NavigationDrop.at(COLUMNS, false, carried, x, y, CATCH, SPAN);
+        return NavigationDrop.at(COLUMNS, carried, x, y, CATCH, SPAN);
     }
 
     @Test
@@ -39,33 +39,55 @@ public class NavigationDropTest {
     }
 
     @Test
+    public void theCentreZoneEndsWhereTheEdgeBandBegins() {
+        // Window 1 is 490 wide, its middle at 245: the centre is 0.4 of the half-width, 98px each way.
+        assertEquals(NavigationDrop.Type.TAB, scrolling(4L, 245f + 96f, 1000f).type);
+        NavigationDrop.Drop edge = scrolling(4L, 245f + 100f, 1000f);
+        assertEquals(NavigationDrop.Type.SIDE, edge.type);
+        assertEquals(NavigationDrop.Side.RIGHT, edge.side);
+        // The lit band is a third of the window, along its right edge.
+        assertEquals(490f - 490f * NavigationDrop.EDGE_BAND, edge.left, 0.01f);
+        assertEquals(490f, edge.right, 0.01f);
+    }
+
+    @Test
     public void aWindowsTopOrBottomHalfStacksAboveOrBelowIt() {
         NavigationDrop.Drop top = scrolling(4L, 245f, 150f);
         assertEquals(NavigationDrop.Type.SIDE, top.type);
         assertEquals(NavigationDrop.Side.TOP, top.side);
         assertEquals(1L, top.targetId);
-        // What it lights: the top half of the window.
+        // What it lights: a band along the top, a third of the window deep.
         assertEquals(0f, top.top, 0.01f);
-        assertEquals(1000f, top.bottom, 0.01f);
+        assertEquals(2000f / 3f, top.bottom, 0.01f);
 
         NavigationDrop.Drop bottom = scrolling(4L, 245f, 1900f);
         assertEquals(NavigationDrop.Side.BOTTOM, bottom.side);
-        assertEquals(1000f, bottom.top, 0.01f);
+        assertEquals(2000f - 2000f / 3f, bottom.top, 0.01f);
     }
 
     @Test
-    public void aWindowsLeftOrRightHalfTakesThatSide() {
-        // Under Dwindle one tile filling the room: its left and right halves.
-        NavigationDrop.Drop left = NavigationDrop.at(Collections.singletonList(tile(1L, 0, 0f, 0f, 1000f, 2000f)),
-            true, 9L, 60f, 1000f, CATCH, SPAN);
+    public void aWindowsLeftOrRightHalfGoesBesideItWithABandAThirdDeepLit() {
+        // One window filling the room: its left and right halves; the glow a third of it deep.
+        List<NavigationDrop.Tile> one = Collections.singletonList(tile(1L, 0, 0f, 0f, 1000f, 2000f));
+        NavigationDrop.Drop left = NavigationDrop.at(one, 9L, 120f, 1000f, CATCH, SPAN);
         assertEquals(NavigationDrop.Type.SIDE, left.type);
         assertEquals(NavigationDrop.Side.LEFT, left.side);
-        assertEquals(500f, left.right, 0.01f);
+        assertEquals(0f, left.left, 0.01f);
+        assertEquals(1000f / 3f, left.right, 0.01f);
 
-        NavigationDrop.Drop right = NavigationDrop.at(Collections.singletonList(tile(1L, 0, 0f, 0f, 1000f, 2000f)),
-            true, 9L, 940f, 1000f, CATCH, SPAN);
+        NavigationDrop.Drop right = NavigationDrop.at(one, 9L, 880f, 1000f, CATCH, SPAN);
         assertEquals(NavigationDrop.Side.RIGHT, right.side);
-        assertEquals(500f, right.left, 0.01f);
+        assertEquals(1000f - 1000f / 3f, right.left, 0.01f);
+        assertEquals(1000f, right.right, 0.01f);
+    }
+
+    @Test
+    public void theCentreGlowsAsTheWholeTargetWindow() {
+        NavigationDrop.Drop drop = scrolling(4L, 245f, 1000f);
+        assertEquals(0f, drop.left, 0.01f);
+        assertEquals(490f, drop.right, 0.01f);
+        assertEquals(0f, drop.top, 0.01f);
+        assertEquals(2000f, drop.bottom, 0.01f);
     }
 
     @Test
@@ -81,7 +103,7 @@ public class NavigationDropTest {
             tile(5L, 0, 0f, 0f, 490f, 990f),
             tile(6L, 0, 0f, 1010f, 490f, 2000f),
             tile(7L, 1, 510f, 0f, 1000f, 2000f));
-        NavigationDrop.Drop first = NavigationDrop.at(stacked, false, 5L, -5f, 400f, CATCH, SPAN);
+        NavigationDrop.Drop first = NavigationDrop.at(stacked, 5L, -5f, 400f, CATCH, SPAN);
         assertEquals(NavigationDrop.Type.COLUMN, first.type);
         assertEquals(6L, first.targetId);
         assertEquals(NavigationDrop.Side.LEFT, first.side);
@@ -122,7 +144,7 @@ public class NavigationDropTest {
 
     @Test
     public void anEmptyPlaceTakesTheWindowAsItsFirstColumn() {
-        NavigationDrop.Drop drop = NavigationDrop.at(Collections.<NavigationDrop.Tile>emptyList(), false,
+        NavigationDrop.Drop drop = NavigationDrop.at(Collections.<NavigationDrop.Tile>emptyList(),
             4L, 500f, 500f, CATCH, SPAN);
         assertEquals(NavigationDrop.Type.COLUMN, drop.type);
         assertEquals(NONE, drop.targetId);
@@ -155,21 +177,5 @@ public class NavigationDropTest {
         assertEquals(NavigationDrop.Type.SIDE, within.type);
         assertEquals(2L, within.targetId);
         assertEquals(NavigationDrop.Side.TOP, within.side);
-    }
-
-    @Test
-    public void underDwindleAGapGoesToTheNearestTilesFacingSide() {
-        List<NavigationDrop.Tile> tiles = Arrays.asList(
-            tile(1L, 0, 0f, 0f, 490f, 2000f),
-            tile(2L, 1, 510f, 0f, 1000f, 2000f));
-        // Just right of tile 1's edge, in the gap: tile 1's right side, as its right half would.
-        NavigationDrop.Drop drop = NavigationDrop.at(tiles, true, 9L, 495f, 1000f, CATCH, SPAN);
-        assertEquals(NavigationDrop.Type.SIDE, drop.type);
-        assertEquals(1L, drop.targetId);
-        assertEquals(NavigationDrop.Side.RIGHT, drop.side);
-        // Under Dwindle a tile's sides are halves everywhere: no column gaps.
-        NavigationDrop.Drop top = NavigationDrop.at(tiles, true, 9L, 755f, 100f, CATCH, SPAN);
-        assertEquals(NavigationDrop.Side.TOP, top.side);
-        assertEquals(2L, top.targetId);
     }
 }

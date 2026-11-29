@@ -25,6 +25,21 @@ public class StackOverviewModelTest {
     // ---- rows ------------------------------------------------------------------------------------
 
     @Test
+    public void aWorkspaceRowCarriesItsNameAndLayoutAndEveryRowTakesWindows() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.renameWorkspace(1, "build");
+
+        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();
+
+        assertEquals("build", rows.get(1).name);
+        assertEquals(WorkspaceLayout.AUTO, rows.get(1).layout);
+        assertNull(rows.get(0).layout);
+        assertTrue("Home's, as Floats", rows.get(0).takesWindows);
+        assertTrue(rows.get(1).takesWindows);
+        assertTrue(rows.get(2).takesWindows);
+    }
+
+    @Test
     public void oneRowForHomeThenEveryWorkspaceTopToBottomEndingWithTheWaitingOne() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         stack.openIn(Place.workspace(2), SHELL, false);
@@ -95,22 +110,6 @@ public class StackOverviewModelTest {
 
         assertEquals(0, model.frontRow());
         assertFalse(model.rows().get(1).cards.get(0).front);
-    }
-
-    @Test
-    public void aWorkspaceRowCarriesItsNameAndLayoutAndEveryRowTakesWindows() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.renameWorkspace(1, "build");
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-
-        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();
-
-        assertEquals("build", rows.get(1).name);
-        assertEquals(WorkspaceLayout.DWINDLE, rows.get(1).layout);
-        assertNull(rows.get(0).layout);
-        assertTrue("Home's, as Floats", rows.get(0).takesWindows);
-        assertTrue(rows.get(1).takesWindows);
-        assertTrue(rows.get(2).takesWindows);
     }
 
     @Test
@@ -225,68 +224,6 @@ public class StackOverviewModelTest {
         assertTrue(forFirst instanceof CardFacts.Pane);
         assertTrue(((CardFacts.Pane) forFirst).active);
         assertTrue(((CardFacts.Pane) forSecond).active);
-    }
-
-    @Test
-    public void dwindleDrawsTheWorkspacesOwnTreeTwoTilesStackedInPortrait() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        long second = stack.openIn(Place.workspace(1), SHELL, false);
-
-        CardFacts.Split root = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), second).root;
-
-        assertFalse("a portrait tile splits along its longer side", root.sideBySide);
-        assertTrue(((CardFacts.Pane) root.b).active);
-    }
-
-    @Test
-    public void dwindleKeepsTheTreesOwnRatiosAndSplits() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        stack.openIn(Place.workspace(1), SHELL, false);
-        long third = stack.openIn(Place.workspace(1), SHELL, false);
-        com.termux.app.tiling.DwindleTree tree = com.termux.app.tiling.DwindleTree.empty();
-        tree.sync(com.termux.app.tiling.DwindleTree.tilesOf(stack.workspace(1)), 1000f, 1600f, 0f);
-        tree.setRatio(0, 0.3f);
-        stack.setLayoutState(1, tree.encode());
-
-        CardFacts.Split root = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), third).root;
-
-        assertEquals(0.3f, root.weightA / (root.weightA + root.weightB), 0.01f);
-        CardFacts.Split rest = (CardFacts.Split) root.b;
-        assertTrue("the second split crosses the first", rest.sideBySide != root.sideBySide);
-        assertTrue(((CardFacts.Pane) rest.b).active);
-    }
-
-    @Test
-    public void aTabbedDwindleTileIsOnePaneLitForEachTab() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        long first = stack.workspace(1).windows().get(0).id();
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        long second = stack.openIn(Place.workspace(1), SHELL, false);
-        stack.joinTab(second, first);
-
-        CardFacts.Node root = StackOverviewModel.schematic(stack.workspace(1), first).root;
-
-        assertTrue(root instanceof CardFacts.Pane);
-        assertTrue(((CardFacts.Pane) root).active);
-    }
-
-    @Test
-    public void roomsNoStraightCutSeparatesShareTheRoomEvenly() {
-        // A pinwheel of four rooms around a fifth: no cut crosses the whole room.
-        List<StackOverviewModel.Room> rooms = java.util.Arrays.asList(
-            room(0, 0, 60, 30), room(60, 0, 100, 60), room(40, 60, 100, 100), room(0, 30, 40, 100),
-            room(40, 30, 60, 60));
-
-        CardFacts.Node node = StackOverviewModel.guillotine(rooms, 0, 0, 100, 100);
-
-        assertTrue(node instanceof CardFacts.Split);
-        assertTrue(((CardFacts.Split) node).sideBySide);
-    }
-
-    private static StackOverviewModel.Room room(float l, float t, float r, float b) {
-        return new StackOverviewModel.Room(l, t, r, b, new CardFacts.Pane(false, false, null));
     }
 
     @Test

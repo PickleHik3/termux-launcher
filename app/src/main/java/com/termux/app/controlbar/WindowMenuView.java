@@ -444,11 +444,11 @@ public final class WindowMenuView extends FrameLayout {
                 return flat ? context.getString(R.string.window_menu_move_to, place) : place;
             }
             case TAB: {
-                String name = windowName(context, row.name, row.kind);
+                String name = joinName(context, row);
                 return flat ? context.getString(R.string.window_menu_tab_with, name) : name;
             }
             case STACK: {
-                String name = windowName(context, row.name, row.kind);
+                String name = joinName(context, row);
                 return flat ? context.getString(R.string.window_menu_stack_with, name) : name;
             }
             case EDIT_LOOK: return context.getString(R.string.window_menu_edit_look);
@@ -475,6 +475,13 @@ public final class WindowMenuView extends FrameLayout {
         return row.name == null || row.name.isEmpty()
             ? context.getString(R.string.window_menu_workspace, number)
             : context.getString(R.string.window_menu_named_workspace, number, row.name);
+    }
+
+    /** A Tab with or Stack with row's window: its mark number and name, so each can be told apart. */
+    @NonNull
+    static String joinName(@NonNull Context context, @NonNull WindowMenu.Row row) {
+        String name = windowName(context, row.name, row.kind);
+        return row.mark > 0 ? context.getString(R.string.window_menu_window_mark, row.mark, name) : name;
     }
 
     /** A window's name, or its kind's when it has none. */

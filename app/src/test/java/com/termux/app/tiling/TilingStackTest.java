@@ -465,16 +465,6 @@ public class TilingStackTest {
 
     // ---- layouts ---------------------------------------------------------------------------------
 
-    @Test
-    public void aNewWorkspaceStartsInScrollingAndCanSwitchToDwindle() {
-        TilingStack stack = TilingStack.empty(1);
-        openInto(stack, 1);
-        assertEquals(WorkspaceLayout.SCROLLING, stack.workspace(1).layout());
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertEquals(WorkspaceLayout.DWINDLE, stack.workspace(1).layout());
-        assertEquals(WorkspaceLayout.SCROLLING, stack.workspace(2).layout());
-    }
-
     // ---- saved form ------------------------------------------------------------------------------
 
     @Test
@@ -491,7 +481,6 @@ public class TilingStackTest {
         long floating = stack.open(WindowSpec.assistant());
         stack.setFloat(floating, true);
         stack.setPinned(floating, true);
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
         stack.setLayoutState(1, "{\"split\":0.5}");
         stack.renameWorkspace(1, "work");
         stack.reportArea(app, 500);
@@ -508,14 +497,14 @@ public class TilingStackTest {
         assertEquals(tab, back.focusedWindowId());
         TilingWorkspace one = back.workspace(1);
         assertEquals("work", one.name());
-        assertEquals(WorkspaceLayout.DWINDLE, one.layout());
+        assertEquals(WorkspaceLayout.AUTO, one.layout());
         assertEquals("{\"split\":0.5}", one.layoutState());
-        // Dwindle unstacked the stacked column; the tabs stay one tile.
-        assertEquals(3, one.groups().size());
+        // The tab group and the stacked column both keep their shape.
+        assertEquals(2, one.groups().size());
         assertEquals(TileGroup.Mode.TABS, one.groups().get(0).mode());
         assertEquals(Arrays.asList(shell, tab), idsOf(one.groups().get(0).windows()));
-        assertEquals(Arrays.asList(app), idsOf(one.groups().get(1).windows()));
-        assertEquals(Arrays.asList(stacked), idsOf(one.groups().get(2).windows()));
+        assertEquals(TileGroup.Mode.STACK, one.groups().get(1).mode());
+        assertEquals(Arrays.asList(app, stacked), idsOf(one.groups().get(1).windows()));
         assertEquals(Arrays.asList(floating), idsOf(one.floats()));
         assertTrue(back.window(floating).isPinned());
         assertEquals("/home/src", back.window(shell).workingDirectory());
@@ -573,6 +562,47 @@ public class TilingStackTest {
         TileGroup group = stack.workspace(1).groups().get(0);
         assertEquals(a, group.active().id());
         assertEquals(a, stack.focusedWindowId());
+    }
+
+    @Test
+    public void aGroupedWindowJoiningATileBringsOnlyItselfAndOneDropAddsOneTab() {
+        TilingStack stack = TilingStack.empty(1);
+        stack.goTo(Place.workspace(1));
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        long c = stack.open(SHELL);
+        long d = stack.open(SHELL);
+        assertTrue(stack.joinTab(b, a));
+        assertEquals(2, stack.workspace(1).groups().get(0).windows().size());
+
+        // c carried onto the group's tile: the group has three tabs, no more.
+        assertTrue(stack.joinTab(c, a));
+        assertEquals(3, stack.workspace(1).groups().get(0).windows().size());
+
+        // d is joined to c (already a tab of the group): d joins, the group is not dragged along.
+        assertTrue(stack.joinTab(d, c));
+        assertEquals(4, stack.workspace(1).groups().get(0).windows().size());
+
+        // A tab let go on its own group moves within it and adds nothing.
+        stack.joinTab(d, a);
+        assertEquals(4, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(1, stack.workspace(1).groups().size());
+    }
+
+    @Test
+    public void aGroupedTabDroppedOnAnotherTileLeavesItsGroupWithTheRest() {
+        TilingStack stack = TilingStack.empty(1);
+        stack.goTo(Place.workspace(1));
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        long c = stack.open(SHELL);
+        assertTrue(stack.joinTab(b, a));
+
+        assertTrue(stack.joinTab(b, c));
+
+        assertEquals(2, stack.workspace(1).groups().size());
+        assertEquals(1, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(2, stack.workspace(1).groups().get(1).windows().size());
     }
 
     @Test
@@ -870,64 +900,6 @@ public class TilingStackTest {
         assertEquals(1, stack.firstOfKind(WindowKind.SHELL).id());
     }
 
-    @Test
-    public void switchingToDwindleUnstacksEachColumnAndKeepsTabs() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 1);
-        long c = openInto(stack, 1);
-        long d = openInto(stack, 1);
-        assertTrue(stack.stack(b, a));
-        assertTrue(stack.joinTab(d, c));
-        stack.focusWindow(b);
-
-        assertTrue(stack.setLayout(1, WorkspaceLayout.DWINDLE));
-
-        TilingWorkspace one = stack.workspace(1);
-        assertEquals(WorkspaceLayout.DWINDLE, one.layout());
-        assertEquals(3, one.groups().size());
-        assertEquals(Arrays.asList(a), idsOf(one.groups().get(0).windows()));
-        assertEquals(Arrays.asList(b), idsOf(one.groups().get(1).windows()));
-        assertEquals(Arrays.asList(c, d), idsOf(one.groups().get(2).windows()));
-        assertEquals(TileGroup.Mode.TABS, one.groups().get(2).mode());
-        assertEquals(b, stack.focusedWindowId());
-    }
-
-    @Test
-    public void switchingToScrollingUntabsEachTileIntoColumnsInOrder() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 1);
-        long c = openInto(stack, 1);
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertTrue(stack.joinTab(b, a));
-        assertTrue(stack.joinTab(c, b));
-        stack.focusWindow(b);
-
-        assertTrue(stack.setLayout(1, WorkspaceLayout.SCROLLING));
-
-        TilingWorkspace one = stack.workspace(1);
-        assertEquals(3, one.groups().size());
-        for (TileGroup group : one.groups()) {
-            assertEquals(TileGroup.Mode.STACK, group.mode());
-            assertEquals(1, group.windows().size());
-        }
-        assertEquals(Arrays.asList(a, b, c), idsOf(one.tiledWindows()));
-        assertEquals(b, stack.focusedWindowId());
-    }
-
-    @Test
-    public void dwindleTakesNoStackButTakesTabs() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 1);
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-
-        assertFalse(stack.stack(b, a));
-        assertTrue(stack.joinTab(b, a));
-        assertEquals(1, stack.workspace(1).groups().size());
-    }
-
     // ---- full screen (#426) ----------------------------------------------------------------------
 
     @Test
@@ -1010,7 +982,6 @@ public class TilingStackTest {
         long app = source.openIn(Place.workspace(1), WindowSpec.linuxApp("firefox", "Firefox"), false);
         long tab = source.openIn(Place.workspace(1), WindowSpec.shell("/tab"), false);
         long floating = source.openIn(Place.workspace(1), WindowSpec.shell("/float"), true);
-        source.setLayout(1, WorkspaceLayout.DWINDLE);
         assertTrue(source.joinTab(tab, app));
         assertTrue(source.setPinned(floating, true));
         source.renameWorkspace(1, "dev");
@@ -1029,7 +1000,7 @@ public class TilingStackTest {
         TilingWorkspace copy = target.workspace(2);
         assertTrue(target.workspace(3).isEmpty());
         assertEquals("dev", copy.name());
-        assertEquals(WorkspaceLayout.DWINDLE, copy.layout());
+        assertEquals(WorkspaceLayout.AUTO, copy.layout());
         assertEquals("the layout state is the caller's to renumber", "{\"kept\":true}", copy.layoutState());
         assertEquals(2, copy.groups().size());
         assertEquals(TileGroup.Mode.TABS, copy.groups().get(1).mode());

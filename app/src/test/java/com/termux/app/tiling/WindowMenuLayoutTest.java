@@ -66,51 +66,6 @@ public class WindowMenuLayoutTest {
     }
 
     @Test
-    public void aMinimisedWindowHasNoDwindleTileAndItsSiblingTakesTheRoom() {
-        TilingStack stack = withShells(2);
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), W, H, GAP);
-        stack.setMinimised(2, true);
-
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), W, H, GAP);
-        DwindleTree.Tiles tiles = tree.layout(W, H, GAP, 0f);
-
-        assertEquals(1, tiles.layout.placements.size());
-        assertEquals(H, placementOf(tiles.layout, 1).bottom, 0.01f);
-    }
-
-    @Test
-    public void aReorderedDwindleWorkspaceMovesTheWindowsAndKeepsTheTiles() {
-        TilingStack stack = withShells(3);
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), W, H, GAP);
-        ScrollingLayoutPolicy.Layout before = tree.layout(W, H, GAP, 0f).layout;
-        ScrollingLayoutPolicy.Placement firstRoom = placementOf(before, 1);
-        ScrollingLayoutPolicy.Placement thirdRoom = placementOf(before, 3);
-
-        stack.moveWithin(1, 2);
-        assertTrue(tree.reorder(DwindleTree.tilesOf(stack.workspace(1))));
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), W, H, GAP);
-        ScrollingLayoutPolicy.Layout after = tree.layout(W, H, GAP, 0f).layout;
-
-        // Window 2 now stands where 1 stood, and 1 where 3 stood.
-        assertEquals(firstRoom.left, placementOf(after, 2).left, 0.01f);
-        assertEquals(firstRoom.top, placementOf(after, 2).top, 0.01f);
-        assertEquals(thirdRoom.left, placementOf(after, 1).left, 0.01f);
-        assertEquals(thirdRoom.top, placementOf(after, 1).top, 0.01f);
-    }
-
-    @Test
-    public void aReorderThatChangesTheTilesIsLeftToTheSync() {
-        TilingStack stack = withShells(2);
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), W, H, GAP);
-        stack.open(WindowSpec.shell(null));
-
-        assertEquals(false, tree.reorder(DwindleTree.tilesOf(stack.workspace(1))));
-    }
-
-    @Test
     public void aMaximisedWindowFillsTheRoomAloneWhereTheScreenIs() {
         TilingStack stack = withShells(3);
         ScrollingLayoutPolicy.State state = ScrollingColumns.sync(stack.workspace(1), null, PORTRAIT);
@@ -137,22 +92,4 @@ public class WindowMenuLayoutTest {
         assertSame(layout, MaximisedLayout.over(layout, 99, 0f, W, H));
     }
 
-    @Test
-    public void aMaximisedDwindleTileDropsTheTabStrips() {
-        TilingStack stack = withShells(2);
-        stack.joinTab(2, 1);
-        stack.open(WindowSpec.shell(null));
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), W, H, GAP);
-        DwindleTree.Tiles tiles = tree.layout(W, H, GAP, 40f);
-        assertEquals(1, tiles.strips.size());
-
-        DwindleTree.Tiles max = MaximisedLayout.over(tiles, 3, W, H);
-
-        assertNotNull(max);
-        assertEquals(0, max.strips.size());
-        assertEquals(1, max.layout.placements.size());
-        assertEquals(3, max.layout.placements.get(0).windowId);
-        assertEquals(W, max.layout.placements.get(0).right, 0.01f);
-    }
 }

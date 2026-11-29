@@ -17,7 +17,6 @@ import androidx.annotation.Nullable;
 import com.termux.app.place.StackScene;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -49,7 +48,6 @@ public class ControlBarRideViewTest {
 
     private final List<String> calls = new ArrayList<>();
     private final boolean frontTakesKeyboard = false;
-    @Nullable private final WorkspaceLayout frontLayout = WorkspaceLayout.SCROLLING;
     private List<TilingWindow> windows = Collections.emptyList();
     private long focused = -1;
     private final com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
@@ -289,11 +287,6 @@ public class ControlBarRideViewTest {
         @Override public void newTerminal() { calls.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { calls.add("desktop keyboard"); return frontTakesKeyboard; }
         @Override public boolean toggleFrontMouseMode() { calls.add("desktop mouse"); return true; }
-        @Nullable @Override public WorkspaceLayout frontLayout() { return frontLayout; }
-        @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) {
-            calls.add("layout " + layout.key);
-            return true;
-        }
         @Override public boolean frontFullScreen() { return false; }
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
 

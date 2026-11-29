@@ -71,7 +71,7 @@ public class WindowMenuViewTest {
         assertEquals(Arrays.asList("‹  Back", "New Workspace", "Home"), strings(card.rowLabels()));
         card.clickRow(0);
         card.clickRow(4);
-        assertEquals(Arrays.asList("‹  Back", "App"), strings(card.rowLabels()));
+        assertEquals(Arrays.asList("‹  Back", "2 · App"), strings(card.rowLabels()));
         card.clickRow(1);
         assertEquals(Arrays.asList("TAB 2"), chosen);
     }

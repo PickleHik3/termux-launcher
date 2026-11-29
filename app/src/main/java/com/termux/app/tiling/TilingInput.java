@@ -6,6 +6,8 @@ import androidx.annotation.Nullable;
 import com.termux.app.wall.BorderDrag;
 import com.termux.launcherctl.LauncherToolRegistry;
 
+import java.util.List;
+
 /**
  * The tracer's ways into the stack's moves (#418), before the control bar (#424), the leader
  * (#438) and the four-edge border hold (#432) replace them:
@@ -27,7 +29,7 @@ import com.termux.launcherctl.LauncherToolRegistry;
 public final class TilingInput {
 
     /** A move of the stack, or nothing for input that stays where it was going. */
-    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_TERMINAL, NEW_TERMINAL_LEFT, SPLIT, CLOSE, TOGGLE_LAYOUT,
+    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_TERMINAL, NEW_TERMINAL_LEFT, SPLIT, CLOSE,
         FLOAT, PIN, TOGGLE_FULLSCREEN, MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, TAB,
         // Round 3's chord table (K1-K10).
         SPLIT_OTHER, CONSUME_LEFT, CONSUME_RIGHT, WIDTH_NEXT, WIDTH_PREVIOUS, NARROWER, WIDER, SHORTER, TALLER,
@@ -62,8 +64,6 @@ public final class TilingInput {
                 return workspaceInFront ? Command.LEFT : Command.NONE;
             case LauncherToolRegistry.TOOL_WINDOW_CLOSE:
                 return workspaceInFront ? Command.CLOSE : Command.NONE;
-            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
-                return workspaceInFront ? Command.TOGGLE_LAYOUT : Command.NONE;
             // The focused window floats or tiles, and a Float pins or unpins (#421): on Home too,
             // where the focused window is a Home page's Float. Only the desktop runs them.
             case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
@@ -129,6 +129,22 @@ public final class TilingInput {
     /** The Workspace number 1…10 that {@code tool} ({@code workspace.go.N}) goes to, or 0 for another tool. */
     public static int workspaceToGo(@Nullable String tool) {
         return numbered(tool, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX);
+    }
+
+    /** The window number 1…10 that {@code tool} ({@code window.go.N}) focuses in the row, or 0 for another tool. */
+    public static int windowToGo(@Nullable String tool) {
+        return numbered(tool, LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX);
+    }
+
+    /**
+     * The id of window {@code number} (from 1) of {@code workspace}, counted in mark order: every
+     * tiled window group by group, a tab group's tabs and a column's stacked windows included,
+     * then the Floats (2026-11-29). {@link TilingStack#NO_WINDOW} past the last one.
+     */
+    public static long windowNumbered(@Nullable TilingWorkspace workspace, int number) {
+        if (workspace == null || number < 1) return TilingStack.NO_WINDOW;
+        List<TilingWindow> windows = workspace.windows();
+        return number <= windows.size() ? windows.get(number - 1).id() : TilingStack.NO_WINDOW;
     }
 
     /** The Workspace number 1…9 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
@@ -248,7 +264,7 @@ public final class TilingInput {
     @NonNull
     public static Zone withSide(@NonNull Zone zone, @NonNull BorderDrag.Border side) {
         if (zone.side == side) return zone;
-        return new Zone(zone.kind, side, zone.column, zone.centreX, zone.centreY, zone.split, zone.sideBySide);
+        return new Zone(zone.kind, side, zone.column, zone.centreX, zone.centreY);
     }
 
     /** Whether {@code zone} is on the desktop's outer edge: the air round the windows or a full-screen window's band. */
@@ -272,11 +288,6 @@ public final class TilingInput {
             /** The gap between a column's two stacked windows: a hold steps up or down, a drag resizes. */
             STACK_GAP,
             /**
-             * Air between Dwindle tiles: a hold steps to the tile on the held side; on a split's
-             * gap ({@link #split} 0 or more) a drag resizes.
-             */
-            TILE_GAP,
-            /**
              * The outer band of a full-screen window, which leaves no air round it
              * ({@link #windowEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
              */
@@ -287,43 +298,31 @@ public final class TilingInput {
 
         static final Zone NONE = new Zone(Kind.CONTENT, BorderDrag.Border.NONE, -1, 0f, 0f);
 
-        /** For a TILE_GAP on a split's gap, the split ({@link DwindleTree.Gap#split}); else -1. */
-        public final int split;
-        /** For that split, whether its sides stand side by side (its gap moves sideways). */
-        public final boolean sideBySide;
-
         @NonNull public final Kind kind;
         /** The way a hold steps: the border for OUTER, the nearer side for a gap, NONE for CONTENT. */
         @NonNull public final BorderDrag.Border side;
-        /** The left column of a COLUMN_GAP, the column of a STACK_GAP, the held tile's index for a TILE_GAP, else -1. */
+        /** The left column of a COLUMN_GAP, the column of a STACK_GAP, else -1. */
         public final int column;
         /** The middle of a gap in the view's coordinates; 0 elsewhere. */
         public final float centreX;
         public final float centreY;
 
         Zone(@NonNull Kind kind, @NonNull BorderDrag.Border side, int column, float centreX, float centreY) {
-            this(kind, side, column, centreX, centreY, -1, false);
-        }
-
-        Zone(@NonNull Kind kind, @NonNull BorderDrag.Border side, int column, float centreX, float centreY,
-             int split, boolean sideBySide) {
             this.kind = kind;
             this.side = side;
             this.column = column;
             this.centreX = centreX;
             this.centreY = centreY;
-            this.split = split;
-            this.sideBySide = sideBySide;
         }
 
         /** Whether a drag here resizes: a gap between windows, never the air round them (round 3). */
         public boolean resizes() {
-            return kind == Kind.COLUMN_GAP || kind == Kind.STACK_GAP || (kind == Kind.TILE_GAP && split >= 0);
+            return kind == Kind.COLUMN_GAP || kind == Kind.STACK_GAP;
         }
 
-        /** Whether a drag here moves sideways (a column gap, a side-by-side split) rather than up and down. */
+        /** Whether a drag here moves sideways (a column gap) rather than up and down. */
         public boolean dragsSideways() {
-            return kind == Kind.COLUMN_GAP || (kind == Kind.TILE_GAP && sideBySide);
+            return kind == Kind.COLUMN_GAP;
         }
     }
 
@@ -337,13 +336,6 @@ public final class TilingInput {
     @NonNull
     public static Zone stackGap(int column) {
         return new Zone(Zone.Kind.STACK_GAP, BorderDrag.Border.TOP, column, 0f, 0f);
-    }
-
-    /** A press on Dwindle split {@code split}'s gap, its sides {@code sideBySide} or top over bottom. */
-    @NonNull
-    public static Zone splitGap(int split, boolean sideBySide) {
-        return new Zone(Zone.Kind.TILE_GAP, sideBySide ? BorderDrag.Border.LEFT : BorderDrag.Border.TOP, -1,
-            0f, 0f, split, sideBySide);
     }
 
     /** The touch strip every gap between windows takes, in dp, centred on the gap (round 3). */
@@ -408,86 +400,6 @@ public final class TilingInput {
             }
         }
         return Zone.NONE;
-    }
-
-    /**
-     * {@link #zoneAt} for a Dwindle Workspace laid out as {@code tiles}: the air round the room is
-     * OUTER; inside it a press on no tile and no tab strip is a TILE_GAP, held toward the nearest
-     * tile (its index in {@code tiles}' placements, the side it lies on); a tile or a tab strip is
-     * CONTENT.
-     */
-    @NonNull
-    public static Zone zoneAtTiles(float x, float y, float width, float top, float bottom,
-                                   float roomLeft, float roomTop, float roomRight, float roomBottom,
-                                   @NonNull DwindleTree.Tiles tiles) {
-        return zoneAtTiles(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom, tiles, 0f);
-    }
-
-    /**
-     * {@link #zoneAtTiles} with each split's gap taking a strip {@code stripPx} across
-     * ({@link #GAP_STRIP_DP}): a press in it is a TILE_GAP naming its split, held toward the tile on
-     * the press's side of the gap, even where the strip lies over that tile's edge.
-     */
-    @NonNull
-    public static Zone zoneAtTiles(float x, float y, float width, float top, float bottom,
-                                   float roomLeft, float roomTop, float roomRight, float roomBottom,
-                                   @NonNull DwindleTree.Tiles tiles, float stripPx) {
-        BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom);
-        if (border != BorderDrag.Border.NONE) return new Zone(Zone.Kind.OUTER, border, -1, 0f, 0f);
-        if (x < roomLeft || x >= roomRight || y < roomTop || y >= roomBottom || y < top || y >= bottom) {
-            return Zone.NONE;
-        }
-        float px = x - roomLeft;
-        float py = y - roomTop;
-        for (DwindleTree.TabStrip strip : tiles.strips) {
-            if (px >= strip.left && px < strip.right && py >= strip.top && py < strip.bottom) return Zone.NONE;
-        }
-        DwindleTree.Gap gap = tiles.gapAt(px, py, Math.max(0f, stripPx) / 2f);
-        java.util.List<ScrollingLayoutPolicy.Placement> laid = tiles.layout.placements;
-        if (gap != null) {
-            // The tile on the press's side of the gap, nearest the press: the one a hold steps to.
-            boolean before = gap.sideBySide ? px < gap.centre() : py < gap.centre();
-            int target = -1;
-            float targetDistance = Float.MAX_VALUE;
-            for (int i = 0; i < laid.size(); i++) {
-                ScrollingLayoutPolicy.Placement p = laid.get(i);
-                boolean onSide = gap.sideBySide ? (before ? p.right <= gap.centre() : p.left >= gap.centre())
-                    : (before ? p.bottom <= gap.centre() : p.top >= gap.centre());
-                if (!onSide) continue;
-                float dx = px < p.left ? p.left - px : (px >= p.right ? px - p.right : 0f);
-                float dy = py < p.top ? p.top - py : (py >= p.bottom ? py - p.bottom : 0f);
-                float distance = Math.max(dx, dy);
-                if (distance < targetDistance) {
-                    targetDistance = distance;
-                    target = i;
-                }
-            }
-            BorderDrag.Border side = gap.sideBySide ? (before ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT)
-                : (before ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM);
-            return new Zone(Zone.Kind.TILE_GAP, side, target, x, y, gap.split, gap.sideBySide);
-        }
-        int nearest = -1;
-        float nearestDistance = Float.MAX_VALUE;
-        BorderDrag.Border side = BorderDrag.Border.NONE;
-        java.util.List<ScrollingLayoutPolicy.Placement> placements = laid;
-        for (int i = 0; i < placements.size(); i++) {
-            ScrollingLayoutPolicy.Placement p = placements.get(i);
-            float tileTop = p.top;
-            for (DwindleTree.TabStrip strip : tiles.strips) {
-                if (strip.left == p.left && strip.right == p.right && strip.bottom == p.top) tileTop = strip.top;
-            }
-            float dx = px < p.left ? p.left - px : (px >= p.right ? px - p.right : 0f);
-            float dy = py < tileTop ? tileTop - py : (py >= p.bottom ? py - p.bottom : 0f);
-            if (dx == 0f && dy == 0f) return Zone.NONE;
-            float distance = Math.max(dx, dy);
-            if (distance >= nearestDistance) continue;
-            nearest = i;
-            nearestDistance = distance;
-            if (dx >= dy) side = px < p.left ? BorderDrag.Border.RIGHT : BorderDrag.Border.LEFT;
-            else side = py < tileTop ? BorderDrag.Border.BOTTOM : BorderDrag.Border.TOP;
-        }
-        if (nearest < 0) return Zone.NONE;
-        return new Zone(Zone.Kind.TILE_GAP, side, nearest, x, y);
     }
 
     /**

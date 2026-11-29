@@ -13,7 +13,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -36,7 +35,6 @@ public class ControlBarTest {
     private final List<String> calls = new ArrayList<>();
     private boolean frontTakesKeyboard;
     private List<ControlBarView.PinnedApp> resolvablePins = Collections.emptyList();
-    @Nullable private WorkspaceLayout frontLayout = WorkspaceLayout.SCROLLING;
     private ControlBar bar;
     private List<TilingWindow> windows = Collections.emptyList();
     private long focused = -1;
@@ -152,18 +150,13 @@ public class ControlBarTest {
         assertEquals(Arrays.asList("split", "new terminal", "search"), calls);
     }
 
-    @Test public void theWorkspaceMenusLayoutRowSetsTheLayout() {
-        bar.onLayoutChosen(WorkspaceLayout.DWINDLE);
-        assertEquals(Collections.singletonList("layout dwindle"), calls);
-    }
-
     @Test public void theWorkspaceMenusSaveRowAsksTheDesktopToSave() {
         bar.onSaveChosen();
         assertEquals(Collections.singletonList("save"), calls);
     }
 
     @Test public void aHoldOnHomesBadgeOpensNoMenu() {
-        frontLayout = null;
+        front = Place.home(0);
         bar.onPlaceHeld();
         assertEquals(Collections.emptyList(), calls);
     }
@@ -173,18 +166,11 @@ public class ControlBarTest {
         assertEquals(Collections.singletonList("overview"), calls);
     }
 
-    @Test public void theLayoutRowsCheckTheOneInUse() {
-        List<WorkspaceMenu.Row> rows = WorkspaceMenu.layoutRows(WorkspaceLayout.DWINDLE);
-        assertEquals(2, rows.size());
-        assertEquals(WorkspaceLayout.SCROLLING, rows.get(0).layout);
-        assertEquals(false, rows.get(0).checked);
-        assertEquals(WorkspaceLayout.DWINDLE, rows.get(1).layout);
-        assertEquals(true, rows.get(1).checked);
-    }
+    @NonNull private Place front = Place.workspace(1);
 
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
-        @NonNull @Override public Place front() { return Place.workspace(1); }
+        @NonNull @Override public Place front() { return front; }
         @NonNull @Override public List<TilingWindow> frontWindows() { return windows; }
         @Nullable @Override public TilingWindow frontMainWindow() { return null; }
         @Override public long frontFocusedWindowId() { return focused; }
@@ -194,11 +180,6 @@ public class ControlBarTest {
         @Override public void newTerminal() { calls.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { calls.add("desktop keyboard"); return frontTakesKeyboard; }
         @Override public boolean toggleFrontMouseMode() { calls.add("desktop mouse"); return true; }
-        @Nullable @Override public WorkspaceLayout frontLayout() { return frontLayout; }
-        @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) {
-            calls.add("layout " + layout.key);
-            return true;
-        }
         @Override public boolean frontFullScreen() { return fullScreen; }
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
 

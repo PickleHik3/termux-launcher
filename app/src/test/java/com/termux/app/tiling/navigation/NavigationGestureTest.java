@@ -127,4 +127,12 @@ public class NavigationGestureTest {
         g.down(0f, 0f, 1000L);
         assertEquals(1000L + LONG_PRESS, g.longPressAt());
     }
+
+    @Test
+    public void aFingerPickedUpFromATabCarriesAndItsLiftDrops() {
+        NavigationGesture g = gesture();
+        g.pickUp(10f, 20f, 0L);
+        assertEquals(NavigationGesture.Phase.CARRYING, g.phase());
+        assertEquals(NavigationGesture.Outcome.DROP, g.up(30f, 40f, 5L));
+    }
 }

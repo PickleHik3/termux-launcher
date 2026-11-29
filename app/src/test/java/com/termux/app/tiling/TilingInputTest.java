@@ -271,11 +271,35 @@ public class TilingInputTest {
     }
 
     @Test
-    public void theLayoutToggleIsTheWorkspacesOnly() {
-        assertEquals(TilingInput.Command.TOGGLE_LAYOUT,
+    public void theRetiredLayoutToggleIsNoCommand() {
+        // ADR 0045: Auto is the one layout.
+        assertEquals(TilingInput.Command.NONE,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, true));
         assertEquals(TilingInput.Command.NONE,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, false));
+    }
+
+    @Test
+    public void windowNIsCountedInMarkOrderTabsAndStackedIncluded() {
+        // 2026-11-29: leader+N counts every window the bar's marks show, a hidden tab included.
+        TilingStack stack = TilingStack.empty(1);
+        long a = stack.open(WindowSpec.shell("/home"));
+        long b = stack.open(WindowSpec.shell("/home"));
+        long c = stack.open(WindowSpec.shell("/home"));
+        long d = stack.open(WindowSpec.shell("/home"));
+        // b and c share a tile as tabs, b shown: c is hidden and still counted.
+        assertTrue(stack.joinTab(c, b));
+        stack.focusWindow(b);
+        TilingWorkspace workspace = stack.workspace(stack.placeOf(a).workspaceNumber());
+        assertEquals(a, TilingInput.windowNumbered(workspace, 1));
+        assertEquals(b, TilingInput.windowNumbered(workspace, 2));
+        assertEquals(c, TilingInput.windowNumbered(workspace, 3));
+        assertEquals(d, TilingInput.windowNumbered(workspace, 4));
+        assertEquals(TilingStack.NO_WINDOW, TilingInput.windowNumbered(workspace, 5));
+        assertEquals(TilingStack.NO_WINDOW, TilingInput.windowNumbered(null, 1));
+        assertEquals(3, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + "3"));
+        assertEquals(10, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + "10"));
+        assertEquals(0, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "3"));
     }
 
     @Test
@@ -297,34 +321,6 @@ public class TilingInputTest {
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, false));
     }
 
-    @Test
-    public void betweenDwindleTilesAHoldGoesToTheNearestTileAndATabStripIsContent() {
-        TilingStack stack = TilingStack.empty(1);
-        for (int i = 0; i < 3; i++) stack.openIn(Place.workspace(1), WindowSpec.shell(null), false);
-        stack.joinTab(3, 2);
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), 1000f, 2000f, 20f);
-        DwindleTree.Tiles tiles = tree.layout(1000f, 2000f, 20f, 30f);
-        // Room at (10, 10); window 1 above (0..990), the tabbed tile below (1010..2000, strip to 1040).
-
-        TilingInput.Zone above = TilingInput.zoneAtTiles(500f, 10f + 995f, 1020f, 0f, 2020f,
-            10f, 10f, 1010f, 2010f, tiles);
-        assertEquals(TilingInput.Zone.Kind.TILE_GAP, above.kind);
-        assertEquals(BorderDrag.Border.TOP, above.side);
-        assertEquals(1, tiles.layout.placements.get(above.column).windowId);
-
-        TilingInput.Zone below = TilingInput.zoneAtTiles(500f, 10f + 1005f, 1020f, 0f, 2020f,
-            10f, 10f, 1010f, 2010f, tiles);
-        assertEquals(BorderDrag.Border.BOTTOM, below.side);
-        assertEquals(3, tiles.layout.placements.get(below.column).windowId);
-
-        assertEquals(TilingInput.Zone.Kind.CONTENT, TilingInput.zoneAtTiles(500f, 10f + 1020f, 1020f, 0f,
-            2020f, 10f, 10f, 1010f, 2010f, tiles).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, TilingInput.zoneAtTiles(500f, 500f, 1020f, 0f,
-            2020f, 10f, 10f, 1010f, 2010f, tiles).kind);
-        assertEquals(TilingInput.Zone.Kind.OUTER, TilingInput.zoneAtTiles(5f, 500f, 1020f, 0f,
-            2020f, 10f, 10f, 1010f, 2010f, tiles).kind);
-    }
 
     // ---- round 3: every gap takes a 24 dp strip ------------------------------------------------------
 
@@ -371,25 +367,6 @@ public class TilingInputTest {
         assertFalse(z.resizes());
     }
 
-    @Test
-    public void aDwindleSplitsGapStripNamesItsSplitAndTheTileOnThePressesSide() {
-        TilingStack stack = TilingStack.empty(1);
-        for (int i = 0; i < 2; i++) stack.openIn(Place.workspace(1), WindowSpec.shell(null), false);
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), 1000f, 2000f, 20f);
-        DwindleTree.Tiles tiles = tree.layout(1000f, 2000f, 20f, 30f);
-        // Window 1 above (0..990), window 2 below (1010..2000); the room at (10, 10).
-        TilingInput.Zone overTop = TilingInput.zoneAtTiles(500f, 10f + 980f, 1020f, 0f, 2020f,
-            10f, 10f, 1010f, 2010f, tiles, 48f);
-        assertEquals(TilingInput.Zone.Kind.TILE_GAP, overTop.kind);
-        assertEquals(0, overTop.split);
-        assertFalse(overTop.sideBySide);
-        assertTrue(overTop.resizes());
-        assertEquals(BorderDrag.Border.TOP, overTop.side);
-        assertEquals(1, tiles.layout.placements.get(overTop.column).windowId);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, TilingInput.zoneAtTiles(500f, 10f + 970f, 1020f, 0f,
-            2020f, 10f, 10f, 1010f, 2010f, tiles, 48f).kind);
-    }
 
     @Test
     public void theChordTablesToolsAreCommandsAndWorkspaceTenIsOne() {

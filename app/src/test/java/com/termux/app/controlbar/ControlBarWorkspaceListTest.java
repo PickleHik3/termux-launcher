@@ -22,7 +22,6 @@ import androidx.annotation.Nullable;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -53,7 +52,6 @@ public class ControlBarWorkspaceListTest {
     private final List<String> calls = new ArrayList<>();
     private final List<Place> went = new ArrayList<>();
     private final boolean frontTakesKeyboard = false;
-    @Nullable private final WorkspaceLayout frontLayout = null;
     private List<TilingWindow> windows = Collections.emptyList();
     private long focused = -1;
     private final TilingStack stack = TilingStack.firstStart(1, "/home");
@@ -294,11 +292,6 @@ public class ControlBarWorkspaceListTest {
         @Override public void newTerminal() { calls.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { calls.add("desktop keyboard"); return frontTakesKeyboard; }
         @Override public boolean toggleFrontMouseMode() { calls.add("desktop mouse"); return true; }
-        @Nullable @Override public WorkspaceLayout frontLayout() { return frontLayout; }
-        @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) {
-            calls.add("layout " + layout.key);
-            return true;
-        }
         @Override public boolean frontFullScreen() { return false; }
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
 

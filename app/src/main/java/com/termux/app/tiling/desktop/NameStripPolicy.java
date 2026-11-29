@@ -2,7 +2,7 @@ package com.termux.app.tiling.desktop;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.DwindleTree;
+import com.termux.app.tiling.ScrollingColumns;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,11 +16,11 @@ final class NameStripPolicy {
     private NameStripPolicy() {}
 
     @NonNull
-    static List<Long> named(@NonNull Collection<Long> live, @NonNull List<DwindleTree.TabStrip> strips) {
+    static List<Long> named(@NonNull Collection<Long> live, @NonNull List<ScrollingColumns.TabStrip> strips) {
         List<Long> out = new ArrayList<>();
         for (long id : live) {
             boolean onStrip = false;
-            for (DwindleTree.TabStrip strip : strips) {
+            for (ScrollingColumns.TabStrip strip : strips) {
                 for (long w : strip.windows) if (w == id) onStrip = true;
             }
             if (!onStrip) out.add(id);

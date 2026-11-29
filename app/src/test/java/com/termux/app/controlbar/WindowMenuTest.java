@@ -171,16 +171,22 @@ public class WindowMenuTest {
     }
 
     @Test
-    public void aFullColumnAndDwindleTakeNoStack() {
+    public void theTabWithListNamesEachWindowAndItsMarkNumber() {
         TilingStack stack = stack();
         long a = stack.open(SHELL);
         long b = stack.open(SHELL);
         long c = stack.open(SHELL);
-        stack.stack(b, a);
-        assertEquals(Arrays.<Long>asList(), windows(WindowMenu.subjectOf(stack, c, false).stackRows));
 
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertEquals(Arrays.<Long>asList(), windows(WindowMenu.subjectOf(stack, a, false).stackRows));
+        WindowMenu.Subject menu = WindowMenu.subjectOf(stack, a, false,
+            window -> window.id() == b ? "~/src" : window.id() == c ? "vim" : null);
+
+        assertEquals(2, menu.tabRows.size());
+        assertEquals("~/src", menu.tabRows.get(0).name);
+        assertEquals(2, menu.tabRows.get(0).mark);
+        assertEquals("vim", menu.tabRows.get(1).name);
+        assertEquals(3, menu.tabRows.get(1).mark);
+        // Two windows with the same title still differ by their marks.
+        assertFalse(menu.tabRows.get(0).equals(menu.tabRows.get(1)));
     }
 
     @Test
@@ -223,19 +229,6 @@ public class WindowMenuTest {
         for (WindowMenu.Row row : WindowMenu.subjectOf(stack, a, false).widthRows) widths.add(row.width);
 
         assertEquals(Arrays.asList(1f / 3f, 0.5f, 2f / 3f, 1f), widths);
-    }
-
-    @Test
-    public void aDwindleTileOrAFloatHasNoWidthRow() {
-        TilingStack stack = stack();
-        long a = stack.open(SHELL);
-        stack.setFloat(a, true);
-        assertTrue(!actions(WindowMenu.subjectOf(stack, a, false).rows).contains(Action.WIDTH));
-
-        TilingStack dwindle = stack();
-        long b = dwindle.open(SHELL);
-        dwindle.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertTrue(!actions(WindowMenu.subjectOf(dwindle, b, false).rows).contains(Action.WIDTH));
     }
 
     @Test

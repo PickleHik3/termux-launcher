@@ -15,7 +15,7 @@ public final class TilingWorkspace {
 
     final List<TileGroup> groups = new ArrayList<>();
     final List<TilingWindow> floats = new ArrayList<>();
-    @NonNull WorkspaceLayout layout = WorkspaceLayout.SCROLLING;
+    @NonNull WorkspaceLayout layout = WorkspaceLayout.AUTO;
     @Nullable String layoutState;
     @Nullable String name;
     /** The saved Workspace it was saved as or loaded from (#431), by its id; null for none. */

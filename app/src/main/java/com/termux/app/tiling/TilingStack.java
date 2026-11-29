@@ -432,7 +432,7 @@ public final class TilingStack {
         return join(id, targetId, TileGroup.Mode.TABS, false);
     }
 
-    /** Stacks window {@code id} into {@code targetId}'s column, just below it; Dwindle has no columns to stack. */
+    /** Stacks window {@code id} into {@code targetId}'s column, just below it. */
     public boolean stack(long id, long targetId) {
         return join(id, targetId, TileGroup.Mode.STACK, false);
     }
@@ -480,7 +480,7 @@ public final class TilingStack {
         if (group.mode == TileGroup.Mode.STACK && group.windows.size() > 1) {
             int to = at + step;
             TileGroup beside = to >= 0 && to < workspace.groups.size() ? workspace.groups.get(to) : null;
-            if (beside != null && workspace.layout != WorkspaceLayout.DWINDLE && beside.mode == TileGroup.Mode.STACK
+            if (beside != null && beside.mode == TileGroup.Mode.STACK
                 && beside.windows.size() < MAX_STACKED && !beside.active().minimised) {
                 return step < 0 ? stack(id, beside.windows.get(beside.windows.size() - 1).id())
                     : stackAbove(id, beside.windows.get(0).id());
@@ -494,7 +494,7 @@ public final class TilingStack {
      * Leader+[ and leader+] (round 3, K3; niri's consume-or-expel): window {@code id} stacked in a
      * column leaves it as a column of its own on that side; alone in its column it joins the column
      * on that side (under its window going left, over it going right, so the reading order stays).
-     * False for a Float, a window on Home, under Dwindle (no columns), at the end of the row, or
+     * False for a Float, a window on Home, at the end of the row, or
      * when the neighbour is full or tabbed.
      */
     public boolean consumeOrExpel(long id, int step) {
@@ -503,7 +503,6 @@ public final class TilingStack {
         if (window == null || place == null || place.isHome() || window.floating
             || (step != -1 && step != 1)) return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        if (workspace.layout == WorkspaceLayout.DWINDLE) return false;
         int at = groupIndexOf(workspace, window);
         if (at < 0) return false;
         TileGroup group = workspace.groups.get(at);
@@ -647,32 +646,6 @@ public final class TilingStack {
         String trimmed = name == null ? "" : name.trim();
         workspace.name = trimmed.isEmpty() ? null : trimmed;
         return true;
-    }
-
-    /**
-     * Sets Workspace {@code number}'s layout. Dwindle has no stacked columns: each stacked window
-     * becomes a tile of its own, in order; tabs stay one tile. Scrolling has no tabs: each tab
-     * becomes a column of its own, in order. The layout state belongs to the layout it was kept
-     * for, so the caller clears it.
-     */
-    public boolean setLayout(int number, @NonNull WorkspaceLayout layout) {
-        TilingWorkspace workspace = workspace(number);
-        if (workspace == null) return false;
-        workspace.layout = layout;
-        split(workspace, layout == WorkspaceLayout.DWINDLE ? TileGroup.Mode.STACK : TileGroup.Mode.TABS);
-        return true;
-    }
-
-    /** Each group of {@code workspace} in {@code mode} split into one group per window, in order. */
-    private static void split(@NonNull TilingWorkspace workspace, @NonNull TileGroup.Mode mode) {
-        for (int g = workspace.groups.size() - 1; g >= 0; g--) {
-            TileGroup group = workspace.groups.get(g);
-            if (group.mode != mode || group.windows.size() < 2) continue;
-            workspace.groups.remove(g);
-            for (int i = group.windows.size() - 1; i >= 0; i--) {
-                workspace.groups.add(g, new TileGroup(group.windows.get(i)));
-            }
-        }
     }
 
     /**
@@ -1099,8 +1072,7 @@ public final class TilingStack {
         TilingWorkspace workspace = workspaces.get(targetPlace.workspaceNumber() - 1);
         TileGroup group = workspace.groups.get(groupIndexOf(workspace, target));
         int joined = group.windows.size() + (group.windows.contains(window) ? 0 : 1);
-        if (mode == TileGroup.Mode.STACK
-            && (joined > MAX_STACKED || workspace.layout == WorkspaceLayout.DWINDLE)) return false;
+        if (mode == TileGroup.Mode.STACK && joined > MAX_STACKED) return false;
         Place from = placeOf(id);
         TilingWorkspace source = from == null || from.isHome() ? null : workspaces.get(from.workspaceNumber() - 1);
         boolean wasFocused = source != null && source.focused == window;
@@ -1152,7 +1124,9 @@ public final class TilingStack {
             TilingWorkspace workspace = workspaces.get(current);
             TilingWindow focused = workspace.focused;
             int g = focused == null ? -1 : groupIndexOf(workspace, focused);
-            if (g >= 0 && workspace.groups.get(g).mode == TileGroup.Mode.STACK) {
+            // A stacked column's other window, or a tab group's next tab (leader+Up/Down): the
+            // other window in this tile; past the first or last, the place above or below.
+            if (g >= 0) {
                 TileGroup group = workspace.groups.get(g);
                 int index = group.windows.indexOf(focused) + step;
                 if (index >= 0 && index < group.windows.size()) {
@@ -1262,8 +1236,12 @@ public final class TilingStack {
         TilingWorkspace workspace = new TilingWorkspace();
         workspace.name = object.has("name") ? object.optString("name", null) : null;
         workspace.savedId = object.has("savedId") ? object.optString("savedId", null) : null;
-        workspace.layout = WorkspaceLayout.fromKey(object.optString("layout", null));
-        workspace.layoutState = object.has("layoutState") ? object.optString("layoutState", null) : null;
+        String layoutKey = object.optString("layout", null);
+        workspace.layout = WorkspaceLayout.fromKey(layoutKey);
+        // ADR 0045: a Dwindle Workspace keeps its tiles and tab groups, and lays them out afresh
+        // as Auto columns; its split tree belonged to the layout it was kept for.
+        workspace.layoutState = object.has("layoutState") && !WorkspaceLayout.needsResync(layoutKey)
+            ? object.optString("layoutState", null) : null;
         Map<Long, TilingWindow> bySavedId = new HashMap<>();
         JSONArray groupArray = object.optJSONArray("groups");
         for (int g = 0; groupArray != null && g < groupArray.length(); g++) {

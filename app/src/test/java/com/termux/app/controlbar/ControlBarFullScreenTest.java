@@ -21,7 +21,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -44,6 +43,7 @@ public class ControlBarFullScreenTest {
     private boolean fullScreen;
     private int leaveCalls;
     private boolean surface;
+    private List<TilingWindow> frontWindows = Collections.emptyList();
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
 
@@ -231,6 +231,8 @@ public class ControlBarFullScreenTest {
     }
 
     @Test public void theIdleDropWaitsWhileTheWorkspaceMenuIsUp() {
+        // The menu opens on a Workspace that holds a window.
+        frontWindows = com.termux.app.tiling.TilingStack.firstStart(0, "/home").workspace(1).windows();
         enterFullScreen();
         raiseByHandle();
         bar.onPlaceHeld();
@@ -439,7 +441,7 @@ public class ControlBarFullScreenTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return Place.workspace(1); }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
+        @NonNull @Override public List<TilingWindow> frontWindows() { return frontWindows; }
         @Nullable @Override public TilingWindow frontMainWindow() { return null; }
         @Override public long frontFocusedWindowId() { return -1; }
         @Override public boolean focusWindow(long windowId) { return true; }
@@ -447,8 +449,6 @@ public class ControlBarFullScreenTest {
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }
         @Override public boolean toggleFrontMouseMode() { return false; }
-        @Nullable @Override public WorkspaceLayout frontLayout() { return WorkspaceLayout.SCROLLING; }
-        @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) { return true; }
         @Override public boolean frontFullScreen() { return fullScreen; }
         @Override public boolean setFrontFullScreen(boolean value) {
             if (value) return false;

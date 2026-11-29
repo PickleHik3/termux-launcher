@@ -471,6 +471,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_EDIT_MODE_OPEN = "edit_mode.open";
     /** {@code workspace.go.1}…{@code .9}: the desktop goes to that Workspace (#439). */
     public static final String TOOL_WORKSPACE_GO_PREFIX = "workspace.go.";
+    /** {@code window.go.1}…{@code .10}: the desktop focuses window N of the row in front, in mark order (2026-11-29). */
+    public static final String TOOL_WINDOW_GO_PREFIX = "window.go.";
     /** {@code window.send.1}…{@code .9}: the desktop sends the focused window to that Workspace (#439). */
     public static final String TOOL_WINDOW_SEND_PREFIX = "window.send.";
     public static final String TOOL_WORKSPACE_PICKER = "workspace.picker";
@@ -626,7 +628,7 @@ public final class LauncherToolRegistry {
         // it starts the saved programs and replace mode terminates the live workspace.
         // Only the tiling desktop runs it (TilingInput.forTool); a binding can name it.
         addUi(map, TOOL_WORKSPACE_LAYOUT_TOGGLE,
-            "Switch the Workspace in front between the Scrolling and Dwindle layouts.",
+            "Retired: Auto is the one layout (ADR 0045); kept so a bindings file naming it still reads.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_workspace_layout_toggle, 0, null, REQUIRES_TERL);
@@ -718,8 +720,13 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_edit_mode_open, 0, null, REQUIRES_TERL);
-        // Workspace 10 has leader+0 (K7); sending there has no default chord.
+        // Window N has leader+N, Workspace N leader+Shift+N (0 is 10); sending has no default chord.
         for (int n = 1; n <= 10; n++) {
+            addUi(map, TOOL_WINDOW_GO_PREFIX + n,
+                "Focus window " + n + " of the Workspace in front.",
+                schemaEmpty(),
+                ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+                CATEGORY_WINDOW, WINDOW_GO_TITLES[n - 1], 0, null, REQUIRES_TERL);
             addUi(map, TOOL_WORKSPACE_GO_PREFIX + n,
                 "Go to Workspace " + n + ".",
                 schemaEmpty(),
@@ -1654,7 +1661,8 @@ public final class LauncherToolRegistry {
             case TOOL_EDIT_MODE_OPEN:
                 return true;
             default:
-                return name.startsWith(TOOL_WORKSPACE_GO_PREFIX) || name.startsWith(TOOL_WINDOW_SEND_PREFIX);
+                return name.startsWith(TOOL_WORKSPACE_GO_PREFIX) || name.startsWith(TOOL_WINDOW_SEND_PREFIX)
+                    || name.startsWith(TOOL_WINDOW_GO_PREFIX);
         }
     }
 
@@ -1681,7 +1689,9 @@ public final class LauncherToolRegistry {
      */
     public static boolean isRetiredUnderTerl(@Nullable String name) {
         return TOOL_PANE_SPLIT.equals(name) || TOOL_PANE_SPLIT_VERTICAL.equals(name)
-            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name);
+            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name)
+            // Auto is the one layout (ADR 0045): there is no layout to switch to.
+            || TOOL_WORKSPACE_LAYOUT_TOGGLE.equals(name);
     }
 
     /**
@@ -1820,6 +1830,11 @@ public final class LauncherToolRegistry {
         R.string.tool_workspace_go_4, R.string.tool_workspace_go_5, R.string.tool_workspace_go_6,
         R.string.tool_workspace_go_7, R.string.tool_workspace_go_8, R.string.tool_workspace_go_9,
         R.string.tool_workspace_go_10};
+    private static final int[] WINDOW_GO_TITLES = {
+        R.string.tool_window_go_1, R.string.tool_window_go_2, R.string.tool_window_go_3,
+        R.string.tool_window_go_4, R.string.tool_window_go_5, R.string.tool_window_go_6,
+        R.string.tool_window_go_7, R.string.tool_window_go_8, R.string.tool_window_go_9,
+        R.string.tool_window_go_10};
     private static final int[] WINDOW_SEND_TITLES = {
         R.string.tool_window_send_1, R.string.tool_window_send_2, R.string.tool_window_send_3,
         R.string.tool_window_send_4, R.string.tool_window_send_5, R.string.tool_window_send_6,
