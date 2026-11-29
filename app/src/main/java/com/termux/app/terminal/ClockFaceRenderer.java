@@ -345,7 +345,7 @@ public final class ClockFaceRenderer {
      */
     public static final float WIDGET_FIT_MAX_SCALE = 8f;
     /**
-     * The ceiling of the wallpaper clock's fit ({@link #forWallpaper}): its box is most of a
+     * The ceiling of the wallpaper clock's fit ({@link #setFitCeiling}): its box is most of a
      * screen's width, past what the widget's ceiling reaches on a large phone.
      */
     public static final float WALLPAPER_FIT_MAX_SCALE = 24f;
@@ -403,22 +403,6 @@ public final class ClockFaceRenderer {
         renderer.mSecondsAnimated = false;
         renderer.mFitCeiling = WIDGET_FIT_MAX_SCALE;
         renderer.mLabelGrows = true;
-        return renderer;
-    }
-
-    /**
-     * A renderer for the wallpaper clock: the widget's face ({@link #forWidget}) in its large-type
-     * variant. A wallpaper clock spans most of the screen's width, which the widget's
-     * {@link #WIDGET_FIT_MAX_SCALE} stops short of, so its fit grows to
-     * {@link #WALLPAPER_FIT_MAX_SCALE}. It never animates (lazy mode): the wallpaper draws it once a
-     * minute, and that one frame is the final pose.
-     */
-    @NonNull
-    public static ClockFaceRenderer forWallpaper(@NonNull Resources resources) {
-        ClockFaceRenderer renderer = forWidget(resources);
-        renderer.mFitCeiling = WALLPAPER_FIT_MAX_SCALE;
-        renderer.mShowSeconds = false;
-        renderer.mLazyMode = true;
         return renderer;
     }
 

@@ -173,7 +173,8 @@ public final class LayeredPhotoPreviewView extends View {
      * the wallpaper places it by; the front, drawn again through its mask, cuts it live while the
      * user drags. Main thread.
      */
-    public void setClock(@Nullable com.termux.ai.LayeredStore.Clock clock, int ink, boolean is24,
+    public void setClock(@Nullable com.termux.ai.LayeredStore.Clock clock, int ink, int ground,
+                         boolean is24,
                          long wallMs) {
         if (clock == null || !clock.on) {
             if (mClock == null) return;
@@ -182,8 +183,8 @@ public final class LayeredPhotoPreviewView extends View {
             return;
         }
         mClock = clock;
-        if (mClockArt == null) mClockArt = new WallpaperClockArt(getResources());
-        mClockArt.configure(clock, ink, is24);
+        if (mClockArt == null) mClockArt = new WallpaperClockArt(getContext());
+        mClockArt.configure(clock, ink, ground, is24);
         mClockArt.setTime(wallMs);
         mLaidOutFor = null;
         invalidate();

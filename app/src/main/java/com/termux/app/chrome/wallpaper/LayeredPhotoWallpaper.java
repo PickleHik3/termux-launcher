@@ -532,8 +532,8 @@ public final class LayeredPhotoWallpaper {
                                           @NonNull android.graphics.Bitmap frame) {
         Context context = mContext;
         if (context == null || scene.frameWidth <= 0 || scene.frameHeight <= 0) return null;
-        WallpaperClockArt art = new WallpaperClockArt(context.getResources());
-        art.configure(scene.clock, scene.ink, mComposeIs24);
+        WallpaperClockArt art = new WallpaperClockArt(context);
+        art.configure(scene.clock, scene.ink, scene.ground, mComposeIs24);
         art.setTime(mWallClock.getAsLong());
         float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
         scene.boxesInto(0f, 0f, (float) frame.getWidth() / scene.frameWidth,

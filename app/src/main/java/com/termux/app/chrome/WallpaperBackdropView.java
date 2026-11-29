@@ -229,8 +229,8 @@ public final class WallpaperBackdropView extends View {
         mClockX = mClockY = 0f;
         mClockAlpha = 1f;
         if (clock != null) {
-            if (mClockArt == null) mClockArt = new WallpaperClockArt(getResources());
-            mClockArt.configure(clock.clock, clock.ink, mClockIs24);
+            if (mClockArt == null) mClockArt = new WallpaperClockArt(getContext());
+            mClockArt.configure(clock.clock, clock.ink, clock.ground, mClockIs24);
             rebuildClockBoxes();
         }
         if (mFrame != null) invalidate();
@@ -251,7 +251,7 @@ public final class WallpaperBackdropView extends View {
         WallpaperClockScene clock = mClock;
         WallpaperClockArt art = mClockArt;
         if (clock == null || art == null) return;
-        boolean changed = art.configure(clock.clock, clock.ink, is24);
+        boolean changed = art.configure(clock.clock, clock.ink, clock.ground, is24);
         changed |= art.setTime(wallMs);
         if (changed && mFrame != null) invalidate();
     }
