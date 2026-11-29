@@ -2750,6 +2750,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyBottomKept(insetsCompat);
             applyAppDrawerEdgeBleed(insetsCompat);
             mImeRide.onInsets(insetsCompat.isVisible(Type.ime()));
+            hideRestoredSystemImeIfUnasked(insetsCompat.isVisible(Type.ime()));
             mMaximise.noteBars(insetsCompat.isVisible(Type.statusBars()));
             androidx.core.graphics.Insets gestures = insetsCompat.getInsets(Type.systemGestures());
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
@@ -3426,6 +3427,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // lift here renders the dock and keyboard in the top third of the screen. Drop it and
         // ask for a fresh pass.
         resetInheritedImeLayoutState();
+        armImeRestoreGuard();
         View contentView = findViewById(android.R.id.content);
         if (contentView != null)
             androidx.core.view.ViewCompat.requestApplyInsets(contentView);
@@ -3799,6 +3801,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onPause() {
+        // A keyboard the control bar palette raised goes before focus leaves, or Android restores it
+        // on return.
+        if (mBarPaletteRaisedIme) {
+            mBarPaletteRaisedIme = false;
+            View imeTarget = getCurrentFocus() != null ? getCurrentFocus() : getTerminalView();
+            if (imeTarget != null) KeyboardUtils.hideSoftKeyboard(this, imeTarget);
+        }
         LauncherSettings.onLauncherPaused();
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
         // The AI page's tip waits for a launcher in front: one not shown yet is taken back.
@@ -11995,6 +12004,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Marks subsequent IME insets as activity-owned rather than inherited from the previous app. */
     public void onSystemImeRequested() {
+        mImeRestoreUntilMs = 0L;
         com.termux.app.window.Hold hold = mImeRide.request(android.os.SystemClock::uptimeMillis);
         if (hold != null) {
             mImeRide.onWaitEnded(() -> {
@@ -12004,6 +12014,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             hold.armBackstop(mImeRideHandler);
         }
         mKeyboardGeometry.requestApplyInsets();
+    }
+
+    /** Uptime until which a keyboard Android restored on return, with no Hold behind it, is put away. */
+    private long mImeRestoreUntilMs;
+
+    private void armImeRestoreGuard() {
+        mImeRestoreUntilMs = android.os.SystemClock.uptimeMillis()
+            + com.termux.app.place.ImeRestorePolicy.WINDOW_MS;
+    }
+
+    private void hideRestoredSystemImeIfUnasked(boolean imeVisible) {
+        if (mImeRestoreUntilMs == 0L) return;
+        if (android.os.SystemClock.uptimeMillis() > mImeRestoreUntilMs) {
+            mImeRestoreUntilMs = 0L;
+            return;
+        }
+        View focus = getCurrentFocus();
+        boolean field = focus instanceof android.widget.EditText;
+        if (!com.termux.app.place.ImeRestorePolicy.shouldHide(true, imeVisible, mImeRide.state(), field))
+            return;
+        mImeRestoreUntilMs = 0L;
+        View target = focus != null ? focus : getTerminalView();
+        if (target != null) KeyboardUtils.hideSoftKeyboard(this, target);
     }
 
     private void resetInheritedImeLayoutState() {
