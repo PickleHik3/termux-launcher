@@ -3,6 +3,8 @@ package com.termux.app.chrome.wallpaper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.WallCanvasRecord;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -23,8 +25,8 @@ import java.util.Set;
 
 /**
  * The last {@link #MAX} photos applied as a wallpaper, kept as copies in one private directory
- * in the wallpaper picker: {@code files/wallpaper/recent/<timestamp>.png}, the cropped
- * wide picture. Newest first, deduplicated by content (SHA-256), trimmed to {@link #MAX}.
+ * in the wallpaper picker: {@code files/wallpaper/recent/<timestamp>.png}, the framed
+ * picture, with its home view record beside it ({@link WallCanvasRecord}) when it has one. Newest first, deduplicated by content (SHA-256), trimmed to {@link #MAX}.
  *
  * <p>Plain Java over {@link File}, no Android, so it is a unit test. The order lives in a small
  * index file ({@code index}, one {@code <file name> <hash>} line per entry, newest first; an older index may carry a
@@ -90,15 +92,23 @@ public final class RecentWallpapers {
             copy(source, target);
             keep = new Entry(target.getName(), hash);
         }
+        File kept = new File(mDir, keep.name);
+        // The home view record comes with the picture, so a recent photo applied again keeps its
+        // framing; the same bytes framed anew take the newer record.
+        if (!kept.getAbsoluteFile().equals(source.getAbsoluteFile())) {
+            WallCanvasRecord.carry(source, kept);
+        }
         entries.add(0, keep);
         while (entries.size() > MAX) {
             Entry gone = entries.remove(entries.size() - 1);
             //noinspection ResultOfMethodCallIgnored
             new File(mDir, gone.name).delete();
+            //noinspection ResultOfMethodCallIgnored
+            WallCanvasRecord.fileFor(new File(mDir, gone.name)).delete();
         }
         writeIndex(entries);
         sweep(entries);
-        return new File(mDir, keep.name);
+        return kept;
     }
 
     // --- internals ---
@@ -175,7 +185,10 @@ public final class RecentWallpapers {
         }
     }
 
-    /** Deletes files in the directory that no entry names (a crash between copy and index). */
+    /**
+     * Deletes files in the directory that no entry names (a crash between copy and index); an
+     * entry's home view record stays with it.
+     */
     private void sweep(@NonNull List<Entry> entries) {
         File[] files = mDir.listFiles();
         if (files == null) return;
@@ -184,6 +197,10 @@ public final class RecentWallpapers {
         for (File f : files) {
             String n = f.getName();
             if (n.equals(INDEX) || names.contains(n)) continue;
+            if (n.endsWith(WallCanvasRecord.SUFFIX)
+                && names.contains(n.substring(0, n.length() - WallCanvasRecord.SUFFIX.length()))) {
+                continue;
+            }
             //noinspection ResultOfMethodCallIgnored
             f.delete();
         }
