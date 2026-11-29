@@ -10,14 +10,10 @@ import static org.junit.Assert.assertTrue;
 
 public class TaiSubjectModelsTest {
     @Test
-    public void everyRamClassChoosesBiRefNetLite() {
-        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.choose(0L));
-        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.choose(12L << 30));
-    }
-
-    @Test
     public void onlyTheSubjectModelIsASubjectModel() {
-        assertTrue(TaiSubjectModels.isSubjectModel(TaiModelCatalog.BIREFNET_LITE_ID));
+        assertTrue(TaiSubjectModels.isSubjectModel(TaiModelCatalog.ORMBG_ID));
+        assertFalse(TaiSubjectModels.isSubjectModel("birefnet-lite"));
+        assertFalse(TaiSubjectModels.isSubjectModel("dis-isnet"));
         assertFalse(TaiSubjectModels.isSubjectModel(TaiModelCatalog.DEPTH_ANYTHING_3_SMALL_ID));
         assertTrue(TaiSubjectModels.isSubjectModel(TaiModelCatalog.SAM2_TINY_ENCODER_ID));
         assertFalse(TaiSubjectModels.isSubjectModel(TaiModelCatalog.SAM2_TINY_DECODER_ID));
@@ -25,17 +21,16 @@ public class TaiSubjectModelsTest {
     }
 
     @Test
-    public void modelParsesShortNamesAndCatalogueIdsAndBlankIsBiRefNetLite() {
-        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.model(null));
-        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.model("  "));
-        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.model("birefnet-lite"));
+    public void modelParsesShortNamesAndCatalogueIdsAndBlankIsTheFirstModelTried() {
+        assertEquals(TaiModelCatalog.ORMBG_ID, TaiSubjectModels.model(null));
+        assertEquals(TaiModelCatalog.ORMBG_ID, TaiSubjectModels.model("  "));
+        assertNull(TaiSubjectModels.model("birefnet-lite"));
+        assertNull(TaiSubjectModels.model("dis-isnet"));
         assertEquals(TaiModelCatalog.U2NET_SUBJECT_ID, TaiSubjectModels.model("U2NET"));
         assertEquals(TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiSubjectModels.model("sam2-encoder"));
         assertEquals(TaiModelCatalog.U2NET_SUBJECT_ID, TaiSubjectModels.model(TaiModelCatalog.U2NET_SUBJECT_ID));
         assertEquals(TaiModelCatalog.ORMBG_ID, TaiSubjectModels.model("ormbg"));
-        assertEquals(TaiModelCatalog.DIS_ISNET_ID, TaiSubjectModels.model("DIS-ISNet"));
         assertTrue(TaiSubjectModels.writesMask(TaiModelCatalog.ORMBG_ID));
-        assertTrue(TaiSubjectModels.writesMask(TaiModelCatalog.DIS_ISNET_ID));
         assertNull(TaiSubjectModels.model("segformer"));
         assertNull(TaiSubjectModels.model(TaiModelCatalog.SAM2_TINY_DECODER_ID));
         assertTrue(TaiSubjectModels.writesMask(TaiModelCatalog.U2NET_SUBJECT_ID));
@@ -67,7 +62,7 @@ public class TaiSubjectModelsTest {
 
     @Test
     public void theCliLinesCarryTheResultAndEveryFigureOnSuccessAndFailure() throws Exception {
-        SubjectMaker.Result ok = new SubjectMaker.Result(true, false, "ok", "", "birefnet-lite", "cpu", "cpu",
+        SubjectMaker.Result ok = new SubjectMaker.Result(true, false, "ok", "", "ormbg", "cpu", "cpu",
             1200L, 3400L, 4700L, 120L << 20, 2100L << 20, 1700L << 20, true, 1536L << 20, 1024L << 20);
         String lines = TaiCliFormatter.subjectResultLines(ok.toJson(), "/sdcard/mask.png");
         assertTrue(lines.startsWith("done /sdcard/mask.png\n"));
@@ -80,7 +75,7 @@ public class TaiSubjectModelsTest {
         assertTrue(lines.contains("measure lowest free memory: 1700 MB\n"));
 
         SubjectMaker.Result failed = SubjectMaker.Result.refused("gpu_unavailable", "OpenCL not available",
-            "birefnet-lite", "gpu");
+            "ormbg", "gpu");
         String failure = TaiCliFormatter.subjectResultLines(new JSONObject(failed.toJson().toString()), "/x.png");
         assertTrue(failure.startsWith("error gpu_unavailable: OpenCL not available\n"));
         assertTrue(failure.contains("measure accelerator: asked gpu, used none\n"));

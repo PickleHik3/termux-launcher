@@ -12,6 +12,8 @@ import java.io.File;
 import java.util.List;
 import java.util.Map;
 
+import com.termux.ai.TaiSubjectChoice.Outcome;
+
 /**
  * The shell's {@code tai subject}: downloads the subject model when it is missing, then makes the
  * mask of a photo, blocking the calling thread (the local API's request thread) until it ends.
@@ -22,9 +24,15 @@ import java.util.Map;
  */
 public final class TaiSubject {
     static final String CODE_CANCELLED = SubjectMaker.CODE_CANCELLED;
+    /** The phone is known to run neither subject model. */
+    static final String CODE_NO_SUBJECT_MODEL = "no_subject_model";
+    private static final String NO_SUBJECT_MODEL_MESSAGE = "This phone has no subject model that fits in its memory.";
     private static final long POLL_MS = 500L;
     private static final Object LOCK = new Object();
     @Nullable private static Run active;
+    /** A request is going; between two attempts of the policy no {@link #active} run exists. */
+    private static boolean busy;
+    private static volatile boolean cancelRequested;
 
     private TaiSubject() {}
 
@@ -37,11 +45,6 @@ public final class TaiSubject {
         void onMaking(@NonNull String stage, int percent);
     }
 
-    /** True when the subject model is downloaded and its file is readable. */
-    public static boolean modelReady(@NonNull Context context) {
-        return ready(context.getApplicationContext(), TaiSubjectModels.choose(0L));
-    }
-
     private static boolean ready(@NonNull Context app, @NonNull String id) {
         TaiModelStore store = new TaiModelStore(app);
         Map<String, TaiModelSpec> installed = store.getInstalledUserModels();
@@ -50,10 +53,12 @@ public final class TaiSubject {
     }
 
     /**
-     * Downloads {@code model} (blank = BiRefNet-Lite; see {@link TaiSubjectModels#model}) if missing,
-     * then makes the mask of {@code photo} at {@code out} ({@code null} for the timing-only SAM encoder) on
-     * {@code accelerator} ({@code cpu} or {@code gpu}). Blocking; never throws. A second request
-     * while one runs is refused as busy.
+     * Downloads {@code model} if missing, then makes the mask of {@code photo} at {@code out}
+     * ({@code null} for the timing-only SAM encoder). With no model and no accelerator the choice is
+     * the phone's ({@link TaiSubjectChoice}): ormbg on the GPU, U-2-Net on the CPU after it, the
+     * outcome remembered, and the result's {@code model} says which ran. A named model runs on the
+     * named accelerator (the CPU when none); no model with an accelerator runs the phone's model on
+     * that accelerator alone. Blocking; never throws. A second request while one runs is refused as busy.
      */
     @NonNull
     public static SubjectMaker.Result run(@NonNull Context context, @NonNull File photo, @Nullable File out,
@@ -64,7 +69,7 @@ public final class TaiSubject {
         String modelId = TaiSubjectModels.model(model);
         if (modelId == null) {
             return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
-                "The model must be birefnet-lite, u2net, ormbg, dis-isnet or sam2-encoder.", String.valueOf(model),
+                "The model must be ormbg, u2net or sam2-encoder.", String.valueOf(model),
                 String.valueOf(accelerator));
         }
         String requested = TaiSubjectModels.accelerator(accelerator);
@@ -81,31 +86,84 @@ public final class TaiSubject {
             return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
                 "The memory floor must be a whole number of MB.", modelId, requested);
         }
-        Run run = new Run(app, modelId, requested, photo, out, floor, allowMetered, listener);
+        boolean followPolicy = isBlank(model) && isBlank(accelerator);
+        Outcome remembered = Outcome.UNKNOWN;
+        if (isBlank(model)) {
+            remembered = TaiLayeredPhoto.recall(app);
+            if (followPolicy && TaiSubjectChoice.first(remembered) == null) {
+                return SubjectMaker.Result.refused(CODE_NO_SUBJECT_MODEL, NO_SUBJECT_MODEL_MESSAGE, "", "");
+            }
+        }
         synchronized (LOCK) {
-            if (active != null) {
+            if (busy) {
                 return SubjectMaker.Result.refused(MultiBackendTaiRuntime.CODE_DEPTH_BUSY,
                     "A subject mask is already being made.", modelId, requested);
             }
-            active = run;
+            busy = true;
+            cancelRequested = false;
         }
         try {
-            return run.execute();
+            if (followPolicy) {
+                return followPolicy(app, remembered, photo, out, floor, allowMetered, listener);
+            }
+            if (isBlank(model)) {
+                // The phone's model, on the accelerator the caller forced.
+                TaiSubjectChoice.Attempt first = TaiSubjectChoice.first(remembered);
+                modelId = first == null ? TaiModelCatalog.ORMBG_ID : first.modelId;
+            }
+            return attempt(app, modelId, requested, photo, out, floor, allowMetered, listener);
         } finally {
             synchronized (LOCK) {
-                if (active == run) active = null;
+                busy = false;
+                active = null;
             }
         }
+    }
+
+    /** The phone's choice: attempts in the policy's order, what they teach remembered, the set tidied after a change. */
+    @NonNull
+    private static SubjectMaker.Result followPolicy(@NonNull Context app, @NonNull Outcome remembered,
+                                                    @NonNull File photo, @Nullable File out, long floor,
+                                                    boolean allowMetered, @NonNull Listener listener) {
+        TaiSubjectChoice.Followed followed = TaiSubjectChoice.follow(remembered,
+            attempt -> attempt(app, attempt.modelId, attempt.accelerator, photo, out, floor, allowMetered, listener),
+            () -> cancelRequested);
+        if (followed.learned != Outcome.UNKNOWN) {
+            TaiLayeredPhoto.remember(app, followed.learned);
+            if (followed.learned != remembered) TaiLayeredPhoto.reconcile(app, followed.learned);
+        }
+        return followed.result == null
+            ? SubjectMaker.Result.refused(CODE_NO_SUBJECT_MODEL, NO_SUBJECT_MODEL_MESSAGE, "", "")
+            : followed.result;
+    }
+
+    /** One download-then-make of one model; the run is the one {@link #cancel} reaches. */
+    @NonNull
+    private static SubjectMaker.Result attempt(@NonNull Context app, @NonNull String modelId, @NonNull String requested,
+                                               @NonNull File photo, @Nullable File out, long floor,
+                                               boolean allowMetered, @NonNull Listener listener) {
+        if (cancelRequested) return SubjectMaker.Result.refused(CODE_CANCELLED, "Cancelled.", modelId, requested);
+        Run run = new Run(app, modelId, requested, photo, out, floor, allowMetered, listener);
+        synchronized (LOCK) {
+            active = run;
+        }
+        if (cancelRequested) run.cancel();
+        return run.execute();
+    }
+
+    private static boolean isBlank(@Nullable String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     /** Stops the download or the run in flight; false when none is going. Safe from any thread. */
     public static boolean cancel() {
         Run run;
         synchronized (LOCK) {
+            if (!busy) return false;
+            cancelRequested = true;
             run = active;
         }
-        if (run == null) return false;
-        run.cancel();
+        if (run != null) run.cancel();
         return true;
     }
 

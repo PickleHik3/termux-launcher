@@ -716,8 +716,12 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/ai/speak/stop` | Stops whatever the phone is reading aloud |
 | POST | `/v1/ai/images/generations` | Text to image with an MNN diffusion model (Stable Diffusion 1.5, Taiyi, Sana); see [`POST /v1/ai/images/generations`](#post-v1aiimagesgenerations) |
 | POST | `/v1/ai/images/cancel` | Discards the image generation in flight (the engine cannot stop mid-run) |
-| POST | `/v1/ai/subject` | `tai subject`: downloads the subject model (BiRefNet-Lite, U-2-Net, ormbg, DIS-ISNet or the SAM encoder) when missing, then makes the mask of one photo; answers the run's result with its timings and memory figures |
+| POST | `/v1/ai/subject` | `tai subject`: downloads the subject model (ormbg, U-2-Net or the SAM encoder) when missing, then makes the mask of one photo; with no model named the phone's own choice is used; answers the run's result with its timings and memory figures |
 | POST | `/v1/ai/subject/cancel` | Stops the subject model's download or run in flight |
+| GET | `/v1/ai/layered` | `tai layered status`: the models a Layered photo needs on this phone, their sizes and what is installed |
+| POST | `/v1/ai/layered/download` | `tai layered download`: downloads the whole set as one job with one progress figure |
+| POST | `/v1/ai/layered/cancel` | Stops the set's download in flight |
+| POST | `/v1/ai/layered/delete` | `tai layered delete`: removes the set from the phone and forgets which subject model it runs |
 
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
 
@@ -816,9 +820,14 @@ calls this route (progress on stderr, the PNG saved to `--out`, default `./tai-i
 
 #### `POST /v1/ai/subject`
 
-`POST /v1/ai/subject` takes `{photo, output, model: "birefnet-lite"|"u2net"|"ormbg"|"dis-isnet"|"sam2-encoder", accelerator:
+`POST /v1/ai/subject` takes `{photo, output, model: "ormbg"|"u2net"|"sam2-encoder", accelerator:
 "cpu"|"gpu"|"auto", stream}` and makes the 8-bit grey mask of the photo's main subject (white = subject) at the photo's
-aspect, downloading the model first when it is missing (mobile data allowed). `model` defaults to `birefnet-lite`. `floorMb` is a measurement option (CLI `--floor-mb N`, for measuring: lowers the free-memory floor for this run): the soft floor becomes N MB, clamped to 256..1536, the hard stop half of it, and the system low-memory flag alone no longer cancels; a value that is not a whole number is `bad_request`.
+aspect, downloading the model first when it is missing (mobile data allowed). With no `model` and no `accelerator` the
+phone's own choice is used: ormbg on the GPU first; where the GPU cannot open it, or a run of it ends `insufficient_memory`,
+U-2-Net on the CPU; where U-2-Net also ends `insufficient_memory` the phone has no subject model and the answer is
+`no_subject_model` until the set is deleted or the app's version changes. What worked (or failed for want of memory) is
+remembered, and the result's `model` says which ran. `model` forces a model (on the CPU unless `accelerator` says otherwise);
+`accelerator` alone forces the path for the phone's model and tries nothing else. `floorMb` is a measurement option (CLI `--floor-mb N`, for measuring: lowers the free-memory floor for this run): the soft floor becomes N MB, clamped to 256..1536, the hard stop half of it, and the system low-memory flag alone no longer cancels; a value that is not a whole number is `bad_request`.
 `sam2-encoder` only times the SAM 2.1 Tiny image encoder: it needs no `output`, writes no file and answers
 `maskWritten: false`. `auto` opens the model on the GPU with the CPU beside it for the ops the GPU refuses
 (`acceleratorUsed` is `gpu+cpu`); `gpu` never falls back. It answers the result object with status 200 whether the run worked or not: `ok`, `cancelled`, `code`, `message`,
@@ -828,9 +837,32 @@ and `lowestAvailableBytes` (-1 when not measured), `floorBytes` and `hardFloorBy
 with `insufficient_memory`. With `stream` and `X-TAI-Output: text` the answer is lines: `download N`, `stage NAME N`, then
 `done PATH`, `timed no mask written` or `error TEXT` and `measure TEXT` lines. The result also carries `maskWritten`.
 
-`tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator
+`tai subject --image PHOTO --out MASK.png [--model ormbg|u2net|sam2-encoder] [--accelerator
 cpu|gpu|auto]` (`tai subject --image PHOTO --model sam2-encoder` needs no `--out`) calls this route (`tai subject --stop` and Ctrl-C
 cancel; `tai --json subject ...` prints the result object and exits non-zero unless `ok`).
+
+#### `/v1/ai/layered`
+
+The models a Layered photo needs are one set per phone: its depth model, the subject model it runs (ormbg, about 176 MB,
+until the phone is known to need U-2-Net, about 88 MB, or to have no subject model) and the two tap-to-choose models.
+About 328 MB with ormbg and 240 MB with U-2-Net; the depth model alone where no subject model runs.
+
+`GET /v1/ai/layered` answers `{ok, ready, subject: "unknown"|"ormbg"|"u2net"|"none", totalBytes, missingBytes, models:
+[{id, role: "depth"|"subject"|"tap_to_choose", sizeBytes, installed}]}`.
+
+`POST /v1/ai/layered/download` takes `{allowMetered, stream}` and downloads what the set is missing as one job, answering
+`{ok, cancelled, code, message, modelId, doneBytes, bytesToFetch, setBytes}` with status 200 whether it worked or not.
+The size to fetch is known before the first byte (`bytesToFetch`). `allowMetered` (default false) lets a transfer
+that was paused for the network go on over mobile data; without it the call ends as `download_paused` and the transfer
+goes on by itself on an unmetered network. Codes: `download_failed`, `hash_mismatch` (a file failed its check; download
+again), `no_space`, `download_paused`, `download_start_failed`, `download_busy` (one at a time), `cancelled`. An
+interrupted download continues where it stopped when the call is made again. With `stream` and `X-TAI-Output: text` the answer
+is lines: `size MB` (the whole megabytes to fetch), `download PERCENT`, then `done`, `cancelled` or `error CODE: message`.
+`POST /v1/ai/layered/cancel` stops it. `POST /v1/ai/layered/delete` removes every model of the set (depth model
+included) and forgets the remembered subject choice: `{ok, deleted: [ids], failed: [ids]}`.
+
+`tai layered [status|download|cancel|delete]` calls these routes (`tai layered download` allows mobile data, shows the size,
+then one percentage; Ctrl-C cancels; `tai --json layered ...` prints the response).
 
 #### `POST /v1/tokenize`
 
