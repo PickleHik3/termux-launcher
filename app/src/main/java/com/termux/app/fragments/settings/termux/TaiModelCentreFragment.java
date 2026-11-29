@@ -40,6 +40,7 @@ import com.termux.ai.TaiFeatureCheckStore;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
+import com.termux.ai.TaiLayeredPhoto;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiPlatformCaps;
 import com.termux.ai.TaiModelCatalog;
@@ -148,6 +149,8 @@ public class TaiModelCentreFragment extends Fragment
     /** Installed text-to-image models; their own "Image generation" group under Installed, never in a chat list. */
     @NonNull private List<TaiModelSpec> installedImage = Collections.emptyList();
     @NonNull private List<TaiModelSpec> installedDepth = Collections.emptyList();
+    /** One of the Layered photo's installed models, if any: stands for the whole set in its one row. */
+    @Nullable private TaiModelSpec installedLayered;
     /** Installed speech-output (voice) models; shown under Installed and never as chat or speech-to-text. */
     @NonNull private List<TaiModelSpec> installedVoice = Collections.emptyList();
     /** The resolver for this phone's picks, rebuilt with the installed models; the Functions rows read it. */
@@ -377,6 +380,7 @@ public class TaiModelCentreFragment extends Fragment
         installedChat = chat;
         installedImage = TaiModelCentreRows.imageModels(installedAll.values());
         installedDepth = TaiModelCentreRows.depthModels(installedAll.values());
+        installedLayered = TaiModelCentreRows.layeredPhotoModel(installedAll.values());
         installedSpeech = TaiSpeechModels.installed(store);
         installedVoice = TaiTtsModels.installed(store);
         // Read aloud is offered only with a voice installed; an install or delete here changes that.
@@ -856,7 +860,7 @@ public class TaiModelCentreFragment extends Fragment
                 addModelRow(items, row);
             }
         }
-        if (!installedDepth.isEmpty()) {
+        if (!installedDepth.isEmpty() || installedLayered != null) {
             String header = getString(R.string.tai_centre_depth_header);
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_SECTION, "depth-models", "depth-models|" + header,
                 new TaiModelCentreAdapter.Section(header, "", getString(R.string.tai_centre_depth_sub)), false));
@@ -870,9 +874,18 @@ public class TaiModelCentreFragment extends Fragment
                 row.subtitle = subtitle.toString();
                 addModelRow(items, row);
             }
+            if (installedLayered != null) {
+                // One row for the whole set; Delete removes all of it.
+                TaiModelCentreAdapter.ModelRow row = new TaiModelCentreAdapter.ModelRow(
+                    TaiModelCentreRows.LAYERED_ROW_ID, false, installedLayered, null);
+                row.image = true;
+                row.title = getString(R.string.tai_centre_layered_title);
+                row.subtitle = getString(R.string.tai_centre_layered_sub);
+                addModelRow(items, row);
+            }
         }
         if (chat.isEmpty() && speech.isEmpty() && installedVoice.isEmpty() && installedImage.isEmpty()
-                && installedDepth.isEmpty()) {
+                && installedDepth.isEmpty() && installedLayered == null) {
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_EMPTY, "empty-installed", "empty-installed",
                 new TaiModelCentreAdapter.Empty(getString(R.string.tai_centre_empty_installed_title),
                     getString(R.string.tai_fn_empty_installed_summary)), false));
@@ -1278,6 +1291,8 @@ public class TaiModelCentreFragment extends Fragment
             confirmDeleteVoice(context, spec);
         } else if (row.speech) {
             confirmDeleteSpeech(context, spec);
+        } else if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId)) {
+            confirmDeleteLayered(context);
         } else if (!row.image && !isEmbedder(spec) && spec.id.equals(loadedId)) {
             AppNotice.show(context, R.string.termux_ai_model_delete_loaded_warning, true);
         } else {
@@ -1296,7 +1311,8 @@ public class TaiModelCentreFragment extends Fragment
             // Served on demand by the image routes: nothing to load, make default, tune or bench.
             items.add(Menu.NONE, 4, Menu.NONE, R.string.termux_ai_model_delete_action);
             menu.setOnMenuItemClickListener(item -> {
-                confirmDeleteChat(context, spec);
+                if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId)) confirmDeleteLayered(context);
+                else confirmDeleteChat(context, spec);
                 return true;
             });
         } else if (row.voiceOutput) {
@@ -1596,6 +1612,41 @@ public class TaiModelCentreFragment extends Fragment
             .setPositiveButton(R.string.termux_ai_model_delete_action, (dialog, which) -> deleteModel(context, spec.id, null))
             .setNegativeButton(android.R.string.cancel, null)
             .show();
+    }
+
+    private void confirmDeleteLayered(@NonNull Context context) {
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tai_centre_delete_layered_title)
+            .setMessage(R.string.tai_centre_delete_layered_message)
+            .setPositiveButton(R.string.termux_ai_model_delete_action, (dialog, which) -> deleteLayered(context))
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    /** Deletes the Layered photo's models off the main thread, as {@link #deleteModel} does one model. */
+    private void deleteLayered(@NonNull Context context) {
+        if (executor.isShutdown()) return;
+        Context app = context.getApplicationContext();
+        executor.execute(() -> {
+            JSONObject result = null;
+            try {
+                result = TaiLayeredPhoto.delete(app);
+            } catch (RuntimeException ignored) {
+            }
+            JSONObject finalResult = result;
+            handler.post(() -> {
+                Context current = getContext();
+                if (current == null) return;
+                if (finalResult != null && finalResult.optBoolean("ok", false)) {
+                    AppNotice.show(current, R.string.termux_ai_model_deleted, false);
+                } else {
+                    AppNotice.show(current, R.string.termux_ai_model_action_failed, true);
+                }
+                loadInstalled(current);
+                rebuild();
+                TaiDownloadHub.get(current).refresh();
+            });
+        });
     }
 
     /**

@@ -14,7 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 
 /**
- * Runs the Layered photo's subject model (BiRefNet-Lite) once over one photo and writes an 8-bit
+ * Runs the Layered photo's subject model once over one photo and writes an 8-bit
  * grey mask PNG (white = subject) at the photo's aspect ({@link SubjectMath}). Built like
  * {@link DepthMaker}, whose photo decoder and graph seams it shares: one instance is one run, the
  * graph is opened, run and closed inside {@link #make}, nothing stays resident.

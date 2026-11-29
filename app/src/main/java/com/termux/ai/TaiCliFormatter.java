@@ -66,6 +66,10 @@ public final class TaiCliFormatter {
                     return "Removed " + data.optInt("removed", 0) + " runtime history entries.\n";
                 case "benchmark-run":
                     return formatBenchRun(data);
+                case "layered-status":
+                    return formatLayeredStatus(data);
+                case "layered-delete":
+                    return formatLayeredDelete(data);
                 default:
                     return formatGeneric(data);
             }
@@ -149,6 +153,63 @@ public final class TaiCliFormatter {
         appendMegabytes(out, "free-memory floor", result.optLong("floorBytes", -1L));
         appendMegabytes(out, "hard-stop floor", result.optLong("hardFloorBytes", -1L));
         return out.toString();
+    }
+
+    // ---- tai layered ----------------------------------------------------------------------------
+
+    /** The first line of {@code tai layered download}'s text stream: the whole megabytes still to fetch. */
+    @NonNull
+    public static String layeredSizeLine(long bytesToFetch) {
+        return "size " + megabytes(bytesToFetch) + "\n";
+    }
+
+    /** One progress line of the same stream: 0-100 of the bytes to fetch. */
+    @NonNull
+    public static String layeredProgressLine(long doneBytes, long bytesToFetch) {
+        long percent = bytesToFetch <= 0L ? 100L : Math.max(0L, Math.min(100L, doneBytes * 100L / bytesToFetch));
+        return "download " + percent + "\n";
+    }
+
+    /** The line that ends the stream: {@code done}, {@code cancelled} or {@code error CODE: message}. */
+    @NonNull
+    public static String layeredResultLines(@NonNull JSONObject result) {
+        if (result.optBoolean("ok", false)) return "done\n";
+        if (result.optBoolean("cancelled", false)) return "cancelled\n";
+        String message = result.optString("message", "").replace('\n', ' ');
+        return "error " + result.optString("code", "download_failed")
+            + (message.isEmpty() ? "" : ": " + message) + "\n";
+    }
+
+    @NonNull
+    private static String formatLayeredStatus(@NonNull JSONObject data) {
+        StringBuilder out = new StringBuilder();
+        boolean ready = data.optBoolean("ready", false);
+        out.append(ready ? "Layered photo models: ready\n" : "Layered photo models: not on this phone yet\n");
+        out.append("Size of the set: ").append(megabytes(data.optLong("totalBytes", 0L))).append(" MB\n");
+        if (!ready) out.append("Still to download: ").append(megabytes(data.optLong("missingBytes", 0L))).append(" MB\n");
+        out.append("Subject model: ").append(data.optString("subject", "unknown")).append('\n');
+        JSONArray models = data.optJSONArray("models");
+        for (int i = 0; models != null && i < models.length(); i++) {
+            JSONObject model = models.optJSONObject(i);
+            if (model == null) continue;
+            out.append("  ").append(model.optString("id", "")).append(" (").append(model.optString("role", ""))
+                .append(", ").append(megabytes(model.optLong("sizeBytes", 0L))).append(" MB): ")
+                .append(model.optBoolean("installed", false) ? "installed" : "missing").append('\n');
+        }
+        return out.toString();
+    }
+
+    @NonNull
+    private static String formatLayeredDelete(@NonNull JSONObject data) {
+        JSONArray deleted = data.optJSONArray("deleted");
+        int count = deleted == null ? 0 : deleted.length();
+        return count == 0 ? "No Layered photo models were on this phone.\n"
+            : "Deleted " + count + (count == 1 ? " model" : " models") + ".\n";
+    }
+
+    /** Whole decimal megabytes, rounded down (never 0 for a non-empty size): the unit the set's size is quoted in. */
+    private static long megabytes(long bytes) {
+        return bytes <= 0L ? 0L : Math.max(1L, bytes / 1_000_000L);
     }
 
     private static void appendMillis(@NonNull StringBuilder out, @NonNull String label, long millis) {
