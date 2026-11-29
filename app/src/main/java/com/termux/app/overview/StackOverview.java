@@ -46,6 +46,8 @@ public final class StackOverview {
         @NonNull OverviewLook look();
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
+        /** Window {@code windowId}'s picture from the store (Terl spec B); null shows its schematic card. */
+        @Nullable default android.graphics.Bitmap picture(long windowId) { return null; }
         /** The saved Workspaces (#431), in order, delivered to {@code onRead} on the main thread. */
         void savedWorkspaces(@NonNull Consumer<List<SavedCard>> onRead);
         /** Opens saved Workspace {@code name}. */
@@ -355,6 +357,10 @@ public final class StackOverview {
 
         @Nullable @Override public Drawable appIcon(@NonNull String appId) {
             return mHost.appIcon(appId);
+        }
+
+        @Nullable @Override public android.graphics.Bitmap picture(long windowId) {
+            return mHost.picture(windowId);
         }
 
         @Override public int cutoutClearPx(int cutoutPx) {

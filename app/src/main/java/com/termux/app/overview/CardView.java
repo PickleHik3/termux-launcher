@@ -2,8 +2,11 @@ package com.termux.app.overview;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 
@@ -20,7 +23,9 @@ import java.util.List;
  * Home's cells as blocks, or an Assistant conversation as bubbles. It is drawn from plain lists
  * {@link CardGeometry} filled when the card got its size and facts, with its paints made once, so
  * {@code onDraw} allocates nothing; and it draws only when it is told to, so a card at rest costs
- * nothing. It holds no view and no bitmap of the page.
+ * nothing. It holds no view; its one bitmap route is a window's picture from the store
+ * ({@link #setPicture}, Terl spec B), drawn centre-cropped with a reused paint, rects and clip, and
+ * held only by reference: the store owns it.
  */
 final class CardView extends android.view.View {
 
@@ -45,6 +50,13 @@ final class CardView extends android.view.View {
     @NonNull private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mRect = new RectF();
+    @Nullable private Bitmap mPicture;
+    @NonNull private final Paint mPicturePaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final Rect mPictureSource = new Rect();
+    @NonNull private final RectF mPictureBounds = new RectF();
+    @NonNull private final int[] mSourceBox = new int[4];
+    @NonNull private final Path mPictureClip = new Path();
+    private float mPictureCorner;
     private final int mInk;
     private final int mAccent;
     private final float mPad;
@@ -89,9 +101,39 @@ final class CardView extends android.view.View {
         invalidate();
     }
 
+    /**
+     * Gives the card a window's picture (null for none): drawn over the whole card in place of the
+     * facts, cropped to the card's proportions ({@link CardGeometry#pictureSource}).
+     */
+    void setPicture(@Nullable Bitmap picture) {
+        if (picture == mPicture) return;
+        mPicture = picture;
+        layoutPicture();
+        invalidate();
+    }
+
+    /** The corner the picture is clipped to. */
+    void setCornerRadius(float radius) {
+        mPictureCorner = Math.max(0f, radius);
+        layoutPicture();
+    }
+
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         layoutFacts();
+        layoutPicture();
+    }
+
+    /** The picture's source crop and clip at the current size; nothing runs here per frame. */
+    private void layoutPicture() {
+        Bitmap picture = mPicture;
+        mPictureClip.reset();
+        if (picture == null || getWidth() <= 0 || getHeight() <= 0) return;
+        CardGeometry.pictureSource(picture.getWidth(), picture.getHeight(), getWidth(), getHeight(),
+            mSourceBox);
+        mPictureSource.set(mSourceBox[0], mSourceBox[1], mSourceBox[2], mSourceBox[3]);
+        mPictureBounds.set(0f, 0f, getWidth(), getHeight());
+        mPictureClip.addRoundRect(mPictureBounds, mPictureCorner, mPictureCorner, Path.Direction.CW);
     }
 
     /** Asks the geometry for the boxes at the current size; nothing runs here per frame. */
@@ -115,6 +157,14 @@ final class CardView extends android.view.View {
     }
 
     @Override protected void onDraw(@NonNull Canvas canvas) {
+        Bitmap picture = mPicture;
+        if (picture != null && !picture.isRecycled() && !mPictureSource.isEmpty()) {
+            int clip = canvas.save();
+            canvas.clipPath(mPictureClip);
+            canvas.drawBitmap(picture, mPictureSource, mPictureBounds, mPicturePaint);
+            canvas.restoreToCount(clip);
+            return;
+        }
         if (mPanes.isEmpty() && mCells.isEmpty() && mBubbles.isEmpty()) return;
         int save = canvas.save();
         canvas.translate(mPad, mPad);
