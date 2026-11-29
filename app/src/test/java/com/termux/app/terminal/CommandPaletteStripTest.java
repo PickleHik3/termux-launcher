@@ -186,6 +186,35 @@ public class CommandPaletteStripTest {
     }
 
     @Test
+    public void tiles_rankByUseAndAllAppsStandsAmongThem() {
+        Map<String, Double> usage = new HashMap<>();
+        usage.put(app("a"), 5.0);
+        usage.put("terl.all_apps", 3.0);
+        usage.put(SPLIT, 1.0);
+        assertEquals(Arrays.asList(app("a"), "terl.all_apps", SPLIT),
+            CommandPaletteStrip.pickTileKeys(usage, EVERYTHING, NO_FALLBACKS, 8, "terl.all_apps"));
+    }
+
+    @Test
+    public void tiles_unusedAllAppsLeadsAndTheGridNeverGrows() {
+        Map<String, Double> usage = new HashMap<>();
+        usage.put(app("a"), 5.0);
+        usage.put(app("b"), 4.0);
+        usage.put(app("c"), 3.0);
+        assertEquals(Arrays.asList("terl.all_apps", app("a"), app("b")),
+            CommandPaletteStrip.pickTileKeys(usage, EVERYTHING, NO_FALLBACKS, 3, "terl.all_apps"));
+        assertEquals(Arrays.asList("terl.all_apps", app("a"), app("b"), app("c")),
+            CommandPaletteStrip.pickTileKeys(usage, EVERYTHING, NO_FALLBACKS, 8, "terl.all_apps"));
+    }
+
+    @Test
+    public void tiles_withNoUseAreAllAppsThenTheDefaults() {
+        assertEquals(Arrays.asList("terl.all_apps", SPLIT),
+            CommandPaletteStrip.pickTileKeys(Collections.<String, Double>emptyMap(), EVERYTHING,
+                Collections.singletonList(SPLIT), 8, "terl.all_apps"));
+    }
+
+    @Test
     public void contacts_goByFirstName() {
         assertEquals("Sam", CommandPaletteStrip.firstName("Sam Rivera"));
         assertEquals("Cher", CommandPaletteStrip.firstName("  Cher "));

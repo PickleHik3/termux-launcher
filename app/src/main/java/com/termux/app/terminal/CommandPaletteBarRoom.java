@@ -68,4 +68,17 @@ final class CommandPaletteBarRoom {
         float anchor = Math.max(top + 1f, freeBottom - stripReservePx);
         return new CommandPaletteBarRoom(left, right, anchor, top, freeLeft, freeRight, freeBottom);
     }
+
+    /**
+     * The height the palette hands the bar's morph ({@code ControlBar.setPalette}): nothing when
+     * shut, else the query line plus the results' wanted height up to {@code cap}, never past the
+     * {@code room} above the bar's row, and never less than the query line. The morph retargets to
+     * it; nothing is laid out per keystroke.
+     */
+    static float heightFor(boolean open, float chromePx, float wantedResultsPx, float capPx,
+                           float roomPx) {
+        if (!open) return 0f;
+        float wanted = chromePx + Math.max(0f, wantedResultsPx);
+        return Math.min(Math.max(0f, roomPx), Math.max(chromePx, Math.min(capPx, wanted)));
+    }
 }

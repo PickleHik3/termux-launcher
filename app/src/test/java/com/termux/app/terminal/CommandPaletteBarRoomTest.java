@@ -62,4 +62,30 @@ public class CommandPaletteBarRoomTest {
         assertEquals(900f, room.freeBottom, 0f);
         assertEquals(50f + INSET, room.top, 0f);
     }
+
+    @Test
+    public void underTheBarsGlassNoStripIsReserved() {
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
+            INSET, 0f, MAX);
+        assertEquals("the glass ends on the bar's row", 780f, room.anchor, 0f);
+    }
+
+    @Test
+    public void theHeightHandedToTheBarIsZeroWhenShut() {
+        assertEquals(0f, CommandPaletteBarRoom.heightFor(false, 56f, 300f, 440f, 700f), 0f);
+    }
+
+    @Test
+    public void theHeightHandedToTheBarIsTheQueryLinePlusTheResults() {
+        assertEquals(56f, CommandPaletteBarRoom.heightFor(true, 56f, 0f, 440f, 700f), 0f);
+        assertEquals(256f, CommandPaletteBarRoom.heightFor(true, 56f, 200f, 440f, 700f), 0f);
+    }
+
+    @Test
+    public void theHeightHandedToTheBarStopsAtTheCapAndTheRoom() {
+        assertEquals(440f, CommandPaletteBarRoom.heightFor(true, 56f, 900f, 440f, 700f), 0f);
+        assertEquals(300f, CommandPaletteBarRoom.heightFor(true, 56f, 900f, 440f, 300f), 0f);
+        assertEquals("a room under the query line is still never negative", 0f,
+            CommandPaletteBarRoom.heightFor(true, 56f, 0f, 440f, -5f), 0f);
+    }
 }

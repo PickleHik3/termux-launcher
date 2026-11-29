@@ -38987,8 +38987,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return false;
             int[] at = new int[2];
             bar.getLocationOnScreen(at);
-            out.set(at[0], at[1], at[0] + bar.getWidth(), at[1] + bar.getHeight());
+            // The row, not the grown bounds: the palette stands in what the morph adds above it.
+            int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
+            out.set(at[0], at[1] + rowTop, at[0] + bar.getWidth(), at[1] + bar.getHeight());
             return true;
+        }
+
+        @Override public boolean barHoldsPalette() {
+            return mControlBar != null && mControlBar.holdsPalette();
+        }
+
+        @Override public void setBarPalette(float px) {
+            if (mControlBar != null) mControlBar.setPalette(px);
+        }
+
+        @Override public float barPaletteDrawnPx() {
+            return mControlBar == null ? 0f : mControlBar.paletteDrawnPx();
+        }
+
+        @Override public boolean barMorphing() {
+            return mControlBar != null && mControlBar.morphing();
         }
 
         @Override public boolean raiseKeyboard() {

@@ -77,6 +77,24 @@ final class CommandPaletteStrip {
         return keys;
     }
 
+    /**
+     * The tile grid's rows for an empty query under the control bar: {@link #pickKeys the most-used
+     * rows} (actions, apps, contacts, by decayed use), and {@code required} (All apps) as one tile
+     * among them. Used, it stands where its use ranks it; unused, it leads (a new install's grid
+     * opens on it), so the grid never loses it and never grows past {@code limit}.
+     */
+    @NonNull
+    static List<String> pickTileKeys(@NonNull Map<String, Double> usage,
+                                     @NonNull Predicate<String> resolvable,
+                                     @NonNull List<String> fallbacks, int limit,
+                                     @NonNull String required) {
+        List<String> keys = pickKeys(usage, resolvable, fallbacks, limit);
+        if (keys.contains(required) || !resolvable.test(required) || limit <= 0) return keys;
+        if (keys.size() >= limit) keys.remove(keys.size() - 1);
+        keys.add(0, required);
+        return keys;
+    }
+
     private static void offer(@NonNull String key, @NonNull Predicate<String> resolvable,
                               @NonNull List<String> keys, @NonNull Set<String> identities) {
         if (EXCLUDED_TOOLS.contains(toolOf(key))) return;
