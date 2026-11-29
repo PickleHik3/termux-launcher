@@ -716,7 +716,7 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/ai/speak/stop` | Stops whatever the phone is reading aloud |
 | POST | `/v1/ai/images/generations` | Text to image with an MNN diffusion model (Stable Diffusion 1.5, Taiyi, Sana); see [`POST /v1/ai/images/generations`](#post-v1aiimagesgenerations) |
 | POST | `/v1/ai/images/cancel` | Discards the image generation in flight (the engine cannot stop mid-run) |
-| POST | `/v1/ai/subject` | `tai subject`: downloads the subject model (BiRefNet-Lite) when missing, then makes the mask of one photo; answers the run's result with its timings and memory figures |
+| POST | `/v1/ai/subject` | `tai subject`: downloads the subject model (BiRefNet-Lite, U-2-Net, ormbg, DIS-ISNet or the SAM encoder) when missing, then makes the mask of one photo; answers the run's result with its timings and memory figures |
 | POST | `/v1/ai/subject/cancel` | Stops the subject model's download or run in flight |
 
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
@@ -816,16 +816,20 @@ calls this route (progress on stderr, the PNG saved to `--out`, default `./tai-i
 
 #### `POST /v1/ai/subject`
 
-`POST /v1/ai/subject` takes `{photo, output, accelerator: "cpu"|"gpu", stream}` and makes the 8-bit grey mask of the photo's
-main subject (white = subject) at the photo's aspect, downloading the model first when it is missing (mobile data
-allowed). It answers the result object with status 200 whether the run worked or not: `ok`, `cancelled`, `code`, `message`,
+`POST /v1/ai/subject` takes `{photo, output, model: "birefnet-lite"|"u2net"|"ormbg"|"dis-isnet"|"sam2-encoder", accelerator:
+"cpu"|"gpu"|"auto", stream}` and makes the 8-bit grey mask of the photo's main subject (white = subject) at the photo's
+aspect, downloading the model first when it is missing (mobile data allowed). `model` defaults to `birefnet-lite`. `floorMb` is a measurement option (CLI `--floor-mb N`, for measuring: lowers the free-memory floor for this run): the soft floor becomes N MB, clamped to 256..1536, the hard stop half of it, and the system low-memory flag alone no longer cancels; a value that is not a whole number is `bad_request`.
+`sam2-encoder` only times the SAM 2.1 Tiny image encoder: it needs no `output`, writes no file and answers
+`maskWritten: false`. `auto` opens the model on the GPU with the CPU beside it for the ops the GPU refuses
+(`acceleratorUsed` is `gpu+cpu`); `gpu` never falls back. It answers the result object with status 200 whether the run worked or not: `ok`, `cancelled`, `code`, `message`,
 `model`, `acceleratorRequested`, `acceleratorUsed` (empty when no graph was made; a GPU graph that cannot be made fails as
 `gpu_unavailable` and never falls back to the CPU), `loadMs`, `inferenceMs`, `totalMs`, `rssBeforeBytes`, `hwmAfterBytes`
-and `lowestAvailableBytes` (-1 when not measured). A run that would leave the phone under 1.5 GB of free memory is stopped
+and `lowestAvailableBytes` (-1 when not measured), `floorBytes` and `hardFloorBytes` (the free-memory floors the run was guarded by). A run that would leave the phone under 1.5 GB of free memory is stopped
 with `insufficient_memory`. With `stream` and `X-TAI-Output: text` the answer is lines: `download N`, `stage NAME N`, then
-`done PATH` or `error TEXT` and `measure TEXT` lines.
+`done PATH`, `timed no mask written` or `error TEXT` and `measure TEXT` lines. The result also carries `maskWritten`.
 
-`tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]` calls this route (`tai subject --stop` and Ctrl-C
+`tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator
+cpu|gpu|auto]` (`tai subject --image PHOTO --model sam2-encoder` needs no `--out`) calls this route (`tai subject --stop` and Ctrl-C
 cancel; `tai --json subject ...` prints the result object and exits non-zero unless `ok`).
 
 #### `POST /v1/tokenize`

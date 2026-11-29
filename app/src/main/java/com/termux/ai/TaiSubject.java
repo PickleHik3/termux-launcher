@@ -50,22 +50,38 @@ public final class TaiSubject {
     }
 
     /**
-     * Downloads the model if missing, then makes the mask of {@code photo} at {@code out} on
+     * Downloads {@code model} (blank = BiRefNet-Lite; see {@link TaiSubjectModels#model}) if missing,
+     * then makes the mask of {@code photo} at {@code out} ({@code null} for the timing-only SAM encoder) on
      * {@code accelerator} ({@code cpu} or {@code gpu}). Blocking; never throws. A second request
      * while one runs is refused as busy.
      */
     @NonNull
-    public static SubjectMaker.Result run(@NonNull Context context, @NonNull File photo, @NonNull File out,
-                                          @Nullable String accelerator, boolean allowMetered,
+    public static SubjectMaker.Result run(@NonNull Context context, @NonNull File photo, @Nullable File out,
+                                          @Nullable String model, @Nullable String accelerator,
+                                          @Nullable String floorMb, boolean allowMetered,
                                           @NonNull Listener listener) {
         Context app = context.getApplicationContext() == null ? context : context.getApplicationContext();
-        String modelId = TaiSubjectModels.choose(0L);
+        String modelId = TaiSubjectModels.model(model);
+        if (modelId == null) {
+            return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
+                "The model must be birefnet-lite, u2net, ormbg, dis-isnet or sam2-encoder.", String.valueOf(model),
+                String.valueOf(accelerator));
+        }
         String requested = TaiSubjectModels.accelerator(accelerator);
         if (requested == null) {
             return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
-                "The accelerator must be cpu or gpu.", modelId, String.valueOf(accelerator));
+                "The accelerator must be cpu, gpu or auto.", modelId, String.valueOf(accelerator));
         }
-        Run run = new Run(app, modelId, requested, photo, out, allowMetered, listener);
+        if (out == null && TaiSubjectModels.writesMask(modelId)) {
+            return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
+                "An output path is required for this model.", modelId, requested);
+        }
+        long floor = SubjectMemoryGuard.floorMbOf(floorMb);
+        if (floor == SubjectMemoryGuard.INVALID_FLOOR) {
+            return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
+                "The memory floor must be a whole number of MB.", modelId, requested);
+        }
+        Run run = new Run(app, modelId, requested, photo, out, floor, allowMetered, listener);
         synchronized (LOCK) {
             if (active != null) {
                 return SubjectMaker.Result.refused(MultiBackendTaiRuntime.CODE_DEPTH_BUSY,
@@ -99,8 +115,10 @@ public final class TaiSubject {
         private final String modelId;
         private final String requested;
         private final File photo;
-        private final File out;
+        @Nullable private final File out;
         private final boolean allowMetered;
+        /** The measurement floor in MB, negative for none. */
+        private final long floorMb;
         private final Listener listener;
         private final TaiDepthFlow flow = new TaiDepthFlow(this);
         private volatile boolean cancelled;
@@ -108,7 +126,8 @@ public final class TaiSubject {
         @Nullable private volatile String failedCode;
 
         Run(@NonNull Context app, @NonNull String modelId, @NonNull String requested, @NonNull File photo,
-            @NonNull File out, boolean allowMetered, @NonNull Listener listener) {
+            @Nullable File out, long floorMb, boolean allowMetered, @NonNull Listener listener) {
+            this.floorMb = floorMb;
             this.app = app;
             this.modelId = modelId;
             this.requested = requested;
@@ -129,7 +148,7 @@ public final class TaiSubject {
             making = true;
             SubjectMaker.Result result;
             try {
-                result = TaiManager.getInstance(app).subject().make(photo.getPath(), out.getPath(), modelId, requested,
+                result = TaiManager.getInstance(app).subject().make(photo.getPath(), out == null ? null : out.getPath(), modelId, requested, floorMb,
                     (stage, percent) -> {
                         if (cancelled) cancelRun();
                         flow.onMakeStage(percent);
@@ -142,7 +161,7 @@ public final class TaiSubject {
             if (cancelled && result.ok) {
                 // Cancelled just as it finished: a cancelled request leaves no file.
                 //noinspection ResultOfMethodCallIgnored
-                out.delete();
+                if (out != null) out.delete();
                 return SubjectMaker.Result.refused(CODE_CANCELLED, "Cancelled.", modelId, requested);
             }
             flow.onMakeResult(result.ok, result.code);
