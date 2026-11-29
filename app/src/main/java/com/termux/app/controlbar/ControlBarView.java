@@ -219,8 +219,6 @@ public final class ControlBarView extends View {
     /** The glyphs' empty body (the ink at 0.45) and outline, of 255. */
     static final int READING_TRACK_ALPHA = 115;
     static final int READING_OUTLINE_ALPHA = 230;
-    /** Where the battery's bolt is centred down its drawable, as a fraction. */
-    static final float BOLT_CENTRE = 12.9f / 24f;
     /** The reading's text against the bar's name size. */
     static final float READING_TEXT_SCALE = 0.85f;
     /** The least a rail shrinks the reading to fit its width. */
@@ -1021,28 +1019,43 @@ public final class ControlBarView extends View {
         boolean rail = mForm.isRail();
         float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
         float lineWidth = rail ? glyphsWidth : ReadingGlyphLayout.rowWidthPx(density, weatherPx);
-        float weatherLine = size + dp(2f);
+        float weatherLine = size + dp(ReadingGlyphLayout.RAIL_LINE_GAP_DP);
         float block = rail && weatherPx > 0f ? weatherLine + textHeight() : size;
         float top = rail ? mReading.centerY() - block / 2f : mReading.top;
         float cy = rail ? top + size / 2f : mReading.centerY();
         float x = mReading.centerX() - lineWidth / 2f;
         float gap = dp(ReadingGlyphLayout.GAP_DP);
-        drawBodyGlyph(canvas, mCpuOutline, mCpuBody, null, x + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f, cy,
+        drawBodyGlyph(canvas, mCpuOutline, mCpuBody, x + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f, cy,
             size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
-            glyphs.cpuStep(), mCpuFill, false);
+            glyphs.cpuStep(), mCpuFill);
         x += dp(ReadingGlyphLayout.CPU_CELL_DP) + gap;
-        drawBodyGlyph(canvas, mRamOutline, mRamBody, null, x + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f, cy,
+        drawBodyGlyph(canvas, mRamOutline, mRamBody, x + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f, cy,
             size, ReadingGlyphLayout.RAM_BODY_TOP, ReadingGlyphLayout.RAM_BODY_BOTTOM,
-            glyphs.ramStep(), mRamFill, false);
+            glyphs.ramStep(), mRamFill);
         x += dp(ReadingGlyphLayout.RAM_CELL_DP) + gap;
-        drawBodyGlyph(canvas, mBatteryOutline, mBatteryBody, mBatteryBolt,
-            x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f, cy, size,
-            ReadingGlyphLayout.BATTERY_BODY_TOP, ReadingGlyphLayout.BATTERY_BODY_BOTTOM,
+        drawBatteryGlyph(canvas, x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f, cy, size,
             glyphs.batteryStep(), mBatteryFill, glyphs.charging());
         if (weatherPx <= 0f) return;
         float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
-        float left = rail ? mReading.centerX() - weatherPx / 2f : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + gap;
+        float dividerGap = dp(ReadingGlyphLayout.DIVIDER_GAP_DP);
+        float left = rail ? mReading.centerX() - weatherPx / 2f
+            : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + dividerGap + dp(ReadingGlyphLayout.DIVIDER_DP) + dividerGap;
         float lineCentre = rail ? top + weatherLine + textHeight() / 2f : cy;
+        // The fine divider: down the capsule between the battery and the weather along a row, across
+        // the cluster between the glyph line and the weather's line down the rail.
+        float line = dp(ReadingGlyphLayout.DIVIDER_DP);
+        float inset = dp(ReadingGlyphLayout.DIVIDER_INSET_DP);
+        mFill.setColor(ColorUtils.setAlphaComponent(mInk, ReadingGlyphLayout.DIVIDER_ALPHA));
+        if (rail) {
+            float y = top + ReadingGlyphLayout.railDividerCentrePx(size, density) - line / 2f;
+            float railInset = dp(ReadingGlyphLayout.RAIL_DIVIDER_INSET_DP);
+            mScratch.set(mReading.centerX() - glyphsWidth / 2f + railInset, y,
+                mReading.centerX() + glyphsWidth / 2f - railInset, y + line);
+        } else {
+            float dx = left - dividerGap - line;
+            mScratch.set(dx, mReading.top + inset, dx + line, mReading.bottom - inset);
+        }
+        canvas.drawRect(mScratch, mFill);
         mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
         drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, weatherIcon, mInk);
         float textLeft = left + weatherIcon + dp(ReadingGlyphLayout.WEATHER_GAP_DP);
@@ -1051,12 +1064,11 @@ public final class ControlBarView extends View {
 
     /**
      * One body glyph centred on {@code (cx, cy)}: its body in a dim track, the same body filled from
-     * the bottom to {@code step} in {@code fill}, then its outline, and the bolt when {@code bolt}
-     * and a drawable stand for it.
+     * the bottom to {@code step} in {@code fill}, then its outline.
      */
     private void drawBodyGlyph(@NonNull Canvas canvas, @Nullable Drawable outline, @Nullable Drawable body,
-                               @Nullable Drawable bolt, float cx, float cy, float size, float bodyTop,
-                               float bodyBottom, int step, int fill, boolean charging) {
+                               float cx, float cy, float size, float bodyTop, float bodyBottom, int step,
+                               int fill) {
         if (outline == null || body == null) return;
         int s = Math.round(size);
         int left = Math.round(cx - s / 2f);
@@ -1078,13 +1090,44 @@ public final class ControlBarView extends View {
         outline.setBounds(mIconBounds);
         outline.setTint(ColorUtils.setAlphaComponent(mInk, READING_OUTLINE_ALPHA));
         outline.draw(canvas);
-        if (charging && bolt != null) {
-            // On the fill the bolt wears the pill's backing, which is the opposite of the ink; over the
-            // empty track it wears the ink.
-            int boltRow = top + Math.round(BOLT_CENTRE * s);
-            bolt.setBounds(mIconBounds);
-            bolt.setTint(step > 0 && fillTop <= boltRow ? boltOn(fill) : mInk);
-            bolt.draw(canvas);
+    }
+
+    /**
+     * The horizontal battery centred on {@code (cx, cy)}: its body in a dim track, the same body
+     * filled from the left to {@code step} in {@code fill}, its outline and nub, and the bolt while
+     * charging. Draws drawables and clips only.
+     */
+    private void drawBatteryGlyph(@NonNull Canvas canvas, float cx, float cy, float size, int step,
+                                  int fill, boolean charging) {
+        Drawable outline = mBatteryOutline;
+        Drawable body = mBatteryBody;
+        if (outline == null || body == null) return;
+        int s = Math.round(size);
+        int left = Math.round(cx - s / 2f);
+        int top = Math.round(cy - s / 2f);
+        mIconBounds.set(left, top, left + s, top + s);
+        int inkLeft = left + Math.round(ReadingGlyphLayout.BATTERY_BODY_LEFT * s);
+        int inkRight = left + Math.round(ReadingGlyphLayout.BATTERY_BODY_RIGHT * s);
+        int fillRight = ReadingGlyphLayout.fillRightCol(step, inkLeft, inkRight);
+        body.setBounds(mIconBounds);
+        body.setTint(ColorUtils.setAlphaComponent(mInk, READING_TRACK_ALPHA));
+        body.draw(canvas);
+        if (step > 0 && fillRight > inkLeft) {
+            int saved = canvas.save();
+            canvas.clipRect(left, top, fillRight, top + s);
+            body.setTint(fill);
+            body.draw(canvas);
+            canvas.restoreToCount(saved);
+        }
+        outline.setBounds(mIconBounds);
+        outline.setTint(ColorUtils.setAlphaComponent(mInk, READING_OUTLINE_ALPHA));
+        outline.draw(canvas);
+        if (charging && mBatteryBolt != null) {
+            // On the fill the bolt wears the pill's backing, the ink's opposite; over the track the ink.
+            int boltCol = left + Math.round(ReadingGlyphLayout.BATTERY_BOLT_CENTRE * s);
+            mBatteryBolt.setBounds(mIconBounds);
+            mBatteryBolt.setTint(step > 0 && fillRight >= boltCol ? boltOn(fill) : mInk);
+            mBatteryBolt.draw(canvas);
         }
     }
 

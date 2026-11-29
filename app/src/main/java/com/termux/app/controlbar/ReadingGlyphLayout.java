@@ -14,11 +14,11 @@ public final class ReadingGlyphLayout {
     /** The side of the square every glyph drawable is drawn in, dp. */
     public static final float GLYPH_DP = 22f;
     /** The room each glyph's ink needs along a row, dp (the chip's pins, the stick, the battery). */
-    public static final float CPU_CELL_DP = 16f;
-    public static final float RAM_CELL_DP = 19f;
-    public static final float BATTERY_CELL_DP = 10f;
+    public static final float CPU_CELL_DP = 15.5f;
+    public static final float RAM_CELL_DP = 17.5f;
+    public static final float BATTERY_CELL_DP = 13.5f;
     /** The air between two glyphs, dp. */
-    public static final float GAP_DP = 3f;
+    public static final float GAP_DP = 2.5f;
     /** The weather's icon and its distance from the temperature, dp. */
     public static final float WEATHER_ICON_DP = 14f;
     public static final float WEATHER_GAP_DP = 2f;
@@ -28,8 +28,24 @@ public final class ReadingGlyphLayout {
     public static final float CPU_BODY_BOTTOM = 15.6f / 24f;
     public static final float RAM_BODY_TOP = 7.3f / 24f;
     public static final float RAM_BODY_BOTTOM = 13.7f / 24f;
-    public static final float BATTERY_BODY_TOP = 6.3f / 24f;
-    public static final float BATTERY_BODY_BOTTOM = 19.7f / 24f;
+    /** The horizontal battery's body fills left to right between these columns (the nub stays outside). */
+    public static final float BATTERY_BODY_LEFT = 6.5f / 24f;
+    public static final float BATTERY_BODY_RIGHT = 16.5f / 24f;
+    /** Where the bolt is centred along the battery's drawable, as a fraction. */
+    public static final float BATTERY_BOLT_CENTRE = 11.7f / 24f;
+
+    /** The fine divider between the meters and the weather: its width and its ink alpha, of 255. */
+    public static final float DIVIDER_DP = 1f;
+    public static final int DIVIDER_ALPHA = 64;
+    /** How far the divider stops short of the capsule's top and bottom (and of the rail's cluster ends), dp. */
+    public static final float DIVIDER_INSET_DP = 7f;
+    /** Down the rail: the air between the glyph box and the weather's line, and the divider's inset at each end, dp. */
+    public static final float RAIL_LINE_GAP_DP = 2f;
+    public static final float RAIL_DIVIDER_INSET_DP = 4f;
+    /** The lowest ink in a glyph box (the chip's pins), as a fraction of its side. */
+    public static final float GLYPH_INK_BOTTOM = 20.4f / 24f;
+    /** The air on each side of the divider, dp. */
+    public static final float DIVIDER_GAP_DP = 2.5f;
 
     /** The weather's cell along a row: icon, gap and the temperature, or nothing when there is none. */
     public static float weatherWidthPx(float density, float textPx) {
@@ -43,7 +59,12 @@ public final class ReadingGlyphLayout {
      */
     public static float rowWidthPx(float density, float weatherPx) {
         float glyphs = (CPU_CELL_DP + RAM_CELL_DP + BATTERY_CELL_DP + 2f * GAP_DP) * density;
-        return weatherPx > 0f ? glyphs + GAP_DP * density + weatherPx : glyphs;
+        return weatherPx > 0f ? glyphs + dividerSpanPx(density) + weatherPx : glyphs;
+    }
+
+    /** What the divider takes along a row between the battery and the weather: the gap, the line, the gap. */
+    public static float dividerSpanPx(float density) {
+        return (2f * DIVIDER_GAP_DP + DIVIDER_DP) * density;
     }
 
     /** The cluster's length across the glyph row alone (the rail's first line). */
@@ -59,5 +80,28 @@ public final class ReadingGlyphLayout {
     public static int fillTopRow(int step, int inkTopPx, int inkBottomPx) {
         if (step < 0) return inkBottomPx;
         return AiUnloadGauge.fillTopRow(step / (float) ReadingGlyphs.STEPS, inkTopPx, inkBottomPx);
+    }
+
+    /**
+     * The first pixel column past a horizontal body's fill for {@code step} of
+     * {@link ReadingGlyphs#STEPS}, between its ink left and right columns: the body is filled from
+     * the left up to here. {@code step} below zero (unknown) fills nothing.
+     */
+    public static int fillRightCol(int step, int inkLeftPx, int inkRightPx) {
+        if (step < 0) return inkLeftPx;
+        float clamped = Math.min(1f, step / (float) ReadingGlyphs.STEPS);
+        return inkLeftPx + Math.round(clamped * Math.max(0, inkRightPx - inkLeftPx));
+    }
+
+    /**
+     * Down the rail, where the hairline's centre stands below the glyph line's top: halfway between
+     * the lowest glyph ink and the weather's line, so the air above and below it is equal. At 22 dp
+     * the ink ends 18.7 dp down and the weather's line starts at 24 dp, so the hairline centres at
+     * 21.35 dp with 2.15 dp of air either side of its 1 dp.
+     */
+    public static float railDividerCentrePx(float glyphSidePx, float density) {
+        float inkBottom = glyphSidePx * GLYPH_INK_BOTTOM;
+        float weatherTop = glyphSidePx + RAIL_LINE_GAP_DP * density;
+        return (inkBottom + weatherTop) / 2f;
     }
 }
