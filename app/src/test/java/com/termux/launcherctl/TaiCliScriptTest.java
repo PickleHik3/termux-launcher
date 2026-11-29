@@ -97,6 +97,29 @@ public class TaiCliScriptTest {
     }
 
     @Test
+    public void layeredMakeListAndRemoveAreInBothCopiesAndAskForMobileData() throws Exception {
+        for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
+            String layered = section(script, "  layered)", "  doctor)");
+            assertTrue(layered.contains("      make)\n"));
+            assertTrue(layered.contains("--image) shift;"));
+            assertTrue(layered.contains("--level) shift;"));
+            assertTrue(layered.contains("--stop) post_json /v1/ai/layered/make/cancel"));
+            assertTrue(layered.contains("\"$BASE/v1/ai/layered/make\""));
+            assertTrue(layered.contains("\"step \"*)"));
+            assertTrue(layered.contains("\"done \"*)"));
+            assertTrue(layered.contains("list) get_json /v1/ai/layered/photos ;;"));
+            assertTrue(layered.contains("remove)\n"));
+            assertTrue(layered.contains("/v1/ai/layered/remove"));
+            // A Ctrl-C stops the make, not only the client.
+            assertTrue(layered.contains("trap 'post_json /v1/ai/layered/make/cancel"));
+            assertTrue(script.contains("  tai layered make --image PHOTO [--level 0-1] [--id ID]\n"));
+            assertTrue(script.contains("  tai layered make --stop\n"));
+            assertTrue(script.contains("  tai layered list\n"));
+            assertTrue(script.contains("  tai layered remove ID\n"));
+        }
+    }
+
+    @Test
     public void bothCopiesDocumentPipingInTheirHelp() throws Exception {
         for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
             assertTrue(script.contains("  agent | tai speak [--whole|--stream]\n"));
