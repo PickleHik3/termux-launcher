@@ -4,56 +4,51 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
+import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.util.TypedValue;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.termux.R;
 import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.overview.WindowCard;
 import com.termux.app.tiling.WindowKind;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher's screen (Terl spec B): no sheet and no card behind it, only the chips floating over
- * the place in front, one per place ({@link SwitcherChips}), each with its windows as
- * {@link WindowCard}s. The chips wear the sheets' glass as one panel: one glass for the whole
- * Switcher, clipped to the union of the chips' rounded rectangles, so any number of chips costs one
- * glass registration. The view only applies what {@link Switcher} decides: the panel's box
- * ({@link SwitcherAnchor}), the pick and the scroll. It draws only when the pick or a picture
- * changes; at rest nothing draws.
+ * The thumb switcher's screen (Terl spec B, mockup C): no sheet and no card behind it, only the
+ * pills floating over the place in front, and the joystick at the thumb when it was held open.
+ * The places are a short column of pills, the picked one larger with an accent rim; the picked
+ * place's windows are pills either side, each its picture when the store has one, else its glyph
+ * and a short title. Everything wears the sheets' glass as one panel, clipped to the union of the
+ * pills and the joystick, so the screen costs one glass registration. The view only applies what
+ * {@link Switcher} decides ({@link ThumbPills}); it draws when a step or a picture changes it and
+ * never at rest.
  */
 @SuppressLint("ViewConstructor")
 final class SwitcherView extends FrameLayout {
 
-    /** A chip's height and the gap between chips, in dp. */
-    static final float CHIP_HEIGHT_DP = 64f;
-    static final float CHIP_GAP_DP = 8f;
-    /** The card area's inset from the chip's left (the number and icon stand there) and its other sides, in dp. */
-    static final float CARDS_LEFT_DP = 44f;
-    static final float CARDS_INSET_DP = 6f;
-    /** The gap between cards in a chip, in dp. */
-    static final float CARD_GAP_DP = 3f;
-    /** A card narrower than this collapses its chip to the cards around the focused one. */
-    static final float MIN_CARD_DP = 12f;
-    /** The "+N" count's room at a chip's right. */
-    static final float COUNT_DP = 22f;
-    /** How much the picked chip grows. */
-    static final float PICKED_GROW = 0.03f;
+    /** The joystick's knob: its radius and how far a step pushes it from the centre, in dp. */
+    static final float KNOB_R_DP = 18f;
+    static final float KNOB_PUSH_DP = 16f;
+    /** A window pill's glyph and its inset, in dp. */
+    static final float GLYPH_DP = 16f;
+    static final float INSET_DP = 8f;
 
     /** What the screen wears. */
     interface Style {
@@ -67,20 +62,20 @@ final class SwitcherView extends FrameLayout {
 
         @Nullable Drawable appIcon(@NonNull String appId);
 
-        /** Window {@code windowId}'s picture; null for its schematic card. */
+        /** Window {@code windowId}'s picture; null for its glyph and title. */
         @Nullable Bitmap picture(long windowId);
     }
 
     /** What a touch on the screen asks, when it was opened with no finger. */
     interface Listener {
-        /** A tap on chip {@code chip}, on its slot {@code slot} or -1 for the chip itself. */
-        void onTap(int chip, int slot);
+        /** A tap on place {@code place}'s pill (window -1), or on window {@code window} of it. */
+        void onTap(int place, int window);
 
-        /** A tap outside the chips. */
+        /** A tap outside the pills. */
         void onDismiss();
     }
 
-    /** The panel: the one glass, clipped to the chips' outline. */
+    /** The panel: the one glass, clipped to the pills' outline. */
     private static final class Panel extends FrameLayout {
         @NonNull final Path outline = new Path();
 
@@ -90,10 +85,7 @@ final class SwitcherView extends FrameLayout {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
-            if (outline.isEmpty()) {
-                super.draw(canvas);
-                return;
-            }
+            if (outline.isEmpty()) return;
             int save = canvas.save();
             canvas.clipPath(outline);
             super.draw(canvas);
@@ -101,33 +93,31 @@ final class SwitcherView extends FrameLayout {
         }
     }
 
-    /** One chip's views. */
-    private static final class ChipViews {
-        @NonNull final FrameLayout chip;
-        @NonNull final GradientDrawable border;
-        @NonNull final List<WindowCard> cards = new ArrayList<>();
-        float top;
-
-        ChipViews(@NonNull FrameLayout chip, @NonNull GradientDrawable border) {
-            this.chip = chip;
-            this.border = border;
-        }
-    }
-
     @NonNull private final Style mStyle;
     @NonNull private final Listener mListener;
     private final float mDensity;
     @NonNull private final Panel mPanel;
-    @NonNull private final FrameLayout mContent;
-    @NonNull private final List<ChipViews> mChips = new ArrayList<>();
-    @NonNull private List<SwitcherChips.Chip> mModel = new ArrayList<>();
+    @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final Paint mDashed = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final Paint mPicture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final TextPaint mSmall = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mRect = new RectF();
-    @Nullable private WindowCard mCarry;
-    private float mScroll;
-    private float mViewH;
-    private float mContentH;
-    private int mPickedChip = -1;
-    private int mPickedSlot = -1;
+    @NonNull private final Rect mSrc = new Rect();
+    @NonNull private final Path mClip = new Path();
+    @Nullable private final Drawable mHome;
+    @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
+    @Nullable private ThumbPills.Layout mLayout;
+    private int mPlace = -1;
+    private int mWindow = -1;
+    @NonNull private JoystickSteps.Dir mKnob = JoystickSteps.Dir.NONE;
+    /** The shown windows' faces, rebuilt only when the shown windows change. */
+    @NonNull private long[] mWindowIds = new long[0];
+    @NonNull private Bitmap[] mPictures = new Bitmap[0];
+    @NonNull private Drawable[] mGlyphs = new Drawable[0];
+    @NonNull private CharSequence[] mTitles = new CharSequence[0];
+    private boolean mGlass;
     private boolean mHeld;
 
     SwitcherView(@NonNull Context context, @NonNull Style style, @NonNull Listener listener) {
@@ -136,184 +126,259 @@ final class SwitcherView extends FrameLayout {
         mListener = listener;
         mDensity = context.getResources().getDisplayMetrics().density;
         mPanel = new Panel(context);
-        mPanel.setClipChildren(true);
-        mContent = new FrameLayout(context);
-        mPanel.addView(mContent, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
         addView(mPanel, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
         setClipChildren(false);
+        setWillNotDraw(false);
+        int ink = style.ink();
+        mText.setColor(ink);
+        mText.setTypeface(Typeface.DEFAULT_BOLD);
+        mText.setTextAlign(Paint.Align.CENTER);
+        mText.setTextSize(context.getResources().getDimension(R.dimen.overview_label_text));
+        mSmall.setColor(ink);
+        mSmall.setTextSize(context.getResources().getDimension(R.dimen.overview_label_text) * 0.85f);
+        mStroke.setStyle(Paint.Style.STROKE);
+        mDashed.setStyle(Paint.Style.STROKE);
+        mDashed.setStrokeWidth(Math.max(1f, mDensity));
+        mDashed.setColor(withAlpha(ink, 0x99));
+        mDashed.setPathEffect(new DashPathEffect(new float[] {4f * mDensity, 3f * mDensity}, 0f));
+        Drawable home = ContextCompat.getDrawable(context, R.drawable.ic_ms_home);
+        mHome = home == null ? null : home.mutate();
     }
 
-    /** All the chips' height together, px: what the panel would be with room for every chip. */
-    static float contentHeight(int chips, float density) {
-        if (chips <= 0) return 0f;
-        return chips * CHIP_HEIGHT_DP * density + (chips - 1) * CHIP_GAP_DP * density
-            + 2f * SwitcherAnchor.PAD_DP * density;
-    }
-
-    /** The card area's size in a chip {@code chipW} wide: {width, height}, px. */
-    static float[] cardArea(float chipW, float density) {
-        return new float[] {
-            Math.max(0f, chipW - (CARDS_LEFT_DP + CARDS_INSET_DP) * density),
-            Math.max(0f, (CHIP_HEIGHT_DP - 2f * CARDS_INSET_DP) * density)};
-    }
-
-    /** Stands the panel at {@code box} and builds the chips for {@code chips}; once per opening. */
-    void bind(@NonNull SwitcherAnchor.Layout layout, @NonNull List<SwitcherChips.Chip> chips) {
-        SwitcherAnchor.Box box = layout.card;
-        float pad = SwitcherAnchor.PAD_DP * mDensity;
-        mModel = chips;
+    /**
+     * Shows {@code layout} for {@code rows}, place {@code place} and its window {@code window}
+     * picked (-1 for none), the knob pushed {@code knob}; once per step.
+     */
+    void bind(@NonNull List<StackOverviewModel.Row> rows, @NonNull ThumbPills.Layout layout, int place,
+              int window, @NonNull JoystickSteps.Dir knob) {
+        mRows = rows;
+        mLayout = layout;
+        mPlace = place;
+        mWindow = window;
+        mKnob = knob;
+        bindWindows(rows.get(place), layout);
+        // The panel: every pill and the joystick together.
+        ThumbPills.Box b = layout.bounds;
+        float left = b.left;
+        float top = b.top;
+        float right = b.right;
+        float bottom = b.bottom;
+        if (layout.joyR > 0f) {
+            left = Math.min(left, layout.joyX - layout.joyR);
+            top = Math.min(top, layout.joyY - layout.joyR);
+            right = Math.max(right, layout.joyX + layout.joyR);
+            bottom = Math.max(bottom, layout.joyY + layout.joyR);
+        }
         LayoutParams params = (LayoutParams) mPanel.getLayoutParams();
-        params.width = Math.round(box.width);
-        params.height = Math.round(box.height);
-        params.leftMargin = Math.round(box.left);
-        params.topMargin = Math.round(box.top);
-        mPanel.setLayoutParams(params);
-        mViewH = box.height;
-        mContentH = contentHeight(chips.size(), mDensity);
-        mContent.removeAllViews();
-        mChips.clear();
-        float chipH = CHIP_HEIGHT_DP * mDensity;
-        float gap = CHIP_GAP_DP * mDensity;
-        float radius = chipRadius();
+        int w = Math.max(1, Math.round(right - left));
+        int h = Math.max(1, Math.round(bottom - top));
+        int l = Math.round(left);
+        int t = Math.round(top);
+        if (params.width != w || params.height != h || params.leftMargin != l || params.topMargin != t) {
+            params.width = w;
+            params.height = h;
+            params.leftMargin = l;
+            params.topMargin = t;
+            mPanel.setLayoutParams(params);
+        }
+        if (!mGlass) {
+            mGlass = true;
+            Drawable glass = mStyle.glass(ThumbPills.PLACE_H_DP * mDensity / 2f, mPanel);
+            if (glass != null) mPanel.setBackground(glass);
+            else mPanel.setBackgroundColor(scrim(mStyle.ink()));
+        }
+        Path outline = mPanel.outline;
+        outline.reset();
+        for (ThumbPills.Box box : layout.places) addPill(outline, box, l, t);
+        for (ThumbPills.Box box : layout.windows) addPill(outline, box, l, t);
+        if (layout.joyR > 0f) outline.addCircle(layout.joyX - l, layout.joyY - t, layout.joyR, Path.Direction.CW);
+        mPanel.invalidate();
+        invalidate();
+    }
+
+    private void addPill(@NonNull Path path, @NonNull ThumbPills.Box box, float dx, float dy) {
+        mRect.set(box.left - dx, box.top - dy, box.right - dx, box.bottom - dy);
+        float r = radius(box);
+        path.addRoundRect(mRect, r, r, Path.Direction.CW);
+    }
+
+    /** A pill's corner: half its height. */
+    private static float radius(@NonNull ThumbPills.Box box) {
+        return box.height() / 2f;
+    }
+
+    /** The shown windows' pictures, glyphs and titles: rebuilt when the shown windows change. */
+    private void bindWindows(@NonNull StackOverviewModel.Row row, @NonNull ThumbPills.Layout layout) {
+        int n = layout.windows.length;
+        boolean same = mWindowIds.length == n;
+        for (int i = 0; same && i < n; i++) same = mWindowIds[i] == row.cards.get(layout.firstWindow + i).windowId;
+        if (same) return;
+        mWindowIds = new long[n];
+        mPictures = new Bitmap[n];
+        mGlyphs = new Drawable[n];
+        mTitles = new CharSequence[n];
         Context context = getContext();
-        for (int i = 0; i < chips.size(); i++) {
-            ChipViews views = buildChip(context, chips.get(i), i, radius);
-            views.top = pad + i * (chipH + gap);
-            LayoutParams chipParams = new LayoutParams(Math.round(layout.chipWidth), Math.round(chipH));
-            chipParams.topMargin = Math.round(views.top);
-            chipParams.leftMargin = Math.round(pad);
-            mContent.addView(views.chip, chipParams);
-            mChips.add(views);
+        float glyph = GLYPH_DP * mDensity;
+        float inset = INSET_DP * mDensity;
+        for (int i = 0; i < n; i++) {
+            StackOverviewModel.Card card = row.cards.get(layout.firstWindow + i);
+            mWindowIds[i] = card.windowId;
+            mPictures[i] = mStyle.picture(card.windowId);
+            Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP ? mStyle.appIcon(card.appId) : null;
+            if (own == null) {
+                Drawable kind = ContextCompat.getDrawable(context, WindowCard.kindIcon(card.kind));
+                if (kind != null) {
+                    own = kind.mutate();
+                    own.setTint(mStyle.ink());
+                }
+            }
+            mGlyphs[i] = own;
+            float room = layout.windows[i].width() - glyph - 3f * inset;
+            mTitles[i] = TextUtils.ellipsize(windowLabel(context, card), mSmall, Math.max(0f, room),
+                TextUtils.TruncateAt.END);
         }
-        mContent.setMinimumHeight(Math.round(mContentH));
-        mPanel.setBackground(mStyle.glass(radius, mPanel));
     }
 
-    private float chipRadius() {
-        return Math.min(mStyle.cornerRadiusPx(), CHIP_HEIGHT_DP * mDensity / 2f);
-    }
-
-    @NonNull
-    private ChipViews buildChip(@NonNull Context context, @NonNull SwitcherChips.Chip chip, int index,
-                                float radius) {
-        StackOverviewModel.Row row = chip.row;
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        super.dispatchDraw(canvas);
+        ThumbPills.Layout layout = mLayout;
+        if (layout == null) return;
         int ink = mStyle.ink();
-        FrameLayout view = new FrameLayout(context);
-        GradientDrawable border = new GradientDrawable();
-        border.setCornerRadius(radius);
-        border.setColor(0);
-        if (row.waiting) {
-            border.setStroke(Math.max(1, Math.round(mDensity)), withAlpha(ink, 0x99),
-                4f * mDensity, 3f * mDensity);
-        }
-        view.setBackground(border);
-        view.setContentDescription(label(context, row));
-        final int chipIndex = index;
-        view.setOnClickListener(v -> mListener.onTap(chipIndex, -1));
-        view.setClickable(false);
-
-        int side = Math.round(CARDS_LEFT_DP * mDensity);
-        if (row.waiting) {
-            TextView plus = text(context, "+", ink);
-            view.addView(plus, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
-        } else if (row.isHome()) {
-            ImageView glyph = glyph(context, R.drawable.ic_ms_home, ink);
-            int size = Math.round(18f * mDensity);
-            LayoutParams glyphParams = new LayoutParams(size, size, Gravity.CENTER_VERTICAL | Gravity.LEFT);
-            glyphParams.leftMargin = (side - size) / 2;
-            view.addView(glyph, glyphParams);
-            // Home's page dots across the card area.
-            int dot = Math.round(6f * mDensity);
-            int pages = Math.max(1, row.homePages);
-            for (int p = 0; p < pages; p++) {
-                View d = new View(context);
-                GradientDrawable face = new GradientDrawable();
-                face.setShape(GradientDrawable.OVAL);
-                boolean front = row.front && p == row.place.homePage();
-                face.setColor(front ? mStyle.accent() : withAlpha(ink, 0x66));
-                d.setBackground(face);
-                LayoutParams dotParams = new LayoutParams(dot, dot, Gravity.CENTER_VERTICAL | Gravity.LEFT);
-                dotParams.leftMargin = side + p * dot * 2;
-                view.addView(d, dotParams);
+        int accent = mStyle.accent();
+        float hair = Math.max(1f, mDensity * 0.5f);
+        for (int i = 0; i < layout.places.length; i++) {
+            ThumbPills.Box box = layout.places[i];
+            int index = layout.firstPlace + i;
+            StackOverviewModel.Row row = mRows.get(index);
+            boolean picked = index == mPlace;
+            mRect.set(box.left, box.top, box.right, box.bottom);
+            float r = radius(box);
+            if (picked) rim(canvas, r, accent, 2f * mDensity);
+            else if (row.waiting) canvas.drawRoundRect(mRect, r, r, mDashed);
+            else rim(canvas, r, withAlpha(ink, 0x33), hair);
+            int color = picked ? accent : ink;
+            if (row.isHome() && mHome != null) {
+                int size = Math.round(18f * mDensity);
+                int cx = Math.round(box.centerX());
+                int cy = Math.round(box.centerY());
+                mHome.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
+                mHome.setTint(color);
+                mHome.draw(canvas);
+            } else {
+                mText.setColor(color);
+                String label = row.waiting ? "+" : String.valueOf(row.place.workspaceNumber());
+                canvas.drawText(label, box.centerX(), box.centerY() - (mText.ascent() + mText.descent()) / 2f, mText);
             }
+        }
+        float glyph = GLYPH_DP * mDensity;
+        float inset = INSET_DP * mDensity;
+        for (int i = 0; i < layout.windows.length && i < mPictures.length; i++) {
+            ThumbPills.Box box = layout.windows[i];
+            mRect.set(box.left, box.top, box.right, box.bottom);
+            float r = radius(box);
+            Bitmap picture = mPictures[i];
+            if (picture != null && !picture.isRecycled()) {
+                mClip.reset();
+                mClip.addRoundRect(mRect, r, r, Path.Direction.CW);
+                int save = canvas.save();
+                canvas.clipPath(mClip);
+                centreCrop(picture, box);
+                canvas.drawBitmap(picture, mSrc, mRect, mPicture);
+                canvas.restoreToCount(save);
+            } else {
+                Drawable g = mGlyphs[i];
+                int gl = Math.round(box.left + inset);
+                int gt = Math.round(box.centerY() - glyph / 2f);
+                if (g != null) {
+                    g.setBounds(gl, gt, gl + Math.round(glyph), gt + Math.round(glyph));
+                    g.draw(canvas);
+                }
+                CharSequence title = mTitles[i];
+                if (title.length() > 0) {
+                    canvas.drawText(title, 0, title.length(), box.left + 2f * inset + glyph,
+                        box.centerY() - (mSmall.ascent() + mSmall.descent()) / 2f, mSmall);
+                }
+            }
+            boolean lit = layout.firstWindow + i == mWindow;
+            rim(canvas, r, lit ? accent : withAlpha(ink, 0x33), lit ? 2f * mDensity : hair);
+        }
+        if (layout.joyR > 0f) drawJoystick(canvas, layout, ink, accent);
+    }
+
+    private void rim(@NonNull Canvas canvas, float r, int color, float width) {
+        mStroke.setColor(color);
+        mStroke.setStrokeWidth(width);
+        canvas.drawRoundRect(mRect, r, r, mStroke);
+    }
+
+    /** The ring, its four ways and the knob, pushed the way of the last step. */
+    private void drawJoystick(@NonNull Canvas canvas, @NonNull ThumbPills.Layout layout, int ink, int accent) {
+        float cx = layout.joyX;
+        float cy = layout.joyY;
+        mStroke.setColor(withAlpha(ink, 0x4D));
+        mStroke.setStrokeWidth(Math.max(1f, mDensity));
+        canvas.drawCircle(cx, cy, layout.joyR, mStroke);
+        float tip = layout.joyR - 8f * mDensity;
+        float half = 4f * mDensity;
+        mFill.setColor(withAlpha(ink, 0x80));
+        triangle(canvas, cx, cy - tip, 0f, -1f, half);
+        triangle(canvas, cx, cy + tip, 0f, 1f, half);
+        triangle(canvas, cx - tip, cy, -1f, 0f, half);
+        triangle(canvas, cx + tip, cy, 1f, 0f, half);
+        float push = KNOB_PUSH_DP * mDensity;
+        float kx = cx;
+        float ky = cy;
+        switch (mKnob) {
+            case UP: ky -= push; break;
+            case DOWN: ky += push; break;
+            case LEFT: kx -= push; break;
+            case RIGHT: kx += push; break;
+            default: break;
+        }
+        float kr = KNOB_R_DP * mDensity;
+        mFill.setColor(withAlpha(ink, 0x38));
+        canvas.drawCircle(kx, ky, kr, mFill);
+        mStroke.setColor(mKnob == JoystickSteps.Dir.NONE ? withAlpha(ink, 0xD9) : accent);
+        mStroke.setStrokeWidth(2f * mDensity);
+        canvas.drawCircle(kx, ky, kr, mStroke);
+    }
+
+    /** A small arrowhead at ({@code x}, {@code y}) pointing ({@code dx}, {@code dy}). */
+    private void triangle(@NonNull Canvas canvas, float x, float y, float dx, float dy, float half) {
+        mClip.reset();
+        mClip.moveTo(x + dx * half, y + dy * half);
+        mClip.lineTo(x - dx * half - dy * half, y - dy * half - dx * half);
+        mClip.lineTo(x - dx * half + dy * half, y - dy * half + dx * half);
+        mClip.close();
+        canvas.drawPath(mClip, mFill);
+    }
+
+    /** The middle of {@code picture} that fills {@code box} at its aspect, into {@link #mSrc}. */
+    private void centreCrop(@NonNull Bitmap picture, @NonNull ThumbPills.Box box) {
+        int pw = picture.getWidth();
+        int ph = picture.getHeight();
+        float aspect = box.width() / Math.max(1f, box.height());
+        if (pw / (float) Math.max(1, ph) > aspect) {
+            int w = Math.round(ph * aspect);
+            mSrc.set((pw - w) / 2, 0, (pw + w) / 2, ph);
         } else {
-            TextView number = text(context, String.valueOf(row.place.workspaceNumber()), ink);
-            LayoutParams numberParams = new LayoutParams(side, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.LEFT);
-            numberParams.topMargin = Math.round(CARDS_INSET_DP * mDensity);
-            view.addView(number, numberParams);
-            if (row.frontKind != null) {
-                int size = Math.round(16f * mDensity);
-                ImageView glyph = glyph(context, WindowCard.kindIcon(row.frontKind), ink);
-                LayoutParams glyphParams = new LayoutParams(size, size, Gravity.BOTTOM | Gravity.LEFT);
-                glyphParams.leftMargin = (side - size) / 2;
-                glyphParams.bottomMargin = Math.round(CARDS_INSET_DP * mDensity);
-                view.addView(glyph, glyphParams);
+            int h = Math.round(pw / aspect);
+            mSrc.set(0, 0, pw, Math.min(ph, h));
+        }
+    }
+
+    /** A picture arrived for window {@code windowId}: its pill shows it when shown. */
+    void pictureArrived(long windowId, @Nullable Bitmap picture) {
+        for (int i = 0; i < mWindowIds.length; i++) {
+            if (mWindowIds[i] == windowId && mPictures[i] != picture) {
+                mPictures[i] = picture;
+                invalidate();
             }
         }
-        ChipViews views = new ChipViews(view, border);
-        int inset = Math.round(CARDS_INSET_DP * mDensity);
-        for (int s = 0; s < chip.slots.size(); s++) {
-            SwitcherChips.Slot slot = chip.slots.get(s);
-            WindowCard card = new WindowCard(context, ink, mStyle.accent(), true);
-            StackOverviewModel.Card model = slot.card;
-            Drawable own = model.appId != null && model.kind == WindowKind.LINUX_APP
-                ? mStyle.appIcon(model.appId) : null;
-            card.bind(model.kind, own, model.name, model.facts, false);
-            card.setPicture(mStyle.picture(model.windowId));
-            LayoutParams cardParams = new LayoutParams(Math.max(1, Math.round(slot.right - slot.left)),
-                Math.max(1, Math.round(slot.bottom - slot.top)), Gravity.TOP | Gravity.LEFT);
-            cardParams.leftMargin = side + Math.round(slot.left);
-            cardParams.topMargin = inset + Math.round(slot.top);
-            view.addView(card, cardParams);
-            if (slot.tabs) {
-                // A tab group's mark: a short bar over its shown tab.
-                View mark = new View(context);
-                mark.setBackgroundColor(withAlpha(ink, 0x99));
-                LayoutParams markParams = new LayoutParams(Math.max(1, Math.round((slot.right - slot.left) / 3f)),
-                    Math.max(1, Math.round(2f * mDensity)), Gravity.TOP | Gravity.LEFT);
-                markParams.leftMargin = cardParams.leftMargin + Math.round(2f * mDensity);
-                markParams.topMargin = Math.max(0, cardParams.topMargin - Math.round(3f * mDensity));
-                view.addView(mark, markParams);
-            }
-            views.cards.add(card);
-        }
-        if (chip.more > 0) {
-            TextView count = text(context, "+" + chip.more, ink);
-            count.setTextSize(TypedValue.COMPLEX_UNIT_PX, 10f * mDensity);
-            LayoutParams countParams = new LayoutParams(Math.round(COUNT_DP * mDensity),
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT);
-            countParams.rightMargin = inset;
-            view.addView(count, countParams);
-        }
-        return views;
     }
 
-    @NonNull
-    private TextView text(@NonNull Context context, @NonNull String text, int ink) {
-        TextView view = new TextView(context);
-        view.setText(text);
-        view.setTextColor(ink);
-        view.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_PX,
-            context.getResources().getDimension(R.dimen.overview_label_text));
-        view.setSingleLine(true);
-        view.setGravity(Gravity.CENTER);
-        view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return view;
-    }
-
-    @NonNull
-    private ImageView glyph(@NonNull Context context, int res, int ink) {
-        ImageView glyph = new ImageView(context);
-        glyph.setImageResource(res);
-        glyph.setColorFilter(ink);
-        glyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return glyph;
-    }
-
+    /** A place's name, as the Overview reads it. */
     @NonNull
     static String label(@NonNull Context context, @NonNull StackOverviewModel.Row row) {
         if (row.isHome()) return context.getString(R.string.overview_stack_home);
@@ -324,144 +389,53 @@ final class SwitcherView extends FrameLayout {
             : context.getString(R.string.overview_stack_workspace, number);
     }
 
-    /**
-     * Lights chip {@code chip} (grown, its border glowing) and its slot {@code slot} (-1 for none),
-     * scrolling the chips to keep it whole. {@code windowLit} is false while sideways is locked:
-     * the window's border lights only once it unlocks.
-     */
-    void pick(int chip, int slot, boolean windowLit) {
-        int litSlot = windowLit ? slot : -1;
-        if (chip == mPickedChip && litSlot == mPickedSlot) return;
-        int ink = mStyle.ink();
-        for (int i = 0; i < mChips.size(); i++) {
-            ChipViews views = mChips.get(i);
-            boolean picked = i == chip;
-            boolean waiting = mModel.get(i).row.waiting;
-            float scale = picked ? 1f + PICKED_GROW : 1f;
-            if (views.chip.getScaleX() != scale) {
-                views.chip.setScaleX(scale);
-                views.chip.setScaleY(scale);
-            }
-            if (picked) views.border.setStroke(Math.round(2f * mDensity), mStyle.accent());
-            else if (waiting) views.border.setStroke(Math.max(1, Math.round(mDensity)), withAlpha(ink, 0x99),
-                4f * mDensity, 3f * mDensity);
-            else views.border.setStroke(Math.max(1, Math.round(mDensity * 0.5f)), withAlpha(ink, 0x33));
-            for (int s = 0; s < views.cards.size(); s++) {
-                WindowCard card = views.cards.get(s);
-                boolean lit = picked && s == litSlot;
-                if (card.isLit() != lit) card.setLit(lit);
-            }
-        }
-        mPickedChip = chip;
-        mPickedSlot = litSlot;
-        if (chip >= 0 && chip < mChips.size()) {
-            float top = mChips.get(chip).top;
-            mScroll = SwitcherAnchor.scrollToShow(top, top + CHIP_HEIGHT_DP * mDensity, mScroll, mViewH, mContentH);
-            mContent.setTranslationY(-mScroll);
-        }
-        rebuildOutline(chip);
+    /** A window's short title, or its kind's name when it has none. */
+    @NonNull
+    static String windowLabel(@NonNull Context context, @NonNull StackOverviewModel.Card card) {
+        return WindowMenuView.windowName(context, card.name, card.kind);
     }
 
-    /** The panel's clip: the chips' rounded rectangles, as they stand after the scroll. */
-    private void rebuildOutline(int picked) {
-        Path outline = mPanel.outline;
-        outline.reset();
-        float radius = chipRadius();
-        float pad = SwitcherAnchor.PAD_DP * mDensity;
-        float width = mPanel.getLayoutParams().width - 2f * pad;
-        float chipH = CHIP_HEIGHT_DP * mDensity;
-        for (int i = 0; i < mChips.size(); i++) {
-            float top = mChips.get(i).top - mScroll;
-            if (top > mViewH || top + chipH < 0f) continue;
-            float grow = i == picked ? PICKED_GROW / 2f : 0f;
-            mRect.set(pad - width * grow, top - chipH * grow, pad + width * (1f + grow), top + chipH * (1f + grow));
-            outline.addRoundRect(mRect, radius, radius, Path.Direction.CW);
-        }
-        mPanel.invalidate();
+    /** A face behind the ink when there is no glass: the ink's opposite, mostly opaque. */
+    static int scrim(int ink) {
+        int r = (ink >> 16) & 0xFF;
+        int g = (ink >> 8) & 0xFF;
+        int b = ink & 0xFF;
+        boolean light = (r * 299 + g * 587 + b * 114) / 1000 > 128;
+        return light ? 0xD9202020 : 0xD9F4F4F4;
     }
 
-    /** A picture arrived for window {@code windowId}: its card shows it. */
-    void pictureArrived(long windowId, @Nullable Bitmap picture) {
-        for (int i = 0; i < mModel.size(); i++) {
-            List<SwitcherChips.Slot> slots = mModel.get(i).slots;
-            for (int s = 0; s < slots.size(); s++) {
-                if (slots.get(s).card.windowId == windowId) mChips.get(i).cards.get(s).setPicture(picture);
-            }
-        }
-    }
-
-    /** The carried window's card follows the finger at ({@code x}, {@code y}) in this view (carry mode). */
-    void carry(@Nullable StackOverviewModel.Card card, float x, float y) {
-        if (card == null) return;
-        if (mCarry == null) {
-            WindowCard view = new WindowCard(getContext(), mStyle.ink(), mStyle.accent(), true);
-            Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP
-                ? mStyle.appIcon(card.appId) : null;
-            view.bind(card.kind, own, card.name, card.facts, true);
-            view.setPicture(mStyle.picture(card.windowId));
-            int w = Math.round(36f * mDensity);
-            int h = Math.round(48f * mDensity);
-            addView(view, new LayoutParams(w, h, Gravity.TOP | Gravity.LEFT));
-            mCarry = view;
-        }
-        WindowCard view = mCarry;
-        float w = 36f * mDensity;
-        float h = 48f * mDensity;
-        view.setTranslationX(x - w / 2f);
-        view.setTranslationY(y - h);
-    }
-
-    /** Opened with no finger: taps go to chips, a touch outside dismisses. */
+    /** Opened with no finger: taps go to pills, a touch outside dismisses. */
     void holdOpen() {
         mHeld = true;
-        for (int i = 0; i < mChips.size(); i++) mChips.get(i).chip.setClickable(true);
     }
 
     boolean held() {
         return mHeld;
     }
 
+    /** The picked place and window now, for tests: {place, window}. */
+    @NonNull
+    int[] pick() {
+        return new int[] {mPlace, mWindow};
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
         if (event.getActionMasked() != MotionEvent.ACTION_UP) return true;
-        int[] hit = hit(event.getX(), event.getY());
-        if (hit[0] < 0) mListener.onDismiss();
-        else mListener.onTap(hit[0], hit[1]);
+        ThumbPills.Layout layout = mLayout;
+        int place = layout == null ? -1 : layout.placeAt(event.getX(), event.getY());
+        int window = layout == null ? -1 : layout.windowAt(event.getX(), event.getY());
+        if (place >= 0) mListener.onTap(place, -1);
+        else if (window >= 0) mListener.onTap(mPlace, window);
+        else mListener.onDismiss();
         return true;
     }
 
     @Override
     public boolean onInterceptTouchEvent(@NonNull MotionEvent event) {
-        // Held open, the screen takes every touch itself so a tap on a card picks that card.
+        // Held open, the screen takes every touch itself so a tap on a pill picks it.
         return mHeld;
-    }
-
-    /** The chip and slot under ({@code x}, {@code y}) in this view: {chip, slot}, -1 for none. */
-    @NonNull
-    private int[] hit(float x, float y) {
-        LayoutParams params = (LayoutParams) mPanel.getLayoutParams();
-        float px = x - params.leftMargin;
-        float py = y - params.topMargin + mScroll;
-        int[] out = {-1, -1};
-        if (px < SwitcherAnchor.PAD_DP * mDensity || px > params.width - SwitcherAnchor.PAD_DP * mDensity || y < params.topMargin || y > params.topMargin + params.height) return out;
-        float chipH = CHIP_HEIGHT_DP * mDensity;
-        float inset = CARDS_INSET_DP * mDensity;
-        float side = CARDS_LEFT_DP * mDensity;
-        for (int i = 0; i < mChips.size(); i++) {
-            float top = mChips.get(i).top;
-            if (py < top || py > top + chipH) continue;
-            out[0] = i;
-            List<SwitcherChips.Slot> slots = mModel.get(i).slots;
-            for (int s = 0; s < slots.size(); s++) {
-                SwitcherChips.Slot slot = slots.get(s);
-                float cx = px - SwitcherAnchor.PAD_DP * mDensity - side;
-                float cy = py - top - inset;
-                if (cx >= slot.left && cx <= slot.right && cy >= slot.top && cy <= slot.bottom) out[1] = s;
-            }
-            return out;
-        }
-        return out;
     }
 
     private static int withAlpha(int color, int alpha) {

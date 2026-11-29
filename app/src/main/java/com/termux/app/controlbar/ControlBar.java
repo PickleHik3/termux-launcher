@@ -31,7 +31,7 @@ import java.util.List;
  * <p>A held mark opens that window's menu ({@link WindowMenu}, {@link WindowMenuView}, #425), as
  * the Window menu tool does for the focused window; the window is focused first, so the menu is
  * about the window in front. Dragging a held mark sideways reorders the windows; dragging it up
- * opens the Switcher in carry mode ({@link Switcher}) and a lift over a chip moves the window there.
+ * opens the Switcher in carry mode ({@link Switcher}) and a lift on a place's pill moves the window there.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
  * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
@@ -1113,10 +1113,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     // ---- the Switcher (Terl spec B; it replaced the Workspace list) ----------------------------------
 
     /**
-     * Gives the bar its Switcher: a swipe up on the bar opens it where the finger landed
-     * ({@link Switcher}), steps pick a place and a window and lifting goes there; the navigation
-     * button works it as a joystick; a tap on the Workspace chip opens it for a tap. Until this, a
-     * swipe up does nothing.
+     * Gives the bar its Switcher ({@link Switcher}), on the four-arrow button: a flick steps at
+     * once, a hold brings up the joystick and its pills and lifting goes to the pick; a tap on the
+     * place badge opens the pills for a tap.
      */
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
@@ -1170,33 +1169,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public boolean onListRaise(float rawX, float rawY, boolean unlocked) {
-        if (mSwitcher == null) return false;
-        mSwitcher.raise(mView, mView.form().isRail(), rawX, rawY, unlocked);
-        return mSwitcher.isOpen();
-    }
-
-    @Override
-    public void onListTrack(float rawX, float rawY) {
-        if (mSwitcher != null) mSwitcher.track(rawX, rawY);
-    }
-
-    @Override
-    public void onListRelease(float rawX, float rawY) {
-        if (mSwitcher != null) mSwitcher.release(rawX, rawY);
-    }
-
-    @Override
-    public void onListCancel() {
-        if (mSwitcher != null) mSwitcher.cancel();
-    }
-
-    @Override
-    public void onListSettleOpen() {
-        if (mSwitcher != null) mSwitcher.settleOpen();
-    }
-
-    @Override
     public void onListHeldOpen() {
         if (mSwitcher != null) mSwitcher.openHeld(mView, mView.form().isRail());
     }
@@ -1209,13 +1181,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+        if (mSwitcher != null) mSwitcher.flick(mView, mView.form().isRail(), dir, centerRawX, centerRawY);
+    }
+
+    @Override
     public void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
         if (mSwitcher != null) mSwitcher.joystick(dir);
     }
 
     @Override
     public void onJoystickRelease() {
-        if (mSwitcher != null) mSwitcher.release(0f, 0f);
+        if (mSwitcher != null) mSwitcher.release();
     }
 
     @Override

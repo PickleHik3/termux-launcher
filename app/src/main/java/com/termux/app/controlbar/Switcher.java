@@ -2,10 +2,15 @@ package com.termux.app.controlbar;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -15,20 +20,24 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.TilingWindow;
 import com.termux.app.tiling.TilingWorkspace;
+import com.termux.app.tiling.TilingWindow;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher (Terl spec B; it replaces the Workspace list): raised by a swipe up on the control
- * bar where the finger landed, by a mark dragged up (carry mode), or by the navigation button as a
- * joystick. It puts {@link SwitcherView} in the SHEETS layer, reads its chips from the stack each
- * time it opens, steps the pick with {@link SwitcherGesture} (a tick per step) and, on lift, goes
- * to the picked place and window through its {@link Host}. Lifting without a step, lifting back on
- * the bar, Back, Esc and a tap outside all close it without going.
+ * The Switcher (Terl spec B; it replaces the Workspace list), worked from the bar's four-arrow
+ * button as a thumb switcher. A quick flick on the button steps at once ({@link #flick}: up and
+ * down a place, left and right a window), with a tick and a short hint that fades on its own. A
+ * hold brings up the joystick at the thumb with the places as a short column of pills above it and
+ * the picked place's windows either side ({@link SwitcherView}, placed by {@link ThumbPills}); each
+ * joystick step moves the pick one pill with a tick, and lifting goes there. A mark dragged up off
+ * the bar opens the same pills in carry mode, stepped by the finger's travel
+ * ({@link SwitcherGesture}); a tap on the place badge opens them for a tap. Lifting without a step,
+ * lifting back on the bar (carry), Back, Esc and a tap outside all close it without going.
  */
 public final class Switcher {
 
@@ -60,7 +69,7 @@ public final class Switcher {
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
 
-        /** Window {@code windowId}'s picture from the store; null for its schematic card. */
+        /** Window {@code windowId}'s picture from the store; null for its glyph and title. */
         @Nullable default Bitmap picture(long windowId) {
             return null;
         }
@@ -73,7 +82,7 @@ public final class Switcher {
     }
 
     /** How the Switcher was opened. */
-    private enum Mode { FINGER, CARRY, JOYSTICK, HELD }
+    private enum Mode { CARRY, JOYSTICK, HELD }
 
     /** Where a carried window was let go. */
     public static final class Drop {
@@ -90,24 +99,34 @@ public final class Switcher {
         }
     }
 
+    /** The room's gutter at the screen's edges, and its gap from the bar, in dp. */
+    private static final float FREE_GUTTER_DP = 16f;
+    private static final float BAR_GAP_DP = 12f;
+    /** How long a flick's hint stays before it fades, and the fade, in ms. */
+    static final long HINT_STAY_MS = 600L;
+    static final long HINT_FADE_MS = 200L;
+    /** The hint's height, in dp. */
+    private static final float HINT_H_DP = 36f;
+
     @NonNull private final Activity mActivity;
     @NonNull private final Host mHost;
     @Nullable private SwitcherView mView;
     @Nullable private SwitcherGesture mGesture;
-    @NonNull private List<SwitcherChips.Chip> mChips = java.util.Collections.emptyList();
-    @NonNull private Mode mMode = Mode.FINGER;
+    @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
+    @NonNull private Mode mMode = Mode.JOYSTICK;
+    @NonNull private JoystickSteps.Dir mKnob = JoystickSteps.Dir.NONE;
     /** The bar's box on screen at the opening, for the cancel band. */
-    /** The room's gutter at the screen's edges, and its gap from the bar, in dp. */
-    private static final float FREE_GUTTER_DP = 16f;
-    private static final float BAR_GAP_DP = 12f;
-
     private final int[] mBarAt = new int[2];
     private int mBarW;
     private int mBarH;
     private boolean mRail;
     private float mOriginRawY;
     private final int[] mViewAt = new int[2];
-    @Nullable private StackOverviewModel.Card mCarried;
+    /** The free room and the anchor in the layer, px. */
+    private final float[] mRoom = new float[4];
+    private float mAnchorX;
+    private float mAnchorY;
+    @Nullable private View mHint;
 
     public Switcher(@NonNull Activity activity, @NonNull Host host) {
         mActivity = activity;
@@ -118,28 +137,14 @@ public final class Switcher {
         return mView != null;
     }
 
-    /**
-     * A finger slid up from {@code bar} and passed the slop at ({@code rawX}, {@code rawY}):
-     * the chips rise above it. {@code unlocked} lets sideways pick at once
-     * ({@link SwitcherGesture#opensUnlocked}).
-     */
-    public void raise(@NonNull View bar, boolean rail, float rawX, float rawY, boolean unlocked) {
-        if (open(bar, rail, rawX, rawY, Mode.FINGER) && mGesture != null) {
-            mGesture.begin(rawX, rawY, unlocked);
-            show();
-        }
-    }
-
     /** A held mark of window {@code windowId} was carried up off {@code bar}: carry mode. */
     public void raiseToCarry(@NonNull View bar, boolean rail, float rawX, float rawY, long windowId) {
         if (!open(bar, rail, rawX, rawY, Mode.CARRY) || mGesture == null) return;
-        mCarried = cardOf(windowId);
         mGesture.begin(rawX, rawY, false);
         show();
-        trackCarry(rawX, rawY);
     }
 
-    /** The navigation button was pressed and dragged: the chips open anchored on it, as a joystick. */
+    /** The four-arrow button was held: the joystick comes up on it with the pills above. */
     public void raiseJoystick(@NonNull View bar, boolean rail, float centerRawX, float centerRawY) {
         if (open(bar, rail, centerRawX, centerRawY, Mode.JOYSTICK) && mGesture != null) {
             mGesture.begin(centerRawX, centerRawY, true);
@@ -166,24 +171,65 @@ public final class Switcher {
         if (layer == null || layer.getWidth() <= 0 || layer.getHeight() <= 0) return false;
         TilingStack stack = mHost.stack();
         StackOverviewModel model = StackOverviewModel.of(stack, mHost::titleOf);
-        float density = mActivity.getResources().getDisplayMetrics().density;
+        mRows = model.rows();
+        if (mRows.isEmpty()) return false;
         bar.getLocationOnScreen(mBarAt);
         mBarW = bar.getWidth();
         mBarH = bar.getHeight();
         mRail = rail;
         mOriginRawY = rawY;
         layer.getLocationOnScreen(mViewAt);
-        int[] keys = keysTop(layer);
+        room(layer, rail);
+        mAnchorX = rawX - mViewAt[0];
+        mAnchorY = rawY - mViewAt[1];
+        int start = 0;
+        int[] windows = new int[mRows.size()];
+        int[] focused = new int[mRows.size()];
+        for (int i = 0; i < mRows.size(); i++) {
+            StackOverviewModel.Row row = mRows.get(i);
+            if (row.front) start = i;
+            windows[i] = row.cards.size();
+            focused[i] = focusedIndex(stack, row);
+        }
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        mGesture = new SwitcherGesture(SwitcherGesture.STEP_DP * density, windows, focused, start);
+        mMode = mode;
+        mKnob = JoystickSteps.Dir.NONE;
+        SwitcherView view = new SwitcherView(mActivity, new SwitcherView.Style() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return mHost.glass(radiusPx, anchor);
+            }
+            @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
+            @Override public int ink() { return mHost.ink(); }
+            @Override public int accent() { return mHost.accent(); }
+            @Nullable @Override public Drawable appIcon(@NonNull String appId) { return mHost.appIcon(appId); }
+            @Nullable @Override public Bitmap picture(long windowId) { return mHost.picture(windowId); }
+        }, new SwitcherView.Listener() {
+            @Override public void onTap(int place, int window) { tapped(place, window); }
+            @Override public void onDismiss() { close(); }
+        });
+        boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
+            new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        if (!added) return false;
+        mView = view;
+        mHost.pictureVisible();
+        return true;
+    }
+
+    /** The free room in {@code layer}: below the status bar, above the bar and the keyboards, off the rail. */
+    private void room(@NonNull ViewGroup layer, boolean rail) {
+        float density = mActivity.getResources().getDisplayMetrics().density;
         float barLeft = mBarAt[0] - mViewAt[0];
         float barTop = mBarAt[1] - mViewAt[1];
-        android.graphics.Rect insets = new android.graphics.Rect();
+        Rect insets = new Rect();
         layer.getRootView().getWindowVisibleDisplayFrame(insets);
         float hostW = layer.getWidth();
         float hostH = layer.getHeight();
         float gutter = FREE_GUTTER_DP * density;
         float gap = BAR_GAP_DP * density;
         float freeTop = Math.max(0, insets.top - mViewAt[1]) + gutter;
-        float floor = Math.min(hostH, keys[0]);
+        float floor = Math.min(hostH, keysTop(layer));
         float freeLeft = gutter;
         float freeRight = hostW - gutter;
         float freeBottom;
@@ -195,51 +241,14 @@ public final class Switcher {
         } else {
             freeBottom = Math.min(floor, barTop) - gap;
         }
-        int focusedChip = 0;
-        for (int i = 0; i < model.rows().size(); i++) {
-            if (model.rows().get(i).front) focusedChip = i;
-        }
-        SwitcherAnchor.Layout layout = SwitcherAnchor.place(freeLeft, freeTop, freeRight, freeBottom,
-            rawX - mViewAt[0], rawY - mViewAt[1], model.rows().size(), focusedChip,
-            SwitcherView.CHIP_HEIGHT_DP * density, SwitcherView.CHIP_GAP_DP * density, density);
-        SwitcherAnchor.Box box = layout.card;
-        if (box.width <= 0f || box.height <= 0f) return false;
-        float[] area = SwitcherView.cardArea(layout.chipWidth, density);
-        mChips = SwitcherChips.of(model, area[0], area[1], SwitcherView.CARD_GAP_DP * density,
-            SwitcherView.MIN_CARD_DP * density, SwitcherView.COUNT_DP * density, number -> focusedOf(stack, number));
-        int start = 0;
-        for (int i = 0; i < mChips.size(); i++) {
-            if (mChips.get(i).row.front) start = i;
-        }
-        int[][] counts = SwitcherChips.counts(mChips);
-        mGesture = new SwitcherGesture(SwitcherGesture.STEP_DP * density, counts[0], counts[1], start);
-        mMode = mode;
-        SwitcherView view = new SwitcherView(mActivity, new SwitcherView.Style() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                return mHost.glass(radiusPx, anchor);
-            }
-            @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
-            @Override public int ink() { return mHost.ink(); }
-            @Override public int accent() { return mHost.accent(); }
-            @Nullable @Override public Drawable appIcon(@NonNull String appId) { return mHost.appIcon(appId); }
-            @Nullable @Override public Bitmap picture(long windowId) { return mHost.picture(windowId); }
-        }, new SwitcherView.Listener() {
-            @Override public void onTap(int chip, int slot) { tapped(chip, slot); }
-            @Override public void onDismiss() { close(); }
-        });
-        view.bind(layout, mChips);
-        boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
-            new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
-        if (!added) return false;
-        mView = view;
-        mHost.pictureVisible();
-        return true;
+        mRoom[0] = freeLeft;
+        mRoom[1] = freeTop;
+        mRoom[2] = freeRight;
+        mRoom[3] = freeBottom;
     }
 
     /** The keyboards' and extra keys' top in {@code layer}, as the bar's other cards read it. */
-    @NonNull
-    private static int[] keysTop(@NonNull ViewGroup layer) {
+    private static int keysTop(@NonNull ViewGroup layer) {
         int top = layer.getHeight();
         View root = layer.getRootView();
         int[] hl = new int[2];
@@ -251,54 +260,50 @@ public final class Switcher {
             keys.getLocationInWindow(at);
             top = Math.min(top, at[1] - hl[1]);
         }
-        return new int[] {top};
+        return top;
     }
 
-    private static long focusedOf(@NonNull TilingStack stack, int number) {
-        TilingWorkspace workspace = stack.workspace(number);
-        TilingWindow focused = workspace == null ? null : workspace.focusedWindow();
-        return focused == null ? TilingStack.NO_WINDOW : focused.id();
-    }
-
-    @Nullable
-    private StackOverviewModel.Card cardOf(long windowId) {
-        for (SwitcherChips.Chip chip : mChips) {
-            for (StackOverviewModel.Card card : chip.row.cards) {
-                if (card.windowId == windowId) return card;
-            }
+    /** The index of {@code row}'s focused window among its cards; -1 for none. */
+    private static int focusedIndex(@NonNull TilingStack stack, @NonNull StackOverviewModel.Row row) {
+        long id = TilingStack.NO_WINDOW;
+        if (row.isHome()) {
+            id = row.front ? stack.focusedWindowId() : TilingStack.NO_WINDOW;
+        } else {
+            TilingWorkspace workspace = stack.workspace(row.place.workspaceNumber());
+            TilingWindow focused = workspace == null ? null : workspace.focusedWindow();
+            if (focused != null) id = focused.id();
         }
-        return null;
+        for (int i = 0; i < row.cards.size(); i++) if (row.cards.get(i).windowId == id) return i;
+        return -1;
     }
 
-    /** Applies the gesture's pick to the view. */
+    /** Lays the pills out for the pick and applies them to the view. */
     private void show() {
         SwitcherView view = mView;
         SwitcherGesture gesture = mGesture;
         if (view == null || gesture == null) return;
-        view.pick(gesture.place(), gesture.window(), gesture.unlocked());
-        mHost.expectLanding(gesture.place() < mChips.size() ? mChips.get(gesture.place()).row.place : null);
+        int place = gesture.place();
+        StackOverviewModel.Row row = mRows.get(place);
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        ThumbPills.Layout layout = ThumbPills.place(mRoom[0], mRoom[1], mRoom[2], mRoom[3],
+            mAnchorX, mAnchorY, mMode == Mode.JOYSTICK, mRows.size(), place,
+            row.cards.size(), gesture.window(), density);
+        view.bind(mRows, layout, place, gesture.window(), mKnob);
+        mHost.expectLanding(row.place);
     }
 
-    private void tick() {
-        Haptics.tick(mView, HapticFeedbackConstants.CLOCK_TICK);
+    private void tick(@Nullable View view) {
+        Haptics.tick(view, HapticFeedbackConstants.CLOCK_TICK);
     }
 
-    /** The finger is at ({@code rawX}, {@code rawY}) on screen. */
+    /** The carried mark's finger is at ({@code rawX}, {@code rawY}) on screen. */
     public void track(float rawX, float rawY) {
         SwitcherGesture gesture = mGesture;
-        if (mView == null || gesture == null || mMode == Mode.JOYSTICK || mMode == Mode.HELD) return;
+        if (mView == null || gesture == null || mMode != Mode.CARRY) return;
         if (gesture.move(rawX, rawY)) {
-            tick();
-            show();
-        } else if (gesture.unlocked()) {
+            tick(mView);
             show();
         }
-        if (mMode == Mode.CARRY) trackCarry(rawX, rawY);
-    }
-
-    private void trackCarry(float rawX, float rawY) {
-        SwitcherView view = mView;
-        if (view != null) view.carry(mCarried, rawX - mViewAt[0], rawY - mViewAt[1]);
     }
 
     /** The joystick took a step {@code dir}. */
@@ -314,8 +319,109 @@ public final class Switcher {
             default: changed = false; break;
         }
         // A tick for every step taken, as the decision has it, even at the end of a row.
-        tick();
-        if (changed) show();
+        tick(mView);
+        boolean knob = mKnob != dir;
+        mKnob = dir;
+        if (changed || knob) show();
+    }
+
+    /**
+     * A quick flick on the four-arrow button of {@code bar}, whose centre is at ({@code centerRawX},
+     * {@code centerRawY}): one step {@code dir} at once, with a tick and a hint that fades on its
+     * own. At an edge nothing happens.
+     */
+    public void flick(@NonNull View bar, boolean rail, @NonNull JoystickSteps.Dir dir,
+                      float centerRawX, float centerRawY) {
+        if (mView != null) return;
+        TilingStack stack = mHost.stack();
+        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack, mHost::titleOf).rows();
+        if (rows.isEmpty()) return;
+        int place = 0;
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).front) place = i;
+        StackOverviewModel.Row row = rows.get(place);
+        ThumbSteps.Target target = ThumbSteps.of(dir, place, rows.size(), focusedIndex(stack, row),
+            row.cards.size(), i -> focusedIndex(stack, rows.get(i)));
+        if (!target.moved) return;
+        tick(bar);
+        StackOverviewModel.Row landed = rows.get(target.place);
+        String label;
+        if (target.placeChanged) {
+            mHost.goTo(landed.place);
+            label = SwitcherView.label(mActivity, landed);
+        } else {
+            StackOverviewModel.Card card = landed.cards.get(target.window);
+            mHost.focusWindow(card.windowId);
+            label = SwitcherView.windowLabel(mActivity, card);
+        }
+        showHint(bar, rail, label, centerRawX, centerRawY);
+    }
+
+    /** A short pill above the button naming where a flick landed; it fades and goes on its own. */
+    private void showHint(@NonNull View bar, boolean rail, @NonNull String label, float centerRawX,
+                          float centerRawY) {
+        dropHint();
+        ViewGroup layer = WindowLayers.host(mActivity, WindowLayer.SHEETS);
+        if (layer == null || layer.getWidth() <= 0) return;
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        bar.getLocationOnScreen(mBarAt);
+        mBarW = bar.getWidth();
+        mBarH = bar.getHeight();
+        layer.getLocationOnScreen(mViewAt);
+        room(layer, rail);
+        TextView hint = new TextView(mActivity);
+        hint.setText(label);
+        hint.setSingleLine(true);
+        hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        hint.setTextColor(mHost.ink());
+        hint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_PX, mActivity.getResources().getDimension(R.dimen.overview_label_text));
+        hint.setGravity(Gravity.CENTER);
+        int h = Math.round(HINT_H_DP * density);
+        int pad = Math.round(14f * density);
+        hint.setPadding(pad, 0, pad, 0);
+        hint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        float maxW = Math.max(h, mRoom[2] - mRoom[0]);
+        hint.setMaxWidth(Math.round(maxW));
+        hint.measure(View.MeasureSpec.makeMeasureSpec(Math.round(maxW), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        int w = Math.max(h, hint.getMeasuredWidth());
+        float cx = centerRawX - mViewAt[0];
+        float left = Math.max(mRoom[0], Math.min(cx - w / 2f, mRoom[2] - w));
+        float bottom = Math.min(mRoom[3], centerRawY - mViewAt[1] - ThumbPills.JOY_GAP_DP * density - h / 2f);
+        float top = Math.max(mRoom[1], bottom - h);
+        Drawable glass = mHost.glass(h / 2f, hint);
+        if (glass != null) {
+            hint.setBackground(glass);
+        } else {
+            android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable();
+            face.setCornerRadius(h / 2f);
+            face.setColor(SwitcherView.scrim(mHost.ink()));
+            hint.setBackground(face);
+        }
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.LEFT);
+        params.leftMargin = Math.round(left);
+        params.topMargin = Math.round(top);
+        if (!WindowLayers.add(mActivity, WindowLayer.SHEETS, hint, params)) return;
+        mHint = hint;
+        hint.announceForAccessibility(label);
+        hint.animate().alpha(0f).setStartDelay(HINT_STAY_MS).setDuration(HINT_FADE_MS)
+            .withEndAction(() -> {
+                if (mHint == hint) mHint = null;
+                if (hint.getParent() instanceof ViewGroup) ((ViewGroup) hint.getParent()).removeView(hint);
+            });
+    }
+
+    private void dropHint() {
+        View hint = mHint;
+        mHint = null;
+        if (hint == null) return;
+        hint.animate().cancel();
+        if (hint.getParent() instanceof ViewGroup) ((ViewGroup) hint.getParent()).removeView(hint);
+    }
+
+    /** Whether a flick's hint is on screen. */
+    boolean isHintShown() {
+        return mHint != null;
     }
 
     /** Whether lifting at ({@code rawX}, {@code rawY}) is back on the bar: a cancel. */
@@ -329,26 +435,15 @@ public final class Switcher {
         return SwitcherGesture.cancels(rawY, Math.max(mBarAt[1], mOriginRawY + step / 2f));
     }
 
-    /**
-     * The finger lifted at ({@code rawX}, {@code rawY}): goes to the pick, unless no step was taken
-     * or it lifted back on the bar (the joystick, which starts on the bar, always goes).
-     */
-    public void release(float rawX, float rawY) {
+    /** The joystick's finger lifted: goes to the pick, unless no step was taken. */
+    public void release() {
         SwitcherGesture gesture = mGesture;
-        if (mView == null || gesture == null || mMode == Mode.HELD) return;
-        boolean go = gesture.moved() && (mMode == Mode.JOYSTICK || !overBar(rawX, rawY));
-        int chip = gesture.place();
-        int slot = gesture.window();
+        if (mView == null || gesture == null || mMode != Mode.JOYSTICK) return;
+        boolean go = gesture.moved();
+        int place = gesture.place();
+        int window = gesture.window();
         close();
-        if (go) goTo(chip, slot);
-    }
-
-    /** The finger lifted after a quick swipe from the place badge: it stays up for a tap. */
-    public void settleOpen() {
-        SwitcherView view = mView;
-        if (view == null) return;
-        mMode = Mode.HELD;
-        view.holdOpen();
+        if (go) goTo(place, window);
     }
 
     /**
@@ -360,35 +455,29 @@ public final class Switcher {
         SwitcherGesture gesture = mGesture;
         if (mView == null || gesture == null) return null;
         boolean go = gesture.moved() && !overBar(rawX, rawY);
-        int chip = gesture.place();
-        int slot = gesture.window();
+        int place = gesture.place();
+        int window = gesture.window();
         close();
-        if (!go || chip < 0 || chip >= mChips.size()) return null;
-        SwitcherChips.Chip picked = mChips.get(chip);
-        long after = slot >= 0 && slot < picked.slots.size() ? picked.slots.get(slot).card.windowId
+        if (!go || place < 0 || place >= mRows.size()) return null;
+        StackOverviewModel.Row picked = mRows.get(place);
+        List<StackOverviewModel.Card> cards = picked.cards;
+        long after = window >= 0 && window < cards.size() ? cards.get(window).windowId : TilingStack.NO_WINDOW;
+        long before = window >= 0 && window < cards.size() - 1 ? cards.get(window + 1).windowId
             : TilingStack.NO_WINDOW;
-        long before = TilingStack.NO_WINDOW;
-        List<StackOverviewModel.Card> cards = picked.row.cards;
-        for (int i = 0; after != TilingStack.NO_WINDOW && i < cards.size() - 1; i++) {
-            if (cards.get(i).windowId == after) {
-                before = cards.get(i + 1).windowId;
-                break;
-            }
-        }
-        return new Drop(picked.row.place, after, before);
+        return new Drop(picked.place, after, before);
     }
 
-    private void tapped(int chip, int slot) {
+    private void tapped(int place, int window) {
         close();
-        goTo(chip, slot);
+        goTo(place, window);
     }
 
-    private void goTo(int chip, int slot) {
-        if (chip < 0 || chip >= mChips.size()) return;
-        SwitcherChips.Chip picked = mChips.get(chip);
-        if (slot >= 0 && slot < picked.slots.size()
-            && mHost.focusWindow(picked.slots.get(slot).card.windowId)) return;
-        mHost.goTo(picked.row.place);
+    private void goTo(int place, int window) {
+        if (place < 0 || place >= mRows.size()) return;
+        StackOverviewModel.Row picked = mRows.get(place);
+        if (window >= 0 && window < picked.cards.size()
+            && mHost.focusWindow(picked.cards.get(window).windowId)) return;
+        mHost.goTo(picked.place);
     }
 
     /** A picture arrived for window {@code windowId} while the Switcher is up. */
@@ -415,7 +504,6 @@ public final class Switcher {
         if (view == null) return;
         mView = null;
         mGesture = null;
-        mCarried = null;
         mHost.expectLanding(null);
         if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
     }
