@@ -24,13 +24,16 @@ import androidx.annotation.StringRes;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
+import com.termux.ai.LayeredStore;
 import com.termux.app.ReducedMotion;
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.LiveWallpaperChoice;
 import com.termux.app.chrome.scene.ShaderCheck;
 import com.termux.app.chrome.scene.ShaderErrors;
 import com.termux.app.chrome.scene.ShaderExamples;
+import com.termux.app.chrome.scene.ShaderLayeredLink;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.VideoFramingStore;
 import com.termux.app.chrome.scene.VideoImport;
@@ -275,14 +278,11 @@ public final class WallpaperLiveHost {
                 }
 
                 @Override public void onPickTexture(@NonNull String id) {
-                    ActivityResultLauncher<PickVisualMediaRequest> launcher = mTextureLauncher;
-                    if (launcher == null) {
+                    if (mTextureLauncher == null) {
                         toast(R.string.shader_import_unavailable);
                         return;
                     }
-                    mTextureTarget = id;
-                    launcher.launch(new PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+                    offerPhotoSources(id);
                 }
 
                 @Override public void onPickDepth(@NonNull String id) {
@@ -1131,6 +1131,92 @@ public final class WallpaperLiveHost {
             ShaderStore.delete(app, id);
             mRoot.post(() -> {
                 if (!mReleased) showList();
+            });
+        });
+    }
+
+    /**
+     * Where the shader's photo comes from: the gallery, or a made Layered photo, which brings its
+     * depth map and subject mask along (ticket 476). With no Layered photo it is the gallery at once.
+     */
+    private void offerPhotoSources(@NonNull String id) {
+        final Context app = mContext.getApplicationContext();
+        IO.execute(() -> {
+            final List<LayeredStore.Entry> made = LayeredStore.list(app);
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                if (made.isEmpty()) {
+                    launchGallery(id);
+                    return;
+                }
+                String[] labels = new String[made.size() + 1];
+                labels[0] = mContext.getString(R.string.shader_photo_gallery);
+                java.text.DateFormat format = java.text.DateFormat.getDateTimeInstance(
+                    java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+                for (int i = 0; i < made.size(); i++) {
+                    long at = made.get(i).choices.createdAtMs;
+                    labels[i + 1] = mContext.getString(R.string.shader_photo_layered,
+                        at > 0L ? format.format(new java.util.Date(at)) : String.valueOf(i + 1));
+                }
+                new MaterialAlertDialogBuilder(mContext)
+                    .setTitle(R.string.shader_photo_source_title)
+                    .setItems(labels, (dialog, which) -> {
+                        if (which == 0) launchGallery(id);
+                        else importLayered(id, made.get(which - 1).id);
+                    })
+                    .show();
+            });
+        });
+    }
+
+    private void launchGallery(@NonNull String id) {
+        ActivityResultLauncher<PickVisualMediaRequest> launcher = mTextureLauncher;
+        if (launcher == null) return;
+        mTextureTarget = id;
+        launcher.launch(new PickVisualMediaRequest.Builder()
+            .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+    }
+
+    /**
+     * A Layered photo was chosen as the shader's photo: its photo and depth map are copied in as a
+     * gallery pick copies them, and a link to it is written so the shader also gets its subject
+     * mask and the wallpaper clock behind it ({@link ShaderLayeredLink}). No model runs.
+     */
+    private void importLayered(@NonNull String id, @NonNull String layeredId) {
+        if (mReleased || mEditor == null) return;
+        final Context app = mContext.getApplicationContext();
+        final ShaderEditorPage.Draft d = mEditor.draft();
+        final String previousDepth = ShaderEditorLogic.unsavedFileToDrop(d.depth, d.savedDepth);
+        IO.execute(() -> {
+            String photoName = null;
+            String depthName = null;
+            try {
+                java.io.File dir = LayeredStore.dir(app, layeredId);
+                java.io.File photo = LayeredStore.photoIn(dir);
+                java.io.File depth = new java.io.File(dir, LayeredStore.DEPTH_FILE);
+                if (photo != null) {
+                    photoName = ShaderStore.importTexture(app, id, Uri.fromFile(photo),
+                        "layered-" + photo.getName(), null, null);
+                    if (depth.isFile()) {
+                        depthName = ShaderStore.importDepth(app, id, Uri.fromFile(depth),
+                            "layered-" + LayeredStore.DEPTH_FILE, previousDepth, photoName);
+                    }
+                    ShaderLayeredLink.write(app, id, new ShaderLayeredLink(photoName, layeredId));
+                }
+            } catch (IOException | RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Copying the Layered photo failed", e);
+                photoName = null;
+            }
+            final String photoStored = photoName;
+            final String depthStored = depthName;
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                if (photoStored == null) {
+                    toast(R.string.shader_texture_failed);
+                    return;
+                }
+                mEditor.setTexture(photoStored);
+                if (depthStored != null) mEditor.setDepth(depthStored);
             });
         });
     }

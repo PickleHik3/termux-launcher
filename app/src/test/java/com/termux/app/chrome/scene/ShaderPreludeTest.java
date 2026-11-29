@@ -141,7 +141,7 @@ public class ShaderPreludeTest {
             + "  c = vec4(touch / resolution, battery + tlBattery + tlKeyboard + tlDark + tlPageOffset, 1.0);\n"
             + "  c.rgb += tlColor0 + tlColor1 + tlColor2 + iChannelResolution[0] + vec3(offset, date.w);\n"
             + "  c.r += float(pointerCount) + pointers[0].x + iMouse.x + iDate.x + float(iFrame);\n"
-            + "  c += texture(iChannel0, p);\n"
+            + "  c += texture(iChannel0, p) + texture(iChannel1, p) + texture(iChannel2, p);\n"
             + "}\n";
         String s = ShaderPrelude.build(src).source;
         assertTrue(s.contains("uniform vec2 resolution;"));
@@ -153,6 +153,9 @@ public class ShaderPreludeTest {
         assertTrue(s.contains("uniform vec3 pointers[10];"));
         assertTrue(s.contains("uniform vec3 iChannelResolution[4];"));
         assertTrue(s.contains("uniform sampler2D iChannel0;"));
+        // The depth map is the second input and the subject mask the third (ticket 476).
+        assertTrue(s.contains("uniform sampler2D iChannel1;"));
+        assertTrue(s.contains("uniform sampler2D iChannel2;"));
         assertTrue(s.contains("uniform vec3 tlColor2;"));
         assertTrue(s.contains("uniform float tlDark;"));
         assertTrue(s.contains("uniform vec4 iMouse;"));
