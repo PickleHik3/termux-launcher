@@ -18102,6 +18102,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
+        public boolean offerTrackpadKey(@NonNull KeyEvent event) {
+            return mTilingDesktop != null && mTilingDesktop.onTrackpadKey(event);
+        }
+
+        @Override
         public boolean offerLeaderKey(@NonNull KeyEvent down) {
             return mTermuxTerminalViewClient != null
                 && mTermuxTerminalViewClient.consumeTerlKeyChord(down);
@@ -24878,12 +24883,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * Workspace Trackpad's cursor hides while any layer is up (a sheet, the Switcher, Overview).
+     * Called wherever a layer opens or closes: the typing claim's restore and the Switcher.
+     */
+    private void syncTrackpadSheet() {
+        if (mTilingDesktop != null) mTilingDesktop.setSheetOpen(mOverlays.anyOpen());
+    }
+
+    /**
      * Hands the in-app keyboard's interceptor slot to whoever owns it now. Every surface that
      * borrows the slot calls this on its way out, and none of them puts {@code null} back: a
      * layer closing over the display window would leave the keyboard typing into the terminal
      * hidden behind it.
      */
     private void restoreInAppKeyboardTypingClaim() {
+        syncTrackpadSheet();
         applyInAppKeyboardTypingClaim(mSheets.isCommandPaletteOpen(), mSheets.isTerminalSheetOpen(),
             isAppDrawerOpen());
     }
@@ -31239,6 +31253,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 event.getRepeatCount())) return true;
             if (step.fire && fireUnderSuper(event)) return true;
         }
+        // Workspace Trackpad mode: Esc twice leaves it; a single Esc goes on to the app.
+        if (mTilingDesktop != null && mTilingDesktop.onTrackpadKey(event)) return true;
         if (offerLeaderGate(event)) return true;
         // Navigation mode (#433): no window takes a key; Back and a layer over the page go on.
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
@@ -38565,6 +38581,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
         mControlBar.attachReadings(new ControlBarReadingHost());
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
+        mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         mTilingDesktop.setPictureArrival(id -> { if (mControlBar != null) mControlBar.onPictureArrived(id); });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.

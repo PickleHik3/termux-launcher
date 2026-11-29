@@ -505,17 +505,67 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return TilingStack.NO_WINDOW;
     }
 
+    // ---- Workspace Trackpad mode (Terl spec C, ADR 0046) -----------------------------------------
+
+    /** Off when the launcher starts: nothing of it is saved. */
+    @NonNull private final TrackpadMode mTrackpadMode = new TrackpadMode();
+    @NonNull private final TrackpadExit mTrackpadExit = new TrackpadExit();
+    private boolean mTrackpadEscTaken;
+
     /**
-     * The control bar's Mouse mode, for the focused window of the Workspace in front: its content
-     * switches between touchpad and direct touch ({@link TilingWindowContent#toggleMouseMode}).
-     * False when nothing switched: Home, a shell, a kind with no mouse mode, a window not on screen.
+     * The control bar's Mouse tool and {@code mouse.toggle}: Workspace Trackpad mode goes on or off
+     * for every Workspace, one cursor over all their windows. False on Home, where nothing changes.
      */
     public boolean toggleFrontMouseMode() {
-        long id = frontFocusedWindowId();
-        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
-        TilingWindowContent content = window == null || !mAttached.contains(id) ? null
-            : mHost.content(window.kind());
-        return content != null && content.toggleMouseMode(id, contentIdOf(window));
+        if (mDestroyed || !isWorkspaceInFront()) return false;
+        mTrackpadMode.toggle();
+        applyTrackpadMode();
+        render();
+        if (mTrackpadMode.isOn()) AppNotice.show(mView.getContext(), R.string.tiling_trackpad_on);
+        return true;
+    }
+
+    /** Whether Workspace Trackpad mode is on (the bar's Mouse tool is lit), set aside or not. */
+    public boolean isTrackpadOn() {
+        return mTrackpadMode.isOn();
+    }
+
+    /** A sheet, menu, the Switcher or Overview opened or closed: the cursor hides while one is open. */
+    public void setSheetOpen(boolean open) {
+        mTrackpadMode.setSheet(open);
+        applyTrackpadMode();
+    }
+
+    /**
+     * A key on its way to the window in focus. Esc twice within {@link TrackpadExit#WINDOW_MS}, with
+     * no finger on the cursor, turns the mode off and the second Esc is taken; a single Esc goes to
+     * the app. True when the key was taken.
+     */
+    public boolean onTrackpadKey(@NonNull android.view.KeyEvent event) {
+        if (mTrackpadEscTaken && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ESCAPE
+            && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+            // The release of the Esc that left the mode is the mode's too.
+            mTrackpadEscTaken = false;
+            return true;
+        }
+        if (!mTrackpadMode.isOn() || event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+        if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_ESCAPE) {
+            mTrackpadExit.otherKey();
+            return false;
+        }
+        if (event.getRepeatCount() != 0) return false;
+        if (!mTrackpadExit.esc(event.getEventTime(), mView.trackpadIdle())) return false;
+        mTrackpadMode.turnOff();
+        mTrackpadEscTaken = true;
+        applyTrackpadMode();
+        render();
+        return true;
+    }
+
+    private void applyTrackpadMode() {
+        if (mDestroyed) return;
+        mTrackpadMode.setHome(!isWorkspaceInFront());
+        mView.setTrackpad(mTrackpadMode.isActive());
     }
 
     /**
@@ -2710,6 +2760,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     private void placeChanged() {
         noteFocusForPictures();
+        // Home sets the trackpad aside; a Workspace in front resumes it.
+        applyTrackpadMode();
         CommitListener commits = mCommitListener;
         if (commits != null) commits.frontCommitted(mStack.current());
         mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));

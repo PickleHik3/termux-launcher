@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Terl cursor "resize_nwse": its hotspot is in res/raw or CursorShape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.4,4.4 L5.11,9.63 L6.8,7.94 L16.06,17.2 L14.37,18.89 L19.6,19.6 L18.89,14.37 L17.2,16.06 L7.94,6.8 L9.63,5.11 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M4.4,4.4 L5.11,9.63 L6.8,7.94 L16.06,17.2 L14.37,18.89 L19.6,19.6 L18.89,14.37 L17.2,16.06 L7.94,6.8 L9.63,5.11 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+</vector>

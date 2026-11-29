@@ -24,6 +24,7 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
 import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.TilingStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -561,6 +562,29 @@ final class TilingTabStrip {
         TabStripLayout.hit(fit, frameX, mScroll, mHit);
         mDownOn = mHit[0];
         mDownIndex = mHit[1];
+    }
+
+    @NonNull private final int[] mCursorHit = new int[2];
+
+    /** What frame x lies on for the Workspace cursor ({@link TabStripLayout#ON_TAB} …), the strip untouched. */
+    int partAt(float frameX) {
+        ensureLaidOut();
+        TabStripLayout.Header fit = mFit;
+        if (fit == null) return ON_NOTHING;
+        TabStripLayout.hit(fit, frameX, mScroll, mCursorHit);
+        return mCursorHit[0];
+    }
+
+    /**
+     * The window a cursor hold at frame x lifts: the tab's, or on the grip the shown one (the
+     * whole group); {@link TilingStack#NO_WINDOW} for neither.
+     */
+    long holdTargetAt(float frameX) {
+        int on = partAt(frameX);
+        int i = mCursorHit[1];
+        if (on == ON_TAB && i >= 0 && i < mTabs.size()) return mTabs.get(i).windowId;
+        if (on == ON_GRIP) return mShown;
+        return TilingStack.NO_WINDOW;
     }
 
     private void onHold() {

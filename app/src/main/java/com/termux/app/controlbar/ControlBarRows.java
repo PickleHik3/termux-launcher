@@ -30,7 +30,7 @@ public final class ControlBarRows {
         Arrays.asList(ControlBarTool.DRAWER, ControlBarTool.PINNED_APPS));
     private static final List<ControlBarTool> TERMINAL_TOOLS = Collections.unmodifiableList(
         Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.SPLIT, ControlBarTool.NEW_TERMINAL,
-            ControlBarTool.WINDOW_MENU));
+            ControlBarTool.MOUSE_MODE, ControlBarTool.WINDOW_MENU));
     private static final List<ControlBarTool> LINUX_APP_TOOLS = Collections.unmodifiableList(
         Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.KEYBOARD, ControlBarTool.WINDOW_MENU));
     private static final List<ControlBarTool> ASSISTANT_TOOLS = Collections.unmodifiableList(

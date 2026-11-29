@@ -1491,29 +1491,56 @@ public class TilingDesktopTest {
     }
 
     /** The control bar's Mouse mode and Keyboard reach the window in front's own content (#424). */
-    @Test public void theBarsMouseModeAndKeyboardGoToTheFocusedWindowsContent() {
+    @Test public void theBarsKeyboardGoesToTheFocusedWindowsContent() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         assertFalse("a shell's keyboard is the launcher's", desktop.toggleFrontKeyboard());
-        assertFalse(desktop.toggleFrontMouseMode());
 
         desktop.linuxWindowOpened(70, "firefox", null, false);
         idle();
         assertTrue(desktop.toggleFrontKeyboard());
-        assertTrue(desktop.toggleFrontMouseMode());
-        assertEquals(Arrays.asList("keyboard 70", "mouse 70"), host.linux.tools);
+        assertEquals(Collections.singletonList("keyboard 70"), host.linux.tools);
 
         desktop.openDisplay();
         idle();
-        host.display.hasMouseMode = false;
-        assertFalse("a kind with no mouse mode changes nothing", desktop.toggleFrontMouseMode());
         assertTrue(desktop.toggleFrontKeyboard());
-        assertEquals(Arrays.asList("mouse 0", "keyboard 0"), host.display.tools);
-        assertTrue("the Linux app was not asked again", host.linux.tools.size() == 2);
+        assertEquals(Collections.singletonList("keyboard 0"), host.display.tools);
 
         desktop.home();
         assertFalse("nothing on Home", desktop.toggleFrontKeyboard());
-        assertFalse(desktop.toggleFrontMouseMode());
+    }
+
+    @Test public void theBarsMouseToolTurnsWorkspaceTrackpadModeOnAndOff() {
+        TilingDesktop desktop = start();
+        assertFalse("off when the launcher starts", desktop.isTrackpadOn());
+        desktop.run(TilingInput.Command.DOWN);
+        assertTrue("a shell's Workspace takes it too", desktop.toggleFrontMouseMode());
+        assertTrue(desktop.isTrackpadOn());
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        assertTrue(desktop.toggleFrontMouseMode());
+        assertFalse(desktop.isTrackpadOn());
+        assertTrue("no window's own mouse mode is asked", host.linux.tools.isEmpty());
+        desktop.toggleFrontMouseMode();
+        desktop.home();
+        assertFalse("nothing changes on Home", desktop.toggleFrontMouseMode());
+        assertTrue("set aside on Home, still on", desktop.isTrackpadOn());
+    }
+
+    @Test public void escTwiceLeavesWorkspaceTrackpadModeAndASingleEscGoesOn() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.toggleFrontMouseMode();
+        assertFalse(desktop.onTrackpadKey(esc(android.view.KeyEvent.ACTION_DOWN, 1000L)));
+        assertFalse(desktop.onTrackpadKey(esc(android.view.KeyEvent.ACTION_UP, 1010L)));
+        assertTrue(desktop.onTrackpadKey(esc(android.view.KeyEvent.ACTION_DOWN, 1200L)));
+        assertTrue("its release is taken too", desktop.onTrackpadKey(esc(android.view.KeyEvent.ACTION_UP, 1210L)));
+        assertFalse(desktop.isTrackpadOn());
+        assertFalse("off, Esc is the app's", desktop.onTrackpadKey(esc(android.view.KeyEvent.ACTION_DOWN, 1300L)));
+    }
+
+    private static android.view.KeyEvent esc(int action, long time) {
+        return new android.view.KeyEvent(time, time, action, android.view.KeyEvent.KEYCODE_ESCAPE, 0);
     }
 
     @Test public void closingTheDisplayClosesItsWindowAndParksItsView() {

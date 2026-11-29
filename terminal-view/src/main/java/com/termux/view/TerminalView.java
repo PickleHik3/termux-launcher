@@ -2617,6 +2617,173 @@ public final class TerminalView extends View {
         return false;
     }
 
+    /** {@link #workspacePointer} actions. */
+    public static final int POINTER_MOVE = 0;
+    public static final int POINTER_DOWN = 1;
+    public static final int POINTER_UP = 2;
+    /** x and y are a scroll's distance in px of content; (0, 0) ends the scroll. */
+    public static final int POINTER_SCROLL = 3;
+    /** {@link #workspacePointer} buttons. */
+    public static final int POINTER_LEFT = 1;
+    public static final int POINTER_RIGHT = 2;
+    public static final int POINTER_MIDDLE = 3;
+    /** xterm's middle and right button codes (left is {@link TerminalEmulator#MOUSE_LEFT_BUTTON}). */
+    private static final int XTERM_MIDDLE = 1;
+    private static final int XTERM_RIGHT = 2;
+
+    private boolean mPointerLeftDown;
+    private boolean mPointerSelecting;
+    private long mPointerDownTime;
+    private float mPointerDownX;
+    private float mPointerDownY;
+    private float mPointerScrollRest;
+    private float mPointerX;
+    private float mPointerY;
+    private int mPointerLinkColumn = Integer.MIN_VALUE;
+    private int mPointerLinkRow = Integer.MIN_VALUE;
+    private boolean mPointerOverLink;
+
+    /**
+     * The Workspace cursor (Workspace Trackpad mode) over this terminal, at ({@code x}, {@code y})
+     * in this view's px. It goes down the paths a real mouse takes: a program that asked for the
+     * mouse gets clicks, drags, motion and the wheel; otherwise a click focuses (and opens a link
+     * under it), a drag with the left button held selects text, and a scroll moves the scrollback.
+     * Synthetic events are obtained and recycled; nothing is kept.
+     */
+    public void workspacePointer(int action, int button, float x, float y, long time) {
+        if (mEmulator == null || mRenderer == null) return;
+        boolean tracking = mEmulator.isMouseTrackingActive();
+        if (action != POINTER_SCROLL) {
+            mPointerX = x;
+            mPointerY = y;
+        }
+        switch (action) {
+            case POINTER_MOVE:
+                if (mPointerLeftDown) {
+                    if (tracking) {
+                        sendPointerCode(TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true, x, y, time);
+                    } else {
+                        float slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                        float dx = x - mPointerDownX;
+                        float dy = y - mPointerDownY;
+                        if (!mPointerSelecting && dx * dx + dy * dy > slop * slop) {
+                            MotionEvent start = pointerEvent(MotionEvent.ACTION_DOWN, mPointerDownX, mPointerDownY, time);
+                            try {
+                                if (isSelectingText()) stopTextSelectionMode();
+                                startTextSelectionMode(start);
+                            } finally {
+                                start.recycle();
+                            }
+                            mPointerSelecting = isSelectingText();
+                        }
+                        if (mPointerSelecting && mTextSelectionCursorController != null) {
+                            mTextSelectionCursorController.extendTo(Math.round(x),
+                                Math.round(y + mRenderer.mFontLineSpacingAndAscent));
+                        }
+                    }
+                } else if (mEmulator.isMouseTrackingAnyEventActive()) {
+                    sendPointerCode(TerminalEmulator.MOUSE_MOVED_NO_BUTTON, true, x, y, time);
+                }
+                break;
+            case POINTER_DOWN:
+                requestFocus();
+                if (button == POINTER_LEFT) {
+                    mPointerLeftDown = true;
+                    mPointerSelecting = false;
+                    mPointerDownTime = time;
+                    mPointerDownX = x;
+                    mPointerDownY = y;
+                    if (tracking) sendPointerCode(TerminalEmulator.MOUSE_LEFT_BUTTON, true, x, y, time);
+                } else if (button == POINTER_RIGHT) {
+                    if (tracking) sendPointerCode(XTERM_RIGHT, true, x, y, time);
+                    else showContextMenu();
+                } else if (button == POINTER_MIDDLE) {
+                    if (tracking) sendPointerCode(XTERM_MIDDLE, true, x, y, time);
+                    else doPaste();
+                }
+                break;
+            case POINTER_UP:
+                if (button == POINTER_LEFT) {
+                    boolean wasDown = mPointerLeftDown;
+                    boolean selected = mPointerSelecting;
+                    mPointerLeftDown = false;
+                    mPointerSelecting = false;
+                    if (tracking) {
+                        sendPointerCode(TerminalEmulator.MOUSE_LEFT_BUTTON, false, x, y, time);
+                    } else if (wasDown && !selected) {
+                        if (isSelectingText()) {
+                            stopTextSelectionMode();
+                        } else {
+                            MotionEvent up = pointerEvent(MotionEvent.ACTION_UP, x, y, time);
+                            try {
+                                TerminalLinks.Link link = linkUnderTap(up);
+                                if (link != null) mClient.onLinkTap(link, up);
+                            } finally {
+                                up.recycle();
+                            }
+                        }
+                    }
+                } else if (tracking && button == POINTER_RIGHT) {
+                    sendPointerCode(XTERM_RIGHT, false, x, y, time);
+                } else if (tracking && button == POINTER_MIDDLE) {
+                    sendPointerCode(XTERM_MIDDLE, false, x, y, time);
+                }
+                break;
+            case POINTER_SCROLL: {
+                if (x == 0f && y == 0f) {
+                    mPointerScrollRest = 0f;
+                    break;
+                }
+                float line = mRenderer.mFontLineSpacing;
+                if (line <= 0f) break;
+                mPointerScrollRest += y;
+                int rows = (int) (mPointerScrollRest / line);
+                if (rows == 0) break;
+                mPointerScrollRest -= rows * line;
+                MotionEvent wheel = pointerEvent(MotionEvent.ACTION_MOVE, mPointerX, mPointerY, time);
+                try {
+                    doScroll(wheel, rows);
+                } finally {
+                    wheel.recycle();
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Whether a link lies under ({@code x}, {@code y}) in this view's px, for the Workspace cursor's
+     * shape. Looked up again only when the cell under it changes.
+     */
+    public boolean workspacePointerOverLink(float x, float y) {
+        if (mEmulator == null || mRenderer == null) return false;
+        int column = getColumnForX(x);
+        int row = getRowForY(y) + mTopRow;
+        if (column == mPointerLinkColumn && row == mPointerLinkRow) return mPointerOverLink;
+        mPointerLinkColumn = column;
+        mPointerLinkRow = row;
+        mPointerOverLink = TerminalLinks.at(mEmulator, column, row, mUrlTapEnabled) != null;
+        return mPointerOverLink;
+    }
+
+    /** A mouse event at ({@code x}, {@code y}) for the existing mouse paths; the caller recycles it. */
+    private MotionEvent pointerEvent(int action, float x, float y, long time) {
+        MotionEvent e = MotionEvent.obtain(mPointerDownTime, time, action, x, y, 0);
+        e.setSource(InputDevice.SOURCE_MOUSE);
+        return e;
+    }
+
+    private void sendPointerCode(int code, boolean pressed, float x, float y, long time) {
+        MotionEvent e = pointerEvent(MotionEvent.ACTION_MOVE, x, y, time);
+        try {
+            sendMouseEventCode(e, code, pressed);
+        } finally {
+            e.recycle();
+        }
+    }
+
     /**
      * A mouse or trackpad pointer moving with no button held, which a program that asked for every
      * motion (DECSET 1003) is told about. The framework still gets every hover event after.

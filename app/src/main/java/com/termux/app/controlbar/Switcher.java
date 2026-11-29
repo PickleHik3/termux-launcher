@@ -118,6 +118,13 @@ public final class Switcher {
         return mView != null;
     }
 
+    /** Runs when the Switcher goes up or comes down. */
+    public void setOnOpenChanged(@Nullable Runnable onOpenChanged) {
+        mOnOpenChanged = onOpenChanged;
+    }
+
+    @Nullable private Runnable mOnOpenChanged;
+
     /**
      * A finger slid up from {@code bar} and passed the slop at ({@code rawX}, {@code rawY}):
      * the chips rise above it. {@code unlocked} lets sideways pick at once
@@ -234,6 +241,7 @@ public final class Switcher {
         if (!added) return false;
         mView = view;
         mHost.pictureVisible();
+        if (mOnOpenChanged != null) mOnOpenChanged.run();
         return true;
     }
 
@@ -418,5 +426,6 @@ public final class Switcher {
         mCarried = null;
         mHost.expectLanding(null);
         if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        if (mOnOpenChanged != null) mOnOpenChanged.run();
     }
 }

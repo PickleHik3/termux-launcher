@@ -243,7 +243,8 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         PreferenceScreen screen = getPreferenceScreen();
         if (kept == null || id == null || context == null || screen == null) return;
 
-        String touch = kept.touchMode(id);
+        // A stored Trackpad shows as Direct, as the app's windows take it (ADR 0046).
+        String touch = X11AppSettings.appTouchMode(kept.touchMode(id));
         String scale = kept.scale(id);
         boolean software = kept.drawsInSoftware(id);
         String profile = kept.gpuProfile(id);
