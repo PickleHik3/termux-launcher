@@ -44,6 +44,7 @@ Usage:
   tai layered make --stop
   tai layered list
   tai layered remove ID
+  tai layered tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]
   tai layered apply ID
   tai layered clear
   tai doctor
@@ -68,6 +69,10 @@ the background behind it and saves them in a folder of their own; it prints each
 the result object: ok, code, message, id, folder, front (subject, depth or none), model and the milliseconds of each step.
 tai layered list shows the Layered photos made on this phone and tai layered remove ID deletes one.
 tai layered apply ID makes one the wallpaper; tai layered clear keeps the same photo, drawn plain.
+tai layered tap ID X Y runs one tap of choosing what is in front on a made Layered photo (X and Y from 0 to 1
+across the whole photo) without saving it: it prints the three scores, how much of the photo the object covers,
+the front before and after, and the times. --out writes the object's mask as a PNG, --remove counts it as taken
+out of the front, and --remake cpu|gpu finds the photo's objects again on that processor first.
 TAI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.
 LiteRT-LM and MNN load in :tai_runtime after ABI/API/library/model/memory preflight.
 MNN models route through the bundled MNN backend when supported by the installed APK.
@@ -699,8 +704,8 @@ SPEAK_EOF
   layered)
     sub="${1:-status}"
     [ "$#" -eq 0 ] || shift
-    usage_layered() { echo "usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again)" >&2; exit 2; }
-    case "$sub" in make|remove|apply) ;; *) [ "$#" -eq 0 ] || usage_layered ;; esac
+    usage_layered() { echo "usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again; tap runs one tap of choosing what is in front, X and Y from 0 to 1, and prints its scores and times without saving it, --out writes its mask)" >&2; exit 2; }
+    case "$sub" in make|remove|apply|tap) ;; *) [ "$#" -eq 0 ] || usage_layered ;; esac
     case "$sub" in
       status) get_json /v1/ai/layered ;;
       cancel) post_json /v1/ai/layered/cancel '{}' ;;
@@ -710,6 +715,30 @@ SPEAK_EOF
       apply)
         [ "$#" -eq 1 ] || usage_layered
         post_json /v1/ai/layered/apply "{\"id\":\"$(json_escape "$1")\"}"
+        ;;
+      tap)
+        [ "$#" -ge 3 ] || usage_layered
+        tap_id="$1"; tap_x="$2"; tap_y="$3"; shift 3
+        tap_add=true
+        tap_out=""
+        tap_remake=""
+        while [ "$#" -gt 0 ]; do
+          case "$1" in
+            --remove) tap_add=false ;;
+            --out) shift; [ "$#" -gt 0 ] || usage_layered; case "$1" in /*) tap_out="$1" ;; *) tap_out="$(pwd)/$1" ;; esac ;;
+            --remake) shift; [ "$#" -gt 0 ] || usage_layered; case "$1" in cpu|gpu) tap_remake="$1" ;; *) usage_layered ;; esac ;;
+            *) usage_layered ;;
+          esac
+          shift
+        done
+        for tap_v in "$tap_x" "$tap_y"; do
+          case "$tap_v" in *[!0-9.]*|"") echo "tai layered: X and Y are numbers from 0 to 1 across the photo" >&2; exit 2 ;; esac
+          case "$tap_v" in [01]|0.[0-9]*|1.0*) ;; *) echo "tai layered: X and Y are numbers from 0 to 1 across the photo" >&2; exit 2 ;; esac
+        done
+        body="{\"id\":\"$(json_escape "$tap_id")\",\"x\":$tap_x,\"y\":$tap_y,\"add\":$tap_add"
+        [ -z "$tap_out" ] || body="$body,\"out\":\"$(json_escape "$tap_out")\""
+        [ -z "$tap_remake" ] || body="$body,\"remake\":\"$tap_remake\""
+        post_json_long /v1/ai/layered/tap "$body}"
         ;;
       remove)
         [ "$#" -eq 1 ] || usage_layered
