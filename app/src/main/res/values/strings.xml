@@ -2690,6 +2690,10 @@
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
     </plurals>
+    <plurals name="palette_meta_actions">
+        <item quantity="one">%1$d action</item>
+        <item quantity="other">%1$d actions</item>
+    </plurals>
 
     <!-- Terminal action titles, shown in the command palette -->
     <string name="tool_pane_split">New pane</string>

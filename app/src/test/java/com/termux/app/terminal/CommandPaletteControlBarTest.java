@@ -154,7 +154,7 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void itStandsAboveTheBarAndKeepsOneHeightWhileTyping() {
+    public void itStandsAboveTheBarAndGrowsWithItsResults() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         RecordingTerlHost terl = new RecordingTerlHost();
@@ -171,7 +171,8 @@ public class CommandPaletteControlBarTest {
         assertTrue("the glass ends above the bar", anchor < paletteHost.getHeight() - 300);
         float height = target(palette);
         for (char c : "zzzz".toCharArray()) palette.handleSoftKeyboardCodePoint(c, false);
-        assertEquals("nothing matches, yet the glass keeps its height", height, target(palette), 0.01f);
+        assertTrue("nothing matches, so the glass gives its results' room back",
+            target(palette) < height);
     }
 
     private static float target(TerminalCommandPaletteController palette) {

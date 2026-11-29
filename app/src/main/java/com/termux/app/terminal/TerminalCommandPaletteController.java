@@ -660,6 +660,8 @@ public final class TerminalCommandPaletteController
         }
 
         applyGlassSource();
+        // Tiles, the sans query line and the count chip are the control bar's alone.
+        mView.setTiles(where == CommandPaletteContext.CONTROL_BAR);
         mView.refreshPalette();
         mOpenRadiusPx = mTerlMaterial != null ? mTerlMaterial.cornerRadiusPx
             : dp(CommandPaletteShape.openRadiusDp(mPaletteHost.commandPaletteCornersDp(),
@@ -1317,10 +1319,13 @@ public final class TerminalCommandPaletteController
     }
 
     private float targetHeight() {
-        // From the control bar the glass keeps one height while open, so its search line at the
-        // top never moves as typing changes how many rows there are (round 5 review P2-2).
-        if (mContext == CommandPaletteContext.CONTROL_BAR && mMaxHeightPx < Float.MAX_VALUE)
-            return Math.min(barRoomHeight(), Math.max(mView.chromeHeight(), mMaxHeightPx));
+        // From the control bar the results grow with their count up to the tiles' cap, then
+        // scroll inside; the room above the bar still bounds it.
+        if (mContext == CommandPaletteContext.CONTROL_BAR) {
+            float wanted = mView.chromeHeight() + mView.wantedResultsHeight();
+            return Math.min(barRoomHeight(), Math.max(mView.chromeHeight(),
+                Math.min(mMaxHeightPx, wanted)));
+        }
         float content = mView.measuredContentHeight();
         return Math.max(mView.chromeHeight(),
             Math.min(Math.min(dp(MAX_HEIGHT), mMaxHeightPx), content));
@@ -1614,7 +1619,10 @@ public final class TerminalCommandPaletteController
         int count = 0;
         for (CommandPaletteFilter.Entry entry : mRowEntries)
             if (entry != null && !isContactsAllow(entry)) count++;
-        return mUiContext.getResources().getQuantityString(R.plurals.palette_meta_results,
+        boolean actions = mContext == CommandPaletteContext.CONTROL_BAR
+            && CommandPaletteTiles.countsActions(mQuery);
+        return mUiContext.getResources().getQuantityString(
+            actions ? R.plurals.palette_meta_actions : R.plurals.palette_meta_results,
             count, count);
     }
 
