@@ -227,23 +227,6 @@ public class StackOverviewModelTest {
     }
 
     @Test
-    public void roomsNoStraightCutSeparatesShareTheRoomEvenly() {
-        // A pinwheel of four rooms around a fifth: no cut crosses the whole room.
-        List<StackOverviewModel.Room> rooms = java.util.Arrays.asList(
-            room(0, 0, 60, 30), room(60, 0, 100, 60), room(40, 60, 100, 100), room(0, 30, 40, 100),
-            room(40, 30, 60, 60));
-
-        CardFacts.Node node = StackOverviewModel.guillotine(rooms, 0, 0, 100, 100);
-
-        assertTrue(node instanceof CardFacts.Split);
-        assertTrue(((CardFacts.Split) node).sideBySide);
-    }
-
-    private static StackOverviewModel.Room room(float l, float t, float r, float b) {
-        return new StackOverviewModel.Room(l, t, r, b, new CardFacts.Pane(false, false, null));
-    }
-
-    @Test
     public void floatsStandOverTheTilesInACascadeOnTheCard() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         stack.openIn(Place.workspace(1), SHELL, true);

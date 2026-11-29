@@ -337,63 +337,6 @@ public final class StackOverviewModel {
         return node;
     }
 
-    /** One tile's room in a laid-out tree. */
-    static final class Room {
-        final float left;
-        final float top;
-        final float right;
-        final float bottom;
-        @NonNull final CardFacts.Pane pane;
-
-        Room(float left, float top, float right, float bottom, @NonNull CardFacts.Pane pane) {
-            this.left = left;
-            this.top = top;
-            this.right = right;
-            this.bottom = bottom;
-            this.pane = pane;
-        }
-    }
-
-    /**
-     * The splits that cut {@code rooms}, which tile ({@code l}, {@code t}, {@code r}, {@code b})
-     * with no gaps: the first straight cut across the whole room that leaves every room on one side
-     * (side by side before stacked), each side read the same way. Rooms no straight cut separates
-     * share the room evenly, side by side.
-     */
-    @NonNull
-    static CardFacts.Node guillotine(@NonNull List<Room> rooms, float l, float t, float r, float b) {
-        if (rooms.size() == 1) return rooms.get(0).pane;
-        for (int pass = 0; pass < 2; pass++) {
-            boolean across = pass == 0;
-            for (Room room : rooms) {
-                float cut = across ? room.right : room.bottom;
-                if (cut <= (across ? l : t) + EPSILON || cut >= (across ? r : b) - EPSILON) continue;
-                List<Room> first = new ArrayList<>();
-                List<Room> second = new ArrayList<>();
-                boolean clean = true;
-                for (Room other : rooms) {
-                    float start = across ? other.left : other.top;
-                    float end = across ? other.right : other.bottom;
-                    if (end <= cut + EPSILON) first.add(other);
-                    else if (start >= cut - EPSILON) second.add(other);
-                    else {
-                        clean = false;
-                        break;
-                    }
-                }
-                if (!clean || first.isEmpty() || second.isEmpty()) continue;
-                CardFacts.Node a = across ? guillotine(first, l, t, cut, b) : guillotine(first, l, t, r, cut);
-                CardFacts.Node c = across ? guillotine(second, cut, t, r, b) : guillotine(second, l, cut, r, b);
-                return new CardFacts.Split(across, cut - (across ? l : t), (across ? r : b) - cut, a, c);
-            }
-        }
-        List<CardFacts.Node> panes = new ArrayList<>(rooms.size());
-        for (Room room : rooms) panes.add(room.pane);
-        return even(panes, true);
-    }
-
-    private static final float EPSILON = 0.5f;
-
     private static boolean blank(@Nullable String text) {
         return text == null || text.trim().isEmpty();
     }

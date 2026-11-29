@@ -34,6 +34,9 @@ import java.util.Map;
  */
 public final class SavedWorkspace {
 
+    /** How deep a saved layout state's node tree is read; a deeper one is cut short. */
+    private static final int MAX_NODE_DEPTH = 64;
+
     private static final int VERSION = 1;
 
     /** A Linux window of a loaded Workspace, waiting for its app to be launched again. */
@@ -279,7 +282,7 @@ public final class SavedWorkspace {
 
     private static void renumberNode(@NonNull JSONObject node, @NonNull Map<Long, Long> ids, int depth)
             throws JSONException {
-        if (depth > DwindleTree.MAX_DEPTH) return;
+        if (depth > MAX_NODE_DEPTH) return;
         JSONArray windows = node.optJSONArray("windows");
         if (windows != null) {
             renumberArray(windows, ids);

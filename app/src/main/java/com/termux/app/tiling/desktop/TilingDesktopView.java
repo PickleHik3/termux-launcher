@@ -873,7 +873,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mLastTapGap = null;
             return;
         }
-        String key = zone.kind + ":" + zone.column + ":" + zone.split;
+        String key = zone.kind + ":" + zone.column;
         long now = SystemClock.uptimeMillis();
         if (key.equals(mLastTapGap) && now - mLastTapMs <= ViewConfiguration.getDoubleTapTimeout()) {
             mLastTapGap = null;
@@ -1345,19 +1345,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // Read from the layout as it is now: a step slides the strip under the held finger.
                 mGlyph.draw(canvas, side, gapCentreX() + BorderHold.steps(side) * inset, mHoldY,
                     strength, mDensity, color);
-                side = BorderDrag.Border.NONE;
-            } else if (mZone.kind == TilingInput.Zone.Kind.TILE_GAP) {
-                // The chevron stands under the finger, pointing at the tile the hold goes to.
-                if (side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT) {
-                    mGlyph.draw(canvas, side, mHoldX + BorderHold.steps(side) * inset, mHoldY,
-                        strength, mDensity, color);
-                } else {
-                    boolean up = side == BorderDrag.Border.TOP;
-                    canvas.translate(mHoldX, mHoldY + (up ? -inset : inset));
-                    canvas.rotate(90f);
-                    mGlyph.draw(canvas, up ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, 0f, 0f,
-                        strength, mDensity, color);
-                }
                 side = BorderDrag.Border.NONE;
             } else if (mZone.kind == TilingInput.Zone.Kind.STACK_GAP) {
                 boolean up = side == BorderDrag.Border.TOP;

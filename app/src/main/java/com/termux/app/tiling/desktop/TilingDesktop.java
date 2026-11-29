@@ -2226,7 +2226,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             || maximisedOf(workspace) != TilingStack.NO_WINDOW) return;
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         GapPreview plan;
-        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) return;
         {
             ScrollingLayoutPolicy.State state = frontState();
             if (state == null) return;
@@ -2331,7 +2330,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public void onGapSnap(@NonNull TilingInput.Zone zone) {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         if (mDestroyed || workspace == null) return;
-        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) return;
         ScrollingLayoutPolicy.State state = frontState();
         if (state == null) return;
         mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
