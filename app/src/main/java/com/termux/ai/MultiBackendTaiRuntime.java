@@ -334,6 +334,55 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         }
     }
 
+    /** The subject run in flight, if any; at most one, and none is kept once it ends. */
+    private final Object subjectLock = new Object();
+    @Nullable private SubjectMaker subjectRun;
+
+    /**
+     * One subject mask, off every router lock, registered as {@link TaiResidency.Kind#VISION} (busy)
+     * for the run only like {@link #makeDepth}. A second call while one runs answers {@link #CODE_DEPTH_BUSY}.
+     */
+    @NonNull
+    public SubjectMaker.Result makeSubject(@NonNull TaiModelSpec spec, @NonNull File photo, @NonNull File model,
+                                           @NonNull File out, @NonNull String accelerator,
+                                           @NonNull SubjectMemoryGuard.Probe memory, @NonNull SubjectMemoryGuard.Killer killer,
+                                           @NonNull DepthMaker.Progress progress) {
+        SubjectMaker maker = new SubjectMaker(memory, killer);
+        synchronized (subjectLock) {
+            if (subjectRun != null) {
+                return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id, accelerator);
+            }
+            subjectRun = maker;
+        }
+        residency.register(TaiResidency.Entry.vision(spec));
+        residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
+        try {
+            return maker.make(spec.id, photo, model, out, accelerator, progress);
+        } finally {
+            residency.deregister(TaiResidency.Kind.VISION, spec.id);
+            synchronized (subjectLock) {
+                subjectRun = null;
+            }
+        }
+    }
+
+    /** Stops the subject run in flight; false when none is running. */
+    public boolean cancelSubject() {
+        SubjectMaker maker;
+        synchronized (subjectLock) {
+            maker = subjectRun;
+        }
+        if (maker == null) return false;
+        maker.cancel();
+        return true;
+    }
+
+    public boolean isSubjectActive() {
+        synchronized (subjectLock) {
+            return subjectRun != null;
+        }
+    }
+
     /** Refused because another depth run holds the one graph slot. */
     static final String CODE_DEPTH_BUSY = "depth_busy";
 

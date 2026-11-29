@@ -40,19 +40,26 @@ final class TaiVisionLeftovers {
 
     /**
      * The model ids to delete: every spec with a scene or cut-out capability or a legacy id, and
-     * every legacy id the store still has a download record for. A depth model is never listed.
+     * every legacy id the store still has a download record for. A depth model and a Layered photo model are never listed.
      */
     @NonNull
     static Set<String> idsToDelete(@NonNull Collection<TaiModelSpec> specs, @NonNull Collection<String> recordIds) {
         Set<String> ids = new LinkedHashSet<>();
         for (TaiModelSpec spec : specs) {
-            if (isDepth(spec)) continue;
+            if (isDepth(spec) || isLayeredPhotoModel(spec)) continue;
             if (spec.isVisionTool() || LEGACY_IDS.contains(spec.id)) ids.add(spec.id);
         }
         for (String id : recordIds) {
             if (LEGACY_IDS.contains(id)) ids.add(id);
         }
         return ids;
+    }
+
+    /** The Layered photo's models (subject and SAM 2.1 Tiny) are current, not leftovers. */
+    private static boolean isLayeredPhotoModel(@NonNull TaiModelSpec spec) {
+        return TaiModelCatalog.BIREFNET_LITE_ID.equals(spec.id)
+            || TaiModelCatalog.SAM2_TINY_ENCODER_ID.equals(spec.id)
+            || TaiModelCatalog.SAM2_TINY_DECODER_ID.equals(spec.id);
     }
 
     private static boolean isDepth(@NonNull TaiModelSpec spec) {

@@ -96,6 +96,30 @@ public class TaiModelCatalogTest {
     }
 
     @Test
+    public void layeredPhotoModels_areVerifiedToolEntriesOutsideTheListedCatalogue() {
+        String[][] expected = {
+            {TaiModelCatalog.BIREFNET_LITE_ID, "184001424", "ddfafe4f881ea08dca4bef19391136989a21a53aea12fc639d275fd4c643677d",
+                TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "01e47453c1bba1a2655106c2efb7d35222c4e464"},
+            {TaiModelCatalog.SAM2_TINY_ENCODER_ID, "80278528", "9f87693052c7c9bee2271f86d947420d7409ef0c2bec36c1885335afab90f6be",
+                TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "d701df10082ef6bc9d5c47484070813578539df1"},
+            {TaiModelCatalog.SAM2_TINY_DECODER_ID, "16968160", "80d668b19156c548f31a8c8eb3cc1da2127de36e24e96ef923467a1e54c99e76",
+                TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "8378b56235cbf6e4d74b487c1536e528b0d8c017"},
+        };
+        for (String[] e : expected) {
+            TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(e[0]);
+            assertNotNull(e[0], entry);
+            assertEquals(e[0], Long.parseLong(e[1]), entry.sizeBytes);
+            assertEquals(e[0], e[2], entry.sha256);
+            assertEquals(e[0], e[4], entry.revision);
+            assertTrue(e[0], entry.downloadAvailable);
+            assertTrue(e[0], entry.downloadUrl.startsWith("https://huggingface.co/"));
+            assertTrue(e[0], entry.endpointCapabilities.contains(e[3]));
+            assertTrue(e[0], TaiModelSpec.isVisionTool(entry.endpointCapabilities));
+            assertNull(e[0], TaiModelCatalog.entries().get(e[0]));
+        }
+    }
+
+    @Test
     public void downloadEntry_buildsCatalogRowForActiveCustomDownload() throws Exception {
         JSONObject download = new JSONObject()
             .put("modelId", "custom-embedding-model")

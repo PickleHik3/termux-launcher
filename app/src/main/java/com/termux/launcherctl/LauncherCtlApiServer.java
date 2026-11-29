@@ -13,6 +13,7 @@ import com.termux.ai.TaiCliFormatter;
 import com.termux.ai.TaiEventLog;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiSpeech;
+import com.termux.ai.TaiSubject;
 import com.termux.ai.TaiSettings;
 import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
@@ -798,6 +799,10 @@ public class LauncherCtlApiServer {
                 return imageGenerations(context, request);
             } else if ("POST".equals(request.method) && "/v1/ai/images/cancel".equals(request.path)) {
                 return maybeTextResponse(request, "image-cancel", TaiManager.getInstance(context).images().cancelImage());
+            } else if ("POST".equals(request.method) && "/v1/ai/subject".equals(request.path)) {
+                return subjectMake(context, request);
+            } else if ("POST".equals(request.method) && "/v1/ai/subject/cancel".equals(request.path)) {
+                return jsonResponse(new JSONObject().put("ok", true).put("cancelled", TaiSubject.cancel()));
             }
 
             JSONObject notFound = jsonError("not_found", "Unknown endpoint");
@@ -2184,6 +2189,8 @@ public class LauncherCtlApiServer {
         // An image takes seconds to minutes and holds the GPU; a dozen a minute is far past what one phone can make.
         rateLimiters.put("POST:/v1/ai/images/generations", new SimpleRateLimiter(12, 60_000));
         rateLimiters.put("POST:/v1/ai/images/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/ai/subject", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/subject/cancel", new SimpleRateLimiter(60, 60_000));
         // Voice input sends one request per spoken phrase; a fast talker is a few per second.
         rateLimiters.put("POST:/v1/audio/transcriptions", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/api/version", new SimpleRateLimiter(120, 60_000));
@@ -2369,6 +2376,8 @@ public class LauncherCtlApiServer {
             "  tai image \"prompt\" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]\n" +
             "             [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]\n" +
             "  tai image --stop\n" +
+            "  tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]\n" +
+            "  tai subject --stop\n" +
             "  tai doctor\n" +
             "\n" +
             "On-device AI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.\n" +
@@ -2956,6 +2965,56 @@ public class LauncherCtlApiServer {
             "    else\n" +
             "      body=\"$body}\"\n" +
             "      if curl $CURL_IMAGE -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"$body\" \"$BASE/v1/ai/images/generations\"; then rc=0; else rc=$?; fi\n" +
+            "    fi\n" +
+            "    trap - INT TERM\n" +
+            "    exit \"$rc\"\n" +
+            "    ;;\n" +
+            "  subject)\n" +
+            "    photo=\"\"\n" +
+            "    out=\"\"\n" +
+            "    accel=\"cpu\"\n" +
+            "    usage_subject() { echo \"usage: tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]  (downloads the subject model first when it is missing; tai subject --stop cancels)\" >&2; exit 2; }\n" +
+            "    abs_path() { case \"$1\" in /*) printf '%s' \"$1\" ;; *) printf '%s/%s' \"$(pwd)\" \"$1\" ;; esac; }\n" +
+            "    while [ \"$#\" -gt 0 ]; do\n" +
+            "      case \"$1\" in\n" +
+            "        --image) shift; [ \"$#\" -gt 0 ] || usage_subject; photo=$(abs_path \"$1\") ;;\n" +
+            "        --out|-o) shift; [ \"$#\" -gt 0 ] || usage_subject; out=$(abs_path \"$1\") ;;\n" +
+            "        --accelerator) shift; [ \"$#\" -gt 0 ] || usage_subject; accel=\"$1\" ;;\n" +
+            "        --cpu) accel=cpu ;;\n" +
+            "        --gpu) accel=gpu ;;\n" +
+            "        --stop) post_json /v1/ai/subject/cancel '{}'; exit $? ;;\n" +
+            "        *) usage_subject ;;\n" +
+            "      esac\n" +
+            "      shift\n" +
+            "    done\n" +
+            "    case \"$accel\" in cpu|gpu) ;; *) echo \"tai subject: --accelerator is cpu or gpu\" >&2; exit 2 ;; esac\n" +
+            "    { [ -n \"$photo\" ] && [ -n \"$out\" ]; } || usage_subject\n" +
+            "    [ -f \"$photo\" ] || { echo \"tai subject: no such photo: $photo\" >&2; exit 2; }\n" +
+            "    body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\",\\\"output\\\":\\\"$(json_escape \"$out\")\\\",\\\"accelerator\\\":\\\"$accel\\\"\"\n" +
+            "    # The first run downloads the model (on mobile data too); a run lasts seconds to minutes. Ctrl-C\n" +
+            "    # asks the runtime to stop the download or the run and this command leaves at once.\n" +
+            "    CURL_SUBJECT=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
+            "    trap 'post_json /v1/ai/subject/cancel \"{}\" >/dev/null 2>&1; exit 130' INT TERM\n" +
+            "    if [ \"$OUTPUT_MODE\" = \"text\" ]; then\n" +
+            "      marker=$(mktemp \"${TMPDIR:-$HOME}/tai-subject.XXXXXX\") || exit 1\n" +
+            "      body=\"$body,\\\"stream\\\":true}\"\n" +
+            "      curl $CURL_SUBJECT -N -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -H \"X-TAI-Output: text\" --data \"$body\" \"$BASE/v1/ai/subject\" 2>&1 | while IFS= read -r line; do\n" +
+            "        case \"$line\" in\n" +
+            "          \"download \"*) printf '\\rDownloading the subject model... %s%%' \"${line#download }\" >&2 ;;\n" +
+            "          \"stage \"*) rest=\"${line#stage }\"; printf '\\r%s... %s%%   ' \"${rest% *}\" \"${rest##* }\" >&2 ;;\n" +
+            "          \"done \"*) printf '\\n' >&2; printf 'Saved %s\\n' \"${line#done }\"; echo ok > \"$marker\" ;;\n" +
+            "          \"measure \"*) echo \"${line#measure }\" ;;\n" +
+            "          \"error \"*) printf '\\n' >&2; echo \"tai subject: ${line#error }\" >&2 ;;\n" +
+            "          *) [ -z \"$line\" ] || echo \"tai subject: $line\" >&2 ;;\n" +
+            "        esac\n" +
+            "      done\n" +
+            "      if [ -s \"$marker\" ]; then rc=0; else rc=1; fi\n" +
+            "      rm -f \"$marker\"\n" +
+            "    else\n" +
+            "      body=\"$body}\"\n" +
+            "      if resp=$(curl $CURL_SUBJECT -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"$body\" \"$BASE/v1/ai/subject\"); then rc=0; else rc=$?; fi\n" +
+            "      printf '%s\\n' \"$resp\"\n" +
+            "      if [ \"$rc\" -eq 0 ]; then case \"$resp\" in *'\"ok\":true'*) ;; *) rc=1 ;; esac; fi\n" +
             "    fi\n" +
             "    trap - INT TERM\n" +
             "    exit \"$rc\"\n" +
@@ -4627,6 +4686,69 @@ public class LauncherCtlApiServer {
         } catch (JSONException e) {
             writeSseJsonError(output, "internal_error", e.getMessage());
             writeSseEvent(output, "[DONE]");
+        }
+    }
+
+    /**
+     * POST /v1/ai/subject, {@code tai subject}: {@code {photo, output, accelerator: cpu|gpu, stream}}
+     * downloads the subject model when it is missing (on mobile data too), then makes the mask of
+     * the photo and answers the run's result object ({@link com.termux.ai.SubjectMaker.Result}):
+     * ok, cancelled, code, message, model, acceleratorRequested, acceleratorUsed, loadMs, inferenceMs,
+     * totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, a failure included, with status 200.
+     * With {@code stream} and {@code X-TAI-Output: text} the answer is lines: {@code download N},
+     * {@code stage NAME N}, then {@code done PATH} or {@code error TEXT} and {@code measure TEXT}
+     * lines. {@code /v1/ai/subject/cancel} stops the download or the run.
+     */
+    private HttpResponse subjectMake(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String photo = body.optString("photo", "").trim();
+        String output = body.optString("output", "").trim();
+        if (photo.isEmpty() || output.isEmpty()) {
+            JSONObject error = jsonError("bad_request", "A photo and an output path are required.");
+            error.put("_statusCode", 400);
+            return jsonResponse(error);
+        }
+        String accelerator = body.optString("accelerator", "cpu");
+        boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
+        if (text) {
+            return textStreamResponse(out -> {
+                com.termux.ai.SubjectMaker.Result result = TaiSubject.run(context, new File(photo), new File(output),
+                    accelerator, true, new TaiSubject.Listener() {
+                        @Override
+                        public void onDownloading(int percent) {
+                            writeQuietly(out, TaiCliFormatter.subjectDownloadLine(percent));
+                        }
+
+                        @Override
+                        public void onMaking(String stage, int percent) {
+                            writeQuietly(out, TaiCliFormatter.subjectStageLine(stage, percent));
+                        }
+                    });
+                try {
+                    writeTextLine(out, TaiCliFormatter.subjectResultLines(result.toJson(), output));
+                } catch (JSONException e) {
+                    writeTextLine(out, "error " + e.getMessage() + "\n");
+                }
+            });
+        }
+        return jsonResponse(TaiSubject.run(context, new File(photo), new File(output), accelerator, true,
+            new TaiSubject.Listener() {
+                @Override
+                public void onDownloading(int percent) {
+                }
+
+                @Override
+                public void onMaking(String stage, int percent) {
+                }
+            }).toJson());
+    }
+
+    /** A progress line that cannot be written (the client left) stops the request. */
+    private void writeQuietly(OutputStream output, String text) {
+        try {
+            writeTextLine(output, text);
+        } catch (IOException e) {
+            TaiSubject.cancel();
         }
     }
 
