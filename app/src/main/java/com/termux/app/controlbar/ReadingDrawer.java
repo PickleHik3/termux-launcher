@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -13,7 +14,6 @@ import androidx.core.graphics.ColorUtils;
 import java.util.Map;
 
 import static com.termux.app.controlbar.ControlBarView.READING_ICON_DP;
-import static com.termux.app.controlbar.ControlBarView.READING_TEXT_SCALE;
 
 /**
  * Draws the reading slot: its pill, the reading's icon and text, and the glyph cluster (CPU, RAM
@@ -38,6 +38,7 @@ final class ReadingDrawer {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final Paint mFill;
     @NonNull private final Paint mText;
+    @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
     @NonNull private final RectF mScratch;
     @NonNull private final Rect mIconBounds;
     @NonNull private final RectF mReading;
@@ -90,8 +91,17 @@ final class ReadingDrawer {
         return mKit.dp(value);
     }
 
+    /** The height of a line of the reading's type ({@link BarType#READING_SP}). */
     private float textHeight() {
-        return mKit.textHeight();
+        Typeface was = mText.getTypeface();
+        float size = mText.getTextSize();
+        mText.setTypeface(mKit.readingFace);
+        mText.setTextSize(mKit.sp(BarType.READING_SP));
+        mText.getFontMetrics(mMetrics);
+        float height = mMetrics.descent - mMetrics.ascent;
+        mText.setTypeface(was);
+        mText.setTextSize(size);
+        return height;
     }
 
     /** Whether the pill shows the glyph cluster for {@code value} and {@code glyphs}. */
@@ -110,8 +120,8 @@ final class ReadingDrawer {
         float radius = Math.min(mReading.height(), mReading.width()) / 2f;
         // Its own backing, away from the ink: the reading stays legible at the bar's end, where
         // the wallpaper may be unlike the face the ink was chosen on (round 6).
-        mFill.setColor(ReadingPill.backingColor(mKit.ink));
-        canvas.drawRoundRect(mReading, radius, radius, mFill);
+        mKit.capsule.draw(canvas, mReading, radius, ReadingPill.backingColor(mKit.ink), mKit.ink,
+            CapsuleLook.Role.STATUS);
         ReadingValue value = readingValue;
         if (value == null) return;
         if (glyphsShown(readingValue, glyphs)) {
@@ -309,12 +319,14 @@ final class ReadingDrawer {
                                  float fit) {
         Paint.Align was = mText.getTextAlign();
         float size = mText.getTextSize();
+        Typeface face = mText.getTypeface();
         mText.setTextAlign(Paint.Align.CENTER);
-        // A little under the bar's name size, so "100%" stays inside its pill.
-        mText.setTextSize(size * READING_TEXT_SCALE * fit);
-        Paint.FontMetrics metrics = mText.getFontMetrics();
-        canvas.drawText(text, centreX, top - metrics.ascent, mText);
+        mText.setTypeface(mKit.readingFace);
+        mText.setTextSize(mKit.sp(BarType.READING_SP) * fit);
+        mText.getFontMetrics(mMetrics);
+        canvas.drawText(text, centreX, top - mMetrics.ascent, mText);
         mText.setTextSize(size);
+        mText.setTypeface(face);
         mText.setTextAlign(was);
     }
 }

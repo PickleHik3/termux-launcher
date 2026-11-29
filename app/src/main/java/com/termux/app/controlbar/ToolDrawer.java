@@ -21,7 +21,7 @@ import java.util.Set;
  * other drawers share ({@link #drawIcon}). It draws what the view placed; it never lays out.
  */
 final class ToolDrawer {
-    static final float TOOL_ICON_DP = 21f;
+    static final float TOOL_ICON_DP = 20f;
     static final float TOOL_CORNER_DP = 14f;
     static final float PINNED_ICON_DP = 30f;
     @NonNull private final BarDrawKit mKit;
@@ -33,6 +33,9 @@ final class ToolDrawer {
     @NonNull private final List<RectF> mPinnedCells;
     @NonNull private final float[] mDotXY = new float[2];
     @NonNull private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final RectF mLit = new RectF();
+    /** How far the lit tool's disc stands in from its cell: a capsule's cells fill its height. */
+    private float mLitInsetPx;
 
     ToolDrawer(@NonNull BarDrawKit kit, @NonNull Map<ControlBarTool, Drawable> toolIcons,
                @NonNull List<RectF> toolCells, @NonNull List<ControlBarTool> toolOrder,
@@ -50,6 +53,11 @@ final class ToolDrawer {
         return mKit.dp(value);
     }
 
+    /** The lit disc's inset from its cell; the Workspace's capsules set it, every other form 0. */
+    void setLitInset(float px) {
+        mLitInsetPx = Math.max(0f, px);
+    }
+
     /**
      * The tools (the lit one in the accent) and then the pinned apps, as the view placed them;
      * {@code pinnedToo} false leaves the pinned apps to Home's App deck ({@link DeckDrawer}).
@@ -61,9 +69,11 @@ final class ToolDrawer {
             boolean lit = mToolOrder.get(i) == litTool;
             if (lit) {
                 RectF cell = mToolCells.get(i);
-                float r = Math.min(cell.width(), cell.height()) / 2f;
+                mLit.set(cell.left + mLitInsetPx, cell.top + mLitInsetPx, cell.right - mLitInsetPx,
+                    cell.bottom - mLitInsetPx);
+                float r = Math.min(mLit.width(), mLit.height()) / 2f;
                 mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 51));
-                canvas.drawRoundRect(cell, r, r, mFill);
+                canvas.drawRoundRect(mLit, r, r, mFill);
             }
             drawIcon(canvas, mToolIcons.get(mToolOrder.get(i)), mToolCells.get(i), dp(TOOL_ICON_DP),
                 lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220));
