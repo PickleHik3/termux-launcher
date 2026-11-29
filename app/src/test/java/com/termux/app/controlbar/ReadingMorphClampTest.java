@@ -63,4 +63,32 @@ public class ReadingMorphClampTest {
         assertEquals(60f, pill[3], 0f);
         assertEquals(200f, pill[0], 0f);
     }
+
+    @Test
+    public void everyProgressValueKeepsTheGapFromTheSearchAndMoveCapsules() {
+        // The Workspace row's capsules (search and move) rise toward a pill that is still wide.
+        float gap = 8f;
+        float[] others = {
+            10f, 120f, 190f, 170f,
+            300f, 120f, 420f, 170f,
+        };
+        float[] pill = new float[4];
+        for (int i = 0; i <= 100; i++) {
+            float p = i / 100f;
+            float width = 320f + (110f - 320f) * p;
+            pill[0] = 420f - width;
+            pill[1] = 80f + 30f * p;
+            pill[2] = 420f;
+            pill[3] = pill[1] + 50f;
+            float rise = 40f * (1f - p);
+            others[1] = 120f - rise;
+            others[5] = 120f - rise;
+            ReadingMorphClamp.clamp(pill, others, 2, gap);
+            for (int o = 0; o < 8; o += 4) {
+                boolean apart = pill[2] <= others[o] - gap + 1e-3f || pill[0] >= others[o + 2] + gap - 1e-3f
+                    || pill[3] <= others[o + 1] - gap + 1e-3f || pill[1] >= others[o + 3] + gap - 1e-3f;
+                assertTrue("closer than the gap at " + p, apart);
+            }
+        }
+    }
 }

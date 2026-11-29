@@ -42,6 +42,14 @@ public final class ThumbGesture {
         return Kind.NONE;
     }
 
+    /**
+     * Whether a finger that has travelled ({@code dx}, {@code dy}) px since it landed, still down,
+     * has made a flick: it follows the finger, wherever it now is, not the button's bounds.
+     */
+    public static boolean flicks(float dx, float dy, float flickPx) {
+        return Math.hypot(dx, dy) >= flickPx;
+    }
+
     /** The way a flick of ({@code dx}, {@code dy}) steps: its longer axis. */
     @NonNull
     public static JoystickSteps.Dir direction(float dx, float dy) {

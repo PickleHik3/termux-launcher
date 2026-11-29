@@ -41,6 +41,15 @@ public class ThumbGestureTest {
     }
 
     @Test
+    public void aFingerMovingRightPastTheButtonsEdgeIsARightFlick() {
+        // The button sits at the bar's right: the finger leaves it and is a flick, its way right.
+        assertFalse(ThumbGesture.flicks(10f, 1f, FLICK));
+        assertTrue(ThumbGesture.flicks(50f, 3f, FLICK));
+        assertEquals(JoystickSteps.Dir.RIGHT, ThumbGesture.direction(50f, 3f));
+        assertEquals(JoystickSteps.Dir.LEFT, ThumbGesture.direction(-50f, 3f));
+    }
+
+    @Test
     public void aHalfMadeFlickIsNothingNotATap() {
         assertEquals(ThumbGesture.Kind.NONE, ThumbGesture.onLift(0f, -15f, SLOP, FLICK));
     }

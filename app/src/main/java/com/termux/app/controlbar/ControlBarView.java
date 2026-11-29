@@ -1498,16 +1498,22 @@ public final class ControlBarView extends View {
     /** {@code array}, or a longer one when the bar's parts beside the pill outgrew it. */
     @NonNull
     private float[] partsArray(@NonNull float[] array) {
-        int need = (mToolCells.size() + mPinnedCells.size() + 1) * 4;
+        int need = (mToolCells.size() + mPinnedCells.size() + 3) * 4;
         return array.length >= need ? array : new float[need];
     }
 
-    /** Writes the tools', pinned apps' and badge's rects into {@code out}, moved down {@code dy}; their count. */
+    /**
+     * Writes the tools', pinned apps' and badge's rects and the Workspace row's two capsules (the
+     * move and search pill among them: a cell is only its icon, the capsule is what shows) into
+     * {@code out}, moved down {@code dy}; their count.
+     */
     private int collectParts(@NonNull float[] out, float dy) {
         int n = 0;
         for (int i = 0; i < mToolCells.size(); i++) n = putPart(out, n, mToolCells.get(i), dy);
         for (int i = 0; i < mPinnedCells.size(); i++) n = putPart(out, n, mPinnedCells.get(i), dy);
         if (!mBadge.isEmpty()) n = putPart(out, n, mBadge, dy);
+        n = putPart(out, n, mWorkspaceLeft, dy);
+        n = putPart(out, n, mWorkspaceRight, dy);
         return n;
     }
 
@@ -1713,6 +1719,20 @@ public final class ControlBarView extends View {
                 if (mDownOnNav && mTouch == TOUCH_TOOL) {
                     mNavRawX = event.getRawX();
                     mNavRawY = event.getRawY();
+                    // A finger that has travelled a flick's length before the hold is a flick, now:
+                    // its way is where the finger went, whatever it crosses, and a slow flick
+                    // never becomes a hold that steps with no hint.
+                    float flickDx = mNavRawX - mNavDownRawX;
+                    float flickDy = mNavRawY - mNavDownRawY;
+                    if (ThumbGesture.flicks(flickDx, flickDy,
+                            ThumbGesture.FLICK_DP * getResources().getDisplayMetrics().density)) {
+                        removeCallbacks(mHold);
+                        removeCallbacks(mThumbHold);
+                        mTouch = TOUCH_NONE;
+                        pressOut();
+                        mListener.onThumbFlick(ThumbGesture.direction(flickDx, flickDy),
+                            mJoyCenterRawX, mJoyCenterRawY);
+                    }
                     return true;
                 }
                 // A held mark's finger carries the mark (#425): up is toward the list as a drop.
