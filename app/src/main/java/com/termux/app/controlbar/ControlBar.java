@@ -329,6 +329,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** The place in front, or the pages, changed. */
         void onFrontChanged();
+
+        /** A sheet of the bar (quick reply, Switcher, a window's menu, a reading's card) came up. */
+        default void onSheetOpened() {
+        }
+    }
+
+    private void sheetOpened() {
+        if (mWatch != null) mWatch.onSheetOpened();
     }
 
     @Nullable private GestureWatch mWatch;
@@ -1122,6 +1130,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (!mReadingCard.show(mView, cell, mView.form().isRail())) return;
         mReadings.setCardOpen(true);
         mReadingCard.bind(mReadings.readings());
+        sheetOpened();
     }
 
     // ---- the Switcher (Terl spec B; it replaced the Workspace list) ----------------------------------
@@ -1190,12 +1199,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onListHeldOpen() {
         if (mSwitcher != null) mSwitcher.openHeld(mView, mView.form().isRail());
+        if (isSwitcherOpen()) sheetOpened();
     }
 
     @Override
     public boolean onJoystickOpen(float centerRawX, float centerRawY) {
         if (mSwitcher == null) return false;
         mSwitcher.raiseJoystick(mView, mView.form().isRail(), centerRawX, centerRawY);
+        if (mSwitcher.isOpen()) sheetOpened();
         return mSwitcher.isOpen();
     }
 
@@ -1235,7 +1246,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public boolean onQuickReplyOpen() {
         if (mQuickReply == null) return false;
         if (mSwitcher != null) mSwitcher.close();
-        return mQuickReply.open(mView);
+        boolean opened = mQuickReply.open(mView);
+        if (opened) sheetOpened();
+        return opened;
     }
 
     /** Whether the quick reply's card is up. */
@@ -1342,6 +1355,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean shown = below ? mWindowMenu.showBelow(mView, rect, subject, nameOf(window))
             : mWindowMenu.show(mView, rect, mView.form().isRail(), subject, nameOf(window));
         if (!shown) mMenuWindow = -1L;
+        else sheetOpened();
     }
 
     @NonNull

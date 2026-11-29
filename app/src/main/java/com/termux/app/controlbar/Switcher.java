@@ -247,7 +247,8 @@ public final class Switcher {
             else freeLeft = Math.max(freeLeft, barLeft + mBarW + gap);
             freeBottom = Math.min(floor, barTop + mBarH) - gutter;
         } else {
-            freeBottom = Math.min(floor, barTop) - gap;
+            // Whole pills stand a gutter clear of the bar's gap, never flush with the window's foot.
+            freeBottom = Math.min(floor, barTop) - gap - gutter;
         }
         mRoom[0] = freeLeft;
         mRoom[1] = freeTop;

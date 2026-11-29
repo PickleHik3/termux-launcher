@@ -181,7 +181,9 @@ public final class ThumbPills {
         float dx = 0f;
         if (bounds.left < freeLeft || bounds.width() > freeRight - freeLeft) dx = freeLeft - bounds.left;
         else if (bounds.right > freeRight) dx = freeRight - bounds.right;
-        float dy = bounds.top < freeTop ? freeTop - bounds.top : 0f;
+        // Up as one when the group's foot passes the room's floor, down when its head passes the ceiling.
+        float dy = bounds.bottom > freeBottom ? freeBottom - bounds.bottom : 0f;
+        if (bounds.top + dy < freeTop) dy = freeTop - bounds.top;
         if (dx != 0f || dy != 0f) {
             for (Box box : column) box.offset(dx, dy);
             for (Box box : row) box.offset(dx, dy);
