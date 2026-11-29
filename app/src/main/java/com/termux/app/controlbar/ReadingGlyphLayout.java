@@ -40,7 +40,7 @@ public final class ReadingGlyphLayout {
     /** How far the divider stops short of the capsule's top and bottom (and of the rail's cluster ends), dp. */
     public static final float DIVIDER_INSET_DP = 7f;
     /** The air on each side of the divider, dp. */
-    public static final float DIVIDER_GAP_DP = 3f;
+    public static final float DIVIDER_GAP_DP = 2.5f;
 
     /** The weather's cell along a row: icon, gap and the temperature, or nothing when there is none. */
     public static float weatherWidthPx(float density, float textPx) {
