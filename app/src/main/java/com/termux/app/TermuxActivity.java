@@ -3801,13 +3801,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onPause() {
-        // A keyboard the control bar palette raised goes before focus leaves, or Android restores it
-        // on return.
-        if (mBarPaletteRaisedIme) {
-            mBarPaletteRaisedIme = false;
-            View imeTarget = getCurrentFocus() != null ? getCurrentFocus() : getTerminalView();
-            if (imeTarget != null) KeyboardUtils.hideSoftKeyboard(this, imeTarget);
-        }
+        lowerTransientImeOnLeave();
         LauncherSettings.onLauncherPaused();
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
         // The AI page's tip waits for a launcher in front: one not shown yet is taken back.
@@ -12028,15 +12022,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mImeRestoreUntilMs == 0L) return;
         if (android.os.SystemClock.uptimeMillis() > mImeRestoreUntilMs) {
             mImeRestoreUntilMs = 0L;
+            mFocusAtLeave = null;
             return;
         }
         View focus = getCurrentFocus();
-        boolean field = focus instanceof android.widget.EditText;
+        // A field still focused from before the leave asks nothing: only one focused since does.
+        boolean field = focus instanceof EditText && focus != mFocusAtLeave;
         if (!com.termux.app.place.ImeRestorePolicy.shouldHide(true, imeVisible, mImeRide.state(), field))
             return;
         mImeRestoreUntilMs = 0L;
+        mFocusAtLeave = null;
         View target = focus != null ? focus : getTerminalView();
         if (target != null) KeyboardUtils.hideSoftKeyboard(this, target);
+    }
+
+    /** The system keyboard showed when the activity last paused. */
+    private boolean mSystemImeUpAtLeave;
+    /** The last leave lowered a transient entry's keyboard. */
+    private boolean mSystemImeLoweredAtLeave;
+    /** What held the focus when the activity last paused; never counts as asking on the return. */
+    @Nullable private View mFocusAtLeave;
+
+    /**
+     * On a leave, a keyboard a transient entry raised goes down and its field gives up the focus
+     * (ImeRestorePolicy): the control bar's search (its palette types through the terminal view),
+     * a sheet's field, quick reply's. Lowered before the window loses focus, nothing is left for
+     * Android to restore, and the terminal's resume does not show it again.
+     */
+    private void lowerTransientImeOnLeave() {
+        View focus = getCurrentFocus();
+        boolean imeUp = isImeVisible();
+        boolean transientField = focus instanceof EditText
+            && focus.getId() != R.id.terminal_toolbar_text_input;
+        boolean lower = com.termux.app.place.ImeRestorePolicy.lowersOnLeave(mBarPaletteRaisedIme,
+            transientField);
+        mBarPaletteRaisedIme = false;
+        mSystemImeUpAtLeave = imeUp;
+        mSystemImeLoweredAtLeave = lower;
+        mFocusAtLeave = focus;
+        if (!lower) return;
+        View target = focus != null ? focus : getTerminalView();
+        if (target != null) KeyboardUtils.hideSoftKeyboard(this, target);
+        mImeRide.release();
+        if (transientField) {
+            focus.clearFocus();
+            // The terminal view may take the focus the field gave up: its focus listener's posted
+            // show must not run while the activity is away.
+            if (mTermuxTerminalViewClient != null)
+                mTermuxTerminalViewClient.cancelPendingSoftKeyboardShow();
+        }
     }
 
     private void resetInheritedImeLayoutState() {
@@ -40333,6 +40367,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.shouldDelaySoftKeyboardShowOnResume();
         }
 
+        @Override public boolean showsSystemImeOnResume() {
+            return com.termux.app.place.ImeRestorePolicy.showsOnReturn(mSystemImeUpAtLeave,
+                mSystemImeLoweredAtLeave);
+        }
+
         @Override public boolean areSoftKeyboardFlagsDisabled() {
             return KeyboardUtils.areDisableSoftKeyboardFlagsSet(TermuxActivity.this);
         }
@@ -41259,6 +41298,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // resume stays (it releases on the first frame with focus); only a hold with no wait
         // yet arms one here.
         if (hasFocus && mReturnWait == null) armReturnWait();
+        // Android restores a keyboard after the focus returns, not at the resume: the watch for it
+        // runs from here.
+        if (hasFocus && mImeRestoreUntilMs != 0L) armImeRestoreGuard();
         if (hasFocus) {
             applyFullscreenMode();
         }

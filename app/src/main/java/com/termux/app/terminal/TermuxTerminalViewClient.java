@@ -254,9 +254,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public void onStop() {
         // Stop terminal cursor blinking if enabled
         setTerminalCursorBlinkerState(false);
-        if (mShowSoftKeyboardRunnable != null) {
-            mHost.focusedView().removeCallbacks(mShowSoftKeyboardRunnable);
-        }
+        cancelPendingSoftKeyboardShow();
         cancelPendingKeyChord();
         TerminalKeyBindingResolver.getInstance().clearModes();
         mKeyChordHandler.removeCallbacks(mKeyModeTimeout);
@@ -1287,6 +1285,18 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             }
         }
         mHost.focusedView().setOnFocusChangeListener(mTerminalFocusChangeListener);
+        // A resume with no keyboard to bring back (none was up when the user left, or a transient
+        // field's went down with the leave) takes the focus without the keyboard.
+        if (isStartup && !noShowKeyboard && !mHost.showsSystemImeOnResume()) {
+            TerminalView view = mHost.focusedView();
+            if (view != null && !view.hasFocus()) {
+                // The focus change would post the keyboard's show: it is skipped once.
+                mShowSoftKeyboardIgnoreOnce = true;
+                view.requestFocus();
+                if (!view.hasFocus()) mShowSoftKeyboardIgnoreOnce = false;
+            }
+            noShowKeyboard = true;
+        }
         // Do not force show soft keyboard if termux-reload-settings command was run with hardware keyboard
         // or soft keyboard is to be hidden or is disabled
         if (!isReloadTermuxProperties && !noShowKeyboard) {
@@ -1337,6 +1347,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         }
         mHost.setSoftKeyboardVisibility(getShowSoftKeyboardRunnable(), mHost.focusedView(),
             hasFocus);
+    }
+
+    /** Drops a keyboard show still posted (a focus change's, a resume's retries). */
+    public void cancelPendingSoftKeyboardShow() {
+        TerminalView view = mHost.focusedView();
+        if (mShowSoftKeyboardRunnable != null && view != null) {
+            view.removeCallbacks(mShowSoftKeyboardRunnable);
+        }
     }
 
     private Runnable getShowSoftKeyboardRunnable() {
