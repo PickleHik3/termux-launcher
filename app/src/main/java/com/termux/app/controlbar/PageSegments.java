@@ -1,0 +1,52 @@
+package com.termux.app.controlbar;
+
+/**
+ * The numbered Home-page segments beside the Home pill (control bar refinement, "Home bar"), pure
+ * geometry: how wide a segment is for its number, when they show, the segment's rect in a cell and
+ * how far a number shrinks when the strip narrows the cells. The cells themselves, and so the hit
+ * rects, are {@link MarkStrip}'s.
+ */
+public final class PageSegments {
+
+    private PageSegments() {}
+
+    /** A segment's height, in dp. */
+    public static final float HEIGHT_DP = 28f;
+    /** The least a segment is wide, in dp. */
+    public static final float MIN_WIDTH_DP = 26f;
+    /** The room each side of a number, in dp. */
+    public static final float PAD_DP = 7f;
+    /** The number's opacity when its page is not in front, of the ink. */
+    public static final float IDLE_INK = 0.65f;
+    /** The room a number keeps from the cell's edges when the cell is narrowed, in dp. */
+    public static final float EDGE_DP = 1f;
+    /** The least a number is shrunk to. */
+    public static final float MIN_SCALE = 0.6f;
+
+    /** Whether the segments show: not with a single Home page. */
+    public static boolean shown(int pages) {
+        return pages > 1;
+    }
+
+    /** A segment's width for its widest number, {@code widestPx} across. */
+    public static float cellPx(float widestPx, float density) {
+        return Math.max(MIN_WIDTH_DP * density, Math.max(0f, widestPx) + 2f * PAD_DP * density);
+    }
+
+    /** The segment's height in a row {@code rowPx} tall. */
+    public static float heightPx(float rowPx, float density) {
+        return Math.min(HEIGHT_DP * density, Math.max(0f, rowPx));
+    }
+
+    /** The segment's top when it is {@code heightPx} tall and centred on {@code centreY}. */
+    public static float top(float centreY, float heightPx) {
+        return centreY - heightPx / 2f;
+    }
+
+    /** The scale a number {@code labelPx} wide is drawn at in a cell {@code cellPx} wide: 1 when it fits. */
+    public static float labelScale(float labelPx, float cellPx, float density) {
+        float room = cellPx - 2f * EDGE_DP * density;
+        if (labelPx <= 0f || labelPx <= room) return 1f;
+        return Math.max(MIN_SCALE, Math.max(0f, room) / labelPx);
+    }
+}

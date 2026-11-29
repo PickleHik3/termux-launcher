@@ -82,10 +82,10 @@ final class PlaceDrawer {
     void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows, int placeBacking) {
         if (mBadge.isEmpty()) return;
         float corner = Math.min(mBadge.width(), mBadge.height()) / 2f;
-        mFill.setColor(placeBacking);
-        canvas.drawRoundRect(mBadge, corner, corner, mFill);
+        mKit.capsule.drawFill(canvas, mBadge, corner, placeBacking);
         mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
         canvas.drawRoundRect(mBadge, corner, corner, mFill);
+        mKit.capsule.drawFinish(canvas, mBadge, corner, mKit.ink, CapsuleLook.Role.PLACE);
         float iconSize = dp(BADGE_ICON_DP);
         float x = mBadge.left + dp(8f);
         Drawable icon = rows.home ? mHomeIcon : rows.badgeKind == null ? null : mKindIcons.get(rows.badgeKind);

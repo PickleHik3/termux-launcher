@@ -97,10 +97,15 @@ final class DeckDrawer {
         mDirty = true;
     }
 
-    /** The deck's and the tools pill's planes: a faint tint of the ink and a fine border. */
+    /** The deck's plane (a faint tint of the ink and a fine border) and the tools pill's capsule. */
     void drawPlanes(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g) {
         drawPlane(canvas, g.deckLeft, g.deckTop, g.deckRight, g.deckBottom, g.radiusPx);
-        if (g.pillRight > g.pillLeft) drawPlane(canvas, g.pillLeft, g.deckTop, g.pillRight, g.deckBottom, g.radiusPx);
+        if (g.pillRight > g.pillLeft) {
+            // The tools pill is a capsule, not a second deck plane.
+            mRect.set(g.pillLeft, g.deckTop, g.pillRight, g.deckBottom);
+            mKit.capsule.draw(canvas, mRect, g.radiusPx, mKit.capsuleBacking, mKit.ink,
+                CapsuleLook.Role.TOOLS);
+        }
     }
 
     private void drawPlane(@NonNull Canvas canvas, float l, float t, float r, float b, float radius) {

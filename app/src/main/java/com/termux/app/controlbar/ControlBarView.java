@@ -216,8 +216,9 @@ public final class ControlBarView extends View {
     static final float BADGE_HEIGHT_DP = 32f;
     static final float BADGE_ICON_DP = 17f;
     static final float MARK_WIDTH_DP = 32f;
-    static final float DOT_CELL_DP = 18f;
     static final float MARK_GAP_DP = 2f;
+    /** How far a lit tool's disc stands in from its target in a Workspace's capsule, in dp. */
+    static final float WORKSPACE_LIT_INSET_DP = 4f;
     static final float TOOL_DP = 40f;
     /** The reading slot's width in the two rows (an icon and a number with its unit). */
     static final float READING_WIDTH_DP = 72f;
@@ -225,8 +226,6 @@ public final class ControlBarView extends View {
     static final float READING_COMPACT_DP = 60f;
     static final float READING_RAIL_DP = 52f;
     static final float READING_ICON_DP = 16f;
-    /** The reading's text against the bar's name size. */
-    static final float READING_TEXT_SCALE = 0.85f;
     /** The least a rail shrinks the reading to fit its width. */
     static final float READING_MIN_SCALE = 0.6f;
     static final float INNER_GAP_DP = 6f;
@@ -295,6 +294,9 @@ public final class ControlBarView extends View {
     // Placed by place(): the cells in view coordinates.
     @NonNull private final RectF mBadge = new RectF();
     @NonNull private final RectF mReading = new RectF();
+    /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
+    @NonNull private final RectF mWorkspaceLeft = new RectF();
+    @NonNull private final RectF mWorkspaceRight = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     /** The room the marks' row has, from {@link #mStripLeft}: the marks and the air after them. */
     private float mStripRoom;
@@ -411,8 +413,9 @@ public final class ControlBarView extends View {
         mSlide = new MarkSlide(mTouchSlop);
         mGesture = new BarGesture(mTouchSlop);
         mKit.text.setTextAlign(Paint.Align.LEFT);
-        mKit.text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        mKit.text.setTextSize(15f * getResources().getConfiguration().fontScale * mKit.density);
+        mKit.fontScale = getResources().getConfiguration().fontScale;
+        mKit.text.setTypeface(mKit.labelFace);
+        mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
         mToolIcons.put(ControlBarTool.DRAWER, icon(R.drawable.ic_ms_apps));
         mToolIcons.put(ControlBarTool.KEYBOARD, icon(R.drawable.ic_ms_keyboard));
         mToolIcons.put(ControlBarTool.SPLIT, icon(R.drawable.ic_ms_splitscreen));
@@ -593,6 +596,7 @@ public final class ControlBarView extends View {
     public void setInk(int ink) {
         if (mKit.ink == ink) return;
         mKit.ink = ink;
+        mKit.capsuleBacking = ReadingPill.backingColor(ink);
         mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
         invalidate();
     }
@@ -602,6 +606,7 @@ public final class ControlBarView extends View {
         boolean accentChanged = mKit.accent != accent;
         mKit.ink = ink;
         mKit.accent = accent;
+        mKit.capsuleBacking = ReadingPill.backingColor(ink);
         mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
         if (accentChanged) {
             // The bead and the plain dot wear the accent: the deck is recorded again.
@@ -716,6 +721,9 @@ public final class ControlBarView extends View {
         mTopRowBottom = 0f;
         mDeckShown = false;
         mPinnedFirst = 0;
+        mWorkspaceLeft.setEmpty();
+        mWorkspaceRight.setEmpty();
+        mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
         List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown);
@@ -746,11 +754,51 @@ public final class ControlBarView extends View {
             }
             if (tall && i == 1 && deckForm(rows)) {
                 placeDeckLine(rows, lines.get(i), top, top + row, side, width - side);
+            } else if (tall && i == 1) {
+                placeCapsuleLine(rows, lines.get(i), top + row / 2f, side, width - side);
             } else {
                 placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP), side, width - side);
             }
             top += row;
         }
+    }
+
+    /**
+     * Places a Workspace's bottom row as two matched capsules on one centre line ({@link
+     * WorkspaceRow}): the window's tools in the left one, in their stored order, and move and
+     * search in the right one. Tools the row has no room for are left out, the window's menu last.
+     */
+    private void placeCapsuleLine(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
+                                  float centre, float start, float end) {
+        List<ControlBarTool> left = new ArrayList<>(rows.tools.size());
+        for (ControlBarTool each : rows.tools) if (each != ControlBarTool.PINNED_APPS) left.add(each);
+        int right = 0;
+        for (ControlBarRows.Zone zone : zones) {
+            if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) right++;
+        }
+        WorkspaceRow.Plan plan = WorkspaceRow.plan(start, end, left.size(), right, mKit.density);
+        while (left.size() > plan.leftCount) {
+            int drop = left.size() - 1;
+            while (drop > 0 && left.get(drop) == ControlBarTool.WINDOW_MENU) drop--;
+            left.remove(drop);
+        }
+        float half = plan.targetPx / 2f;
+        for (int i = 0; i < left.size(); i++) {
+            float x = plan.leftCellStart(i);
+            mToolCells.add(new RectF(x, centre - half, x + plan.targetPx, centre + half));
+            mToolOrder.add(left.get(i));
+        }
+        int slot = 0;
+        for (ControlBarRows.Zone zone : zones) {
+            if (zone != ControlBarRows.Zone.NAVIGATION && zone != ControlBarRows.Zone.SEARCH) continue;
+            float x = plan.rightCellStart(slot++);
+            mToolCells.add(new RectF(x, centre - half, x + plan.targetPx, centre + half));
+            mToolOrder.add(zone == ControlBarRows.Zone.NAVIGATION ? ControlBarTool.NAVIGATION
+                : ControlBarTool.SEARCH);
+        }
+        if (plan.leftCount > 0) mWorkspaceLeft.set(plan.leftStart, centre - half, plan.leftEnd, centre + half);
+        if (plan.rightCount > 0) mWorkspaceRight.set(plan.rightStart, centre - half, plan.rightEnd, centre + half);
+        mTools.setLitInset(dp(WORKSPACE_LIT_INSET_DP));
     }
 
     /** Whether the two rows' bottom row is Home's App deck: on Home, holding the pinned apps. */
@@ -916,11 +964,14 @@ public final class ControlBarView extends View {
         return ReadingPill.fitScale(readingTextWidth(text), railTextRoom(), READING_MIN_SCALE);
     }
 
-    /** {@code text}'s width at the reading's own size (a little under the bar's name size). */
+    /** {@code text}'s width at the reading's own type ({@link BarType#READING_SP}). */
     float readingTextWidth(@NonNull String text) {
         float size = mKit.text.getTextSize();
-        mKit.text.setTextSize(size * READING_TEXT_SCALE);
+        Typeface face = mKit.text.getTypeface();
+        mKit.text.setTypeface(mKit.readingFace);
+        mKit.text.setTextSize(mKit.sp(BarType.READING_SP));
         float width = mKit.text.measureText(text);
+        mKit.text.setTypeface(face);
         mKit.text.setTextSize(size);
         return width;
     }
@@ -984,8 +1035,10 @@ public final class ControlBarView extends View {
                     if (vertical) break;
                     mStripLeft = cursor;
                     mStripRoom = Math.max(0f, limit - cursor);
-                    mStrip = new MarkStrip(rows.marks.size(), dp(rows.home ? DOT_CELL_DP : MARK_WIDTH_DP),
-                        dp(MARK_GAP_DP), Math.max(0f, limit - cursor));
+                    // Home's numbered segments show only with more than one Home page.
+                    int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+                    float cell = rows.home ? mMarks.segmentCellPx(rows.marks.size()) : dp(MARK_WIDTH_DP);
+                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), Math.max(0f, limit - cursor));
                     break;
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
@@ -1060,8 +1113,16 @@ public final class ControlBarView extends View {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
         }
+        drawWorkspaceCapsule(canvas, mWorkspaceLeft);
+        drawWorkspaceCapsule(canvas, mWorkspaceRight);
         mTools.draw(canvas, mLitTool, mPinned, mDotPackages, !mDeckShown);
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+    }
+
+    private void drawWorkspaceCapsule(@NonNull Canvas canvas, @NonNull RectF capsule) {
+        if (capsule.isEmpty()) return;
+        mKit.capsule.draw(canvas, capsule, capsule.height() / 2f, mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
     }
 
     // ---- touch -----------------------------------------------------------------------------------
@@ -1479,6 +1540,11 @@ public final class ControlBarView extends View {
      */
     private void readSystemAsks() {
         BuiltinWidgetGlass.SystemAsks asks = BuiltinWidgetGlass.SystemAsks.current(getContext());
+        boolean sheen = CapsuleLook.sheenWanted(asks.batterySaver, asks.highContrast);
+        if (sheen != mKit.capsule.sheen()) {
+            mKit.capsule.setSheen(sheen);
+            invalidate();
+        }
         boolean reflections = !(asks.batterySaver || asks.outlineText || asks.highContrast);
         if (reflections == mReflections) return;
         mReflections = reflections;
