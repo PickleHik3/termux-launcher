@@ -61,10 +61,13 @@ public final class LayeredPhotoPictures {
     private static final int SUBJECT_THRESHOLD = 1;
     /**
      * How far past the mask's bounds the patch reaches, in the background's pixels: what the fill
-     * widened the hole by, and one more for the mask's own scaling.
+     * widened the hole by for a background that size ({@link LayeredFill#growPx}), and one more for
+     * the mask's own scaling. The patch must hold every filled pixel, or its edge would show.
      */
     @VisibleForTesting
-    static final int PATCH_GROW_PX = LayeredFill.GROW_PX + 1;
+    static int patchGrowPx(int backgroundWidth, int backgroundHeight) {
+        return LayeredFill.growPx(backgroundWidth, backgroundHeight) + 1;
+    }
 
     @NonNull public final String id;
     /** The filled background over {@link #subjectBounds}, in frame pixels; HARDWARE when it could be. */
@@ -211,7 +214,7 @@ public final class LayeredPhotoPictures {
     }
 
     /**
-     * The patch's rectangle: the mask's bounds widened by {@link #PATCH_GROW_PX} of the background
+     * The patch's rectangle: the mask's bounds widened by {@link #patchGrowPx} of the background
      * ({@code outMaskCrop}, in the mask's pixels, held inside the mask) and that rectangle in the
      * frame ({@code outFrame}, rounded out and held inside the frame; empty when it misses it).
      *
@@ -222,7 +225,9 @@ public final class LayeredPhotoPictures {
                                    @NonNull float[] photoToFrame, int frameWidth,
                                    int frameHeight, @NonNull Rect outMaskCrop,
                                    @NonNull Rect outFrame) {
-        int grow = (int) Math.ceil(PATCH_GROW_PX * (double) maskWidth
+        // The background has the photo's shape, so its height follows from its width.
+        int backgroundHeight = Math.round(backgroundWidth * (float) photoHeight / Math.max(1, photoWidth));
+        int grow = (int) Math.ceil(patchGrowPx(backgroundWidth, backgroundHeight) * (double) maskWidth
             / Math.max(1, backgroundWidth));
         outMaskCrop.set(maskBounds);
         outMaskCrop.inset(-grow, -grow);

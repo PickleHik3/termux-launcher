@@ -81,7 +81,9 @@ public class LayeredPhotoPicturesTest {
         // A 750 x 1000 mask (a quarter of the photo), a 1500 x 2000 background.
         LayeredPhotoPictures.patchBounds(new Rect(100, 200, 300, 600), 750, 1000, 1500, 3000, 4000,
             m, 3000, 4000, crop, frame);
-        int grow = (int) Math.ceil(LayeredPhotoPictures.PATCH_GROW_PX * 750.0 / 1500);
+        // The fill widens by its own rule for a 1500 x 2000 background; the patch by one more.
+        int grow = (int) Math.ceil(LayeredPhotoPictures.patchGrowPx(1500, 2000) * 750.0 / 1500);
+        assertEquals(com.termux.ai.LayeredFill.growPx(1500, 2000) + 1, LayeredPhotoPictures.patchGrowPx(1500, 2000));
         assertEquals(new Rect(100 - grow, 200 - grow, 300 + grow, 600 + grow), crop);
         assertEquals(new Rect(crop.left * 4, crop.top * 4, crop.right * 4, crop.bottom * 4), frame);
         // Held inside the mask and the frame.
