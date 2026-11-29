@@ -230,6 +230,8 @@ public class WallFramingTest {
         assertEquals(home[WallCanvas.LEFT] - Math.round(margins[WallCanvas.LEFT] * 540), around[WallCanvas.LEFT], 1);
         assertTrue(around[WallCanvas.TOP] < home[WallCanvas.TOP]);
         assertTrue(around[WallCanvas.BOTTOM] > home[WallCanvas.BOTTOM] && around[WallCanvas.BOTTOM] <= 4000);
+    }
+
     // ---- A video: opens on the centre cover, no reach until it is moved ----------------------
 
     private static WallFraming video(int width, int height) {
