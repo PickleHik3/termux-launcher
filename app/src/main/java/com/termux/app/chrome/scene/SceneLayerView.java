@@ -97,13 +97,38 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         public final boolean debugFile;
         /** A video or GIF to play through the passthrough program (spec decision 9); null for a shader. */
         @Nullable public final File video;
+        /**
+         * A framed video's home view as fractions of its frame (ADR 0047), which the layer shows
+         * and pans from; null shows the centre cover of the whole frame, as a video always was.
+         */
+        @Nullable public final float[] videoHome;
+        /**
+         * A shader photo's home view as fractions of the photo kept whole ({@code {left, top, right,
+         * bottom}}, top-left origin; ADR 0047), or null when it was set without framing and the
+         * shader is told the centre cover.
+         */
+        @Nullable public final float[] photoHome;
+        /** The subject mask of the photo in channel 0 (iChannel2), or null: the channel then reads zero. */
+        @Nullable public final File channel2;
+        /** The Layered photo the photo came from, whose clock and front the launcher draws over the shader; or null. */
+        @Nullable public final String layeredId;
 
         /** A video layer: Full quality, the file is its own source. */
         public Spec(@NonNull String key, @NonNull File videoFile, boolean debugFile) {
+            this(key, videoFile, debugFile, null);
+        }
+
+        /** A framed video layer: {@code videoHome} is {@code {left, top, right, bottom}} of its frame. */
+        public Spec(@NonNull String key, @NonNull File videoFile, boolean debugFile,
+                    @Nullable float[] videoHome) {
+            this.videoHome = videoHome == null ? null : videoHome.clone();
+            this.photoHome = null;
             this.key = key;
             this.source = videoFile;
             this.channel0 = null;
             this.channel1 = null;
+            this.channel2 = null;
+            this.layeredId = null;
             this.quality = ShaderSafety.Quality.FULL;
             this.debugFile = debugFile;
             this.video = videoFile;
@@ -111,6 +136,22 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
                     @NonNull ShaderSafety.Quality quality, boolean debugFile) {
+            this(key, source, channel0, channel1, quality, debugFile, null);
+        }
+
+        /** A shader layer whose photo was framed: {@code photoHome} is its home view as fractions of the photo. */
+        public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
+                    @NonNull ShaderSafety.Quality quality, boolean debugFile, @Nullable float[] photoHome) {
+            this(key, source, channel0, channel1, null, null, quality, debugFile, photoHome);
+        }
+
+        /** A shader on a Layered photo: {@code channel2} is its subject mask and {@code layeredId} its source. */
+        public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
+                    @Nullable File channel2, @Nullable String layeredId,
+                    @NonNull ShaderSafety.Quality quality, boolean debugFile, @Nullable float[] photoHome) {
+            this.channel2 = channel2;
+            this.layeredId = layeredId;
+            this.photoHome = photoHome == null ? null : photoHome.clone();
             this.key = key;
             this.source = source;
             this.channel0 = channel0;
@@ -118,6 +159,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             this.quality = quality;
             this.debugFile = debugFile;
             this.video = null;
+            this.videoHome = null;
         }
     }
 
@@ -165,6 +207,17 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** Why the shader holds at its still on its own ({@link ShaderSafety#REASON_TOO_HEAVY}), or null. */
     @Nullable private volatile String mHeldReason;
     private volatile float mPageOffset, mKeyboard;
+    /** A framed video's pan, in screens from Home page 1's view ({@link #setWallPan}); and its change count. */
+    private volatile float mWallPan;
+    /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
+    private volatile boolean mWantsPan;
+    private volatile int mWallPanGen;
+
+    /** True once the built shader declares tlViewOffset: it follows the pan, and so does whatever is drawn over it. */
+    public boolean followsPan() {
+        return mWantsPan;
+    }
+
     /** The look's dark flag and colours (accent, surface, on-surface); applied when {@link #mLookGen} moves. */
     private volatile boolean mDark;
     private volatile int mAccent, mSurface, mOnSurface;
@@ -252,6 +305,21 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
      */
     public void setPageOffset(float offset) {
         mPageOffset = Math.max(0f, Math.min(1f, offset));
+    }
+
+    /**
+     * The view's pan, in screens: how far the pages have moved the wall from the home view,
+     * anchored on Home page 1 ({@code WallCanvas#anchoredPanPx} over the screen's width). It is
+     * {@code tlViewOffset.x} of a shader and the window of a framed video ({@code Spec#videoHome}).
+     * Per frame of a slide: stores a number and, when it moved, asks for one draw, for a framed
+     * video and for a shader that declares {@code tlViewOffset}; nothing otherwise.
+     */
+    public void setWallPan(float screens) {
+        if (screens == mWallPan) return;
+        mWallPan = screens;
+        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) return;
+        mWallPanGen++;
+        kick();
     }
 
     /** {@code tlDark} and {@code tlColor0..2}: the look's accent, surface and on-surface (ARGB). */
@@ -440,6 +508,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         @Nullable private ShaderSafety.Quality mDrawQuality;
         @Nullable private ShaderSafety.Quality mSeenQuality;
         private int mSeenLookGen = -1;
+        private int mSeenPanGen = -1;
         private long mSourceMtime = Long.MIN_VALUE;
         /** Uptime of the last battery read; NONE until the first frame reads it. */
         private long mBatteryAtMs = NONE_MS;
@@ -514,6 +583,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mSurfaceBlank = true;
             }
             boolean heavyHold = mHeldReason != null;
+            if (mWallPanGen != mSeenPanGen) {
+                // A framed video's pan moved: draw the frame again at the new window.
+                mSeenPanGen = mWallPanGen;
+                if (video != null) video.setPan(mWallPan);
+                mSurfaceBlank = true;
+            }
             if (mLookGen != mSeenLookGen) {
                 mSeenLookGen = mLookGen;
                 mSurfaceBlank = true;
@@ -643,6 +718,11 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             mIn.touchAge = mTouch.age(mIn.timeSec);
             mIn.offset[0] = mPageOffset;
             mIn.offset[1] = 0f;
+            mIn.viewOffset[0] = mWallPan;
+            mIn.viewOffset[1] = 0f;
+            SceneChannel photo = mGl == null ? null : mGl.channels[0];
+            mIn.settlePhotoHome(mSpec.photoHome, photo == null ? 0 : photo.width(),
+                photo == null ? 0 : photo.height(), mSurfaceW, mSurfaceH);
             mIn.keyboard = mKeyboard;
             mIn.dark = mDark ? 1f : 0f;
             mIn.setColor(0, mAccent);
@@ -734,12 +814,14 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
             if (fresh) {
                 mSeenLookGen = -1;
+                mSeenPanGen = -1;
                 if (mSpec.video != null) {
                     loadVideo();
                 } else {
                     loadShader();
                     if (mSpec.channel0 != null) mGl.setChannel(0, ImageChannel.photo(mSpec.channel0));
                     if (mSpec.channel1 != null) mGl.setChannel(1, ImageChannel.depth(mSpec.channel1));
+                    if (mSpec.channel2 != null) mGl.setChannel(2, ImageChannel.depth(mSpec.channel2));
                 }
                 mChannelsPaused = false;
             }
@@ -821,6 +903,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             try {
                 gl.setShader(GlShader.buildPassthrough());
                 VideoChannel channel = new VideoChannel(file);
+                channel.setHome(mSpec.videoHome);
+                channel.setPan(mWallPan);
                 mVideo = channel;
                 gl.setChannel(0, channel);
                 Log.i(TAG, "video layer on " + file.getName());
@@ -851,6 +935,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             try {
                 gl.setShader(GlShader.build(text));
                 mHeavy.reset();
+                mWantsPan = gl.shader().has(ShaderPrelude.TL_VIEW_OFFSET);
                 Log.i(TAG, "shader built (" + gl.shader().built.flavour + ") from " + mSpec.source.getName());
             } catch (GlShader.CompileException e) {
                 Log.e(TAG, "shader does not build:\n" + e.getMessage());

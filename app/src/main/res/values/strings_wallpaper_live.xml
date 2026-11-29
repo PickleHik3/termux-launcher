@@ -52,6 +52,9 @@
     <string name="shader_import_failed">Could not read that file.</string>
     <string name="shader_import_unavailable">Importing needs the app\'s file picker.</string>
     <string name="shader_texture_failed">Could not use that image.</string>
+    <string name="shader_photo_source_title">Choose a photo</string>
+    <string name="shader_photo_gallery">Gallery</string>
+    <string name="shader_photo_layered">Layered photo, %1$s</string>
     <string name="shader_too_heavy">Too heavy at this quality</string>
     <string name="shader_knob_quality">Quality</string>
     <string name="shader_quality_full">Full</string>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Layered photo: its entry in the wallpaper picker's Photo section, the making screen
+  (LayeredPhotoActivity) and the notice that says a make left running is ready.
+-->
+<resources>
+    <!-- The entry under Choose photo, and the making screen's title. -->
+    <string name="layered_photo_entry">Layered photo</string>
+    <string name="layered_photo_title">Layered photo</string>
+    <string name="layered_photo_preview">Your Layered photo</string>
+
+    <!-- Asked once, before anything is downloaded. %1$s is a size such as "240 MB". -->
+    <string name="layered_photo_download_text">A Layered photo needs a one-time download of %1$s.</string>
+    <string name="layered_photo_download">Download and make</string>
+
+    <!-- The step the preview names while it works. -->
+    <string name="layered_photo_step_starting">Starting</string>
+    <string name="layered_photo_step_download">Downloading</string>
+    <string name="layered_photo_step_depth">Finding depth</string>
+    <string name="layered_photo_step_subject">Finding the subject</string>
+    <string name="layered_photo_step_objects">Finding objects</string>
+    <string name="layered_photo_step_fill">Filling the background</string>
+    <string name="layered_photo_step_save">Saving</string>
+    <!-- A step with its percent: "Finding depth · 40%". -->
+    <string name="layered_photo_step_percent">%1$s · %2$d%%</string>
+    <string name="layered_photo_leave_hint">You can leave. A notice says when it is ready.</string>
+
+    <string name="layered_photo_ready">The highlighted part stays in front.</string>
+    <string name="layered_photo_ready_empty">Nothing stands out in front, so the whole photo stays behind.</string>
+    <string name="layered_photo_stopped">Stopped.</string>
+
+    <!-- Why a make did not finish. -->
+    <string name="layered_photo_failed_connection">The download did not finish. Check your connection and try again.</string>
+    <string name="layered_photo_failed_space">There is not enough free storage.</string>
+    <string name="layered_photo_failed_wifi">The download is waiting for Wi-Fi.</string>
+    <string name="layered_photo_failed_busy">The phone is busy with another picture. Try again in a moment.</string>
+    <string name="layered_photo_failed_memory">There is not enough free memory. Close some apps and try again.</string>
+    <string name="layered_photo_failed_photo">This photo could not be read.</string>
+    <string name="layered_photo_failed_save">The photo could not be saved. Check the free storage.</string>
+    <string name="layered_photo_failed_other">Something went wrong. Try again.</string>
+    <string name="layered_photo_apply_failed">The wallpaper could not be set.</string>
+
+    <string name="layered_photo_stop">Stop</string>
+    <string name="layered_photo_retry">Try again</string>
+    <string name="layered_photo_choose">Choose photo</string>
+
+    <!-- The slider on a phone that finds the front from depth. -->
+    <string name="layered_photo_less_in_front">Less in front</string>
+    <string name="layered_photo_more_in_front">More in front</string>
+    <string name="layered_photo_front_amount">How much stays in front</string>
+
+    <!-- Tap to choose what is in front, once the photo is made on a phone that finds the subject. -->
+    <string name="layered_photo_tap_hint">Tap something to put it in front. Tap the highlight to take it out.</string>
+    <string name="layered_photo_tap_undo">Undo last tap</string>
+    <string name="layered_photo_tap_reset">Back to the subject found</string>
+    <string name="layered_photo_tap_finding">Finding what you tapped</string>
+    <string name="layered_photo_tap_objects">Finding the objects in your photo</string>
+    <!-- Why a tap did not change what is in front; the front stays as it was. -->
+    <string name="layered_photo_tap_failed_nothing">Nothing was found there. Tap the middle of the object.</string>
+    <string name="layered_photo_tap_failed_missing">Choosing what is in front needs a download that is not on the phone. Choose the photo again to get it.</string>
+    <string name="layered_photo_tap_failed_too_many">That is as many taps as one photo keeps. Undo one to tap again.</string>
+    <string name="layered_photo_tap_failed_other">That tap did not work. Try again.</string>
+
+    <!-- The wallpaper clock's controls, once the photo is made. -->
+    <string name="layered_photo_clock">Clock behind the subject</string>
+    <string name="layered_photo_clock_face">Clock face</string>
+    <string name="layered_photo_clock_size">Size</string>
+    <string name="layered_photo_clock_height">Height</string>
+    <string name="layered_photo_clock_colour_photo">From the photo</string>
+    <string name="layered_photo_clock_colour_white">White</string>
+    <string name="layered_photo_clock_colour_black">Black</string>
+    <string name="layered_photo_clock_colour_yellow">Yellow</string>
+    <string name="layered_photo_clock_colour_pink">Pink</string>
+    <string name="layered_photo_clock_colour_blue">Blue</string>
+    <string name="layered_photo_clock_colour_green">Green</string>
+    <string name="layered_photo_clock_date">Date under the time</string>
+    <!-- Wallpaper tilt's switch, shown only on a phone with the sensor. -->
+    <string name="layered_photo_tilt">Move with the phone</string>
+    <string name="layered_photo_tilt_hint">The picture shifts as you tilt the phone on a Home page.</string>
+
+    <!-- The switch that puts the flat photo on the lock screen too. -->
+    <string name="layered_photo_lock">Also on the lock screen</string>
+    <string name="layered_photo_lock_hint">The photo, flat, is your lock screen picture too.</string>
+
+    <!-- The notice for a make the user left running. -->
+    <string name="layered_photo_notice_channel">Layered photo</string>
+    <string name="layered_photo_notice_channel_description">Says when a Layered photo is ready</string>
+    <string name="layered_photo_notice_ready">Your Layered photo is ready</string>
+    <string name="layered_photo_notice_ready_text">Tap to see it and set it.</string>
+    <string name="layered_photo_notice_failed">Your Layered photo was not made</string>
+</resources>

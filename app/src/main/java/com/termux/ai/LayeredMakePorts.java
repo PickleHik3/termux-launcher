@@ -125,10 +125,11 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
     @NonNull
     @Override
     public SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
-                                 @NonNull IntConsumer percent) {
+                                 @NonNull IntConsumer percent, @NonNull IntConsumer downloading) {
         SubjectMaker.Result r = TaiSubject.run(app, photo, out, null, null, "", allowMetered, new TaiSubject.Listener() {
             @Override
             public void onDownloading(int p) {
+                downloading.accept(p);
             }
 
             @Override
@@ -137,6 +138,15 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
             }
         });
         return new SubjectResult(r.ok, r.cancelled, r.code, r.message, r.model);
+    }
+
+    @NonNull
+    @Override
+    public Result objects(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent) {
+        SubjectMaker.Result r = LayeredTapping.encode(app, photo, out, false, percent);
+        if (r.ok) return Result.ok();
+        if (r.cancelled) return Result.cancelled();
+        return Result.failed(r.code, r.message);
     }
 
     @NonNull
@@ -203,6 +213,7 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
                 }
                 break;
             case SUBJECT:
+            case OBJECTS:
                 TaiSubject.cancel();
                 break;
             default:

@@ -16,7 +16,7 @@ import java.util.function.LongSupplier;
 
 /**
  * One make of a Layered photo, kept apart from Android, threads and services so it is tested end to
- * end with fake {@link Ports}: it runs the steps {@link Step}: download, depth, subject, fill, save,
+ * end with fake {@link Ports}: it runs the steps {@link Step}: download, depth, subject, objects, fill, save,
  * in order inside the photo's folder ({@link LayeredStore}), reports each step with its percent and
  * an overall percent that only grows, and ends done, failed (a plain reason) or cancelled.
  *
@@ -38,9 +38,11 @@ final class LayeredMakeJob {
     /** The named steps, with the share of the overall percent each covers. */
     enum Step {
         DOWNLOAD("download", 0, 30),
-        DEPTH("depth", 30, 25),
-        SUBJECT("subject", 55, 25),
-        FILL("fill", 80, 15),
+        DEPTH("depth", 30, 20),
+        SUBJECT("subject", 50, 20),
+        /** Tap-to-choose's encoder over the photo, so each tap later runs only the decoder. */
+        OBJECTS("objects", 70, 12),
+        FILL("fill", 82, 13),
         SAVE("save", 95, 5);
 
         @NonNull final String label;
@@ -125,9 +127,13 @@ final class LayeredMakeJob {
         /** Makes the depth map of {@code photo} at {@code out}. */
         @NonNull Result depth(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent);
 
-        /** The subject model's mask of {@code photo} at {@code out}, by the phone's own policy. */
+        /**
+         * The subject model's mask of {@code photo} at {@code out}, by the phone's own policy.
+         * {@code downloading} hears the percent of a model fetched on the way (the CPU fallback,
+         * when the set's model does not open), so that wait shows as a download too.
+         */
         @NonNull SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
-                                       @NonNull IntConsumer percent);
+                                       @NonNull IntConsumer percent, @NonNull IntConsumer downloading);
 
         /** Hardens the mask file in place ({@link LayeredMath#harden}) and says whether what is left is empty. */
         @NonNull MaskResult harden(@NonNull File mask);
@@ -137,6 +143,12 @@ final class LayeredMakeJob {
          * by the same rule as {@link #harden}.
          */
         @NonNull MaskResult cut(@NonNull File depth, float level, @NonNull File out);
+
+        /**
+         * Runs the tap-to-choose encoder over {@code photo} and saves its features at {@code out}
+         * ({@link SamEmbedding}). Only on a photo whose front is the subject model's.
+         */
+        @NonNull Result objects(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent);
 
         /** Fills the background of {@code photo} behind {@code mask} (null: nothing masked, copy the photo) at {@code out}. */
         @NonNull Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out);
@@ -251,6 +263,10 @@ final class LayeredMakeJob {
         File subjectFile = new File(dir, LayeredStore.SUBJECT_FILE);
         File backgroundFile = new File(dir, LayeredStore.BACKGROUND_FILE);
         Choices choices = LayeredStore.readChoices(dir);
+        // A new make starts with the wallpaper clock on; a re-make keeps the clock it had.
+        LayeredStore.Clock keptClock = choices == null ? LayeredStore.Clock.NEW_MAKE : choices.clock;
+        boolean keptTilt = choices != null && choices.tilt;
+        boolean keptLock = choices == null || choices.lock;
         if (choices != null && !choices.hard) {
             // Made before the mask was hardened: its soft mask draws half-transparent. Re-make the
             // front and the background from the saved photo; the depth map is kept.
@@ -288,9 +304,12 @@ final class LayeredMakeJob {
         if (!haveSubject) {
             Step step = Step.SUBJECT;
             long t = begin(step);
+            // A new automatic mask: one kept from earlier taps would no longer match it.
+            //noinspection ResultOfMethodCallIgnored
+            new File(dir, LayeredStore.SUBJECT_AUTO_FILE).delete();
             Choices found = findFront(step, photo, depthFile, subjectFile);
             if (found == null) return;
-            choices = found;
+            choices = found.withClock(keptClock).withTilt(keptTilt).withLock(keptLock);
             try {
                 LayeredStore.writeChoices(dir, choices);
             } catch (IOException e) {
@@ -302,6 +321,23 @@ final class LayeredMakeJob {
                 cancelDone();
                 return;
             }
+            report(step, 100);
+        }
+        File featuresFile = new File(dir, SamEmbedding.FILE);
+        if (choices.front == Front.SUBJECT && !(featuresFile.isFile() && featuresFile.length() > 0L)) {
+            // Not needed for the wallpaper: a failure leaves the tap tool to run it on its first tap.
+            Step step = Step.OBJECTS;
+            long t = begin(step);
+            Result r = ports.objects(photo, featuresFile, pct -> report(step, pct));
+            if (r.cancelled || isCancelled()) {
+                cancelDone();
+                return;
+            }
+            if (!r.ok) {
+                //noinspection ResultOfMethodCallIgnored
+                featuresFile.delete();
+            }
+            stepMs[step.ordinal()] = clock.getAsLong() - t;
             report(step, 100);
         }
         if (!(backgroundFile.isFile() && backgroundFile.length() > 0L)) {
@@ -346,7 +382,9 @@ final class LayeredMakeJob {
         long created = clock.getAsLong();
         boolean modelKnownMissing = ports.remembered() == TaiSubjectChoice.Outcome.NONE;
         if (!modelKnownMissing) {
-            SubjectResult s = ports.subject(photo, subjectFile, allowMetered, pct -> report(step, pct));
+            // A fallback model fetched here reports as the download step; the overall percent holds.
+            SubjectResult s = ports.subject(photo, subjectFile, allowMetered, pct -> report(step, pct),
+                pct -> report(Step.DOWNLOAD, pct));
             if (s.cancelled || isCancelled()) {
                 cancelDone();
                 return null;

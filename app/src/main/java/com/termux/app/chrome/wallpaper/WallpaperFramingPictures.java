@@ -207,6 +207,72 @@ final class WallpaperFramingPictures {
         }
     }
 
+    /** The longest side a turned photo is rewritten upright at; the make reads at most 2048. */
+    static final int WHOLE_MAX_SIDE = 3072;
+
+    /**
+     * Writes the whole photo to {@code output}, upright, with a record beside it naming the framed
+     * home view in its pixels (a Layered photo: {@link WallpaperFramingActivity.Request#keepWhole}).
+     * A photo that stands as stored is copied byte for byte; a turned one is decoded at most
+     * {@link #WHOLE_MAX_SIDE} on its longer side, turned and written as a JPEG, so the make and the
+     * framing read the same pixels.
+     *
+     * @return true when both were written
+     */
+    @WorkerThread
+    static boolean renderWhole(@NonNull File photo, @NonNull Facts facts, @NonNull WallFraming framing,
+                               @NonNull File output) {
+        float[] home = new float[4];
+        framing.homeRectInto(home);
+        File staged = new File(output.getParentFile(), output.getName() + ".part");
+        Bitmap decoded = null;
+        Bitmap upright = null;
+        try {
+            int width;
+            int height;
+            if (facts.rotation == 0) {
+                java.nio.file.Files.copy(photo.toPath(), staged.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                width = facts.rawWidth;
+                height = facts.rawHeight;
+            } else {
+                int sample = 1;
+                while (Math.max(facts.rawWidth, facts.rawHeight) / (sample * 2) >= WHOLE_MAX_SIDE) sample *= 2;
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = sample;
+                decoded = BitmapFactory.decodeFile(photo.getAbsolutePath(), options);
+                if (decoded == null) return false;
+                Facts small = new Facts(decoded.getWidth(), decoded.getHeight(), facts.rotation);
+                width = small.uprightWidth();
+                height = small.uprightHeight();
+                upright = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+                new Canvas(upright).drawBitmap(decoded, rawToUpright(small), new Paint(Paint.FILTER_BITMAP_FLAG));
+                decoded.recycle();
+                decoded = null;
+                try (OutputStream stream = new FileOutputStream(staged, false)) {
+                    if (!upright.compress(Bitmap.CompressFormat.JPEG, 95, stream)) return false;
+                }
+            }
+            if (!staged.renameTo(output)) return false;
+            float scale = (float) width / Math.max(1, facts.uprightWidth());
+            int[] homeInt = {
+                clamp(Math.round(home[WallCanvas.LEFT] * scale), width),
+                clamp(Math.round(home[WallCanvas.TOP] * scale), height),
+                clamp(Math.round(home[WallCanvas.RIGHT] * scale), width),
+                clamp(Math.round(home[WallCanvas.BOTTOM] * scale), height)};
+            return WallCanvasRecord.write(output, new WallCanvasRecord(width, height, homeInt,
+                width, height, new int[] {0, 0, width, height}));
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Logger.logError(LOG_TAG, "Writing the whole photo failed: " + e);
+            return false;
+        } finally {
+            if (decoded != null) decoded.recycle();
+            if (upright != null) upright.recycle();
+            //noinspection ResultOfMethodCallIgnored
+            staged.delete();
+        }
+    }
+
     /** The stored photo's pixels to the upright photo's. */
     @NonNull
     static Matrix rawToUpright(@NonNull Facts facts) {

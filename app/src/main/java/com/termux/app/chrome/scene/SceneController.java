@@ -91,7 +91,11 @@ public final class SceneController implements LatencyProbe.CommitListener {
     @NonNull private final Host mHost;
     @NonNull private final int[] mLoc = new int[2];
     @Nullable private SceneLayerView mLayer;
+    /** The clock and the front drawn over a Layered photo's shader, directly above {@link #mLayer}; or null. */
+    @Nullable private ShaderFrontView mFront;
     private float mPageOffset;
+    /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
+    private float mWallPanScreens;
     private boolean mAttached;
     @Nullable private SceneInvalTrace mInvalTrace;
     /** The persisted choice as of the last attach or {@link #refresh}; read here, never per touch. */
@@ -446,6 +450,20 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (layer != null) layer.setPageOffset(offset);
     }
 
+    /**
+     * The wall's pan in px from Home page 1's view ({@code WallCanvas#anchoredPanPx}, the same
+     * number a photo's glass samples at), for a framed video: it shows the window that far along
+     * its picture. Kept for a layer installed later; nothing to a layer without a framing.
+     */
+    public void setWallPanPx(float panPx) {
+        int widthPx = mActivity.getResources().getDisplayMetrics().widthPixels;
+        mWallPanScreens = widthPx > 0 ? panPx / widthPx : 0f;
+        SceneLayerView layer = mLayer;
+        if (layer != null) layer.setWallPan(mWallPanScreens);
+        ShaderFrontView front = mFront;
+        if (front != null) front.setPanPx(panPx);
+    }
+
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
             reason -> onLayerReverted(spec, reason));
@@ -459,7 +477,15 @@ public final class SceneController implements LatencyProbe.CommitListener {
         layer.setPowerHold(mPowerHold);
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
+        layer.setWallPan(mWallPanScreens);
         host.addView(layer, index, lp);
+        if (spec.layeredId != null) {
+            // A shader on a Layered photo: its clock and subject go over the output, above the layer.
+            ShaderFrontView front = new ShaderFrontView(mActivity, spec.layeredId, spec.photoHome,
+                layer::followsPan);
+            mFront = front;
+            host.addView(front, index + 1, new FrameLayout.LayoutParams(0, 0));
+        }
         mContainer.addOnLayoutChangeListener(mPlace);
         place();
         installInvalTrace(layer);
@@ -547,6 +573,12 @@ public final class SceneController implements LatencyProbe.CommitListener {
         unwatchPower();
         mContainer.removeOnLayoutChangeListener(mPlace);
         removeInvalTrace();
+        ShaderFrontView front = mFront;
+        mFront = null;
+        if (front != null) {
+            front.destroy();
+            if (front.getParent() instanceof ViewGroup) ((ViewGroup) front.getParent()).removeView(front);
+        }
         layer.destroy();
         if (layer.getParent() instanceof ViewGroup) ((ViewGroup) layer.getParent()).removeView(layer);
         LiveSceneFrame.clear();
@@ -630,14 +662,21 @@ public final class SceneController implements LatencyProbe.CommitListener {
         View origin = layer.getParent() instanceof View ? (View) layer.getParent() : mContainer;
         View root = origin.getRootView();
         origin.getLocationOnScreen(mLoc);
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) layer.getLayoutParams();
         int w = root.getWidth(), h = root.getHeight();
         int left = -mLoc[0], top = -mLoc[1];
+        fit(layer, w, h, left, top);
+        ShaderFrontView front = mFront;
+        if (front != null) fit(front, w, h, left, top);
+    }
+
+    /** Sizes {@code view} to the decor, when it is not that size already. */
+    private static void fit(@NonNull View view, int w, int h, int left, int top) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
         if (lp.width == w && lp.height == h && lp.leftMargin == left && lp.topMargin == top) return;
         lp.width = w;
         lp.height = h;
         lp.leftMargin = left;
         lp.topMargin = top;
-        layer.setLayoutParams(lp);
+        view.setLayoutParams(lp);
     }
 }

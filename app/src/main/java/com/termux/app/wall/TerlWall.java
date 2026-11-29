@@ -72,4 +72,23 @@ public final class TerlWall {
         }
         return ids;
     }
+
+    /**
+     * How many stops the wallpaper's row spans under Terl: every Home page, and the AI page left
+     * of Home 1 while it is on. The windows are the Workspace stack's, not the row's.
+     */
+    public static int rowCount(int homeCount, boolean aiPage) {
+        return Math.max(1, homeCount) + (aiPage ? 1 : 0);
+    }
+
+    /**
+     * Where a page stands on the wallpaper's row under Terl: the AI page is stop 0 while it is on,
+     * Home page {@code index} follows it (held at the last Home page). Home 1's stop is the
+     * anchor of the wallpaper's pan, so the AI page is the page left of it.
+     */
+    public static int rowIndex(@NonNull PageKind kind, int index, int homeCount, boolean aiPage) {
+        if (kind == PageKind.ASSISTANT) return 0;
+        int homes = Math.max(1, homeCount);
+        return Math.max(0, Math.min(index, homes - 1)) + (aiPage ? 1 : 0);
+    }
 }

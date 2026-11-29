@@ -7,7 +7,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import android.graphics.BitmapFactory;
+
+import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
+import com.termux.app.wall.WallShaderView;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.json.JSONException;
@@ -50,6 +54,8 @@ public final class ShaderStore {
     public static final String KEY_MOTION_APPLIED_AT = "wallpaper_motion_applied_at";
     /** The name a depth image made on the phone is written under, inside the shader's folder. */
     public static final String MADE_DEPTH_FILE = "made-depth.png";
+    /** The framed photo the step wrote, until it is adopted as the texture. */
+    static final String PENDING_PHOTO_FILE = "framed-photo.part";
     /** A shader or meta file longer than this is not read (a pasted shader is a few KB). */
     static final long MAX_TEXT_BYTES = 1L << 20;
 
@@ -312,11 +318,7 @@ public final class ShaderStore {
     private static String importImage(@NonNull Context context, @NonNull String id, @NonNull android.net.Uri uri,
                                       @NonNull String cleaned, @NonNull String clashPrefix,
                                       @Nullable String previous, @Nullable String other) throws IOException {
-        String name = cleaned;
-        if (name.equals(other) || isMadeDepth(name)) {
-            int keep = Math.min(name.length(), 64 - clashPrefix.length());
-            name = textureName(clashPrefix + name.substring(name.length() - keep));
-        }
+        String name = storedName(cleaned, clashPrefix, other);
         File dir = shaderDir(context, id);
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot make " + dir);
         File target = new File(dir, name);
@@ -333,15 +335,92 @@ public final class ShaderStore {
             new File(dir, previous).delete();
         }
         if (!staged.renameTo(target)) throw new IOException("cannot replace " + target);
+        // A picture copied as it is has no framing: a record of an older picture by this name goes.
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(target).delete();
         return name;
     }
 
-    /** Deletes the image file {@code name} (photo or depth) of shader {@code id}. */
+    /** The stored name for {@code cleaned}: prefixed when it would take the other image's name or the made depth's. */
+    @NonNull
+    private static String storedName(@NonNull String cleaned, @NonNull String clashPrefix, @Nullable String other) {
+        String name = cleaned;
+        if (name.equals(other) || isMadeDepth(name)) {
+            int keep = Math.min(name.length(), 64 - clashPrefix.length());
+            name = textureName(clashPrefix + name.substring(name.length() - keep));
+        }
+        return name;
+    }
+
+    /**
+     * Where the framing step writes a shader photo kept whole; its home view record goes beside
+     * it. A name no {@link #textureName} can make, so it never clashes with an image.
+     */
+    @NonNull
+    public static File pendingPhoto(@NonNull Context context, @NonNull String id) {
+        return new File(shaderDir(context, id), PENDING_PHOTO_FILE);
+    }
+
+    /** Forgets a framed photo the user did not apply. */
+    @WorkerThread
+    public static void discardPendingPhoto(@NonNull Context context, @NonNull String id) {
+        File pending = pendingPhoto(context, id);
+        //noinspection ResultOfMethodCallIgnored
+        pending.delete();
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(pending).delete();
+    }
+
+    /**
+     * The framed photo the step wrote becomes the shader's iChannel0 texture under the cleaned
+     * name of the picked file, its home view record beside it, and the name to store in
+     * {@link Meta#texture} comes back. Naming follows {@link #importTexture}.
+     */
+    @WorkerThread
+    @NonNull
+    public static String adoptPendingPhoto(@NonNull Context context, @NonNull String id,
+                                           @Nullable String displayName, @Nullable String depthName)
+        throws IOException {
+        File pending = pendingPhoto(context, id);
+        if (!pending.isFile()) throw new IOException("no framed photo for " + id);
+        String name = storedName(textureName(displayName), "photo-", depthName);
+        File target = new File(shaderDir(context, id), name);
+        if (!pending.renameTo(target)) throw new IOException("cannot replace " + target);
+        WallCanvasRecord.carry(pending, target);
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(pending).delete();
+        return name;
+    }
+
+    /**
+     * The shader photo's home view as fractions of the photo ({@code {left, top, right, bottom}},
+     * top-left origin), or null for a photo set without framing, which the shader is told the
+     * centre cover of. Reads the record and the picture's size, a few hundred bytes.
+     */
+    @WorkerThread
+    @Nullable
+    public static float[] photoHome(@Nullable File texture) {
+        if (texture == null || !texture.isFile()) return null;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(texture.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+        WallCanvasRecord record = WallCanvasRecord.read(texture, bounds.outWidth, bounds.outHeight);
+        if (record == null) return null;
+        float[] home = new float[4];
+        return WallShaderView.homeFractionsInto(record.pictureWidth, record.pictureHeight, record.home,
+            home) ? home : null;
+    }
+
+    /** Deletes the image file {@code name} (photo or depth) of shader {@code id}, and the home view record beside it. */
     @WorkerThread
     public static void removeTexture(@NonNull Context context, @NonNull String id, @Nullable String name) {
         if (name == null || !WallpaperMotion.safeName(name)) return;
+        File file = new File(shaderDir(context, id), name);
         //noinspection ResultOfMethodCallIgnored
-        new File(shaderDir(context, id), name).delete();
+        file.delete();
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(file).delete();
     }
 
     /** A stored texture name from a picked file's name: one safe segment that cannot clash with the shader files. */
@@ -356,7 +435,7 @@ public final class ShaderStore {
         String n = b.toString();
         if (n.length() > 64) n = n.substring(n.length() - 64);
         if (n.isEmpty() || n.startsWith(".") || n.equals(SOURCE_FILE) || n.equals(META_FILE) || n.equals(MADE_DEPTH_FILE)
-            || n.equals(PREVIOUS_SOURCE_FILE)
+            || n.equals(PREVIOUS_SOURCE_FILE) || n.equals(ShaderLayeredLink.FILE)
             || n.endsWith(".tmp")) {
             return "texture";
         }

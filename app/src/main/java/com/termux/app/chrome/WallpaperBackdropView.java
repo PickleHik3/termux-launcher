@@ -18,6 +18,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
+import com.termux.app.chrome.wallpaper.WallpaperClockArt;
+import com.termux.app.chrome.wallpaper.WallpaperClockScene;
+import com.termux.app.wall.WallpaperClockPolicy;
 
 /**
  * The wallpaper the launcher draws for itself, behind every surface.
@@ -46,8 +49,9 @@ import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
  * subject: the frame itself through the mask, one rect over the subject's bounds with a shader
  * that composes the frame with the mask (no offscreen layer), at the subject's offset; then the
  * dim. Per frame of a slide that is the frame, the patch's rect and the subject's rect: three
- * draws, nothing allocated. Glass does not read this view: it keeps sampling the stored frame at
- * the pan, which is the photo (ticket 473 re-cuts it on settle).</p>
+ * draws, nothing allocated. Glass does not read this view: it samples the stored frame at the pan,
+ * which the blur cache re-cuts from the composed picture when the row rests where the layers part
+ * (ticket 473); radius 0, this view's own frame, always stays the photo.</p>
  */
 public final class WallpaperBackdropView extends View {
 
@@ -86,6 +90,18 @@ public final class WallpaperBackdropView extends View {
     @NonNull private final Matrix mMaskShaderMatrix = new Matrix();
     /** The frame {@link #mSubjectPaint} was built for, so a new frame rebuilds it. */
     @Nullable private Bitmap mSubjectPaintFrame;
+
+    /** The Layered photo's wallpaper clock, or null for none (ticket 471). */
+    @Nullable private WallpaperClockScene mClock;
+    /** Draws {@link #mClock}; made on first use, kept for the view's life. */
+    @Nullable private WallpaperClockArt mClockArt;
+    /** {@link WallpaperClockScene#boxesInto}'s answer in this view's coordinates. Reused. */
+    @NonNull private final float[] mClockBoxes = new float[WallpaperClockPolicy.OUT_SIZE];
+    /** The layer policy's clock offset (x added to the pan, y down the screen) and alpha. */
+    private float mClockX, mClockY;
+    private float mClockAlpha = 1f;
+    private boolean mClockIs24 = true;
+
     public WallpaperBackdropView(@NonNull Context context) {
         super(context);
         init();
@@ -190,6 +206,91 @@ public final class WallpaperBackdropView extends View {
         if (mFrame != null && mLayers != null) invalidate();
     }
 
+    /**
+     * The offsets this view draws the layers at, into {@code out} in
+     * {@link com.termux.app.wall.LayeredPhotoLayers#answerInto}'s background and subject slots:
+     * glass's re-cut names its picture from the same answer (ticket 473's parity test).
+     */
+    public void copyLayerOffsets(@NonNull float[] out) {
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_BACKGROUND_X] = mBackgroundX;
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_BACKGROUND_Y] = mBackgroundY;
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_SUBJECT_X] = mSubjectX;
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_SUBJECT_Y] = mSubjectY;
+    }
+
+    /**
+     * The wallpaper clock to draw between the background and the subject, or null for none. It is
+     * placed in the frame's coordinates ({@link WallpaperClockScene#boxesInto}), so it pans with
+     * the background; with no subject's pictures it draws on top of the photo.
+     */
+    public void setWallpaperClock(@Nullable WallpaperClockScene clock) {
+        if (clock == mClock || (clock != null && clock.sameAs(mClock))) return;
+        mClock = clock;
+        mClockX = mClockY = 0f;
+        mClockAlpha = 1f;
+        if (clock != null) {
+            if (mClockArt == null) mClockArt = new WallpaperClockArt(getResources());
+            mClockArt.configure(clock.clock, clock.ink, mClockIs24);
+            rebuildClockBoxes();
+        }
+        if (mFrame != null) invalidate();
+    }
+
+    /** The clock this view draws, or null. */
+    @Nullable
+    public WallpaperClockScene wallpaperClock() {
+        return mClock;
+    }
+
+    /**
+     * The time the clock shows and the hour format it follows. Asks for a draw only when the
+     * minute or the format changed: the one draw a minute the clock costs at rest.
+     */
+    public void setClockTime(long wallMs, boolean is24) {
+        mClockIs24 = is24;
+        WallpaperClockScene clock = mClock;
+        WallpaperClockArt art = mClockArt;
+        if (clock == null || art == null) return;
+        boolean changed = art.configure(clock.clock, clock.ink, is24);
+        changed |= art.setTime(wallMs);
+        if (changed && mFrame != null) invalidate();
+    }
+
+    /** Where the layer policy puts the clock: x added to the pan, y down the screen, and its alpha. */
+    public void setClockPlacement(float clockX, float clockY, float clockAlpha) {
+        if (clockX == mClockX && clockY == mClockY && clockAlpha == mClockAlpha) return;
+        mClockX = clockX;
+        mClockY = clockY;
+        mClockAlpha = clockAlpha;
+        if (mFrame != null && mClock != null) invalidate();
+    }
+
+    /** The clock's boxes as this view draws them, for the parity test. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    float[] clockBoxes() {
+        return mClockBoxes;
+    }
+
+    /** Places the clock's boxes over {@link #mDest}; on a new frame, rect or clock, never per draw. */
+    private void rebuildClockBoxes() {
+        WallpaperClockScene clock = mClock;
+        WallpaperClockArt art = mClockArt;
+        if (clock == null || art == null || mDest.isEmpty() || clock.frameWidth <= 0
+            || clock.frameHeight <= 0) {
+            return;
+        }
+        clock.boxesInto(mDest.left, mDest.top, (float) mDest.width() / clock.frameWidth,
+            (float) mDest.height() / clock.frameHeight, mClockBoxes);
+        art.setBoxes(mClockBoxes);
+    }
+
+    /** True while the clock is set, timed and boxed, and not faded out. */
+    private boolean clockShown() {
+        WallpaperClockArt art = mClockArt;
+        return mClock != null && art != null && art.ready() && mClockAlpha > 0f;
+    }
+
     /** True while any layer is off its rest. */
     private boolean layersMoved() {
         return mBackgroundX != 0f || mBackgroundY != 0f || mSubjectX != 0f || mSubjectY != 0f;
@@ -268,6 +369,7 @@ public final class WallpaperBackdropView extends View {
         GlassAnchor.layoutOriginOnScreen(this, mLocation, mRootScratch);
         destFor(mFrameRect, mLocation[0], mLocation[1], mDest);
         rebuildSubjectPaint();
+        rebuildClockBoxes();
     }
 
     /**
@@ -359,33 +461,39 @@ public final class WallpaperBackdropView extends View {
     }
 
     /**
-     * The one condition for the layered path: a Layered photo's pictures made for this frame, on a
-     * canvas that can draw them (a software picture of the page gets the plain frame), and a layer
-     * off its rest. At rest the layers add up to the frame, so the frame alone is drawn; once
-     * something sits between the layers (the wallpaper clock), the rest test goes from here.
+     * The one condition for the layered path, on a canvas that can draw it (a software picture of
+     * the page gets the plain frame): the wallpaper clock is shown, or a Layered photo's pictures
+     * made for this frame have a layer off its rest. At rest with no clock the layers add up to
+     * the frame, so the frame alone is drawn.
      */
     private boolean drawsLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
-        return mLayers != null && layersMoved() && canvas.isHardwareAccelerated()
-            && mSubjectPaintFrame == frame && mLayers.usable();
+        if (!canvas.isHardwareAccelerated()) return false;
+        if (clockShown()) return true;
+        return subjectDrawn(frame) && layersMoved();
+    }
+
+    /** True while the subject's pictures are made for this frame and can be drawn. */
+    private boolean subjectDrawn(@NonNull Bitmap frame) {
+        return mLayers != null && mSubjectPaintFrame == frame && mLayers.usable();
     }
 
     /**
      * The background (the frame, the patch over the subject's place) at its offset, what sits
-     * between the layers, then the subject at its own.
+     * between the layers, then the subject at its own. With no subject's pictures the clock is
+     * the top layer.
      */
     private void drawLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
-        LayeredPhotoPictures layers = mLayers;
-        if (layers == null) return;
+        LayeredPhotoPictures layers = subjectDrawn(frame) ? mLayers : null;
         int save = canvas.save();
         canvas.translate(-mBackgroundX, mBackgroundY);
         drawFrame(canvas, frame, 255);
-        if (!mSubjectRect.isEmpty()) {
+        if (layers != null && !mSubjectRect.isEmpty()) {
             mFramePaint.setFilterBitmap(true);
             canvas.drawBitmap(layers.patch, null, mSubjectRect, mFramePaint);
         }
         canvas.restoreToCount(save);
         drawBetweenLayers(canvas);
-        if (mSubjectRect.isEmpty()) return;
+        if (layers == null || mSubjectRect.isEmpty()) return;
         save = canvas.save();
         canvas.translate(-mSubjectX, mSubjectY);
         canvas.drawRect(mSubjectRect, mSubjectPaint);
@@ -394,10 +502,18 @@ public final class WallpaperBackdropView extends View {
 
     /**
      * Between the background and the subject, in the frame's coordinates with the pan applied:
-     * where the wallpaper clock (ticket 471) draws, at the policy's clock offset and alpha.
-     * Nothing yet.
+     * the wallpaper clock, at the policy's clock offset. Its alpha is 1 at rest; the unlock
+     * entrance (a later ticket) is what fades it, and pays for its layer only then.
      */
     private void drawBetweenLayers(@NonNull Canvas canvas) {
+        WallpaperClockArt art = mClockArt;
+        if (!clockShown() || art == null) return;
+        int save = mClockAlpha < 1f
+            ? canvas.saveLayerAlpha(null, Math.round(255f * mClockAlpha))
+            : canvas.save();
+        canvas.translate(-mClockX, mClockY);
+        art.draw(canvas);
+        canvas.restoreToCount(save);
     }
 
     private void drawFrame(@NonNull Canvas canvas, @NonNull Bitmap held, int alpha) {

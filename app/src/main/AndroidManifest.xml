@@ -236,6 +236,14 @@
             android:label="@string/wallpaper_framing_title"
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
+        <!-- The Layered photo making screen: opened from the wallpaper picker and from its notice. -->
+        <activity
+            android:name=".app.chrome.wallpaper.LayeredPhotoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/layered_photo_title"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+
         <activity
             android:name=".shared.activities.ReportActivity"
             android:theme="@style/Theme.MarkdownViewActivity.DayNight"

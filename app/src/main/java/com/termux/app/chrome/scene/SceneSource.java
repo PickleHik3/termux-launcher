@@ -24,16 +24,24 @@ final class SceneSource {
     @NonNull private final File mFile;
     @Nullable private final File mChannel0;
     @Nullable private final File mChannel1;
+    @Nullable private final File mChannel2;
     @NonNull private final SceneLayerView.Spec mSpec;
     private final boolean mVideo;
+    /** The video's framing (ADR 0047), or null for a shader and for a video set before it existed. */
+    @Nullable private final VideoFramingStore.Active mFraming;
+    @Nullable private final Context mContext;
 
     private SceneSource(@NonNull String key, int rateHz, @NonNull File file, @Nullable File channel0,
-                        @Nullable File channel1, @NonNull SceneLayerView.Spec spec, boolean video) {
+                        @Nullable File channel1, @NonNull SceneLayerView.Spec spec, boolean video,
+                        @Nullable VideoFramingStore.Active framing, @Nullable Context context) {
+        mFraming = framing;
+        mContext = context;
         mKey = key;
         mRateHz = rateHz;
         mFile = file;
         mChannel0 = channel0;
         mChannel1 = channel1;
+        mChannel2 = spec.channel2;
         mSpec = spec;
         mVideo = video;
     }
@@ -53,19 +61,37 @@ final class SceneSource {
             if (video == null) video = VideoImport.file(context, motion.id);
             if (!video.isFile()) return null;
             // The file name is in the key: a version finishing swaps the layer to it.
-            String key = motion.format() + "@" + video.getName();
+            VideoFramingStore.Active framing = VideoFramingStore.read(context);
+            // A framing is part of the layer's identity: a different one is a different layer.
+            String key = motion.format() + "@" + video.getName()
+                + (framing == null ? "" : "#" + framing.key());
             return new SceneSource(key, videoRateHz, video, null, null,
-                new SceneLayerView.Spec(key, video, false), true);
+                new SceneLayerView.Spec(key, video, false, framing == null ? null : framing.home), true,
+                framing, context.getApplicationContext());
         }
         if (motion.kind == WallpaperMotion.Kind.SHADER && meta != null) {
             File source = ShaderStore.sourceFile(context, motion.id);
             File channel0 = ShaderStore.textureFile(context, motion.id, meta);
             File channel1 = ShaderStore.depthFile(context, motion.id, meta);
-            String key = motion.format();
+            // A framed photo's home view is part of the layer's identity, as a video's framing is.
+            float[] photoHome = ShaderStore.photoHome(channel0);
+            // A photo taken from a Layered photo gives the shader its subject mask (ADR 0044).
+            ShaderLayeredLink link = ShaderLayeredLink.read(context, motion.id, meta.texture);
+            File mask = ShaderLayeredLink.maskFile(context, link);
+            String key = motion.format()
+                + (photoHome == null ? "" : "#" + java.util.Arrays.hashCode(photoHome))
+                + (link == null ? "" : "@" + link.layeredId + (mask == null ? "" : "+mask"));
             return new SceneSource(key, meta.rateHz, source, channel0, channel1,
-                new SceneLayerView.Spec(key, source, channel0, channel1, meta.quality, false), false);
+                new SceneLayerView.Spec(key, source, channel0, channel1, mask,
+                    link == null ? null : link.layeredId, meta.quality, false, photoHome), false,
+                null, null);
         }
         return null;
+    }
+
+    /** True when {@link #still} is the video's framed picture, which has a record of its own. */
+    boolean framed() {
+        return mFraming != null;
     }
 
     /** The layer's identity: a different key is a different layer. */
@@ -95,10 +121,16 @@ final class SceneSource {
     @Nullable
     Bitmap still(int widthPx, int heightPx, @Nullable ShaderLook look) {
         if (mVideo) {
+            // A framed video's still is its framed picture: the home view with its reach, whose
+            // record the caller keeps beside it ({@link VideoFramingStore#carryRecord}).
+            if (mFraming != null && mContext != null) {
+                Bitmap framed = VideoFramingStore.stillBitmap(mContext);
+                if (framed != null) return framed;
+            }
             return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 ? VideoStill.render(mFile, widthPx, heightPx) : null;
         }
         String text = ShaderStore.readText(mFile);
-        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, widthPx, heightPx, look);
+        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, mChannel2, mSpec.photoHome, widthPx, heightPx, look);
     }
 }

@@ -106,6 +106,96 @@ public final class TaiSubjectRuns {
         }
     }
 
+    /** The installed tap-to-choose decoder when it and its constants file are readable, else {@code null}. */
+    @Nullable
+    TaiModelSpec resolveTapDecoder(@Nullable JSONObject request) {
+        String id = TaiModelCatalog.SAM2_TINY_DECODER_ID;
+        TaiModelSpec spec = request == null ? manager.resolveModel(id) : manager.resolveModel(request, id);
+        if (spec == null || spec.localPath == null || spec.localPath.trim().isEmpty()) return null;
+        File file = new File(spec.localPath);
+        File constants = new File(file.getParentFile(), TaiModelCatalog.SAM2_TINY_DECODER_PROMPT_FILE);
+        return file.isFile() && file.canRead() && constants.isFile() && constants.canRead() ? spec : null;
+    }
+
+    /**
+     * One tap of tap-to-choose: the object at {@code (x, y)} (0..1 across the photo) of the photo
+     * whose saved features are {@code featuresPath}, written as a grey PNG at {@code outPath}. The
+     * decoder runs in the runtime process on the CPU ({@link SubjectTapper}). Blocking: call off
+     * the main thread. Never throws; a refusal comes back as a failed result.
+     */
+    @NonNull
+    public SubjectMaker.Result tap(@NonNull String featuresPath, float x, float y, @NonNull String outPath) {
+        String id = TaiModelCatalog.SAM2_TINY_DECODER_ID;
+        String cpu = SubjectMaker.ACCELERATOR_CPU;
+        try {
+            TaiModelSpec spec = resolveTapDecoder(null);
+            if (spec == null) return SubjectMaker.Result.refused(CODE_MODEL_MISSING, "The tap model is not installed.", id, cpu);
+            JSONObject body = new JSONObject();
+            body.put("featuresPath", featuresPath);
+            body.put("outPath", outPath);
+            body.put("x", (double) x);
+            body.put("y", (double) y);
+            body.put(TaiManager.INTERNAL_MODEL_SPEC, spec.toJson());
+            StreamCollector sink = new StreamCollector(null);
+            if (!manager.shouldDelegateRuntime()) {
+                tapToEvents(body.toString(), sink);
+            } else {
+                if (manager.runtimeClient == null) {
+                    return SubjectMaker.Result.refused(CODE_RUNTIME_UNAVAILABLE, "The on-device runtime is unavailable.",
+                        spec.id, cpu);
+                }
+                try {
+                    manager.runtimeClient.stream(TaiRuntimeIpc.OP_SUBJECT_TAP, body.toString(), sink);
+                } catch (IOException | RuntimeException e) {
+                    cancelQuietly();
+                    throw e;
+                }
+            }
+            return resultAfterStream(sink.result, sink.runtimeDied, spec.id, cpu);
+        } catch (JSONException | IOException | RuntimeException e) {
+            return SubjectMaker.Result.refused(CODE_RUNTIME_UNAVAILABLE,
+                e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), id, cpu);
+        }
+    }
+
+    /** The runtime-process half of {@link #tap}: the busy checks, the tap, then {@code {result}}. */
+    void tapToEvents(@NonNull String body, @NonNull OpenAiStreamSink sink) throws JSONException, IOException {
+        SubjectMaker.Result result = runTap(manager.parseBody(body));
+        sink.onEvent(new JSONObject().put("result", result.toJson()));
+        sink.onDone();
+    }
+
+    @NonNull
+    private SubjectMaker.Result runTap(@NonNull JSONObject request) {
+        String id = TaiModelCatalog.SAM2_TINY_DECODER_ID;
+        String cpu = SubjectMaker.ACCELERATOR_CPU;
+        String featuresPath = request.optString("featuresPath", "").trim();
+        String outPath = request.optString("outPath", "").trim();
+        double x = request.optDouble("x", Double.NaN);
+        double y = request.optDouble("y", Double.NaN);
+        if (featuresPath.isEmpty() || outPath.isEmpty() || Double.isNaN(x) || Double.isNaN(y)) {
+            return SubjectMaker.Result.refused(CODE_BAD_REQUEST, "Features, an output path and a point are required.",
+                id, cpu);
+        }
+        TaiModelSpec spec = resolveTapDecoder(request);
+        if (spec == null) return SubjectMaker.Result.refused(CODE_MODEL_MISSING, "The tap model is not installed.", id, cpu);
+        MultiBackendTaiRuntime router = manager.speech().ttsRouter();
+        if (router == null) {
+            return SubjectMaker.Result.refused(CODE_RUNTIME_UNAVAILABLE, "Taps need the multi-backend runtime.", id, cpu);
+        }
+        if (router.isSubjectActive() || router.isDepthActive()) {
+            return SubjectMaker.Result.refused(MultiBackendTaiRuntime.CODE_DEPTH_BUSY,
+                "A depth image or subject mask is already being made.", id, cpu);
+        }
+        if (TaiDepthRuns.busyReason(router.residency().snapshot(), router.isImageActive()) != null) {
+            return SubjectMaker.Result.refused(CODE_RUNTIME_BUSY, "A model is busy answering.", id, cpu);
+        }
+        File decoder = new File(spec.localPath);
+        return router.tapSubject(spec, decoder,
+            new File(decoder.getParentFile(), TaiModelCatalog.SAM2_TINY_DECODER_PROMPT_FILE), new File(featuresPath),
+            (float) x, (float) y, new File(outPath), new SystemMemoryProbe(manager.appContext), runtimeKiller());
+    }
+
     /** The code of the client's error event when the runtime process died under a request. */
     static final String RUNTIME_DIED_CODE = "tai_runtime_crashed";
 

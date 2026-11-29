@@ -15,7 +15,11 @@ import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
 import com.termux.ai.LayeredStore;
+import com.termux.app.chrome.CompositionSink;
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.WallpaperBlurCache;
+import com.termux.app.wall.LayeredEntranceRule;
+import com.termux.app.wall.LayeredGlassFrame;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
@@ -23,8 +27,11 @@ import com.termux.app.page.PageKind;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
+import com.termux.app.wall.WallFraming;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
+import com.termux.app.wall.WallpaperClockPolicy;
+import com.termux.app.wall.WallpaperTiltRule;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -65,6 +72,63 @@ public final class LayeredPhotoWallpaper {
     public interface Listener {
         void onPicturesChanged();
     }
+
+    /**
+     * What re-cutting glass's shared frame needs from the activity (ticket 473): the frame, whether
+     * the row rests, and a main-thread clock. {@link #glassHost} builds it from a handler.
+     */
+    public interface GlassHost {
+        /** The shared frame glass samples; null while there is none. */
+        @Nullable CompositionSink glassFrame();
+
+        /** True while the row stands exactly on a page and nothing moves it. */
+        boolean rowAtRest();
+
+        /** Runs {@code check} on the main thread after {@code delayMs}. */
+        void postDelayed(@NonNull Runnable check, long delayMs);
+
+        /** Forgets {@code check} if it has not run. */
+        void cancel(@NonNull Runnable check);
+
+        /** Uptime, ms. */
+        long uptimeMs();
+    }
+
+    /** A {@link GlassHost} on {@code main}'s looper. */
+    @NonNull
+    public static GlassHost glassHost(@NonNull android.os.Handler main,
+                                      @NonNull java.util.function.Supplier<CompositionSink> frame,
+                                      @NonNull java.util.function.BooleanSupplier rowAtRest) {
+        return new GlassHost() {
+            @Nullable @Override public CompositionSink glassFrame() {
+                return frame.get();
+            }
+
+            @Override public boolean rowAtRest() {
+                return rowAtRest.getAsBoolean();
+            }
+
+            @Override public void postDelayed(@NonNull Runnable check, long delayMs) {
+                main.postDelayed(check, delayMs);
+            }
+
+            @Override public void cancel(@NonNull Runnable check) {
+                main.removeCallbacks(check);
+            }
+
+            @Override public long uptimeMs() {
+                return android.os.SystemClock.uptimeMillis();
+            }
+        };
+    }
+
+    /**
+     * How long the pan must stand still before the row is asked whether it rests. Not a tuning of
+     * when glass changes: the row's own state decides; this only keeps the question off the
+     * frames of a slide, which move the pan every frame.
+     */
+    @VisibleForTesting
+    static final long REST_CHECK_QUIET_MS = 120L;
 
     /** Makes the pictures; {@link LayeredPhotoPictures#load} outside tests. */
     @VisibleForTesting
@@ -111,9 +175,27 @@ public final class LayeredPhotoWallpaper {
     @WorkerThread
     @Nullable
     public static String applyNow(@NonNull Context context, @NonNull String id) {
-        return applyNow(context, id, (app, photo) -> WallpaperSlots.alsoSetPhone(app)
-            ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null)
-            : WallpaperSlots.applyAppOnlyNow(app, photo));
+        return applyNow(context, id, (app, photo) -> {
+            if (lockOptionOn(app, id)) {
+                // The same flat photo on the lock screen too, through the managed path.
+                return WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_BOTH, true,
+                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+            }
+            return WallpaperSlots.alsoSetPhone(app)
+                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null)
+                : WallpaperSlots.applyAppOnlyNow(app, photo);
+        });
+    }
+
+    /** The saved lock screen option of Layered photo {@code id}; on for a file without one. */
+    @VisibleForTesting
+    static boolean lockOptionOn(@NonNull Context app, @NonNull String id) {
+        try {
+            LayeredStore.Choices choices = LayeredStore.readChoices(LayeredStore.dir(app, id.trim()));
+            return choices == null || choices.lock;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
     }
 
     /** Sets a photo as the wallpaper the way the picker does; null on success, else its error. */
@@ -143,7 +225,8 @@ public final class LayeredPhotoWallpaper {
         String error;
         try {
             int[] portrait = ManagedWallpaper.portraitSize(app);
-            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app))) {
+            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app),
+                new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
             error = setter.set(app, framed);
@@ -157,6 +240,8 @@ public final class LayeredPhotoWallpaper {
             ShaderStore.apply(app, prefs, WallpaperMotion.photo());
         }
         remember(prefs, dir.getName());
+        // Applied again after the making screen changed its front: the held pictures are stale.
+        sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
         return null;
     }
@@ -167,6 +252,27 @@ public final class LayeredPhotoWallpaper {
             TermuxAppSharedPreferences.build(context.getApplicationContext(), false);
         if (preferences != null) forget(preferences.getSharedPreferences());
     }
+
+    /**
+     * The name the user's framing is kept under in a Layered photo's folder: its home view record
+     * ({@link WallCanvasRecord#fileFor}) names the home view in the folder's photo's pixels. A
+     * folder without one (made from the shell) is framed by the canvas's default.
+     */
+    public static final String HOME_VIEW_NAME = "home";
+
+    /**
+     * Keeps the framing written beside {@code framedPhoto} (the framing step's whole photo) as the
+     * home view of the Layered photo in {@code dir}; the folder is made when missing. Any thread.
+     */
+    public static boolean keepHomeView(@NonNull File framedPhoto, @NonNull File dir) {
+        if (!WallCanvasRecord.fileFor(framedPhoto).isFile()) return false;
+        if (!dir.isDirectory() && !dir.mkdirs()) return false;
+        WallCanvasRecord.carry(framedPhoto, new File(dir, HOME_VIEW_NAME));
+        return WallCanvasRecord.fileFor(new File(dir, HOME_VIEW_NAME)).isFile();
+    }
+
+    /** Counts applies, so the same id applied again (its layers changed) loads its pictures again. */
+    private static volatile int sRevision;
 
     /** Where the framed picture is cut to before it is set; removed once set. */
     @VisibleForTesting
@@ -186,6 +292,19 @@ public final class LayeredPhotoWallpaper {
     @WorkerThread
     static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
                          boolean pageLeftOfHome) {
+        return frame(photo, to, screenWidth, screenHeight, pageLeftOfHome, null);
+    }
+
+    /**
+     * As {@link #frame(File, File, int, int, boolean)}, but around the home view the user framed
+     * when {@code homeView}'s record fits the photo ({@link #HOME_VIEW_NAME}): the canvas is that
+     * home view grown by the same reach and margins, as far as the photo goes
+     * ({@link WallFraming#canvasAroundHomeInto}).
+     */
+    @VisibleForTesting
+    @WorkerThread
+    static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
+                         boolean pageLeftOfHome, @Nullable File homeView) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(photo.getPath(), bounds);
@@ -200,8 +319,17 @@ public final class LayeredPhotoWallpaper {
         LayeredPhotoLayers.marginsInto(reachLeft, reachRight, margins);
         int[] canvas = new int[4];
         int[] home = new int[4];
-        WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-            reachRight, margins, canvas, home);
+        WallCanvasRecord framedHome = homeView == null ? null
+            : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
+        if (framedHome != null && framedHome.home[WallCanvas.RIGHT] > framedHome.home[WallCanvas.LEFT]
+            && framedHome.home[WallCanvas.BOTTOM] > framedHome.home[WallCanvas.TOP]) {
+            System.arraycopy(framedHome.home, 0, home, 0, 4);
+            WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
+                reachLeft, reachRight, margins, canvas);
+        } else {
+            WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
+                reachRight, margins, canvas, home);
+        }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
         int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
@@ -277,6 +405,40 @@ public final class LayeredPhotoWallpaper {
     @NonNull private final LayeredPhotoPictureStore mStore;
     /** The policy's last answer, written in place on every frame a slide pans the wallpaper. */
     @NonNull private final float[] mOffsets = new float[LayeredPhotoLayers.OUT_SIZE];
+    /** The same answer with no tilt: what glass's composed frame is named from (it ignores tilt). */
+    @NonNull private final float[] mRestOffsets = new float[LayeredPhotoLayers.OUT_SIZE];
+
+    // ---- Wallpaper tilt (ticket 474): main thread ----
+    /** The saved switch of the active Layered photo; false with none. */
+    private boolean mTiltOn;
+    /** The phone has been still: the sensor is let go until a resume, a Home page or a touch. */
+    private boolean mTiltStill;
+    @Nullable private PageKind mKind;
+    private float mTiltX;
+    private float mTiltY;
+    /** The last placement's inputs, so a sensor event places the layers again from them. */
+    private float mPan;
+    private int mScreenWidthPx;
+    private int mScreenHeightPx;
+    @Nullable private int[] mExtents;
+    /** The sensor's owner; made when the switch is first on. Null in tests. */
+    @Nullable private WallpaperTilt mTilt;
+    @NonNull private final WallpaperTilt.Sink mTiltSink = new WallpaperTilt.Sink() {
+        @Override public void onTilt(float x, float y) {
+            mTiltX = x;
+            mTiltY = y;
+            replace();
+        }
+
+        @Override public void onStill() {
+            mTiltStill = true;
+            syncTilt();
+        }
+
+        @Override public void onRecheck() {
+            syncTilt();
+        }
+    };
 
     @Nullable private SharedPreferences mPrefs;
     /** What the held or pending pictures are for; empty id while there are none. */
@@ -284,26 +446,100 @@ public final class LayeredPhotoWallpaper {
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
     /** True once a load for {@code mWant*} has finished, made or not: it is not tried again. */
     private boolean mSettled;
+    /** {@link #sRevision} when the held or pending pictures were asked for. */
+    private int mWantRevision;
     private int mGeneration;
     private boolean mAnimationsOn = true;
 
-    public LayeredPhotoWallpaper(@NonNull File filesDir, @NonNull Executor worker,
+    // ---- Glass's shared frame (ticket 473): main thread, but for mComposePictures ----
+    @Nullable private GlassHost mGlass;
+    /** The composed frame last asked of glass at rest; {@link LayeredGlassFrame#FLAT} at first. */
+    private long mToldKey = LayeredGlassFrame.FLAT;
+    /** True from the first frame the layers leave the told rest until the row rests again. */
+    private boolean mGlassMoving;
+    private long mLastMovedMs;
+    private boolean mRestCheckPosted;
+    @NonNull private final Runnable mRestCheck = this::checkRest;
+    /** The pictures the worker composes from; null once they are let go. */
+    @Nullable private volatile LayeredPhotoPictures mComposePictures;
+    /** The clock the worker composes, and its hour format; null once let go. */
+    @Nullable private volatile WallpaperClockScene mComposeClock;
+    private volatile boolean mComposeIs24 = true;
+    /** Draws the held pictures and the clock onto glass's capture, on the blur worker. Made once. */
+    @NonNull private final WallpaperBlurCache.Composer mComposer = (frame, frameRect, key) -> {
+        LayeredPhotoPictures pictures = mComposePictures;
+        WallpaperClockScene scene = LayeredGlassFrame.hasClock(key) ? mComposeClock : null;
+        WallpaperClockArt clock = scene == null ? null : clockArtFor(scene, frame);
+        if (pictures == null && clock == null) return null;
+        return LayeredFrameComposer.compose(frame, frameRect, pictures, clock, key);
+    };
+
+    // ---- The wallpaper clock (ticket 471): main thread ----
+    /** Where the clock's art gets its sizes and fonts; null in tests, which then compose no clock. */
+    @Nullable private final Context mContext;
+    /** The held clock, or null: none, off, or no Layered photo. */
+    @Nullable private WallpaperClockScene mClock;
+    /** The view the pictures and the clock were last handed to ({@link #dress}). */
+    @Nullable private WallpaperBackdropView mBackdrop;
+    /** The launcher is in front: the clock ticks only then. */
+    private boolean mInFront;
+    private boolean mTickPosted;
+    /** {@link WallpaperClockPolicy#stamp} of the minute the clock shows; 0 with no clock. */
+    private int mClockStamp;
+    @NonNull private final Runnable mMinuteTick = this::onMinute;
+    @VisibleForTesting
+    @NonNull java.util.function.LongSupplier mWallClock = System::currentTimeMillis;
+
+    public LayeredPhotoWallpaper(@NonNull Context context, @NonNull Executor worker,
                                  @NonNull Executor mainThread, @NonNull Listener listener) {
-        this(filesDir, worker, mainThread, listener, LayeredPhotoPictures::load,
-            new LayeredPhotoPictureStore());
+        this(context.getApplicationContext(), context.getFilesDir(), worker, mainThread, listener,
+            LayeredPhotoPictures::load, new LayeredPhotoPictureStore());
     }
 
     @VisibleForTesting
     LayeredPhotoWallpaper(@NonNull File filesDir, @NonNull Executor worker,
                           @NonNull Executor mainThread, @NonNull Listener listener,
                           @NonNull Loader loader, @NonNull LayeredPhotoPictureStore store) {
+        this(null, filesDir, worker, mainThread, listener, loader, store);
+    }
+
+    private LayeredPhotoWallpaper(@Nullable Context context, @NonNull File filesDir,
+                                  @NonNull Executor worker, @NonNull Executor mainThread,
+                                  @NonNull Listener listener, @NonNull Loader loader,
+                                  @NonNull LayeredPhotoPictureStore store) {
+        mContext = context;
         mFilesDir = filesDir;
         mWorker = worker;
         mMainThread = mainThread;
         mListener = listener;
         mLoader = loader;
         mStore = store;
+        if (context != null) {
+            mEntrance = entranceDriver();
+            armColdStart();
+            registerUnlock(context);
+        }
         LayeredPhotoLayers.writeRest(mOffsets);
+        LayeredPhotoLayers.writeRest(mRestOffsets);
+    }
+
+    /**
+     * Worker: the clock's art for one composed frame, in {@code frame}'s pixels at the time now.
+     * Made per frame (once a minute at most), so nothing is shared across threads.
+     */
+    @Nullable
+    private WallpaperClockArt clockArtFor(@NonNull WallpaperClockScene scene,
+                                          @NonNull android.graphics.Bitmap frame) {
+        Context context = mContext;
+        if (context == null || scene.frameWidth <= 0 || scene.frameHeight <= 0) return null;
+        WallpaperClockArt art = new WallpaperClockArt(context.getResources());
+        art.configure(scene.clock, scene.ink, mComposeIs24);
+        art.setTime(mWallClock.getAsLong());
+        float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
+        scene.boxesInto(0f, 0f, (float) frame.getWidth() / scene.frameWidth,
+            (float) frame.getHeight() / scene.frameHeight, boxes);
+        art.setBoxes(boxes);
+        return art.ready() ? art : null;
     }
 
     /** The pictures to draw, or null: the wallpaper is then the plain photo. */
@@ -332,7 +568,9 @@ public final class LayeredPhotoWallpaper {
     public void sync(@Nullable SharedPreferences prefs, boolean managedOnScreen,
                      @Nullable LayeredPhotoPictures.Placement placement, boolean animationsOn) {
         mPrefs = prefs;
+        boolean animationsChanged = mAnimationsOn != animationsOn;
         mAnimationsOn = animationsOn;
+        if (animationsChanged) syncTilt();
         String id = activeId(prefs);
         if (!id.isEmpty() && prefs != null
             && ShaderStore.readMotion(prefs).kind != WallpaperMotion.Kind.PHOTO) {
@@ -346,7 +584,8 @@ public final class LayeredPhotoWallpaper {
             release();
             return;
         }
-        if (id.equals(mWantId) && placement.equals(mWantPlacement)) return;
+        int revision = sRevision;
+        if (id.equals(mWantId) && placement.equals(mWantPlacement) && revision == mWantRevision) return;
         File dir;
         try {
             dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
@@ -358,6 +597,7 @@ public final class LayeredPhotoWallpaper {
         release();
         mWantId = id;
         mWantPlacement = placement;
+        mWantRevision = revision;
         mSettled = false;
         final int generation = mGeneration;
         final String loadId = id;
@@ -370,8 +610,25 @@ public final class LayeredPhotoWallpaper {
                 } catch (RuntimeException | OutOfMemoryError failed) {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
+                // The clock stands between the layers, or on top when the mask is empty; with no
+                // layers for any other reason the photo stays plain, clock and all.
+                WallpaperClockScene clock = null;
+                if (load.status == LayeredPhotoPictures.Status.MADE
+                    || load.status == LayeredPhotoPictures.Status.NO_SUBJECT) {
+                    try {
+                        clock = WallpaperClockScene.load(dir, placement);
+                    } catch (RuntimeException | OutOfMemoryError failed) {
+                        clock = null;
+                    }
+                }
                 final LayeredPhotoPictures.Load landed = load;
-                mMainThread.execute(() -> onLoaded(generation, landed));
+                final WallpaperClockScene landedClock = clock;
+                LayeredStore.Choices saved = LayeredStore.readChoices(dir);
+                final boolean landedTilt = saved != null && saved.tilt;
+                mMainThread.execute(() -> {
+                    onLoaded(generation, landed, landedClock);
+                    if (generation == mGeneration) setTilt(landedTilt);
+                });
             });
         } catch (RejectedExecutionException e) {
             mSettled = true;
@@ -379,7 +636,8 @@ public final class LayeredPhotoWallpaper {
     }
 
     @MainThread
-    private void onLoaded(int generation, @NonNull LayeredPhotoPictures.Load load) {
+    private void onLoaded(int generation, @NonNull LayeredPhotoPictures.Load load,
+                          @Nullable WallpaperClockScene clock) {
         if (generation != mGeneration) {
             if (load.pictures != null) load.pictures.recycle();
             return;
@@ -391,14 +649,36 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         if (load.pictures == null) {
-            Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: " + load.status);
+            Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
+                + (clock != null ? "with the clock on top: " : "plain: ") + load.status);
+            if (clock != null) holdClock(clock);
+            tryEntrance();
             return;
         }
+        mComposePictures = null;
         if (!mStore.offer(load.pictures)) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: over budget");
             return;
         }
+        mComposePictures = load.pictures;
+        if (clock != null) {
+            holdClock(clock);
+        } else {
+            mListener.onPicturesChanged();
+        }
+        tryEntrance();
+    }
+
+    /** The clock lands: held, handed to the drawers through the listener, and ticking if in front. */
+    @MainThread
+    private void holdClock(@NonNull WallpaperClockScene clock) {
+        mClock = clock;
+        mComposeClock = clock;
+        long now = mWallClock.getAsLong();
+        mClockStamp = WallpaperClockPolicy.stamp(true, now);
+        mComposeIs24 = is24Hour();
         mListener.onPicturesChanged();
+        syncTick();
     }
 
     /**
@@ -407,13 +687,29 @@ public final class LayeredPhotoWallpaper {
      */
     @MainThread
     public void release() {
+        endEntrance();
         mGeneration++;
         mWantId = "";
         mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
+        mComposePictures = null;
+        boolean hadClock = mClock != null;
+        mClock = null;
+        mComposeClock = null;
+        mClockStamp = 0;
+        mTiltOn = false;
+        mTiltX = 0f;
+        mTiltY = 0f;
+        LayeredPhotoLayers.writeRest(mRestOffsets);
+        syncTilt();
+        syncTick();
+        backToFlatGlass();
         LayeredPhotoPictures held = mStore.take();
-        if (held == null) return;
+        if (held == null) {
+            if (hadClock) mListener.onPicturesChanged();
+            return;
+        }
         mListener.onPicturesChanged();
         held.recycle();
     }
@@ -421,6 +717,7 @@ public final class LayeredPhotoWallpaper {
     /** {@link #release}, and the worker stops: the owner is going away. */
     @MainThread
     public void shutdown() {
+        unregisterUnlock();
         release();
         if (mWorker instanceof java.util.concurrent.ExecutorService) {
             ((java.util.concurrent.ExecutorService) mWorker).shutdown();
@@ -448,17 +745,473 @@ public final class LayeredPhotoWallpaper {
     public void place(@Nullable WallpaperBackdropView backdrop, float panPx,
                       @Nullable PageKind kind, int screenWidthPx, int screenHeightPx,
                       @NonNull int[] extents) {
-        if (backdrop == null || mStore.held() == null) return;
-        // Tilt and the unlock entrance are later tickets: no tilt, the entrance finished.
+        if (backdrop == null || !drawsLayers()) return;
+        // A page slide ends the entrance: the layers jump to the rest the slide moves from.
+        if (mEntranceProgress < 1f && panPx != mPan) endEntrance();
+        mPan = panPx;
+        mScreenWidthPx = screenWidthPx;
+        mScreenHeightPx = screenHeightPx;
+        mExtents = extents;
+        if (kind != mKind) setPageKind(kind);
+        // Glass's frame is named from the rest answer (no tilt, entrance finished): glass does not
+        // follow tilt, and the entrance never re-cuts it.
         LayeredPhotoLayers.answerInto(panPx, kind, 0f, 0f, 1f, mAnimationsOn,
-            screenWidthPx, screenHeightPx, mOffsets);
-        LayeredPhotoLayers.holdInto(mOffsets, extents[WallCanvas.LEFT] + panPx,
-            extents[WallCanvas.TOP], extents[WallCanvas.RIGHT] - panPx,
-            extents[WallCanvas.BOTTOM]);
+            screenWidthPx, screenHeightPx, mRestOffsets);
+        holdToFrame(mRestOffsets, panPx, extents);
+        if (mTiltX == 0f && mTiltY == 0f && mEntranceProgress >= 1f) {
+            System.arraycopy(mRestOffsets, 0, mOffsets, 0, LayeredPhotoLayers.OUT_SIZE);
+        } else {
+            LayeredPhotoLayers.answerInto(panPx, kind, mTiltX, mTiltY, mEntranceProgress, mAnimationsOn,
+                screenWidthPx, screenHeightPx, mOffsets);
+            holdToFrame(mOffsets, panPx, extents);
+        }
         backdrop.setLayerOffsets(mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_X],
             mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_Y],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_X],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_Y]);
+        backdrop.setClockPlacement(mOffsets[LayeredPhotoLayers.OUT_CLOCK_X],
+            mOffsets[LayeredPhotoLayers.OUT_CLOCK_Y],
+            mOffsets[LayeredPhotoLayers.OUT_CLOCK_ALPHA]);
+        if (mEntranceProgress < 1f && !mEntranceFrameLogged) {
+            mEntranceFrameLogged = true;
+            Logger.logInfo(LOG_TAG, "Entrance: first frame");
+        }
+        noteGlassPlacement();
+    }
+
+    private static void holdToFrame(@NonNull float[] out, float panPx, @NonNull int[] extents) {
+        LayeredPhotoLayers.holdInto(out, extents[WallCanvas.LEFT] + panPx, extents[WallCanvas.TOP],
+            extents[WallCanvas.RIGHT] - panPx, extents[WallCanvas.BOTTOM]);
+    }
+
+    /** Places the layers again for the last pan: a sensor event moved the tilt. Allocates nothing. */
+    private void replace() {
+        int[] extents = mExtents;
+        if (extents == null) return;
+        place(mBackdrop, mPan, mKind, mScreenWidthPx, mScreenHeightPx, extents);
+    }
+
+    // ---- Wallpaper tilt (ticket 474) -----------------------------------------------------------
+    //
+    // Tilt moves the layers through the same placement as a slide: the filtered tilt goes into the
+    // policy's answer and the backdrop view is handed the offsets, nothing more per sensor event.
+    // Glass does not follow tilt: its composed frame is re-cut only at rest, and every sampler
+    // reads the one pan offset, so following would redraw every glass surface at the sensor's
+    // rate. Glass stays on the frame of the layers' rest while the picture tilts.
+
+    /** The saved Wallpaper tilt switch of the active Layered photo, as it is now. */
+    @MainThread
+    public void setTilt(boolean on) {
+        if (mTiltOn == on) return;
+        mTiltOn = on;
+        mTiltStill = false;
+        syncTilt();
+    }
+
+    /** The page in front: tilt runs on a Home page and the sensor is let go on any other. */
+    @MainThread
+    public void setPageKind(@Nullable PageKind kind) {
+        if (kind == mKind) return;
+        mKind = kind;
+        if (kind == PageKind.HOME) mTiltStill = false;
+        syncTilt();
+    }
+
+    /** A touch: a sensor let go for stillness comes back. Cheap when there is nothing to bring back. */
+    @MainThread
+    public void noteTouch() {
+        if (!mTiltStill) return;
+        mTiltStill = false;
+        syncTilt();
+    }
+
+    /**
+     * Registers the sensor when {@link WallpaperTiltRule} says so and lets it go when it does not;
+     * a released sensor leaves the layers at rest. Called wherever one of the rule's inputs
+     * changes; the running sensor asks again every few seconds for battery saver and the screen.
+     */
+    private void syncTilt() {
+        WallpaperTilt tilt = mTilt;
+        if (tilt == null) {
+            if (!mTiltOn || mContext == null) return;
+            tilt = mTilt = new WallpaperTilt(mContext, mTiltSink);
+        }
+        boolean layers = mTiltOn && drawsLayers();
+        boolean home = mKind == PageKind.HOME;
+        // The system is asked about the screen and battery saver only when nothing else says no.
+        boolean ask = layers && home && mInFront && mAnimationsOn && !mTiltStill;
+        boolean run = WallpaperTiltRule.shouldRegister(layers, home, mInFront,
+            !ask || tilt.screenOn(), ask && tilt.batterySaver(), mAnimationsOn, mTiltStill,
+            tilt.present());
+        if (run) {
+            tilt.start();
+            return;
+        }
+        tilt.stop();
+        if (mTiltX != 0f || mTiltY != 0f) {
+            mTiltX = 0f;
+            mTiltY = 0f;
+            replace();
+        }
+    }
+
+    /** Whether the tilt sensor is registered. For tests. */
+    @VisibleForTesting
+    boolean tiltRegistered() {
+        return mTilt != null && mTilt.registered();
+    }
+
+    // ---- The wallpaper clock -------------------------------------------------------------------
+
+    /** The held clock, or null: no Layered photo, its clock off, or not loaded yet. */
+    @Nullable
+    @MainThread
+    public WallpaperClockScene clock() {
+        return mClock;
+    }
+
+    /** True while there is anything to draw between or over the layers: pictures or a clock. */
+    @MainThread
+    public boolean drawsLayers() {
+        return mStore.held() != null || mClock != null;
+    }
+
+    /**
+     * Hands the wallpaper's own view what it draws of the Layered photo: the pictures, the clock
+     * and the time it shows. Called wherever the view is dressed; cheap when nothing changed. The
+     * view is remembered so the minute tick can move its clock.
+     */
+    @MainThread
+    public void dress(@Nullable WallpaperBackdropView backdrop) {
+        mBackdrop = backdrop;
+        if (backdrop == null) return;
+        backdrop.setLayeredPictures(pictures());
+        backdrop.setWallpaperClock(mClock);
+        if (mClock != null) backdrop.setClockTime(mWallClock.getAsLong(), is24Hour());
+    }
+
+    /**
+     * Whether the launcher is in front (resumed, screen on). The clock ticks only then: its view
+     * redraws on the minute and glass's frame is re-cut for it; behind, nothing runs at all.
+     * Coming to the front catches the clock up at once.
+     */
+    @MainThread
+    public void setInFront(boolean inFront) {
+        if (mInFront == inFront) return;
+        mInFront = inFront;
+        if (!inFront) {
+            // Behind: no entrance runs, and none is owed (no late entrance after an unlock that
+            // landed in another app).
+            endEntrance();
+            mTrigger = LayeredEntranceRule.Trigger.NONE;
+        }
+        if (inFront) mTiltStill = false;
+        syncTilt();
+        if (inFront) tryEntrance();
+        if (inFront && mClock != null) {
+            onMinute();
+            return;
+        }
+        syncTick();
+    }
+
+    // ---- The unlock entrance (ticket 472) -------------------------------------------------------
+    //
+    // One entrance per cold start and per unlock. The unlock is ACTION_USER_PRESENT, registered
+    // at run time for the life of this object; a return from an app sends nothing and so plays
+    // nothing. The rule is LayeredEntranceRule; one animator drives the progress, which the layer
+    // policy answers with the rest at 1. Nothing waits on it: while it is not running (or if it
+    // never ticks, see its backstop) the resting answer is what place() hands the view.
+
+    /** Whether this process has had its cold start entrance asked for. */
+    private static boolean sColdSpent;
+
+    /** The entrance's driver; null where there is no context (tests set their own). */
+    interface Entrance {
+        void start();
+
+        void stop();
+
+        boolean running();
+    }
+
+    @Nullable private Entrance mEntrance;
+    @NonNull private LayeredEntranceRule.Trigger mTrigger = LayeredEntranceRule.Trigger.NONE;
+    private long mTriggerAtMs;
+    private boolean mPlayed;
+    private float mEntranceProgress = 1f;
+    private boolean mEntranceFrameLogged;
+    @NonNull java.util.function.LongSupplier mUptime = android.os.SystemClock::uptimeMillis;
+    @Nullable private android.content.BroadcastReceiver mUnlockReceiver;
+
+    @NonNull
+    private Entrance entranceDriver() {
+        LayeredEntranceAnimator animator = new LayeredEntranceAnimator(this::onEntranceProgress);
+        return new Entrance() {
+            @Override public void start() {
+                animator.start();
+            }
+
+            @Override public void stop() {
+                animator.cancel();
+            }
+
+            @Override public boolean running() {
+                return animator.running();
+            }
+        };
+    }
+
+    private void armColdStart() {
+        if (sColdSpent) return;
+        sColdSpent = true;
+        setTrigger(LayeredEntranceRule.Trigger.COLD_START);
+    }
+
+    private void setTrigger(@NonNull LayeredEntranceRule.Trigger trigger) {
+        mTrigger = trigger;
+        mTriggerAtMs = mUptime.getAsLong();
+        mPlayed = false;
+    }
+
+    private void registerUnlock(@NonNull Context context) {
+        mUnlockReceiver = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, android.content.Intent intent) {
+                onUnlock();
+            }
+        };
+        try {
+            context.registerReceiver(mUnlockReceiver,
+                new android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT));
+        } catch (RuntimeException e) {
+            mUnlockReceiver = null;
+        }
+    }
+
+    private void unregisterUnlock() {
+        android.content.BroadcastReceiver receiver = mUnlockReceiver;
+        mUnlockReceiver = null;
+        if (receiver == null || mContext == null) return;
+        try {
+            mContext.unregisterReceiver(receiver);
+        } catch (RuntimeException ignored) {
+            // Already gone.
+        }
+    }
+
+    /**
+     * The user unlocked. The entrance is owed only if the launcher is in front now: an unlock
+     * that landed in another app asks for nothing, now or later.
+     */
+    @VisibleForTesting
+    @MainThread
+    void onUnlock() {
+        Logger.logInfo(LOG_TAG, "Entrance: unlock, in front " + mInFront);
+        endEntrance();
+        if (!mInFront) {
+            mTrigger = LayeredEntranceRule.Trigger.NONE;
+            return;
+        }
+        setTrigger(LayeredEntranceRule.Trigger.UNLOCK);
+        tryEntrance();
+    }
+
+    /** Starts the entrance when the rule says it plays now; an owed one that grew late is dropped. */
+    private void tryEntrance() {
+        Entrance entrance = mEntrance;
+        if (mTrigger == LayeredEntranceRule.Trigger.NONE || entrance == null) return;
+        long age = mUptime.getAsLong() - mTriggerAtMs;
+        if (age > LayeredEntranceRule.MAX_LATE_MS) {
+            mTrigger = LayeredEntranceRule.Trigger.NONE;
+            return;
+        }
+        if (!LayeredEntranceRule.shouldPlay(mTrigger, mInFront, mPlayed, mAnimationsOn,
+            drawsLayers(), age)) {
+            return;
+        }
+        mPlayed = true;
+        mTrigger = LayeredEntranceRule.Trigger.NONE;
+        mEntranceFrameLogged = false;
+        entrance.start();
+    }
+
+    /** One tick of the entrance: the progress now, placed at once for the last pan. */
+    @VisibleForTesting
+    @MainThread
+    void onEntranceProgress(float progress) {
+        if (progress == mEntranceProgress) return;
+        mEntranceProgress = progress;
+        replace();
+    }
+
+    /** Ends a running entrance on the rest answer. */
+    private void endEntrance() {
+        Entrance entrance = mEntrance;
+        if (entrance != null && entrance.running()) entrance.stop();
+        if (mEntranceProgress < 1f) onEntranceProgress(1f);
+    }
+
+    @VisibleForTesting
+    void setEntranceForTest(@Nullable Entrance entrance) {
+        mEntrance = entrance;
+    }
+
+    /** True while the entrance is not at the rest. For tests. */
+    @VisibleForTesting
+    boolean entranceRunning() {
+        return mEntranceProgress < 1f;
+    }
+
+    /** Starts the minute tick when it should run and is not posted, or stops it when it should not. */
+    private void syncTick() {
+        GlassHost host = mGlass;
+        boolean want = mInFront && mClock != null && host != null;
+        if (want == mTickPosted) return;
+        if (host == null) {
+            mTickPosted = false;
+            return;
+        }
+        if (want) {
+            mTickPosted = true;
+            host.postDelayed(mMinuteTick, WallpaperClockPolicy.msToNextMinute(mWallClock.getAsLong()));
+        } else {
+            mTickPosted = false;
+            host.cancel(mMinuteTick);
+        }
+    }
+
+    /**
+     * The minute turned (or the launcher came to the front): the view's clock moves on, glass's
+     * frame is re-cut for the new minute if the row rests, and the next tick is posted.
+     */
+    @VisibleForTesting
+    void onMinute() {
+        GlassHost host = mGlass;
+        if (mTickPosted && host != null) host.cancel(mMinuteTick);
+        mTickPosted = false;
+        if (!mInFront || mClock == null) return;
+        long now = mWallClock.getAsLong();
+        boolean is24 = is24Hour();
+        mComposeIs24 = is24;
+        mClockStamp = WallpaperClockPolicy.stamp(true, now);
+        WallpaperBackdropView backdrop = mBackdrop;
+        if (backdrop != null) backdrop.setClockTime(now, is24);
+        recutForClock();
+        syncTick();
+    }
+
+    /**
+     * Glass's frame for the minute now, when the row rests: the same ask a settled row makes, so a
+     * new minute is one re-cut eased in. While the row moves nothing is asked; the rest check
+     * that ends the move names the current minute.
+     */
+    private void recutForClock() {
+        GlassHost host = mGlass;
+        if (host == null || mGlassMoving) return;
+        long key = restKey();
+        if (key == mToldKey || !host.rowAtRest()) return;
+        mToldKey = key;
+        CompositionSink sink = host.glassFrame();
+        if (sink != null) sink.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : mComposer);
+    }
+
+    /** The composed frame the rest now wants: the layers' offsets and the clock's minute. */
+    private long restKey() {
+        if (!drawsLayers()) return LayeredGlassFrame.FLAT;
+        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mClockStamp);
+    }
+
+    /** The system's 12 or 24 hour setting; 24 where there is no context to ask. */
+    private boolean is24Hour() {
+        Context context = mContext;
+        return context == null || android.text.format.DateFormat.is24HourFormat(context);
+    }
+
+    /** True while the minute tick is posted. For tests. */
+    @VisibleForTesting
+    boolean ticking() {
+        return mTickPosted;
+    }
+
+    // ---- Glass's shared frame ------------------------------------------------------------------
+
+    /**
+     * Re-cuts glass's shared frame where the layers part (ticket 473), through {@code host}; null
+     * stops it. The composed picture is named from {@link #mOffsets}, the very answer the
+     * wallpaper's own view was handed, so glass and the view agree on where the subject stands.
+     */
+    @MainThread
+    public void setGlassHost(@Nullable GlassHost host) {
+        if (mGlass == host) return;
+        backToFlatGlass();
+        if (mTickPosted && mGlass != null) mGlass.cancel(mMinuteTick);
+        mTickPosted = false;
+        mGlass = host;
+        syncTick();
+    }
+
+    /**
+     * Per frame the layers are placed: the first that leaves the rest glass was last told about
+     * holds glass's frame, and every one pushes the rest check back. Allocates nothing.
+     */
+    private void noteGlassPlacement() {
+        GlassHost host = mGlass;
+        if (host == null) return;
+        if (!mGlassMoving) {
+            if (restKey() == mToldKey) return;
+            mGlassMoving = true;
+            CompositionSink sink = host.glassFrame();
+            if (sink != null) sink.holdComposition();
+        }
+        mLastMovedMs = host.uptimeMs();
+        if (!mRestCheckPosted) {
+            mRestCheckPosted = true;
+            host.postDelayed(mRestCheck, REST_CHECK_QUIET_MS);
+        }
+    }
+
+    /**
+     * The pan has stood still: if the row rests, glass is told which composed frame this rest
+     * wants. If it does not (a finger holds the page), the next placement looks again.
+     */
+    @VisibleForTesting
+    void checkRest() {
+        mRestCheckPosted = false;
+        GlassHost host = mGlass;
+        if (host == null || !mGlassMoving) return;
+        long quietMs = host.uptimeMs() - mLastMovedMs;
+        if (quietMs < REST_CHECK_QUIET_MS) {
+            mRestCheckPosted = true;
+            host.postDelayed(mRestCheck, REST_CHECK_QUIET_MS - quietMs);
+            return;
+        }
+        if (!host.rowAtRest()) return;
+        mGlassMoving = false;
+        long key = restKey();
+        mToldKey = key;
+        CompositionSink sink = host.glassFrame();
+        if (sink != null) sink.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : mComposer);
+    }
+
+    /** Glass goes back to the photo's frames; nothing when it already samples them. */
+    private void backToFlatGlass() {
+        GlassHost host = mGlass;
+        if (host == null) return;
+        if (mRestCheckPosted) {
+            mRestCheckPosted = false;
+            host.cancel(mRestCheck);
+        }
+        if (!mGlassMoving && mToldKey == LayeredGlassFrame.FLAT) return;
+        mGlassMoving = false;
+        mToldKey = LayeredGlassFrame.FLAT;
+        CompositionSink sink = host.glassFrame();
+        if (sink != null) sink.wantComposition(LayeredGlassFrame.FLAT, null);
+    }
+
+    /** The composed frame last asked of glass. For tests. */
+    @VisibleForTesting
+    long toldGlassKey() {
+        return mToldKey;
     }
 
     /** The policy's last answer, in {@link LayeredPhotoLayers#answerInto}'s slots. For tests. */

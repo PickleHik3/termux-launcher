@@ -132,6 +132,12 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
          */
         void onPickPhoto(@NonNull WallpaperSlots.Slot slot, @NonNull ReturnState back);
 
+        /**
+         * Layered photo was tapped: the host opens the making screen, which picks, frames, makes
+         * and applies on its own. The page stays up and nothing pending changes.
+         */
+        default void onPickLayeredPhoto() {}
+
         /** Apply succeeded for {@code slot}; the page stays open. Home refreshes the glass. */
         void onApplied(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice);
 
@@ -480,6 +486,9 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         // The bar (back, the Wallpaper | Look | Layout pill, Done) is the surface's shared frame:
         // Done applies what the cards hold; the page has nothing above or under them but the strip.
         mPhoto.setOnClickListener(v -> pickPhoto());
+        mRoot.findViewById(R.id.wallpaper_picker_layered).setOnClickListener(v -> {
+            if (!mBusy && !mReleased) mListener.onPickLayeredPhoto();
+        });
 
         mPagerLayout = new LinearLayoutManager(context, RecyclerView.HORIZONTAL, false);
         mPager.setLayoutManager(mPagerLayout);

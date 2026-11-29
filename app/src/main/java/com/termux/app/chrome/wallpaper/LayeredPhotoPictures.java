@@ -108,8 +108,12 @@ public final class LayeredPhotoPictures {
         return frameWidth == width && frameHeight == height;
     }
 
-    /** Lets go of both pictures' pixels. Only after no view draws them any more. */
-    public void recycle() {
+    /**
+     * Lets go of both pictures' pixels. Only after no view draws them any more. Under this
+     * object's lock, which glass's re-cut holds while it copies them on its worker
+     * ({@link LayeredFrameComposer}).
+     */
+    public synchronized void recycle() {
         if (!patch.isRecycled()) patch.recycle();
         if (!mask.isRecycled()) mask.recycle();
     }
@@ -134,10 +138,22 @@ public final class LayeredPhotoPictures {
         public final int photoHeight;
         @Nullable public final int[] source;
         @NonNull public final float[] frameSource;
+        /**
+         * The home view in the frame's pixels ({@link WallCanvas#LEFT} order): where the wallpaper
+         * clock is placed. Null when not known: the whole frame stands in.
+         */
+        @Nullable public final int[] homeInFrame;
 
         public Placement(int frameWidth, int frameHeight, int pictureWidth, int pictureHeight,
                          int photoWidth, int photoHeight, @Nullable int[] source,
                          @NonNull float[] frameSource) {
+            this(frameWidth, frameHeight, pictureWidth, pictureHeight, photoWidth, photoHeight,
+                source, frameSource, null);
+        }
+
+        public Placement(int frameWidth, int frameHeight, int pictureWidth, int pictureHeight,
+                         int photoWidth, int photoHeight, @Nullable int[] source,
+                         @NonNull float[] frameSource, @Nullable int[] homeInFrame) {
             this.frameWidth = frameWidth;
             this.frameHeight = frameHeight;
             this.pictureWidth = pictureWidth;
@@ -146,6 +162,7 @@ public final class LayeredPhotoPictures {
             this.photoHeight = source == null ? 0 : photoHeight;
             this.source = source == null ? null : source.clone();
             this.frameSource = frameSource.clone();
+            this.homeInFrame = homeInFrame == null ? null : homeInFrame.clone();
         }
 
         @Override
@@ -156,7 +173,8 @@ public final class LayeredPhotoPictures {
                 && pictureWidth == that.pictureWidth && pictureHeight == that.pictureHeight
                 && photoWidth == that.photoWidth && photoHeight == that.photoHeight
                 && Arrays.equals(source, that.source)
-                && Arrays.equals(frameSource, that.frameSource);
+                && Arrays.equals(frameSource, that.frameSource)
+                && Arrays.equals(homeInFrame, that.homeInFrame);
         }
 
         @Override
