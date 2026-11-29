@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
  * the surrounding pixels inward. No model. A push-pull pyramid: known pixels are averaged down level
  * by level (each cell the mean of the known pixels under it), then on the way back up every cell
  * with no known pixel takes the smooth (bilinear) value of the level above, and the pixels of the
- * hole take it from the first level. The hole is the mask widened by {@link #GROW_PX} first, so no
+ * hole take it from the first level. The hole is the mask widened by {@link #growPx} first, so no
  * fringe of the subject survives.
  *
  * <p>Cost: linear in pixels (each level is a quarter of the one below). Memory for {@code n}
@@ -18,17 +18,26 @@ import androidx.annotation.NonNull;
  * for a 1024x1536 picture), and at most {@code 3 + 2 * levels} arrays, {@code levels} being
  * {@code ceil(log2(longer side))}. Everything is released when the call returns.
  */
-final class LayeredFill {
-    /** A mask value above this is the subject (a soft mask's faint rim is not). */
-    static final int MASK_THRESHOLD = 32;
-    /** The mask is widened by this many pixels in every direction before it is filled. */
-    static final int GROW_PX = 4;
+public final class LayeredFill {
+    /** A mask value above this is the subject: the low level the saved (hardened) mask is cut at. */
+    static final int MASK_THRESHOLD = LayeredMath.HARDEN_LOW_VALUE;
+    /** The least the mask is widened by, in pixels in every direction, before it is filled. */
+    public static final int GROW_PX = 4;
+    /** The share of the picture's longer side the mask is widened by when that is more than {@link #GROW_PX}. */
+    static final float GROW_FRACTION = 0.004f;
 
     private LayeredFill() {}
 
+    /** How far the hole is widened for a picture of {@code w x h}: {@link #GROW_FRACTION} of the longer side, at least {@link #GROW_PX}. */
+    public static int growPx(int w, int h) {
+        return Math.max(GROW_PX, Math.round(GROW_FRACTION * Math.max(w, h)));
+    }
+
     /**
      * Fills the subject's area of {@code argb} ({@code w x h}, packed ARGB). {@code mask} is a grey
-     * plane of the same size, white = subject. Pixels outside the mask widened by {@link #GROW_PX}
+     * plane of the same size, white = subject, as {@link LayeredMath#harden} leaves it: the hole is
+     * where it is above {@link #MASK_THRESHOLD}, widened by {@link #growPx}, so a pixel is either
+     * the input's or filled, never a blend. Pixels outside the widened hole
      * come out unchanged; the rest come out opaque and filled from their surroundings. With nothing
      * masked, or nothing left to spread from, the result is a copy of the input. A new array.
      */
@@ -47,7 +56,7 @@ final class LayeredFill {
         int[] out = new int[n];
         System.arraycopy(argb, 0, out, 0, n);
         if (masked == 0) return out;
-        grow(hole, w, h, GROW_PX);
+        grow(hole, w, h, growPx(w, h));
         int known = 0;
         for (int i = 0; i < n; i++) {
             if (hole[i] == 0) known++;

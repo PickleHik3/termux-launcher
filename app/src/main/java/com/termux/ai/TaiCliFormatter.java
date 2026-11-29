@@ -76,6 +76,11 @@ public final class TaiCliFormatter {
                     return data.optBoolean("ok", false)
                         ? (data.optBoolean("removed", false) ? "Layered photo removed.\n" : "There was no such Layered photo.\n")
                         : "tai layered: " + data.optString("message", "It could not be removed.") + "\n";
+                case "layered-apply":
+                    return data.optBoolean("ok", false) ? "The Layered photo is the wallpaper.\n"
+                        : "tai layered: " + data.optString("message", "The wallpaper could not be set.") + "\n";
+                case "layered-clear":
+                    return "The wallpaper is the plain photo.\n";
                 default:
                     return formatGeneric(data);
             }

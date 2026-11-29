@@ -1,6 +1,7 @@
 package com.termux.ai;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
@@ -134,5 +135,43 @@ public class LayeredFillTest {
         mask[4] = (byte) 255;
         int[] filled = LayeredFill.fill(thin, mask, 1, 9);
         for (int p : filled) assertEquals(rgb(5, 5, 5), p);
+    }
+
+    @Test
+    public void aPartlyGreyMaskLeavesNoHalfFilledRegion() {
+        int w = 64;
+        int h = 64;
+        int blue = rgb(0, 0, 255);
+        int[] pic = solid(w, h, blue);
+        byte[] soft = new byte[w * h];
+        for (int y = 16; y < 48; y++) {
+            for (int x = 16; x < 48; x++) {
+                pic[y * w + x] = rgb(255, 0, 0);
+                soft[y * w + x] = (byte) (x < 32 ? 255 : 150);
+            }
+        }
+        byte[] hard = LayeredMath.harden(soft, w, h);
+        int[] out = LayeredFill.fill(pic, hard, w, h);
+        for (int i = 0; i < out.length; i++) assertEquals("pixel " + i, blue, out[i]);
+    }
+
+    @Test
+    public void theGrowScalesWithThePictureAndHasAFloor() {
+        assertEquals(LayeredFill.GROW_PX, LayeredFill.growPx(40, 24));
+        assertEquals(LayeredFill.GROW_PX, LayeredFill.growPx(1000, 800));
+        assertEquals(10, LayeredFill.growPx(1800, 2600));
+        assertEquals(40, LayeredFill.growPx(10000, 10));
+        int w = 2000;
+        int h = 50;
+        int grow = LayeredFill.growPx(w, h);
+        assertEquals(8, grow);
+        int blue = rgb(0, 0, 255);
+        int green = rgb(0, 255, 0);
+        int[] pic = solid(w, h, blue);
+        pic[25 * w + 1010 + grow - 1] = green;
+        pic[25 * w + 1010 + grow] = green;
+        int[] out = LayeredFill.fill(pic, square(w, h, 1000, 20, 1010, 30), w, h);
+        assertNotEquals(green, out[25 * w + 1010 + grow - 1]);
+        assertEquals(green, out[25 * w + 1010 + grow]);
     }
 }

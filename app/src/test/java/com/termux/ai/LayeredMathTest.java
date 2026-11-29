@@ -122,4 +122,104 @@ public class LayeredMathTest {
         assertEquals(255, up[15] & 0xFF);
         assertArrayEquals(src, LayeredMath.resizePlane(src, 2, 2, 2, 2));
     }
+
+    private static final int SIZE = 100;
+
+    private static byte[] block(int x0, int y0, int x1, int y1, int value) {
+        byte[] out = new byte[SIZE * SIZE];
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) out[y * SIZE + x] = (byte) value;
+        }
+        return out;
+    }
+
+    private static void paint(byte[] plane, int x0, int y0, int x1, int y1, int value) {
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) plane[y * SIZE + x] = (byte) value;
+        }
+    }
+
+    private static int at(byte[] plane, int x, int y) {
+        return plane[y * SIZE + x] & 0xFF;
+    }
+
+    @Test
+    public void aMidGreyInteriorComesOutSolid() {
+        for (int grey : new int[] {128, 150, 204}) {
+            byte[] hard = LayeredMath.harden(block(20, 20, 80, 80, grey), SIZE, SIZE);
+            for (int y = 20; y < 80; y++) {
+                for (int x = 20; x < 80; x++) assertEquals("grey " + grey, 255, at(hard, x, y));
+            }
+            assertEquals(0, at(hard, 10, 10));
+        }
+    }
+
+    @Test
+    public void faintHazeVanishesAndLeavesAnEmptyFront() {
+        byte[] hard = LayeredMath.harden(block(0, 0, SIZE, SIZE, 80), SIZE, SIZE);
+        for (byte b : hard) assertEquals(0, b);
+        assertTrue(LayeredMath.isEmpty(hard));
+        assertTrue(LayeredMath.isEmpty(LayeredMath.harden(new byte[SIZE * SIZE], SIZE, SIZE)));
+    }
+
+    @Test
+    public void anAntialiasedEdgeStaysOnePixelWide() {
+        byte[] soft = block(20, 20, 80, 80, 255);
+        for (int y = 20; y < 80; y++) soft[y * SIZE + 19] = (byte) 110;
+        byte[] hard = LayeredMath.harden(soft, SIZE, SIZE);
+        for (int y = 20; y < 80; y++) {
+            int partial = 0;
+            for (int x = 0; x < SIZE; x++) {
+                int v = at(hard, x, y);
+                if (v != 0 && v != 255) partial++;
+            }
+            assertEquals(1, partial);
+            assertTrue(at(hard, 19, y) > 0 && at(hard, 19, y) < 255);
+            assertEquals(0, at(hard, 18, y));
+            assertEquals(255, at(hard, 20, y));
+        }
+    }
+
+    @Test
+    public void theDepthCutsSoftBandSurvivesAsAnEdgeNotAGreyZone() {
+        byte[] depth = new byte[SIZE * SIZE];
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) depth[y * SIZE + x] = (byte) Math.round(x * 255f / (SIZE - 1));
+        }
+        byte[] hard = LayeredMath.harden(LayeredMath.depthCut(depth, 0.5f), SIZE, SIZE);
+        for (int y = 0; y < SIZE; y++) {
+            int partial = 0;
+            for (int x = 0; x < SIZE; x++) {
+                int v = at(hard, x, y);
+                if (v != 0 && v != 255) partial++;
+            }
+            assertTrue("partial " + partial, partial >= 1 && partial <= 2);
+            assertEquals(0, at(hard, 10, y));
+            assertEquals(255, at(hard, 90, y));
+        }
+    }
+
+    @Test
+    public void specksAreDroppedButARegionOfTheSizeLimitStays() {
+        byte[] soft = block(20, 20, 80, 80, 255);
+        paint(soft, 2, 2, 5, 5, 255);
+        paint(soft, 90, 2, 96, 8, 255);
+        byte[] hard = LayeredMath.harden(soft, SIZE, SIZE);
+        assertEquals(0, at(hard, 3, 3));
+        assertEquals(255, at(hard, 92, 4));
+        assertEquals(255, at(hard, 50, 50));
+    }
+
+    @Test
+    public void smallHolesInsideTheSubjectAreClosedButBigOnesAndEdgeNotchesStay() {
+        byte[] soft = block(20, 20, 80, 80, 255);
+        paint(soft, 30, 30, 33, 33, 0);
+        paint(soft, 40, 40, 60, 60, 0);
+        byte[] hard = LayeredMath.harden(soft, SIZE, SIZE);
+        assertEquals(255, at(hard, 31, 31));
+        assertEquals(0, at(hard, 50, 50));
+        byte[] full = block(0, 0, SIZE, SIZE, 255);
+        paint(full, 0, 0, 2, 2, 0);
+        assertEquals(0, at(LayeredMath.harden(full, SIZE, SIZE), 0, 0));
+    }
 }

@@ -129,10 +129,13 @@ final class LayeredMakeJob {
         @NonNull SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
                                        @NonNull IntConsumer percent);
 
-        /** Reads a mask file: is it empty. */
-        @NonNull MaskResult inspect(@NonNull File mask);
+        /** Hardens the mask file in place ({@link LayeredMath#harden}) and says whether what is left is empty. */
+        @NonNull MaskResult harden(@NonNull File mask);
 
-        /** Cuts the depth map at {@code level} (NaN: the default for that map) into {@code out}. */
+        /**
+         * Cuts the depth map at {@code level} (NaN: the default for that map) into {@code out}, hardened
+         * by the same rule as {@link #harden}.
+         */
         @NonNull MaskResult cut(@NonNull File depth, float level, @NonNull File out);
 
         /** Fills the background of {@code photo} behind {@code mask} (null: nothing masked, copy the photo) at {@code out}. */
@@ -248,6 +251,15 @@ final class LayeredMakeJob {
         File subjectFile = new File(dir, LayeredStore.SUBJECT_FILE);
         File backgroundFile = new File(dir, LayeredStore.BACKGROUND_FILE);
         Choices choices = LayeredStore.readChoices(dir);
+        if (choices != null && !choices.hard) {
+            // Made before the mask was hardened: its soft mask draws half-transparent. Re-make the
+            // front and the background from the saved photo; the depth map is kept.
+            choices = null;
+            //noinspection ResultOfMethodCallIgnored
+            subjectFile.delete();
+            //noinspection ResultOfMethodCallIgnored
+            backgroundFile.delete();
+        }
         if (choices != null && choices.made && LayeredStore.isMade(dir)) {
             // A made Layered photo opens from its files: no port is touched.
             finishDone(new Summary(choices, stepMs));
@@ -340,12 +352,12 @@ final class LayeredMakeJob {
                 return null;
             }
             if (s.ok) {
-                MaskResult m = ports.inspect(subjectFile);
+                MaskResult m = ports.harden(subjectFile);
                 if (!m.ok) {
                     fail(step, m.code, m.message);
                     return null;
                 }
-                return new Choices(Front.SUBJECT, s.model, Float.NaN, m.empty, false, created);
+                return new Choices(Front.SUBJECT, s.model, Float.NaN, m.empty, false, created, true);
             }
             //noinspection ResultOfMethodCallIgnored
             subjectFile.delete();
@@ -365,7 +377,7 @@ final class LayeredMakeJob {
             fail(step, cut.code, cut.message);
             return null;
         }
-        return new Choices(Front.DEPTH, "", cut.level, cut.empty, false, created);
+        return new Choices(Front.DEPTH, "", cut.level, cut.empty, false, created, true);
     }
 
     /** Ends the make when a port's step did not succeed or the user cancelled; true to go on. */

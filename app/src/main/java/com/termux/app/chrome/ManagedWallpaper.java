@@ -12,6 +12,7 @@ import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -84,7 +85,10 @@ public final class ManagedWallpaper {
                                 @NonNull Uri source, int wallpaperFlags, int portraitWidth,
                                 int portraitHeight, @Nullable TermuxAppSharedPreferences preferences) {
         Rect fullImage = fullImageBounds(context, source);
-        Rect centre = systemCentre(fullImage, portraitWidth, portraitHeight);
+        // The home view when the picture has a record, so the lock screen shows what Home page 1
+        // shows; a picture with none keeps getting its centre (ADR 0047).
+        Rect centre = systemPart(fullImage, recordOf(source, fullImage), portraitWidth,
+            portraitHeight);
         TermuxAppSharedPreferences lockPrefs = preferences != null ? preferences
             : TermuxAppSharedPreferences.build(context, false);
         boolean lockWasOurs = lockPrefs == null
@@ -95,7 +99,9 @@ public final class ManagedWallpaper {
             }
             if ((wallpaperFlags & WallpaperManager.FLAG_SYSTEM) != 0) {
                 // The exported and exact copies are the home screen's picture; a lock-only set
-                // (the Lock slot) leaves them alone.
+                // (the Lock slot) leaves them alone. A Layered photo ends before its picture is
+                // replaced; applying one records its id again once this returns.
+                if (lockPrefs != null) LayeredPhotoWallpaper.forget(lockPrefs.getSharedPreferences());
                 exportCopyToBackgroundDirectory(context, source);
                 promoteTempFile(context);
                 int wallpaperId = currentSystemWallpaperId(context);
@@ -129,6 +135,7 @@ public final class ManagedWallpaper {
                                        @NonNull TermuxAppSharedPreferences preferences) {
         try {
             if (fullImageBounds(context, source) == null) return false;
+            LayeredPhotoWallpaper.forget(preferences.getSharedPreferences());
             exportCopyToBackgroundDirectory(context, source);
             promoteTempFile(context);
             if (tempFile(context).isFile()
@@ -182,6 +189,8 @@ public final class ManagedWallpaper {
             int read;
             while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
             out.flush();
+            // The picture's home view record goes with it, or the pending one is cleared.
+            WallCanvasRecord.carry(source, pending);
             return Uri.fromFile(pending);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to stage the wallpaper picture", e);
@@ -216,11 +225,34 @@ public final class ManagedWallpaper {
      */
     @Nullable
     public static Rect systemCentre(@Nullable Rect fullImage, int portraitWidth, int portraitHeight) {
-        if (fullImage == null || portraitWidth <= 0 || portraitHeight <= 0) return fullImage;
-        int centreWidth = Math.round((float) fullImage.height() * portraitWidth / portraitHeight);
-        if (centreWidth <= 0 || centreWidth >= fullImage.width()) return fullImage;
-        int left = (fullImage.width() - centreWidth) / 2;
-        return new Rect(left, 0, left + centreWidth, fullImage.height());
+        return systemPart(fullImage, null, portraitWidth, portraitHeight);
+    }
+
+    /**
+     * The part of the picture the system gets for the home and lock screens
+     * ({@link com.termux.app.wall.WallCanvas#systemPartInto}): the record's home view, or the
+     * centre ({@link #systemCentre}) for a picture with no record.
+     */
+    @Nullable
+    public static Rect systemPart(@Nullable Rect fullImage, @Nullable WallCanvasRecord record,
+                                  int portraitWidth, int portraitHeight) {
+        if (fullImage == null) return null;
+        if (record == null && (portraitWidth <= 0 || portraitHeight <= 0)) return fullImage;
+        int[] part = new int[4];
+        com.termux.app.wall.WallCanvas.systemPartInto(fullImage.width(), fullImage.height(),
+            record == null ? null : record.home, portraitWidth, portraitHeight, part);
+        Rect out = new Rect(part[0], part[1], part[2], part[3]);
+        return out.equals(fullImage) ? fullImage : out;
+    }
+
+    /** The record beside a staged picture, when the source is a file that has one that fits. */
+    @Nullable
+    static WallCanvasRecord recordOf(@NonNull Uri source, @Nullable Rect fullImage) {
+        if (fullImage == null || !"file".equals(source.getScheme()) || source.getPath() == null) {
+            return null;
+        }
+        return WallCanvasRecord.read(new File(source.getPath()), fullImage.width(),
+            fullImage.height());
     }
 
     /**
@@ -349,7 +381,11 @@ public final class ManagedWallpaper {
         }
         if (!tempFile.renameTo(exactFile)) {
             Logger.logError(LOG_TAG, "Failed to promote managed wallpaper temp file");
+            return;
         }
+        // The stored picture's record is replaced with it: the pending one, or none.
+        WallCanvasRecord.carry(tempFile, exactFile);
+        WallCanvasRecord.fileFor(tempFile).delete();
     }
 
     /**

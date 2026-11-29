@@ -18,7 +18,94 @@ final class LayeredMath {
     /** The level that cuts nothing: every nearness is at or below it. */
     static final float NO_FRONT_LEVEL = 1f;
 
+    /** Mask values at or below this share of full scale become 0 (faint haze: below a third, so it all vanishes). */
+    static final float HARDEN_LOW = 0.34f;
+    /**
+     * Mask values at or above this share become 255. Half, not two thirds: the model's out-of-focus
+     * parts come out mid-grey (0.5 to 0.8) and must be solid, while an antialiased edge pixel (anything
+     * between the two levels) still comes out partly transparent, so the edge stays one or two pixels.
+     */
+    static final float HARDEN_HIGH = 0.50f;
+    /** The mask value {@link #HARDEN_LOW} stands for (of 255, rounded): a hardened mask above it is the subject. */
+    static final int HARDEN_LOW_VALUE = Math.round(HARDEN_LOW * 255f);
+    /** A region of the hardened mask, or a hole in it, smaller than this share of the picture is dropped or closed. */
+    static final float SPECK_FRACTION = 0.002f;
+
+    private static final int SPECKS = 0;
+    private static final int HOLES = 1;
+
     private LayeredMath() {}
+
+    /**
+     * A decisive copy of a soft mask: 0 up to {@link #HARDEN_LOW}, 255 from {@link #HARDEN_HIGH}, a
+     * straight ramp between, then the specks removed (regions of non-zero mask smaller than
+     * {@link #SPECK_FRACTION} of the picture become 0) and the small holes closed (regions of
+     * not-solid mask smaller than that share and not touching the picture's edge become 255). An
+     * all-zero result is an empty front. Cost: linear, each pixel is visited a constant number of
+     * times (one flood fill per region over an {@code int[n]} queue); memory beyond the input is
+     * the output {@code byte[n]}, a {@code byte[n]} of visited flags and the queue, 9 bytes per pixel.
+     */
+    @NonNull
+    static byte[] harden(@NonNull byte[] mask, int w, int h) {
+        int n = w * h;
+        if (mask.length < n) throw new IllegalArgumentException("plane shorter than " + w + "x" + h);
+        byte[] out = new byte[n];
+        float span = HARDEN_HIGH - HARDEN_LOW;
+        for (int i = 0; i < n; i++) {
+            float m = ((mask[i] & 0xFF) / 255f - HARDEN_LOW) / span;
+            out[i] = (byte) Math.round((m <= 0f ? 0f : Math.min(m, 1f)) * 255f);
+        }
+        int limit = Math.max(1, Math.round(SPECK_FRACTION * n));
+        int[] queue = new int[n];
+        regions(out, w, h, SPECKS, limit, queue);
+        regions(out, w, h, HOLES, limit, queue);
+        return out;
+    }
+
+    /**
+     * One pass of 4-connected flood fills over the pixels of one kind: for {@code SPECKS} those with a
+     * non-zero value, which become 0 when the region is smaller than {@code limit}; for {@code HOLES}
+     * those below 255, which become 255 when the region is smaller and does not touch the picture's edge.
+     */
+    private static void regions(byte[] m, int w, int h, int kind, int limit, int[] queue) {
+        byte[] seen = new byte[m.length];
+        for (int start = 0; start < m.length; start++) {
+            if (seen[start] != 0 || !inRegion(m[start], kind)) continue;
+            int head = 0;
+            int tail = 0;
+            queue[tail++] = start;
+            seen[start] = 1;
+            boolean edge = false;
+            while (head < tail) {
+                int i = queue[head++];
+                int x = i % w;
+                int y = i / w;
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true;
+                if (x > 0) tail = push(m, seen, queue, tail, i - 1, kind);
+                if (x < w - 1) tail = push(m, seen, queue, tail, i + 1, kind);
+                if (y > 0) tail = push(m, seen, queue, tail, i - w, kind);
+                if (y < h - 1) tail = push(m, seen, queue, tail, i + w, kind);
+            }
+            if (tail >= limit) continue;
+            if (kind == SPECKS) {
+                for (int q = 0; q < tail; q++) m[queue[q]] = 0;
+            } else if (!edge) {
+                for (int q = 0; q < tail; q++) m[queue[q]] = (byte) 255;
+            }
+        }
+    }
+
+    private static boolean inRegion(byte value, int kind) {
+        int v = value & 0xFF;
+        return kind == SPECKS ? v != 0 : v != 255;
+    }
+
+    private static int push(byte[] m, byte[] seen, int[] queue, int tail, int at, int kind) {
+        if (seen[at] != 0 || !inRegion(m[at], kind)) return tail;
+        seen[at] = 1;
+        queue[tail] = at;
+        return tail + 1;
+    }
 
     /**
      * The mask of the pixels nearer than {@code level} (0..1; 1 cuts nothing): 0 up to the level,

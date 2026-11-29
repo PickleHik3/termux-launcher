@@ -95,7 +95,7 @@ public class LayeredMakeJobTest {
         assertEquals(100, (int) sink.overall.get(sink.overall.size() - 1));
         assertTrue(sink.events.contains("download:60"));
         assertNotNull(sink.done);
-        assertEquals(Arrays.asList("download", "depth", "subject", "inspect", "fill"), ports.calls);
+        assertEquals(Arrays.asList("download", "depth", "subject", "harden", "fill"), ports.calls);
         for (int ms = 0; ms < sink.done.stepMs.length; ms++) assertTrue(sink.done.stepMs[ms] > 0L);
     }
 
@@ -150,6 +150,49 @@ public class LayeredMakeJobTest {
         assertEquals(Front.DEPTH, sink.done.choices.front);
         assertEquals(0.5f, sink.done.choices.level, 0f);
         assertEquals(Front.DEPTH, LayeredStore.readChoices(dir()).front);
+    }
+
+    @Test
+    public void theSubjectMaskIsHardenedBeforeTheFillAndTheChoicesSayHard() {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        Recorder sink = new Recorder();
+        job(ports, sink, photo, Float.NaN).run();
+        assertTrue(ports.calls.indexOf("harden") > ports.calls.indexOf("subject"));
+        assertTrue(ports.calls.indexOf("harden") < ports.calls.indexOf("fill"));
+        assertTrue(LayeredStore.readChoices(dir()).hard);
+    }
+
+    @Test
+    public void theDepthCutPathSavesAHardMaskToo() {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        ports.remembered = TaiSubjectChoice.Outcome.NONE;
+        Recorder sink = new Recorder();
+        job(ports, sink, photo, 0.4f).run();
+        assertEquals(1, ports.count("cut"));
+        assertTrue(sink.done.choices.hard);
+        assertTrue(LayeredStore.readChoices(dir()).hard);
+    }
+
+    @Test
+    public void aPhotoMadeWithASoftMaskIsRemadeFromItsSavedPhoto() throws Exception {
+        File dir = dir();
+        assertTrue(dir.mkdirs());
+        Files.write(new File(dir, "photo.jpg").toPath(), "pixels".getBytes("UTF-8"));
+        Files.write(new File(dir, "depth.png").toPath(), "depth".getBytes("UTF-8"));
+        Files.write(new File(dir, "subject.png").toPath(), "old".getBytes("UTF-8"));
+        Files.write(new File(dir, "background.png").toPath(), "old".getBytes("UTF-8"));
+        LayeredStore.writeChoices(dir, new LayeredStore.Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L));
+        assertFalse(LayeredStore.readChoices(dir).hard);
+        LayeredFakePorts ports = new LayeredFakePorts();
+        Recorder sink = new Recorder();
+        job(ports, sink, null, Float.NaN).run();
+        assertNotNull(sink.done);
+        assertEquals(1, ports.count("subject"));
+        assertEquals(1, ports.count("harden"));
+        assertEquals(1, ports.count("fill"));
+        assertEquals(0, ports.count("depth"));
+        assertTrue(LayeredStore.readChoices(dir).hard);
+        assertEquals("filled", new String(Files.readAllBytes(new File(dir, "background.png").toPath()), "UTF-8"));
     }
 
     @Test
