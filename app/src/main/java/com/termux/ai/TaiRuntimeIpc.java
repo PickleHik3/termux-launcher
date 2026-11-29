@@ -118,6 +118,8 @@ final class TaiRuntimeIpc {
     /** The Layered photo's subject mask: the same two shapes as depth, and the same lane for the make. */
     static final String OP_SUBJECT_MAKE = "subjectMake";
     static final String OP_SUBJECT_CANCEL = "subjectCancel";
+    /** One tap of tap-to-choose: a stream with the result, on the same lane; stopped by {@link #OP_SUBJECT_CANCEL}. */
+    static final String OP_SUBJECT_TAP = "subjectTap";
 
     private TaiRuntimeIpc() {
     }

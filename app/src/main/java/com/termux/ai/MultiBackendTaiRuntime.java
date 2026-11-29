@@ -349,7 +349,7 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
                                            @NonNull DepthMaker.Progress progress) {
         SubjectMaker maker = new SubjectMaker(memory, killer);
         synchronized (subjectLock) {
-            if (subjectRun != null) {
+            if (subjectRun != null || tapRun != null) {
                 return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id, accelerator);
             }
             subjectRun = maker;
@@ -366,20 +366,55 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         }
     }
 
-    /** Stops the subject run in flight; false when none is running. */
+    /** The tap-to-choose tap in flight, if any; it holds the same slot as a subject run. */
+    @Nullable private SubjectTapper tapRun;
+
+    /**
+     * One tap of tap-to-choose ({@link SubjectTapper}): the decoder on the CPU, registered busy for
+     * the tap only. Refused as {@link #CODE_DEPTH_BUSY} while a subject run or another tap holds the slot.
+     */
+    @NonNull
+    public SubjectMaker.Result tapSubject(@NonNull TaiModelSpec spec, @NonNull File decoder, @NonNull File constants,
+                                          @NonNull File features, float x, float y, @NonNull File out,
+                                          @NonNull SubjectMemoryGuard.Probe memory,
+                                          @NonNull SubjectMemoryGuard.Killer killer) {
+        SubjectTapper tapper = new SubjectTapper(memory, killer);
+        synchronized (subjectLock) {
+            if (subjectRun != null || tapRun != null) {
+                return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id,
+                    SubjectMaker.ACCELERATOR_CPU);
+            }
+            tapRun = tapper;
+        }
+        residency.register(TaiResidency.Entry.vision(spec));
+        residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
+        try {
+            return tapper.tap(spec.id, decoder, constants, features, x, y, out);
+        } finally {
+            residency.deregister(TaiResidency.Kind.VISION, spec.id);
+            synchronized (subjectLock) {
+                tapRun = null;
+            }
+        }
+    }
+
+    /** Stops the subject run or the tap in flight; false when none is running. */
     public boolean cancelSubject() {
         SubjectMaker maker;
+        SubjectTapper tapper;
         synchronized (subjectLock) {
             maker = subjectRun;
+            tapper = tapRun;
         }
-        if (maker == null) return false;
-        maker.cancel();
+        if (maker == null && tapper == null) return false;
+        if (maker != null) maker.cancel();
+        if (tapper != null) tapper.cancel();
         return true;
     }
 
     public boolean isSubjectActive() {
         synchronized (subjectLock) {
-            return subjectRun != null;
+            return subjectRun != null || tapRun != null;
         }
     }
 

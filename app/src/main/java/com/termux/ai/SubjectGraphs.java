@@ -21,8 +21,9 @@ import java.util.Map;
  * interpreter ({@link DepthMaker}'s opener for a mask model), the GPU is {@link CompiledModelGraph}
  * (the one the speech models use) on the GPU alone, and auto is the same CompiledModel with the GPU
  * and the CPU together, so ops the GPU refuses run on the CPU. A GPU graph that cannot be made
- * throws; the caller reports it and never falls back. A model that only gets timed
- * ({@link SubjectModelProfile#producesMask} false) runs every output and reads none back.
+ * throws; the caller reports it and never falls back. A feature model (the tap-to-choose encoder,
+ * {@link SubjectModelProfile#producesMask} false) runs every output and returns them all joined,
+ * most channels first, which is the order {@link SamEmbedding} keeps them in.
  */
 final class SubjectGraphs {
     private SubjectGraphs() {}
@@ -54,18 +55,20 @@ final class SubjectGraphs {
             if (in.rank() != 4 || in.shape[0] != 1 || in.shape[1] != 3 || in.type != LiteRtGraph.ElementType.FLOAT32) {
                 throw new IOException(model.getName() + ": unexpected input " + Arrays.toString(in.shape));
             }
-            // A mask model binds its one plane; a timing-only model binds every output so the run completes.
+            // A mask model binds its one plane; a feature model binds every output, in the order the
+            // tap decoder takes them (most channels first), so the run completes and reads back whole.
             int bound = profile.producesMask ? 1 : outputs.length;
+            String[] ordered = profile.producesMask ? outputs : byChannelsDescending(graph, signature, outputs);
             LiteRtGraph.TensorSpec[] outSpecs = new LiteRtGraph.TensorSpec[bound];
             LiteRtGraph.Tensor[] outTensors = new LiteRtGraph.Tensor[bound];
             Map<String, LiteRtGraph.Tensor> outputMap = new LinkedHashMap<>();
             for (int i = 0; i < bound; i++) {
-                outSpecs[i] = graph.output(signature, outputs[i]);
+                outSpecs[i] = graph.output(signature, ordered[i]);
                 if (outSpecs[i].type != LiteRtGraph.ElementType.FLOAT32 || outSpecs[i].rank() < 2) {
                     throw new IOException(model.getName() + ": output is not a float32 plane");
                 }
-                outTensors[i] = graph.newOutput(signature, outputs[i]);
-                outputMap.put(outputs[i], outTensors[i]);
+                outTensors[i] = graph.newOutput(signature, ordered[i]);
+                outputMap.put(ordered[i], outTensors[i]);
             }
             LiteRtGraph.Tensor inputTensor = graph.newInput(signature, inputs[0]);
             Map<String, LiteRtGraph.Tensor> inputMap = new HashMap<>();
@@ -81,13 +84,39 @@ final class SubjectGraphs {
         }
     }
 
+    /** {@code outputs} ordered by their second dimension (channels), most first; ties keep their order. */
+    @NonNull
+    private static String[] byChannelsDescending(@NonNull CompiledModelGraph graph, @NonNull String signature,
+                                                 @NonNull String[] outputs) {
+        Integer[] order = new Integer[outputs.length];
+        int[] channels = new int[outputs.length];
+        for (int i = 0; i < outputs.length; i++) {
+            order[i] = i;
+            LiteRtGraph.TensorSpec spec = graph.output(signature, outputs[i]);
+            channels[i] = spec.rank() > 1 ? spec.shape[1] : 0;
+        }
+        Arrays.sort(order, (a, b) -> Integer.compare(channels[b], channels[a]));
+        String[] out = new String[outputs.length];
+        for (int i = 0; i < outputs.length; i++) out[i] = outputs[order[i]];
+        return out;
+    }
+
+    /** Output indices ordered by their second dimension (channels), most first; ties keep their order. */
+    @NonNull
+    static Integer[] byChannelsDescending(@NonNull int[][] shapes) {
+        Integer[] order = new Integer[shapes.length];
+        for (int i = 0; i < shapes.length; i++) order[i] = i;
+        Arrays.sort(order, (a, b) -> Integer.compare(shapes[b].length > 1 ? shapes[b][1] : 0,
+            shapes[a].length > 1 ? shapes[a][1] : 0));
+        return order;
+    }
+
     private static int cpuThreads() {
         return Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
     }
 
     /** A bound CompiledModel signature behind the maker's seam. The run cannot be cancelled part-way. */
     private static final class CompiledGraph implements DepthMaker.Graph {
-        private static final float[] NOTHING = new float[0];
         private final CompiledModelGraph graph;
         private final LiteRtGraph.TensorSpec in;
         private final LiteRtGraph.TensorSpec[] outs;
@@ -95,7 +124,6 @@ final class SubjectGraphs {
         private final LiteRtGraph.Tensor[] outputTensors;
         private final LiteRtGraph.Signature bound;
         private final boolean readsPlane;
-        private final float[] probe = new float[1];
         private boolean closed;
 
         CompiledGraph(@NonNull CompiledModelGraph graph, @NonNull LiteRtGraph.TensorSpec in,
@@ -135,9 +163,18 @@ final class SubjectGraphs {
                     outputTensors[0].readFloats(0, result, result.length);
                     return result;
                 }
-                // Timing only: one float from each output makes sure every one is finished, none is kept.
-                for (LiteRtGraph.Tensor tensor : outputTensors) tensor.readFloats(0, probe, 1);
-                return NOTHING;
+                // A feature model: every output read back whole and joined, most channels first.
+                int total = 0;
+                for (LiteRtGraph.TensorSpec spec : outs) total += spec.elements();
+                float[] all = new float[total];
+                int at = 0;
+                for (int i = 0; i < outputTensors.length; i++) {
+                    float[] one = new float[outs[i].elements()];
+                    outputTensors[i].readFloats(0, one, one.length);
+                    System.arraycopy(one, 0, all, at, one.length);
+                    at += one.length;
+                }
+                return all;
             } catch (RuntimeException e) {
                 throw new IOException(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), e);
             }
@@ -156,7 +193,7 @@ final class SubjectGraphs {
         }
     }
 
-    /** The interpreter for a timing-only model: every output tensor gets a buffer, none is read back. */
+    /** The interpreter for a feature model (the tap encoder): every output gets a buffer and is read back joined. */
     @NonNull
     private static DepthMaker.Graph openTimingCpu(@NonNull File model) throws IOException {
         Interpreter.Options options = new Interpreter.Options()
@@ -185,7 +222,6 @@ final class SubjectGraphs {
     }
 
     private static final class TimingCpuGraph implements DepthMaker.Graph {
-        private static final float[] NOTHING = new float[0];
         private final Interpreter interpreter;
         private volatile boolean closed;
 
@@ -224,7 +260,25 @@ final class SubjectGraphs {
             } catch (RuntimeException e) {
                 throw new IOException(e.getMessage(), e);
             }
-            return NOTHING;
+            // Every output read back and joined, most channels first (the tap decoder's order).
+            int count = interpreter.getOutputTensorCount();
+            int[][] shapes = new int[count][];
+            int total = 0;
+            for (int i = 0; i < count; i++) {
+                shapes[i] = interpreter.getOutputTensor(i).shape();
+                total += interpreter.getOutputTensor(i).numElements();
+            }
+            float[] all = new float[total];
+            int at = 0;
+            for (Integer index : byChannelsDescending(shapes)) {
+                ByteBuffer bytes = (ByteBuffer) outputs.get(index);
+                bytes.rewind();
+                java.nio.FloatBuffer floats = bytes.asFloatBuffer();
+                int n = Math.min(floats.remaining(), total - at);
+                floats.get(all, at, n);
+                at += n;
+            }
+            return all;
         }
 
         @Override
