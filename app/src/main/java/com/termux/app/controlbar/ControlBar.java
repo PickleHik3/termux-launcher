@@ -34,7 +34,7 @@ import java.util.List;
  * raises the Workspace list ({@link WorkspaceList}) and a release over a row moves the window there.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
- * nothing until then; search opens the drawer's search. A Linux app has no touchpad yet, so its
+ * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
  * Mouse mode changes nothing.
  */
 public final class ControlBar implements TilingDesktop.FrontListener, ControlBarView.Listener {
