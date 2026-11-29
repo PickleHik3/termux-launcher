@@ -175,7 +175,7 @@ public final class ManagedWallpaper {
     }
 
     /**
-     * Copies a picture into the pending file the picker's cropper writes, so {@link #apply} can
+     * Copies a picture into the pending file the picker's framing step writes, so {@link #apply} can
      * promote it to the launcher's exact copy exactly as it does after a pick.
      *
      * @return the pending file's URI, or null when the copy failed
@@ -357,8 +357,8 @@ public final class ManagedWallpaper {
     }
 
     /**
-     * Where the picker's cropper writes the picture, and where every set stages its picture
-     * before {@link #apply}. A crop is moved out at once ({@code WallpaperSlots.adoptCroppedPhoto})
+     * Where the picker's framing step writes the picture, and where every set stages its picture
+     * before {@link #apply}. A framed photo is moved out at once ({@code WallpaperSlots.adoptFramedPhoto})
      * so a later set cannot overwrite a photo still waiting for Apply.
      */
     @NonNull
