@@ -1,0 +1,210 @@
+package com.termux.ai;
+
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.function.IntConsumer;
+
+import com.termux.ai.LayeredMakeJob.MaskResult;
+import com.termux.ai.LayeredMakeJob.Result;
+import com.termux.ai.LayeredMakeJob.Step;
+import com.termux.ai.LayeredMakeJob.SubjectResult;
+
+/**
+ * The real ports of {@link LayeredMakeJob}: the set download, the depth and subject runs (all
+ * through the facades the shell and the editor already use, so they run in the AI runtime process
+ * as it does for them) and the fill and cut, which run here on the making worker thread on plain
+ * arrays that are released when each call returns. One instance per make; holds the application
+ * context only.
+ */
+final class LayeredMakePorts implements LayeredMakeJob.Ports {
+    private final Context app;
+    /** The depth step in flight: its request handle and the latch its caller waits on. */
+    private final Object depthLock = new Object();
+    @Nullable private TaiDepth.Handle depthHandle;
+    @Nullable private CountDownLatch depthLatch;
+    private volatile boolean depthCancelled;
+
+    LayeredMakePorts(@NonNull Context app) {
+        this.app = app;
+    }
+
+    @NonNull
+    @Override
+    public TaiSubjectChoice.Outcome remembered() {
+        return TaiLayeredPhoto.recall(app);
+    }
+
+    @NonNull
+    @Override
+    public String depthModelId() {
+        return TaiDepth.modelId(app);
+    }
+
+    @NonNull
+    @Override
+    public Result download(@NonNull TaiLayeredSet set, boolean allowMetered, @NonNull IntConsumer percent) {
+        // The facade computes the same set from the same two answers.
+        JSONObject r = TaiLayeredPhoto.download(app, allowMetered, new TaiLayeredPhoto.Listener() {
+            @Override
+            public void onStart(long bytesToFetch, long setBytes) {
+                percent.accept(0);
+            }
+
+            @Override
+            public void onProgress(long doneBytes, long bytesToFetch) {
+                percent.accept(bytesToFetch <= 0L ? 100 : (int) Math.min(100L, doneBytes * 100L / bytesToFetch));
+            }
+        });
+        if (r.optBoolean("ok", false)) return Result.ok();
+        if (r.optBoolean("cancelled", false)) return Result.cancelled();
+        return Result.failed(r.optString("code", "download_failed"), r.optString("message", ""));
+    }
+
+    @NonNull
+    @Override
+    public Result depth(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent) {
+        CountDownLatch done = new CountDownLatch(1);
+        String[] failure = new String[1];
+        synchronized (depthLock) {
+            depthCancelled = false;
+            depthLatch = done;
+        }
+        TaiDepth.Handle handle = TaiDepth.start(app, photo, out, new TaiDepth.Listener() {
+            @Override
+            public void onDownloading(int p) {
+            }
+
+            @Override
+            public void onMaking(int p) {
+                percent.accept(p);
+            }
+
+            @Override
+            public void onDone(@NonNull File file) {
+                done.countDown();
+            }
+
+            @Override
+            public void onFailed(@NonNull String code) {
+                failure[0] = code;
+                done.countDown();
+            }
+        });
+        synchronized (depthLock) {
+            depthHandle = handle;
+            if (depthCancelled) handle.cancel();
+        }
+        try {
+            done.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            handle.cancel();
+            return Result.cancelled();
+        } finally {
+            synchronized (depthLock) {
+                depthHandle = null;
+                depthLatch = null;
+            }
+        }
+        if (depthCancelled) {
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+            return Result.cancelled();
+        }
+        return failure[0] == null ? Result.ok() : Result.failed(failure[0], "");
+    }
+
+    @NonNull
+    @Override
+    public SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
+                                 @NonNull IntConsumer percent) {
+        SubjectMaker.Result r = TaiSubject.run(app, photo, out, null, null, "", allowMetered, new TaiSubject.Listener() {
+            @Override
+            public void onDownloading(int p) {
+            }
+
+            @Override
+            public void onMaking(@NonNull String stage, int p) {
+                percent.accept(p);
+            }
+        });
+        return new SubjectResult(r.ok, r.cancelled, r.code, r.message, r.model);
+    }
+
+    @NonNull
+    @Override
+    public MaskResult inspect(@NonNull File mask) {
+        try {
+            LayeredImages.Gray gray = LayeredImages.decodeGray(mask);
+            return new MaskResult(true, "", "", LayeredMath.isEmpty(gray.pixels), Float.NaN);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            return new MaskResult(false, SubjectMaker.CODE_RUN_FAILED, "", false, Float.NaN);
+        }
+    }
+
+    @NonNull
+    @Override
+    public MaskResult cut(@NonNull File depth, float level, @NonNull File out) {
+        try {
+            LayeredImages.Gray gray = LayeredImages.decodeGray(depth);
+            float used = Float.isNaN(level) ? LayeredMath.defaultLevel(gray.pixels) : level;
+            byte[] mask = LayeredMath.depthCut(gray.pixels, used);
+            LayeredImages.writeGray(out, mask, gray.width, gray.height);
+            return new MaskResult(true, "", "", LayeredMath.isEmpty(mask), Math.max(0f, Math.min(1f, used)));
+        } catch (IOException e) {
+            return new MaskResult(false, SubjectMaker.CODE_WRITE_FAILED, "", false, Float.NaN);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return new MaskResult(false, SubjectMaker.CODE_OUT_OF_MEMORY, "", false, Float.NaN);
+        }
+    }
+
+    @NonNull
+    @Override
+    public Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out) {
+        try {
+            LayeredImages.Argb picture = LayeredImages.decodeArgb(photo);
+            int[] background = picture.pixels;
+            if (mask != null) {
+                LayeredImages.Gray gray = LayeredImages.decodeGray(mask);
+                byte[] plane = gray.width == picture.width && gray.height == picture.height ? gray.pixels
+                    : LayeredMath.resizePlane(gray.pixels, gray.width, gray.height, picture.width, picture.height);
+                background = LayeredFill.fill(picture.pixels, plane, picture.width, picture.height);
+            }
+            LayeredImages.writeRgb(out, background, picture.width, picture.height);
+            return Result.ok();
+        } catch (IOException e) {
+            return Result.failed(SubjectMaker.CODE_PHOTO_UNREADABLE, "");
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return Result.failed(SubjectMaker.CODE_OUT_OF_MEMORY, "");
+        }
+    }
+
+    @Override
+    public void cancel(@NonNull Step step) {
+        switch (step) {
+            case DOWNLOAD:
+                TaiLayeredPhoto.cancel();
+                break;
+            case DEPTH:
+                synchronized (depthLock) {
+                    depthCancelled = true;
+                    if (depthHandle != null) depthHandle.cancel();
+                    if (depthLatch != null) depthLatch.countDown();
+                }
+                break;
+            case SUBJECT:
+                TaiSubject.cancel();
+                break;
+            default:
+                break;
+        }
+    }
+}
