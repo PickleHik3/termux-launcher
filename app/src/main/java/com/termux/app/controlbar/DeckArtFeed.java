@@ -1,0 +1,199 @@
+package com.termux.app.controlbar;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.icon.AppDeckArt;
+import com.termux.app.launcher.icon.AppDeckArtCache;
+import com.termux.app.launcher.icon.AppDeckBead;
+import com.termux.app.launcher.icon.DockIconCache;
+import com.termux.app.launcher.model.LauncherAppEntry;
+
+import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The App deck's art for Home's pinned apps (control bar refinement, "Icons"): the masked circle
+ * and its reflection per app from {@link AppDeckArtCache}, the shared contact shadow and the
+ * notification bead. What the cache already holds is taken at once; the rest renders on one idle
+ * thread of its own and arrives on the main thread ({@link Sink#onArtArrived}), never rendered on
+ * the main thread. Nothing starts until a pinned app carries its catalogue entry.
+ */
+final class DeckArtFeed {
+
+    /** Art arrived for the apps last set, or the bead or shadow did: the deck is recorded again. */
+    interface Sink {
+        void onArtArrived();
+    }
+
+    @NonNull private final Context mContext;
+    @NonNull private final Sink mSink;
+    private final float mDensity;
+    @NonNull private final Handler mMain = new Handler(Looper.getMainLooper());
+    @Nullable private DockIconCache mSource;
+    @Nullable private AppDeckArtCache mCache;
+    @Nullable private ThreadPoolExecutor mExecutor;
+    @NonNull private AppDeckArt[] mArt = new AppDeckArt[0];
+    @Nullable private Bitmap mShadow;
+    private boolean mShadowAsked;
+    @Nullable private AppDeckBead mBead;
+    private int mBeadAccent;
+    private boolean mBeadAsked;
+    /** Bumped by every new set of apps, so art for an older set is dropped on arrival. */
+    private int mGeneration;
+
+    DeckArtFeed(@NonNull Context context, float density, @NonNull Sink sink) {
+        mContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        mDensity = density;
+        mSink = sink;
+    }
+
+    /** App {@code index}'s art, or null while it renders (or when it has no entry). */
+    @Nullable
+    AppDeckArt art(int index) {
+        return index >= 0 && index < mArt.length ? mArt[index] : null;
+    }
+
+    @Nullable
+    Bitmap shadow() {
+        return mShadow;
+    }
+
+    /** The bead in the accent last asked for, or null while it renders. */
+    @Nullable
+    AppDeckBead bead() {
+        return mBead;
+    }
+
+    /** The pinned apps now, in order: held art is taken at once, missing art is rendered off the main thread. */
+    void setApps(@NonNull List<ControlBarView.PinnedApp> apps) {
+        mGeneration++;
+        mArt = new AppDeckArt[apps.size()];
+        boolean any = false;
+        for (ControlBarView.PinnedApp app : apps) any |= app.entry != null;
+        if (!any) return;
+        AppDeckArtCache cache = cache();
+        DockIconCache source = mSource;
+        LauncherAppDataProvider provider = LauncherAppDataProvider.peekInstance();
+        // A new icon pack keys new renders; what the old one rendered is dropped.
+        if (source != null && provider != null && source.setIconPackIdentity(provider.iconPackIdentity())) {
+            cache.invalidateAll();
+            mShadow = null;
+            mShadowAsked = false;
+            mBead = null;
+            mBeadAsked = false;
+        }
+        final LauncherAppEntry[] missing = new LauncherAppEntry[apps.size()];
+        boolean render = false;
+        for (int i = 0; i < apps.size(); i++) {
+            LauncherAppEntry entry = apps.get(i).entry;
+            if (entry == null) continue;
+            AppDeckArt held = cache.peek(entry, mDensity);
+            if (held != null) mArt[i] = held;
+            else {
+                missing[i] = entry;
+                render = true;
+            }
+        }
+        askShadow();
+        if (!render) return;
+        final int generation = mGeneration;
+        executor().execute(() -> {
+            for (int i = 0; i < missing.length; i++) {
+                if (missing[i] == null) continue;
+                AppDeckArt art = cache.art(missing[i], mDensity);
+                if (art == null) continue;
+                final int index = i;
+                mMain.post(() -> {
+                    if (generation != mGeneration || index >= mArt.length) return;
+                    mArt[index] = art;
+                    mSink.onArtArrived();
+                });
+            }
+        });
+    }
+
+    /** The bead for {@code accent}: rendered off the main thread once per accent. */
+    void askBead(int accent) {
+        if (mCache == null) return;
+        if (mBeadAsked && mBeadAccent == accent) return;
+        mBeadAsked = true;
+        mBeadAccent = accent;
+        AppDeckArtCache cache = mCache;
+        executor().execute(() -> {
+            AppDeckBead bead = cache.bead(accent, mDensity);
+            mMain.post(() -> {
+                if (accent != mBeadAccent) return;
+                mBead = bead;
+                mSink.onArtArrived();
+            });
+        });
+    }
+
+    private void askShadow() {
+        if (mShadowAsked || mCache == null) return;
+        mShadowAsked = true;
+        AppDeckArtCache cache = mCache;
+        executor().execute(() -> {
+            Bitmap shadow = cache.shadow(mDensity);
+            mMain.post(() -> {
+                mShadow = shadow;
+                mSink.onArtArrived();
+            });
+        });
+    }
+
+    @NonNull
+    private AppDeckArtCache cache() {
+        AppDeckArtCache cache = mCache;
+        if (cache != null) return cache;
+        DockIconCache source = new DockIconCache(mContext.getResources(),
+            DockIconCache.memoryClassMb(mContext),
+            () -> mContext.getPackageManager().getDefaultActivityIcon(),
+            new DockIconCache.ArtworkSource() {
+                @Nullable @Override
+                public android.graphics.drawable.Drawable artwork(@NonNull LauncherAppEntry entry) {
+                    return artworkDetailed(entry).drawable;
+                }
+
+                @NonNull @Override
+                public com.termux.app.launcher.icon.LauncherIconStore.Artwork artworkDetailed(
+                        @NonNull LauncherAppEntry entry) {
+                    return LauncherAppDataProvider.getInstance(mContext).icons().artworkDetailed(entry);
+                }
+            });
+        mSource = source;
+        cache = new AppDeckArtCache(mContext.getResources(), DockIconCache.memoryClassMb(mContext),
+            source);
+        mCache = cache;
+        return cache;
+    }
+
+    /** One low-priority thread that ends when idle: the deck's renders are few and rare. */
+    @NonNull
+    private ThreadPoolExecutor executor() {
+        ThreadPoolExecutor executor = mExecutor;
+        if (executor != null) return executor;
+        executor = new ThreadPoolExecutor(1, 1, 5L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+            runnable -> {
+                Thread thread = new Thread(() -> {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                    runnable.run();
+                }, "ControlBarDeckArt");
+                thread.setDaemon(true);
+                return thread;
+            });
+        executor.allowCoreThreadTimeOut(true);
+        mExecutor = executor;
+        return executor;
+    }
+}

@@ -140,6 +140,34 @@ public final class AppDeckLayout {
             radiusPx = RADIUS_DP * density;
         }
 
+        /** Whether {@code other} stands exactly where this does, so nothing needs recording again. */
+        public boolean samePlace(@androidx.annotation.NonNull Geometry other) {
+            return deckLeft == other.deckLeft && deckTop == other.deckTop
+                && deckRight == other.deckRight && deckBottom == other.deckBottom
+                && pillLeft == other.pillLeft && pillRight == other.pillRight
+                && iconCentreY == other.iconCentreY && targetPx == other.targetPx
+                && firstSlotLeft == other.firstSlotLeft && perPage == other.perPage
+                && pages == other.pages && railCentreY == other.railCentreY
+                && radiusPx == other.radiusPx;
+        }
+
+        /** Takes {@code other}'s place. */
+        public void set(@androidx.annotation.NonNull Geometry other) {
+            deckLeft = other.deckLeft;
+            deckTop = other.deckTop;
+            deckRight = other.deckRight;
+            deckBottom = other.deckBottom;
+            pillLeft = other.pillLeft;
+            pillRight = other.pillRight;
+            iconCentreY = other.iconCentreY;
+            targetPx = other.targetPx;
+            firstSlotLeft = other.firstSlotLeft;
+            perPage = other.perPage;
+            pages = other.pages;
+            railCentreY = other.railCentreY;
+            radiusPx = other.radiusPx;
+        }
+
         public float deckWidth() {
             return deckRight - deckLeft;
         }

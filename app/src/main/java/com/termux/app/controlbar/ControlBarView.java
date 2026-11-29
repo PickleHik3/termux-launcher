@@ -1,5 +1,8 @@
 package com.termux.app.controlbar;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -15,6 +18,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
+import android.view.animation.PathInterpolator;
 import android.view.accessibility.AccessibilityEvent;
 
 import androidx.annotation.DrawableRes;
@@ -26,6 +30,12 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.R;
+import com.termux.app.ReducedMotion;
+import com.termux.app.launcher.icon.AppDeckArt;
+import com.termux.app.launcher.icon.AppDeckBead;
+import com.termux.app.launcher.notifications.NotificationDots;
+import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
+import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -182,6 +192,8 @@ public final class ControlBarView extends View {
         @NonNull public final CharSequence label;
         /** The app's package, which its notification dot is looked up by; null for none. */
         @Nullable public final String packageName;
+        /** The app's catalogue entry, which the App deck's art is rendered from; null draws {@link #icon}. */
+        @Nullable public final LauncherAppEntry entry;
 
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label) {
             this(icon, label, null);
@@ -189,9 +201,15 @@ public final class ControlBarView extends View {
 
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
                          @Nullable String packageName) {
+            this(icon, label, packageName, null);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName, @Nullable LauncherAppEntry entry) {
             this.icon = icon;
             this.label = label;
             this.packageName = packageName;
+            this.entry = entry;
         }
     }
 
@@ -289,6 +307,67 @@ public final class ControlBarView extends View {
     @NonNull private Set<String> mDotPackages = Collections.emptySet();
     @NonNull private final Runnable mHold = this::fireHold;
 
+    // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
+    @NonNull private final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
+    /** The bottom row is Home's App deck and tools pill (two rows, on Home, with pinned apps). */
+    private boolean mDeckShown;
+    @NonNull private final DeckDrawer mDeckDrawer;
+    @NonNull private final DeckArtFeed mArtFeed;
+    /** The app page in front, kept across every way back to Home but a home press. */
+    private int mAppPage;
+    /** Where the deck stands now, in pages: mid-swipe or settling it is between two. */
+    private float mPagePos;
+    /** The first pinned app on the page in front: {@link #mPinnedCells}' index 0. */
+    private int mPinnedFirst;
+    /** The press landed on the deck; a sideways swipe now flips its pages ({@link BarGesture#ownerFor}). */
+    private boolean mDownOnDeck;
+    /** A swipe on the deck owns the finger. */
+    private boolean mPaging;
+    private float mPageStartX;
+    private long mDownTime;
+    /** The app pressed (absolute index), or -1, and its scale now. */
+    private int mPressIndex = -1;
+    private float mPressScale = 1f;
+    private float mPressFrom = 1f;
+    private float mPressTo = 1f;
+    private float mPageFrom;
+    private float mPageTo;
+    @Nullable private ValueAnimator mPressAnimator;
+    @Nullable private ValueAnimator mPageAnimator;
+    @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
+    /** Reflections drawn: off under battery saver and the system's contrast asks. */
+    private boolean mReflections = true;
+    @NonNull private final BuiltinWidgetGlass.SystemWatch mSystemWatch;
+    @NonNull private final DeckDrawer.Source mDeckSource = new DeckDrawer.Source() {
+        @Override public int appCount() {
+            return mPinned.size();
+        }
+
+        @NonNull @Override public PinnedApp app(int index) {
+            return mPinned.get(index);
+        }
+
+        @Nullable @Override public AppDeckArt art(int index) {
+            return mArtFeed.art(index);
+        }
+
+        @Nullable @Override public android.graphics.Bitmap shadow() {
+            return mArtFeed.shadow();
+        }
+
+        @Nullable @Override public AppDeckBead bead() {
+            return mArtFeed.bead();
+        }
+
+        @Override public boolean dot(int index) {
+            return NotificationDots.shows(true, mPinned.get(index).packageName, mDotPackages);
+        }
+
+        @Override public boolean reflections() {
+            return mReflections;
+        }
+    };
+
     // The finger.
     private static final int TOUCH_NONE = 0;
     private static final int TOUCH_MARKS = 1;
@@ -361,6 +440,12 @@ public final class ControlBarView extends View {
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
             icon(R.drawable.ic_reading_battery_bolt));
+        mDeckDrawer = new DeckDrawer(mKit);
+        mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
+            mDeckDrawer.invalidateContent();
+            invalidate();
+        });
+        mSystemWatch = new BuiltinWidgetGlass.SystemWatch(context, this::readSystemAsks);
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
@@ -482,6 +567,9 @@ public final class ControlBarView extends View {
     /** Home's pinned apps, in order; the view keeps these icon instances. */
     public void setPinnedApps(@NonNull List<PinnedApp> apps) {
         mPinned = new ArrayList<>(apps);
+        mArtFeed.setApps(mPinned);
+        askBead();
+        mDeckDrawer.invalidateContent();
         place();
         invalidate();
     }
@@ -495,6 +583,8 @@ public final class ControlBarView extends View {
     public void setDotPackages(@NonNull Set<String> packages) {
         if (mDotPackages.equals(packages)) return;
         mDotPackages = packages.isEmpty() ? Collections.emptySet() : new HashSet<>(packages);
+        askBead();
+        mDeckDrawer.invalidateContent();
         invalidate();
     }
 
@@ -509,9 +599,15 @@ public final class ControlBarView extends View {
 
     public void setInks(int ink, int accent) {
         if (mKit.ink == ink && mKit.accent == accent) return;
+        boolean accentChanged = mKit.accent != accent;
         mKit.ink = ink;
         mKit.accent = accent;
         mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
+        if (accentChanged) {
+            // The bead and the plain dot wear the accent: the deck is recorded again.
+            askBead();
+            mDeckDrawer.invalidateContent();
+        }
         invalidate();
     }
 
@@ -618,6 +714,8 @@ public final class ControlBarView extends View {
         mStripRoom = 0f;
         mTopRowTop = 0f;
         mTopRowBottom = 0f;
+        mDeckShown = false;
+        mPinnedFirst = 0;
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
         List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown);
@@ -646,8 +744,78 @@ public final class ControlBarView extends View {
                 mTopRowTop = top;
                 mTopRowBottom = top + row;
             }
-            placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP), side, width - side);
+            if (tall && i == 1 && deckForm(rows)) {
+                placeDeckLine(rows, lines.get(i), top, top + row, side, width - side);
+            } else {
+                placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP), side, width - side);
+            }
             top += row;
+        }
+    }
+
+    /** Whether the two rows' bottom row is Home's App deck: on Home, holding the pinned apps. */
+    private static boolean deckForm(@NonNull ControlBarRows rows) {
+        return rows.home && rows.tools.contains(ControlBarTool.PINNED_APPS);
+    }
+
+    /**
+     * Places Home's bottom row as the App deck ({@link AppDeckLayout}): Home's other tools from
+     * the start, the tools pill (move, search) at the end, the deck between. Every glyph stands on
+     * the icons' centre line, above the rail's band.
+     */
+    private void placeDeckLine(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
+                               float rowTop, float rowBottom, float start, float end) {
+        float tool = dp(TOOL_DP);
+        float gap = dp(INNER_GAP_DP);
+        int leading = 0;
+        for (ControlBarTool each : rows.tools) if (each != ControlBarTool.PINNED_APPS) leading++;
+        int pillCells = 0;
+        for (ControlBarRows.Zone zone : zones) {
+            if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
+        }
+        mDeck.place(start + leading * (tool + gap), end, rowTop, rowBottom, tool, gap, pillCells,
+            mPinned.size(), mKit.density);
+        float cy = mDeck.iconCentreY;
+        float at = start;
+        for (ControlBarTool each : rows.tools) {
+            if (each == ControlBarTool.PINNED_APPS) continue;
+            mToolCells.add(new RectF(at, cy - tool / 2f, at + tool, cy + tool / 2f));
+            mToolOrder.add(each);
+            at += tool + gap;
+        }
+        float cell = mDeck.pillLeft + dp(AppDeckLayout.PILL_PAD_DP);
+        for (ControlBarRows.Zone zone : zones) {
+            if (zone != ControlBarRows.Zone.NAVIGATION && zone != ControlBarRows.Zone.SEARCH) continue;
+            mToolCells.add(new RectF(cell, cy - tool / 2f, cell + tool, cy + tool / 2f));
+            mToolOrder.add(zone == ControlBarRows.Zone.NAVIGATION ? ControlBarTool.NAVIGATION
+                : ControlBarTool.SEARCH);
+            cell += tool;
+        }
+        mDeckShown = true;
+        int last = mDeck.pages - 1;
+        if (mAppPage > last) {
+            mAppPage = last;
+            stopPageAnimation();
+            mPagePos = mAppPage;
+        } else if (!mPaging && !pageSettling()) {
+            mPagePos = mAppPage;
+        }
+        mPagePos = Math.max(0f, Math.min(last, mPagePos));
+        mDeckDrawer.setGeometry(mDeck);
+        placeVisiblePinned();
+    }
+
+    /** The page in front's pinned apps as cells, for touch and TalkBack. */
+    private void placeVisiblePinned() {
+        mPinnedCells.clear();
+        if (!mDeckShown) return;
+        mPinnedFirst = mAppPage * mDeck.perPage;
+        int shown = Math.min(mDeck.perPage, mPinned.size() - mPinnedFirst);
+        float cy = mDeck.iconCentreY;
+        float half = mDeck.targetPx / 2f;
+        for (int slot = 0; slot < shown; slot++) {
+            float left = mDeck.slotLeft(slot);
+            mPinnedCells.add(new RectF(left, cy - half, left + mDeck.targetPx, cy + half));
         }
     }
 
@@ -888,7 +1056,12 @@ public final class ControlBarView extends View {
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
         mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, mTopRowTop, mTopRowBottom, mCarried);
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx);
-        mTools.draw(canvas, mLitTool, mPinned, mDotPackages);
+        if (mDeckShown) {
+            mDeckDrawer.drawPlanes(canvas, mDeck);
+            mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
+        }
+        mTools.draw(canvas, mLitTool, mPinned, mDotPackages, !mDeckShown);
+        if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
     }
 
     // ---- touch -----------------------------------------------------------------------------------
@@ -937,6 +1110,10 @@ public final class ControlBarView extends View {
                 mDownOnSearch = false;
                 mDownOnBadge = false;
                 mSearchHeld = false;
+                mPaging = false;
+                mDownTime = event.getEventTime();
+                mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
+                    && y >= mDeck.deckTop && y <= mDeck.deckBottom;
                 if (mStrip.count() > 0 && y >= mTopRowTop && y <= mTopRowBottom
                         && mSlide.down(mStrip, x - mStripLeft)) {
                     mTouch = TOUCH_MARKS;
@@ -953,6 +1130,7 @@ public final class ControlBarView extends View {
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
                     mTouch = TOUCH_PINNED;
+                    if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (!mReading.isEmpty() && mReading.contains(x, y)) {
                     mTouch = TOUCH_READING;
@@ -982,6 +1160,10 @@ public final class ControlBarView extends View {
                     mListener.onAzTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
+                if (mPaging) {
+                    trackPages(x);
+                    return true;
+                }
                 // The first movement past the slop says which it is: up raises the Workspace list,
                 // sideways is the marks' slide, so a finger is never both.
                 BarGesture.Kind kind = mGesture.move(x, y);
@@ -994,6 +1176,7 @@ public final class ControlBarView extends View {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
+                    pressOut();
                     mAzUp = true;
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                     mListener.onAzTrack(event.getRawX(), event.getRawY());
@@ -1005,10 +1188,20 @@ public final class ControlBarView extends View {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
+                    pressOut();
                     mListUp = true;
                     mListRaisedAt = event.getEventTime();
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                     mListener.onListTrack(event.getRawX(), event.getRawY());
+                    return true;
+                }
+                // A sideways swipe that began on the deck flips app pages; off it, the bar's own.
+                if (mTouch != TOUCH_NONE && BarGesture.ownerFor(kind, x - mDownX, y - mDownY,
+                        mDownOnDeck, mDeckShown ? mDeck.pages : 1) == BarGesture.Owner.APP_PAGES) {
+                    removeCallbacks(mHold);
+                    mTouch = TOUCH_NONE;
+                    pressOut();
+                    startPaging(x);
                     return true;
                 }
                 if (mTouch == TOUCH_MARK_ROW && kind == BarGesture.Kind.OTHER) {
@@ -1032,10 +1225,19 @@ public final class ControlBarView extends View {
                     && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
                     mTouch = TOUCH_NONE;
                     removeCallbacks(mHold);
+                    pressOut();
                 }
                 return true;
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(mHold);
+                pressOut();
+                if (mPaging) {
+                    mPaging = false;
+                    mTouch = TOUCH_NONE;
+                    setAppPage(AppDeckLayout.settlePage(mAppPage, x - mPageStartX, mDeck.pageWidth(),
+                        event.getEventTime() - mDownTime, mTouchSlop, mDeck.pages), true);
+                    return true;
+                }
                 if (mListUp) {
                     mListUp = false;
                     mTouch = TOUCH_NONE;
@@ -1074,7 +1276,7 @@ public final class ControlBarView extends View {
                     mListener.onTool(mToolOrder.get(index));
                 } else if (touch == TOUCH_PINNED) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onPinnedApp(index);
+                    mListener.onPinnedApp(mPinnedFirst + index);
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onReading();
@@ -1089,6 +1291,12 @@ public final class ControlBarView extends View {
                 removeCallbacks(mHold);
                 mSlide.cancel();
                 mTouch = TOUCH_NONE;
+                pressOut();
+                if (mPaging) {
+                    // A cancelled swipe goes back to the page it left.
+                    mPaging = false;
+                    setAppPage(mAppPage, true);
+                }
                 if (mListUp) {
                     mListUp = false;
                     mListener.onListCancel();
@@ -1152,7 +1360,7 @@ public final class ControlBarView extends View {
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         RectF cell = mPinnedCells.get(index);
-        mListener.onPinnedAppHeld(index, new Rect(Math.round(cell.left), Math.round(cell.top),
+        mListener.onPinnedAppHeld(mPinnedFirst + index, new Rect(Math.round(cell.left), Math.round(cell.top),
             Math.round(cell.right), Math.round(cell.bottom)));
     }
 
@@ -1246,9 +1454,205 @@ public final class ControlBarView extends View {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mSystemWatch.start();
+        readSystemAsks();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         removeCallbacks(mHold);
+        mSystemWatch.stop();
+        if (mPressAnimator != null) mPressAnimator.cancel();
+        stopPageAnimation();
+        mPagePos = mAppPage;
+        mPressIndex = -1;
+        mPressScale = 1f;
+        mPressTo = 1f;
         super.onDetachedFromWindow();
+    }
+
+    /**
+     * Battery saver, outline text or high contrast changed (the launcher's reading of the system's
+     * ask for less transparency, as Home's widgets take it): reflections follow.
+     */
+    private void readSystemAsks() {
+        BuiltinWidgetGlass.SystemAsks asks = BuiltinWidgetGlass.SystemAsks.current(getContext());
+        boolean reflections = !(asks.batterySaver || asks.outlineText || asks.highContrast);
+        if (reflections == mReflections) return;
+        mReflections = reflections;
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
+    /** Whether reflections are drawn now, for tests. */
+    boolean reflectionsShown() {
+        return mDeckShown && mReflections;
+    }
+
+    // ---- the App deck's pages and press ----------------------------------------------------------
+
+    /** A home press: the deck goes back to its first app page (any other way back keeps it). */
+    public void resetAppPage() {
+        setAppPage(0, isShown());
+    }
+
+    /** The app page in front, for tests. */
+    int appPage() {
+        return mAppPage;
+    }
+
+    /** How many app pages the deck has; 1 when it is not shown. */
+    int appPageCount() {
+        return mDeckShown ? mDeck.pages : 1;
+    }
+
+    /** Where the deck stands, for tests. */
+    @NonNull
+    AppDeckLayout.Geometry deckGeometry() {
+        return mDeck;
+    }
+
+    boolean deckShown() {
+        return mDeckShown;
+    }
+
+    /** The pressed app's scale now, for tests. */
+    float pressScale() {
+        return mPressScale;
+    }
+
+    /** Brings app page {@code page} in front: settling over the swipe's time, or at once. */
+    void setAppPage(int page, boolean animate) {
+        if (!mDeckShown) {
+            mAppPage = Math.max(0, page);
+            mPagePos = mAppPage;
+            return;
+        }
+        int target = Math.max(0, Math.min(mDeck.pages - 1, page));
+        boolean changed = target != mAppPage;
+        mAppPage = target;
+        placeVisiblePinned();
+        mAccess.invalidateRoot();
+        if (!animate || ReducedMotion.isEnabled(getContext()) || mPagePos == target) {
+            stopPageAnimation();
+            mPagePos = target;
+            invalidate();
+        } else {
+            ValueAnimator animator = pageAnimator();
+            animator.cancel();
+            mPageFrom = mPagePos;
+            mPageTo = target;
+            animator.start();
+        }
+        if (changed) mAccess.sendEventForVirtualView(DECK_NODE, AccessibilityEvent.TYPE_VIEW_SCROLLED);
+    }
+
+    private void startPaging(float x) {
+        stopPageAnimation();
+        mPagePos = mAppPage;
+        mPaging = true;
+        mPageStartX = x;
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+    }
+
+    private void trackPages(float x) {
+        mPagePos = AppDeckLayout.dragPosition(mAppPage, x - mPageStartX, mDeck.pageWidth(), mDeck.pages);
+        invalidate();
+    }
+
+    private boolean pageSettling() {
+        return mPageAnimator != null && mPageAnimator.isRunning();
+    }
+
+    private void stopPageAnimation() {
+        if (mPageAnimator != null) mPageAnimator.cancel();
+    }
+
+    @NonNull
+    private ValueAnimator pageAnimator() {
+        ValueAnimator animator = mPageAnimator;
+        if (animator != null) return animator;
+        animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
+        animator.setInterpolator(mEase);
+        // The fraction, not the boxed value: a frame allocates nothing.
+        animator.addUpdateListener(a -> {
+            mPagePos = mPageFrom + (mPageTo - mPageFrom) * a.getAnimatedFraction();
+            invalidate();
+        });
+        mPageAnimator = animator;
+        return animator;
+    }
+
+    /** App {@code app} is pressed: it sinks to the press scale, its reflection with it. */
+    private void pressIn(int app) {
+        if (mPressAnimator != null) mPressAnimator.cancel();
+        mPressIndex = app;
+        mPressScale = 1f;
+        animatePress(AppDeckLayout.PRESS_SCALE, AppDeckLayout.PRESS_IN_MS);
+    }
+
+    /** The finger left the pressed app: it comes back, once. */
+    private void pressOut() {
+        if (mPressIndex < 0 || mPressTo == 1f) return;
+        animatePress(1f, AppDeckLayout.PRESS_OUT_MS);
+    }
+
+    private void animatePress(float to, long durationMs) {
+        mPressTo = to;
+        if (ReducedMotion.isEnabled(getContext()) || !isAttachedToWindow()) {
+            if (mPressAnimator != null) mPressAnimator.cancel();
+            mPressScale = to;
+            if (to == 1f) mPressIndex = -1;
+            invalidate();
+            return;
+        }
+        ValueAnimator animator = mPressAnimator;
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setInterpolator(mEase);
+            animator.addUpdateListener(a -> {
+                mPressScale = mPressFrom + (mPressTo - mPressFrom) * a.getAnimatedFraction();
+                invalidate();
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                private boolean mCancelled;
+
+                @Override public void onAnimationStart(Animator a) {
+                    mCancelled = false;
+                }
+
+                @Override public void onAnimationCancel(Animator a) {
+                    mCancelled = true;
+                }
+
+                @Override public void onAnimationEnd(Animator a) {
+                    if (!mCancelled && mPressTo == 1f) {
+                        mPressIndex = -1;
+                        mPressScale = 1f;
+                        invalidate();
+                    }
+                }
+            });
+            mPressAnimator = animator;
+        }
+        animator.cancel();
+        mPressFrom = mPressScale;
+        animator.setDuration(durationMs);
+        animator.start();
+    }
+
+    /** Asks for the notification bead in the accent when the deck has a dot to wear it. */
+    private void askBead() {
+        if (mDotPackages.isEmpty()) return;
+        for (PinnedApp app : mPinned) {
+            if (app.entry != null && NotificationDots.shows(true, app.packageName, mDotPackages)) {
+                mArtFeed.askBead(mKit.accent);
+                return;
+            }
+        }
     }
 
     // ---- accessibility ---------------------------------------------------------------------------
@@ -1265,6 +1669,8 @@ public final class ControlBarView extends View {
     static final int READING_NODE = 3000;
     /** The place badge on a Workspace, whose long click opens its menu. */
     static final int BADGE_NODE = 4000;
+    /** Home's App deck with more than one app page: "App page 1 of 3", scrolled forward and back. */
+    static final int DECK_NODE = 5000;
     /**
      * A mark's window menu rows as a screen reader's custom actions (#425): action ids from here,
      * one per row, clear of the framework's own action ids.
@@ -1293,6 +1699,8 @@ public final class ControlBarView extends View {
         if (tool >= 0) return TOOL_BASE + tool;
         int app = hit(mPinnedCells, x, y);
         if (app >= 0) return APP_BASE + app;
+        if (deckNodeShown() && x >= mDeck.deckLeft && x <= mDeck.deckRight && y >= mDeck.deckTop
+            && y <= mDeck.deckBottom) return DECK_NODE;
         return ExploreByTouchHelper.INVALID_ID;
     }
 
@@ -1304,6 +1712,11 @@ public final class ControlBarView extends View {
         Context context = getContext();
         // The badge is read as the place it names; its click and hold say what they do.
         if (id == BADGE_NODE) return badgeHoldable() || badgeTappable() ? placeSpoken(context) : null;
+        if (id == DECK_NODE) {
+            if (!deckNodeShown()) return null;
+            return getResources().getQuantityString(R.plurals.control_bar_app_page, mDeck.pages,
+                mAppPage + 1, mDeck.pages);
+        }
         if (id == READING_NODE) {
             if (mReading.isEmpty()) return null;
             ReadingValue value = mReadingValue;
@@ -1315,7 +1728,7 @@ public final class ControlBarView extends View {
         }
         if (id >= APP_BASE) {
             int index = id - APP_BASE;
-            return index < mPinnedCells.size() ? mPinned.get(index).label : null;
+            return index < mPinnedCells.size() ? mPinned.get(mPinnedFirst + index).label : null;
         }
         if (id >= TOOL_BASE) {
             int index = id - TOOL_BASE;
@@ -1332,7 +1745,7 @@ public final class ControlBarView extends View {
 
     /** Runs node {@code id}'s tap; false for an id with no node. */
     boolean clickVirtualView(int id) {
-        if (labelOf(id) == null || (id == BADGE_NODE && !mListEnabled)) return false;
+        if (labelOf(id) == null || (id == BADGE_NODE && !mListEnabled) || id == DECK_NODE) return false;
         // In edit mode a node's click is the bar's tap: it opens the card and launches nothing.
         if (mEditTap != null) {
             mEditTap.run();
@@ -1344,7 +1757,7 @@ public final class ControlBarView extends View {
             return true;
         }
         if (id == READING_NODE) mListener.onReading();
-        else if (id >= APP_BASE) mListener.onPinnedApp(id - APP_BASE);
+        else if (id >= APP_BASE) mListener.onPinnedApp(mPinnedFirst + id - APP_BASE);
         else if (id >= TOOL_BASE) mListener.onTool(mToolOrder.get(id - TOOL_BASE));
         else mListener.onMark(id);
         return true;
@@ -1353,6 +1766,10 @@ public final class ControlBarView extends View {
     @Nullable
     private RectF boundsOf(int id) {
         if (id == BADGE_NODE) return badgeHoldable() || badgeTappable() ? mBadge : null;
+        if (id == DECK_NODE) {
+            return deckNodeShown() ? new RectF(mDeck.deckLeft, mDeck.deckTop, mDeck.deckRight,
+                mDeck.deckBottom) : null;
+        }
         if (id == READING_NODE) return mReading.isEmpty() ? null : mReading;
         if (id >= APP_BASE) return id - APP_BASE < mPinnedCells.size() ? mPinnedCells.get(id - APP_BASE) : null;
         if (id >= TOOL_BASE) return id - TOOL_BASE < mToolCells.size() ? mToolCells.get(id - TOOL_BASE) : null;
@@ -1453,6 +1870,7 @@ public final class ControlBarView extends View {
             for (int i = 0; i < mStrip.count(); i++) ids.add(i);
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
+            if (deckNodeShown()) ids.add(DECK_NODE);
             if (!mReading.isEmpty()) ids.add(READING_NODE);
             if (badgeHoldable() || badgeTappable()) ids.add(BADGE_NODE);
         }
@@ -1479,6 +1897,15 @@ public final class ControlBarView extends View {
                     node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_CLICK,
                         getContext().getString(R.string.control_bar_workspace_list)));
+                }
+                return;
+            }
+            if (id == DECK_NODE) {
+                // Display only: no tap, but TalkBack can still change app pages.
+                node.setScrollable(true);
+                if (mAppPage > 0) node.addAction(AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD);
+                if (mAppPage < mDeck.pages - 1) {
+                    node.addAction(AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD);
                 }
                 return;
             }
@@ -1529,6 +1956,15 @@ public final class ControlBarView extends View {
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }
+            if (id == DECK_NODE && deckNodeShown()
+                    && (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
+                    || action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD)) {
+                int step = action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD ? 1 : -1;
+                int page = mAppPage + step;
+                if (page < 0 || page >= mDeck.pages) return false;
+                setAppPage(page, true);
+                return true;
+            }
             ControlBarRows rows = mRows;
             boolean mark = id >= 0 && id < TOOL_BASE && rows != null && !rows.home && id < mStrip.count();
             if (mark && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) {
@@ -1548,6 +1984,11 @@ public final class ControlBarView extends View {
             if (done) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
             return done;
         }
+    }
+
+    /** Whether the deck is a node of its own: shown, with more than one app page to scroll. */
+    private boolean deckNodeShown() {
+        return mDeckShown && mDeck.pages > 1;
     }
 
     /** The marks' row on a Workspace, beside the marks themselves: where a sideways swipe steps. */

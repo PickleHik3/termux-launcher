@@ -809,7 +809,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
-                app.packageName));
+                app.packageName, app.entry));
         }
         mView.setPinnedApps(apps);
     }

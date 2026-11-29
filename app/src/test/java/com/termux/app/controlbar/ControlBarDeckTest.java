@@ -1,0 +1,194 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+
+import com.termux.app.tiling.WindowKind;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Home's App deck: its pages, their swipe among the bar's gestures, and what TalkBack hears. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
+public class ControlBarDeckTest {
+
+    private static final int WIDTH = 360;
+    private static final int HEIGHT = 120;
+    private final List<String> heard = new ArrayList<>();
+    private ControlBarView view;
+    private long t;
+
+    @Before public void setUp() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        view = new ControlBarView(activity, new ControlBarView.Listener() {
+            @Override public void onMark(int index) { heard.add("mark " + index); }
+            @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
+            @Override public void onPinnedApp(int index) { heard.add("app " + index); }
+            @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
+                heard.add("held " + index);
+            }
+            @Override public void onBarHeld() { heard.add("bar held"); }
+            @Override public boolean onListRaise() { heard.add("list raise"); return true; }
+        });
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
+        view.setPinnedApps(apps);
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.setListEnabled(true);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+        t = SystemClock.uptimeMillis();
+    }
+
+    private AppDeckLayout.Geometry deck() {
+        return view.deckGeometry();
+    }
+
+    private float iconX(int slot) {
+        return deck().slotLeft(slot) + deck().targetPx / 2f;
+    }
+
+    private void touch(int action, float x, float y, long at) {
+        view.onTouchEvent(MotionEvent.obtain(t, t + at, action, x, y, 0));
+    }
+
+    private void swipe(float fromX, float toX, float y) {
+        touch(MotionEvent.ACTION_DOWN, fromX, y, 0);
+        float step = (toX - fromX) / 6f;
+        for (int i = 1; i <= 6; i++) touch(MotionEvent.ACTION_MOVE, fromX + step * i, y, 20L * i);
+        touch(MotionEvent.ACTION_UP, toX, y, 140L);
+    }
+
+    private void tap(float x, float y) {
+        touch(MotionEvent.ACTION_DOWN, x, y, 0);
+        touch(MotionEvent.ACTION_UP, x, y, 50L);
+    }
+
+    @Test public void twelvePinnedAppsFlowOntoThreePagesOfFiveAtThreeSixtyDp() {
+        assertTrue(view.deckShown());
+        assertEquals(5, deck().perPage);
+        assertEquals(48f, deck().targetPx, 1e-3f);
+        assertEquals(3, view.appPageCount());
+        assertEquals(0, view.appPage());
+    }
+
+    @Test public void aSidewaysSwipeOnTheDeckFlipsAppPagesAndATapLaunchesThatPagesApp() {
+        float y = deck().iconCentreY;
+        swipe(iconX(3), iconX(0), y);
+        assertEquals(1, view.appPage());
+        assertTrue("a swipe is no tap", heard.isEmpty());
+        tap(iconX(0), y);
+        assertEquals(Arrays.asList("app 5"), heard);
+        swipe(iconX(0), iconX(3), y);
+        assertEquals(0, view.appPage());
+    }
+
+    @Test public void theToolsPillsGlyphsStandOnTheIconsCentreLine() {
+        android.graphics.RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
+        assertEquals(deck().iconCentreY, search.centerY(), 1e-3f);
+        assertTrue(search.left >= deck().pillLeft && search.right <= deck().pillRight);
+        assertEquals(WIDTH - ControlBarView.SIDE_PAD_DP, deck().pillRight, 1e-3f);
+    }
+
+    @Test public void aSwipeOffTheDeckLeavesTheAppPage() {
+        // From the tools pill's Search across the deck: it began off the deck.
+        android.graphics.RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
+        swipe(search.centerX(), search.centerX() - 120f, search.centerY());
+        assertEquals(0, view.appPage());
+        assertTrue(heard.isEmpty());
+    }
+
+    @Test public void aSlideUpFromTheDeckStillRaisesTheList() {
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(1), y, 0);
+        touch(MotionEvent.ACTION_MOVE, iconX(1), y - 40f, 40L);
+        assertEquals("list raise", heard.get(0));
+        assertEquals(0, view.appPage());
+    }
+
+    @Test public void aPressedIconSinksAndComesBack() {
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_DOWN, iconX(2), y, 0);
+        assertEquals(AppDeckLayout.PRESS_SCALE, view.pressScale(), 1e-3f);
+        touch(MotionEvent.ACTION_UP, iconX(2), y, 50L);
+        assertEquals(1f, view.pressScale(), 1e-3f);
+        assertEquals(Arrays.asList("app 2"), heard);
+    }
+
+    @Test public void theDeckIsSpokenByItsPageAndScrolledByTalkBack() {
+        assertEquals("App page 1 of 3", view.labelOf(ControlBarView.DECK_NODE).toString());
+        AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.obtain();
+        view.populateMarkNodeForTest(ControlBarView.DECK_NODE, node);
+        assertTrue(node.isScrollable());
+        assertFalse(node.isClickable());
+        assertTrue(view.performMarkActionForTest(ControlBarView.DECK_NODE,
+            AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD));
+        assertEquals("App page 2 of 3", view.labelOf(ControlBarView.DECK_NODE).toString());
+        assertEquals("App 5", view.labelOf(ControlBarView.APP_BASE).toString());
+        assertTrue(view.performMarkActionForTest(ControlBarView.DECK_NODE,
+            AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD));
+        assertEquals(0, view.appPage());
+        assertFalse("nothing before the first page", view.performMarkActionForTest(
+            ControlBarView.DECK_NODE, AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD));
+    }
+
+    @Test public void aHomePressGoesBackToTheFirstAppPageAndAnyOtherReturnKeepsIt() {
+        view.setAppPage(2, false);
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL)), 1)));
+        assertFalse("a Workspace has no deck", view.deckShown());
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        assertEquals("back on Home, the page left", 2, view.appPage());
+        view.resetAppPage();
+        assertEquals(0, view.appPage());
+    }
+
+    @Test public void theKeyboardUpRowAndTheRailHaveNoDeck() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        assertFalse(view.deckShown());
+        assertFalse(view.reflectionsShown());
+        view.setForm(ControlBarForm.RAIL);
+        assertFalse(view.deckShown());
+    }
+
+    @Test public void oneAppPageHasNoRailNodeAndNoPageSwipe() {
+        view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam"),
+            new ControlBarView.PinnedApp(null, "Phone", "phone")));
+        assertEquals(1, view.appPageCount());
+        assertNull(view.labelOf(ControlBarView.DECK_NODE));
+        float y = deck().iconCentreY;
+        swipe(iconX(1), iconX(0) - 30f, y);
+        assertEquals(0, view.appPage());
+        assertTrue(heard.isEmpty());
+    }
+
+    @Test public void fewerAppsKeepThePageAndTheyStayAtTheFirstPagesPlaces() {
+        view.setAppPage(2, false);
+        view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam")));
+        assertEquals(0, view.appPage());
+        tap(iconX(0), deck().iconCentreY);
+        assertEquals(Arrays.asList("app 0"), heard);
+    }
+}

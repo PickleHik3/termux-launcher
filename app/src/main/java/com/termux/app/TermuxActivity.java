@@ -39273,7 +39273,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBarPinned.add(entry);
                 apps.add(new com.termux.app.controlbar.ControlBarView.PinnedApp(
                     provider.icons().artwork(entry), entry.label != null ? entry.label : "",
-                    entry.appRef.packageName));
+                    entry.appRef.packageName, entry));
             }
             return apps;
         }
