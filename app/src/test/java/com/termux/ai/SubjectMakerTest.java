@@ -367,6 +367,42 @@ public class SubjectMakerTest {
     }
 
     @Test
+    public void theEncoderGivenAnOutputSavesItsFeaturesForTheTaps() throws Exception {
+        FakeGraph graph = new FakeGraph() {
+            @Override public float[] run(float[] nchw) {
+                float[] all = new float[SamEmbedding.VALUES];
+                all[0] = 1.5f;
+                all[all.length - 1] = -2f;
+                return all;
+            }
+        };
+        File features = new File(folder.getRoot(), SamEmbedding.FILE);
+        SubjectMaker.Result result = maker(graph, new FakeProbe(4L * GB), null)
+            .make(TaiModelCatalog.SAM2_TINY_ENCODER_ID, folder.newFile("p.jpg"), model(), features, "gpu", QUIET);
+        assertTrue(result.code + " " + result.message, result.ok);
+        assertTrue(result.maskWritten);
+        assertEquals(SamEmbedding.BYTES, features.length());
+        float[][] maps = SamEmbedding.read(features);
+        assertEquals(1.5f, maps[0][0], 0f);
+        assertEquals(-2f, maps[2][maps[2].length - 1], 0f);
+        assertFalse(new File(features.getPath() + ".tmp").exists());
+    }
+
+    @Test
+    public void theEncoderWithTheWrongNumberOfValuesWritesNothing() throws Exception {
+        FakeGraph graph = new FakeGraph() {
+            @Override public float[] run(float[] nchw) { return new float[12]; }
+        };
+        File features = new File(folder.getRoot(), SamEmbedding.FILE);
+        SubjectMaker.Result result = maker(graph, new FakeProbe(4L * GB), null)
+            .make(TaiModelCatalog.SAM2_TINY_ENCODER_ID, folder.newFile("p.jpg"), model(), features, "cpu", QUIET);
+        assertFalse(result.ok);
+        assertEquals(SubjectMaker.CODE_WRITE_FAILED, result.code);
+        assertFalse(features.exists());
+        assertFalse(new File(features.getPath() + ".tmp").exists());
+    }
+
+    @Test
     public void theResultSaysWhichFloorsTheRunHadAndALoweredFloorLetsAnOrdinaryDipThrough() throws Exception {
         // 1.2 GB free: under the default 1.5 GB soft floor, over a 1 GB floor (hard 512 MB).
         FakeProbe probe = new FakeProbe(GB + 200L * MB);

@@ -16,7 +16,7 @@ import java.util.function.LongSupplier;
 
 /**
  * One make of a Layered photo, kept apart from Android, threads and services so it is tested end to
- * end with fake {@link Ports}: it runs the steps {@link Step}: download, depth, subject, fill, save,
+ * end with fake {@link Ports}: it runs the steps {@link Step}: download, depth, subject, objects, fill, save,
  * in order inside the photo's folder ({@link LayeredStore}), reports each step with its percent and
  * an overall percent that only grows, and ends done, failed (a plain reason) or cancelled.
  *
@@ -38,9 +38,11 @@ final class LayeredMakeJob {
     /** The named steps, with the share of the overall percent each covers. */
     enum Step {
         DOWNLOAD("download", 0, 30),
-        DEPTH("depth", 30, 25),
-        SUBJECT("subject", 55, 25),
-        FILL("fill", 80, 15),
+        DEPTH("depth", 30, 20),
+        SUBJECT("subject", 50, 20),
+        /** Tap-to-choose's encoder over the photo, so each tap later runs only the decoder. */
+        OBJECTS("objects", 70, 12),
+        FILL("fill", 82, 13),
         SAVE("save", 95, 5);
 
         @NonNull final String label;
@@ -141,6 +143,12 @@ final class LayeredMakeJob {
          * by the same rule as {@link #harden}.
          */
         @NonNull MaskResult cut(@NonNull File depth, float level, @NonNull File out);
+
+        /**
+         * Runs the tap-to-choose encoder over {@code photo} and saves its features at {@code out}
+         * ({@link SamEmbedding}). Only on a photo whose front is the subject model's.
+         */
+        @NonNull Result objects(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent);
 
         /** Fills the background of {@code photo} behind {@code mask} (null: nothing masked, copy the photo) at {@code out}. */
         @NonNull Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out);
@@ -295,6 +303,9 @@ final class LayeredMakeJob {
         if (!haveSubject) {
             Step step = Step.SUBJECT;
             long t = begin(step);
+            // A new automatic mask: one kept from earlier taps would no longer match it.
+            //noinspection ResultOfMethodCallIgnored
+            new File(dir, LayeredStore.SUBJECT_AUTO_FILE).delete();
             Choices found = findFront(step, photo, depthFile, subjectFile);
             if (found == null) return;
             choices = found.withClock(keptClock).withTilt(keptTilt);
@@ -309,6 +320,23 @@ final class LayeredMakeJob {
                 cancelDone();
                 return;
             }
+            report(step, 100);
+        }
+        File featuresFile = new File(dir, SamEmbedding.FILE);
+        if (choices.front == Front.SUBJECT && !(featuresFile.isFile() && featuresFile.length() > 0L)) {
+            // Not needed for the wallpaper: a failure leaves the tap tool to run it on its first tap.
+            Step step = Step.OBJECTS;
+            long t = begin(step);
+            Result r = ports.objects(photo, featuresFile, pct -> report(step, pct));
+            if (r.cancelled || isCancelled()) {
+                cancelDone();
+                return;
+            }
+            if (!r.ok) {
+                //noinspection ResultOfMethodCallIgnored
+                featuresFile.delete();
+            }
+            stepMs[step.ordinal()] = clock.getAsLong() - t;
             report(step, 100);
         }
         if (!(backgroundFile.isFile() && backgroundFile.length() > 0L)) {

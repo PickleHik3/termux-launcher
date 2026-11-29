@@ -27,6 +27,7 @@ class LayeredFakePorts implements LayeredMakeJob.Ports {
     /** The cut's answer; its level is what the fake reports back when the job asked for the default. */
     MaskResult cutResult = new MaskResult(true, "", "", false, 0.5f);
     Result fillResult = Result.ok();
+    Result objectsResult = Result.ok();
     /** Percents of a model the subject step fetches on the way (the CPU fallback); none by default. */
     int[] subjectDownload = new int[0];
 
@@ -41,6 +42,7 @@ class LayeredFakePorts implements LayeredMakeJob.Ports {
     @Nullable Runnable inDepth;
     @Nullable Runnable inSubject;
     @Nullable Runnable inFill;
+    @Nullable Runnable inObjects;
     /** When set, any call fails the test: a made photo runs nothing. */
     boolean forbidden;
 
@@ -125,6 +127,16 @@ class LayeredFakePorts implements LayeredMakeJob.Ports {
         if (cutResult.ok) write(out, "cut");
         return Float.isNaN(level) ? cutResult
             : new MaskResult(cutResult.ok, cutResult.code, cutResult.message, cutResult.empty, level);
+    }
+
+    @NonNull
+    @Override
+    public Result objects(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent) {
+        enter("objects");
+        percent.accept(50);
+        if (inObjects != null) inObjects.run();
+        if (objectsResult.ok) write(out, "features");
+        return objectsResult;
     }
 
     @NonNull
