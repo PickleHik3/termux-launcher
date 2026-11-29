@@ -27,7 +27,21 @@ public final class SamEmbedding {
     /** The file in a Layered photo's folder. */
     public static final String FILE = "objects.bin";
     static final int MAGIC = 0x454D4153; // "SAME" read little endian
-    static final int VERSION = 1;
+    /** 2: made on the CPU only; a version 1 file may hold a GPU run's unusable features. */
+    static final int VERSION = 2;
+
+    /** True when {@code file} is a whole features file of this version; anything else is made again. */
+    static boolean isCurrent(@androidx.annotation.NonNull java.io.File file) {
+        if (!file.isFile() || file.length() != BYTES) return false;
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(file))) {
+            byte[] head = new byte[8];
+            in.readFully(head);
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            return buffer.getInt() == MAGIC && buffer.getInt() == VERSION;
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
     /** The three feature maps' shapes, in the decoder's input order. */
     static final int[][] SHAPES = {{1, 256, 64, 64}, {1, 64, 128, 128}, {1, 32, 256, 256}};
     /** Values in all three. */

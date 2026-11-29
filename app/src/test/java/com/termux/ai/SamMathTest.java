@@ -152,4 +152,24 @@ public class SamMathTest {
     public void theWrongNumberOfValuesIsRefusedBeforeAnythingIsWritten() throws IOException {
         SamEmbedding.write(new File(temp.getRoot(), "objects.bin"), new float[3]);
     }
+
+    @Test
+    public void aFeaturesFileOfAnOlderVersionIsMadeAgain() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("sam").toFile();
+        java.io.File old = new java.io.File(dir, "objects.bin");
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(old, "rw")) {
+            file.setLength(SamEmbedding.BYTES);
+            java.nio.ByteBuffer head = java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            head.putInt(SamEmbedding.MAGIC).putInt(SamEmbedding.VERSION - 1);
+            file.write(head.array());
+        }
+        org.junit.Assert.assertFalse(SamEmbedding.isCurrent(old));
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(old, "rw")) {
+            java.nio.ByteBuffer head = java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            head.putInt(SamEmbedding.MAGIC).putInt(SamEmbedding.VERSION);
+            file.write(head.array());
+        }
+        org.junit.Assert.assertTrue(SamEmbedding.isCurrent(old));
+        org.junit.Assert.assertFalse(SamEmbedding.isCurrent(new java.io.File(dir, "missing.bin")));
+    }
 }

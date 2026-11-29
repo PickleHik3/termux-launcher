@@ -70,16 +70,15 @@ public final class LayeredTapping {
     }
 
     /**
-     * Runs the encoder over {@code photo} and saves its features at {@code out}: on the GPU on a
-     * phone whose subject model runs there, else (or when the GPU cannot open it) on the CPU.
+     * Runs the encoder over {@code photo} and saves its features at {@code out}, on the CPU:
+     * features made on pong's GPU gave the decoder nothing to find at any point, while the same
+     * photo's CPU features matched a desktop run, so the GPU is not used for them.
      */
     @WorkerThread
     @NonNull
     static SubjectMaker.Result encode(@NonNull Context app, @NonNull File photo, @NonNull File out,
                                       boolean allowMetered, @NonNull IntConsumer percent) {
-        boolean gpu = TaiLayeredPhoto.recall(app) == TaiSubjectChoice.Outcome.ORMBG;
-        return encode(app, photo, out, gpu ? SubjectMaker.ACCELERATOR_GPU : SubjectMaker.ACCELERATOR_CPU, allowMetered,
-            percent);
+        return encode(app, photo, out, SubjectMaker.ACCELERATOR_CPU, allowMetered, percent);
     }
 
     /** As above on {@code accelerator}; a GPU run that cannot open or run the encoder retries on the CPU. */
@@ -150,7 +149,7 @@ public final class LayeredTapping {
         }
         File features = featuresIn(dir);
         SubjectMaker.Result encoded = null;
-        if (remakeOn != null || !(features.isFile() && features.length() == SamEmbedding.BYTES)) {
+        if (remakeOn != null || !SamEmbedding.isCurrent(features)) {
             listener.onFindingObjects();
             encoded = remakeOn == null ? encode(app, photo, features, false, p -> { })
                 : encode(app, photo, features, remakeOn, false, p -> { });
