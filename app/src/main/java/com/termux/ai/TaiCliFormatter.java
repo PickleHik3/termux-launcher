@@ -213,7 +213,7 @@ public final class TaiCliFormatter {
             if (!model.isEmpty()) out.append("measure subject model: ").append(model).append('\n');
             JSONObject ms = result.optJSONObject("ms");
             if (ms != null) {
-                for (String step : new String[] {"download", "depth", "subject", "fill", "save"}) {
+                for (String step : new String[] {"download", "depth", "subject", "objects", "fill", "save"}) {
                     out.append("measure ").append(step).append(": ").append(ms.optLong(step, 0L)).append(" ms\n");
                 }
             }

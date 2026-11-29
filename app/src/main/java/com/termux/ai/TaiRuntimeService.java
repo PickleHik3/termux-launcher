@@ -456,7 +456,8 @@ public final class TaiRuntimeService extends Service {
 
     /** The depth maker runs on {@link #depthExecutor}; its cancel is a control operation, not one of these. */
     static boolean isDepthOperation(@NonNull String operation) {
-        return TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation) || TaiRuntimeIpc.OP_SUBJECT_MAKE.equals(operation);
+        return TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation) || TaiRuntimeIpc.OP_SUBJECT_MAKE.equals(operation)
+            || TaiRuntimeIpc.OP_SUBJECT_TAP.equals(operation);
     }
 
     /** Image generation runs on {@link #imageExecutor}; its cancel is a control operation, not one of these. */
@@ -648,6 +649,8 @@ public final class TaiRuntimeService extends Service {
             manager.depth().makeToEvents(body, sink);
         } else if (TaiRuntimeIpc.OP_SUBJECT_MAKE.equals(operation)) {
             manager.subject().makeToEvents(body, sink);
+        } else if (TaiRuntimeIpc.OP_SUBJECT_TAP.equals(operation)) {
+            manager.subject().tapToEvents(body, sink);
         } else if (TaiRuntimeIpc.OP_BENCH_RUN.equals(operation)) {
             manager.benchHost().benchRun(body, sink);
         } else if (TaiRuntimeIpc.OP_OPENAI_CHAT_STREAM.equals(operation)) {

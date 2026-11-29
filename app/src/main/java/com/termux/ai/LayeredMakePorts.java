@@ -142,6 +142,15 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
 
     @NonNull
     @Override
+    public Result objects(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent) {
+        SubjectMaker.Result r = LayeredTapping.encode(app, photo, out, false, percent);
+        if (r.ok) return Result.ok();
+        if (r.cancelled) return Result.cancelled();
+        return Result.failed(r.code, r.message);
+    }
+
+    @NonNull
+    @Override
     public MaskResult harden(@NonNull File mask) {
         try {
             LayeredImages.Gray gray = LayeredImages.decodeGray(mask);
@@ -204,6 +213,7 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
                 }
                 break;
             case SUBJECT:
+            case OBJECTS:
                 TaiSubject.cancel();
                 break;
             default:

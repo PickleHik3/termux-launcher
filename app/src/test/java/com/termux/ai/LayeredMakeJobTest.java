@@ -88,14 +88,15 @@ public class LayeredMakeJobTest {
         LayeredFakePorts ports = new LayeredFakePorts();
         Recorder sink = new Recorder();
         job(ports, sink, photo, Float.NaN).run();
-        assertEquals(Arrays.asList(Step.DOWNLOAD, Step.DEPTH, Step.SUBJECT, Step.FILL, Step.SAVE), sink.steps);
+        assertEquals(Arrays.asList(Step.DOWNLOAD, Step.DEPTH, Step.SUBJECT, Step.OBJECTS, Step.FILL, Step.SAVE),
+            sink.steps);
         for (int i = 1; i < sink.overall.size(); i++) {
             assertTrue("overall fell at " + i, sink.overall.get(i) >= sink.overall.get(i - 1));
         }
         assertEquals(100, (int) sink.overall.get(sink.overall.size() - 1));
         assertTrue(sink.events.contains("download:60"));
         assertNotNull(sink.done);
-        assertEquals(Arrays.asList("download", "depth", "subject", "harden", "fill"), ports.calls);
+        assertEquals(Arrays.asList("download", "depth", "subject", "harden", "objects", "fill"), ports.calls);
         for (int ms = 0; ms < sink.done.stepMs.length; ms++) assertTrue(sink.done.stepMs[ms] > 0L);
     }
 
@@ -275,7 +276,8 @@ public class LayeredMakeJobTest {
         assertEquals(2, ports.count("subject"));
         assertEquals(2, ports.count("download"));
         assertEquals(TaiModelCatalog.U2NET_SUBJECT_ID, retry.done.choices.model);
-        assertEquals(Arrays.asList(Step.SUBJECT, Step.FILL, Step.SAVE), retry.steps.subList(retry.steps.size() - 3, retry.steps.size()));
+        assertEquals(Arrays.asList(Step.SUBJECT, Step.OBJECTS, Step.FILL, Step.SAVE),
+            retry.steps.subList(retry.steps.size() - 4, retry.steps.size()));
     }
 
     @Test
@@ -300,7 +302,7 @@ public class LayeredMakeJobTest {
 
     @Test
     public void cancelAtAnyStepLeavesNoFolderBehind() {
-        for (Step step : new Step[] {Step.DOWNLOAD, Step.DEPTH, Step.SUBJECT, Step.FILL}) {
+        for (Step step : new Step[] {Step.DOWNLOAD, Step.DEPTH, Step.SUBJECT, Step.OBJECTS, Step.FILL}) {
             File sub = new File(root, "c" + step.ordinal());
             LayeredFakePorts ports = new LayeredFakePorts();
             Recorder sink = new Recorder();
@@ -310,6 +312,7 @@ public class LayeredMakeJobTest {
                 case DOWNLOAD: ports.inDownload = cancel; break;
                 case DEPTH: ports.inDepth = cancel; break;
                 case SUBJECT: ports.inSubject = cancel; break;
+                case OBJECTS: ports.inObjects = cancel; break;
                 default: ports.inFill = cancel; break;
             }
             holder[0] = new LayeredMakeJob(sub, photo, true, Float.NaN, ports, sink, () -> 1L);
@@ -357,6 +360,67 @@ public class LayeredMakeJobTest {
         assertNotNull(sink.done);
         assertTrue(sink.done.choices.made);
         assertTrue(none.calls.isEmpty());
+    }
+
+    @Test
+    public void theObjectsStepSavesTheTapFeaturesOnlyForASubjectModelFront() {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        job(ports, new Recorder(), photo, Float.NaN).run();
+        assertTrue(new File(dir(), SamEmbedding.FILE).isFile());
+        assertTrue(ports.calls.indexOf("objects") > ports.calls.indexOf("harden"));
+        assertTrue(ports.calls.indexOf("objects") < ports.calls.indexOf("fill"));
+
+        LayeredFakePorts depthCut = new LayeredFakePorts();
+        depthCut.remembered = TaiSubjectChoice.Outcome.NONE;
+        Recorder sink = new Recorder();
+        new LayeredMakeJob(new File(root, "cut"), photo, true, Float.NaN, depthCut, sink, () -> clock.addAndGet(5)).run();
+        assertNotNull(sink.done);
+        assertEquals(0, depthCut.count("objects"));
+        assertFalse(sink.steps.contains(Step.OBJECTS));
+        assertFalse(new File(new File(root, "cut"), SamEmbedding.FILE).exists());
+    }
+
+    @Test
+    public void aFailedObjectsStepStillMakesThePhotoAndLeavesNoFeatures() {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        ports.objectsResult = Result.failed("insufficient_memory", "");
+        Recorder sink = new Recorder();
+        job(ports, sink, photo, Float.NaN).run();
+        assertNotNull("the tap tool runs the encoder on its first tap instead", sink.done);
+        assertNull(sink.failedCode);
+        assertTrue(LayeredStore.isMade(dir()));
+        assertFalse(new File(dir(), SamEmbedding.FILE).exists());
+    }
+
+    @Test
+    public void aMadePhotoWithSavedTapsReopensAsItWasWithoutRunningAnyPort() throws Exception {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        job(ports, new Recorder(), photo, Float.NaN).run();
+        LayeredStore.Choices made = LayeredStore.readChoices(dir());
+        List<LayeredTaps.Tap> taps = Arrays.asList(new LayeredTaps.Tap(1, 0.2f, 0.3f, true),
+            new LayeredTaps.Tap(2, 0.6f, 0.4f, false));
+        LayeredStore.writeChoices(dir(), made.withTaps(taps, false));
+
+        LayeredFakePorts none = new LayeredFakePorts();
+        none.forbidden = true;
+        Recorder sink = new Recorder();
+        job(none, sink, null, Float.NaN).run();
+        assertNotNull(sink.done);
+        assertEquals(taps, sink.done.choices.taps);
+        assertTrue(none.calls.isEmpty());
+    }
+
+    @Test
+    public void aRemakeOfASoftMaskStartsWithNoTaps() throws Exception {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        job(ports, new Recorder(), photo, Float.NaN).run();
+        LayeredStore.Choices made = LayeredStore.readChoices(dir());
+        LayeredStore.writeChoices(dir(), new LayeredStore.Choices(made.front, made.model, made.level, made.empty,
+            true, made.createdAtMs, false, made.clock, false, true, Arrays.asList(new LayeredTaps.Tap(1, 0.5f, 0.5f, true))));
+        Recorder sink = new Recorder();
+        job(new LayeredFakePorts(), sink, null, Float.NaN).run();
+        assertNotNull(sink.done);
+        assertTrue("a new subject mask has no taps on it", sink.done.choices.taps.isEmpty());
     }
 
     @Test

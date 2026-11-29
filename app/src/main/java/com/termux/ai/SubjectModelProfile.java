@@ -38,7 +38,7 @@ final class SubjectModelProfile {
         TaiModelCatalog.U2NET_SUBJECT_ID, 320, Scale.DIVIDE_MAX, Norm.IMAGENET, Output.AS_IS, true);
     static final SubjectModelProfile ORMBG = new SubjectModelProfile(
         TaiModelCatalog.ORMBG_ID, 1024, Scale.DIVIDE_255, Norm.NONE, Output.MIN_MAX, true);
-    /** The SAM 2.1 Tiny image encoder: three feature maps, discarded this round, so a timing-only run. */
+    /** The SAM 2.1 Tiny image encoder: three feature maps, written as the tap features ({@link SamEmbedding}) when given an output, else only timed. */
     static final SubjectModelProfile SAM2_ENCODER = new SubjectModelProfile(
         TaiModelCatalog.SAM2_TINY_ENCODER_ID, 1024, Scale.DIVIDE_255, Norm.IMAGENET, Output.AS_IS, false);
 
