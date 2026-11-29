@@ -30,7 +30,7 @@ import java.util.List;
  * <p>A held mark opens that window's menu ({@link WindowMenu}, {@link WindowMenuView}, #425), as
  * the Window menu tool does for the focused window; the window is focused first, so the menu is
  * about the window in front. Dragging a held mark sideways reorders the windows; dragging it up
- * raises the Workspace list ({@link WorkspaceList}) and a release over a row moves the window there.
+ * opens the Switcher in carry mode ({@link Switcher}) and a lift over a chip moves the window there.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
  * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
@@ -385,11 +385,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     };
     @Nullable private ReadingSlot mReadings;
     @Nullable private ReadingCardView mReadingCard;
-    @Nullable private WorkspaceList mWorkspaceList;
+    @Nullable private Switcher mSwitcher;
+    /** The mark last held, whose window a carry up moves; -1 for none. */
+    private int mHeldMark = -1;
     @Nullable private WindowMenuView mWindowMenu;
     /** The window the open menu is for, or -1. */
     private long mMenuWindow = -1L;
-    /** A carried mark raised the Workspace list (#425): a drop there moves its window. */
+    /** A carried mark raised the Switcher (#425): a drop there moves its window. */
     private boolean mCarryingToList;
     @Nullable private com.termux.app.azrail.AzRail mAzRail;
 
@@ -767,7 +769,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Whether the raised bar stays up: a surface it opened is up, or edit mode brought it up. */
     private boolean keepsRaised() {
-        return mRaised || mMenuOpen || isReadingCardOpen() || isWindowMenuOpen() || isWorkspaceListOpen()
+        return mRaised || mMenuOpen || isReadingCardOpen() || isWindowMenuOpen() || isSwitcherOpen()
             || (mFullScreenHost != null && mFullScreenHost.surfaceOpen());
     }
 
@@ -1107,17 +1109,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mReadingCard.bind(mReadings.readings());
     }
 
-    // ---- the Workspace list (#429) ------------------------------------------------------------------
+    // ---- the Switcher (Terl spec B; it replaced the Workspace list) ----------------------------------
 
     /**
-     * Gives the bar its Workspace list: a slide up on the bar raises it ({@link WorkspaceList}),
-     * letting go on a row goes there; a tap on the Workspace chip opens it for a tap. Until this, a
-     * slide up does nothing.
+     * Gives the bar its Switcher: a swipe up on the bar opens it where the finger landed
+     * ({@link Switcher}), steps pick a place and a window and lifting goes there; the navigation
+     * button works it as a joystick; a tap on the Workspace chip opens it for a tap. Until this, a
+     * swipe up does nothing.
      */
-    public void attachWorkspaceList(@NonNull android.app.Activity activity, @NonNull WorkspaceList.Host host) {
-        if (mWorkspaceList != null) return;
-        mWorkspaceList = new WorkspaceList(activity, host);
+    public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
+        if (mSwitcher != null) return;
+        mSwitcher = new Switcher(activity, host);
         mView.setListEnabled(true);
+    }
+
+    /** A window picture arrived: an open Switcher shows it. */
+    public void onPictureArrived(long windowId) {
+        if (mSwitcher != null) mSwitcher.pictureArrived(windowId);
     }
 
     /**
@@ -1150,46 +1158,68 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mAzRail != null) mAzRail.cancel();
     }
 
-    /** Whether the Workspace list is up. */
-    public boolean isWorkspaceListOpen() {
-        return mWorkspaceList != null && mWorkspaceList.isOpen();
+    /** Whether the Switcher is up. */
+    public boolean isSwitcherOpen() {
+        return mSwitcher != null && mSwitcher.isOpen();
     }
 
-    /** Back puts the Workspace list away (or drops a rename); false when it was not up. */
-    public boolean closeWorkspaceList() {
-        return mWorkspaceList != null && mWorkspaceList.onBack();
+    /** Back or Esc puts the Switcher away; false when it was not up. */
+    public boolean closeSwitcher() {
+        return mSwitcher != null && mSwitcher.onBack();
     }
 
     @Override
-    public boolean onListRaise() {
-        if (mWorkspaceList == null) return false;
-        mWorkspaceList.raise(mView, mView.form().isRail());
-        return mWorkspaceList.isOpen();
+    public boolean onListRaise(float rawX, float rawY, boolean unlocked) {
+        if (mSwitcher == null) return false;
+        mSwitcher.raise(mView, mView.form().isRail(), rawX, rawY, unlocked);
+        return mSwitcher.isOpen();
     }
 
     @Override
     public void onListTrack(float rawX, float rawY) {
-        if (mWorkspaceList != null) mWorkspaceList.track(rawX, rawY);
+        if (mSwitcher != null) mSwitcher.track(rawX, rawY);
     }
 
     @Override
     public void onListRelease(float rawX, float rawY) {
-        if (mWorkspaceList != null) mWorkspaceList.release(rawX, rawY);
+        if (mSwitcher != null) mSwitcher.release(rawX, rawY);
     }
 
     @Override
     public void onListCancel() {
-        if (mWorkspaceList != null) mWorkspaceList.cancel();
+        if (mSwitcher != null) mSwitcher.cancel();
     }
 
     @Override
     public void onListSettleOpen() {
-        if (mWorkspaceList != null) mWorkspaceList.settleOpen();
+        if (mSwitcher != null) mSwitcher.settleOpen();
     }
 
     @Override
     public void onListHeldOpen() {
-        if (mWorkspaceList != null) mWorkspaceList.openHeld(mView, mView.form().isRail());
+        if (mSwitcher != null) mSwitcher.openHeld(mView, mView.form().isRail());
+    }
+
+    @Override
+    public boolean onJoystickOpen(float centerRawX, float centerRawY) {
+        if (mSwitcher == null) return false;
+        mSwitcher.raiseJoystick(mView, mView.form().isRail(), centerRawX, centerRawY);
+        return mSwitcher.isOpen();
+    }
+
+    @Override
+    public void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
+        if (mSwitcher != null) mSwitcher.joystick(dir);
+    }
+
+    @Override
+    public void onJoystickRelease() {
+        if (mSwitcher != null) mSwitcher.release(0f, 0f);
+    }
+
+    @Override
+    public void onJoystickCancel() {
+        if (mSwitcher != null) mSwitcher.cancel();
     }
 
     /** A home press: Home's App deck goes back to its first app page, as the wall to its Home page. */
@@ -1239,6 +1269,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
         long window = windowOfMark(index);
         if (window < 0) return;
+        mHeldMark = index;
         // The menu is about the window in front: the held one comes in front first. A minimised
         // one stays minimised (focusing it would show it); its menu offers Restore.
         ControlBarRows rows = mRows;
@@ -1442,30 +1473,32 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onMarkLifted(float rawX, float rawY) {
-        WorkspaceList list = mWorkspaceList;
-        if (list == null) return;
+        Switcher switcher = mSwitcher;
+        if (switcher == null) return;
         if (!mCarryingToList) {
-            // The list rises for the carried window: its rows light under the finger, no rename.
-            list.raiseToCarry(mView, mView.form().isRail());
-            mCarryingToList = list.isOpen();
+            // The Switcher opens in carry mode for the carried window: steps pick a place.
+            closeWindowMenu();
+            switcher.raiseToCarry(mView, mView.form().isRail(), rawX, rawY, windowOfMark(mHeldMark));
+            mCarryingToList = switcher.isOpen();
+            return;
         }
-        list.track(rawX, rawY);
+        switcher.track(rawX, rawY);
     }
 
     @Override
     public void onMarkDropped(int index, float rawX, float rawY) {
-        WorkspaceList list = mWorkspaceList;
-        if (list == null || !mCarryingToList) return;
+        Switcher switcher = mSwitcher;
+        if (switcher == null || !mCarryingToList) return;
         mCarryingToList = false;
-        Place place = list.drop(rawX, rawY);
+        Switcher.Drop drop = switcher.drop(rawX, rawY);
         long window = windowOfMark(index);
         WindowActions actions = mDesktop.windowActions();
-        if (place != null && window >= 0 && actions != null) actions.moveTo(window, place);
+        if (drop != null && window >= 0 && actions != null) actions.moveTo(window, drop.place);
     }
 
     @Override
     public void onMarkDragCancelled() {
-        if (mCarryingToList && mWorkspaceList != null) mWorkspaceList.cancel();
+        if (mCarryingToList && mSwitcher != null) mSwitcher.cancel();
         mCarryingToList = false;
     }
 
