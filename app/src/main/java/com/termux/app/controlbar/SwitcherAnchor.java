@@ -3,22 +3,21 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 /**
- * Where the Switcher's chips stand (Terl spec B, decided 2026-11-29), pure. Over a bar its centre
- * is the finger's x, clamped to keep the side gutter, and it stands just above the finger (never
- * below the bar's top or the keyboards' top). Beside a landscape rail it stands on the roomier
- * side of the rail, centred on the finger's y. It is as tall as its chips, capped by the room;
- * past that the chips scroll ({@link #scrollToShow}).
+ * Where the Switcher's chips stand (Terl spec B, decided 2026-11-29), pure. The focused place's
+ * chip is centred on the finger's start point, both ways; the other places extend above and below
+ * it in the places' own order. The card is its chips plus its padding. When it would run past the
+ * free room (under the status bar, over the bar or the keyboards, beside a rail, off a side) the
+ * whole column shifts, keeping its order and the focused chip as near the finger as the room
+ * allows. Taller than the room, the card fills it and the chips scroll ({@link #scrollToShow}).
  */
 public final class SwitcherAnchor {
 
-    /** The side gutter, in dp. */
-    public static final float GUTTER_DP = 16f;
-    /** The gap between the finger (or the rail) and the chips, in dp. */
-    public static final float LIFT_DP = 12f;
+    /** The card's padding around its chips, in dp; also the room the picked chip's growth needs. */
+    public static final float PAD_DP = 8f;
     /** The chips' widest, in dp. */
     public static final float WIDTH_DP = 264f;
 
-    /** The panel's box in the host, px. */
+    /** A box in the host, px. */
     public static final class Box {
         public final float left;
         public final float top;
@@ -41,37 +40,55 @@ public final class SwitcherAnchor {
         }
     }
 
+    /** The answer: the card, and each chip's box in the host as if the card did not scroll. */
+    public static final class Layout {
+        @NonNull public final Box card;
+        @NonNull public final Box[] chips;
+        /** The chips' width, px. */
+        public final float chipWidth;
+        /** The chips and padding all told, px: the card's content height. */
+        public final float contentHeight;
+        /** The content is taller than the card: the chips scroll. */
+        public final boolean scrolls;
+
+        Layout(@NonNull Box card, @NonNull Box[] chips, float chipWidth, float contentHeight) {
+            this.card = card;
+            this.chips = chips;
+            this.chipWidth = chipWidth;
+            this.contentHeight = contentHeight;
+            this.scrolls = contentHeight > card.height + 0.01f;
+        }
+    }
+
     private SwitcherAnchor() {}
 
     /**
-     * The panel for a host {@code hostW} x {@code hostH} whose free room starts at {@code topLimit}
-     * (the status inset), a bar spanning {@code barLeft..barRight} and {@code barTop..barBottom},
-     * the keyboards' top {@code keysTop} (the host's height when none), the finger at
-     * ({@code fingerX}, {@code fingerY}), chips {@code contentH} tall all told, at {@code density}.
+     * The layout for {@code count} chips {@code chipH} tall with {@code gap} between, the chip
+     * {@code focused} centred on the finger at ({@code fingerX}, {@code fingerY}), inside the free
+     * room {@code freeLeft..freeRight} x {@code freeTop..freeBottom} (the host less the insets, the
+     * bar, the keyboards and any rail), at {@code density}.
      */
     @NonNull
-    public static Box place(float hostW, float hostH, float topLimit, float barLeft, float barTop,
-                            float barRight, float barBottom, float keysTop, float fingerX,
-                            float fingerY, float contentH, boolean rail, float density) {
-        float gutter = GUTTER_DP * density;
-        float lift = LIFT_DP * density;
-        float top0 = Math.max(0f, topLimit) + gutter;
-        float floor = Math.min(hostH, keysTop);
-        if (rail) {
-            boolean railOnRight = (barLeft + barRight) / 2f > hostW / 2f;
-            float room = railOnRight ? barLeft - lift - gutter : hostW - gutter - (barRight + lift);
-            float width = Math.max(0f, Math.min(WIDTH_DP * density, room));
-            float left = railOnRight ? barLeft - lift - width : barRight + lift;
-            float bottomLimit = Math.min(floor, barBottom) - gutter;
-            float height = Math.max(0f, Math.min(contentH, bottomLimit - top0));
-            float top = clamp(fingerY - height / 2f, top0, bottomLimit - height);
-            return new Box(left, top, width, height);
+    public static Layout place(float freeLeft, float freeTop, float freeRight, float freeBottom,
+                               float fingerX, float fingerY, int count, int focused, float chipH,
+                               float gap, float density) {
+        float pad = PAD_DP * density;
+        float freeW = Math.max(0f, freeRight - freeLeft);
+        float freeH = Math.max(0f, freeBottom - freeTop);
+        int n = Math.max(0, count);
+        float chipW = Math.max(0f, Math.min(WIDTH_DP * density, freeW - 2f * pad));
+        float content = n == 0 ? 0f : n * chipH + (n - 1) * gap + 2f * pad;
+        float cardW = chipW + 2f * pad;
+        float cardH = Math.min(content, freeH);
+        int f = n == 0 ? 0 : Math.max(0, Math.min(focused, n - 1));
+        float focusedCentre = pad + f * (chipH + gap) + chipH / 2f;
+        float cardTop = clamp(fingerY - focusedCentre, freeTop, freeBottom - cardH);
+        float cardLeft = clamp(fingerX - cardW / 2f, freeLeft, freeRight - cardW);
+        Box[] chips = new Box[n];
+        for (int i = 0; i < n; i++) {
+            chips[i] = new Box(cardLeft + pad, cardTop + pad + i * (chipH + gap), chipW, chipH);
         }
-        float width = Math.max(0f, Math.min(WIDTH_DP * density, hostW - 2f * gutter));
-        float left = clamp(fingerX - width / 2f, gutter, hostW - gutter - width);
-        float bottom = Math.min(Math.min(fingerY, barTop), floor) - lift;
-        float height = Math.max(0f, Math.min(contentH, bottom - top0));
-        return new Box(left, bottom - height, width, height);
+        return new Layout(new Box(cardLeft, cardTop, cardW, cardH), chips, chipW, content);
     }
 
     /**

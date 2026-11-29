@@ -97,6 +97,10 @@ public final class Switcher {
     @NonNull private List<SwitcherChips.Chip> mChips = java.util.Collections.emptyList();
     @NonNull private Mode mMode = Mode.FINGER;
     /** The bar's box on screen at the opening, for the cancel band. */
+    /** The room's gutter at the screen's edges, and its gap from the bar, in dp. */
+    private static final float FREE_GUTTER_DP = 16f;
+    private static final float BAR_GAP_DP = 12f;
+
     private final int[] mBarAt = new int[2];
     private int mBarW;
     private int mBarH;
@@ -170,16 +174,37 @@ public final class Switcher {
         mOriginRawY = rawY;
         layer.getLocationOnScreen(mViewAt);
         int[] keys = keysTop(layer);
-        float contentH = SwitcherView.contentHeight(model.rows().size(), density);
         float barLeft = mBarAt[0] - mViewAt[0];
         float barTop = mBarAt[1] - mViewAt[1];
         android.graphics.Rect insets = new android.graphics.Rect();
         layer.getRootView().getWindowVisibleDisplayFrame(insets);
-        SwitcherAnchor.Box box = SwitcherAnchor.place(layer.getWidth(), layer.getHeight(),
-            Math.max(0, insets.top - mViewAt[1]), barLeft, barTop, barLeft + mBarW, barTop + mBarH,
-            keys[0], rawX - mViewAt[0], rawY - mViewAt[1], contentH, rail, density);
+        float hostW = layer.getWidth();
+        float hostH = layer.getHeight();
+        float gutter = FREE_GUTTER_DP * density;
+        float gap = BAR_GAP_DP * density;
+        float freeTop = Math.max(0, insets.top - mViewAt[1]) + gutter;
+        float floor = Math.min(hostH, keys[0]);
+        float freeLeft = gutter;
+        float freeRight = hostW - gutter;
+        float freeBottom;
+        if (rail) {
+            boolean railOnRight = barLeft + mBarW / 2f > hostW / 2f;
+            if (railOnRight) freeRight = Math.min(freeRight, barLeft - gap);
+            else freeLeft = Math.max(freeLeft, barLeft + mBarW + gap);
+            freeBottom = Math.min(floor, barTop + mBarH) - gutter;
+        } else {
+            freeBottom = Math.min(floor, barTop) - gap;
+        }
+        int focusedChip = 0;
+        for (int i = 0; i < model.rows().size(); i++) {
+            if (model.rows().get(i).front) focusedChip = i;
+        }
+        SwitcherAnchor.Layout layout = SwitcherAnchor.place(freeLeft, freeTop, freeRight, freeBottom,
+            rawX - mViewAt[0], rawY - mViewAt[1], model.rows().size(), focusedChip,
+            SwitcherView.CHIP_HEIGHT_DP * density, SwitcherView.CHIP_GAP_DP * density, density);
+        SwitcherAnchor.Box box = layout.card;
         if (box.width <= 0f || box.height <= 0f) return false;
-        float[] area = SwitcherView.cardArea(box.width, density);
+        float[] area = SwitcherView.cardArea(layout.chipWidth, density);
         mChips = SwitcherChips.of(model, area[0], area[1], SwitcherView.CARD_GAP_DP * density,
             SwitcherView.MIN_CARD_DP * density, SwitcherView.COUNT_DP * density, number -> focusedOf(stack, number));
         int start = 0;
@@ -202,7 +227,7 @@ public final class Switcher {
             @Override public void onTap(int chip, int slot) { tapped(chip, slot); }
             @Override public void onDismiss() { close(); }
         });
-        view.bind(box, mChips);
+        view.bind(layout, mChips);
         boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
             new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
