@@ -183,6 +183,26 @@ public class LayeredStoreTest {
     }
 
     @Test
+    public void tiltIsOffForAnOldFileAndRoundTripsWithTheChoices() throws Exception {
+        Choices made = new Choices(Front.SUBJECT, "u2net", Float.NaN, false, true, 7L, true);
+        org.json.JSONObject oldFile = new org.json.JSONObject(made.withTilt(true).toJson());
+        oldFile.remove("tilt");
+        assertFalse(Choices.parse(oldFile.toString()).tilt);
+        assertFalse(made.tilt);
+        Choices on = made.withTilt(true);
+        assertTrue(Choices.parse(on.toJson()).tilt);
+        assertTrue(on.madeNow().tilt);
+        assertTrue(on.withClock(LayeredStore.Clock.NEW_MAKE).tilt);
+        File dir = folder("tilt1");
+        LayeredStore.writeChoices(dir, made);
+        assertTrue(LayeredStore.writeTilt(dir, true));
+        Choices back = LayeredStore.readChoices(dir);
+        assertTrue(back.tilt);
+        assertEquals("u2net", back.model);
+        assertFalse(LayeredStore.writeTilt(folder("tilt2"), true));
+    }
+
+    @Test
     public void thePlainPhotoKindsPictureIsNotInThisStore() {
         assertNotEquals(LayeredStore.root(context), new File(context.getFilesDir(), "managed-wallpaper"));
         assertFalse(LayeredStore.root(context).getPath().contains("managed-wallpaper"));

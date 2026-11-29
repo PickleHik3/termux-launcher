@@ -177,9 +177,17 @@ public final class LayeredStore {
         public final boolean hard;
         /** The wallpaper clock; {@link Clock#OFF} for a file without one. */
         @NonNull public final Clock clock;
+        /** Wallpaper tilt: the layers move as the phone is tilted; false for a file without it. */
+        public final boolean tilt;
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
                        long createdAtMs, boolean hard, @NonNull Clock clock) {
+            this(front, model, level, empty, made, createdAtMs, hard, clock, false);
+        }
+
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs, boolean hard, @NonNull Clock clock, boolean tilt) {
+            this.tilt = tilt;
             this.front = front;
             this.model = model;
             this.level = level;
@@ -199,7 +207,13 @@ public final class LayeredStore {
         /** These choices with {@code next} as the wallpaper clock. */
         @NonNull
         public Choices withClock(@NonNull Clock next) {
-            return new Choices(front, model, level, empty, made, createdAtMs, hard, next);
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, next, tilt);
+        }
+
+        /** These choices with Wallpaper tilt {@code on} or off. */
+        @NonNull
+        public Choices withTilt(boolean on) {
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, on);
         }
 
         /** Choices whose mask is not hardened (the schema before {@link #hard}). */
@@ -210,7 +224,7 @@ public final class LayeredStore {
 
         @NonNull
         public Choices madeNow() {
-            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock);
+            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock, tilt);
         }
 
         @NonNull
@@ -218,7 +232,7 @@ public final class LayeredStore {
             try {
                 JSONObject json = new JSONObject().put("version", SCHEMA_VERSION).put("front", front.stored)
                     .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs)
-                    .put("hard", hard).put("clock", clock.toJson());
+                    .put("hard", hard).put("clock", clock.toJson()).put("tilt", tilt);
                 if (!Float.isNaN(level)) json.put("level", (double) level);
                 return json.toString();
             } catch (JSONException e) {
@@ -236,7 +250,8 @@ public final class LayeredStore {
                 float level = json.has("level") ? (float) json.optDouble("level", Double.NaN) : Float.NaN;
                 return new Choices(Front.parse(json.optString("front", "")), json.optString("model", ""), level,
                     json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L),
-                    json.optBoolean("hard", false), Clock.parse(json.optJSONObject("clock")));
+                    json.optBoolean("hard", false), Clock.parse(json.optJSONObject("clock")),
+                    json.optBoolean("tilt", false));
             } catch (JSONException e) {
                 return null;
             }
@@ -414,6 +429,20 @@ public final class LayeredStore {
         if (choices.clock.equals(clock)) return true;
         try {
             writeChoices(dir, choices.withClock(clock));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Saves Wallpaper tilt {@code on} into {@code dir}'s choices, the rest kept; false when there are none to keep. */
+    @WorkerThread
+    public static boolean writeTilt(@NonNull File dir, boolean on) {
+        Choices choices = readChoices(dir);
+        if (choices == null) return false;
+        if (choices.tilt == on) return true;
+        try {
+            writeChoices(dir, choices.withTilt(on));
             return true;
         } catch (IOException e) {
             return false;
