@@ -248,7 +248,7 @@ public final class Switcher {
     }
 
     /** The keyboards' and extra keys' top in {@code layer}, as the bar's other cards read it. */
-    private static int keysTop(@NonNull ViewGroup layer) {
+    static int keysTop(@NonNull ViewGroup layer) {
         int top = layer.getHeight();
         View root = layer.getRootView();
         int[] hl = new int[2];

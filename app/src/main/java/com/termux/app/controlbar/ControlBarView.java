@@ -148,6 +148,14 @@ public final class ControlBarView extends View {
         default void onAzCancel() {
         }
 
+        /**
+         * A finger slid up on the bar ({@link QuickReplyGesture#OPEN_DP}), not from Search or the
+         * four-arrow button: the quick reply's card opens. False when it could not.
+         */
+        default boolean onQuickReplyOpen() {
+            return false;
+        }
+
         /** A tap on the place badge, or the bar's Switcher action: the Switcher opens and stays. */
         default void onListHeldOpen() {
         }
@@ -280,6 +288,10 @@ public final class ControlBarView extends View {
     };
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
+    /** Whether a slide up on the bar opens the quick reply ({@link #setQuickReplyEnabled}). */
+    private boolean mReplyEnabled;
+    /** A slide up past the slop that may still open the quick reply once it travels far enough. */
+    private boolean mReplyArmed;
     /** A slide up from Search has raised the A–Z rail, and the finger now belongs to it. */
     private boolean mAzUp;
     /** Whether the press landed on the Search tool. */
@@ -601,6 +613,11 @@ public final class ControlBarView extends View {
     }
 
     /** Whether a slide up from the Search tool raises the A–Z rail (#437). */
+    /** Lets a slide up on the bar (not from Search or the four-arrow button) open the quick reply. */
+    public void setQuickReplyEnabled(boolean enabled) {
+        mReplyEnabled = enabled;
+    }
+
     public void setAzEnabled(boolean enabled) {
         mAzEnabled = enabled;
     }
@@ -1576,6 +1593,7 @@ public final class ControlBarView extends View {
                 mMarkHeld = false;
                 endCarry();
                 mAzUp = false;
+                mReplyArmed = false;
                 mDownRawX = event.getRawX();
                 mDownOnSearch = false;
                 mDownOnBadge = false;
@@ -1672,6 +1690,27 @@ public final class ControlBarView extends View {
                     mListener.onAzTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
+                // A slide up anywhere else on the bar (the four-arrow button kept its finger
+                // above) is the quick reply's: armed past the slop, it opens once it has travelled
+                // far enough up. Search's slide is the A-Z rail's alone, even when the rail cannot rise.
+                if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
+                        && mTouch != TOUCH_NONE && !mDownOnSearch) {
+                    removeCallbacks(mHold);
+                    mSlide.cancel();
+                    mTouch = TOUCH_NONE;
+                    pressOut();
+                    mReplyArmed = true;
+                }
+                if (mReplyArmed) {
+                    if (QuickReplyGesture.opens(x - mDownX, y - mDownY,
+                            getResources().getDisplayMetrics().density)) {
+                        mReplyArmed = false;
+                        if (mListener.onQuickReplyOpen()) {
+                            com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                        }
+                    }
+                    return true;
+                }
                 // A sideways swipe that began on the deck flips app pages; off it, the bar's own.
                 if (mTouch != TOUCH_NONE && BarGesture.ownerFor(kind, x - mDownX, y - mDownY,
                         mDownOnDeck, mDeckShown ? mDeck.pages : 1) == BarGesture.Owner.APP_PAGES) {
@@ -1709,6 +1748,7 @@ public final class ControlBarView extends View {
                 removeCallbacks(mHold);
                 removeCallbacks(mThumbHold);
                 pressOut();
+                mReplyArmed = false;
                 if (mJoyUp) {
                     stopJoystick();
                     mTouch = TOUCH_NONE;
@@ -1780,6 +1820,7 @@ public final class ControlBarView extends View {
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(mHold);
                 removeCallbacks(mThumbHold);
+                mReplyArmed = false;
                 if (mJoyUp) {
                     stopJoystick();
                     mListener.onJoystickCancel();

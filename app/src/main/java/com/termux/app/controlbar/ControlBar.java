@@ -387,6 +387,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private ReadingSlot mReadings;
     @Nullable private ReadingCardView mReadingCard;
     @Nullable private Switcher mSwitcher;
+    @Nullable private QuickReply mQuickReply;
     /** The mark last held, whose window a carry up moves; -1 for none. */
     private int mHeldMark = -1;
     @Nullable private WindowMenuView mWindowMenu;
@@ -1198,6 +1199,41 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onJoystickCancel() {
         if (mSwitcher != null) mSwitcher.cancel();
+    }
+
+    // ---- the quick reply ------------------------------------------------------------------------
+
+    /**
+     * Gives the bar its quick reply ({@link QuickReply}): a slide up on the bar, not from Search or
+     * the four-arrow button, opens a card to answer the newest conversation.
+     */
+    public void attachQuickReply(@NonNull android.app.Activity activity, @NonNull QuickReply.Host host) {
+        if (mQuickReply != null) return;
+        mQuickReply = new QuickReply(activity, host);
+        mView.setQuickReplyEnabled(true);
+    }
+
+    @Override
+    public boolean onQuickReplyOpen() {
+        if (mQuickReply == null) return false;
+        if (mSwitcher != null) mSwitcher.close();
+        return mQuickReply.open(mView);
+    }
+
+    /** Whether the quick reply's card is up. */
+    public boolean isQuickReplyOpen() {
+        return mQuickReply != null && mQuickReply.isOpen();
+    }
+
+    /** Back or Esc closes the quick reply; false when it was not up. */
+    public boolean closeQuickReply() {
+        return mQuickReply != null && mQuickReply.onBack();
+    }
+
+    /** The open quick reply's field, which the launcher keyboard types into; null when none. */
+    @Nullable
+    public android.widget.EditText quickReplyField() {
+        return mQuickReply == null ? null : mQuickReply.field();
     }
 
     /** A home press: Home's App deck goes back to its first app page, as the wall to its Home page. */

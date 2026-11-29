@@ -24,9 +24,10 @@ import java.util.function.Supplier;
  * system keyboard; while the Assistant place owns the keyboard (TypingClaim.Owner.ASSISTANT)
  * every key lands here, and what the field has no use for is swallowed so nothing reaches the
  * terminal hidden behind the page. Enter sends, as the Send button does; Shift+Enter is a
- * newline; while an answer streams Enter does nothing (Stop stays a button).
+ * newline; while an answer streams Enter does nothing (Stop stays a button). The bar's quick
+ * reply types into its field through the same keys.
  */
-final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValueInterceptor {
+public final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValueInterceptor {
 
     private final Supplier<EditText> target;
     private final Consumer<EditText> onEnter;
@@ -36,7 +37,7 @@ final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValueInterc
      * @param target  the field the keys edit now: whichever of the page's fields has focus, or null
      * @param onEnter what Enter does for that field (the composer sends; the search does nothing)
      */
-    AssistantFieldKeys(@NonNull Supplier<EditText> target, @NonNull Consumer<EditText> onEnter,
+    public AssistantFieldKeys(@NonNull Supplier<EditText> target, @NonNull Consumer<EditText> onEnter,
                        @NonNull ClipboardText clipboard) {
         this.target = target;
         this.onEnter = onEnter;
