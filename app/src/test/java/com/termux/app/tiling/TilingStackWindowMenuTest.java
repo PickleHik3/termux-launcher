@@ -156,16 +156,26 @@ public class TilingStackWindowMenuTest {
     }
 
     @Test
-    public void aMinimisedWindowLeavesItsTabsOrStackFirst() {
+    public void aMinimisedWindowLeavesItsStackFirstButATabGroupGoesWhole() {
         TilingStack stack = TilingStack.empty(1);
-        long[] w = workspaceWith(stack, 2);
+        long[] w = workspaceWith(stack, 3);
         stack.joinTab(w[1], w[0]);
 
         assertTrue(stack.setMinimised(w[1], true));
 
-        assertEquals(Arrays.asList(Arrays.asList(w[0]), Arrays.asList(w[1])), groups(stack));
-        assertFalse(stack.joinTab(w[0], w[1]));
-        assertFalse(stack.stack(w[0], w[1]));
+        // The tab group minimises as one, its tabs kept together.
+        assertEquals(Arrays.asList(Arrays.asList(w[0], w[1]), Arrays.asList(w[2])), groups(stack));
+        assertTrue(stack.window(w[0]).isMinimised());
+        assertFalse(stack.joinTab(w[2], w[1]));
+        assertFalse(stack.stack(w[2], w[1]));
+
+        // A stacked window leaves its column first.
+        TilingStack stacked = TilingStack.empty(1);
+        long[] s = workspaceWith(stacked, 2);
+        assertTrue(stacked.stack(s[1], s[0]));
+        assertTrue(stacked.setMinimised(s[1], true));
+        assertEquals(Arrays.asList(Arrays.asList(s[0]), Arrays.asList(s[1])), groups(stacked));
+        assertFalse(stacked.window(s[0]).isMinimised());
     }
 
     @Test

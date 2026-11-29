@@ -698,11 +698,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mView.isResizingGap()) endDragOnChange();
         Place place = mStack.placeOf(windowId);
         TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
-        // Its column is kept aside, so it comes back at the width it had.
+        // Its column is kept aside, so it comes back at the width it had: a tab group's column is
+        // its shown tab's, and the group comes back showing that tab.
+        int g = workspace == null ? -1 : groupIndexOf(workspace, windowId);
+        long top = g < 0 ? windowId : workspace.groups().get(g).active().id();
         ScrollingLayoutPolicy.Column column = minimised && workspace != null
-            ? ScrollingColumns.columnOf(mScrolling.get(workspace), windowId) : null;
+            ? ScrollingColumns.columnOf(mScrolling.get(workspace), top) : null;
         if (!mStack.setMinimised(windowId, minimised)) return false;
-        if (column != null) mMinimisedColumns.put(windowId, column);
+        if (column != null) mMinimisedColumns.put(top, column);
         focusChanged();
         return true;
     }
