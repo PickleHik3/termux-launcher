@@ -1841,7 +1841,7 @@ public final class ControlBarView extends View {
      */
     private void readSystemAsks() {
         BuiltinWidgetGlass.SystemAsks asks = BuiltinWidgetGlass.SystemAsks.current(getContext());
-        boolean sheen = CapsuleLook.sheenWanted(asks.batterySaver, asks.highContrast);
+        boolean sheen = CapsuleLook.sheenWanted(asks.batterySaver, asks.outlineText, asks.highContrast);
         if (sheen != mKit.capsule.sheen()) {
             mKit.capsule.setSheen(sheen);
             invalidate();
@@ -1851,6 +1851,11 @@ public final class ControlBarView extends View {
         mReflections = reflections;
         mDeckDrawer.invalidateContent();
         invalidate();
+    }
+
+    /** Whether the capsules' sheen is drawn now, for tests. */
+    boolean sheenShown() {
+        return mKit.capsule.sheen();
     }
 
     /** Whether reflections are drawn now, for tests. */

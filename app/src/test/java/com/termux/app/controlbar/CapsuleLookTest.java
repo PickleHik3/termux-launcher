@@ -38,10 +38,11 @@ public class CapsuleLookTest {
     }
 
     @Test public void batterySaverAndHighContrastDropTheSheenOnly() {
-        assertTrue(CapsuleLook.sheenWanted(false, false));
-        assertFalse(CapsuleLook.sheenWanted(true, false));
-        assertFalse(CapsuleLook.sheenWanted(false, true));
-        assertFalse(CapsuleLook.sheenWanted(true, true));
+        assertTrue(CapsuleLook.sheenWanted(false, false, false));
+        assertFalse(CapsuleLook.sheenWanted(true, false, false));
+        assertFalse(CapsuleLook.sheenWanted(false, true, false));
+        assertFalse(CapsuleLook.sheenWanted(false, false, true));
+        assertFalse(CapsuleLook.sheenWanted(true, true, true));
     }
 
     @Test public void theSheenBandIsShortAndNeverPastTheCapsulesMiddle() {

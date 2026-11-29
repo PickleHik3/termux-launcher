@@ -50,10 +50,12 @@ public final class CapsuleLook {
     }
 
     /**
-     * Whether the sheen is drawn: not under battery saver or the system's high-contrast ask, which
-     * keep the border and the tint.
+     * Whether the sheen is drawn: not under battery saver or the system's high-contrast asks
+     * (outline text and the contrast level, as the deck's reflections take them), which keep the
+     * border and the tint.
      */
-    public static boolean sheenWanted(boolean batterySaver, boolean highContrast) {
-        return !(batterySaver || highContrast);
+    public static boolean sheenWanted(boolean batterySaver, boolean outlineText,
+                                      boolean highContrast) {
+        return !(batterySaver || outlineText || highContrast);
     }
 }
