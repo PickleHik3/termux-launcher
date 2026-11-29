@@ -147,6 +147,10 @@ temperature 14–15 sp weight 500).
   no layout runs per frame. The terminal's room changes in one step. The policy that predicts the
   geometry and the one that settles it are the same (one owner, parity test; see
   [`motion-invariants-2026-10-30.md`](motion-invariants-2026-10-30.md)).
+- **Glass during a morph**: the bar is laid out once at the union of both shapes and only its
+  outline clip moves (a reused path); blur and frost follow the clip. The refracted rim and lens
+  band are rebuilt only at rest, so for the morph's ~300 ms the moving edge is plain frosted glass.
+  No RenderEffect is built per frame.
 - Easing `cubic-bezier(0.2, 0.8, 0.2, 1)`. Reduced motion jumps.
 
 ## Command palette in the bar
@@ -173,6 +177,16 @@ search already opens the **command palette** (`ControlBar` :899 → `TermuxActiv
 - **Height**: the palette grows with its results up to a cap of about 315 dp of results, then
   scrolls inside. With the keyboard toggled down, the results take the freed room.
 - **Tools keep their jobs**: Split stays Split; `⋯` stays the focused window's menu.
+- **Windows are overlaid, never resized**: the grown bar floats over the windows' lower part. The
+  windows keep the keyboard-up room, so opening search never resizes the terminal or sends the
+  shell a size change.
+- **One owner of the palette's height**: the morph. Opening, typing and closing are the same eased
+  morph; the palette's own height spring (`TerminalCommandPaletteController.mHeight`) does not run
+  under Terl (the legacy palette keeps it).
+- **No keycap strip under Terl.** Instead, the palette opened with nothing typed fills its tile grid
+  with the user's most-used rows (actions, apps, contacts), ranked by decayed use as the strip
+  ranked them; All apps is one tile among them. Typing replaces them with search results. This
+  replaces "the bar's search with nothing typed offers All apps first".
 
 ## Build waves
 

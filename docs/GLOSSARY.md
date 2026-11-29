@@ -184,6 +184,7 @@ remembers the one it was left on, and Back never changes it. Upgrading installs 
 Code: `AppDrawerViewType.DEFAULT`, `AppDrawerSection`, `AppDrawerSectionPager` (the one position).
 _Avoid_: tab, page (Horizontal's pages), section index (the A–Z index, `AppDrawerSectionIndex`)
 _Tiling desktop (decided 2026-11-27, not built): the drawer and its categories stay, beside the **control bar**'s search. It opens by swiping up on Home's empty space or from an optional Drawer item in the bar's Home row; on a Workspace, the bar's search with nothing typed offers All apps first._
+_Control bar refinement (decided 2026-11-29, not built): superseded for the empty search: the **command palette** opened with nothing typed shows the user's most-used rows, All apps among them._
 
 **Section switch**:
 The centred capsule at the top of the **Default drawer** with the two section names; a smaller
