@@ -10,7 +10,6 @@ import androidx.annotation.Nullable;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import java.util.ArrayList;
@@ -67,12 +66,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** The window in front's mouse mode; false when it has none. */
         boolean toggleFrontMouseMode();
-
-        /** The layout of the Workspace in front; null on Home. */
-        @Nullable WorkspaceLayout frontLayout();
-
-        /** Lays the Workspace in front out by {@code layout}; false on Home or when it already is. */
-        boolean setFrontLayout(@NonNull WorkspaceLayout layout);
 
         /** Whether the window in focus of the Workspace in front is full screen (#426). */
         boolean frontFullScreen();
@@ -244,10 +237,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public void newTerminal() { desktop.run(TilingInput.Command.NEW_TERMINAL); }
             @Override public boolean toggleFrontKeyboard() { return desktop.toggleFrontKeyboard(); }
             @Override public boolean toggleFrontMouseMode() { return desktop.toggleFrontMouseMode(); }
-            @Nullable @Override public WorkspaceLayout frontLayout() { return desktop.frontLayout(); }
-            @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) {
-                return desktop.setFrontLayout(layout);
-            }
             @Override public boolean frontFullScreen() { return desktop.frontFullScreen(); }
             @Override public boolean setFrontFullScreen(boolean fullScreen) {
                 return desktop.setFrontFullScreen(fullScreen);
@@ -1389,17 +1378,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A hold on the place badge: on a Workspace, its menu ({@link WorkspaceMenu}). */
     @Override
     public void onPlaceHeld() {
-        WorkspaceLayout layout = mDesktop.frontLayout();
-        if (layout == null) return;
-        mMenuOpen = true;
-        WorkspaceMenu.show(mView, layout, !mDesktop.frontWindows().isEmpty(), new WorkspaceMenu.Choice() {
-            @Override public void onLayoutChosen(@NonNull WorkspaceLayout chosen) {
-                ControlBar.this.onLayoutChosen(chosen);
-            }
-            @Override public void onSaveChosen() {
-                ControlBar.this.onSaveChosen();
-            }
-        }, () -> {
+        if (mDesktop.front().isHome()) return;
+        mMenuOpen = WorkspaceMenu.show(mView, !mDesktop.frontWindows().isEmpty(), this::onSaveChosen, () -> {
             mMenuOpen = false;
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
         });
@@ -1410,11 +1390,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onBarHeld() {
         mHost.openOverview();
         if (mWatch != null) mWatch.onBarHeld();
-    }
-
-    /** The Workspace menu's Layout row {@code layout} was chosen. */
-    void onLayoutChosen(@NonNull WorkspaceLayout layout) {
-        mDesktop.setFrontLayout(layout);
     }
 
     /** The Workspace menu's Save Workspace was chosen (#431). */

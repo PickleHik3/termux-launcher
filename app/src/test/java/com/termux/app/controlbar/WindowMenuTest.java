@@ -171,19 +171,6 @@ public class WindowMenuTest {
     }
 
     @Test
-    public void aFullColumnAndDwindleTakeNoStack() {
-        TilingStack stack = stack();
-        long a = stack.open(SHELL);
-        long b = stack.open(SHELL);
-        long c = stack.open(SHELL);
-        stack.stack(b, a);
-        assertEquals(Arrays.<Long>asList(), windows(WindowMenu.subjectOf(stack, c, false).stackRows));
-
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertEquals(Arrays.<Long>asList(), windows(WindowMenu.subjectOf(stack, a, false).stackRows));
-    }
-
-    @Test
     public void aWindowSharingATileCanBeTakenOut() {
         TilingStack stack = stack();
         long a = stack.open(SHELL);
@@ -223,19 +210,6 @@ public class WindowMenuTest {
         for (WindowMenu.Row row : WindowMenu.subjectOf(stack, a, false).widthRows) widths.add(row.width);
 
         assertEquals(Arrays.asList(1f / 3f, 0.5f, 2f / 3f, 1f), widths);
-    }
-
-    @Test
-    public void aDwindleTileOrAFloatHasNoWidthRow() {
-        TilingStack stack = stack();
-        long a = stack.open(SHELL);
-        stack.setFloat(a, true);
-        assertTrue(!actions(WindowMenu.subjectOf(stack, a, false).rows).contains(Action.WIDTH));
-
-        TilingStack dwindle = stack();
-        long b = dwindle.open(SHELL);
-        dwindle.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertTrue(!actions(WindowMenu.subjectOf(dwindle, b, false).rows).contains(Action.WIDTH));
     }
 
     @Test

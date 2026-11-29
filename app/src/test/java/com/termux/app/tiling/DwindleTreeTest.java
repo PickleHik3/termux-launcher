@@ -145,40 +145,6 @@ public class DwindleTreeTest {
     }
 
     @Test
-    public void theTreeAndItsTabsRoundTripThroughTheSavedForm() throws Exception {
-        TilingStack stack = withShells(3);
-        TilingWorkspace one = stack.workspace(1);
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        DwindleTree tree = synced(one, DwindleTree.empty());
-        long tab = stack.open(WindowSpec.shell(null));
-        stack.joinTab(tab, 3);
-        synced(one, tree);
-        tree.setRatio(1, 0.3f);
-        stack.setLayoutState(1, tree.encode());
-
-        String saved = TilingDesktopStore.encode(stack, java.util.Collections.<Long, String>emptyMap(),
-            java.util.Collections.<Long, Long>emptyMap());
-        TilingDesktopStore.Saved back = TilingDesktopStore.decode(saved);
-        assertNotNull(back);
-        TilingWorkspace restored = back.stack.workspace(1);
-        assertEquals(WorkspaceLayout.DWINDLE, restored.layout());
-        DwindleTree read = DwindleTree.decode(restored.layoutState());
-        assertNotNull(read);
-        read.sync(DwindleTree.tilesOf(restored), W, H, GAP);
-
-        DwindleTree.Tiles before = tree.layout(W, H, GAP, 30f);
-        DwindleTree.Tiles after = read.layout(W, H, GAP, 30f);
-        assertEquals(before.layout.placements.size(), after.layout.placements.size());
-        for (ScrollingLayoutPolicy.Placement p : before.layout.placements) {
-            ScrollingLayoutPolicy.Placement q = placementOf(after, p.windowId);
-            assertRect(q, p.left, p.top, p.right, p.bottom);
-        }
-        assertEquals(1, after.strips.size());
-        assertEquals(tab, after.strips.get(0).shown);
-        assertEquals(Arrays.toString(new long[] {3, tab}), Arrays.toString(after.strips.get(0).windows));
-    }
-
-    @Test
     public void anUnreadableSavedFormReadsAsNothing() {
         assertNull(DwindleTree.decode(null));
         assertNull(DwindleTree.decode(""));

@@ -21,7 +21,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -230,14 +229,6 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
-    @Test public void theIdleDropWaitsWhileTheWorkspaceMenuIsUp() {
-        enterFullScreen();
-        raiseByHandle();
-        bar.onPlaceHeld();
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS * 3));
-        assertTrue(barShown());
-    }
-
     @Test public void theCardBringUpWhileRaisedKeepsTheBarUpUntilItCloses() {
         enterFullScreen();
         raiseByHandle();
@@ -378,8 +369,6 @@ public class ControlBarFullScreenTest {
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }
         @Override public boolean toggleFrontMouseMode() { return false; }
-        @Nullable @Override public WorkspaceLayout frontLayout() { return WorkspaceLayout.SCROLLING; }
-        @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) { return true; }
         @Override public boolean frontFullScreen() { return fullScreen; }
         @Override public boolean setFrontFullScreen(boolean value) {
             if (value) return false;

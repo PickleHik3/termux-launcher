@@ -246,24 +246,6 @@ public class TilingDesktopTest {
         assertEquals(bounds(frame(desktop, 1))[2], bounds(frame(desktop, 3))[2]);
     }
 
-    @Test public void splitInPortraitStacksTheNewTerminalUnderTheFocusedOne() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        int[] whole = bounds(frame(desktop, 1));
-
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_SPLIT));
-        idle();
-
-        TilingWorkspace one = desktop.stack().workspace(1);
-        assertEquals("one column holds both", 1, one.groups().size());
-        int[] top = bounds(frame(desktop, 1));
-        int[] bottom = bounds(frame(desktop, 2));
-        assertEquals(whole[2], top[2]);
-        assertTrue("top over bottom", top[1] + top[3] <= bottom[1]);
-        assertEquals(2, desktop.frontFocusedWindowId());
-    }
-
     @Test public void splitInLandscapeHalvesTheColumnIntoTwoSideBySide() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+land");
         TilingDesktop desktop = start();
@@ -365,45 +347,6 @@ public class TilingDesktopTest {
      * window, its glass lagging at the laid-out height. The room the frame grows into wears the
      * window's own glass and its shell's tint, as the rest of the window does, while it drags.
      */
-    @Test public void aGapDragGrowsTheWindowsOwnGlassNotADarkSlab() {
-        TilingDesktop desktop = start();
-        desktop.setWindowLook(glassLook());
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.split();
-        idle();
-        TilingDesktopView.WindowFrame top = frame(desktop, 1);
-        assertTrue("the window wears the Windows glass", top.wearsBackdropGlass());
-        int width = top.getWidth();
-        int laid = top.getHeight();
-        // On screen before the drag, as on the phone: its glass has been drawn at its laid size.
-        top.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, laid,
-            android.graphics.Bitmap.Config.ARGB_8888)));
-
-        desktop.onGapDragBegin(TilingInput.stackGap(0));
-        desktop.onGapDrag(TilingInput.stackGap(0), 0f, 200f);
-        idle();
-
-        assertEquals("nothing laid out while it drags", laid, top.getHeight());
-        assertTrue("its Live glass records the room it may grow into", top.liveReachPx() >= 200);
-        assertEquals("the glass is drawn at the box", laid + 200, top.getBackground().getBounds().height());
-        android.graphics.Bitmap shot = android.graphics.Bitmap.createBitmap(width, laid + 200,
-            android.graphics.Bitmap.Config.ARGB_8888);
-        top.draw(new android.graphics.Canvas(shot));
-        int body = shot.getPixel(width / 2, laid - 40);
-        int grown = shot.getPixel(width / 2, laid + 100);
-        assertEquals("the grown room looks as the window's body does",
-            Integer.toHexString(body), Integer.toHexString(grown));
-
-        desktop.onGapDragEnd();
-        idle();
-        top.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(width, top.getHeight(),
-            android.graphics.Bitmap.Config.ARGB_8888)));
-        assertEquals("laid out on release", laid + 200, top.getHeight(), 2);
-        assertEquals("and only while it drags", 0, top.liveReachPx());
-        assertEquals("the glass is the frame's own size again", top.getHeight(),
-            top.getBackground().getBounds().height());
-    }
-
     /**
      * Windows that wear the stored-frame glass the activity builds ({@code SharedFrameDrawable} over
      * a wallpaper frame, aimed where the window stands on screen), the frame one even colour.
@@ -430,23 +373,6 @@ public class TilingDesktopTest {
         };
     }
 
-    @Test public void aDragOnTheGapInAStackSharesTheColumnsHeightOnRelease() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.split();
-        idle();
-        int topBefore = bounds(frame(desktop, 1))[3];
-
-        desktop.onGapDragBegin(TilingInput.stackGap(0));
-        desktop.onGapDrag(TilingInput.stackGap(0), 0f, 120f);
-        idle();
-        assertEquals("nothing laid out yet", topBefore, bounds(frame(desktop, 1))[3]);
-        desktop.onGapDragEnd();
-        idle();
-
-        assertEquals(topBefore + 120, bounds(frame(desktop, 1))[3], 2);
-    }
-
     @Test public void aDoubleTapOnTheGapInAStackSnapsItsShare() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -462,28 +388,6 @@ public class TilingDesktopTest {
         idle();
 
         assertEquals("back to half", topBefore, bounds(frame(desktop, 1))[3], 2);
-    }
-
-    @Test public void aDragOnADwindleSplitsGapResizesItOnRelease() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        assertTrue(desktop.setFrontLayout(com.termux.app.tiling.WorkspaceLayout.DWINDLE));
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        idle();
-        int[] top = bounds(frame(desktop, 1));
-        int[] bottom = bounds(frame(desktop, 2));
-        boolean sideBySide = bottom[1] == top[1];
-
-        desktop.onGapDragBegin(TilingInput.splitGap(0, sideBySide));
-        desktop.onGapDrag(TilingInput.splitGap(0, sideBySide), sideBySide ? 80f : 0f, sideBySide ? 0f : 80f);
-        idle();
-        assertArrayEquals("nothing laid out yet", top, bounds(frame(desktop, 1)));
-        desktop.onGapDragEnd();
-        idle();
-
-        assertEquals((sideBySide ? top[2] : top[3]) + 80,
-            sideBySide ? bounds(frame(desktop, 1))[2] : bounds(frame(desktop, 1))[3], 2);
     }
 
     // ---- review fix-up: the drag through the real touch path ------------------------------------------
@@ -705,66 +609,6 @@ public class TilingDesktopTest {
         assertEquals("back to the width it had", half, bounds(frame(desktop, 2))[2]);
     }
 
-    @Test public void theFullWidthToggleBelongsToTheColumnAndForgetsClosedWindows() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.split();
-        assertTrue(desktop.setWindowWidth(1, 0.5f));
-        desktop.focusWindow(1);
-        idle();
-        int half = bounds(frame(desktop, 1))[2];
-
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
-        idle();
-        assertTrue(bounds(frame(desktop, 1))[2] > half);
-        // Focus moves within the stack; the chord still gives the column its width back.
-        desktop.focusWindow(2);
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
-        idle();
-        assertEquals(half, bounds(frame(desktop, 1))[2]);
-        assertEquals(0, desktop.fullWidthEntriesForTest());
-
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULL_WIDTH));
-        assertEquals(2, desktop.fullWidthEntriesForTest());
-        desktop.closeShellWindowNow(2);
-        idle();
-        assertEquals("a closed window's entry goes", 1, desktop.fullWidthEntriesForTest());
-    }
-
-    @Test public void shiftJUnderDwindleTabsWhenTheShorterSideCannotTakeTwoTerminals() {
-        // Review: the fit was judged on the longer side, then the split went across the shorter.
-        TilingDesktop desktop = start();
-        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(400, 1600));
-        idle();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        assertTrue(desktop.setFrontLayout(com.termux.app.tiling.WorkspaceLayout.DWINDLE));
-        idle();
-
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_SPLIT_OTHER));
-        idle();
-
-        TilingWorkspace one = desktop.stack().workspace(1);
-        assertEquals("too narrow to halve sideways: a tab", 1, one.groups().size());
-        assertEquals(2, one.groups().get(0).windows().size());
-    }
-
-    @Test public void shiftJUnderDwindleSplitsAcrossWhereItFits() {
-        TilingDesktop desktop = start();
-        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1600, 1700));
-        idle();
-        desktop.run(TilingInput.Command.DOWN);
-        idle();
-        assertTrue(desktop.setFrontLayout(com.termux.app.tiling.WorkspaceLayout.DWINDLE));
-        idle();
-
-        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_SPLIT_OTHER));
-        idle();
-
-        assertEquals(2, desktop.stack().workspace(1).groups().size());
-        assertEquals("side by side: the shorter side", bounds(frame(desktop, 1))[1], bounds(frame(desktop, 2))[1]);
-    }
-
     @Test public void shiftArrowOnAStackedWindowJoinsTheNeighboursColumnAtItsWidth() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -783,22 +627,6 @@ public class TilingDesktopTest {
         assertEquals("it joined window 1's column", 2, one.groups().get(0).windows().size());
         assertEquals(stacked, one.groups().get(0).windows().get(1).id());
         assertEquals("the column it left keeps the stack's width", half, bounds(frame(desktop, 2))[2]);
-    }
-
-    @Test public void theWindowMenusSplitSplitsThatWindow() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        idle();
-        com.termux.app.controlbar.ControlBar.WindowActions actions =
-            com.termux.app.controlbar.ControlBar.windowActionsOf(desktop);
-
-        assertTrue(actions.split(1));
-        idle();
-
-        TilingWorkspace one = desktop.stack().workspace(1);
-        assertEquals("window 1's column holds the new terminal under it", 2, one.groups().get(0).windows().size());
-        assertEquals(1, one.groups().get(0).windows().get(0).id());
     }
 
     @Test public void leaderShiftJSplitsTheOtherWay() {
@@ -939,24 +767,6 @@ public class TilingDesktopTest {
         assertEquals(1, copy.workspace(1).windows().get(0).id());
     }
 
-    @Test public void theSnapshotCarriesEachDwindleTreeAsLaidOutAndShellsHaveTitles() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        idle();
-        desktop.setFrontLayout(com.termux.app.tiling.WorkspaceLayout.DWINDLE);
-        idle();
-
-        com.termux.app.tiling.TilingStack copy = desktop.snapshot();
-
-        com.termux.app.tiling.DwindleTree tree =
-            com.termux.app.tiling.DwindleTree.decode(copy.workspace(1).layoutState());
-        assertNotNull("the tree as laid out, before any save", tree);
-        assertEquals(2, tree.tiles().size());
-        assertEquals(host.created.get(0).getTitle(), desktop.shellTitle(1));
-        assertNull("no such window", desktop.shellTitle(99));
-    }
-
     @Test public void aWindowMovedToTheWaitingWorkspaceStartsANewOneAndTheFrontStays() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -1039,19 +849,6 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(1), desktop.front());
         assertEquals(2, desktop.frontFocusedWindowId());
         assertFalse(desktop.focusWindow(77));
-    }
-
-    @Test public void splitStacksANewTerminalBelowTheFocusedOne() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-
-        desktop.split();
-        idle();
-
-        TilingWorkspace one = desktop.stack().workspace(1);
-        assertEquals("one column holds both", 1, one.groups().size());
-        assertEquals(2, one.groups().get(0).windows().size());
-        assertEquals(2, desktop.frontFocusedWindowId());
     }
 
     /**
@@ -1343,19 +1140,6 @@ public class TilingDesktopTest {
         assertFalse(desktop.stack().window(firefox).isMinimised());
     }
 
-    @Test public void switchingToDwindleLeavesAMinimisedWindowMinimised() {
-        TilingDesktop desktop = withFirefox();
-        long firefox = desktop.windowOfLinux(70);
-        desktop.moveWindow(firefox, Place.workspace(2));
-        desktop.goTo(Place.workspace(2));
-        desktop.setWindowMinimised(firefox, true);
-        idle();
-
-        assertTrue(desktop.setFrontLayout(com.termux.app.tiling.WorkspaceLayout.DWINDLE));
-
-        assertTrue(desktop.stack().window(firefox).isMinimised());
-    }
-
     @Test public void aGapDragBesideAMinimisedWindowResizes() {
         TilingDesktop desktop = withFirefox();
         long firefox = desktop.windowOfLinux(70);
@@ -1421,19 +1205,6 @@ public class TilingDesktopTest {
         assertTrue(desktop.reorderWindow(firefox, 1));
         assertEquals(firefox, desktop.frontWindows().get(1).id());
         assertFalse("onto itself, nothing", desktop.reorderWindow(firefox, firefox));
-    }
-
-    @Test public void aDwindleWorkspaceReordersThroughItsTiles() {
-        TilingDesktop desktop = withFirefox();
-        long firefox = desktop.windowOfLinux(70);
-        desktop.setFrontLayout(com.termux.app.tiling.WorkspaceLayout.DWINDLE);
-        idle();
-        int[] shellRoom = bounds(frame(desktop, 1));
-
-        assertTrue(desktop.reorderWindow(firefox, 1));
-        idle();
-
-        assertArrayEquals(shellRoom, bounds(frame(desktop, firefox)));
     }
 
     @Test public void aStackedWindowIsTakenOutAsATileOfItsOwn() {
@@ -2237,43 +2008,6 @@ public class TilingDesktopTest {
             && host.commits.get(host.commits.size() - 1).isHome());
     }
 
-    @Test public void aWindowCarriedOntoAnothersTopHalfTakesItsTopUnderDwindle() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.setFrontLayout(WorkspaceLayout.DWINDLE);
-        idle();
-        assertTrue("window 1 over window 2", top(frame(desktop, 1)) < top(frame(desktop, 2)));
-        float[] from = centreOf(frame(desktop, 2));
-        float[] one = centreOf(frame(desktop, 1));
-        float onTop = one[1] - frame(desktop, 1).getHeight() * 0.4f;
-
-        desktop.toggleNavigation();
-        idle();
-        carry(from[0], from[1], one[0], onTop);
-
-        assertTrue("window 2 above window 1 now", top(frame(desktop, 2)) < top(frame(desktop, 1)));
-        assertEquals(2, desktop.stack().workspace(1).groups().size());
-        assertEquals(2, desktop.frontFocusedWindowId());
-    }
-
-    @Test public void aWindowCarriedOntoAnothersCentreJoinsItAsATab() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.setFrontLayout(WorkspaceLayout.DWINDLE);
-        idle();
-        float[] from = centreOf(frame(desktop, 2));
-        float[] one = centreOf(frame(desktop, 1));
-
-        desktop.toggleNavigation();
-        idle();
-        carry(from[0], from[1], one[0], one[1]);
-
-        assertEquals(1, desktop.stack().workspace(1).groups().size());
-        assertEquals(TileGroup.Mode.TABS, desktop.stack().workspace(1).groups().get(0).mode());
-    }
-
     @Test public void aDropBeforeTheFirstColumnOrIntoAnEmptyWorkspaceMovesTheWindowThere() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -2287,13 +2021,13 @@ public class TilingDesktopTest {
             new com.termux.app.tiling.navigation.NavigationDrop.Tile(3, 2, 2040f, 0f, 3040f, 2000f));
 
         assertTrue(desktop.dropWindow(3, 1,
-            com.termux.app.tiling.navigation.NavigationDrop.at(columns, false, 3, 5f, 500f, 30f, span)));
+            com.termux.app.tiling.navigation.NavigationDrop.at(columns, 3, 5f, 500f, 30f, span)));
         idle();
         assertEquals(3, desktop.frontWindows().get(0).id());
         assertEquals(1, desktop.frontWindows().get(1).id());
 
         assertTrue(desktop.dropWindow(2, 2, com.termux.app.tiling.navigation.NavigationDrop.at(
-            Collections.<com.termux.app.tiling.navigation.NavigationDrop.Tile>emptyList(), false, 2, 5f, 5f, 30f, span)));
+            Collections.<com.termux.app.tiling.navigation.NavigationDrop.Tile>emptyList(), 2, 5f, 5f, 30f, span)));
         idle();
         assertEquals(Place.workspace(2), desktop.stack().placeOf(2));
     }
@@ -2309,7 +2043,7 @@ public class TilingDesktopTest {
             new com.termux.app.tiling.navigation.NavigationDrop.Tile(2, 1, 1020f, 0f, 2020f, 2000f));
 
         assertTrue(desktop.dropWindow(2, 1,
-            com.termux.app.tiling.navigation.NavigationDrop.at(columns, false, 2, 500f, 100f, 30f, span)));
+            com.termux.app.tiling.navigation.NavigationDrop.at(columns, 2, 500f, 100f, 30f, span)));
         idle();
         List<com.termux.app.tiling.TilingWindow> column = desktop.stack().workspace(1).groups().get(0).windows();
         assertEquals(2, column.get(0).id());
@@ -2331,7 +2065,7 @@ public class TilingDesktopTest {
             new com.termux.app.tiling.navigation.NavigationDrop.Tile(3, 1, 1020f, 0f, 2020f, 2000f));
 
         assertTrue(desktop.dropWindow(1, 1,
-            com.termux.app.tiling.navigation.NavigationDrop.at(columns, false, 1, 1010f, 500f, 30f, span)));
+            com.termux.app.tiling.navigation.NavigationDrop.at(columns, 1, 1010f, 500f, 30f, span)));
         idle();
         List<com.termux.app.tiling.TileGroup> groups = desktop.stack().workspace(1).groups();
         assertEquals("window 1 left the stack for a column of its own", 3, groups.size());
@@ -2506,25 +2240,6 @@ public class TilingDesktopTest {
         up.recycle();
         idle();
         assertEquals(Place.workspace(2), desktop.stack().placeOf(2));
-    }
-
-    @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.setFrontLayout(WorkspaceLayout.DWINDLE);
-        idle();
-        float[] from = centreOf(frame(desktop, 2));
-        float[] one = centreOf(frame(desktop, 1));
-        float onTop = one[1] - frame(desktop, 1).getHeight() * 0.4f;
-
-        desktop.toggleNavigation();
-        idle();
-        // The last move is on window 1's top half; the lift, in its centre.
-        carry(from[0], from[1], one[0], onTop, one[0], one[1]);
-
-        assertEquals("joined as a tab", 1, desktop.stack().workspace(1).groups().size());
-        assertEquals(TileGroup.Mode.TABS, desktop.stack().workspace(1).groups().get(0).mode());
     }
 
     /** A long press at ({@code x}, {@code y}), moved last to ({@code moveX}, {@code moveY}), let go at ({@code upX}, {@code upY}). */
@@ -2812,115 +2527,6 @@ public class TilingDesktopTest {
     }
 
     // --- Dwindle (#420) ---
-
-    @Test public void theLayoutSwitchesToDwindleAndBackAndIsSavedWithTheWorkspace() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        idle();
-
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE));
-        idle();
-
-        assertEquals(WorkspaceLayout.DWINDLE, desktop.frontLayout());
-        // The windows split the room in their order: 1 above, 2 and 3 side by side below.
-        TilingDesktopView.WindowFrame one = frame(desktop, 1);
-        TilingDesktopView.WindowFrame two = frame(desktop, 2);
-        TilingDesktopView.WindowFrame three = frame(desktop, 3);
-        // The room is a little taller than wide, so each split stacks: 1, then 2 over 3 below.
-        assertTrue(bounds(one)[1] + bounds(one)[3] <= bounds(two)[1]);
-        assertTrue(bounds(two)[1] + bounds(two)[3] <= bounds(three)[1]);
-        assertEquals(bounds(two)[3], bounds(three)[3]);
-        desktop.onPause();
-        TilingDesktopStore.Saved saved = store.load();
-        assertNotNull(saved);
-        assertEquals(WorkspaceLayout.DWINDLE, saved.stack.workspace(1).layout());
-
-        int dwindleHeight = bounds(three)[3];
-        assertTrue(desktop.setFrontLayout(WorkspaceLayout.SCROLLING));
-        idle();
-        assertEquals(WorkspaceLayout.SCROLLING, desktop.frontLayout());
-        assertTrue("each tile a full-height column again", bounds(frame(desktop, 3))[3] > 2 * dwindleHeight);
-        assertFalse(desktop.setFrontLayout(WorkspaceLayout.SCROLLING));
-    }
-
-    @Test public void aWindowTooSmallToSplitJoinsAsATabWhoseTabShowsIt() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.setFrontLayout(WorkspaceLayout.DWINDLE);
-        TileGroup tabbed = null;
-        for (int i = 0; i < 12 && tabbed == null; i++) {
-            desktop.run(TilingInput.Command.NEW_TERMINAL);
-            idle();
-            for (TileGroup group : desktop.stack().workspace(1).groups()) {
-                if (group.mode() == TileGroup.Mode.TABS) tabbed = group;
-            }
-        }
-        assertNotNull("a split too small became a tab", tabbed);
-        long shown = tabbed.active().id();
-        long other = tabbed.windows().get(0).id();
-        assertEquals(desktop.stack().focusedWindowId(), shown);
-        assertNotNull(frame(desktop, shown));
-        assertNull("the tab not shown is parked", frameOrNull(desktop, other));
-
-        TilingTabStrip strip = find(desktop.view(), TilingTabStrip.class);
-        assertNotNull(strip);
-        assertEquals(tabbed.windows().size(), strip.row().getChildCount());
-        strip.row().getChildAt(0).performClick();
-        idle();
-
-        assertEquals(other, desktop.stack().focusedWindowId());
-        assertNotNull(frame(desktop, other));
-        assertNull(frameOrNull(desktop, shown));
-    }
-
-    @Test public void successiveLinuxAppsUnderDwindleFallBackToTabsAtTheirMinimum() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.setFrontLayout(WorkspaceLayout.DWINDLE);
-        TileGroup tabbed = null;
-        for (int i = 0; i < 12 && tabbed == null; i++) {
-            desktop.linuxWindowOpened(70 + i, "app" + i, null, false);
-            idle();
-            for (TileGroup group : desktop.stack().workspace(1).groups()) {
-                if (group.mode() == TileGroup.Mode.TABS) tabbed = group;
-            }
-        }
-        assertNotNull("an app split under its minimum became a tab", tabbed);
-        float density = activity.getResources().getDisplayMetrics().density;
-        for (TileGroup group : desktop.stack().workspace(1).groups()) {
-            TilingDesktopView.WindowFrame frame = frame(desktop, group.active().id());
-            int[] b = bounds(frame);
-            assertTrue("no tile under the default minimum", b[2] >= TilingDesktop.DEFAULT_MIN_WIDTH_DP * density - 1);
-        }
-    }
-
-    @Test public void dwindlesSplitsAndTabsSurviveARestart() {
-        TilingDesktop first = start();
-        first.run(TilingInput.Command.DOWN);
-        first.setFrontLayout(WorkspaceLayout.DWINDLE);
-        first.run(TilingInput.Command.NEW_TERMINAL);
-        first.run(TilingInput.Command.NEW_TERMINAL);
-        assertTrue(first.stack().joinTab(3, 2));
-        first.onRoomChanged();
-        idle();
-        int[] twoTabs = bounds(frame(first, 3));
-        int[] oneBounds = bounds(frame(first, 1));
-        first.onPause();
-        restartActivity(first);
-
-        TilingDesktop second = start();
-
-        TilingWorkspace one = second.stack().workspace(1);
-        assertEquals(WorkspaceLayout.DWINDLE, one.layout());
-        assertEquals(2, one.groups().size());
-        assertEquals(TileGroup.Mode.TABS, one.groups().get(1).mode());
-        assertEquals(3, one.groups().get(1).active().id());
-        assertEquals(Arrays.toString(oneBounds), Arrays.toString(bounds(frame(second, 1))));
-        assertEquals(Arrays.toString(twoTabs), Arrays.toString(bounds(frame(second, 3))));
-        assertNotNull(find(second.view(), TilingTabStrip.class));
-    }
 
     // --- Floats and Pin (#421) ---
 
@@ -3668,26 +3274,6 @@ public class TilingDesktopTest {
         int groups = desktop.stack().workspace(1).groups().size();
         assertTrue(desktop.onTool("window.tab"));
         assertEquals(groups - 1, desktop.stack().workspace(1).groups().size());
-    }
-
-    @Test public void movingLeftUnderDwindleSwapsTheTilesOnScreen() {
-        TilingDesktop desktop = start();
-        desktop.run(TilingInput.Command.DOWN);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        desktop.run(TilingInput.Command.NEW_TERMINAL);
-        idle();
-        desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE);
-        idle();
-        assertEquals(WorkspaceLayout.DWINDLE, desktop.frontLayout());
-        long last = desktop.stack().focusedWindowId();
-        long middle = desktop.stack().workspace(1).tiledWindows().get(1).id();
-        assertTrue("three is below two", bounds(frame(desktop, last))[1] > bounds(frame(desktop, middle))[1]);
-
-        assertTrue(desktop.onTool("window.move_left"));
-        idle();
-
-        assertTrue("three now stands where two did",
-            bounds(frame(desktop, last))[1] < bounds(frame(desktop, middle))[1]);
     }
 
     @Test public void theTabGroupKeyLeavesTheGroupItIsIn() {

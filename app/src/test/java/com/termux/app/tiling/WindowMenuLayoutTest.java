@@ -137,22 +137,4 @@ public class WindowMenuLayoutTest {
         assertSame(layout, MaximisedLayout.over(layout, 99, 0f, W, H));
     }
 
-    @Test
-    public void aMaximisedDwindleTileDropsTheTabStrips() {
-        TilingStack stack = withShells(2);
-        stack.joinTab(2, 1);
-        stack.open(WindowSpec.shell(null));
-        DwindleTree tree = DwindleTree.empty();
-        tree.sync(DwindleTree.tilesOf(stack.workspace(1)), W, H, GAP);
-        DwindleTree.Tiles tiles = tree.layout(W, H, GAP, 40f);
-        assertEquals(1, tiles.strips.size());
-
-        DwindleTree.Tiles max = MaximisedLayout.over(tiles, 3, W, H);
-
-        assertNotNull(max);
-        assertEquals(0, max.strips.size());
-        assertEquals(1, max.layout.placements.size());
-        assertEquals(3, max.layout.placements.get(0).windowId);
-        assertEquals(W, max.layout.placements.get(0).right, 0.01f);
-    }
 }

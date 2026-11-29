@@ -9,7 +9,6 @@ import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
 import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.tiling.WindowKind;
-import com.termux.app.tiling.WorkspaceLayout;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -224,8 +223,8 @@ public final class WindowMenu {
                     TilingWindow shown = groups.get(i).active();
                     if (!shown.isMinimised()) tabRows.add(Row.join(Action.TAB, shown));
                 }
-                // A column beside it with room for one more, under Scrolling; a Float stacks into any.
-                if (workspace.layout() == WorkspaceLayout.SCROLLING) {
+                // A column beside it with room for one more; a Float stacks into any.
+                {
                     for (int i = 0; i < groups.size(); i++) {
                         if (i == own || (own >= 0 && Math.abs(i - own) != 1)) continue;
                         TileGroup beside = groups.get(i);
@@ -254,7 +253,7 @@ public final class WindowMenu {
         if (group != null && group.windows().size() > 1)
             rows.add(Row.separate(group.mode() == TileGroup.Mode.TABS));
         List<Row> widthRows = new ArrayList<>();
-        if (workspace != null && workspace.layout() == WorkspaceLayout.SCROLLING && !floating && !minimised
+        if (workspace != null && !floating && !minimised
                 && !window.isFullScreen()) {
             rows.add(Row.of(Action.WIDTH));
             for (float width : WIDTHS) widthRows.add(Row.width(width));

@@ -36,7 +36,7 @@ import com.termux.R;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.HostedFloatSlot;
-import com.termux.app.tiling.DwindleTree;
+import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.GapPreview;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
@@ -752,10 +752,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 getHeight() - mInsetBottom, room.left, room.top, room.right, room.bottom, EDGE_DP * mDensity);
             if (edge.kind != TilingInput.Zone.Kind.CONTENT) return edge;
         }
-        if (front != null && front.mTiles != null) {
-            return TilingInput.zoneAtTiles(x, y, getWidth(), mInsetTop, getHeight() - mInsetBottom,
-                room.left, room.top, room.right, room.bottom, front.mTiles, TilingInput.GAP_STRIP_DP * mDensity);
-        }
         ScrollingLayoutPolicy.Layout layout = front == null ? null : front.mLayout;
         if (layout == null) layout = ScrollingLayoutPolicy.layout(ScrollingLayoutPolicy.State.EMPTY,
             new ScrollingLayoutPolicy.Viewport(0f, 0f, 0f, false));
@@ -979,7 +975,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         Rect room = roomOf(front);
         boolean sideways = plan.sideways;
         float centre = plan.centreAt(mGapDelta);
-        float scroll = front.mTiles != null ? 0f : -front.mStrip.getTranslationX();
+        float scroll = -front.mStrip.getTranslationX();
         float length = GAP_HANDLE_LENGTH_DP * mDensity;
         float breadth = GAP_HANDLE_BREADTH_DP * mDensity;
         float x = sideways ? room.left + centre - scroll
@@ -1475,10 +1471,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return scroll != null ? scroll : -page.mStrip.getTranslationX();
     }
 
-    /** What {@code page} lays out: its Dwindle tiles' windows or its columns; null before its first. */
+    /** What {@code page} lays out: its columns; null before its first. */
     @Nullable
     private static ScrollingLayoutPolicy.Layout layoutOf(@NonNull Page page) {
-        return page.mTiles != null ? page.mTiles.layout : page.mLayout;
+        return page.mLayout;
     }
 
     /** The finger's speed through a navigation pan; obtained on its down, given back at its lift. */
@@ -1629,7 +1625,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int level = Math.round(mPosition);
             Page page = mPages.get(level);
             ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
-            if (page != null && layout != null && page.mTiles == null && !page.mFullScreen) {
+            if (page != null && layout != null && !page.mFullScreen) {
                 float max = Math.max(0f, layout.stripWidth - roomOf(page).width());
                 float scroll = Math.max(0f, Math.min(max, scrollOf(level, page) + dx));
                 if (scroll != scrollOf(level, page)) moved = true;
@@ -1798,7 +1794,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             }
             float[] span = {scroll, 0f, scroll + room.width(), room.height()};
-            mDropAt = NavigationDrop.at(tiles, page.mTiles != null, mCarried, mCarryX - room.left + scroll,
+            mDropAt = NavigationDrop.at(tiles, mCarried, mCarryX - room.left + scroll,
                 py - room.top, NAVIGATION_GAP_CATCH_DP * mDensity, span);
             mDropLevel = level;
             return;
@@ -1841,6 +1837,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float dx = room.left - scrollOf(mDropLevel, dropPage);
             float dy = dropPage.getTranslationY() + room.top;
             mNavRect.set(drop.left + dx, drop.top + dy, drop.right + dx, drop.bottom + dy);
+            // A centre drop lights the whole target window, inset by its rim (ADR 0045).
+            if (drop.type == NavigationDrop.Type.TAB) mNavRect.inset(stroke, stroke);
             mNavPaint.setStyle(Paint.Style.FILL);
             mNavPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0x40));
             canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
@@ -1871,9 +1869,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull final Map<Long, WindowFrame> mFrames = new HashMap<>();
         /** The layout last set, in the viewport's coordinates; the hold's hit test reads it. */
         @Nullable ScrollingLayoutPolicy.Layout mLayout;
-        /** The Dwindle tiles last set, or null for a Scrolling page; the hold's hit test reads them. */
-        @Nullable DwindleTree.Tiles mTiles;
-        /** Each tabbed tile's strip, by the first window of its tile. */
+        /** Each tab group's strip, by the first window of its group. */
         @NonNull private final Map<Long, TilingTabStrip> mTabStrips = new HashMap<>();
         /** Whether a window of this page is full screen: the page stands in the full room. */
         boolean mFullScreen;
@@ -1948,26 +1944,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull
         List<WindowFrame> setWindows(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll,
                                      long focusedId, @NonNull Set<Long> live, boolean animate) {
-            if (mTiles != null) {
-                mTiles = null;
-                setTabStrips(java.util.Collections.<DwindleTree.TabStrip>emptyList(),
-                    java.util.Collections.<Long, TilingTabStrip.Tab>emptyMap());
-            }
             return placeWindows(layout, scroll, focusedId, live, animate);
-        }
-
-        /**
-         * Shows a Dwindle Workspace's {@code tiles}: each tile's shown window as
-         * {@link #setWindows} would, and a tab strip over each tabbed tile, its tabs named by
-         * {@code tabs}. Returns the frames dropped, as {@link #setWindows} does.
-         */
-        @NonNull
-        List<WindowFrame> setTiles(@NonNull DwindleTree.Tiles tiles, long focusedId, @NonNull Set<Long> live,
-                                   @NonNull Map<Long, TilingTabStrip.Tab> tabs) {
-            mTiles = tiles;
-            List<WindowFrame> dropped = placeWindows(tiles.layout, 0f, focusedId, live, false);
-            setTabStrips(tiles.strips, tabs);
-            return dropped;
         }
 
         /**
@@ -1978,10 +1955,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) e.getValue().setNameStrip(names.get(e.getKey()));
         }
 
-        private void setTabStrips(@NonNull List<DwindleTree.TabStrip> strips,
-                                  @NonNull Map<Long, TilingTabStrip.Tab> tabs) {
+        /**
+         * A tab strip over each tab group of the row ({@code strips}, in the strip's coordinates, so
+         * they scroll with the columns), its tabs named by {@code tabs}; strips no longer named go.
+         * Views are made only when a group first shows; at rest nothing is rebuilt.
+         */
+        void setTabStrips(@NonNull List<ScrollingColumns.TabStrip> strips,
+                          @NonNull Map<Long, TilingTabStrip.Tab> tabs) {
+            if (strips.isEmpty() && mTabStrips.isEmpty()) return;
             Map<Long, TilingTabStrip> keep = new HashMap<>();
-            for (DwindleTree.TabStrip strip : strips) {
+            for (ScrollingColumns.TabStrip strip : strips) {
                 long key = strip.windows[0];
                 TilingTabStrip view = mTabStrips.remove(key);
                 if (view == null) {

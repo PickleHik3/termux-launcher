@@ -10,17 +10,17 @@ import java.util.TreeMap;
 
 /**
  * Where a window carried in navigation mode lands (#433; spec "Moving around"): dropped on another
- * window's left, right, top or bottom half it takes that side; in its centre it joins it as a tab;
- * in a gap between columns it becomes a column of its own there. A place with no windows takes it
+ * window's left, right, top or bottom half it takes that side (beside it); in its centre it joins
+ * it as a tab (ADR 0045); in a gap between columns it becomes a column of its own there. A place with no windows takes it
  * as its first.
  *
  * <p>Read from the page under the finger: its windows where they stand on its strip
  * ({@link Tile}), in the strip's coordinates, and the room it shows. Under Scrolling the band along
  * each column's edge, {@code catchPx} into the windows beside it, is the gap; left and right
  * halves are the same column slots. A column already holding {@link TilingStack#MAX_STACKED}
- * windows takes no other above or below. Under Dwindle there are no columns: a finger in a gap
- * goes to the nearest tile's facing side. Each answer carries what to light while the finger is
- * there. A drop that would leave everything as it stands is {@link Type#NONE}.
+ * windows takes no other above or below. Each answer carries what glows while the finger is
+ * there: the whole target window for its centre, a band {@link #EDGE_BAND} of the window deep
+ * along an edge, the gap's band for a gap. A drop that would leave everything as it stands is {@link Type#NONE}.
  *
  * <p>Pure: no Android views.
  */
@@ -33,6 +33,9 @@ public final class NavigationDrop {
 
     /** The share of a window's half-width and half-height around its middle that is its centre. */
     static final float CENTRE = 0.4f;
+
+    /** How deep an edge's glow reaches into the target window: a third of its width or height. */
+    public static final float EDGE_BAND = 1f / 3f;
 
     /** What a drop does. */
     public enum Type {
@@ -55,7 +58,7 @@ public final class NavigationDrop {
     /** One window where it stands on its page's strip. */
     public static final class Tile {
         public final long windowId;
-        /** Its column under Scrolling (stacked windows share one); its tile's index under Dwindle. */
+        /** Its column in the row (stacked windows share one). */
         public final int column;
         public final float left;
         public final float top;
@@ -98,17 +101,13 @@ public final class NavigationDrop {
 
     /**
      * What letting go of {@code carried} at ({@code x}, {@code y}) on a page does: its windows
-     * {@code tiles}, laid out by Dwindle when {@code dwindle}, the room it shows {@code span}
+     * {@code tiles}, the room it shows {@code span}
      * ({left, top, right, bottom}), and gaps that catch {@code catchPx} into the windows beside them.
      */
     @NonNull
-    public static Drop at(@NonNull List<Tile> tiles, boolean dwindle, long carried, float x, float y,
+    public static Drop at(@NonNull List<Tile> tiles, long carried, float x, float y,
                           float catchPx, @NonNull float[] span) {
         if (tiles.isEmpty()) return new Drop(Type.COLUMN, NO_WINDOW, Side.LEFT, span[0], span[1], span[2], span[3]);
-        if (dwindle) {
-            Tile target = nearest(tiles, x, y);
-            return target.windowId == carried ? Drop.NOTHING : onWindow(target, x, y);
-        }
         // The columns left to right; each one's windows top to bottom.
         TreeMap<Integer, List<Tile>> columns = new TreeMap<>();
         for (Tile tile : tiles) {
@@ -166,7 +165,7 @@ public final class NavigationDrop {
         }
     }
 
-    /** What a drop on {@code target} does: its centre a tab, else the half the finger is in. */
+    /** What a drop on {@code target} does: its centre a tab, else the half the finger is in, its edge band lit. */
     @NonNull
     private static Drop onWindow(@NonNull Tile target, float x, float y) {
         float cx = (target.left + target.right) / 2f;
@@ -185,11 +184,13 @@ public final class NavigationDrop {
         float t = target.top;
         float r = target.right;
         float b = target.bottom;
+        float bandW = (r - l) * EDGE_BAND;
+        float bandH = (b - t) * EDGE_BAND;
         switch (side) {
-            case LEFT: r = cx; break;
-            case RIGHT: l = cx; break;
-            case TOP: b = cy; break;
-            default: t = cy; break;
+            case LEFT: r = l + bandW; break;
+            case RIGHT: l = r - bandW; break;
+            case TOP: b = t + bandH; break;
+            default: t = b - bandH; break;
         }
         return new Drop(Type.SIDE, target.windowId, side, l, t, r, b);
     }

@@ -3,7 +3,6 @@ package com.termux.app.overview;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.DwindleTree;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 import com.termux.app.tiling.TileGroup;
@@ -267,10 +266,8 @@ public final class StackOverviewModel {
     static final float ROOM_HEIGHT = 1600f;
 
     /**
-     * {@code workspace}'s layout as a card draws it, window {@code lit}'s tile (or Float) lit. Under
-     * Scrolling every tile group is a column of equal width, a stacked column's windows one over
-     * the other; under Dwindle the Workspace's own split tree (its layout state, as the desktop
-     * keeps it) with its splits where they are. A group of tabs is one tile, lit when any of its
+     * {@code workspace}'s layout as a card draws it, window {@code lit}'s tile (or Float) lit. Every
+     * tile group is a column of equal width, a stacked column's windows one over the other. A group of tabs is one tile, lit when any of its
      * tabs is. Floats stand over the tiles, each a step down and right of the last. No text: the
      * panes are blocks. A minimised window is not drawn (its card stays, and a tap on it shows it);
      * a maximised window in focus fills the picture.
@@ -283,9 +280,6 @@ public final class StackOverviewModel {
         TilingWindow focused = workspace.focusedWindow();
         if (focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()) {
             return new CardFacts.Workspace(pane(focused.id() == lit), floating(floats, lit));
-        }
-        if (workspace.layout() == WorkspaceLayout.DWINDLE) {
-            return new CardFacts.Workspace(dwindleTree(workspace, lit), floating(floats, lit));
         }
         List<CardFacts.Node> tiles = new ArrayList<>();
         for (TileGroup group : workspace.groups()) {
@@ -341,32 +335,6 @@ public final class StackOverviewModel {
             node = new CardFacts.Split(sideBySide, 1f, after, nodes.get(i), node);
         }
         return node;
-    }
-
-    /**
-     * A Dwindle Workspace's tree as panes: its saved tree brought to its tiles (a tile the tree has
-     * not met yet splits the one before it, as the desktop would) and laid out with no gaps, then
-     * read back into splits from the tiles' rooms.
-     */
-    @Nullable
-    private static CardFacts.Node dwindleTree(@NonNull TilingWorkspace workspace, long lit) {
-        List<DwindleTree.Tile> tiles = DwindleTree.tilesOf(workspace);
-        if (tiles.isEmpty()) return null;
-        DwindleTree saved = DwindleTree.decode(workspace.layoutState());
-        DwindleTree tree = saved != null ? saved : DwindleTree.empty();
-        tree.sync(tiles, ROOM_WIDTH, ROOM_HEIGHT, 0f);
-        List<ScrollingLayoutPolicy.Placement> placements =
-            tree.layout(ROOM_WIDTH, ROOM_HEIGHT, 0f, 0f).layout.placements;
-        List<Room> rooms = new ArrayList<>(placements.size());
-        for (ScrollingLayoutPolicy.Placement p : placements) {
-            boolean on = false;
-            for (DwindleTree.Tile tile : tiles) {
-                if (tile.shown != p.windowId) continue;
-                for (long id : tile.windows) on |= id == lit;
-            }
-            rooms.add(new Room(p.left, p.top, p.right, p.bottom, pane(on || p.windowId == lit)));
-        }
-        return guillotine(rooms, 0f, 0f, ROOM_WIDTH, ROOM_HEIGHT);
     }
 
     /** One tile's room in a laid-out tree. */

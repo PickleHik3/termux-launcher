@@ -1208,7 +1208,7 @@
     <string name="workspace_layout_scrolling">Scrolling</string>
     <string name="workspace_layout_dwindle">Dwindle</string>
     <string name="control_bar_tool_keyboard">Keyboard</string>
-    <string name="control_bar_tool_split">Split</string>
+    <string name="control_bar_tool_split">New window here</string>
     <string name="control_bar_tool_new_terminal">New terminal</string>
     <string name="control_bar_tool_window_menu">Window menu</string>
     <string name="control_bar_tool_mouse_mode">Mouse mode</string>
@@ -2781,7 +2781,7 @@
     <string name="tool_window_move_down">Move window down a Workspace</string>
     <string name="tool_window_tab">Tab with neighbour</string>
     <string name="tool_window_new_left">New window to the left</string>
-    <string name="tool_window_split">Split window</string>
+    <string name="tool_window_split">New window here</string>
     <string name="tool_window_split_other">Split window the other way</string>
     <string name="tool_window_consume_left">Join or leave column, left</string>
     <string name="tool_window_consume_right">Join or leave column, right</string>
@@ -2826,7 +2826,7 @@
     <string name="terl_hints_height_nudge">Shorter / taller</string>
     <string name="terl_hints_full_width">Full width</string>
     <string name="terl_hints_workspace_step">Workspace above / below</string>
-    <string name="terl_hints_layout">Switch layout</string>
+    <string name="terl_hints_window_go">Window</string>
     <string name="terl_hints_close">Close</string>
     <string name="terl_hints_focus">Focus</string>
     <string name="terl_hints_move">Move</string>
@@ -2859,6 +2859,16 @@
     <string name="terl_hints_key_right_bracket">Right bracket</string>
     <string name="terl_hints_key_minus">Minus</string>
     <string name="terl_hints_key_equals">Equals</string>
+    <string name="tool_window_go_1">Focus window 1</string>
+    <string name="tool_window_go_2">Focus window 2</string>
+    <string name="tool_window_go_3">Focus window 3</string>
+    <string name="tool_window_go_4">Focus window 4</string>
+    <string name="tool_window_go_5">Focus window 5</string>
+    <string name="tool_window_go_6">Focus window 6</string>
+    <string name="tool_window_go_7">Focus window 7</string>
+    <string name="tool_window_go_8">Focus window 8</string>
+    <string name="tool_window_go_9">Focus window 9</string>
+    <string name="tool_window_go_10">Focus window 10</string>
     <string name="tool_workspace_go_1">Go to Workspace 1</string>
     <string name="tool_window_send_1">Send window to Workspace 1</string>
     <string name="tool_workspace_go_2">Go to Workspace 2</string>

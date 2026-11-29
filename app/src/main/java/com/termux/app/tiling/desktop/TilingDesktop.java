@@ -18,7 +18,7 @@ import com.termux.R;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
-import com.termux.app.tiling.DwindleTree;
+import com.termux.app.tiling.AutoPlacement;
 import com.termux.app.tiling.GapPreview;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
@@ -39,7 +39,6 @@ import com.termux.app.tiling.TilingWorkspace;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.WindowKind;
 import com.termux.app.tiling.WindowSpec;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.navigation.NavigationDrop;
 import com.termux.app.tiling.navigation.NavigationSettle;
 import com.termux.app.wall.BorderDrag;
@@ -65,8 +64,8 @@ import java.util.concurrent.Executors;
 
 /**
  * The tiling desktop's tracer (#418, behind the Terl switch): Home, which is v1's Home, then
- * Workspaces of terminal windows below it, each laid out by Scrolling or Dwindle (#420, its
- * {@link DwindleTree}). It joins the stack model
+ * Workspaces of terminal windows below it, each laid out by Auto (ADR 0045: a row of columns, a
+ * column one window, two stacked or a tab group). It joins the stack model
  * ({@link TilingStack}), the Scrolling geometry ({@link ScrollingColumns}), the view
  * ({@link TilingDesktopView}) and the activity ({@link Host}).
  *
@@ -286,10 +285,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private long mContentFocus = TilingStack.NO_WINDOW;
     /** Each Workspace's Scrolling state as last laid out, by the Workspace itself (numbers move). */
     @NonNull private final Map<TilingWorkspace, ScrollingLayoutPolicy.State> mScrolling = new IdentityHashMap<>();
-    /** Each Dwindle Workspace's split tree, by the Workspace itself (numbers move). */
-    @NonNull private final Map<TilingWorkspace, DwindleTree> mDwindle = new IdentityHashMap<>();
-    /** The Dwindle Workspace in front as last laid out, for its holds; null when it is not Dwindle. */
-    @Nullable private DwindleTree.Tiles mFrontTiles;
     /** The columns of minimised windows, kept aside so each comes back at its width (#425). */
     @NonNull private final Map<Long, ScrollingLayoutPolicy.Column> mMinimisedColumns = new HashMap<>();
     /** The Workspace's columns as a gap drag began; the release resizes from them. */
@@ -306,10 +301,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @Nullable private TilingInput.Zone mGapZone;
     /** The Workspace the running gap drag resizes. */
     @Nullable private TilingWorkspace mGapWorkspace;
-    /** A Dwindle gap drag's split ratio and span as it began. */
-    private float mGapBaseRatio;
-    private float mGapSpan;
-    private int mGapSplitCount;
     /** The render after a gap drag lays the dragged columns out as they are, not pulled whole (see {@link #render}). */
     private boolean mKeepDragged;
     @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
@@ -596,15 +587,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @NonNull
     public TilingStack snapshot() {
         try {
-            TilingStack copy = TilingStack.fromJson(mStack.toJson());
-            for (int number = 1; number <= mStack.workspaceCount(); number++) {
-                TilingWorkspace workspace = mStack.workspace(number);
-                DwindleTree tree = workspace == null ? null : mDwindle.get(workspace);
-                if (tree != null && workspace.layout() == WorkspaceLayout.DWINDLE) {
-                    copy.setLayoutState(number, tree.encode());
-                }
-            }
-            return copy;
+            return TilingStack.fromJson(mStack.toJson());
         } catch (TilingStack.SavedFormException e) {
             // The stack writes what it reads; a failure here is a bug, and an empty stack shows it.
             Logger.logError(LOG_TAG, "Could not copy the stack: " + e.getMessage());
@@ -657,8 +640,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /**
      * Window {@code windowId} takes {@code targetId}'s slot in their Workspace's tile order (a mark
      * dragged sideways onto another): before it when it came from the right, after it from the
-     * left; a window sharing a tile leaves it. Under Dwindle the tiles stay and the windows move
-     * through them. False when nothing moved (a Float, another Workspace's window, the same slot).
+     * left; a window sharing a tile leaves it. False when nothing moved (a Float, another Workspace's window, the same slot).
      */
     public boolean reorderWindow(long windowId, long targetId) {
         if (mDestroyed || windowId == targetId) return false;
@@ -678,15 +660,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (from == to) index = to + 1;
         if (!mStack.moveWithin(windowId, index)) return false;
         if (mView.isResizingGap()) endDragOnChange();
-        DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
-        if (tree != null) tree.reorder(DwindleTree.tilesOf(workspace));
         focusChanged();
         return true;
     }
 
     /**
      * Stacks window {@code windowId} below {@code targetId} in its column ({@link TilingStack#stack});
-     * refused under Dwindle and where the column is full. False when nothing changed.
+     * refused where the column is full. False when nothing changed.
      */
     public boolean stackWindow(long windowId, long targetId) {
         if (mDestroyed) return false;
@@ -746,7 +726,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return false;
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         ScrollingLayoutPolicy.State state = workspace == null ? null : mScrolling.get(workspace);
-        if (state == null || workspace.layout() != WorkspaceLayout.SCROLLING) return false;
+        if (state == null) return false;
         if (mView.isResizingGap()) endDragOnChange();
         ScrollingLayoutPolicy.State next = ScrollingLayoutPolicy.setWidthPreset(state, viewport(), windowId, fraction);
         if (next == state) return false;
@@ -841,12 +821,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * Split (round 3): a new terminal, in the focused window's directory, divides the focused window
-     * along its longer side ({@link ScrollingLayoutPolicy#splitWay}): top over bottom stacks it
-     * under the focused window in its column; side by side halves the column into two columns
-     * ({@link ScrollingLayoutPolicy#splitBeside}). Under Dwindle a new window already splits the
-     * focused tile along its longer side (or joins it as a tab when too small), so Split is a new
-     * window there; from Home, on a Float or with nothing focused it is a new window too.
+     * New window here (Split, leader+J): a new terminal, in the focused window's directory, placed
+     * by Auto's rule ({@link AutoPlacement}): a full column halves, a narrower one-window column
+     * stacks when both stay usable, else a new column of the focused column's width right of it.
+     * From Home, on a Float or with nothing focused it is a new window.
      */
     public void split() {
         split(false);
@@ -855,21 +833,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /**
      * {@link #split()} along the window's longer side, or the other way when {@code otherWay}
      * (leader+Shift+J, K2): top over bottom where Split would go side by side and the reverse
-     * (where the other way has no room, Split's own way); under Dwindle the new window takes the
-     * focused tile's shorter side.
+     * (where the other way has no room, Split's own way).
      */
     private void split(boolean otherWay) {
         if (mDestroyed) return;
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         long focused = workspace == null ? TilingStack.NO_WINDOW : mStack.focusedWindowId();
         TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
-        if (otherWay && workspace != null && window != null && !window.isFloat() && !window.isMinimised()
-            && workspace.layout() == WorkspaceLayout.DWINDLE) {
-            splitDwindleAcross(workspace, focused);
-            return;
-        }
-        if (workspace == null || window == null || window.isFloat() || window.isMinimised()
-            || workspace.layout() != WorkspaceLayout.SCROLLING) {
+        if (workspace == null || window == null || window.isFloat() || window.isMinimised()) {
             openTerminal();
             return;
         }
@@ -877,8 +848,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
         if (before == null) before = ScrollingColumns.sync(workspace, ScrollingColumns.decode(workspace.layoutState()), viewport);
-        ScrollingLayoutPolicy.SplitWay way = ScrollingLayoutPolicy.splitWay(before, viewport, focused);
-        if (otherWay) way = ScrollingLayoutPolicy.otherWay(before, viewport, focused, way);
+        if (otherWay) {
+            splitOtherWay(workspace, before, viewport, focused);
+            return;
+        }
+        int g = groupIndexOf(workspace, focused);
+        boolean tabGroup = g >= 0 && workspace.groups().get(g).mode() == TileGroup.Mode.TABS
+            && workspace.groups().get(g).windows().size() > 1;
+        float[] min = usableMinimum(focused);
+        AutoPlacement.Decision decision = AutoPlacement.place(before, viewport, focused, tabGroup, min[0], min[1]);
+        long opened = openShellTile(null, false);
+        if (opened == TilingStack.NO_WINDOW || opened == focused) {
+            focusChanged();
+            return;
+        }
+        if (decision.step == AutoPlacement.Step.STACK && mStack.stack(opened, focused)) {
+            focusChanged();
+            return;
+        }
+        // Beside: the stack opened it a column of its own right of the focused one's.
+        ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
+        mScrolling.put(workspace, AutoPlacement.settle(decision, synced, viewport, focused, opened));
+        focusChanged();
+    }
+
+    /** Leader+Shift+J: the opposite of the longer-side split where it has room ({@link ScrollingLayoutPolicy#otherWay}). */
+    private void splitOtherWay(@NonNull TilingWorkspace workspace, @NonNull ScrollingLayoutPolicy.State before,
+                               @NonNull ScrollingLayoutPolicy.Viewport viewport, long focused) {
+        ScrollingLayoutPolicy.SplitWay way = ScrollingLayoutPolicy.otherWay(before, viewport, focused,
+            ScrollingLayoutPolicy.splitWay(before, viewport, focused));
         long opened = openShellTile(null, false);
         if (opened == TilingStack.NO_WINDOW || opened == focused) {
             focusChanged();
@@ -888,49 +886,24 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             focusChanged();
             return;
         }
-        // Side by side: the column and the new one share what the column had.
         ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
         mScrolling.put(workspace, ScrollingLayoutPolicy.splitBeside(synced, viewport, focused, opened));
         focusChanged();
     }
 
-    /** Leader+Shift+J under Dwindle: a new terminal takes the focused tile's shorter side, or joins it as a tab when too small. */
-    private void splitDwindleAcross(@NonNull TilingWorkspace workspace, long focused) {
-        DwindleTree tree = treeOf(workspace);
-        ScrollingLayoutPolicy.Viewport viewport = viewport();
-        tree.sync(DwindleTree.tilesOf(workspace), viewport.width, viewport.height, viewport.gap);
-        float[] room = tree.roomOf(focused, viewport.width, viewport.height, viewport.gap);
-        DwindleTree.Tile tile = tree.tileOf(focused);
-        // Opened as a plain tile: the fit is judged here, on the axis this split takes (the
-        // shorter side), not on the longer one a new window's own check would use.
-        long opened = mStack.open(shellSpec(null));
-        if (room == null || tile == null || opened == focused) {
-            focusChanged();
-            return;
-        }
-        float width = room[2] - room[0];
-        float height = room[3] - room[1];
-        boolean sideBySide = width <= height;
-        if (fit(viewport).splitsAcross(width, height, tile, new DwindleTree.Tile(new long[] {opened}, opened),
-                sideBySide)) {
-            tree.placeBeside(opened, focused, sideBySide, false);
-            mDwindle.put(workspace, tree);
-        } else {
-            mStack.joinTab(opened, focused);
-        }
-        focusChanged();
+    /**
+     * The usable minimum, in px, for the focused window and a new terminal beside it: the larger
+     * width and height of the two ({@link #minimumOf}).
+     */
+    @NonNull
+    private float[] usableMinimum(long focused) {
+        float[] cell = cellSize();
+        float[] own = minimumOf(focused, cell);
+        float[] shell = minimumOf(TilingStack.NO_WINDOW, cell);
+        return new float[] {Math.max(own[0], shell[0]), Math.max(own[1], shell[1])};
     }
 
     // ---- the chord table's moves (round 3, K1-K10) -----------------------------------------------
-
-    /** Under Dwindle, focus the tile on {@code side} of the focused one; false when there is none (or not Dwindle). */
-    private boolean focusTileToward(@NonNull BorderDrag.Border side) {
-        if (!isWorkspaceInFront() || mFrontTiles == null) return false;
-        long next = tileToward(side);
-        if (next == ScrollingLayoutPolicy.NO_WINDOW || !mStack.focusWindow(next)) return false;
-        focusChanged();
-        return true;
-    }
 
     /** Leader+PageUp / PageDown (K6): the place above or below, Home at the top. */
     private void stepPlace(int step) {
@@ -946,7 +919,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private void consumeOrExpelFront(int step) {
         long id = mStack.focusedWindowId();
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        if (workspace == null || id == TilingStack.NO_WINDOW || workspace.layout() != WorkspaceLayout.SCROLLING) return;
+        if (workspace == null || id == TilingStack.NO_WINDOW) return;
         if (mView.isResizingGap()) endDragOnChange();
         int g = groupIndexOf(workspace, id);
         if (g < 0) return;
@@ -985,8 +958,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /**
      * The keys' resizes (K1, K8): under Scrolling the focused column's width steps (R), moves by a
-     * tenth (minus, equals) or goes full and back, and a stacked window's height moves by a tenth;
-     * under Dwindle a tenth moves the nearest split that way.
+     * tenth (minus, equals) or goes full and back, and a stacked window's height moves by a tenth.
      */
     private void resizeFront(@NonNull TilingInput.Command command) {
         long id = mStack.focusedWindowId();
@@ -995,20 +967,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (workspace == null || window == null || window.isFloat()) return;
         if (mView.isResizingGap()) endDragOnChange();
         float nudge = ScrollingLayoutPolicy.NUDGE;
-        if (workspace.layout() == WorkspaceLayout.DWINDLE) {
-            DwindleTree tree = mDwindle.get(workspace);
-            if (tree == null) return;
-            boolean changed;
-            switch (command) {
-                case NARROWER: changed = tree.resizeTile(id, true, -nudge); break;
-                case WIDER: changed = tree.resizeTile(id, true, nudge); break;
-                case SHORTER: changed = tree.resizeTile(id, false, -nudge); break;
-                case TALLER: changed = tree.resizeTile(id, false, nudge); break;
-                default: changed = false; break;
-            }
-            if (changed) focusChanged();
-            return;
-        }
         ScrollingLayoutPolicy.State state = mScrolling.get(workspace);
         if (state == null) return;
         ScrollingLayoutPolicy.Viewport viewport = viewport();
@@ -1053,7 +1011,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         long id = mStack.focusedWindowId();
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         ScrollingLayoutPolicy.State state = workspace == null ? null : mScrolling.get(workspace);
-        if (state == null || id == TilingStack.NO_WINDOW || workspace.layout() != WorkspaceLayout.SCROLLING) return;
+        if (state == null || id == TilingStack.NO_WINDOW) return;
         ScrollingLayoutPolicy.State next = ScrollingLayoutPolicy.centre(state, viewport(), id);
         if (next.scroll == state.scroll) return;
         mScrolling.put(workspace, next);
@@ -1077,57 +1035,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     // ---- the Workspace's layout (#420) -----------------------------------------------------------
 
-    /** The layout of the Workspace in front, or null on Home. */
-    @Nullable
-    public WorkspaceLayout frontLayout() {
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        return workspace == null ? null : workspace.layout();
-    }
-
-    /**
-     * Lays the Workspace in front out by {@code layout}: to Dwindle its windows split the room in
-     * their order, each stacked window a tile of its own and tabs one tile; back to Scrolling each
-     * tile is a full column. False on Home or when it already is.
-     */
-    public boolean setFrontLayout(@NonNull WorkspaceLayout layout) {
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        if (mDestroyed || workspace == null || workspace.layout() == layout) return false;
-        if (mView.isResizingGap()) endDragOnChange();
-        int number = currentLevel();
-        mStack.setLayout(number, layout);
-        // The state kept was the other layout's; the new one starts from the windows' order.
-        mStack.setLayoutState(number, null);
-        mScrolling.remove(workspace);
-        mDwindle.remove(workspace);
-        if (layout == WorkspaceLayout.DWINDLE) {
-            // Each column splits the tile before it where that fits, else joins it as a tab.
-            ScrollingLayoutPolicy.Viewport viewport = viewport();
-            DwindleTree tree = DwindleTree.empty();
-            TilingWindow focused = workspace.focusedWindow();
-            for (DwindleTree.Join join : tree.build(DwindleTree.tilesOf(workspace), viewport.width,
-                viewport.height, viewport.gap, fit(viewport))) {
-                mStack.joinTab(join.window, join.target);
-            }
-            // A minimised window in focus stays minimised: focusing it would show it.
-            if (focused != null && !focused.isMinimised()) mStack.focusWindow(focused.id());
-            mDwindle.put(workspace, tree);
-        }
-        focusChanged();
-        return true;
-    }
-
     /** Names Workspace {@code number} (blank clears it); false when there is no such Workspace. */
     public boolean renameWorkspace(int number, @Nullable String name) {
         if (mDestroyed || !mStack.renameWorkspace(number, name)) return false;
         focusChanged();
         return true;
-    }
-
-    /** Switches the Workspace in front between Scrolling and Dwindle; false on Home. */
-    public boolean toggleFrontLayout() {
-        WorkspaceLayout layout = frontLayout();
-        if (layout == null) return false;
-        return setFrontLayout(layout == WorkspaceLayout.DWINDLE ? WorkspaceLayout.SCROLLING : WorkspaceLayout.DWINDLE);
     }
 
     // ---- Floats (#421) ---------------------------------------------------------------------------
@@ -1750,89 +1662,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         else focusChanged();
     }
 
-    /**
-     * Opens {@code spec} in front as {@link TilingStack#open} does; under Dwindle it then joins the
-     * window that had focus as a tab when a split would leave either too small.
-     */
+    /** Opens {@code spec} in front as {@link TilingStack#open} does: a column right of the focused one. */
     private long openTiled(@NonNull WindowSpec spec) {
-        long focused = isWorkspaceInFront() ? mStack.focusedWindowId() : TilingStack.NO_WINDOW;
-        long id = mStack.open(spec);
-        joinAsTabIfTooSmall(focused, id);
-        return id;
+        return mStack.open(spec);
     }
 
-    /**
-     * Opens {@code spec} in front left of the focused window ({@link TilingStack#openLeft}). Under
-     * Dwindle it splits the focused tile along its longer side standing first (left or top), or
-     * joins it as a tab when a split would leave either too small.
-     */
+    /** Opens {@code spec} in front left of the focused window ({@link TilingStack#openLeft}). */
     private long openTiledLeft(@NonNull WindowSpec spec) {
-        long focused = isWorkspaceInFront() ? mStack.focusedWindowId() : TilingStack.NO_WINDOW;
-        long id = mStack.openLeft(spec);
-        joinAsTabIfTooSmall(focused, id);
-        Place place = mStack.placeOf(id);
-        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
-        TilingWindow before = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
-        if (workspace == null || workspace.layout() != WorkspaceLayout.DWINDLE || before == null
-            || before.isFloat() || groupIndexOf(workspace, id) == groupIndexOf(workspace, focused)) return id;
-        DwindleTree tree = treeOf(workspace);
-        ScrollingLayoutPolicy.Viewport viewport = viewport();
-        float[] room = tree.roomOf(focused, viewport.width, viewport.height, viewport.gap);
-        if (room != null) {
-            tree.placeBeside(id, focused, room[2] - room[0] > room[3] - room[1], true);
-            mDwindle.put(workspace, tree);
-        }
-        return id;
+        return mStack.openLeft(spec);
     }
 
     /** Opens {@code spec} where a window nobody asked for joins ({@link #quietPlace}), as {@link #openTiled} does. */
     private long openQuietly(@NonNull WindowSpec spec) {
         Place place = quietPlace();
-        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
-        TilingWindow focused = workspace == null ? null : workspace.focusedWindow();
-        long id = mStack.openIn(place, spec, false);
-        joinAsTabIfTooSmall(focused == null ? TilingStack.NO_WINDOW : focused.id(), id);
-        return id;
-    }
-
-    /**
-     * Under Dwindle, window {@code opened} (just opened after {@code focused}) splits
-     * {@code focused}'s tile along its longer side, unless either half would be too small for its
-     * windows ({@link DwindleFit}, judged on the tile's whole room as the tree splits it): then it
-     * joins that tile as a tab.
-     */
-    private void joinAsTabIfTooSmall(long focused, long opened) {
-        Place place = mStack.placeOf(opened);
-        TilingWindow before = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
-        TilingWindow window = mStack.window(opened);
-        if (place == null || place.isHome() || before == null || window == null || focused == opened
-            || before.isFloat()) return;
-        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
-        if (workspace == null || workspace.layout() != WorkspaceLayout.DWINDLE) return;
-        ScrollingLayoutPolicy.Viewport viewport = viewport();
-        // The tree as it was before the window came, to measure the focused tile.
-        List<DwindleTree.Tile> tiles = new ArrayList<>();
-        for (DwindleTree.Tile tile : DwindleTree.tilesOf(workspace)) {
-            if (!(tile.windows.length == 1 && tile.windows[0] == opened)) tiles.add(tile);
-        }
-        DwindleTree tree = treeOf(workspace);
-        tree.sync(tiles, viewport.width, viewport.height, viewport.gap);
-        float[] room = tree.roomOf(focused, viewport.width, viewport.height, viewport.gap);
-        DwindleTree.Tile tile = tree.tileOf(focused);
-        if (room == null || tile == null) return;
-        boolean splits = fit(viewport).splits(room[2] - room[0], room[3] - room[1], tile,
-            new DwindleTree.Tile(new long[] {opened}, opened));
-        if (!splits) mStack.joinTab(opened, focused);
-    }
-
-    /** The split check for this desktop's windows in {@code viewport}. */
-    @NonNull
-    private DwindleFit fit(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
-        float[] cell = cellSize();
-        return new DwindleFit(new DwindleFit.Minimums() {
-            @Override public float width(long windowId) { return minimumOf(windowId, cell)[0]; }
-            @Override public float height(long windowId) { return minimumOf(windowId, cell)[1]; }
-        }, viewport.gap, TilingDesktopView.TAB_STRIP_DP * mDensity);
+        return mStack.openIn(place, spec, false);
     }
 
     /**
@@ -1987,6 +1830,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         int send = TilingInput.workspaceToSendTo(tool);
         if (send != 0) return sendFrontWindowTo(send);
+        // Window N of the row in mark order, a hidden tab shown (2026-11-29); past the last, nothing.
+        int window = TilingInput.windowToGo(tool);
+        if (window != 0) {
+            long id = isWorkspaceInFront()
+                ? TilingInput.windowNumbered(mStack.workspace(currentLevel()), window) : TilingStack.NO_WINDOW;
+            return id != TilingStack.NO_WINDOW && focusWindow(id);
+        }
         TilingInput.Command command = TilingInput.forTool(tool, isWorkspaceInFront());
         if (command == TilingInput.Command.NONE) return false;
         // Float and Pin say when they changed nothing, so a caller can tell (launcherctl, a binding).
@@ -2013,10 +1863,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 if (isWorkspaceInFront() && mStack.focusRight()) focusChanged();
                 return true;
             case UP:
-                if (!focusTileToward(BorderDrag.Border.TOP)) moveVertically(mStack.focusUp());
+                moveVertically(mStack.focusUp());
                 return true;
             case DOWN:
-                if (!focusTileToward(BorderDrag.Border.BOTTOM)) moveVertically(mStack.focusDown());
+                moveVertically(mStack.focusDown());
                 return true;
             case WORKSPACE_UP:
                 stepPlace(-1);
@@ -2063,9 +1913,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 return true;
             case CLOSE:
                 closeFocused();
-                return true;
-            case TOGGLE_LAYOUT:
-                toggleFrontLayout();
                 return true;
             case FLOAT:
                 toggleFrontFloat();
@@ -2216,16 +2063,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /**
      * Window {@code windowId} takes {@code side} of {@code targetId}, moving to its Workspace first:
      * under Scrolling left and right are a column of its own beside the target's, top and bottom
-     * stack it into the target's column; under Dwindle it splits the target's tile.
+     * stack it into the target's column.
      */
     private boolean tileBeside(long windowId, long targetId, @NonNull NavigationDrop.Side side) {
         Place place = mStack.placeOf(targetId);
         if (place == null || place.isHome() || windowId == targetId) return false;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
         if (workspace == null) return false;
-        boolean dwindle = workspace.layout() == WorkspaceLayout.DWINDLE;
         boolean across = side == NavigationDrop.Side.LEFT || side == NavigationDrop.Side.RIGHT;
-        if (!dwindle && !across) {
+        if (!across) {
             return side == NavigationDrop.Side.TOP ? mStack.stackAbove(windowId, targetId)
                 : mStack.stack(windowId, targetId);
         }
@@ -2242,11 +2088,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         int index = target + (first ? 0 : 1);
         if (workspace.groups().get(own).windows().size() == 1 && own < index) index--;
         boolean reordered = mStack.moveWithin(windowId, index);
-        if (dwindle) {
-            DwindleTree tree = treeOf(workspace);
-            mDwindle.put(workspace, tree);
-            return tree.placeBeside(windowId, targetId, across, first) || reordered || moved;
-        }
         return reordered || moved;
     }
 
@@ -2254,10 +2095,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     @Override
     public void onEdgeHold(@NonNull TilingInput.Zone zone) {
-        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) {
-            holdOnTileGap(zone);
-            return;
-        }
         if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP || zone.kind == TilingInput.Zone.Kind.STACK_GAP) {
             holdOnGap(zone);
             return;
@@ -2266,13 +2103,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     private void stepToward(@NonNull BorderDrag.Border side) {
-        // Under Dwindle a hold steps by geometry: the nearest tile that way, else (up, down) the place.
-        long next = tileToward(side);
-        if (next != ScrollingLayoutPolicy.NO_WINDOW) {
-            if (mStack.focusWindow(next)) focusChanged();
-            return;
-        }
-        if (mFrontTiles != null && (side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT)) return;
         switch (side) {
             case LEFT: run(TilingInput.Command.LEFT); break;
             case RIGHT: run(TilingInput.Command.RIGHT); break;
@@ -2298,41 +2128,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
     }
 
-    /** The Dwindle tile nearest the focused one on {@code side}, or {@link ScrollingLayoutPolicy#NO_WINDOW}. */
-    private long tileToward(@NonNull BorderDrag.Border side) {
-        DwindleTree.Tiles tiles = mFrontTiles;
-        long focused = mStack.focusedWindowId();
-        if (tiles == null || focused == TilingStack.NO_WINDOW) return ScrollingLayoutPolicy.NO_WINDOW;
-        return DwindleTree.neighbour(tiles.layout.placements, focused, side);
-    }
-
-    /** The Dwindle tile a hold on gap {@code zone} acts on, or {@link ScrollingLayoutPolicy#NO_WINDOW}. */
-    private long tileGapTarget(@NonNull TilingInput.Zone zone) {
-        DwindleTree.Tiles tiles = mFrontTiles;
-        if (tiles == null || zone.column < 0 || zone.column >= tiles.layout.placements.size())
-            return ScrollingLayoutPolicy.NO_WINDOW;
-        return tiles.layout.placements.get(zone.column).windowId;
-    }
-
-    /**
-     * A hold on a gap between Dwindle tiles: the tile on the held side takes focus, then each beat
-     * the next tile on from the focused one that way ({@link DwindleTree#gapHoldStep}).
-     */
-    private void holdOnTileGap(@NonNull TilingInput.Zone zone) {
-        long next = tileGapStep(zone);
-        if (next != ScrollingLayoutPolicy.NO_WINDOW && mStack.focusWindow(next)) focusChanged();
-    }
-
-    private long tileGapStep(@NonNull TilingInput.Zone zone) {
-        DwindleTree.Tiles tiles = mFrontTiles;
-        long target = tileGapTarget(zone);
-        if (tiles == null || target == ScrollingLayoutPolicy.NO_WINDOW) return ScrollingLayoutPolicy.NO_WINDOW;
-        return DwindleTree.gapHoldStep(tiles.layout.placements, target, mStack.focusedWindowId(), zone.side);
-    }
-
     @Override
     public boolean canStep(@NonNull TilingInput.Zone zone) {
-        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) return tileGapStep(zone) != ScrollingLayoutPolicy.NO_WINDOW;
         if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP || zone.kind == TilingInput.Zone.Kind.STACK_GAP) {
             ScrollingLayoutPolicy.State state = frontState();
             if (state == null) return false;
@@ -2346,12 +2143,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     private boolean canStep(@NonNull BorderDrag.Border side) {
         int level = currentLevel();
-        if (mFrontTiles != null) {
-            if (tileToward(side) != ScrollingLayoutPolicy.NO_WINDOW) return true;
-            if (side == BorderDrag.Border.TOP) return level > (mHasHome ? 0 : 1);
-            if (side == BorderDrag.Border.BOTTOM) return level < mStack.workspaceCount();
-            return false;
-        }
         switch (side) {
             case TOP:
                 return level > (mHasHome ? 0 : 1) || focusedRow() == 1;
@@ -2435,19 +2226,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             || maximisedOf(workspace) != TilingStack.NO_WINDOW) return;
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         GapPreview plan;
-        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) {
-            DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
-            DwindleTree.Tiles tiles = mFrontTiles;
-            if (tree == null || tiles == null || zone.split < 0 || zone.split >= tiles.gaps.size()) return;
-            DwindleTree.Gap gap = tiles.gaps.get(zone.split);
-            // Each side keeps its windows' minimums (nested splits included) and the tree's own floor.
-            float[] min = tree.sideMinimums(zone.split, viewport.gap, sizes(viewport));
-            float floor = DwindleTree.MIN_RATIO * gap.span;
-            plan = GapPreview.split(tiles, zone.split, Math.max(min[0], floor), Math.max(min[1], floor));
-            mGapBaseRatio = tree.ratioOf(zone.split);
-            mGapSpan = gap.span;
-            mGapSplitCount = tree.splitCount();
-        } else {
+        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) return;
+        {
             ScrollingLayoutPolicy.State state = frontState();
             if (state == null) return;
             ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(state, viewport);
@@ -2483,10 +2263,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** Whether {@code workspace} no longer holds the windows the running gap drag began with. */
     private boolean windowsChanged(@NonNull TilingWorkspace workspace) {
         if (mGapPlan == null) return false;
-        if (mGapBase == null) {
-            DwindleTree tree = mDwindle.get(workspace);
-            return tree == null || tree.splitCount() != mGapSplitCount;
-        }
+        if (mGapBase == null) return true;
         Set<Long> now = new HashSet<>();
         // A minimised window has no column, so it is not among the dragged state's.
         for (TilingWindow window : workspace.tiledWindows()) if (!window.isMinimised()) now.add(window.id());
@@ -2513,16 +2290,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         boolean committed = false;
         if (workspace != null && zone != null && d != 0f) {
             ScrollingLayoutPolicy.Viewport viewport = viewport();
-            if (mGapBase != null && workspace.layout() == WorkspaceLayout.SCROLLING) {
+            if (mGapBase != null) {
                 mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
                     ? ScrollingLayoutPolicy.resizeStackGap(mGapBase, viewport, zone.column, d)
                     : ScrollingLayoutPolicy.resizeFromGap(mGapBase, viewport, zone.column, d));
                 committed = true;
-            } else if (mGapBase == null && mGapSpan > 0f) {
-                DwindleTree tree = mDwindle.get(workspace);
-                if (tree != null && tree.splitCount() == mGapSplitCount) {
-                    committed = tree.setRatio(zone.split, mGapBaseRatio + d / mGapSpan);
-                }
             }
         }
         clearGapDrag();
@@ -2535,27 +2307,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mGapZone = null;
         mGapDelta = 0f;
         mGapWorkspace = null;
-        mGapSpan = 0f;
-    }
-
-    /** The smallest each Dwindle tile is usable at, in px, its tab strip included (as {@link #fit}). */
-    @NonNull
-    private DwindleTree.Sizes sizes(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
-        float[] cell = cellSize();
-        float strip = TilingDesktopView.TAB_STRIP_DP * mDensity;
-        return new DwindleTree.Sizes() {
-            @Override public float minWidth(@NonNull DwindleTree.Tile tile) {
-                float min = 0f;
-                for (long id : tile.windows) min = Math.max(min, minimumOf(id, cell)[0]);
-                return min;
-            }
-
-            @Override public float minHeight(@NonNull DwindleTree.Tile tile) {
-                float min = 0f;
-                for (long id : tile.windows) min = Math.max(min, minimumOf(id, cell)[1]);
-                return min + (tile.windows.length > 1 ? strip : 0f);
-            }
-        };
     }
 
     /** The finger lifted: one layout lays the dragged frames out at their new sizes, and each resizes once. */
@@ -2580,16 +2331,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public void onGapSnap(@NonNull TilingInput.Zone zone) {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         if (mDestroyed || workspace == null) return;
-        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) {
-            DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
-            if (tree == null || !tree.snapRatio(zone.split)) return;
-        } else {
-            ScrollingLayoutPolicy.State state = frontState();
-            if (state == null) return;
-            mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
-                ? ScrollingLayoutPolicy.doubleTapStackGap(state, viewport(), zone.column)
-                : ScrollingLayoutPolicy.doubleTapGap(state, viewport(), zone.column));
-        }
+        if (zone.kind == TilingInput.Zone.Kind.TILE_GAP) return;
+        ScrollingLayoutPolicy.State state = frontState();
+        if (state == null) return;
+        mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
+            ? ScrollingLayoutPolicy.doubleTapStackGap(state, viewport(), zone.column)
+            : ScrollingLayoutPolicy.doubleTapGap(state, viewport(), zone.column));
         render();
         scheduleSave();
     }
@@ -2623,10 +2370,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         ScrollingLayoutPolicy.Column joined = beside == null ? null
             : ScrollingColumns.columnContaining(before, beside.windows().get(0).id());
         if (!mStack.moveSideways(id, step)) return;
-        // Under Dwindle the tiles stay where they stand and the windows move through them.
-        DwindleTree tree = workspace.layout() == WorkspaceLayout.DWINDLE ? mDwindle.get(workspace) : null;
-        if (tree != null) tree.reorder(DwindleTree.tilesOf(workspace));
-        if (stack != null && before != null && workspace.layout() == WorkspaceLayout.SCROLLING) {
+        if (stack != null && before != null) {
             ScrollingLayoutPolicy.Viewport viewport = viewport();
             ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
             synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, mate, stack.widthFraction, stack.preset);
@@ -2827,15 +2571,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         Set<Integer> liveLevels = new HashSet<>();
         Map<Long, TilingDesktopView.WindowFrame> liveFrames = new HashMap<>();
         Map<TilingWorkspace, ScrollingLayoutPolicy.State> states = new IdentityHashMap<>();
-        Map<TilingWorkspace, DwindleTree> trees = new IdentityHashMap<>();
-        mFrontTiles = null;
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
-            if (workspace.layout() == WorkspaceLayout.DWINDLE) {
-                renderDwindle(number, workspace, viewport, current, heldLevels, trees, liveLevels, liveFrames);
-                continue;
-            }
             // If the Workspace's windows changed under a running gap drag, the drag ends, keeping what it dragged.
             if (workspace == mGapWorkspace && windowsChanged(workspace)) endDragOnChange();
             ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
@@ -2860,17 +2598,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 : ScrollingLayoutPolicy.layout(state, viewport);
             // Maximised (#425): the focused window alone over the room, the bar still shown.
             long maximised = fullScreen != null ? TilingStack.NO_WINDOW : maximisedOf(workspace);
-            ScrollingLayoutPolicy.Layout shown = maximised == TilingStack.NO_WINDOW ? layout
+            ScrollingLayoutPolicy.Layout maxed = maximised == TilingStack.NO_WINDOW ? layout
                 : MaximisedLayout.over(layout, maximised, shownState.scroll, viewport.width, viewport.height);
-            Set<Long> live = fullScreen != null || shown != layout ? heldTiles(number, shown)
+            // A tab group's shown window stands under its tab strip (ADR 0045), in the row.
+            ScrollingColumns.Tabbed tabbed = fullScreen != null || maxed != layout
+                ? ScrollingColumns.Tabbed.none(maxed)
+                : ScrollingColumns.withTabStrips(workspace, maxed, TilingDesktopView.TAB_STRIP_DP * mDensity);
+            ScrollingLayoutPolicy.Layout shown = tabbed.layout;
+            Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldColumns(number, shownState, viewport);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
             page.setWindows(shown, fullScreen != null ? 0f : shownState.scroll,
                 fullScreen != null ? fullScreen.id() : state.focusedWindow, live,
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
+            page.setTabStrips(tabbed.strips, tabsOf(tabbed.strips));
             page.setNameStrips(fullScreen != null ? Collections.<Long, TilingTabStrip.Tab>emptyMap()
-                : nameStrips(live, Collections.<DwindleTree.TabStrip>emptyList()));
+                : nameStrips(live, tabbed.strips));
             for (long id : live) {
                 TilingDesktopView.WindowFrame frame = mView.frameOf(id);
                 if (frame != null) liveFrames.put(id, frame);
@@ -2884,8 +2628,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         mScrolling.clear();
         mScrolling.putAll(states);
-        mDwindle.clear();
-        mDwindle.putAll(trees);
         mView.keepPages(liveLevels);
         mNavRenderedCentre = liveCentre;
         mNavRenderedScroll = mView.panScroll(liveCentre);
@@ -2925,63 +2667,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (long id : mLiveWindows) {
             TerminalView view = panes.getViewForSession(shellOf(id));
             if (view != null && view.isShown()) view.updateSize();
-        }
-    }
-
-    /**
-     * A Dwindle Workspace: its tree follows the stack's tiles and, when the Workspace is live,
-     * every tile's shown window is laid out (they all stand on screen) with a tab strip over each
-     * tabbed tile; the tabs not shown are parked.
-     */
-    private void renderDwindle(int number, @NonNull TilingWorkspace workspace,
-                               @NonNull ScrollingLayoutPolicy.Viewport viewport, int current,
-                               @NonNull Set<Integer> heldLevels,
-                               @NonNull Map<TilingWorkspace, DwindleTree> trees, @NonNull Set<Integer> liveLevels,
-                               @NonNull Map<Long, TilingDesktopView.WindowFrame> liveFrames) {
-        DwindleTree tree = treeOf(workspace);
-        tree.sync(DwindleTree.tilesOf(workspace), viewport.width, viewport.height, viewport.gap);
-        trees.put(workspace, tree);
-        if (!heldLevels.contains(number)) return;
-        liveLevels.add(number);
-        DwindleTree.Tiles laidOut = tree.layout(viewport.width, viewport.height, viewport.gap,
-            TilingDesktopView.TAB_STRIP_DP * mDensity);
-        TilingWindow fullScreen = mStack.fullScreenWindow(number);
-        long maximised = maximisedOf(workspace);
-        DwindleTree.Tiles tiles = maximised == TilingStack.NO_WINDOW ? laidOut
-            : MaximisedLayout.over(laidOut, maximised, viewport.width, viewport.height);
-        if (number == current && fullScreen == null) mFrontTiles = tiles;
-        TilingDesktopView.Page page = mView.pageAt(number);
-        page.setViewport(fullScreen != null);
-        if (fullScreen != null) {
-            // One window over the whole room; the tree and the tabs wait under it, as they were.
-            ScrollingLayoutPolicy.Layout single = ScrollingLayoutPolicy.single(fullScreen.id(),
-                mView.fullRoomWidth(), mView.fullRoomHeight());
-            Set<Long> held = heldTiles(number, single);
-            page.setWindows(single, 0f, fullScreen.id(), held, false);
-            page.setNameStrips(Collections.<Long, TilingTabStrip.Tab>emptyMap());
-            TilingDesktopView.WindowFrame frame = held.isEmpty() ? null : mView.frameOf(fullScreen.id());
-            if (frame != null) liveFrames.put(fullScreen.id(), frame);
-            return;
-        }
-        // Every tile of a Dwindle place stands on its screen: as far as the place is, under the
-        // warm cap like every other window.
-        Set<Long> live = heldTiles(number, tiles.layout);
-        Map<Long, TilingTabStrip.Tab> tabs = new HashMap<>();
-        for (DwindleTree.TabStrip strip : tiles.strips) {
-            for (long id : strip.windows) {
-                TilingWindow window = mStack.window(id);
-                if (window != null) tabs.put(id, new TilingTabStrip.Tab(id, window.kind(), tabName(window), tabIcon(window)));
-            }
-        }
-        TilingWindow focused = workspace.focusedWindow();
-        page.setTiles(tiles, focused == null ? TilingStack.NO_WINDOW : focused.id(), live, tabs);
-        page.setNameStrips(nameStrips(live, tiles.strips));
-        for (long id : live) {
-            TilingDesktopView.WindowFrame frame = mView.frameOf(id);
-            if (frame != null) liveFrames.put(id, frame);
-        }
-        for (ScrollingLayoutPolicy.Placement placement : laidOut.layout.placements) {
-            mStack.reportArea(placement.windowId, (long) placement.width() * (long) placement.height());
         }
     }
 
@@ -3239,14 +2924,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             width / d - left - room.width, height / d - top - room.height);
     }
 
-    /** {@code workspace}'s tree as last laid out, else as saved, else a new one (built from its order on sync). */
+    /** Each tab of {@code strips} named for its strip: icon and short name. */
     @NonNull
-    private DwindleTree treeOf(@NonNull TilingWorkspace workspace) {
-        DwindleTree tree = mDwindle.get(workspace);
-        if (tree == null) tree = DwindleTree.decode(workspace.layoutState());
-        if (tree == null) tree = DwindleTree.empty();
-        mDwindle.put(workspace, tree);
-        return tree;
+    private Map<Long, TilingTabStrip.Tab> tabsOf(@NonNull List<ScrollingColumns.TabStrip> strips) {
+        if (strips.isEmpty()) return Collections.emptyMap();
+        Map<Long, TilingTabStrip.Tab> tabs = new HashMap<>();
+        for (ScrollingColumns.TabStrip strip : strips) {
+            for (long id : strip.windows) {
+                TilingWindow window = mStack.window(id);
+                if (window != null) tabs.put(id, new TilingTabStrip.Tab(id, window.kind(), tabName(window), tabIcon(window)));
+            }
+        }
+        return tabs;
     }
 
     /**
@@ -3255,7 +2944,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     @NonNull
     private Map<Long, TilingTabStrip.Tab> nameStrips(@NonNull Collection<Long> live,
-                                                     @NonNull List<DwindleTree.TabStrip> strips) {
+                                                     @NonNull List<ScrollingColumns.TabStrip> strips) {
         Map<Long, TilingTabStrip.Tab> names = new HashMap<>();
         for (long id : NameStripPolicy.named(live, strips)) {
             TilingWindow window = mStack.window(id);
@@ -3464,11 +3153,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         TilingWorkspace workspace = mStack.workspace(number);
         if (workspace == null) return;
         for (TilingWindow window : workspace.windows()) rememberDirectory(window);
-        if (workspace.layout() == WorkspaceLayout.DWINDLE) {
-            DwindleTree tree = mDwindle.get(workspace);
-            if (tree != null) mStack.setLayoutState(number, tree.encode());
-            return;
-        }
         ScrollingLayoutPolicy.State state = mScrolling.get(workspace);
         if (state != null) mStack.setLayoutState(number, ScrollingColumns.encode(state));
     }

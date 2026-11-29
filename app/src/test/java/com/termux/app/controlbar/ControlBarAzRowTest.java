@@ -16,7 +16,6 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.az.AzBarHostGeometry;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -139,8 +138,6 @@ public class ControlBarAzRowTest {
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }
         @Override public boolean toggleFrontMouseMode() { return false; }
-        @Nullable @Override public WorkspaceLayout frontLayout() { return front.isHome() ? null : WorkspaceLayout.SCROLLING; }
-        @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) { return true; }
         @Override public boolean frontFullScreen() { return false; }
         @Override public boolean setFrontFullScreen(boolean value) { return false; }
     }

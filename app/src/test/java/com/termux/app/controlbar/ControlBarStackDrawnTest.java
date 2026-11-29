@@ -22,7 +22,6 @@ import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.StackScene;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WorkspaceLayout;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -435,8 +434,6 @@ public class ControlBarStackDrawnTest {
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }
         @Override public boolean toggleFrontMouseMode() { return true; }
-        @Nullable @Override public WorkspaceLayout frontLayout() { return WorkspaceLayout.SCROLLING; }
-        @Override public boolean setFrontLayout(@NonNull WorkspaceLayout layout) { return true; }
         @Override public boolean frontFullScreen() { return false; }
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
         @Override public void saveFront() { }

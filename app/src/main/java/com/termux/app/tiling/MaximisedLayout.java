@@ -27,16 +27,4 @@ public final class MaximisedLayout {
         return new ScrollingLayoutPolicy.Layout(Collections.singletonList(new ScrollingLayoutPolicy.Placement(
             windowId, found.column, 0, scroll, 0f, scroll + width, height)), layout.stripWidth);
     }
-
-    /**
-     * A Dwindle layout with window {@code windowId} filling the room {@code width}×{@code height},
-     * with no tab strips; {@code tiles} itself when the window is not shown in it.
-     */
-    @NonNull
-    public static DwindleTree.Tiles over(@NonNull DwindleTree.Tiles tiles, long windowId, float width,
-                                         float height) {
-        ScrollingLayoutPolicy.Layout layout = over(tiles.layout, windowId, 0f, width, height);
-        if (layout == tiles.layout) return tiles;
-        return new DwindleTree.Tiles(layout, Collections.<DwindleTree.TabStrip>emptyList());
-    }
 }

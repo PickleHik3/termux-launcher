@@ -24,7 +24,7 @@ put away in the tray. See `docs/en/Launcher_Usage.md`.
 _Avoid_: alphabet bar (the Layout editor's file names still say `alphabets`), fast scroller
 _Tiling desktop (decided 2026-11-27, not built): kept. On Home it may stand along the left, right or bottom edge, bare letters with no glass behind them. In every place, pressing the **control bar**'s search and sliding up raises an A–Z rail on the thumb's side; a letter fans its apps beside the thumb, and letting go on one opens it._
 
-**Auto** (tiling desktop, decided 2026-11-29, not built):
+**Auto** (tiling desktop, decided 2026-11-29, built in wave 1):
 The one layout of every **Workspace** (ADR 0045): windows are columns in a row that scrolls sideways, a
 column full, half, a third or two thirds wide, two windows stackable in a column, plus **tab groups**
 that stand in the row like a column. A window dropped on another's centre joins it as a tab group; on
@@ -590,7 +590,7 @@ sideways steps (only after a vertical one) pick a window, lifting goes; each ste
 navigation-mode button works it as a joystick. It replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
-**Tab group** (tiling desktop, decided 2026-11-29, not built):
+**Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time under a thin glass tab
 strip (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
 a tab leaves by being dragged out, by the window menu's Take out, or by leader+G. Tabs switch by a tap
@@ -692,7 +692,7 @@ page, the others wait in that Workspace's row in **Overview**, and choosing one 
 "Workspace" in Overview's + card and menus.
 _Avoid_: Terminal page (the old kind), window (that is a pane tree inside a session), tab,
 saved workspace (that is **Saved sessions**)
-_Tiling desktop (decided 2026-11-27, not built): a Workspace is one numbered screen of **windows** (shells and Linux apps alike) arranged by its own layout. Workspaces are stacked one above another, with an empty one always waiting at the end: sideways moves among a Workspace's windows, up and down moves between Workspaces. A new Workspace starts in the scrolling layout (each window a column the screen's width or half of it, windows stackable within a column); each Workspace can switch to dwindle. A column's width is dragged freely; a double tap on the gap snaps it to the nearest preset._
+_Tiling desktop (decided 2026-11-27, not built): a Workspace is one numbered screen of **windows** (shells and Linux apps alike) arranged by its own layout. Workspaces are stacked one above another, with an empty one always waiting at the end: sideways moves among a Workspace's windows, up and down moves between Workspaces. Every Workspace is laid out by **Auto** (ADR 0045: each window a column the screen's width or half of it, windows stackable within a column, tab groups standing in the row like a column); there is no layout to switch to. A column's width is dragged freely; a double tap on the gap snaps it to the nearest preset._
 
 **Display page**:
 A page showing the one X display, either unbound (the screen as it is) or bound to a Linux app,

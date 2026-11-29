@@ -98,22 +98,6 @@ public class StackOverviewModelTest {
     }
 
     @Test
-    public void aWorkspaceRowCarriesItsNameAndLayoutAndEveryRowTakesWindows() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.renameWorkspace(1, "build");
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-
-        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();
-
-        assertEquals("build", rows.get(1).name);
-        assertEquals(WorkspaceLayout.DWINDLE, rows.get(1).layout);
-        assertNull(rows.get(0).layout);
-        assertTrue("Home's, as Floats", rows.get(0).takesWindows);
-        assertTrue(rows.get(1).takesWindows);
-        assertTrue(rows.get(2).takesWindows);
-    }
-
-    @Test
     public void homeRowListsHomesFloats() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         long onHome = stack.openIn(Place.home(0), WindowSpec.assistant(), true);
@@ -225,51 +209,6 @@ public class StackOverviewModelTest {
         assertTrue(forFirst instanceof CardFacts.Pane);
         assertTrue(((CardFacts.Pane) forFirst).active);
         assertTrue(((CardFacts.Pane) forSecond).active);
-    }
-
-    @Test
-    public void dwindleDrawsTheWorkspacesOwnTreeTwoTilesStackedInPortrait() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        long second = stack.openIn(Place.workspace(1), SHELL, false);
-
-        CardFacts.Split root = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), second).root;
-
-        assertFalse("a portrait tile splits along its longer side", root.sideBySide);
-        assertTrue(((CardFacts.Pane) root.b).active);
-    }
-
-    @Test
-    public void dwindleKeepsTheTreesOwnRatiosAndSplits() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        stack.openIn(Place.workspace(1), SHELL, false);
-        long third = stack.openIn(Place.workspace(1), SHELL, false);
-        com.termux.app.tiling.DwindleTree tree = com.termux.app.tiling.DwindleTree.empty();
-        tree.sync(com.termux.app.tiling.DwindleTree.tilesOf(stack.workspace(1)), 1000f, 1600f, 0f);
-        tree.setRatio(0, 0.3f);
-        stack.setLayoutState(1, tree.encode());
-
-        CardFacts.Split root = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), third).root;
-
-        assertEquals(0.3f, root.weightA / (root.weightA + root.weightB), 0.01f);
-        CardFacts.Split rest = (CardFacts.Split) root.b;
-        assertTrue("the second split crosses the first", rest.sideBySide != root.sideBySide);
-        assertTrue(((CardFacts.Pane) rest.b).active);
-    }
-
-    @Test
-    public void aTabbedDwindleTileIsOnePaneLitForEachTab() {
-        TilingStack stack = TilingStack.firstStart(1, "/home");
-        long first = stack.workspace(1).windows().get(0).id();
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        long second = stack.openIn(Place.workspace(1), SHELL, false);
-        stack.joinTab(second, first);
-
-        CardFacts.Node root = StackOverviewModel.schematic(stack.workspace(1), first).root;
-
-        assertTrue(root instanceof CardFacts.Pane);
-        assertTrue(((CardFacts.Pane) root).active);
     }
 
     @Test

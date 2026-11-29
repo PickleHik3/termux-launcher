@@ -499,6 +499,11 @@ One addition from the same round:
   tools. They also become entries a user can place on the extra-keys row. Wave 1 picks the
   mechanism after checking the key kinds that row supports: one of the launcher's own keys if such a
   kind exists, else a key that runs the bound leader chord (a keybind macro). Wave 1 records which.
+  **Recorded (wave 1):** the row already has a launcher kind: a key can run any registry tool in
+  `ExtraKeyEligibility`'s list (the `Band.MULTIPLEX` tools), so the two entries are tool keys, not
+  macros: `window.split` (New window here, placed by `AutoPlacement`) and `window.new` (+, a
+  full-width column right of the focused one). Both were already eligible; a tool key keeps working
+  whatever chord the user binds, which a macro of the leader chord would not.
 
 ## Code that contradicts a decision today
 

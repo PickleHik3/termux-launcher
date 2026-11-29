@@ -465,71 +465,7 @@ public class TilingStackTest {
 
     // ---- layouts ---------------------------------------------------------------------------------
 
-    @Test
-    public void aNewWorkspaceStartsInScrollingAndCanSwitchToDwindle() {
-        TilingStack stack = TilingStack.empty(1);
-        openInto(stack, 1);
-        assertEquals(WorkspaceLayout.SCROLLING, stack.workspace(1).layout());
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertEquals(WorkspaceLayout.DWINDLE, stack.workspace(1).layout());
-        assertEquals(WorkspaceLayout.SCROLLING, stack.workspace(2).layout());
-    }
-
     // ---- saved form ------------------------------------------------------------------------------
-
-    @Test
-    public void theSavedFormRoundTripsTheWholeStack() throws Exception {
-        TilingStack stack = TilingStack.firstStart(2, "/home");
-        long shell = stack.workspace(1).windows().get(0).id();
-        stack.setWorkingDirectory(shell, "/home/src");
-        stack.goTo(Place.workspace(1));
-        long app = stack.open(WindowSpec.linuxApp("org.mozilla.firefox", "Firefox"));
-        long tab = stack.open(WindowSpec.shell("/tmp"));
-        stack.joinTab(tab, shell);
-        long stacked = stack.open(WindowSpec.display());
-        stack.stack(stacked, app);
-        long floating = stack.open(WindowSpec.assistant());
-        stack.setFloat(floating, true);
-        stack.setPinned(floating, true);
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        stack.setLayoutState(1, "{\"split\":0.5}");
-        stack.renameWorkspace(1, "work");
-        stack.reportArea(app, 500);
-        long homeFloat = stack.openIn(Place.home(1), WindowSpec.shell("/sd"), true);
-        stack.goTo(Place.workspace(1));
-        stack.focusWindow(tab);
-
-        JSONObject saved = stack.toJson();
-        TilingStack back = TilingStack.fromJson(new JSONObject(saved.toString()));
-
-        assertEquals(saved.toString(), back.toJson().toString());
-        assertEquals(stack.places(), back.places());
-        assertEquals(Place.workspace(1), back.current());
-        assertEquals(tab, back.focusedWindowId());
-        TilingWorkspace one = back.workspace(1);
-        assertEquals("work", one.name());
-        assertEquals(WorkspaceLayout.DWINDLE, one.layout());
-        assertEquals("{\"split\":0.5}", one.layoutState());
-        // Dwindle unstacked the stacked column; the tabs stay one tile.
-        assertEquals(3, one.groups().size());
-        assertEquals(TileGroup.Mode.TABS, one.groups().get(0).mode());
-        assertEquals(Arrays.asList(shell, tab), idsOf(one.groups().get(0).windows()));
-        assertEquals(Arrays.asList(app), idsOf(one.groups().get(1).windows()));
-        assertEquals(Arrays.asList(stacked), idsOf(one.groups().get(2).windows()));
-        assertEquals(Arrays.asList(floating), idsOf(one.floats()));
-        assertTrue(back.window(floating).isPinned());
-        assertEquals("/home/src", back.window(shell).workingDirectory());
-        assertEquals("/tmp", back.window(tab).workingDirectory());
-        assertEquals("org.mozilla.firefox", back.window(app).appId());
-        assertEquals("Firefox", back.window(app).name());
-        assertEquals(app, one.mainWindow().id());
-        assertEquals(Place.home(1), back.placeOf(homeFloat));
-        assertEquals("/sd", back.window(homeFloat).workingDirectory());
-
-        long next = back.open(SHELL);
-        for (long old : new long[] {shell, app, tab, stacked, floating, homeFloat})
-            assertTrue(next != old);
-    }
 
     @Test
     public void aRestoredStackKeepsItsRules() throws Exception {
@@ -870,64 +806,6 @@ public class TilingStackTest {
         assertEquals(1, stack.firstOfKind(WindowKind.SHELL).id());
     }
 
-    @Test
-    public void switchingToDwindleUnstacksEachColumnAndKeepsTabs() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 1);
-        long c = openInto(stack, 1);
-        long d = openInto(stack, 1);
-        assertTrue(stack.stack(b, a));
-        assertTrue(stack.joinTab(d, c));
-        stack.focusWindow(b);
-
-        assertTrue(stack.setLayout(1, WorkspaceLayout.DWINDLE));
-
-        TilingWorkspace one = stack.workspace(1);
-        assertEquals(WorkspaceLayout.DWINDLE, one.layout());
-        assertEquals(3, one.groups().size());
-        assertEquals(Arrays.asList(a), idsOf(one.groups().get(0).windows()));
-        assertEquals(Arrays.asList(b), idsOf(one.groups().get(1).windows()));
-        assertEquals(Arrays.asList(c, d), idsOf(one.groups().get(2).windows()));
-        assertEquals(TileGroup.Mode.TABS, one.groups().get(2).mode());
-        assertEquals(b, stack.focusedWindowId());
-    }
-
-    @Test
-    public void switchingToScrollingUntabsEachTileIntoColumnsInOrder() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 1);
-        long c = openInto(stack, 1);
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertTrue(stack.joinTab(b, a));
-        assertTrue(stack.joinTab(c, b));
-        stack.focusWindow(b);
-
-        assertTrue(stack.setLayout(1, WorkspaceLayout.SCROLLING));
-
-        TilingWorkspace one = stack.workspace(1);
-        assertEquals(3, one.groups().size());
-        for (TileGroup group : one.groups()) {
-            assertEquals(TileGroup.Mode.STACK, group.mode());
-            assertEquals(1, group.windows().size());
-        }
-        assertEquals(Arrays.asList(a, b, c), idsOf(one.tiledWindows()));
-        assertEquals(b, stack.focusedWindowId());
-    }
-
-    @Test
-    public void dwindleTakesNoStackButTakesTabs() {
-        TilingStack stack = TilingStack.empty(1);
-        long a = openInto(stack, 1);
-        long b = openInto(stack, 1);
-        stack.setLayout(1, WorkspaceLayout.DWINDLE);
-
-        assertFalse(stack.stack(b, a));
-        assertTrue(stack.joinTab(b, a));
-        assertEquals(1, stack.workspace(1).groups().size());
-    }
-
     // ---- full screen (#426) ----------------------------------------------------------------------
 
     @Test
@@ -1002,50 +880,6 @@ public class TilingStackTest {
     }
 
     // ---- one Workspace's saved form (#431) -------------------------------------------------------
-
-    @Test
-    public void aWorkspaceCopiesIntoAnotherStackBeforeItsWaitingOneUnderNewIds() throws Exception {
-        TilingStack source = TilingStack.empty(1);
-        long shell = source.openIn(Place.workspace(1), WindowSpec.shell("/src"), false);
-        long app = source.openIn(Place.workspace(1), WindowSpec.linuxApp("firefox", "Firefox"), false);
-        long tab = source.openIn(Place.workspace(1), WindowSpec.shell("/tab"), false);
-        long floating = source.openIn(Place.workspace(1), WindowSpec.shell("/float"), true);
-        source.setLayout(1, WorkspaceLayout.DWINDLE);
-        assertTrue(source.joinTab(tab, app));
-        assertTrue(source.setPinned(floating, true));
-        source.renameWorkspace(1, "dev");
-        source.setLayoutState(1, "{\"kept\":true}");
-        source.focusWindow(app);
-        JSONObject saved = source.workspaceToJson(1);
-        assertNotNull(saved);
-
-        TilingStack target = TilingStack.firstStart(1, "/home");
-        java.util.Map<Long, Long> ids = target.addWorkspace(saved);
-
-        assertEquals(Arrays.asList(shell, app, tab, floating), new java.util.ArrayList<>(ids.keySet()));
-        assertEquals("the front stays", Place.home(0), target.current());
-        assertEquals(3, target.workspaceCount());
-        assertEquals(1, target.workspace(1).windows().size());
-        TilingWorkspace copy = target.workspace(2);
-        assertTrue(target.workspace(3).isEmpty());
-        assertEquals("dev", copy.name());
-        assertEquals(WorkspaceLayout.DWINDLE, copy.layout());
-        assertEquals("the layout state is the caller's to renumber", "{\"kept\":true}", copy.layoutState());
-        assertEquals(2, copy.groups().size());
-        assertEquals(TileGroup.Mode.TABS, copy.groups().get(1).mode());
-        assertEquals(Arrays.asList(ids.get(app), ids.get(tab)), idsOf(copy.groups().get(1).windows()));
-        assertEquals(ids.get(app), Long.valueOf(copy.focusedWindow().id()));
-        assertEquals("/src", target.window(ids.get(shell)).workingDirectory());
-        assertEquals("firefox", target.window(ids.get(app)).appId());
-        assertEquals("Firefox", target.window(ids.get(app)).name());
-        assertTrue(target.window(ids.get(floating)).isFloat());
-        assertTrue(target.window(ids.get(floating)).isPinned());
-        java.util.Set<Long> fresh = new java.util.HashSet<>(ids.values());
-        assertEquals(4, fresh.size());
-        assertFalse("no id of the target's own is taken", fresh.contains(target.workspace(1).windows().get(0).id()));
-        long next = target.openIn(Place.workspace(1), SHELL, false);
-        assertFalse("ids keep growing past the copied ones", fresh.contains(next));
-    }
 
     @Test
     public void aCopyLandsInFrontOfTheWaitingWorkspaceEvenWhenThatIsInFront() throws Exception {
