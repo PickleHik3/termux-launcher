@@ -382,7 +382,7 @@ public final class ControlBarLayout {
      */
     public int drawnTopAbovePx() {
         if (!mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx)) return topAbovePx();
-        return Math.round(mDrawnBottomAbovePx) + thicknessPx(mBar.form());
+        return Math.round(mDrawnBottomAbovePx) + roomPx(mBar.form());
     }
 
     /** The bar, the stack or the host was laid out again: the bar rides the stack's last frame from there. */
@@ -398,7 +398,7 @@ public final class ControlBarLayout {
     public int topAbovePx() {
         int bottom = settledBottomPx(marginPx());
         ControlBarForm form = mBar.form();
-        return form.isRail() ? bottom : bottom + thicknessPx(form);
+        return form.isRail() ? bottom : bottom + roomPx(form);
     }
 
     /**
@@ -411,7 +411,21 @@ public final class ControlBarLayout {
     public int pageTopInsetPx(int reservedStackPx) {
         ControlBarForm form = mBar.form();
         return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(),
-            drawnOf(reservedStackPx, true), marginPx(), thicknessPx(form));
+            drawnOf(reservedStackPx, true), marginPx(), roomPx(form));
+    }
+
+    /**
+     * The bar's room in {@code form}: its thickness, except while the palette stands in its glass,
+     * when it is the room anchor's height as frozen on opening. Home's pages, the sheets and the
+     * Workspaces all end on this one number, so the palette's height never lays any of them out.
+     */
+    private int roomPx(@NonNull ControlBarForm form) {
+        View room = mRoom;
+        if (mBar.paletteOpen() && room != null && room.getLayoutParams() != null
+            && room.getLayoutParams().height > 0) {
+            return room.getLayoutParams().height;
+        }
+        return thicknessPx(form);
     }
 
     /**
