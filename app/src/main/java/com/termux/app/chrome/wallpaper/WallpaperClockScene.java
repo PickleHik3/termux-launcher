@@ -1,0 +1,164 @@
+package com.termux.app.chrome.wallpaper;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
+import androidx.annotation.ColorInt;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.annotation.WorkerThread;
+
+import com.termux.ai.LayeredStore;
+import com.termux.app.wall.WallCanvas;
+import com.termux.app.wall.WallpaperClockPolicy;
+
+import java.io.File;
+
+/**
+ * The active Layered photo's wallpaper clock as the wallpaper draws it: the saved choice, the ink
+ * resolved for it, and the home view in the wallpaper frame's pixels, which places it
+ * ({@link WallpaperClockPolicy}). Immutable; made on a worker by {@link #load}, read by the
+ * wallpaper's own view and by glass's composer, each through {@link #boxesInto}, so both place the
+ * clock from the same answer.
+ */
+public final class WallpaperClockScene {
+
+    @NonNull public final LayeredStore.Clock clock;
+    @ColorInt public final int ink;
+    /** The home view in the frame's pixels: left, top, right, bottom ({@link WallCanvas#LEFT} order). */
+    @NonNull private final float[] mHome;
+    public final int frameWidth;
+    public final int frameHeight;
+
+    public WallpaperClockScene(@NonNull LayeredStore.Clock clock, @ColorInt int ink,
+                               @NonNull float[] homeInFrame, int frameWidth, int frameHeight) {
+        this.clock = clock;
+        this.ink = ink | 0xFF000000;
+        mHome = homeInFrame.clone();
+        this.frameWidth = frameWidth;
+        this.frameHeight = frameHeight;
+    }
+
+    /**
+     * The clock's boxes ({@link WallpaperClockPolicy#boxesInto}) in a picture of the frame drawn
+     * with its origin at ({@code originX}, {@code originY}) and scaled by {@code scaleX},
+     * {@code scaleY}: the frame itself is (0, 0, 1, 1). Allocates nothing.
+     */
+    public void boxesInto(float originX, float originY, float scaleX, float scaleY,
+                          @NonNull float[] out) {
+        WallpaperClockPolicy.boxesInto(originX + mHome[WallCanvas.LEFT] * scaleX,
+            originY + mHome[WallCanvas.TOP] * scaleY, originX + mHome[WallCanvas.RIGHT] * scaleX,
+            originY + mHome[WallCanvas.BOTTOM] * scaleY, clock.size, clock.height, clock.date, out);
+    }
+
+    /** True when this draws the same clock in the same place as {@code other}. */
+    public boolean sameAs(@Nullable WallpaperClockScene other) {
+        return other != null && clock.equals(other.clock) && ink == other.ink
+            && frameWidth == other.frameWidth && frameHeight == other.frameHeight
+            && java.util.Arrays.equals(mHome, other.mHome);
+    }
+
+    /**
+     * The home view in the frame's pixels a placement describes: its own record of it, else the
+     * whole frame.
+     */
+    @NonNull
+    static float[] homeOf(@NonNull LayeredPhotoPictures.Placement placement) {
+        int[] home = placement.homeInFrame;
+        if (home != null && home[WallCanvas.RIGHT] > home[WallCanvas.LEFT]
+            && home[WallCanvas.BOTTOM] > home[WallCanvas.TOP]) {
+            return new float[] {home[0], home[1], home[2], home[3]};
+        }
+        return new float[] {0f, 0f, placement.frameWidth, placement.frameHeight};
+    }
+
+    /**
+     * The clock the Layered photo in {@code dir} carries for the frame {@code placement} describes,
+     * or null when it has none, it is off, or its choices cannot be read. A clock coloured from the
+     * photo with no saved measure is measured here from the photo under its box. Never on the main
+     * thread.
+     */
+    @WorkerThread
+    @Nullable
+    public static WallpaperClockScene load(@NonNull File dir,
+                                           @NonNull LayeredPhotoPictures.Placement placement) {
+        LayeredStore.Choices choices = LayeredStore.readChoices(dir);
+        if (choices == null || !choices.clock.on) return null;
+        LayeredStore.Clock clock = choices.clock;
+        float[] home = homeOf(placement);
+        int measured = 0;
+        if (clock.fromPhoto() && clock.measured == 0) measured = measure(dir, placement, clock, home);
+        return new WallpaperClockScene(clock, WallpaperClockArt.inkOf(clock, measured), home,
+            placement.frameWidth, placement.frameHeight);
+    }
+
+    /** The longest side the photo is decoded at to be measured. */
+    private static final int MEASURE_SIDE = 512;
+
+    /** The ink measured from the photo under the clock's box; 0 when it cannot be read. */
+    @WorkerThread
+    private static int measure(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
+                               @NonNull LayeredStore.Clock clock, @NonNull float[] home) {
+        File photo = LayeredStore.photoIn(dir);
+        if (photo == null) return 0;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(photo.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return 0;
+        float[] toFrame = new float[4];
+        if (!LayeredPhotoPictures.photoToFrame(placement, bounds.outWidth, bounds.outHeight, toFrame)
+            || toFrame[0] == 0f || toFrame[1] == 0f) {
+            return 0;
+        }
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        int sample = 1;
+        while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MEASURE_SIDE) sample *= 2;
+        options.inSampleSize = sample;
+        Bitmap decoded;
+        try {
+            decoded = BitmapFactory.decodeFile(photo.getPath(), options);
+        } catch (OutOfMemoryError e) {
+            return 0;
+        }
+        if (decoded == null) return 0;
+        try {
+            float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
+            WallpaperClockPolicy.boxesInto(home[0], home[1], home[2], home[3], clock.size, clock.height,
+                clock.date, boxes);
+            // Frame pixels to the decoded photo's: back through the framing, then the sample.
+            float toDecodedX = (float) decoded.getWidth() / bounds.outWidth;
+            float toDecodedY = (float) decoded.getHeight() / bounds.outHeight;
+            float[] points = new float[WallpaperClockPolicy.SAMPLE_COUNT * 2];
+            WallpaperClockPolicy.samplePointsInto(
+                (boxes[WallpaperClockPolicy.CLOCK_LEFT] - toFrame[2]) / toFrame[0] * toDecodedX,
+                (boxes[WallpaperClockPolicy.CLOCK_TOP] - toFrame[3]) / toFrame[1] * toDecodedY,
+                (boxes[WallpaperClockPolicy.CLOCK_RIGHT] - toFrame[2]) / toFrame[0] * toDecodedX,
+                (boxes[WallpaperClockPolicy.CLOCK_BOTTOM] - toFrame[3]) / toFrame[1] * toDecodedY,
+                points);
+            return sample(decoded, points);
+        } finally {
+            decoded.recycle();
+        }
+    }
+
+    /**
+     * The ink {@link WallpaperClockPolicy#inkFrom} gives for {@code bitmap}'s pixels at
+     * {@code points} (x, y pairs in its pixels; those outside it are skipped). The making screen's
+     * preview measures its photo the same way.
+     */
+    @VisibleForTesting
+    public static int sample(@NonNull Bitmap bitmap, @NonNull float[] points) {
+        int[] pixels = new int[points.length / 2];
+        int count = 0;
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        for (int i = 0; i + 1 < points.length; i += 2) {
+            int x = (int) points[i];
+            int y = (int) points[i + 1];
+            if (x < 0 || y < 0 || x >= width || y >= height) continue;
+            pixels[count++] = bitmap.getPixel(x, y);
+        }
+        return WallpaperClockPolicy.inkFrom(pixels, count);
+    }
+}

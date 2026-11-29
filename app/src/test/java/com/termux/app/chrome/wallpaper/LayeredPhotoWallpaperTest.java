@@ -291,7 +291,7 @@ public class LayeredPhotoWallpaperTest {
     public void aMissingFolderClearsTheId() {
         LayeredPhotoWallpaper.remember(prefs, ID);
         LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, DIRECT, DIRECT,
-            () -> changes++);
+            () -> changes++, LayeredPhotoPictures::load, new LayeredPhotoPictureStore());
         sync(module);
         assertNull(module.pictures());
         assertEquals("", LayeredPhotoWallpaper.activeId(prefs));
@@ -629,6 +629,128 @@ public class LayeredPhotoWallpaperTest {
         module.release();
         assertEquals(java.util.Arrays.asList("hold", "want", "want"), glass.calls);
         assertEquals(com.termux.app.wall.LayeredGlassFrame.FLAT, glass.lastWanted());
+    }
+
+    // ---- the wallpaper clock (ticket 471) ----
+
+    private static final LayeredStore.Clock CLOCK =
+        new LayeredStore.Clock(true, "slab", 0.6f, 0.3f, 0xFFFFFFFF, 0, true);
+
+    private LayeredPhotoWallpaper clockModule(FakeGlass glass, LayeredPhotoWallpaper.Loader loader,
+                                              long[] wall) throws IOException {
+        File dir = madeFolder(ID);
+        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        LayeredPhotoWallpaper module = module(loader, LayeredPhotoPictureStore.BUDGET_BYTES);
+        module.mWallClock = () -> wall[0];
+        sync(module);
+        module.setGlassHost(glass);
+        return module;
+    }
+
+    @Test
+    public void anOldLayeredPhotoHasNoClockAndNothingTicks() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        assertNull(module.clock());
+        module.setInFront(true);
+        assertFalse(module.ticking());
+        assertTrue("nothing is remade", glass.calls.isEmpty());
+        assertTrue(glass.posted.isEmpty());
+    }
+
+    @Test
+    public void theClockTicksOnlyWhileTheLauncherIsInFront() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        long[] wall = {10 * 60_000L + 5_000L};
+        LayeredPhotoWallpaper module = clockModule(glass, madeLoader(), wall);
+        assertNotNull(module.clock());
+        assertFalse("behind: no tick", module.ticking());
+        assertTrue(glass.posted.isEmpty());
+
+        module.setInFront(true);
+        assertTrue(module.ticking());
+        // Coming to the front asks glass for the frame with this minute's clock, on Home page 1.
+        assertEquals(java.util.Arrays.asList("want"), glass.calls);
+        long key = glass.lastWanted();
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.hasClock(key));
+        assertEquals(com.termux.app.wall.WallpaperClockPolicy.stamp(true, wall[0]),
+            com.termux.app.wall.LayeredGlassFrame.clockStamp(key));
+        assertEquals(0, com.termux.app.wall.LayeredGlassFrame.subjectX(key));
+
+        module.setInFront(false);
+        assertFalse(module.ticking());
+        assertTrue("the tick is taken back", glass.posted.isEmpty());
+    }
+
+    @Test
+    public void aNewMinuteIsOneRecutAndTheSameMinuteNone() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        long[] wall = {10 * 60_000L + 5_000L};
+        LayeredPhotoWallpaper module = clockModule(glass, madeLoader(), wall);
+        module.setInFront(true);
+        assertEquals(1, glass.wanted.size());
+        module.onMinute();
+        assertEquals("the same minute is not cut again", 1, glass.wanted.size());
+        wall[0] += 60_000L;
+        module.onMinute();
+        assertEquals(2, glass.wanted.size());
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.isStale(glass.wanted.get(0), glass.lastWanted()));
+        assertTrue(module.ticking());
+        // While the row moves, a minute asks nothing; the rest that ends the move names it.
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        module.place(view, 270f, PageKind.HOME, 1080, 2400, new int[] {0, 0, 1000, 0});
+        wall[0] += 60_000L;
+        module.onMinute();
+        assertEquals(2, glass.wanted.size());
+        glass.quiet();
+        assertEquals(com.termux.app.wall.WallpaperClockPolicy.stamp(true, wall[0]),
+            com.termux.app.wall.LayeredGlassFrame.clockStamp(glass.lastWanted()));
+    }
+
+    @Test
+    public void withAnEmptyMaskTheClockStillDrawsOnTop() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        long[] wall = {600_000L};
+        LayeredPhotoWallpaper module = clockModule(glass, (id, dir, placement, budget) ->
+            new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.NO_SUBJECT, null), wall);
+        assertNull(module.pictures());
+        assertNotNull(module.clock());
+        assertTrue(module.drawsLayers());
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        module.dress(view);
+        assertSame(module.clock(), view.wallpaperClock());
+        assertNull(view.layeredPictures());
+    }
+
+    @Test
+    public void releasingLetsTheClockGoAndStopsTheTick() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = clockModule(glass, madeLoader(), new long[] {600_000L});
+        module.setInFront(true);
+        assertTrue(module.ticking());
+        module.release();
+        assertNull(module.clock());
+        assertFalse(module.ticking());
+        assertTrue("the tick is taken back", glass.posted.isEmpty());
+        assertEquals(com.termux.app.wall.LayeredGlassFrame.FLAT, glass.lastWanted());
+    }
+
+    @Test
+    public void theClockSitsInTheHomeViewThePlacementNames() {
+        LayeredPhotoPictures.Placement placement = new LayeredPhotoPictures.Placement(1620, 2412, PHOTO_W,
+            PHOTO_H, 0, 0, null, new float[] {0f, 0f, PHOTO_W, PHOTO_H}, new int[] {0, 0, 1080, 2412});
+        WallpaperClockScene scene = new WallpaperClockScene(CLOCK, 0xFFFFFFFF,
+            WallpaperClockScene.homeOf(placement), 1620, 2412);
+        float[] boxes = new float[com.termux.app.wall.WallpaperClockPolicy.OUT_SIZE];
+        scene.boxesInto(0f, 0f, 1f, 1f, boxes);
+        // Centred on Home page 1's screen, not on the wider frame.
+        assertEquals(540f, (boxes[0] + boxes[2]) / 2f, 1e-2f);
+        // No record of the home view: the whole frame stands in.
+        WallpaperClockScene whole = new WallpaperClockScene(CLOCK, 0xFFFFFFFF,
+            WallpaperClockScene.homeOf(placement(FRAME_W, FRAME_H)), FRAME_W, FRAME_H);
+        whole.boxesInto(0f, 0f, 1f, 1f, boxes);
+        assertEquals(FRAME_W / 2f, (boxes[0] + boxes[2]) / 2f, 1e-2f);
     }
 
     @Test
