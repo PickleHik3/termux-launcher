@@ -14,7 +14,7 @@ public final class ReadingSpread {
     private ReadingSpread() {}
 
     /** The air between two glyphs, and on each side of the divider, on Home, dp. */
-    public static final float HOME_GAP_DP = 10f;
+    public static final float HOME_GAP_DP = 20f;
     /** The most of the row's width the Home pill may take; past it the readings stay compact. */
     public static final float HOME_MAX_SHARE = 0.5f;
 

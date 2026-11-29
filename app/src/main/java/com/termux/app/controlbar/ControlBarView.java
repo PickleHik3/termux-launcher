@@ -792,6 +792,12 @@ public final class ControlBarView extends View {
     /** Set while a node records: the pill is not part of it. */
     private boolean mSkipReading;
     @NonNull private final RectF mReadingDrawn = new RectF();
+    /** The morphing pill and the parts around it, as {@link ReadingMorphClamp} reads them. */
+    @NonNull private final float[] mClampPill = new float[4];
+    @NonNull private float[] mClampOthers = new float[0];
+    /** The leaving state's parts beside the pill, recorded with the snapshot, in its room's coordinates. */
+    @NonNull private float[] mLeavingParts = new float[0];
+    private int mLeavingPartCount;
     /** Told when the bounds the morph wants change: the layout reads {@link #morphBoundsPx}. */
     @Nullable private Runnable mMorphListener;
 
@@ -980,6 +986,7 @@ public final class ControlBarView extends View {
             return;
         }
         mReadingFromT = readingMorphing() ? readingDrawnT() : readingRestT();
+        mLeavingPartCount = collectParts(mLeavingParts = partsArray(mLeavingParts), 0f);
         mReadingMorphOk = mKit.form == ControlBarForm.TWO_ROWS && !mReading.isEmpty()
             && ReadingDrawer.glyphsShown(mReadingValue, mGlyphs);
         if (mSnapNode == null) mSnapNode = new android.graphics.RenderNode("control-bar-leaving");
@@ -1488,6 +1495,32 @@ public final class ControlBarView extends View {
         canvas.restoreToCount(save);
     }
 
+    /** {@code array}, or a longer one when the bar's parts beside the pill outgrew it. */
+    @NonNull
+    private float[] partsArray(@NonNull float[] array) {
+        int need = (mToolCells.size() + mPinnedCells.size() + 1) * 4;
+        return array.length >= need ? array : new float[need];
+    }
+
+    /** Writes the tools', pinned apps' and badge's rects into {@code out}, moved down {@code dy}; their count. */
+    private int collectParts(@NonNull float[] out, float dy) {
+        int n = 0;
+        for (int i = 0; i < mToolCells.size(); i++) n = putPart(out, n, mToolCells.get(i), dy);
+        for (int i = 0; i < mPinnedCells.size(); i++) n = putPart(out, n, mPinnedCells.get(i), dy);
+        if (!mBadge.isEmpty()) n = putPart(out, n, mBadge, dy);
+        return n;
+    }
+
+    private static int putPart(@NonNull float[] out, int n, @NonNull RectF r, float dy) {
+        if (r.isEmpty() || (n + 1) * 4 > out.length) return n;
+        int o = n * 4;
+        out[o] = r.left;
+        out[o + 1] = r.top + dy;
+        out[o + 2] = r.right;
+        out[o + 3] = r.bottom + dy;
+        return n + 1;
+    }
+
     /** Whether the glyph pill is being morphed on its own: it stands in two rows before and after. */
     private boolean readingMorphing() {
         return mSnapShown && mReadingMorphOk && mKit.form == ControlBarForm.TWO_ROWS
@@ -1508,8 +1541,31 @@ public final class ControlBarView extends View {
     private void drawMorphingReading(@NonNull Canvas canvas, float progress) {
         float t = ReadingSpread.tAt(mReadingFromT, readingRestT(), progress);
         float design = dp(READING_WIDTH_DP);
-        mReadingDrawn.set(mReading.right - readingPillWidthPx(design, t), mReading.top,
-            mReading.right, mReading.bottom);
+        float width = readingPillWidthPx(design, t);
+        // Never over another part, in the arriving state's places or the leaving one's.
+        float[] pill = mClampPill;
+        pill[ReadingMorphClamp.L] = mReading.right - width;
+        pill[ReadingMorphClamp.T] = mReading.top;
+        pill[ReadingMorphClamp.R] = mReading.right;
+        pill[ReadingMorphClamp.B] = mReading.bottom;
+        float gap = dp(2f);
+        float[] others = mClampOthers = partsArray(mClampOthers);
+        ReadingMorphClamp.clamp(pill, others, collectParts(others, 0f), gap);
+        if (mLeavingPartCount > 0) {
+            // The leaving room sits on the bar's bottom edge; this canvas is the arriving room's.
+            float lift = getHeight() - mSnapRoomPx - contentTopPx();
+            float[] leaving = mLeavingParts;
+            float[] shifted = others.length >= leaving.length ? others : (mClampOthers = new float[leaving.length]);
+            for (int i = 0; i < mLeavingPartCount * 4; i += 4) {
+                shifted[i] = leaving[i];
+                shifted[i + 1] = leaving[i + 1] + lift;
+                shifted[i + 2] = leaving[i + 2];
+                shifted[i + 3] = leaving[i + 3] + lift;
+            }
+            ReadingMorphClamp.clamp(pill, shifted, mLeavingPartCount, gap);
+        }
+        mReadingDrawn.set(pill[ReadingMorphClamp.L], pill[ReadingMorphClamp.T],
+            pill[ReadingMorphClamp.R], pill[ReadingMorphClamp.B]);
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReadingDrawn, t);
     }
 

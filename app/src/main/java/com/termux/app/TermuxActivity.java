@@ -38871,7 +38871,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             },
             new com.termux.app.tips.FirstRunTips.Surface() {
                 @Override public boolean homeInFront() { return bar.homeInFront(); }
-                @Override public boolean busy() { return isLayerOpen(); }
+                @Override public boolean busy() {
+                    // A sheet of the bar (quick reply, Switcher, a window's menu, a card) holds it too.
+                    return isLayerOpen() || bar.isSheetOpen() || bar.isSwitcherOpen()
+                        || bar.isQuickReplyOpen();
+                }
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;
                 }
@@ -38911,6 +38915,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void onMarksSlid() {
                 if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.MARK_SLIDE);
+            }
+            @Override public void onSheetOpened() {
+                if (mFirstRunTips != null) mFirstRunTips.refresh();
             }
             @Override public void onFrontChanged() {
                 // After the pass the front changed in: the card stands against the bar as laid out.

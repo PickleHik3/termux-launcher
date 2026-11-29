@@ -134,4 +134,35 @@ public class ThumbPillsTest {
         assertEquals(BAR_TOP - ThumbPills.ANCHOR_GAP_DP * D,
             layout.places[layout.places.length - 1].bottom, 1e-3f);
     }
+
+    @Test
+    public void everyPillStaysInsideTheRoomAndClearOfTheJoystick() {
+        float floor = 2000f;
+        for (float thumbY : new float[] {2100f, 2242f, 2300f}) {
+            for (float thumbX : new float[] {80f, 540f, 1000f}) {
+                ThumbPills.Layout layout = ThumbPills.place(GUTTER, TOP, W - GUTTER, floor, thumbX, thumbY,
+                    true, 5, 2, 4, 1, D);
+                java.util.List<ThumbPills.Box> all = new java.util.ArrayList<>();
+                java.util.Collections.addAll(all, layout.places);
+                java.util.Collections.addAll(all, layout.windows);
+                for (ThumbPills.Box b : all) {
+                    assertTrue("inside left", b.left >= GUTTER - 0.01f);
+                    assertTrue("inside right", b.right <= W - GUTTER + 0.01f);
+                    assertTrue("inside top", b.top >= TOP - 0.01f);
+                    assertTrue("above the floor", b.bottom <= floor + 0.01f);
+                    float nx = Math.max(b.left, Math.min(layout.joyX, b.right));
+                    float ny = Math.max(b.top, Math.min(layout.joyY, b.bottom));
+                    float d = (float) Math.hypot(nx - layout.joyX, ny - layout.joyY);
+                    assertTrue("clear of the joystick", d >= layout.joyR);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void aFloorTooLowForTheThumbShiftsTheGroupUp() {
+        ThumbPills.Layout layout = ThumbPills.place(GUTTER, TOP, W - GUTTER, 1500f, 540f, 2300f, false,
+            4, 1, 0, -1, D);
+        assertTrue(layout.places[layout.places.length - 1].bottom <= 1500f + 0.01f);
+    }
 }
