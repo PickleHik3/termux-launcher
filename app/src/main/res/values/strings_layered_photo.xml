@@ -65,6 +65,10 @@
     <string name="layered_photo_tilt">Move with the phone</string>
     <string name="layered_photo_tilt_hint">The picture shifts as you tilt the phone on a Home page.</string>
 
+    <!-- The switch that puts the flat photo on the lock screen too. -->
+    <string name="layered_photo_lock">Also on the lock screen</string>
+    <string name="layered_photo_lock_hint">The photo, flat, is your lock screen picture too.</string>
+
     <!-- The notice for a make the user left running. -->
     <string name="layered_photo_notice_channel">Layered photo</string>
     <string name="layered_photo_notice_channel_description">Says when a Layered photo is ready</string>

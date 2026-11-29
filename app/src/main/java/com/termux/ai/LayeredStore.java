@@ -179,6 +179,8 @@ public final class LayeredStore {
         @NonNull public final Clock clock;
         /** Wallpaper tilt: the layers move as the phone is tilted; false for a file without it. */
         public final boolean tilt;
+        /** The same flat photo goes on the lock screen too; true for a file without it. */
+        public final boolean lock;
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
                        long createdAtMs, boolean hard, @NonNull Clock clock) {
@@ -187,6 +189,12 @@ public final class LayeredStore {
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
                        long createdAtMs, boolean hard, @NonNull Clock clock, boolean tilt) {
+            this(front, model, level, empty, made, createdAtMs, hard, clock, tilt, true);
+        }
+
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs, boolean hard, @NonNull Clock clock, boolean tilt, boolean lock) {
+            this.lock = lock;
             this.tilt = tilt;
             this.front = front;
             this.model = model;
@@ -207,13 +215,19 @@ public final class LayeredStore {
         /** These choices with {@code next} as the wallpaper clock. */
         @NonNull
         public Choices withClock(@NonNull Clock next) {
-            return new Choices(front, model, level, empty, made, createdAtMs, hard, next, tilt);
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, next, tilt, lock);
         }
 
         /** These choices with Wallpaper tilt {@code on} or off. */
         @NonNull
         public Choices withTilt(boolean on) {
-            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, on);
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, on, lock);
+        }
+
+        /** These choices with the lock screen option {@code on} or off. */
+        @NonNull
+        public Choices withLock(boolean on) {
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, tilt, on);
         }
 
         /** Choices whose mask is not hardened (the schema before {@link #hard}). */
@@ -224,7 +238,7 @@ public final class LayeredStore {
 
         @NonNull
         public Choices madeNow() {
-            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock, tilt);
+            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock, tilt, lock);
         }
 
         @NonNull
@@ -232,7 +246,7 @@ public final class LayeredStore {
             try {
                 JSONObject json = new JSONObject().put("version", SCHEMA_VERSION).put("front", front.stored)
                     .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs)
-                    .put("hard", hard).put("clock", clock.toJson()).put("tilt", tilt);
+                    .put("hard", hard).put("clock", clock.toJson()).put("tilt", tilt).put("lock", lock);
                 if (!Float.isNaN(level)) json.put("level", (double) level);
                 return json.toString();
             } catch (JSONException e) {
@@ -251,7 +265,7 @@ public final class LayeredStore {
                 return new Choices(Front.parse(json.optString("front", "")), json.optString("model", ""), level,
                     json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L),
                     json.optBoolean("hard", false), Clock.parse(json.optJSONObject("clock")),
-                    json.optBoolean("tilt", false));
+                    json.optBoolean("tilt", false), json.optBoolean("lock", true));
             } catch (JSONException e) {
                 return null;
             }
@@ -443,6 +457,20 @@ public final class LayeredStore {
         if (choices.tilt == on) return true;
         try {
             writeChoices(dir, choices.withTilt(on));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Saves the lock screen option {@code on} into {@code dir}'s choices, the rest kept; false when there are none to keep. */
+    @WorkerThread
+    public static boolean writeLock(@NonNull File dir, boolean on) {
+        Choices choices = readChoices(dir);
+        if (choices == null) return false;
+        if (choices.lock == on) return true;
+        try {
+            writeChoices(dir, choices.withLock(on));
             return true;
         } catch (IOException e) {
             return false;

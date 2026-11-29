@@ -67,6 +67,7 @@
     <item name="layered_photo_end" type="id" />
     <item name="layered_photo_clock" type="id" />
     <item name="layered_photo_tilt" type="id" />
+    <item name="layered_photo_lock" type="id" />
     <item name="layered_photo_clock_size" type="id" />
     <item name="layered_photo_clock_height" type="id" />
     <item name="layered_photo_clock_date" type="id" />

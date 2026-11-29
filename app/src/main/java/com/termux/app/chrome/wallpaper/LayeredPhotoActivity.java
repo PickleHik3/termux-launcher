@@ -72,6 +72,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     private static final String STATE_SLIDER_MOVED = "layered_slider_moved";
     private static final String STATE_SLIDER = "layered_slider";
     private static final String STATE_TILT = "layered_tilt";
+    private static final String STATE_LOCK = "layered_lock";
     private static final String STATE_CLOCK_ON = "layered_clock_on";
     private static final String STATE_CLOCK_FACE = "layered_clock_face";
     private static final String STATE_CLOCK_SIZE = "layered_clock_size";
@@ -185,6 +186,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     @Nullable private LayeredStore.Clock mClockDraft;
     /** Wallpaper tilt as its switch sets it; null until the made photo's choices are read. */
     @Nullable private Boolean mTiltDraft;
+    /** The lock screen option as its switch sets it; null until the made photo's choices are read. */
+    @Nullable private Boolean mLockDraft;
     /** The colour measured from the photo under the clock's box; 0 before a photo is there. */
     private int mMeasured;
     private final float[] mClockBoxes = new float[WallpaperClockPolicy.OUT_SIZE];
@@ -244,6 +247,9 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             if (savedInstanceState.containsKey(STATE_TILT)) {
                 mTiltDraft = savedInstanceState.getBoolean(STATE_TILT);
             }
+            if (savedInstanceState.containsKey(STATE_LOCK)) {
+                mLockDraft = savedInstanceState.getBoolean(STATE_LOCK);
+            }
             if (savedInstanceState.containsKey(STATE_CLOCK_FACE)) {
                 mClockDraft = new LayeredStore.Clock(savedInstanceState.getBoolean(STATE_CLOCK_ON),
                     savedInstanceState.getString(STATE_CLOCK_FACE, LayeredStore.Clock.DEFAULT_FACE),
@@ -296,6 +302,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         out.putBoolean(STATE_SLIDER_MOVED, mSliderMoved);
         out.putInt(STATE_SLIDER, mScreen.slider.getProgress());
         if (mTiltDraft != null) out.putBoolean(STATE_TILT, mTiltDraft);
+        if (mLockDraft != null) out.putBoolean(STATE_LOCK, mLockDraft);
         LayeredStore.Clock clock = mClockDraft;
         if (clock != null) {
             out.putBoolean(STATE_CLOCK_ON, clock.on);
@@ -509,11 +516,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         Context app = getApplicationContext();
         LayeredStore.Clock clock = clockToSave();
         Boolean tilt = mTiltDraft;
+        Boolean lock = mLockDraft;
         WORKER.execute(() -> {
             boolean ok = Float.isNaN(level) || LayeredRecut.commit(app, id, level);
             // The clock is saved with the wallpaper before it is set, so the set draws it.
             if (ok && clock != null) ok = LayeredStore.writeClock(LayeredStore.dir(app, id), clock);
             if (ok && tilt != null) ok = LayeredStore.writeTilt(LayeredStore.dir(app, id), tilt);
+            if (ok && lock != null) ok = LayeredStore.writeLock(LayeredStore.dir(app, id), lock);
             String error = ok ? LayeredPhotoWallpaper.applyNow(app, id) : "recut_failed";
             mMain.post(() -> {
                 Landing landing = sLanding;
@@ -633,6 +642,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         @Nullable LayeredMaking.Made made;
         @Nullable LayeredStore.Clock clock;
         boolean tilt;
+        boolean lock = true;
         float level = Float.NaN;
         boolean unfinished;
     }
@@ -681,6 +691,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 out.level = choices.level;
                 out.clock = choices.clock;
                 out.tilt = choices.tilt;
+                out.lock = choices.lock;
             } else if (!running && !LayeredMaker.get(app).isMaking(id)) {
                 out.unfinished = true;
             }
@@ -765,6 +776,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             if (mClockDraft == null) mClockDraft = LayeredMaking.openingClock(loaded.clock);
             if (mTiltDraft == null) mTiltDraft = loaded.tilt;
             mScreen.showTilt(mTiltDraft);
+            if (mLockDraft == null) mLockDraft = loaded.lock;
+            mScreen.showLock(mLockDraft);
             if (first && !mSliderMoved) {
                 mScreen.slider.setProgress(Math.round(LayeredMaking.sliderOf(mMadeLevel)
                     * LayeredPhotoScreen.SLIDER_MAX));
@@ -784,6 +797,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     private void wireClock() {
         LayeredPhotoScreen screen = mScreen;
         screen.tiltSwitch.setOnCheckedChangeListener((button, checked) -> mTiltDraft = checked);
+        screen.lockSwitch.setOnCheckedChangeListener((button, checked) -> mLockDraft = checked);
         screen.clockSwitch.setOnCheckedChangeListener((button, checked) -> {
             LayeredStore.Clock d = mClockDraft;
             if (d == null || d.on == checked) return;
