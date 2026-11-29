@@ -125,10 +125,11 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
     @NonNull
     @Override
     public SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
-                                 @NonNull IntConsumer percent) {
+                                 @NonNull IntConsumer percent, @NonNull IntConsumer downloading) {
         SubjectMaker.Result r = TaiSubject.run(app, photo, out, null, null, "", allowMetered, new TaiSubject.Listener() {
             @Override
             public void onDownloading(int p) {
+                downloading.accept(p);
             }
 
             @Override

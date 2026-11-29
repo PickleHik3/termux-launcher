@@ -27,6 +27,8 @@ class LayeredFakePorts implements LayeredMakeJob.Ports {
     /** The cut's answer; its level is what the fake reports back when the job asked for the default. */
     MaskResult cutResult = new MaskResult(true, "", "", false, 0.5f);
     Result fillResult = Result.ok();
+    /** Percents of a model the subject step fetches on the way (the CPU fallback); none by default. */
+    int[] subjectDownload = new int[0];
 
     final List<String> calls = new ArrayList<>();
     final List<Step> cancelled = new ArrayList<>();
@@ -99,8 +101,9 @@ class LayeredFakePorts implements LayeredMakeJob.Ports {
     @NonNull
     @Override
     public SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
-                                 @NonNull IntConsumer percent) {
+                                 @NonNull IntConsumer percent, @NonNull IntConsumer downloading) {
         enter("subject");
+        for (int p : subjectDownload) downloading.accept(p);
         percent.accept(50);
         if (inSubject != null) inSubject.run();
         if (subjectResult.ok) write(out, "subject");
