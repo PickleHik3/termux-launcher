@@ -32,6 +32,7 @@ final class ReadingDrawer {
         float width(@NonNull String text);
     }
 
+    /** The glyphs' empty body (the ink at 0.45) and outline, of 255. */
     static final int READING_TRACK_ALPHA = 115;
     static final int READING_OUTLINE_ALPHA = 230;
     @NonNull private final BarDrawKit mKit;
