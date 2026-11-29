@@ -159,6 +159,60 @@ public class ClockFaceRendererTest {
         }
     }
 
+    /**
+     * The wallpaper clock at wallpaper size: on a tablet in landscape the clock's box is about
+     * 1200dp wide. The widget's ceiling stops every face short of that box (on a phone, whose box
+     * is about 300dp, it does not bind); the wallpaper's large-type variant fills it, stays inside
+     * it, and draws.
+     */
+    @Test
+    public void atWallpaperSizeTheLargeTypeVariantFillsTheBox() {
+        Context context = ApplicationProvider.getApplicationContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        // A tablet in landscape: a home view about 1280dp wide, the clock at its largest size.
+        float width = 1200f * density;
+        float height = width * com.termux.app.wall.WallpaperClockPolicy.BOX_ASPECT;
+        ClockFaceRenderer.Palette palette = new ClockFaceRenderer.Palette(Color.WHITE,
+            Color.WHITE, Color.WHITE, Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK,
+            Color.GRAY, Color.WHITE);
+        for (String face : FACES) {
+            for (boolean amPm : new boolean[] {false, true}) {
+                String label = face + (amPm ? " 12h" : " 24h");
+                ClockFaceRenderer widget = ClockFaceRenderer.forWidget(context.getResources());
+                widget.setStyle(face);
+                widget.setSeconds(false);
+                widget.setUseAmPm(amPm);
+                widget.updateTime(WALL, 0L);
+                ClockFaceRenderer wallpaper = ClockFaceRenderer.forWallpaper(context.getResources());
+                wallpaper.setStyle(face);
+                wallpaper.setUseAmPm(amPm);
+                wallpaper.updateTime(WALL, 0L);
+                assertTrue(label + " the wallpaper's face shows no seconds", !wallpaper.isShowingSeconds());
+                float widgetScale = widget.fittedScale(width, height);
+                float wallpaperScale = wallpaper.fittedScale(width, height);
+                assertEquals(label + " the widget's ceiling stops it", ClockFaceRenderer.WIDGET_FIT_MAX_SCALE,
+                    widgetScale, 1e-3f);
+                assertTrue(label + " wallpaper scale " + wallpaperScale, wallpaperScale > widgetScale
+                    && wallpaperScale <= ClockFaceRenderer.WALLPAPER_FIT_MAX_SCALE);
+                float paintedWidth = wallpaper.fittedWidthPx(width, height);
+                float column = wallpaper.fittedColumnPx(width, height);
+                assertTrue(label + " painted width " + paintedWidth, paintedWidth <= width + 1e-2f);
+                assertTrue(label + " painted column " + column, column <= height + 1e-2f);
+                assertTrue(label + " fills the box: " + paintedWidth + "x" + column,
+                    paintedWidth >= width * 0.98f || column >= height * 0.98f);
+
+                assertTrue(wallpaper.setPalette(palette));
+                wallpaper.setFitBudget(width, height, false);
+                Bitmap bitmap = Bitmap.createBitmap(Math.round(width), Math.round(height),
+                    Bitmap.Config.ARGB_8888);
+                wallpaper.draw(new Canvas(bitmap), bitmap.getWidth(), bitmap.getHeight(), 0L);
+                assertTrue(label + " painted nothing", hasInk(bitmap));
+                assertTrue(label + " still turning", !wallpaper.hasRunningAnimation(1L));
+                bitmap.recycle();
+            }
+        }
+    }
+
     @Test
     public void anUnchangedPaletteKeepsWhatItResolved() {
         ClockFaceRenderer renderer = new ClockFaceRenderer(
