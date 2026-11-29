@@ -726,6 +726,8 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/ai/layered/make/cancel` | Stops the make in flight and removes its folder |
 | GET | `/v1/ai/layered/photos` | `tai layered list`: the made Layered photos, newest first |
 | POST | `/v1/ai/layered/remove` | `tai layered remove ID`: deletes a Layered photo's folder |
+| POST | `/v1/ai/layered/apply` | `tai layered apply ID`: makes a made Layered photo the wallpaper, as a photo set from the picker |
+| POST | `/v1/ai/layered/clear` | `tai layered clear`: keeps the same photo as the wallpaper, drawn without its layers |
 
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
 

@@ -18,6 +18,8 @@ import com.termux.ai.TaiSpeech;
 import com.termux.ai.TaiLayeredPhoto;
 import com.termux.ai.TaiSubject;
 import com.termux.ai.TaiSettings;
+import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -822,6 +824,10 @@ public class LauncherCtlApiServer {
                 return maybeTextResponse(request, "layered-list", layeredPhotos(context));
             } else if ("POST".equals(request.method) && "/v1/ai/layered/remove".equals(request.path)) {
                 return maybeTextResponse(request, "layered-remove", layeredRemove(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/apply".equals(request.path)) {
+                return maybeTextResponse(request, "layered-apply", layeredApply(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/clear".equals(request.path)) {
+                return maybeTextResponse(request, "layered-clear", layeredClear(context));
             }
 
             JSONObject notFound = jsonError("not_found", "Unknown endpoint");
@@ -2218,6 +2224,8 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/ai/layered/make/cancel", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("GET:/v1/ai/layered/photos", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/ai/layered/remove", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/apply", new SimpleRateLimiter(6, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/clear", new SimpleRateLimiter(6, 60_000));
         // Voice input sends one request per spoken phrase; a fast talker is a few per second.
         rateLimiters.put("POST:/v1/audio/transcriptions", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/api/version", new SimpleRateLimiter(120, 60_000));
@@ -2415,6 +2423,8 @@ public class LauncherCtlApiServer {
             "  tai layered make --stop\n" +
             "  tai layered list\n" +
             "  tai layered remove ID\n" +
+            "  tai layered apply ID\n" +
+            "  tai layered clear\n" +
             "  tai doctor\n" +
             "\n" +
             "On-device AI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.\n" +
@@ -3070,13 +3080,18 @@ public class LauncherCtlApiServer {
             "  layered)\n" +
             "    sub=\"${1:-status}\"\n" +
             "    [ \"$#\" -eq 0 ] || shift\n" +
-            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete|list|remove ID|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one)\" >&2; exit 2; }\n" +
-            "    case \"$sub\" in make|remove) ;; *) [ \"$#\" -eq 0 ] || usage_layered ;; esac\n" +
+            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again)\" >&2; exit 2; }\n" +
+            "    case \"$sub\" in make|remove|apply) ;; *) [ \"$#\" -eq 0 ] || usage_layered ;; esac\n" +
             "    case \"$sub\" in\n" +
             "      status) get_json /v1/ai/layered ;;\n" +
             "      cancel) post_json /v1/ai/layered/cancel '{}' ;;\n" +
             "      delete) post_json /v1/ai/layered/delete '{}' ;;\n" +
             "      list) get_json /v1/ai/layered/photos ;;\n" +
+            "      clear) post_json /v1/ai/layered/clear '{}' ;;\n" +
+            "      apply)\n" +
+            "        [ \"$#\" -eq 1 ] || usage_layered\n" +
+            "        post_json /v1/ai/layered/apply \"{\\\"id\\\":\\\"$(json_escape \"$1\")\\\"}\"\n" +
+            "        ;;\n" +
             "      remove)\n" +
             "        [ \"$#\" -eq 1 ] || usage_layered\n" +
             "        post_json /v1/ai/layered/remove \"{\\\"id\\\":\\\"$(json_escape \"$1\")\\\"}\"\n" +
@@ -5040,8 +5055,54 @@ public class LauncherCtlApiServer {
                 .put("message", "That Layered photo is being made. Stop it first.");
         }
         boolean gone = LayeredStore.delete(context, id);
+        if (gone && existed && id.equals(activeLayeredPhotoId(context))) {
+            // The wallpaper was this one: it stays the same photo, drawn plain.
+            LayeredPhotoWallpaper.clearNow(context);
+            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+        }
         return new JSONObject().put("ok", gone).put("removed", gone && existed)
             .put("code", gone ? "" : "write_failed").put("message", gone ? "" : "It could not be removed.");
+    }
+
+    /**
+     * POST /v1/ai/layered/apply {@code {id}}: makes a made Layered photo the wallpaper, as a photo
+     * set from the picker; {@code {ok, applied, code, message}}.
+     */
+    private JSONObject layeredApply(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String id = body.optString("id", "").trim();
+        if (id.isEmpty()) {
+            return new JSONObject().put("ok", false).put("applied", false).put("code", "bad_request")
+                .put("message", "A Layered photo id is required.");
+        }
+        String error = LayeredPhotoWallpaper.applyNow(context, id);
+        if (error == null) {
+            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+            return new JSONObject().put("ok", true).put("applied", true).put("code", "").put("message", "");
+        }
+        String message;
+        switch (error) {
+            case "bad_request": message = "That is not a Layered photo id."; break;
+            case "not_found": message = "There is no such Layered photo."; break;
+            case "not_made": message = "That Layered photo is not finished."; break;
+            default: message = "The wallpaper could not be set."; break;
+        }
+        return new JSONObject().put("ok", false).put("applied", false).put("code", error)
+            .put("message", message);
+    }
+
+    /** The id of the Layered photo the wallpaper is drawn from, or empty. */
+    private static String activeLayeredPhotoId(Context context) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context.getApplicationContext(), false);
+        return preferences == null ? "" : LayeredPhotoWallpaper.activeId(preferences.getSharedPreferences());
+    }
+
+    /** POST /v1/ai/layered/clear: the wallpaper stays the same photo, drawn plain; {@code {ok}}. */
+    private JSONObject layeredClear(Context context) throws JSONException {
+        LayeredPhotoWallpaper.clearNow(context);
+        DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+        return new JSONObject().put("ok", true);
     }
 
     /** A progress line that cannot be written (the client left) stops the download. */

@@ -44,6 +44,8 @@ Usage:
   tai layered make --stop
   tai layered list
   tai layered remove ID
+  tai layered apply ID
+  tai layered clear
   tai doctor
 
 tai subject makes the mask of a photo's main subject (white = subject), downloading the model first when it is
@@ -65,6 +67,7 @@ the background behind it and saves them in a folder of their own; it prints each
 --stop cancels (nothing is left behind); --id retries a failed make and skips the steps already done. With --json it prints
 the result object: ok, code, message, id, folder, front (subject, depth or none), model and the milliseconds of each step.
 tai layered list shows the Layered photos made on this phone and tai layered remove ID deletes one.
+tai layered apply ID makes one the wallpaper; tai layered clear keeps the same photo, drawn plain.
 TAI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.
 LiteRT-LM and MNN load in :tai_runtime after ABI/API/library/model/memory preflight.
 MNN models route through the bundled MNN backend when supported by the installed APK.
@@ -696,13 +699,18 @@ SPEAK_EOF
   layered)
     sub="${1:-status}"
     [ "$#" -eq 0 ] || shift
-    usage_layered() { echo "usage: tai layered [status|download|cancel|delete|list|remove ID|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one)" >&2; exit 2; }
-    case "$sub" in make|remove) ;; *) [ "$#" -eq 0 ] || usage_layered ;; esac
+    usage_layered() { echo "usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again)" >&2; exit 2; }
+    case "$sub" in make|remove|apply) ;; *) [ "$#" -eq 0 ] || usage_layered ;; esac
     case "$sub" in
       status) get_json /v1/ai/layered ;;
       cancel) post_json /v1/ai/layered/cancel '{}' ;;
       delete) post_json /v1/ai/layered/delete '{}' ;;
       list) get_json /v1/ai/layered/photos ;;
+      clear) post_json /v1/ai/layered/clear '{}' ;;
+      apply)
+        [ "$#" -eq 1 ] || usage_layered
+        post_json /v1/ai/layered/apply "{\"id\":\"$(json_escape "$1")\"}"
+        ;;
       remove)
         [ "$#" -eq 1 ] || usage_layered
         post_json /v1/ai/layered/remove "{\"id\":\"$(json_escape "$1")\"}"
