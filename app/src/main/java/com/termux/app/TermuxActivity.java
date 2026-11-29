@@ -12164,6 +12164,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (mIsInvalidState) return;
+        // The window pictures keep the front place and its neighbours when running low, none in the background.
+        if (mTilingDesktop != null) mTilingDesktop.trimPictures(level);
         // The terminal hears about pressure before the chrome does, and at levels the chrome
         // ignores. RUNNING_LOW and RUNNING_CRITICAL arrive while we are still in front — which for
         // a home app is exactly when a vendor's killer is circling — and the biggest thing a
@@ -23167,16 +23169,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // terl-back: LIST
-        // The control bar's Workspace list (#429): Back puts it away (or drops a rename).
+        // The control bar's Switcher (Terl spec B, it replaced the Workspace list): Back puts it away.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return mControlBar != null && mControlBar.closeWorkspaceList();
+                return mControlBar != null && mControlBar.closeSwitcher();
             }
             @Override public boolean isOpen() {
-                return mControlBar != null && mControlBar.isWorkspaceListOpen();
+                return mControlBar != null && mControlBar.isSwitcherOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mControlBar != null) mControlBar.closeWorkspaceList();
+                if (mControlBar != null) mControlBar.closeSwitcher();
             }
             // The list is a sheet that goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
@@ -35251,23 +35253,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mode == com.termux.app.statusbar.StatusRowKeepOut.Mode.CUSTOM, cutoutPx, room);
     }
 
-    /** The Workspace list's seams (#429): the tiling desktop's stack and the bar's look. */
-    private final class WorkspaceListHost implements com.termux.app.controlbar.WorkspaceList.Host {
+    /** The Switcher's seams (Terl spec B): the tiling desktop's stack and pictures, and the sheets' look. */
+    private final class SwitcherHost implements com.termux.app.controlbar.Switcher.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
 
-        WorkspaceListHost(@NonNull com.termux.app.tiling.desktop.TilingDesktop desktop) {
+        SwitcherHost(@NonNull com.termux.app.tiling.desktop.TilingDesktop desktop) {
             mDesktop = desktop;
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) { return mDesktop.goTo(place); }
-        /** A row the finger rests on: that Workspace is made ready ahead of the go (live window residency). */
+        @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
+        @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
+        /** The picked place: it is made ready ahead of the go (live window residency). */
         @Override public void expectLanding(@Nullable com.termux.app.tiling.Place place) {
             if (place == null) mDesktop.clearExpectedLanding();
             else mDesktop.expectLanding(com.termux.app.tiling.TilingLivePolicy.level(place));
-        }
-        @Override public boolean rename(int number, @NonNull String name) {
-            return mDesktop.renameWorkspace(number, name);
         }
         @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
             // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
@@ -35281,10 +35282,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Bitmap icon = icons == null ? null : icons.iconFor(appId);
             return icon == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), icon);
         }
-        @Override public void textInput(@NonNull EditText field, boolean begin) {
-            if (begin) beginSheetTextInput(field);
-            else endSheetTextInput(field);
-        }
+        @Nullable @Override public Bitmap picture(long windowId) { return mDesktop.pictureOf(windowId); }
+        @Override public void pictureVisible() { mDesktop.pictureVisible(); }
     }
 
     /** The A–Z rail from the bar's search (#437): the search's catalogue, icons and open path. */
@@ -38285,6 +38284,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.overview.StackOverview stackOverview = new com.termux.app.overview.StackOverview(this,
             new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
         overview().setStack(stackOverview);
+        // Overview's cards show the window pictures the desktop takes.
+        stackOverview.setPictures(mTilingDesktop::pictureOf);
         // The keyboard types into Overview while it is up and hands the keys back as it closes.
         stackOverview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
         // A row the finger rests on is made ready ahead of the go (live window residency).
@@ -38502,7 +38503,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // needs it (#428).
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
         mControlBar.attachReadings(new ControlBarReadingHost());
-        mControlBar.attachWorkspaceList(this, new WorkspaceListHost(mTilingDesktop));
+        mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
+        mTilingDesktop.setPictureArrival(id -> { if (mControlBar != null) mControlBar.onPictureArrived(id); });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->

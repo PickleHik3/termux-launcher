@@ -259,6 +259,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @NonNull private final TilingDesktopStore mStore;
     @NonNull private final Executor mWriter;
     @NonNull private final TilingDesktopView mView;
+    /** The window pictures (Terl spec B): taken as focus leaves a window, read by the Switcher and Overview. */
+    @NonNull private final WindowPictures mPictures;
+    /** The window focus was last on, and its place's ordinal, for the picture taken as it leaves. */
+    private long mPictureLast = TilingStack.NO_WINDOW;
+    private int mPictureLastPlace;
     private boolean mHasHome;
     private final float mDensity;
     @NonNull private TilingStack mStack;
@@ -396,6 +401,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
+        mPictures = new WindowPictures(context, mView, mView::frameOf, mView::isMoving,
+            () -> pictureOrdinal(mStack.current()));
         int background = TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND];
         mView.setGroundColor(ColorUtils.blendARGB(background | 0xFF000000, 0xFF000000, 0.35f));
         mView.moveTo(currentLevel(), false);
@@ -1725,6 +1732,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The launcher pauses or stops: the saved form is written now. */
     public void onPause() {
+        // Leaving for an Android app: the window in focus is taken at the next rest.
+        pictureFront();
         saveNow();
     }
 
@@ -1733,6 +1742,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        mPictures.release();
         if (sLive == this) sLive = null;
         mHandler.removeCallbacksAndMessages(null);
         // The windows' routes and the area budget go with the desktop: v1's glass is unbounded.
@@ -2679,6 +2689,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     private void closeWindow(long id) {
         mShells.remove(id);
+        mPictures.drop(id);
         TilingWindow window = mStack.window(id);
         if (window != null && window.kind() != WindowKind.SHELL) letContentGo(window);
         mLinux.remove(id);
@@ -2692,17 +2703,67 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     private void focusChanged() {
+        noteFocusForPictures();
         render();
         scheduleSave();
     }
 
     private void placeChanged() {
+        noteFocusForPictures();
         CommitListener commits = mCommitListener;
         if (commits != null) commits.frontCommitted(mStack.current());
         mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
         mView.moveTo(currentLevel(), true);
         render();
         scheduleSave();
+    }
+
+    // ---- window pictures (Terl spec B) ----------------------------------------------------------
+
+    /** A place's ordinal for the pictures' distance from the front: Home 0, a Workspace its number. */
+    private static int pictureOrdinal(@NonNull Place place) {
+        return place.isHome() ? 0 : place.workspaceNumber();
+    }
+
+    /** Focus moved: the window it left is taken at the next rest. */
+    private void noteFocusForPictures() {
+        long now = frontFocusedWindowId();
+        if (mPictureLast != TilingStack.NO_WINDOW && mPictureLast != now) {
+            mPictures.left(mPictureLast, mPictureLastPlace);
+        }
+        mPictureLast = now;
+        mPictureLastPlace = pictureOrdinal(mStack.current());
+    }
+
+    /** Window {@code windowId}'s picture, or null for its schematic card. */
+    @Nullable
+    public android.graphics.Bitmap pictureOf(long windowId) {
+        return mPictures.get(windowId);
+    }
+
+    /** The Switcher or Overview opened: the windows on screen are taken, one per frame. */
+    public void pictureVisible() {
+        if (mDestroyed || !isWorkspaceInFront()) return;
+        int place = pictureOrdinal(mStack.current());
+        for (TilingWindow window : frontWindows()) {
+            if (!window.isMinimised()) mPictures.visible(window.id(), place);
+        }
+    }
+
+    /** The launcher is leaving for an Android app: the window in focus is taken. */
+    public void pictureFront() {
+        if (mDestroyed) return;
+        mPictures.left(frontFocusedWindowId(), pictureOrdinal(mStack.current()));
+    }
+
+    /** The system asked for memory at {@code level}: the pictures trim to it. */
+    public void trimPictures(int level) {
+        mPictures.trim(level);
+    }
+
+    /** Hears each picture as it arrives (an open Switcher shows it). */
+    public void setPictureArrival(@Nullable java.util.function.LongConsumer arrival) {
+        mPictures.setArrival(arrival);
     }
 
     // ---- rendering -------------------------------------------------------------------------------

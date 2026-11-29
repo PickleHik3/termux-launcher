@@ -107,6 +107,36 @@ public final class ControlBarView extends View {
             return false;
         }
 
+        /**
+         * A finger slid up from the bar and passed the slop at ({@code rawX}, {@code rawY}): the
+         * Switcher opens where it landed. {@code unlocked}: the swipe already went a step past the
+         * slop, so sideways picks at once ({@link SwitcherGesture#opensUnlocked}).
+         */
+        default boolean onListRaise(float rawX, float rawY, boolean unlocked) {
+            return onListRaise();
+        }
+
+        /**
+         * The navigation button was pressed and dragged (Terl spec B): the Switcher opens as a
+         * joystick anchored on the button's centre ({@code centerRawX}, {@code centerRawY}). False
+         * when it cannot, and the touch carries on as the bar's own.
+         */
+        default boolean onJoystickOpen(float centerRawX, float centerRawY) {
+            return false;
+        }
+
+        /** The joystick took a step {@code dir} (a deflection or a repeat). */
+        default void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
+        }
+
+        /** The joystick's finger lifted: go to the pick. */
+        default void onJoystickRelease() {
+        }
+
+        /** The joystick's finger was cancelled. */
+        default void onJoystickCancel() {
+        }
+
         /** The sliding finger is at ({@code rawX}, {@code rawY}) on screen. */
         default void onListTrack(float rawX, float rawY) {
         }
@@ -258,6 +288,21 @@ public final class ControlBarView extends View {
     private boolean mListEnabled;
     /** A slide up has raised the list, and the finger now belongs to it. */
     private boolean mListUp;
+    /** The press began on the navigation button; whether the joystick opened for it (Terl spec B). */
+    private boolean mDownOnNav;
+    private boolean mJoyUp;
+    private float mJoyCenterRawX;
+    private float mJoyCenterRawY;
+    @NonNull private final JoystickSteps mJoystick;
+    /** A held joystick's repeat: one step per beat, posted only while a way is held. */
+    @NonNull private final Runnable mJoyRepeat = new Runnable() {
+        @Override public void run() {
+            if (!mJoyUp) return;
+            JoystickSteps.Dir dir = mJoystick.repeat(android.os.SystemClock.uptimeMillis());
+            if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
+            scheduleJoyRepeat();
+        }
+    };
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
     /** A slide up from Search has raised the A–Z rail, and the finger now belongs to it. */
@@ -412,6 +457,8 @@ public final class ControlBarView extends View {
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
         mGesture = new BarGesture(mTouchSlop);
+        float joyDensity = context.getResources().getDisplayMetrics().density;
+        mJoystick = new JoystickSteps(JoystickSteps.DEFLECT_DP * joyDensity, JoystickSteps.REARM_DP * joyDensity);
         mKit.text.setTextAlign(Paint.Align.LEFT);
         mKit.fontScale = getResources().getConfiguration().fontScale;
         mKit.text.setTypeface(mKit.labelFace);
@@ -1492,6 +1539,8 @@ public final class ControlBarView extends View {
                 mDownRawX = event.getRawX();
                 mDownOnSearch = false;
                 mDownOnBadge = false;
+                mDownOnNav = false;
+                stopJoystick();
                 mSearchHeld = false;
                 mPaging = false;
                 mDownTime = event.getEventTime();
@@ -1510,6 +1559,13 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_TOOL;
                     mDownOnSearch = mTouchIndex < mToolOrder.size()
                         && mToolOrder.get(mTouchIndex) == ControlBarTool.SEARCH;
+                    mDownOnNav = mTouchIndex < mToolOrder.size()
+                        && mToolOrder.get(mTouchIndex) == ControlBarTool.NAVIGATION;
+                    if (mDownOnNav) {
+                        RectF cell = mToolCells.get(mTouchIndex);
+                        mJoyCenterRawX = event.getRawX() - x + cell.centerX();
+                        mJoyCenterRawY = event.getRawY() - y + cell.centerY();
+                    }
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
                     mTouch = TOUCH_PINNED;
@@ -1530,6 +1586,22 @@ public final class ControlBarView extends View {
                 // The bar keeps every touch that lands on it, so nothing under it moves.
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (mJoyUp) {
+                    joystickMove(event);
+                    return true;
+                }
+                // A press on the navigation button that moves is the joystick (a tap still toggles).
+                if (mDownOnNav && mTouch == TOUCH_TOOL && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop
+                        && mListener.onJoystickOpen(mJoyCenterRawX, mJoyCenterRawY)) {
+                    removeCallbacks(mHold);
+                    mSlide.cancel();
+                    mTouch = TOUCH_NONE;
+                    pressOut();
+                    mJoyUp = true;
+                    mJoystick.down(mJoyCenterRawX, mJoyCenterRawY);
+                    joystickMove(event);
+                    return true;
+                }
                 if (mListUp) {
                     mListener.onListTrack(event.getRawX(), event.getRawY());
                     return true;
@@ -1561,20 +1633,22 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_NONE;
                     pressOut();
                     mAzUp = true;
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
                     mListener.onAzTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
                 if (mListEnabled && kind == BarGesture.Kind.SLIDE_UP && !mListUp
                         && mTouch != TOUCH_NONE && !(mAzEnabled && mDownOnSearch)
-                        && mListener.onListRaise()) {
+                        && mListener.onListRaise(event.getRawX(), event.getRawY(),
+                            SwitcherGesture.opensUnlocked(mDownY - y, mTouchSlop,
+                                SwitcherGesture.STEP_DP * getResources().getDisplayMetrics().density))) {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
                     pressOut();
                     mListUp = true;
                     mListRaisedAt = event.getEventTime();
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
                     mListener.onListTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
@@ -1600,7 +1674,7 @@ public final class ControlBarView extends View {
                     if (mSlide.sliding()) removeCallbacks(mHold);
                     // A minimised window's mark is passed over: only a tap shows it again (#425).
                     if (index >= 0 && !markDim(index)) {
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
                         mListener.onMark(index);
                         mListener.onMarksSlid();
                     }
@@ -1614,6 +1688,12 @@ public final class ControlBarView extends View {
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(mHold);
                 pressOut();
+                if (mJoyUp) {
+                    stopJoystick();
+                    mTouch = TOUCH_NONE;
+                    mListener.onJoystickRelease();
+                    return true;
+                }
                 if (mPaging) {
                     mPaging = false;
                     mTouch = TOUCH_NONE;
@@ -1672,6 +1752,10 @@ public final class ControlBarView extends View {
             }
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(mHold);
+                if (mJoyUp) {
+                    stopJoystick();
+                    mListener.onJoystickCancel();
+                }
                 mSlide.cancel();
                 mTouch = TOUCH_NONE;
                 pressOut();
@@ -1695,6 +1779,24 @@ public final class ControlBarView extends View {
             default:
                 return true;
         }
+    }
+
+    /** The joystick's finger moved: a step when it deflected far enough, then the repeat's beat. */
+    private void joystickMove(@NonNull MotionEvent event) {
+        JoystickSteps.Dir dir = mJoystick.move(event.getRawX(), event.getRawY(), event.getEventTime());
+        if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
+        scheduleJoyRepeat();
+    }
+
+    private void scheduleJoyRepeat() {
+        removeCallbacks(mJoyRepeat);
+        long at = mJoystick.nextRepeatAt();
+        if (mJoyUp && at >= 0L) postDelayed(mJoyRepeat, Math.max(0L, at - android.os.SystemClock.uptimeMillis()));
+    }
+
+    private void stopJoystick() {
+        mJoyUp = false;
+        removeCallbacks(mJoyRepeat);
     }
 
     /**
@@ -1776,7 +1878,7 @@ public final class ControlBarView extends View {
         int now = carriedIndex();
         if (now >= 0 && now != mCarriedIndex) {
             mCarriedIndex = now;
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
         }
     }
 
@@ -2400,7 +2502,7 @@ public final class ControlBarView extends View {
         if (rows == null || rows.home) return;
         int index = MarkSlide.step(rows.marks, direction);
         if (index < 0) return;
-        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
         mListener.onMark(index);
         mListener.onMarksSlid();
     }

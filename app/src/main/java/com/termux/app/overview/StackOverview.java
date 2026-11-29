@@ -74,6 +74,14 @@ public final class StackOverview {
         mHost = host;
     }
 
+    /** The window pictures (Terl spec B): a window's still, or null for its schematic card. */
+    @NonNull private java.util.function.LongFunction<android.graphics.Bitmap> mPictures = id -> null;
+
+    /** Gives the cards their window pictures. */
+    public void setPictures(@NonNull java.util.function.LongFunction<android.graphics.Bitmap> pictures) {
+        mPictures = pictures;
+    }
+
     /** Runs each time Overview closes, whichever way. */
     public void setOnClosed(@Nullable Runnable onClosed) {
         mOnClosed = onClosed;
@@ -355,6 +363,10 @@ public final class StackOverview {
 
         @Nullable @Override public Drawable appIcon(@NonNull String appId) {
             return mHost.appIcon(appId);
+        }
+
+        @Nullable @Override public android.graphics.Bitmap picture(long windowId) {
+            return mPictures.apply(windowId);
         }
 
         @Override public int cutoutClearPx(int cutoutPx) {
