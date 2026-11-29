@@ -105,6 +105,7 @@ use crate::pixels;
 use crate::png;
 use crate::window_class::{WindowClass, WindowHints, WindowKind};
 use crate::protocol::*;
+use crate::touch_pointer::{self, PointerOp, Route, TouchPointer};
 
 use super::focus::KeyboardFocus;
 use super::clipboard::ClipSource;
@@ -507,6 +508,8 @@ pub struct Toplevel {
     /// button's release, goes nowhere.
     swallow_touch: bool,
     swallow_button: bool,
+    /// The touch sequence's route: real touch, or the pointer for a client without wl_touch.
+    touch_pointer: TouchPointer,
     /// The pointer's last position in the root surface's logical coordinates.
     pointer_at: (f64, f64),
     stats: CopyStats,
@@ -1251,17 +1254,33 @@ impl State {
         }
         let Some(i) = self.toplevel_index(id) else { return };
         let Some(touch) = self.seat.get_touch() else { return };
+        let count = points.count.min(MAX_TOUCH_POINTS);
+        // The points in surface coordinates, for the pointer route.
+        let mut at = [(0, 0.0, 0.0); MAX_TOUCH_POINTS];
+        for (k, &(pointer_id, x, y)) in points.points[..count].iter().enumerate() {
+            let (sx, sy) = Self::surface_point(&self.toplevels[i], x, y);
+            at[k] = (pointer_id, sx, sy);
+        }
+        let at = &at[..count];
+        let acting = usize::try_from(action_index).ok().and_then(|k| at.get(k)).copied();
         if action == TOUCH_CANCEL {
             self.toplevels[i].swallow_touch = false;
-            touch.cancel(self);
+            let mut ops = touch_pointer::Ops::new();
+            match self.toplevels[i].touch_pointer.event(action, action_index, at, false, &mut ops) {
+                Route::Touch => touch.cancel(self),
+                Route::Pointer => self.emulate_pointer(i, time, &ops),
+            }
             return;
         }
-        let count = points.count.min(MAX_TOUCH_POINTS);
+        // The first finger: outside a grabbing popup it only dismisses the popups.
+        let mut has_touch = false;
         if action == TOUCH_DOWN {
-            // The first finger: outside a grabbing popup it only dismisses the popups.
-            if let Some(&(_, x, y)) = usize::try_from(action_index).ok().filter(|&k| k < count).and_then(|k| points.points.get(k)) {
-                let at = Self::surface_point(&self.toplevels[i], x, y);
-                self.toplevels[i].swallow_touch = self.press_dismisses(i, at);
+            if let Some((_, sx, sy)) = acting {
+                self.toplevels[i].swallow_touch = self.press_dismisses(i, (sx, sy));
+                // Real touch only for a client that bound wl_touch; the rest get the pointer.
+                if let Some((surface, _)) = self.input_target(i, (sx, sy)) {
+                    has_touch = touch.client_has_touch(&surface);
+                }
             }
         }
         if self.toplevels[i].swallow_touch {
@@ -1270,11 +1289,15 @@ impl State {
             }
             return;
         }
+        let mut ops = touch_pointer::Ops::new();
+        if self.toplevels[i].touch_pointer.event(action, action_index, at, has_touch, &mut ops) == Route::Pointer {
+            self.emulate_pointer(i, time, &ops);
+            return;
+        }
         // One MotionEvent is one wl_touch frame: the pointer at action_index goes down or up,
         // every other pointer moves. A point stays with the surface it went down on (smithay
         // keeps each slot's focus from its down).
-        for (k, &(pointer_id, x, y)) in points.points[..count].iter().enumerate() {
-            let (sx, sy) = Self::surface_point(&self.toplevels[i], x, y);
+        for (k, &(pointer_id, sx, sy)) in at.iter().enumerate() {
             let slot = Some(pointer_id.max(0) as u32).into();
             let acting = k as i32 == action_index;
             match action {
@@ -1296,6 +1319,46 @@ impl State {
             }
         }
         touch.frame(self);
+    }
+
+    /// Applies one touch event's emulated pointer events (`touch_pointer`) to toplevel `i`.
+    fn emulate_pointer(&mut self, i: usize, time: u32, ops: &touch_pointer::Ops) {
+        let Some(pointer) = self.seat.get_pointer() else { return };
+        for &op in ops.as_slice() {
+            match op {
+                PointerOp::Motion { x, y } => {
+                    self.toplevels[i].pointer_at = (x, y);
+                    let Some((surface, origin)) = self.input_target(i, (x, y)) else { continue };
+                    let serial = SERIAL_COUNTER.next_serial();
+                    pointer.motion(self, Some((surface, origin.into())), &PointerMotion { location: (x, y).into(), serial, time });
+                }
+                PointerOp::Button { pressed } => {
+                    let state = if pressed {
+                        if let Some((surface, _)) = self.input_target(i, self.toplevels[i].pointer_at) {
+                            self.raise_x11(i, &surface);
+                        }
+                        smithay::backend::input::ButtonState::Pressed
+                    } else {
+                        smithay::backend::input::ButtonState::Released
+                    };
+                    let serial = SERIAL_COUNTER.next_serial();
+                    pointer.button(self, &ButtonEvent { serial, time, button: BTN_LEFT as u32, state });
+                }
+                PointerOp::Axis { vertical } => {
+                    let frame = AxisFrame::new(time)
+                        .source(smithay::backend::input::AxisSource::Finger)
+                        .value(smithay::backend::input::Axis::Vertical, vertical);
+                    pointer.axis(self, frame);
+                }
+                PointerOp::AxisStop => {
+                    let frame = AxisFrame::new(time)
+                        .source(smithay::backend::input::AxisSource::Finger)
+                        .stop(smithay::backend::input::Axis::Vertical);
+                    pointer.axis(self, frame);
+                }
+                PointerOp::Frame => pointer.frame(self),
+            }
+        }
     }
 
     fn key(&mut self, id: i64, android_keycode: i32, down: bool, time: u32) {
@@ -2238,6 +2301,7 @@ impl State {
             parts: Vec::new(),
             layer_count: 1,
             swallow_touch: false,
+            touch_pointer: TouchPointer::new(),
             swallow_button: false,
             pointer_at: (0.0, 0.0),
             stats: CopyStats::default(),

@@ -32,6 +32,11 @@ upstream is committed here.
     which an output scale above 1 makes smaller than the pixels X windows are configured in, so
     the X pointer and RandR would stop short of the window. Without xdg_output it takes the
     wl_output mode, the screen's pixels. Native Wayland clients still see xdg_output.
+- Patch: `patches/smithay-0.7.0-touch-clients.patch`.
+  - `wayland/seat/touch.rs`: `TouchHandle::client_has_touch(&WlSurface)` says whether the
+    surface's client holds a live wl_touch. smithay keeps that list private; the host reads it at
+    each touch sequence's first down and drives the pointer instead for a client without one
+    (`src/touch_pointer.rs`; gpui clients bind only keyboard and pointer).
 - Refresh: bump the version and sha256 in the script, re-cut the patch against the new tree
   (`diff -u` of the two files, paths `a/` and `b/`), rename it to the new version, run the script
   and `cargo test`. The `.patched` stamp re-applies the patch when its text changes.

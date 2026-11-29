@@ -1,0 +1,18 @@
+--- a/src/wayland/seat/touch.rs
++++ b/src/wayland/seat/touch.rs
+@@ -21,6 +21,15 @@
+         let mut guard = self.known_instances.lock().unwrap();
+         guard.push((touch.downgrade(), None));
+     }
++
++    /// Whether the client that owns `surface` holds a live wl_touch from this seat. A client
++    /// without one (it never asked for touch) gets touch as an emulated pointer instead.
++    pub fn client_has_touch(&self, surface: &WlSurface) -> bool {
++        let guard = self.known_instances.lock().unwrap();
++        guard
++            .iter()
++            .any(|(touch, _)| touch.upgrade().is_ok_and(|touch| touch.id().same_client_as(&surface.id())))
++    }
+ }
+ 
+ impl<D: SeatHandler + 'static> TouchHandle<D> {
