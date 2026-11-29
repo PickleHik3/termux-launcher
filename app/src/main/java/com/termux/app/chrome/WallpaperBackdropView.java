@@ -2,15 +2,22 @@ package com.termux.app.chrome;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ComposeShader;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
 
 /**
  * The wallpaper the launcher draws for itself, behind every surface.
@@ -30,6 +37,14 @@ import androidx.annotation.Nullable;
  * frame is wider than the screen ({@link WallpaperParallax}) and the wall's owner moves the
  * shared offset and invalidates this view per frame of the slide, which draws the same bitmap
  * that much further left — a translate, never a new frame.</p>
+ *
+ * <p>A Layered photo ({@link #setLayeredPictures}) adds its filled background and the subject
+ * mask. At rest the two layers add up to exactly the frame, so the frame alone is drawn, as for
+ * any photo. While the layer policy puts them off their rest ({@link #setLayerOffsets}) the
+ * background is drawn, then {@link #drawBetweenLayers}, then the subject: the frame itself
+ * through the mask, one rect over the subject's bounds with a shader that composes the frame
+ * with the mask (no offscreen layer); then the dim. Glass does not read this view: it keeps
+ * sampling the stored frame at the pan, which is the layered picture at rest.</p>
  */
 public final class WallpaperBackdropView extends View {
 
@@ -52,6 +67,22 @@ public final class WallpaperBackdropView extends View {
     @NonNull private final int[] mLocation = new int[2];
     @NonNull private final int[] mRootScratch = new int[2];
     private int mDimColor = Color.TRANSPARENT;
+
+    /** The Layered photo's pictures, or null for a plain photo. Owned by LayeredPhotoWallpaper. */
+    @Nullable private LayeredPhotoPictures mLayers;
+    /**
+     * The layer policy's offsets, added to the pan in its direction (x) and down the screen (y);
+     * all zero at rest.
+     */
+    private float mBackgroundX, mBackgroundY, mSubjectX, mSubjectY;
+    /** The frame through the mask; rebuilt when the frame, the pictures or the rect change. */
+    @NonNull private final Paint mSubjectPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    /** {@link LayeredPhotoPictures#subjectBounds} in this view's coordinates. */
+    @NonNull private final Rect mSubjectRect = new Rect();
+    @NonNull private final Matrix mFrameShaderMatrix = new Matrix();
+    @NonNull private final Matrix mMaskShaderMatrix = new Matrix();
+    /** The frame {@link #mSubjectPaint} was built for, so a new frame rebuilds it. */
+    @Nullable private Bitmap mSubjectPaintFrame;
     public WallpaperBackdropView(@NonNull Context context) {
         super(context);
         init();
@@ -120,6 +151,48 @@ public final class WallpaperBackdropView extends View {
     }
 
     /**
+     * The Layered photo's pictures to draw with the frame, or null for a plain photo. The offsets
+     * go back to rest: whoever places the layers sets them again on the next pan.
+     */
+    public void setLayeredPictures(@Nullable LayeredPhotoPictures layers) {
+        if (mLayers == layers) return;
+        boolean wasMoved = layersMoved();
+        mLayers = layers;
+        mBackgroundX = mBackgroundY = mSubjectX = mSubjectY = 0f;
+        rebuildSubjectPaint();
+        // Only a change on screen asks for a draw: at rest the layers add up to the frame.
+        if (wasMoved && mFrame != null) invalidate();
+    }
+
+    /** The pictures this view draws with the frame, or null. */
+    @Nullable
+    public LayeredPhotoPictures layeredPictures() {
+        return mLayers;
+    }
+
+    /**
+     * Where the layer policy puts the background and the subject now: x is added to the pan (the
+     * picture moves that much further left), y moves down the screen. All zero is rest.
+     */
+    public void setLayerOffsets(float backgroundX, float backgroundY, float subjectX,
+                                float subjectY) {
+        if (backgroundX == mBackgroundX && backgroundY == mBackgroundY
+            && subjectX == mSubjectX && subjectY == mSubjectY) {
+            return;
+        }
+        mBackgroundX = backgroundX;
+        mBackgroundY = backgroundY;
+        mSubjectX = subjectX;
+        mSubjectY = subjectY;
+        if (mFrame != null && mLayers != null) invalidate();
+    }
+
+    /** True while any layer is off its rest. */
+    private boolean layersMoved() {
+        return mBackgroundX != 0f || mBackgroundY != 0f || mSubjectX != 0f || mSubjectY != 0f;
+    }
+
+    /**
      * The dim over the frame, on its own. The wall's ground colour is settled after the pass that
      * dresses the glass, so the opacity sliders would otherwise show a pass late on the backdrop
      * while the root's background under it had already moved.
@@ -154,6 +227,7 @@ public final class WallpaperBackdropView extends View {
         mCrossfade.cancel();
         mFrameRect.setEmpty();
         mDest.setEmpty();
+        rebuildSubjectPaint();
         setVisibility(INVISIBLE);
         if (wasShowing) invalidate();
     }
@@ -182,6 +256,7 @@ public final class WallpaperBackdropView extends View {
     private void updateDestRect() {
         if (mFrame == null) {
             mDest.setEmpty();
+            rebuildSubjectPaint();
             return;
         }
         // The laid-out origin, not getLocationOnScreen: the editor scales the root this view is in,
@@ -189,6 +264,43 @@ public final class WallpaperBackdropView extends View {
         // would otherwise bake the scale into the rect, with nothing to redo it on exit.
         GlassAnchor.layoutOriginOnScreen(this, mLocation, mRootScratch);
         destFor(mFrameRect, mLocation[0], mLocation[1], mDest);
+        rebuildSubjectPaint();
+    }
+
+    /**
+     * Builds the subject's paint: the frame and the mask, each mapped onto {@link #mDest} by its
+     * shader's matrix, composed so the frame shows only where the mask is (DST_IN keeps the
+     * frame's colour at the mask's alpha). One draw of one rect per frame of a slide, with no
+     * offscreen layer; only rebuilt when the frame, the pictures or the rect change.
+     */
+    private void rebuildSubjectPaint() {
+        LayeredPhotoPictures layers = mLayers;
+        Bitmap frame = mFrame;
+        if (layers == null || frame == null || frame.isRecycled() || mDest.isEmpty()
+            || !layers.usable() || !layers.fitsFrame(frame.getWidth(), frame.getHeight())) {
+            mSubjectPaint.setShader(null);
+            mSubjectPaintFrame = null;
+            mSubjectRect.setEmpty();
+            return;
+        }
+        float scaleX = (float) mDest.width() / frame.getWidth();
+        float scaleY = (float) mDest.height() / frame.getHeight();
+        mFrameShaderMatrix.setScale(scaleX, scaleY);
+        mFrameShaderMatrix.postTranslate(mDest.left, mDest.top);
+        mMaskShaderMatrix.set(layers.maskToFrame);
+        mMaskShaderMatrix.postConcat(mFrameShaderMatrix);
+        BitmapShader frameShader = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        frameShader.setLocalMatrix(mFrameShaderMatrix);
+        BitmapShader maskShader = new BitmapShader(layers.mask, Shader.TileMode.CLAMP,
+            Shader.TileMode.CLAMP);
+        maskShader.setLocalMatrix(mMaskShaderMatrix);
+        mSubjectPaint.setShader(new ComposeShader(frameShader, maskShader, PorterDuff.Mode.DST_IN));
+        mSubjectPaintFrame = frame;
+        Rect bounds = layers.subjectBounds;
+        mSubjectRect.set(mDest.left + Math.round(bounds.left * scaleX),
+            mDest.top + Math.round(bounds.top * scaleY),
+            mDest.left + Math.round(bounds.right * scaleX),
+            mDest.top + Math.round(bounds.bottom * scaleY));
     }
 
     /** {@code frameRect} (screen) in a view whose laid-out origin on screen is {@code (x, y)}. */
@@ -232,12 +344,50 @@ public final class WallpaperBackdropView extends View {
             drawFrame(canvas, frame, Math.round(255f * progress));
             FRAMES.tick();
             postInvalidateOnAnimation();
+        } else if (drawsLayers(canvas, frame)) {
+            mPreviousFrame = null;
+            drawLayers(canvas);
         } else {
             mPreviousFrame = null;
             drawFrame(canvas, frame, 255);
         }
         canvas.restoreToCount(save);
         if (Color.alpha(mDimColor) > 0) canvas.drawRect(mDest, mDimPaint);
+    }
+
+    /**
+     * The one condition for the layered path: a Layered photo's pictures made for this frame, on a
+     * canvas that can draw them (a software picture of the page gets the plain frame), and a layer
+     * off its rest. At rest the layers add up to the frame, so the frame alone is drawn; once
+     * something sits between the layers (the wallpaper clock), the rest test goes from here.
+     */
+    private boolean drawsLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
+        return mLayers != null && layersMoved() && canvas.isHardwareAccelerated()
+            && mSubjectPaintFrame == frame && mLayers.usable();
+    }
+
+    /** The background at its offset, what sits between the layers, then the subject at its own. */
+    private void drawLayers(@NonNull Canvas canvas) {
+        LayeredPhotoPictures layers = mLayers;
+        if (layers == null) return;
+        int save = canvas.save();
+        canvas.translate(-mBackgroundX, mBackgroundY);
+        drawFrame(canvas, layers.background, 255);
+        canvas.restoreToCount(save);
+        drawBetweenLayers(canvas);
+        if (mSubjectRect.isEmpty()) return;
+        save = canvas.save();
+        canvas.translate(-mSubjectX, mSubjectY);
+        canvas.drawRect(mSubjectRect, mSubjectPaint);
+        canvas.restoreToCount(save);
+    }
+
+    /**
+     * Between the background and the subject, in the frame's coordinates with the pan applied:
+     * where the wallpaper clock (ticket 471) draws, at the policy's clock offset and alpha.
+     * Nothing yet.
+     */
+    private void drawBetweenLayers(@NonNull Canvas canvas) {
     }
 
     private void drawFrame(@NonNull Canvas canvas, @NonNull Bitmap held, int alpha) {

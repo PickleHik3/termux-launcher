@@ -5498,6 +5498,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
+        if (mLayeredPhoto != null && mLayeredPhoto.pictures() != null && mPaneWallController != null) {
+            android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+            mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
+                com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.restPanPx(
+                    mPaneWallController.restRowIndex(), rowCount, sparePx),
+                mPaneWallController.currentPage(), screen.widthPixels, screen.heightPixels);
+        }
         // Terl's glass on the stored frame samples it at the parallax offset, so it follows a
         // Home page change as the dock does; a transform alone redraws nothing.
         if (mTerlGlassWear != null) mTerlGlassWear.invalidateStored();
@@ -5631,12 +5638,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         WallpaperBackdropPolicy.Mode mode = wallpaperBackdropMode();
         syncSystemWallpaperBehindWindow(mode);
         if (wallpaperFrame == null || mode != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
+            if (mLayeredPhoto != null) mLayeredPhoto.release();
             backdrop.hide();
             return;
         }
         Bitmap frame = mChrome.blurCache().obtain(0, wallpaperFrame);
-        boolean crossfade = mChrome.blurCache().isCrossfadedRadius(0) && !ReducedMotion.isEnabled(this);
+        boolean reducedMotion = ReducedMotion.isEnabled(this);
+        boolean crossfade = mChrome.blurCache().isCrossfadedRadius(0) && !reducedMotion;
         Rect captureRect = getWallpaperCaptureFrameRect();
+        // A Layered photo draws its layers in this view; the frame stays the photo, as at rest.
+        com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
+        layeredPhoto().sync(mPreferences == null ? null : mPreferences.getSharedPreferences(),
+            shouldUseManagedWallpaperBlurSource(), captureRect.width(), captureRect.height(),
+            facts.managedWidth, facts.managedHeight, !reducedMotion);
+        backdrop.setLayeredPictures(layeredPhoto().pictures());
         // In wallpaper mode the ground strip, above this view, carries every page's dim, so a
         // crossfade's two frames are both dimmed by the same layer and never by one that lags;
         // opaque mode never gets here (SELF_DRAWN is a wallpaper mode).
@@ -9671,6 +9686,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Set by the managed path when its read is in flight: draw nothing, a sync follows. */
     private boolean mManagedWallpaperPending;
 
+    /** The active Layered photo and its pictures; made on first use, released with the activity. */
+    @Nullable private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper mLayeredPhoto;
+
+    @NonNull
+    private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper layeredPhoto() {
+        if (mLayeredPhoto == null) {
+            Handler main = new Handler(Looper.getMainLooper());
+            mLayeredPhoto = new com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper(getFilesDir(),
+                java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+                    Thread thread = new Thread(runnable, "layered-photo-decode");
+                    thread.setPriority(Thread.NORM_PRIORITY - 1);
+                    return thread;
+                }),
+                main::post,
+                () -> {
+                    if (mWallpaperBackdropView != null && mLayeredPhoto != null) {
+                        mWallpaperBackdropView.setLayeredPictures(mLayeredPhoto.pictures());
+                    }
+                });
+        }
+        return mLayeredPhoto;
+    }
+
     /**
      * The managed wallpaper's capture for {@code targetRect}: the geometry and the decoded file
      * are read here, on the main thread, and the full-size draw is handed to the blur worker. It
@@ -12144,6 +12182,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
+        if (mLayeredPhoto != null) mLayeredPhoto.shutdown();
         if (mPackageQueryExecutor != null) mPackageQueryExecutor.shutdown();
         unregisterReducedMotionObserver();
         // The inspector holds this Activity strongly for the life of its overlay, so it has to go

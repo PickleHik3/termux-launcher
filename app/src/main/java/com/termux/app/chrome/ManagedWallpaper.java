@@ -12,6 +12,7 @@ import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -95,7 +96,9 @@ public final class ManagedWallpaper {
             }
             if ((wallpaperFlags & WallpaperManager.FLAG_SYSTEM) != 0) {
                 // The exported and exact copies are the home screen's picture; a lock-only set
-                // (the Lock slot) leaves them alone.
+                // (the Lock slot) leaves them alone. A Layered photo ends before its picture is
+                // replaced; applying one records its id again once this returns.
+                if (lockPrefs != null) LayeredPhotoWallpaper.forget(lockPrefs.getSharedPreferences());
                 exportCopyToBackgroundDirectory(context, source);
                 promoteTempFile(context);
                 int wallpaperId = currentSystemWallpaperId(context);
@@ -129,6 +132,7 @@ public final class ManagedWallpaper {
                                        @NonNull TermuxAppSharedPreferences preferences) {
         try {
             if (fullImageBounds(context, source) == null) return false;
+            LayeredPhotoWallpaper.forget(preferences.getSharedPreferences());
             exportCopyToBackgroundDirectory(context, source);
             promoteTempFile(context);
             if (tempFile(context).isFile()
