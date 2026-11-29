@@ -604,6 +604,7 @@ public final class TerminalCommandPaletteController
         // one surface summonable over anything, so the modal sheets are the ones that yield.
         mPaletteHost.dismissTerminalSheets();
         mContext = where;
+        mBrowse.edited();
         // Read once per show: Global's look, worn whole (tint, blur, Corners) from the bar.
         mTerlMaterial = where == CommandPaletteContext.CONTROL_BAR ? mTerlHost.material() : null;
         mEntries.clear();
@@ -660,6 +661,8 @@ public final class TerminalCommandPaletteController
         }
 
         applyGlassSource();
+        // Tiles, the sans query line and the count chip are the control bar's alone.
+        mView.setTiles(where == CommandPaletteContext.CONTROL_BAR);
         mView.refreshPalette();
         mOpenRadiusPx = mTerlMaterial != null ? mTerlMaterial.cornerRadiusPx
             : dp(CommandPaletteShape.openRadiusDp(mPaletteHost.commandPaletteCornersDp(),
@@ -1317,10 +1320,13 @@ public final class TerminalCommandPaletteController
     }
 
     private float targetHeight() {
-        // From the control bar the glass keeps one height while open, so its search line at the
-        // top never moves as typing changes how many rows there are (round 5 review P2-2).
-        if (mContext == CommandPaletteContext.CONTROL_BAR && mMaxHeightPx < Float.MAX_VALUE)
-            return Math.min(barRoomHeight(), Math.max(mView.chromeHeight(), mMaxHeightPx));
+        // From the control bar the results grow with their count up to the tiles' cap, then
+        // scroll inside; the room above the bar still bounds it.
+        if (mContext == CommandPaletteContext.CONTROL_BAR) {
+            float wanted = mView.chromeHeight() + mView.wantedResultsHeight();
+            return Math.min(barRoomHeight(), Math.max(mView.chromeHeight(),
+                Math.min(mMaxHeightPx, wanted)));
+        }
         float content = mView.measuredContentHeight();
         return Math.max(mView.chromeHeight(),
             Math.min(Math.min(dp(MAX_HEIGHT), mMaxHeightPx), content));
@@ -1614,7 +1620,10 @@ public final class TerminalCommandPaletteController
         int count = 0;
         for (CommandPaletteFilter.Entry entry : mRowEntries)
             if (entry != null && !isContactsAllow(entry)) count++;
-        return mUiContext.getResources().getQuantityString(R.plurals.palette_meta_results,
+        boolean actions = mContext == CommandPaletteContext.CONTROL_BAR
+            && CommandPaletteTiles.countsActions(mQuery);
+        return mUiContext.getResources().getQuantityString(
+            actions ? R.plurals.palette_meta_actions : R.plurals.palette_meta_results,
             count, count);
     }
 
@@ -1643,7 +1652,36 @@ public final class TerminalCommandPaletteController
         return TerminalCommandPalette.TOOL_CONTACTS_ALLOW.equals(entry.toolName);
     }
 
+    /**
+     * Arrow keys in the control bar's two-column tiles: up and down a line, left and right one
+     * tile ({@link CommandPaletteTiles#step}). False when the keys keep their one-column jobs.
+     */
+    private final CommandPaletteTiles.Browse mBrowse = new CommandPaletteTiles.Browse();
+
+    private boolean moveFocusInTiles(int dir, boolean vertical) {
+        if (mContext != CommandPaletteContext.CONTROL_BAR || mMode != Mode.LIST || mView == null)
+            return false;
+        int columns = mView.tileColumns();
+        if (columns < 2 || mRowEntries.isEmpty()) return false;
+        if (!mListRevealed && mQuery.trim().isEmpty()) return false;
+        if (vertical) mBrowse.verticalStep();
+        else if (!mBrowse.horizontalMovesTiles(columns)) return false;
+        int count = mRowEntries.size();
+        boolean[] selectable = new boolean[count];
+        for (int i = 0; i < count; i++) selectable[i] = mRowEntries.get(i) != null;
+        int next = CommandPaletteTiles.step(mFocus, dir, vertical, columns, selectable, count);
+        if (next != mFocus) {
+            mFocus = next;
+            mView.setRows(mRows, mFocus);
+            mHeight.target = targetHeight();
+            playTick();
+            kick();
+        }
+        return true;
+    }
+
     private void moveFocus(int delta) {
+        if (moveFocusInTiles(delta, true)) return;
         // An arrow on the bare search box is a request to browse, not to move a focus there is
         // nothing to move.
         if (mMode == Mode.LIST && !mListRevealed && mQuery.trim().isEmpty()) {
@@ -1974,8 +2012,12 @@ public final class TerminalCommandPaletteController
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_UP: moveFocus(-1); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(1); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: moveQueryCursor(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: moveQueryCursor(1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (!moveFocusInTiles(-1, false)) moveQueryCursor(-1);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (!moveFocusInTiles(1, false)) moveQueryCursor(1);
+                return true;
             case KeyEvent.KEYCODE_DEL: backspace(); return true;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: commit(); return true;
@@ -2015,6 +2057,7 @@ public final class TerminalCommandPaletteController
 
     private void moveQueryCursor(int delta) {
         if (mQuery.isEmpty()) return;
+        mBrowse.edited();
         int moved = Math.max(0, Math.min(clampedQueryCursor() + delta, mQuery.length()));
         if (moved == mQueryCursor) return;
         mQueryCursor = moved;
@@ -2022,6 +2065,7 @@ public final class TerminalCommandPaletteController
     }
 
     private void onQueryChanged() {
+        mBrowse.edited();
         if (mMode == Mode.ARGUMENT) {
             // Nothing is focusable in argument mode; the buffer itself is the target.
             mFocus = -1;
