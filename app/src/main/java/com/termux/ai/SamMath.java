@@ -10,12 +10,17 @@ import androidx.annotation.NonNull;
  * <p>The decoder takes the tap as a {@code [1, 2, 256]} prompt encoded here rather than in the
  * graph: the model's constants file ({@code prompt_encode_const.bin}, 768 little-endian floats)
  * holds the positional matrix {@code [2, 128]}, the positive point's embedding {@code [256]} and
- * the padding point's {@code [256]}, in that order. For a tap at {@code (u, v)} (0..1 of the
- * photo, which the encoder saw squashed to 1024 x 1024), {@code c = 2 (u, v) - 1}, the token is
- * {@code sin, cos} of {@code 2 pi c . posmat} plus the positive embedding, and the second token is
- * the padding point.</p>
+ * the padding point's {@code [256]}, in that order. The encoder sees the whole photo resized to
+ * 1024 x 1024 (a stretch, not a letterbox: the model card's preprocessing and SAM 2's own), so a
+ * tap at {@code (u, v)} (0..1 of the photo) is {@code (1024 u, 1024 v)} in model space. As the
+ * model card and SAM 2's prompt encoder do, the point moves to its pixel's centre:
+ * {@code c = 2 ((1024 (u, v) + 0.5) / 1024) - 1}; the token is {@code sin, cos} of
+ * {@code 2 pi c . posmat} plus the positive embedding, and the second token is the padding point
+ * (SAM 2 zeroes a padding point's positional part and adds its "not a point" embedding).</p>
  */
 public final class SamMath {
+    /** The side of the square the encoder sees the photo at, and the tap's model space. */
+    public static final int MODEL_SIDE = 1024;
     /** Floats in the decoder's constants file. */
     public static final int PROMPT_CONSTANTS = 768;
     /** Floats in one prompt token. */
@@ -35,8 +40,8 @@ public final class SamMath {
         if (constants.length != PROMPT_CONSTANTS) {
             throw new IllegalArgumentException("prompt constants: " + constants.length);
         }
-        float cx = 2f * unit(u) - 1f;
-        float cy = 2f * unit(v) - 1f;
+        float cx = centred(u);
+        float cy = centred(v);
         float[] out = new float[PROMPT_FLOATS];
         int positive = 2 * HALF_TOKEN;
         int padding = positive + TOKEN;
@@ -77,6 +82,11 @@ public final class SamMath {
         int n = 0;
         for (byte b : mask) if (b != 0) n++;
         return n;
+    }
+
+    /** {@code u} (0..1 of the photo, clamped) as the prompt encoder's -1..1 coordinate, at its pixel's centre. */
+    static float centred(float u) {
+        return 2f * ((unit(u) * MODEL_SIDE + 0.5f) / MODEL_SIDE) - 1f;
     }
 
     private static float unit(float value) {

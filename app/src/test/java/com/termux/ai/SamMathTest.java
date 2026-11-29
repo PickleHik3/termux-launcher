@@ -33,19 +33,32 @@ public class SamMathTest {
     @Test
     public void aTapBecomesSinAndCosOfItsPlacePlusThePositivePointThenThePaddingPoint() {
         float[] c = constants();
-        // u = 1: c = 1, coord = 2 pi * 0.25 = pi / 2: sin 1, cos 0.
+        // The model card's host encoding: c = 2 ((1024 u + 0.5) / 1024) - 1; u = 1 is c = 1 + 1/1024,
+        // coord = 2 pi * 0.25 * c.
+        double cx = 2.0 * ((1024.0 + 0.5) / 1024.0) - 1.0;
+        double coord = 2.0 * Math.PI * 0.25 * cx;
         float[] prompt = SamMath.sparsePrompt(c, 1f, 0.3f);
         assertEquals(SamMath.PROMPT_FLOATS, prompt.length);
         for (int j = 0; j < 128; j++) {
-            assertEquals(1f + 10f + j, prompt[j], 1e-5f);
-            assertEquals(0f + 10f + 128 + j, prompt[128 + j], 1e-5f);
+            assertEquals((float) Math.sin(coord) + 10f + j, prompt[j], 1e-4f);
+            assertEquals((float) Math.cos(coord) + 10f + 128 + j, prompt[128 + j], 1e-4f);
             assertEquals(-j, prompt[256 + j], 0f);
             assertEquals(-(128 + j), prompt[384 + j], 0f);
         }
-        // The centre: c = 0, coord = 0: sin 0, cos 1.
+        // The centre pixel: c = 1/1024, so the token is near sin 0, cos 1.
         float[] centre = SamMath.sparsePrompt(c, 0.5f, 0.5f);
-        assertEquals(10f, centre[0], 1e-5f);
-        assertEquals(1f + 10f + 128, centre[128], 1e-5f);
+        double small = 2.0 * Math.PI * 0.25 / 1024.0;
+        assertEquals((float) Math.sin(small) + 10f, centre[0], 1e-5f);
+        assertEquals((float) Math.cos(small) + 10f + 128, centre[128], 1e-4f);
+    }
+
+    @Test
+    public void aTapIsTakenAtItsPixelsCentreInTheStretchedModelSpace() {
+        // The photo is stretched to 1024 x 1024, so u maps to 1024 u on either axis whatever the photo's shape.
+        assertEquals(-1f + 1f / 1024f, SamMath.centred(0f), 1e-6f);
+        assertEquals(1f / 1024f, SamMath.centred(0.5f), 1e-6f);
+        assertEquals(1f + 1f / 1024f, SamMath.centred(1f), 1e-6f);
+        assertEquals(SamMath.centred(0.5f), SamMath.centred(Float.NaN), 0f);
     }
 
     @Test
@@ -97,6 +110,23 @@ public class SamMathTest {
         assertEquals(32, maps[1].length);
         for (int i = 0; i < 16; i++) assertEquals(values[i], maps[0][i], 0f);
         for (int i = 0; i < 32; i++) assertEquals(values[16 + i], maps[1][i], 0f);
+    }
+
+    @Test
+    public void featuresDecodeStraightIntoTheDecodersInputBuffers() throws IOException {
+        int[][] shapes = {{1, 4, 2, 2}, {1, 2, 4, 4}};
+        float[] values = new float[48];
+        for (int i = 0; i < values.length; i++) values[i] = (i - 20) * 0.125f;
+        File file = new File(temp.getRoot(), "objects.bin");
+        SamEmbedding.write(file, values, shapes);
+        java.nio.FloatBuffer[] targets = {
+            java.nio.ByteBuffer.allocateDirect(16 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(),
+            java.nio.ByteBuffer.allocateDirect(32 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()};
+        targets[0].put(7f); // A buffer used before is written from its start.
+        SamEmbedding.readInto(file, shapes, targets);
+        assertEquals(0, targets[0].position());
+        for (int i = 0; i < 16; i++) assertEquals(values[i], targets[0].get(i), 0f);
+        for (int i = 0; i < 32; i++) assertEquals(values[16 + i], targets[1].get(i), 0f);
     }
 
     @Test
