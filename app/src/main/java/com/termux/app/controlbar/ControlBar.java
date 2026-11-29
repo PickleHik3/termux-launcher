@@ -159,7 +159,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
                 return WindowMenu.subjectOf(desktop.snapshot(), windowId, desktop.windowTakesScale(windowId),
-                    desktop::tabTitle);
+                    desktop::tabTitle, desktop.wouldMaximiseChange(windowId));
             }
             @Override public boolean toggleFloat(long windowId) {
                 return desktop.focusWindow(windowId) && desktop.toggleFrontFloat();
@@ -1246,8 +1246,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         openWindowMenu(window, cell);
     }
 
+    /** Opens window {@code window}'s menu just below {@code screen}, a rect on screen (a window header's ⋯). */
+    public void openWindowMenuOnScreen(long window, @NonNull android.graphics.Rect screen) {
+        openWindowMenu(window, screen, true);
+    }
+
     /** Opens window {@code window}'s menu over {@code cell} (bar coordinates). */
     void openWindowMenu(long window, @NonNull android.graphics.Rect cell) {
+        openWindowMenu(window, cell, false);
+    }
+
+    /** Opens window {@code window}'s menu over {@code rect}: a held mark's cell, or with {@code below} a rect on screen it hangs under. */
+    private void openWindowMenu(long window, @NonNull android.graphics.Rect rect, boolean below) {
         WindowActions actions = mDesktop.windowActions();
         WindowMenu.Subject subject = actions == null ? null : actions.menuOf(window);
         if (subject == null) return;
@@ -1266,7 +1276,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         closeReadingCard();
         mMenuWindow = window;
-        if (!mWindowMenu.show(mView, cell, mView.form().isRail(), subject, nameOf(window))) mMenuWindow = -1L;
+        boolean shown = below ? mWindowMenu.showBelow(mView, rect, subject, nameOf(window))
+            : mWindowMenu.show(mView, rect, mView.form().isRail(), subject, nameOf(window));
+        if (!shown) mMenuWindow = -1L;
     }
 
     @NonNull

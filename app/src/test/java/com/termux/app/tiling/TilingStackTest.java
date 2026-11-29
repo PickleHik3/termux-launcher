@@ -381,6 +381,70 @@ public class TilingStackTest {
     }
 
     @Test
+    public void aTabMovedWithinItsGroupLandsAtItsSlotAndTheShownTabStays() {
+        // The window header's reorder (spec section 05): join before or after a tab of the same
+        // group, then the shown tab takes the focus back.
+        TilingStack stack = TilingStack.empty(1);
+        stack.goTo(Place.workspace(1));
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        long c = stack.open(SHELL);
+        stack.joinTab(b, a);
+        stack.joinTab(c, b);
+        stack.focusWindow(b);
+
+        assertTrue(stack.joinTab(c, a, true));
+        stack.focusWindow(b);
+
+        java.util.List<TilingWindow> tabs = stack.workspace(1).groups().get(0).windows();
+        assertEquals(c, tabs.get(0).id());
+        assertEquals(a, tabs.get(1).id());
+        assertEquals(b, tabs.get(2).id());
+        assertEquals(b, stack.focusedWindowId());
+        assertEquals(b, stack.workspace(1).groups().get(0).active().id());
+    }
+
+    @Test
+    public void aMinimisedTabGroupGoesAsOneAndComesBackWhole() {
+        // Three tabs (b shown) beside d: Minimize on the header hides the whole group; a tap on
+        // any of its marks brings back the same tabs, in order, b shown, and minimises nothing else.
+        TilingStack stack = TilingStack.empty(1);
+        stack.goTo(Place.workspace(1));
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        long c = stack.open(SHELL);
+        long d = stack.open(SHELL);
+        stack.joinTab(b, a);
+        stack.joinTab(c, b);
+        stack.focusWindow(b);
+
+        for (int round = 0; round < 3; round++) {
+            assertTrue(stack.setMinimised(b, true));
+            TilingWorkspace workspace = stack.workspace(1);
+            assertEquals(2, workspace.groups().size());
+            TileGroup group = workspace.groups().get(0);
+            assertEquals(3, group.windows().size());
+            for (TilingWindow tab : group.windows()) assertTrue(tab.isMinimised());
+            assertFalse(stack.window(d).isMinimised());
+            assertEquals(d, stack.focusedWindowId());
+
+            // The mark of a tab that was not shown.
+            assertTrue(stack.focusWindow(round == 1 ? c : a));
+            group = stack.workspace(1).groups().get(0);
+            assertEquals(2, stack.workspace(1).groups().size());
+            assertEquals(Arrays.asList(a, b, c), idsOf(group.windows()));
+            assertEquals(b, group.active().id());
+            assertEquals(b, stack.focusedWindowId());
+            for (TilingWindow window : stack.workspace(1).windows()) assertFalse(window.isMinimised());
+        }
+
+        assertTrue(stack.setMinimised(c, true));
+        assertTrue(stack.setMinimised(a, false));
+        assertEquals(3, stack.workspace(1).groups().get(0).windows().size());
+        for (TilingWindow window : stack.workspace(1).windows()) assertFalse(window.isMinimised());
+    }
+
+    @Test
     public void floatsComeAfterTheTilesSideways() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));

@@ -38,10 +38,13 @@ mode. Each wave ships behind `terl.desktop` as Terl does, and each is usable on 
   zone glows in the accent colour: the whole target window, inset by the rim, for centre; a band
   along the edge, a third of the window deep, for an edge. **Decided** (centre = tab group, edge =
   beside); the glow shapes are this spec's.
-- **The tab strip.** The window's thin name strip (`NameStripPolicy`) becomes, for a tab group, the
-  existing glass tab strip (`TilingTabStrip`): a tab per window, icon and short name, the shown one
-  lit with the accent underline; too many tabs show icons only, then scroll (`TabStripFit`). One
-  group never shows both a name strip and a tab strip.
+- **The tab strip.** The window's thin name strip (`NameStripPolicy`) becomes, for a tab group, a
+  tab bar the shown window draws as its own top bar (`TilingTabStrip`), inside its glass, outline,
+  corners and focus rim, so the group is one shape: a tab per window, glyph and title, the shown one
+  marked as the control bar's lit mark is (`MarkStyle`: faint accent cell, accent foot). As the
+  column narrows (`TabStripLayout`): equal tabs with titles, then glyphs (the shown tab keeps its
+  title while there is room), then the shown tab and its neighbours with a "+N" tab that lists the
+  group's tabs. One group never shows both a name strip and a tab strip.
 - **Switching tabs by touch.** A tap on a tab shows it. A sideways swipe along the strip steps one
   tab per swipe (the strip is too thin to scroll by hand without stealing the window's touches, so
   it pages; it still scrolls to keep the lit tab in view).
@@ -130,7 +133,8 @@ mode. Each wave ships behind `terl.desktop` as Terl does, and each is usable on 
 - **Themes and scheme:** the glow is the accent (from the wallpaper, terl-decisions 11-28), the strip
   wears the window's glass through `TerlGlassWear`; light, dark and black need a contrast check of the
   lit tab.
-- **Density and font scale:** tab labels single line, ellipsized, icons-only fallback (`TabStripFit`).
+- **Density and font scale:** tab titles single line, ellipsized, growing with the font scale up to
+  what the bar holds; glyphs-only and "+N" fallbacks (`TabStripLayout`).
 - **Editions:** none (no identity, manifest or bootstrap change).
 
 ### Code seams
@@ -159,7 +163,7 @@ mode. Each wave ships behind `terl.desktop` as Terl does, and each is usable on 
   tabbed tile (stays a tab group) and stacked groups; a parity case that a Scrolling Workspace loads
   unchanged.
 - `ScrollingColumnsTest`: tab strips for tab groups; `NavigationDropTest`: no Dwindle branch, glow
-  rects for centre and edge; `TabStripFitTest` unchanged.
+  rects for centre and edge; `TabStripLayoutTest` for the tab bar's modes.
 - `TerlDefaultBindingsTest`: leader+N and leader+Shift+N, no clash with K1-K10, `window.send.N`
   unbound; `TilingInputTest` for window N in mark order (tabs and stacked counted).
 - Contract tests: `TerlUpgradeFatesTest`, `LauncherToolRegistryTest`, `ExtraKeyEligibilityTest`.

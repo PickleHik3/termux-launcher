@@ -1332,6 +1332,43 @@ public class TilingDesktopTest {
         assertEquals(width, bounds(frame(desktop, firefox))[2]);
     }
 
+    @Test public void aMinimisedTabGroupComesBackWholeAtItsWidthAndMinimisesNothingElse() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.joinTab(2, 1));
+        assertTrue(desktop.joinTab(3, 2));
+        desktop.focusWindow(2);
+        assertTrue(desktop.setWindowWidth(2, 0.5f));
+        idle();
+        int width = bounds(frame(desktop, 2))[2];
+
+        for (int round = 0; round < 2; round++) {
+            // The header's Minimize on the group.
+            assertTrue(desktop.setWindowMinimised(2, true));
+            idle();
+            TileGroup group = desktop.stack().workspace(1).groups().get(0);
+            assertEquals(3, group.windows().size());
+            for (TilingWindow tab : group.windows()) assertTrue(tab.isMinimised());
+            assertFalse(desktop.stack().window(4).isMinimised());
+
+            // A tap on one of its dimmed marks.
+            assertTrue(desktop.focusWindow(round == 0 ? 1 : 3));
+            idle();
+            group = desktop.stack().workspace(1).groups().get(0);
+            assertEquals(3, group.windows().size());
+            assertEquals(1, group.windows().get(0).id());
+            assertEquals(2, group.windows().get(1).id());
+            assertEquals(3, group.windows().get(2).id());
+            assertEquals(2, group.active().id());
+            for (TilingWindow window : desktop.stack().workspace(1).windows()) assertFalse(window.isMinimised());
+            assertEquals(width, bounds(frame(desktop, 2))[2]);
+        }
+    }
+
     @Test public void aMaximisedWindowInFocusFillsTheRoomAndTheOthersPark() {
         TilingDesktop desktop = withFirefox();
         long firefox = desktop.windowOfLinux(70);
