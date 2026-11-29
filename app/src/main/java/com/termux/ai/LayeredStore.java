@@ -27,6 +27,9 @@ import java.util.List;
  * files/wallpaper/layered/&lt;id&gt;/subject.png      the Subject mask: 8-bit grey at the photo's aspect, white = front
  * files/wallpaper/layered/&lt;id&gt;/background.png   the photo with the area behind the subject filled
  * files/wallpaper/layered/&lt;id&gt;/choices.json     {@link Choices}: how the front was found and what was chosen
+ * files/wallpaper/layered/&lt;id&gt;/objects.bin      what tap-to-choose found in the photo ({@link SamEmbedding}), when it ran
+ * files/wallpaper/layered/&lt;id&gt;/subject-auto.png the automatic subject mask, once taps edited subject.png
+ * files/wallpaper/layered/&lt;id&gt;/tap-&lt;n&gt;.png       each tap's object ({@link LayeredTaps})
  * </pre>
  *
  * <p>A folder is a made Layered photo once its choices say {@code made}; until then it is a make in
@@ -43,6 +46,8 @@ public final class LayeredStore {
     public static final String SUBJECT_FILE = "subject.png";
     public static final String BACKGROUND_FILE = "background.png";
     public static final String CHOICES_FILE = "choices.json";
+    /** The automatic subject mask, kept unchanged once taps have edited {@link #SUBJECT_FILE}. */
+    public static final String SUBJECT_AUTO_FILE = "subject-auto.png";
     /** The choices' schema; a file written by a newer schema reads as not made. */
     public static final int SCHEMA_VERSION = 1;
     /** A choices file longer than this is not read (it is a few hundred bytes). */
@@ -177,9 +182,21 @@ public final class LayeredStore {
         public final boolean hard;
         /** The wallpaper clock; {@link Clock#OFF} for a file without one. */
         @NonNull public final Clock clock;
+        /**
+         * The taps that edited the front, in order ({@link LayeredTaps}); empty for a file without
+         * them. When there are taps, {@link #SUBJECT_AUTO_FILE} holds the automatic mask and
+         * {@link #SUBJECT_FILE} the edited one.
+         */
+        @NonNull public final List<LayeredTaps.Tap> taps;
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
                        long createdAtMs, boolean hard, @NonNull Clock clock) {
+            this(front, model, level, empty, made, createdAtMs, hard, clock,
+                Collections.<LayeredTaps.Tap>emptyList());
+        }
+
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs, boolean hard, @NonNull Clock clock, @NonNull List<LayeredTaps.Tap> taps) {
             this.front = front;
             this.model = model;
             this.level = level;
@@ -188,6 +205,13 @@ public final class LayeredStore {
             this.createdAtMs = createdAtMs;
             this.hard = hard;
             this.clock = clock;
+            this.taps = Collections.unmodifiableList(new ArrayList<>(taps));
+        }
+
+        /** These choices with {@code next} as the taps and {@code nowEmpty} as whether the front is empty. */
+        @NonNull
+        public Choices withTaps(@NonNull List<LayeredTaps.Tap> next, boolean nowEmpty) {
+            return new Choices(front, model, level, nowEmpty, made, createdAtMs, hard, clock, next);
         }
 
         /** Choices with no wallpaper clock. */
@@ -199,7 +223,7 @@ public final class LayeredStore {
         /** These choices with {@code next} as the wallpaper clock. */
         @NonNull
         public Choices withClock(@NonNull Clock next) {
-            return new Choices(front, model, level, empty, made, createdAtMs, hard, next);
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, next, taps);
         }
 
         /** Choices whose mask is not hardened (the schema before {@link #hard}). */
@@ -210,7 +234,7 @@ public final class LayeredStore {
 
         @NonNull
         public Choices madeNow() {
-            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock);
+            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock, taps);
         }
 
         @NonNull
@@ -220,6 +244,7 @@ public final class LayeredStore {
                     .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs)
                     .put("hard", hard).put("clock", clock.toJson());
                 if (!Float.isNaN(level)) json.put("level", (double) level);
+                if (!taps.isEmpty()) json.put("taps", LayeredTaps.toJson(taps));
                 return json.toString();
             } catch (JSONException e) {
                 throw new IllegalStateException(e);
@@ -236,7 +261,8 @@ public final class LayeredStore {
                 float level = json.has("level") ? (float) json.optDouble("level", Double.NaN) : Float.NaN;
                 return new Choices(Front.parse(json.optString("front", "")), json.optString("model", ""), level,
                     json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L),
-                    json.optBoolean("hard", false), Clock.parse(json.optJSONObject("clock")));
+                    json.optBoolean("hard", false), Clock.parse(json.optJSONObject("clock")),
+                    LayeredTaps.parse(json.optJSONArray("taps")));
             } catch (JSONException e) {
                 return null;
             }
