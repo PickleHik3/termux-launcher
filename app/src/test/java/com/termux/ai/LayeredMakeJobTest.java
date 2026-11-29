@@ -416,7 +416,7 @@ public class LayeredMakeJobTest {
         job(ports, new Recorder(), photo, Float.NaN).run();
         LayeredStore.Choices made = LayeredStore.readChoices(dir());
         LayeredStore.writeChoices(dir(), new LayeredStore.Choices(made.front, made.model, made.level, made.empty,
-            true, made.createdAtMs, false, made.clock, false, Arrays.asList(new LayeredTaps.Tap(1, 0.5f, 0.5f, true))));
+            true, made.createdAtMs, false, made.clock, false, true, Arrays.asList(new LayeredTaps.Tap(1, 0.5f, 0.5f, true))));
         Recorder sink = new Recorder();
         job(new LayeredFakePorts(), sink, null, Float.NaN).run();
         assertNotNull(sink.done);

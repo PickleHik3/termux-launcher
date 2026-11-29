@@ -57,6 +57,8 @@ public final class LayeredPhotoScreen {
     /** Wallpaper tilt's switch and its sentence; gone on a phone without the sensor. */
     @NonNull public final LinearLayout tiltBox;
     @NonNull public final CompoundButton tiltSwitch;
+    /** The lock screen option's switch and its sentence. */
+    @NonNull public final CompoundButton lockSwitch;
 
     // ---- The wallpaper clock's controls ----
     @NonNull public final CompoundButton clockSwitch;
@@ -263,6 +265,17 @@ public final class LayeredPhotoScreen {
         tiltHint.setText(R.string.layered_photo_tilt_hint);
         tiltBox.addView(tiltHint, wrapRow());
 
+        // The lock screen option: the same flat photo on the lock screen, on by default.
+        LinearLayout lockBox = new LinearLayout(context);
+        lockBox.setOrientation(LinearLayout.VERTICAL);
+        extras.addView(lockBox, wrapRow());
+        lockSwitch = toggle(context, R.string.layered_photo_lock, dress.textColor, accent, target);
+        lockSwitch.setId(R.id.layered_photo_lock);
+        lockBox.addView(lockSwitch, wrapRow());
+        TextView lockHint = text(context, dress.subTextColor, 12, false);
+        lockHint.setText(R.string.layered_photo_lock_hint);
+        lockBox.addView(lockHint, wrapRow());
+
         LinearLayout bar = new LinearLayout(context);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -295,6 +308,11 @@ public final class LayeredPhotoScreen {
         String next = text == null ? "" : text.toString();
         if (now != null && now.toString().equals(next)) return;
         view.setText(next);
+    }
+
+    /** Shows the lock screen option on its switch. Sets only what changed. */
+    public void showLock(boolean on) {
+        if (lockSwitch.isChecked() != on) lockSwitch.setChecked(on);
     }
 
     /** Shows Wallpaper tilt's choice on its switch. Sets only what changed. */

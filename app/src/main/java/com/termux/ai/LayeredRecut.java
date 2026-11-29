@@ -74,7 +74,8 @@ public final class LayeredRecut {
             if (!ports.fill(photo, m.empty ? null : subjectPart, backgroundPart).ok) return false;
             if (!subjectPart.renameTo(subject) || !backgroundPart.renameTo(background)) return false;
             LayeredStore.writeChoices(dir, new LayeredStore.Choices(LayeredStore.Front.DEPTH, "", m.level,
-                m.empty, true, choices.createdAtMs, true, choices.clock, choices.tilt, choices.taps));
+                m.empty, true, choices.createdAtMs, true, choices.clock, choices.tilt, choices.lock,
+                choices.taps));
             return true;
         } catch (IOException | RuntimeException e) {
             return false;
