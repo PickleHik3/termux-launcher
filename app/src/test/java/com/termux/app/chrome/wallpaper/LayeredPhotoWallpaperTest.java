@@ -764,4 +764,131 @@ public class LayeredPhotoWallpaperTest {
         assertSame(LayeredPhotoLayers.REST, LayeredPhotoLayers.answer(120f, PageKind.HOME, 0f,
             0f, 1f, false, 1080, 2400));
     }
+
+    // ---- the unlock entrance and the lock screen option (#472) ----
+
+    private static final class FakeEntrance implements LayeredPhotoWallpaper.Entrance {
+        int starts;
+        boolean running;
+
+        @Override public void start() {
+            starts++;
+            running = true;
+        }
+
+        @Override public void stop() {
+            running = false;
+        }
+
+        @Override public boolean running() {
+            return running;
+        }
+    }
+
+    private LayeredPhotoWallpaper entranceModule(FakeEntrance entrance) throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        module.setEntranceForTest(entrance);
+        return module;
+    }
+
+    @Test
+    public void anUnlockInFrontPlaysTheEntranceOnce() throws IOException {
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        module.setInFront(true);
+        module.onUnlock();
+        assertEquals(1, entrance.starts);
+        module.setInFront(false);
+        module.setInFront(true);
+        assertEquals("coming forward from an app plays nothing", 1, entrance.starts);
+    }
+
+    @Test
+    public void anUnlockThatLandedInAnotherAppPlaysNothingNowOrLater() throws IOException {
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        module.onUnlock();
+        module.setInFront(true);
+        assertEquals(0, entrance.starts);
+    }
+
+    @Test
+    public void withAnimationsOffTheClockIsJustShown() throws IOException {
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        module.sync(prefs, true, placement(FRAME_W, FRAME_H), false);
+        module.setInFront(true);
+        module.onUnlock();
+        assertEquals(0, entrance.starts);
+    }
+
+    @Test
+    public void theEntranceDrawsPartedThenEndsOnTheRestWithGlassUntouched() throws IOException {
+        FakeEntrance entrance = new FakeEntrance();
+        FakeGlass glass = new FakeGlass();
+        madeFolder(ID);
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        sync(module);
+        module.setGlassHost(glass);
+        module.setEntranceForTest(entrance);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        module.dress(view);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, EXTENTS);
+        glass.calls.clear();
+        module.setInFront(true);
+        module.onUnlock();
+        assertEquals(1, entrance.starts);
+        module.onEntranceProgress(0.25f);
+        assertTrue(module.entranceRunning());
+        float[] mid = module.offsets().clone();
+        assertTrue("clock waits below its place", mid[LayeredPhotoLayers.OUT_CLOCK_Y] != 0f);
+        assertTrue("clock is partly faded in", mid[LayeredPhotoLayers.OUT_CLOCK_ALPHA] < 1f);
+        module.onEntranceProgress(1f);
+        assertTrue(LayeredPhotoLayers.isRest(module.offsets()));
+        assertFalse(module.entranceRunning());
+        assertFalse("glass never held or cut for the entrance", glass.calls.contains("hold"));
+    }
+
+    @Test
+    public void aSlideEndsTheEntranceOnTheRest() throws IOException {
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        module.dress(view);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, EXTENTS);
+        module.setInFront(true);
+        module.onUnlock();
+        module.onEntranceProgress(0.3f);
+        assertTrue(module.entranceRunning());
+        module.place(view, 40f, PageKind.HOME, 1080, 2400, EXTENTS);
+        assertFalse(module.entranceRunning());
+        assertFalse(entrance.running);
+    }
+
+    @Test
+    public void theLauncherGoingBehindEndsTheEntrance() throws IOException {
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        module.setInFront(true);
+        module.onUnlock();
+        module.onEntranceProgress(0.3f);
+        module.setInFront(false);
+        assertFalse(module.entranceRunning());
+        assertFalse(entrance.running);
+    }
+
+    @Test
+    public void theLockOptionIsOnByDefaultAndSavedWithTheWallpaper() throws IOException {
+        File dir = madeFolder(ID);
+        assertTrue("an old file has the option on", LayeredPhotoWallpaper.lockOptionOn(app, ID));
+        assertTrue(LayeredStore.writeLock(dir, false));
+        assertFalse(LayeredStore.readChoices(dir).lock);
+        assertFalse(LayeredPhotoWallpaper.lockOptionOn(app, ID));
+        assertTrue(LayeredStore.writeTilt(dir, true));
+        assertFalse("other writes keep it", LayeredStore.readChoices(dir).lock);
+        assertTrue(LayeredStore.writeLock(dir, true));
+        assertTrue(LayeredPhotoWallpaper.lockOptionOn(app, ID));
+    }
 }

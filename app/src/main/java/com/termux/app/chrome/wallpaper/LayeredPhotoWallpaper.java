@@ -18,6 +18,7 @@ import com.termux.ai.LayeredStore;
 import com.termux.app.chrome.CompositionSink;
 import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.WallpaperBlurCache;
+import com.termux.app.wall.LayeredEntranceRule;
 import com.termux.app.wall.LayeredGlassFrame;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.scene.ShaderStore;
@@ -174,9 +175,27 @@ public final class LayeredPhotoWallpaper {
     @WorkerThread
     @Nullable
     public static String applyNow(@NonNull Context context, @NonNull String id) {
-        return applyNow(context, id, (app, photo) -> WallpaperSlots.alsoSetPhone(app)
-            ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null)
-            : WallpaperSlots.applyAppOnlyNow(app, photo));
+        return applyNow(context, id, (app, photo) -> {
+            if (lockOptionOn(app, id)) {
+                // The same flat photo on the lock screen too, through the managed path.
+                return WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_BOTH, true,
+                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+            }
+            return WallpaperSlots.alsoSetPhone(app)
+                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null)
+                : WallpaperSlots.applyAppOnlyNow(app, photo);
+        });
+    }
+
+    /** The saved lock screen option of Layered photo {@code id}; on for a file without one. */
+    @VisibleForTesting
+    static boolean lockOptionOn(@NonNull Context app, @NonNull String id) {
+        try {
+            LayeredStore.Choices choices = LayeredStore.readChoices(LayeredStore.dir(app, id.trim()));
+            return choices == null || choices.lock;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
     }
 
     /** Sets a photo as the wallpaper the way the picker does; null on success, else its error. */
@@ -495,6 +514,11 @@ public final class LayeredPhotoWallpaper {
         mListener = listener;
         mLoader = loader;
         mStore = store;
+        if (context != null) {
+            mEntrance = entranceDriver();
+            armColdStart();
+            registerUnlock(context);
+        }
         LayeredPhotoLayers.writeRest(mOffsets);
         LayeredPhotoLayers.writeRest(mRestOffsets);
     }
@@ -628,6 +652,7 @@ public final class LayeredPhotoWallpaper {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
                 + (clock != null ? "with the clock on top: " : "plain: ") + load.status);
             if (clock != null) holdClock(clock);
+            tryEntrance();
             return;
         }
         mComposePictures = null;
@@ -641,6 +666,7 @@ public final class LayeredPhotoWallpaper {
         } else {
             mListener.onPicturesChanged();
         }
+        tryEntrance();
     }
 
     /** The clock lands: held, handed to the drawers through the listener, and ticking if in front. */
@@ -661,6 +687,7 @@ public final class LayeredPhotoWallpaper {
      */
     @MainThread
     public void release() {
+        endEntrance();
         mGeneration++;
         mWantId = "";
         mWantPlacement = null;
@@ -690,6 +717,7 @@ public final class LayeredPhotoWallpaper {
     /** {@link #release}, and the worker stops: the owner is going away. */
     @MainThread
     public void shutdown() {
+        unregisterUnlock();
         release();
         if (mWorker instanceof java.util.concurrent.ExecutorService) {
             ((java.util.concurrent.ExecutorService) mWorker).shutdown();
@@ -718,20 +746,22 @@ public final class LayeredPhotoWallpaper {
                       @Nullable PageKind kind, int screenWidthPx, int screenHeightPx,
                       @NonNull int[] extents) {
         if (backdrop == null || !drawsLayers()) return;
+        // A page slide ends the entrance: the layers jump to the rest the slide moves from.
+        if (mEntranceProgress < 1f && panPx != mPan) endEntrance();
         mPan = panPx;
         mScreenWidthPx = screenWidthPx;
         mScreenHeightPx = screenHeightPx;
         mExtents = extents;
         if (kind != mKind) setPageKind(kind);
-        // The unlock entrance is a later ticket: the entrance finished. Glass's frame is named
-        // from the answer without tilt, which it does not follow (see the class's tilt notes).
+        // Glass's frame is named from the rest answer (no tilt, entrance finished): glass does not
+        // follow tilt, and the entrance never re-cuts it.
         LayeredPhotoLayers.answerInto(panPx, kind, 0f, 0f, 1f, mAnimationsOn,
             screenWidthPx, screenHeightPx, mRestOffsets);
         holdToFrame(mRestOffsets, panPx, extents);
-        if (mTiltX == 0f && mTiltY == 0f) {
+        if (mTiltX == 0f && mTiltY == 0f && mEntranceProgress >= 1f) {
             System.arraycopy(mRestOffsets, 0, mOffsets, 0, LayeredPhotoLayers.OUT_SIZE);
         } else {
-            LayeredPhotoLayers.answerInto(panPx, kind, mTiltX, mTiltY, 1f, mAnimationsOn,
+            LayeredPhotoLayers.answerInto(panPx, kind, mTiltX, mTiltY, mEntranceProgress, mAnimationsOn,
                 screenWidthPx, screenHeightPx, mOffsets);
             holdToFrame(mOffsets, panPx, extents);
         }
@@ -742,6 +772,10 @@ public final class LayeredPhotoWallpaper {
         backdrop.setClockPlacement(mOffsets[LayeredPhotoLayers.OUT_CLOCK_X],
             mOffsets[LayeredPhotoLayers.OUT_CLOCK_Y],
             mOffsets[LayeredPhotoLayers.OUT_CLOCK_ALPHA]);
+        if (mEntranceProgress < 1f && !mEntranceFrameLogged) {
+            mEntranceFrameLogged = true;
+            Logger.logInfo(LOG_TAG, "Entrance: first frame");
+        }
         noteGlassPlacement();
     }
 
@@ -865,13 +899,167 @@ public final class LayeredPhotoWallpaper {
     public void setInFront(boolean inFront) {
         if (mInFront == inFront) return;
         mInFront = inFront;
+        if (!inFront) {
+            // Behind: no entrance runs, and none is owed (no late entrance after an unlock that
+            // landed in another app).
+            endEntrance();
+            mTrigger = LayeredEntranceRule.Trigger.NONE;
+        }
         if (inFront) mTiltStill = false;
         syncTilt();
+        if (inFront) tryEntrance();
         if (inFront && mClock != null) {
             onMinute();
             return;
         }
         syncTick();
+    }
+
+    // ---- The unlock entrance (ticket 472) -------------------------------------------------------
+    //
+    // One entrance per cold start and per unlock. The unlock is ACTION_USER_PRESENT, registered
+    // at run time for the life of this object; a return from an app sends nothing and so plays
+    // nothing. The rule is LayeredEntranceRule; one animator drives the progress, which the layer
+    // policy answers with the rest at 1. Nothing waits on it: while it is not running (or if it
+    // never ticks, see its backstop) the resting answer is what place() hands the view.
+
+    /** Whether this process has had its cold start entrance asked for. */
+    private static boolean sColdSpent;
+
+    /** The entrance's driver; null where there is no context (tests set their own). */
+    interface Entrance {
+        void start();
+
+        void stop();
+
+        boolean running();
+    }
+
+    @Nullable private Entrance mEntrance;
+    @NonNull private LayeredEntranceRule.Trigger mTrigger = LayeredEntranceRule.Trigger.NONE;
+    private long mTriggerAtMs;
+    private boolean mPlayed;
+    private float mEntranceProgress = 1f;
+    private boolean mEntranceFrameLogged;
+    @NonNull java.util.function.LongSupplier mUptime = android.os.SystemClock::uptimeMillis;
+    @Nullable private android.content.BroadcastReceiver mUnlockReceiver;
+
+    @NonNull
+    private Entrance entranceDriver() {
+        LayeredEntranceAnimator animator = new LayeredEntranceAnimator(this::onEntranceProgress);
+        return new Entrance() {
+            @Override public void start() {
+                animator.start();
+            }
+
+            @Override public void stop() {
+                animator.cancel();
+            }
+
+            @Override public boolean running() {
+                return animator.running();
+            }
+        };
+    }
+
+    private void armColdStart() {
+        if (sColdSpent) return;
+        sColdSpent = true;
+        setTrigger(LayeredEntranceRule.Trigger.COLD_START);
+    }
+
+    private void setTrigger(@NonNull LayeredEntranceRule.Trigger trigger) {
+        mTrigger = trigger;
+        mTriggerAtMs = mUptime.getAsLong();
+        mPlayed = false;
+    }
+
+    private void registerUnlock(@NonNull Context context) {
+        mUnlockReceiver = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, android.content.Intent intent) {
+                onUnlock();
+            }
+        };
+        try {
+            context.registerReceiver(mUnlockReceiver,
+                new android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT));
+        } catch (RuntimeException e) {
+            mUnlockReceiver = null;
+        }
+    }
+
+    private void unregisterUnlock() {
+        android.content.BroadcastReceiver receiver = mUnlockReceiver;
+        mUnlockReceiver = null;
+        if (receiver == null || mContext == null) return;
+        try {
+            mContext.unregisterReceiver(receiver);
+        } catch (RuntimeException ignored) {
+            // Already gone.
+        }
+    }
+
+    /**
+     * The user unlocked. The entrance is owed only if the launcher is in front now: an unlock
+     * that landed in another app asks for nothing, now or later.
+     */
+    @VisibleForTesting
+    @MainThread
+    void onUnlock() {
+        Logger.logInfo(LOG_TAG, "Entrance: unlock, in front " + mInFront);
+        endEntrance();
+        if (!mInFront) {
+            mTrigger = LayeredEntranceRule.Trigger.NONE;
+            return;
+        }
+        setTrigger(LayeredEntranceRule.Trigger.UNLOCK);
+        tryEntrance();
+    }
+
+    /** Starts the entrance when the rule says it plays now; an owed one that grew late is dropped. */
+    private void tryEntrance() {
+        Entrance entrance = mEntrance;
+        if (mTrigger == LayeredEntranceRule.Trigger.NONE || entrance == null) return;
+        long age = mUptime.getAsLong() - mTriggerAtMs;
+        if (age > LayeredEntranceRule.MAX_LATE_MS) {
+            mTrigger = LayeredEntranceRule.Trigger.NONE;
+            return;
+        }
+        if (!LayeredEntranceRule.shouldPlay(mTrigger, mInFront, mPlayed, mAnimationsOn,
+            drawsLayers(), age)) {
+            return;
+        }
+        mPlayed = true;
+        mTrigger = LayeredEntranceRule.Trigger.NONE;
+        mEntranceFrameLogged = false;
+        entrance.start();
+    }
+
+    /** One tick of the entrance: the progress now, placed at once for the last pan. */
+    @VisibleForTesting
+    @MainThread
+    void onEntranceProgress(float progress) {
+        if (progress == mEntranceProgress) return;
+        mEntranceProgress = progress;
+        replace();
+    }
+
+    /** Ends a running entrance on the rest answer. */
+    private void endEntrance() {
+        Entrance entrance = mEntrance;
+        if (entrance != null && entrance.running()) entrance.stop();
+        if (mEntranceProgress < 1f) onEntranceProgress(1f);
+    }
+
+    @VisibleForTesting
+    void setEntranceForTest(@Nullable Entrance entrance) {
+        mEntrance = entrance;
+    }
+
+    /** True while the entrance is not at the rest. For tests. */
+    @VisibleForTesting
+    boolean entranceRunning() {
+        return mEntranceProgress < 1f;
     }
 
     /** Starts the minute tick when it should run and is not posted, or stops it when it should not. */
