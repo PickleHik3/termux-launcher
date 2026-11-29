@@ -2775,13 +2775,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             List<ScrollingColumns.TabStrip> headers = fullScreen != null
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
             mHeaders.put(number, headers);
-            // Maximize shows only where it would change the window's bounds; a maximised window shows Restore.
+            // Maximize shows only where it would change the window's bounds by more than the
+            // window gap (the room is the same viewport over() fills); a maximised window shows Restore.
             Set<Long> maximisedIds = new HashSet<>();
             Set<Long> filling = new HashSet<>();
             for (ScrollingColumns.TabStrip header : headers) {
                 TilingWindow shownWindow = mStack.window(header.shown);
                 if (shownWindow != null && shownWindow.isMaximised()) maximisedIds.add(header.shown);
-                if (MaximisedLayout.fills(layout, header.shown, shownState.scroll, viewport.width, viewport.height)) {
+                if (MaximisedLayout.fills(layout, header.shown, shownState.scroll, viewport.width, viewport.height,
+                    viewport.gap)) {
                     for (long id : header.windows) filling.add(id);
                 }
             }
