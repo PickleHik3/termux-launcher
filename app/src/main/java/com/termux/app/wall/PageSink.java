@@ -60,6 +60,21 @@ public final class PageSink {
         return Math.round(1000.0 * Math.log(envelope / SETTLED_FRACTION) / decay);
     }
 
+    /**
+     * The sink a border hold's {@code fill} (0..1, {@code BorderHold.fill}) gives the held window
+     * on the tiling desktop, where the sink is the hold's countdown: it goes down at once under
+     * the finger, so the press reads as taken, slows as it deepens, and is fully down exactly when
+     * the hold fires. {@code from} is where the window stood as the hold began (a repeat that
+     * lands on a window still rising), so the sink never jumps.
+     */
+    public static float forHold(float from, float fill) {
+        float f = fill < 0f ? 0f : fill > 1f ? 1f : fill;
+        float rest = 1f - f;
+        float eased = 1f - rest * rest * rest;
+        float start = Math.max(0f, Math.min(1f, from));
+        return start + (1f - start) * eased;
+    }
+
     /** The page's scale for a sink: overshoot past rest draws it a hair larger than flush. */
     public static float scale(float sink) {
         return 1f - (1f - SCALE) * sink;

@@ -38051,7 +38051,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.chrome.SharedFrameDrawable backdrop = !(frame instanceof Bitmap) ? null
                         : new com.termux.app.chrome.SharedFrameDrawable((Bitmap) frame,
                             new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
-                            com.termux.app.chrome.GlassAnchor.screen(anchor));
+                            // A window sinks under a border hold by its own scale.
+                            com.termux.app.chrome.GlassAnchor.screenScaled(anchor));
                     return com.termux.app.chrome.GlassStack.build(mChrome.glass(),
                         windowGlassSpec(radiusPx, blurDp, tintPercent), density, backdrop);
                 }

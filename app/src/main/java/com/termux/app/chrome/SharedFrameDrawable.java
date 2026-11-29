@@ -431,6 +431,8 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         }
         mAnchor.originOnScreen(mOrigin);
         source.aim(mAim, mOrigin[0], mOrigin[1]);
+        float ownScale = mAnchor instanceof GlassAnchor.Scaled ? ((GlassAnchor.Scaled) mAnchor).scale() : 1f;
+        unscale(mAim, ownScale);
         boolean crossfades = source.crossfades();
         if (program != null) {
             // The same aim, as uniforms: the program samples the frame by its own pixels.
@@ -452,6 +454,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
             // The retired frame shares this rect; only its own pixel size may differ.
             aim(mAim, mFrameRect, previous.getWidth(), previous.getHeight(), mOrigin[0],
                 mOrigin[1], source.parallaxPx());
+            unscale(mAim, ownScale);
             GlassRefraction.Program previousProgram = program == null ? null : mPreviousProgram;
             if (previousProgram != null) {
                 previousProgram.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
@@ -548,6 +551,16 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         float[] aim = new float[4];
         aim(aim, frameRect, frameWidth, frameHeight, originX, originY, offsetPx);
         matrixOf(out, aim);
+    }
+
+    /**
+     * {@code aim} for a surface drawn at {@code scale} of its size ({@link GlassAnchor.Scaled}):
+     * a screen px from its origin is {@code 1 / scale} of its own px, so the whole aim divides by
+     * it. Nothing at a scale of 1 or none.
+     */
+    static void unscale(@NonNull float[] aim, float scale) {
+        if (scale == 1f || !(scale > 0f)) return;
+        for (int i = 0; i < 4; i++) aim[i] /= scale;
     }
 
     private static void matrixOf(@NonNull Matrix out, @NonNull float[] aim) {
