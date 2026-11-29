@@ -22206,6 +22206,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int portraitWidth = Math.max(1, Math.min(screenRect.width(), screenRect.height()));
         int portraitHeight = Math.max(1, Math.max(screenRect.width(), screenRect.height()));
         boolean pageLeftOfHome = mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
+        com.termux.app.chrome.wallpaper.LayeredPhotoActivity.setLanding(
+            app -> onHomeWallpaperApplied(app, true));
         try {
             startActivity(com.termux.app.chrome.wallpaper.LayeredPhotoActivity.pickIntent(this,
                 portraitWidth, portraitHeight, pageLeftOfHome));

@@ -28,7 +28,6 @@ import com.termux.ai.LayeredMaker;
 import com.termux.ai.LayeredRecut;
 import com.termux.ai.LayeredStore;
 import com.termux.ai.TaiLayeredPhoto;
-import com.termux.app.TermuxActivity;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.wall.WallCanvas;
@@ -80,6 +79,22 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     /** One worker for every instance; its thread ends when idle. */
     private static final ExecutorService WORKER = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
         new LinkedBlockingQueue<>());
+
+    /** Tells the launcher a Home wallpaper landed, as the picker's own apply does. */
+    public interface Landing {
+        void onLanded(@NonNull Context app);
+    }
+
+    @Nullable private static volatile Landing sLanding;
+
+    /**
+     * The launcher's answer to an Apply here; set by the host before it opens the screen, so this
+     * package never names the activity. Without one the launcher picks the wallpaper up on its
+     * next wallpaper change or resume.
+     */
+    public static void setLanding(@Nullable Landing landing) {
+        sLanding = landing;
+    }
 
     /** Opens the screen on the Layered photo {@code id} (the notice's tap). */
     @NonNull
@@ -459,7 +474,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             boolean ok = Float.isNaN(level) || LayeredRecut.commit(app, id, level);
             String error = ok ? LayeredPhotoWallpaper.applyNow(app, id) : "recut_failed";
             mMain.post(() -> {
-                if (error == null) TermuxActivity.onHomeWallpaperApplied(app, true);
+                Landing landing = sLanding;
+                if (error == null && landing != null) landing.onLanded(app);
                 if (mDestroyed) return;
                 mApplying = false;
                 if (error == null) {
