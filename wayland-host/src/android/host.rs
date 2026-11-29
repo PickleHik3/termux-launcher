@@ -1280,6 +1280,9 @@ impl State {
             match action {
                 TOUCH_DOWN | TOUCH_POINTER_DOWN if acting => {
                     let Some((surface, origin)) = self.input_target(i, (sx, sy)) else { continue };
+                    if action == TOUCH_DOWN {
+                        self.raise_x11(i, &surface);
+                    }
                     let serial = SERIAL_COUNTER.next_serial();
                     touch.down(self, Some((surface, origin.into())), &DownEvent { slot, location: (sx, sy).into(), serial, time });
                 }
@@ -1344,6 +1347,12 @@ impl State {
                     }
                 } else if std::mem::take(&mut self.toplevels[i].swallow_button) {
                     return;
+                }
+                if action == POINTER_BUTTON_DOWN {
+                    let at = self.toplevels[i].pointer_at;
+                    if let Some((surface, _)) = self.input_target(i, at) {
+                        self.raise_x11(i, &surface);
+                    }
                 }
                 let state = if action == POINTER_BUTTON_DOWN {
                     smithay::backend::input::ButtonState::Pressed
@@ -1831,6 +1840,18 @@ impl State {
         let (k, _) = compose::hit_test(&self.hit_layers, &self.hit_rects, at.0, at.1)?;
         let l = self.scene.get(k)?;
         Some((l.surface.clone(), l.origin, l.popup))
+    }
+
+    /// A press going to `surface` in toplevel `i`: when that is the X window's own surface (not
+    /// one of its menus, which already sit above it), the window is raised in X so the X server
+    /// delivers the press to it (`xwayland::raise`).
+    fn raise_x11(&mut self, i: usize, surface: &WlSurface) {
+        let Shell::X11(w) = &self.toplevels[i].shell else { return };
+        if w.wl_surface().as_ref() != Some(surface) {
+            return;
+        }
+        let w = w.clone();
+        super::xwayland::raise(self, &w);
     }
 
     /// Where input at `at` goes: the surface under it and that surface's origin; the root
