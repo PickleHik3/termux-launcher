@@ -97,6 +97,12 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   for apps that want a pointer and nothing else. **Direct** (every touch goes straight to the app) sends the same touches as
   Touch, without the launcher's keyboard and pinch behaviour on top. Apps started from the
   drawer are told to take touch, so Firefox needs no setup.
+  The same setting, and an app's own Touch mode, also decide what a finger does on a Linux app
+  that opens as its own window. **Touch** sends touches, and an app that only understands a mouse
+  gets a press, a drag and two-finger scrolling instead. **Direct** makes your finger the mouse:
+  the pointer goes where you touch, a touch clicks, a slide drags, two fingers scroll and two
+  fingers tapped together right-click. **Trackpad** works as it does on the display, with a
+  pointer drawn over the window; a tap then a slide drags.
 - **Mouse mode.** The **Mouse mode** action (on the extra-keys row, the in-app keyboard as a
   `tool:mouse.toggle` key, or a chord) swaps the keyboard for a touchpad of the same size while
   the display is showing. Over a split keyboard the parting widens instead and the touchpad
