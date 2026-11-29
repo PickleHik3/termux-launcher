@@ -578,6 +578,20 @@ public final class LayeredPhotoWallpaper {
             forget(prefs);
             id = "";
         }
+        // TEMP LayeredNoRoomDiag: why a Layered photo is let go before any load, once per change.
+        String diag = "id=" + id + " managedOnScreen=" + managedOnScreen + " placement="
+            + (placement == null ? "null" : placement.frameWidth + "x" + placement.frameHeight
+                + " picture " + placement.pictureWidth + "x" + placement.pictureHeight
+                + " photo " + placement.photoWidth + "x" + placement.photoHeight
+                + " source " + java.util.Arrays.toString(placement.source)
+                + " part " + java.util.Arrays.toString(placement.frameSource)
+                + " home " + java.util.Arrays.toString(placement.homeInFrame));
+        if (!diag.equals(sDiag)) {
+            sDiag = diag;
+            Logger.logInfo("LayeredNoRoomDiag", android.os.SystemClock.uptimeMillis() + " sync "
+                + diag + " held=" + (mStore.held() != null) + " clock=" + (mClock != null)
+                + " at " + android.util.Log.getStackTraceString(new Throwable()).split("\n", 8)[1]);
+        }
         if (id.isEmpty() || !managedOnScreen || placement == null || placement.frameWidth <= 0
             || placement.frameHeight <= 0 || placement.pictureWidth <= 0
             || placement.pictureHeight <= 0) {
@@ -635,9 +649,14 @@ public final class LayeredPhotoWallpaper {
         }
     }
 
+    /** TEMP LayeredNoRoomDiag: the last sync's inputs, logged once per change. */
+    @Nullable private static String sDiag;
+
     @MainThread
     private void onLoaded(int generation, @NonNull LayeredPhotoPictures.Load load,
                           @Nullable WallpaperClockScene clock) {
+        Logger.logInfo("LayeredNoRoomDiag", android.os.SystemClock.uptimeMillis() + " loaded "
+            + load.status + " clock=" + (clock != null) + " current=" + (generation == mGeneration));
         if (generation != mGeneration) {
             if (load.pictures != null) load.pictures.recycle();
             return;
