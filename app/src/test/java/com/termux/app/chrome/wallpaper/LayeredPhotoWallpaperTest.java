@@ -649,6 +649,34 @@ public class LayeredPhotoWallpaperTest {
     }
 
     @Test
+    public void picturesOverTheBudgetStillShowTheClockOnThePlainPhoto() throws IOException {
+        File dir = madeFolder(ID);
+        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        LayeredPhotoWallpaper module = module(madeLoader(), 1024L);
+        sync(module);
+        assertNull(module.pictures());
+        assertNotNull("the clock does not vanish with the layers", module.clock());
+        assertTrue(module.drawsLayers());
+    }
+
+    @Test
+    public void everyLoadThatIsNotGoneKeepsTheClock() throws IOException {
+        for (LayeredPhotoPictures.Status status : new LayeredPhotoPictures.Status[] {
+            LayeredPhotoPictures.Status.OVER_BUDGET, LayeredPhotoPictures.Status.FAILED,
+            LayeredPhotoPictures.Status.UNREGISTERED, LayeredPhotoPictures.Status.NO_SUBJECT}) {
+            File dir = madeFolder(ID);
+            assertTrue(LayeredStore.writeClock(dir, CLOCK));
+            LayeredPhotoWallpaper.remember(prefs, ID);
+            LayeredPhotoWallpaper module = module((id, d, placement, budget) ->
+                new LayeredPhotoPictures.Load(status, null), LayeredPhotoPictureStore.BUDGET_BYTES);
+            sync(module);
+            assertNotNull(status + " keeps the clock", module.clock());
+            module.release();
+        }
+    }
+
+    @Test
     public void anOldLayeredPhotoHasNoClockAndNothingTicks() throws IOException {
         FakeGlass glass = new FakeGlass();
         LayeredPhotoWallpaper module = layeredWithGlass(glass);

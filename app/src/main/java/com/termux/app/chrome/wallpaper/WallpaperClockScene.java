@@ -26,6 +26,8 @@ public final class WallpaperClockScene {
 
     @NonNull public final LayeredStore.Clock clock;
     @ColorInt public final int ink;
+    /** What the face stands on over the photo ({@link WallpaperClockPolicy#groundFor}), opaque. */
+    @ColorInt public final int ground;
     /** The home view in the frame's pixels: left, top, right, bottom ({@link WallCanvas#LEFT} order). */
     @NonNull private final float[] mHome;
     public final int frameWidth;
@@ -33,8 +35,16 @@ public final class WallpaperClockScene {
 
     public WallpaperClockScene(@NonNull LayeredStore.Clock clock, @ColorInt int ink,
                                @NonNull float[] homeInFrame, int frameWidth, int frameHeight) {
+        this(clock, ink, WallpaperClockPolicy.groundFor(0, ink), homeInFrame, frameWidth,
+            frameHeight);
+    }
+
+    public WallpaperClockScene(@NonNull LayeredStore.Clock clock, @ColorInt int ink,
+                               @ColorInt int ground, @NonNull float[] homeInFrame, int frameWidth,
+                               int frameHeight) {
         this.clock = clock;
         this.ink = ink | 0xFF000000;
+        this.ground = ground | 0xFF000000;
         mHome = homeInFrame.clone();
         this.frameWidth = frameWidth;
         this.frameHeight = frameHeight;
@@ -55,6 +65,7 @@ public final class WallpaperClockScene {
     /** True when this draws the same clock in the same place as {@code other}. */
     public boolean sameAs(@Nullable WallpaperClockScene other) {
         return other != null && clock.equals(other.clock) && ink == other.ink
+            && ground == other.ground
             && frameWidth == other.frameWidth && frameHeight == other.frameHeight
             && java.util.Arrays.equals(mHome, other.mHome);
     }
@@ -75,9 +86,9 @@ public final class WallpaperClockScene {
 
     /**
      * The clock the Layered photo in {@code dir} carries for the frame {@code placement} describes,
-     * or null when it has none, it is off, or its choices cannot be read. A clock coloured from the
-     * photo with no saved measure is measured here from the photo under its box. Never on the main
-     * thread.
+     * or null when it has none, it is off, or its choices cannot be read. The photo under its box
+     * is measured here, once: its average gives the face's ground, and the ink of a clock coloured
+     * from the photo with no saved measure. Never on the main thread.
      */
     @WorkerThread
     @Nullable
@@ -87,16 +98,18 @@ public final class WallpaperClockScene {
         if (choices == null || !choices.clock.on) return null;
         LayeredStore.Clock clock = choices.clock;
         float[] home = homeOf(placement);
-        int measured = 0;
-        if (clock.fromPhoto() && clock.measured == 0) measured = measure(dir, placement, clock, home);
-        return new WallpaperClockScene(clock, WallpaperClockArt.inkOf(clock, measured), home,
-            placement.frameWidth, placement.frameHeight);
+        int average = measure(dir, placement, clock, home);
+        int measured = clock.fromPhoto() && clock.measured == 0 && average != 0
+            ? WallpaperClockPolicy.inkOver(average) : 0;
+        int ink = WallpaperClockArt.inkOf(clock, measured);
+        return new WallpaperClockScene(clock, ink, WallpaperClockPolicy.groundFor(average, ink),
+            home, placement.frameWidth, placement.frameHeight);
     }
 
     /** The longest side the photo is decoded at to be measured. */
     private static final int MEASURE_SIDE = 512;
 
-    /** The ink measured from the photo under the clock's box; 0 when it cannot be read. */
+    /** The photo's average colour under the clock's box; 0 when it cannot be read. */
     @WorkerThread
     private static int measure(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
                                @NonNull LayeredStore.Clock clock, @NonNull float[] home) {
@@ -136,7 +149,7 @@ public final class WallpaperClockScene {
                 (boxes[WallpaperClockPolicy.CLOCK_RIGHT] - toFrame[2]) / toFrame[0] * toDecodedX,
                 (boxes[WallpaperClockPolicy.CLOCK_BOTTOM] - toFrame[3]) / toFrame[1] * toDecodedY,
                 points);
-            return sample(decoded, points);
+            return sampleAverage(decoded, points);
         } finally {
             decoded.recycle();
         }
@@ -149,6 +162,15 @@ public final class WallpaperClockScene {
      */
     @VisibleForTesting
     public static int sample(@NonNull Bitmap bitmap, @NonNull float[] points) {
+        int average = sampleAverage(bitmap, points);
+        return average == 0 ? WallpaperClockPolicy.FALLBACK_INK : WallpaperClockPolicy.inkOver(average);
+    }
+
+    /**
+     * The average colour of {@code bitmap}'s pixels at {@code points} (as {@link #sample}), or 0
+     * when none fall inside it: what the face's ground is toned from.
+     */
+    public static int sampleAverage(@NonNull Bitmap bitmap, @NonNull float[] points) {
         int[] pixels = new int[points.length / 2];
         int count = 0;
         int width = bitmap.getWidth();
@@ -159,6 +181,6 @@ public final class WallpaperClockScene {
             if (x < 0 || y < 0 || x >= width || y >= height) continue;
             pixels[count++] = bitmap.getPixel(x, y);
         }
-        return WallpaperClockPolicy.inkFrom(pixels, count);
+        return WallpaperClockPolicy.averageOf(pixels, count);
     }
 }

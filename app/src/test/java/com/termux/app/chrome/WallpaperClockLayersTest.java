@@ -189,14 +189,64 @@ public class WallpaperClockLayersTest {
     }
 
     @Test
+    public void theWallpaperClockOffersTheWidgetsEightFacesAndKeepsSavedIds() {
+        assertEquals(com.termux.app.launcher.widget.builtin.ClockFace.values().length,
+            WallpaperClockArt.FACES.length);
+        assertEquals(8, WallpaperClockArt.FACES.length);
+        for (String old : new String[] {"minimal", "slab", "flip", "lcd", "led", "tape"}) {
+            assertEquals(old, WallpaperClockArt.faceOf(old).key);
+        }
+        assertEquals(com.termux.app.launcher.widget.builtin.ClockFace.MINIMAL,
+            WallpaperClockArt.faceOf("sundial"));
+        assertEquals(com.termux.app.launcher.widget.builtin.ClockFace.MINIMAL,
+            WallpaperClockArt.faceOf(null));
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void everyFaceDrawsIntoTheWallpaperBox() {
+        float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1080f, 2412f, 0.8f, 0.3f, false, boxes);
+        for (com.termux.app.launcher.widget.builtin.ClockFace face : WallpaperClockArt.FACES) {
+            WallpaperClockArt art = new WallpaperClockArt(app);
+            art.configure(new LayeredStore.Clock(true, face.key, 0.8f, 0.3f, Color.WHITE, 0, false),
+                Color.WHITE, Color.rgb(30, 40, 60), true);
+            art.setTime(WALL);
+            art.setBoxes(boxes);
+            assertTrue(face + " is ready", art.ready());
+            assertEquals(face, art.face());
+            Bitmap out = Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888);
+            art.draw(new Canvas(out));
+            int inked = 0;
+            for (int y = 0; y < out.getHeight(); y += 4) {
+                for (int x = 0; x < out.getWidth(); x += 4) {
+                    if (Color.alpha(out.getPixel(x, y)) != 0) inked++;
+                }
+            }
+            assertTrue(face + " paints the box", inked > 0);
+        }
+    }
+
+    @Test
+    public void theFacesGroundIsThePhotoVeiledAwayFromTheInk() {
+        int photo = Color.rgb(120, 140, 160);
+        int ground = WallpaperClockPolicy.groundFor(photo, Color.WHITE);
+        assertTrue("darker under a light ink",
+            WallpaperClockPolicy.luminance(ground) < WallpaperClockPolicy.luminance(photo));
+        ground = WallpaperClockPolicy.groundFor(photo, Color.BLACK);
+        assertTrue("lighter under a dark ink",
+            WallpaperClockPolicy.luminance(ground) > WallpaperClockPolicy.luminance(photo));
+    }
+
+    @Test
     public void theClockOnlyAsksForADrawWhenTheMinuteChanges() {
-        WallpaperClockArt art = new WallpaperClockArt(app.getResources());
-        art.configure(CLOCK, 0xFFFFFFFF, true);
+        WallpaperClockArt art = new WallpaperClockArt(app);
+        art.configure(CLOCK, 0xFFFFFFFF, 0xFF000000, true);
         assertTrue(art.setTime(WALL));
         assertFalse(art.setTime(WALL + 10_000L));
         assertTrue(art.setTime(WALL + 60_000L));
-        assertFalse(art.configure(CLOCK, 0xFFFFFFFF, true));
-        assertTrue("the hour format follows the system", art.configure(CLOCK, 0xFFFFFFFF, false));
+        assertFalse(art.configure(CLOCK, 0xFFFFFFFF, 0xFF000000, true));
+        assertTrue("the hour format follows the system", art.configure(CLOCK, 0xFFFFFFFF, 0xFF000000, false));
         assertFalse(art.dateLine().isEmpty());
     }
 
@@ -219,8 +269,8 @@ public class WallpaperClockLayersTest {
         LayeredPhotoPictures layers = new LayeredPhotoPictures("l1", patch, mask,
             translate(subject.left, subject.top), new Rect(subject), FRAME.width(), FRAME.height());
 
-        WallpaperClockArt art = new WallpaperClockArt(app.getResources());
-        art.configure(CLOCK, Color.WHITE, true);
+        WallpaperClockArt art = new WallpaperClockArt(app);
+        art.configure(CLOCK, Color.WHITE, Color.BLACK, true);
         art.setTime(WALL);
         art.setBoxes(boxes);
         float[] rest = new float[LayeredPhotoLayers.OUT_SIZE];

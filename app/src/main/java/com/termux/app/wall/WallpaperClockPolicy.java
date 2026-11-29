@@ -121,8 +121,14 @@ public final class WallpaperClockPolicy {
      * average where it can. {@link #FALLBACK_INK} with nothing to measure.
      */
     public static int inkFrom(@NonNull int[] pixels, int count) {
+        int average = averageOf(pixels, count);
+        return average == 0 ? FALLBACK_INK : inkOver(average);
+    }
+
+    /** The average opaque colour of {@code count} pixels, or 0 with none to measure. */
+    public static int averageOf(@NonNull int[] pixels, int count) {
         int n = Math.min(count, pixels.length);
-        if (n <= 0) return FALLBACK_INK;
+        if (n <= 0) return 0;
         double r = 0, g = 0, b = 0;
         for (int i = 0; i < n; i++) {
             int c = pixels[i];
@@ -130,8 +136,27 @@ public final class WallpaperClockPolicy {
             g += (c >> 8) & 0xFF;
             b += c & 0xFF;
         }
-        int average = 0xFF000000 | ((int) Math.round(r / n) << 16) | ((int) Math.round(g / n) << 8)
+        return 0xFF000000 | ((int) Math.round(r / n) << 16) | ((int) Math.round(g / n) << 8)
             | (int) Math.round(b / n);
+    }
+
+    /** How far a face's ground moves from the photo's colour toward the side opposite its ink. */
+    static final float GROUND_VEIL = 0.35f;
+
+    /**
+     * What a clock face stands on over the photo (the Flip's tiles' fill, the faces' band ground):
+     * the photo's average colour under the clock carried {@link #GROUND_VEIL} toward black under a
+     * light ink or toward white under a dark one, so the tile reads as the photo seen through a
+     * veil. With nothing measured, a near black or near white on the side opposite the ink.
+     */
+    public static int groundFor(int average, int ink) {
+        boolean lightInk = isLightInk(ink | 0xFF000000);
+        if (average == 0) return lightInk ? 0xFF1C1C1C : 0xFFE8E8E8;
+        return mix(average | 0xFF000000, lightInk ? 0xFF000000 : 0xFFFFFFFF, GROUND_VEIL);
+    }
+
+    /** The default ink over a photo whose average colour is {@code average} (opaque). */
+    public static int inkOver(int average) {
         double ground = luminance(average);
         boolean light = contrast(1d, ground) >= contrast(0d, ground);
         int target = light ? 0xFFFFFFFF : 0xFF000000;

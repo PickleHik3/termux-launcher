@@ -183,7 +183,9 @@ public class ClockFaceRendererTest {
                 widget.setSeconds(false);
                 widget.setUseAmPm(amPm);
                 widget.updateTime(WALL, 0L);
-                ClockFaceRenderer wallpaper = ClockFaceRenderer.forWallpaper(context.getResources());
+                ClockFaceRenderer wallpaper = ClockFaceRenderer.forWidget(context.getResources());
+                wallpaper.setFitCeiling(ClockFaceRenderer.WALLPAPER_FIT_MAX_SCALE);
+                wallpaper.setSeconds(false);
                 wallpaper.setStyle(face);
                 wallpaper.setUseAmPm(amPm);
                 wallpaper.updateTime(WALL, 0L);

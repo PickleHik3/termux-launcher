@@ -129,9 +129,9 @@ final class ShaderFrontView extends View {
         if (old != null) old.recycle();
         mClock = made.clock;
         if (made.clock != null) {
-            if (mArt == null) mArt = new WallpaperClockArt(getResources());
+            if (mArt == null) mArt = new WallpaperClockArt(getContext());
             mIs24 = DateFormat.is24HourFormat(getContext());
-            mArt.configure(made.clock.clock, made.clock.ink, mIs24);
+            mArt.configure(made.clock.clock, made.clock.ink, made.clock.ground, mIs24);
             made.clock.boxesInto(0f, 0f, (float) w / made.clock.frameWidth,
                 (float) h / made.clock.frameHeight, mBoxes);
             mArt.setBoxes(mBoxes);
@@ -187,7 +187,7 @@ final class ShaderFrontView extends View {
         if (art == null || !wantsTick()) return;
         boolean is24 = DateFormat.is24HourFormat(getContext());
         WallpaperClockScene clock = mClock;
-        boolean changed = clock != null && art.configure(clock.clock, clock.ink, is24);
+        boolean changed = clock != null && art.configure(clock.clock, clock.ink, clock.ground, is24);
         changed |= art.setTime(System.currentTimeMillis());
         mIs24 = is24;
         if (changed) invalidate();
