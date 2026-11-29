@@ -1087,9 +1087,11 @@ public final class ControlBarView extends View {
             at += tool + gap;
         }
         float cell = mDeck.pillLeft + dp(AppDeckLayout.PILL_PAD_DP);
+        // The pill's glyphs stand on the capsule's own centre, not the deck icons' line above the rail.
+        float pillCy = mDeck.pillCentreY();
         for (ControlBarRows.Zone zone : zones) {
             if (zone != ControlBarRows.Zone.NAVIGATION && zone != ControlBarRows.Zone.SEARCH) continue;
-            mToolCells.add(new RectF(cell, cy - tool / 2f, cell + tool, cy + tool / 2f));
+            mToolCells.add(new RectF(cell, pillCy - tool / 2f, cell + tool, pillCy + tool / 2f));
             mToolOrder.add(zone == ControlBarRows.Zone.NAVIGATION ? ControlBarTool.NAVIGATION
                 : ControlBarTool.SEARCH);
             cell += tool;

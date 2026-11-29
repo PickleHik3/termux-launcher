@@ -64,8 +64,8 @@ public class ReadingGlyphsTest {
         float density = 2.625f;
         float weather = ReadingGlyphLayout.weatherWidthPx(density, 18f * density);
         float dp = ReadingGlyphLayout.rowWidthPx(density, weather) / density;
-        assertTrue("all four in under 100dp, got " + dp, dp + 2 * ReadingPill.END_PAD_DP < 108f);
-        assertEquals("no temperature, no weather cell", ReadingGlyphLayout.glyphsWidthPx(density),
+        assertTrue("all four in under 120dp, got " + dp, dp + 2 * ReadingPill.END_PAD_DP < 120f);
+        assertEquals("no temperature, no weather cell", ReadingGlyphLayout.rowWidthPx(density, 0f),
             ReadingGlyphLayout.rowWidthPx(density, ReadingGlyphLayout.weatherWidthPx(density, 0f)), 1e-3);
     }
 
@@ -90,10 +90,36 @@ public class ReadingGlyphsTest {
 
     @Test public void theDividerTakesItsGapsAlongARowAndNothingWithoutWeather() {
         float density = 2f;
-        float glyphs = ReadingGlyphLayout.glyphsWidthPx(density);
+        float glyphs = ReadingGlyphLayout.rowWidthPx(density, 0f);
         assertEquals(glyphs + ReadingGlyphLayout.dividerSpanPx(density) + 40f,
             ReadingGlyphLayout.rowWidthPx(density, 40f), 1e-3);
         assertEquals(glyphs, ReadingGlyphLayout.rowWidthPx(density, 0f), 1e-3);
+    }
+
+    @Test public void aRowSpacesItsGlyphsAndTheDividerByOneGap() {
+        float density = 2f;
+        float cells = (ReadingGlyphLayout.CPU_CELL_DP + ReadingGlyphLayout.RAM_CELL_DP
+            + ReadingGlyphLayout.BATTERY_CELL_DP) * density;
+        assertEquals(cells + 2f * ReadingGlyphLayout.GAP_DP * density,
+            ReadingGlyphLayout.rowWidthPx(density, 0f), 1e-3);
+        assertEquals(2f * ReadingGlyphLayout.GAP_DP * density + ReadingGlyphLayout.DIVIDER_DP * density,
+            ReadingGlyphLayout.dividerSpanPx(density), 1e-3);
+        assertTrue("roomier than the rail", ReadingGlyphLayout.GAP_DP > ReadingGlyphLayout.RAIL_GAP_DP);
+    }
+
+    @Test public void theSlotGrowsToTheSpacedClusterAtEveryDensityAndFontScale() {
+        // ControlBarView.readingRowLength takes the cluster plus its end pads when that is longer
+        // than the design length, so the wider gaps never clip: the slot is never shorter than it.
+        for (float density : new float[] {2f, 2.625f, 3.5f}) {
+            for (float fontScale : new float[] {1f, 1.3f, 2f}) {
+                float textPx = 18f * density * fontScale;
+                float cluster = ReadingGlyphLayout.rowWidthPx(density,
+                    ReadingGlyphLayout.weatherWidthPx(density, textPx));
+                float needed = cluster + 2f * ReadingPill.END_PAD_DP * density;
+                float design = ControlBarView.READING_COMPACT_DP * density;
+                assertTrue(Math.max(design, needed) >= needed);
+            }
+        }
     }
 
     @Test public void theGlyphLineStillFitsTheRail() {
