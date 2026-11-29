@@ -604,6 +604,7 @@ public final class TerminalCommandPaletteController
         // one surface summonable over anything, so the modal sheets are the ones that yield.
         mPaletteHost.dismissTerminalSheets();
         mContext = where;
+        mBrowse.edited();
         // Read once per show: Global's look, worn whole (tint, blur, Corners) from the bar.
         mTerlMaterial = where == CommandPaletteContext.CONTROL_BAR ? mTerlHost.material() : null;
         mEntries.clear();
@@ -1655,12 +1656,16 @@ public final class TerminalCommandPaletteController
      * Arrow keys in the control bar's two-column tiles: up and down a line, left and right one
      * tile ({@link CommandPaletteTiles#step}). False when the keys keep their one-column jobs.
      */
+    private final CommandPaletteTiles.Browse mBrowse = new CommandPaletteTiles.Browse();
+
     private boolean moveFocusInTiles(int dir, boolean vertical) {
         if (mContext != CommandPaletteContext.CONTROL_BAR || mMode != Mode.LIST || mView == null)
             return false;
         int columns = mView.tileColumns();
         if (columns < 2 || mRowEntries.isEmpty()) return false;
         if (!mListRevealed && mQuery.trim().isEmpty()) return false;
+        if (vertical) mBrowse.verticalStep();
+        else if (!mBrowse.horizontalMovesTiles(columns)) return false;
         int count = mRowEntries.size();
         boolean[] selectable = new boolean[count];
         for (int i = 0; i < count; i++) selectable[i] = mRowEntries.get(i) != null;
@@ -2052,6 +2057,7 @@ public final class TerminalCommandPaletteController
 
     private void moveQueryCursor(int delta) {
         if (mQuery.isEmpty()) return;
+        mBrowse.edited();
         int moved = Math.max(0, Math.min(clampedQueryCursor() + delta, mQuery.length()));
         if (moved == mQueryCursor) return;
         mQueryCursor = moved;
@@ -2059,6 +2065,7 @@ public final class TerminalCommandPaletteController
     }
 
     private void onQueryChanged() {
+        mBrowse.edited();
         if (mMode == Mode.ARGUMENT) {
             // Nothing is focusable in argument mode; the buffer itself is the target.
             mFocus = -1;

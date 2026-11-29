@@ -120,4 +120,25 @@ final class CommandPaletteTiles {
     static boolean countsActions(@NonNull String query) {
         return CommandPaletteRanking.Query.parse(query).actionsOnly;
     }
+
+    /**
+     * Whether Left and Right browse the tiles or move the query's caret: the tiles only after an
+     * Up or Down has moved into them, back to the caret on typing, a caret move, Backspace or a
+     * new query.
+     */
+    static final class Browse {
+        private boolean mBrowsing;
+
+        void verticalStep() {
+            mBrowsing = true;
+        }
+
+        void edited() {
+            mBrowsing = false;
+        }
+
+        boolean horizontalMovesTiles(int columns) {
+            return mBrowsing && columns >= 2;
+        }
+    }
 }

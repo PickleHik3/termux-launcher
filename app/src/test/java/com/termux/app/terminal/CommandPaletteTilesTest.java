@@ -144,4 +144,28 @@ public class CommandPaletteTilesTest {
         // Nothing selectable beyond: stay.
         assertEquals(0, CommandPaletteTiles.step(0, 1, false, 2, new boolean[] {true, false}, 2));
     }
+
+    @Test
+    public void typeThenRightMovesTheCaret() {
+        CommandPaletteTiles.Browse b = new CommandPaletteTiles.Browse();
+        b.edited();
+        assertFalse(b.horizontalMovesTiles(2));
+    }
+
+    @Test
+    public void typeDownRightMovesATile() {
+        CommandPaletteTiles.Browse b = new CommandPaletteTiles.Browse();
+        b.edited();
+        b.verticalStep();
+        assertTrue(b.horizontalMovesTiles(2));
+        assertFalse(b.horizontalMovesTiles(1));
+    }
+
+    @Test
+    public void downTypeRightMovesTheCaret() {
+        CommandPaletteTiles.Browse b = new CommandPaletteTiles.Browse();
+        b.verticalStep();
+        b.edited();
+        assertFalse(b.horizontalMovesTiles(2));
+    }
 }
