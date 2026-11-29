@@ -111,6 +111,14 @@ public class TaiRuntimeServiceDispatchTest {
         assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
     }
 
+    /** Ending the taps lets the warm decoder go from the control lane, never queued behind a tap or a make. */
+    @Test
+    public void subjectTapEnd_isAControlOperationOffTheDepthLane() {
+        assertTrue(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_TAP_END));
+        assertFalse(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_TAP_END));
+        assertFalse(TaiRuntimeService.isForegroundOperation(TaiRuntimeIpc.OP_SUBJECT_TAP_END));
+    }
+
     /** A tap-to-choose tap rides the same lane as the subject mask, so one never runs beside the other. */
     @Test
     public void subjectTap_sharesTheDepthLane() {

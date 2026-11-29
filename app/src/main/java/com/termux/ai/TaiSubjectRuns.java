@@ -264,6 +264,20 @@ public final class TaiSubjectRuns {
         return new JSONObject().put("ok", true).put("cancelled", cancelled);
     }
 
+    /**
+     * Lets go of the tap decoder and the photo's features kept warm between taps (the making screen
+     * closed); answers {@code {ok, released}}. Call off the main thread.
+     */
+    @NonNull
+    public JSONObject endTaps() throws JSONException {
+        if (manager.shouldDelegateRuntime()) {
+            return manager.runtimeRequest(TaiRuntimeIpc.OP_SUBJECT_TAP_END, "{}", TaiManager.RUNTIME_STATUS_TIMEOUT_MS);
+        }
+        MultiBackendTaiRuntime router = manager.speech().ttsRouter();
+        boolean released = router != null && router.endTaps();
+        return new JSONObject().put("ok", true).put("released", released);
+    }
+
     /** The runtime-process half of {@link #make}: the busy checks, the run, a {@code {stage, percent}} event per step, then {@code {result}}. */
     void makeToEvents(@NonNull String body, @NonNull OpenAiStreamSink sink) throws JSONException, IOException {
         SubjectMaker.Result result = run(manager.parseBody(body), sink);

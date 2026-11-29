@@ -78,11 +78,22 @@ public final class SubjectMaker {
         /** The soft and hard free-memory floors the run was guarded by; {@link #UNKNOWN} when it never started. */
         public final long floorBytes;
         public final long hardFloorBytes;
+        /** What a tap-to-choose tap found besides its file (scores, coverage, the features' figures); null for other runs. */
+        @Nullable public final JSONObject detail;
 
         Result(boolean ok, boolean cancelled, @NonNull String code, @NonNull String message, @NonNull String model,
                @NonNull String acceleratorRequested, @NonNull String acceleratorUsed, long loadMs, long inferenceMs,
                long totalMs, long rssBeforeBytes, long hwmAfterBytes, long lowestAvailableBytes, boolean maskWritten,
                long floorBytes, long hardFloorBytes) {
+            this(ok, cancelled, code, message, model, acceleratorRequested, acceleratorUsed, loadMs, inferenceMs, totalMs,
+                rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, maskWritten, floorBytes, hardFloorBytes, null);
+        }
+
+        Result(boolean ok, boolean cancelled, @NonNull String code, @NonNull String message, @NonNull String model,
+               @NonNull String acceleratorRequested, @NonNull String acceleratorUsed, long loadMs, long inferenceMs,
+               long totalMs, long rssBeforeBytes, long hwmAfterBytes, long lowestAvailableBytes, boolean maskWritten,
+               long floorBytes, long hardFloorBytes, @Nullable JSONObject detail) {
+            this.detail = detail;
             this.maskWritten = maskWritten;
             this.floorBytes = floorBytes;
             this.hardFloorBytes = hardFloorBytes;
@@ -117,7 +128,8 @@ public final class SubjectMaker {
                 .put("loadMs", loadMs).put("inferenceMs", inferenceMs).put("totalMs", totalMs)
                 .put("rssBeforeBytes", rssBeforeBytes).put("hwmAfterBytes", hwmAfterBytes)
                 .put("lowestAvailableBytes", lowestAvailableBytes).put("maskWritten", maskWritten)
-                .put("floorBytes", floorBytes).put("hardFloorBytes", hardFloorBytes);
+                .put("floorBytes", floorBytes).put("hardFloorBytes", hardFloorBytes)
+                .putOpt("detail", detail);
         }
 
         @NonNull
@@ -133,7 +145,8 @@ public final class SubjectMaker {
                 json.optLong("loadMs", UNKNOWN), json.optLong("inferenceMs", UNKNOWN), json.optLong("totalMs", UNKNOWN),
                 json.optLong("rssBeforeBytes", UNKNOWN), json.optLong("hwmAfterBytes", UNKNOWN),
                 json.optLong("lowestAvailableBytes", UNKNOWN), json.optBoolean("maskWritten", false),
-                json.optLong("floorBytes", UNKNOWN), json.optLong("hardFloorBytes", UNKNOWN));
+                json.optLong("floorBytes", UNKNOWN), json.optLong("hardFloorBytes", UNKNOWN),
+                json.optJSONObject("detail"));
         }
 
         /** The same result under another code and message (a failure the caller reached after the run). */
@@ -141,7 +154,7 @@ public final class SubjectMaker {
         Result withCode(boolean newOk, boolean newCancelled, @NonNull String newCode, @NonNull String newMessage) {
             return new Result(newOk, newCancelled, newCode, newMessage, model, acceleratorRequested, acceleratorUsed,
                 loadMs, inferenceMs, totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, maskWritten,
-                floorBytes, hardFloorBytes);
+                floorBytes, hardFloorBytes, detail);
         }
     }
 
