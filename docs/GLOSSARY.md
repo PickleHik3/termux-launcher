@@ -376,7 +376,7 @@ see Minimal mode); appearance is never per orientation.
 **Control bar** (tiling desktop, decided 2026-11-27, not built; name provisional):
 The launcher's one bar at the bottom of every place, Home included, riding on the keyboard when it
 is up. It holds where you are (the Workspace number and a **mark** per window; slide along them to
-change window, slide up for the Workspace list, hold for **Overview**), the tools for what is in
+change window, tap the place for the **Switcher**, hold for **Overview**), the tools for what is in
 front (on Home, the pinned apps), **navigation mode** and search. It replaces the dock, the
 launcher's status row and, by default, the extra-keys row; Android's own status bar stays at the top
 and keeps the clock and notifications.
@@ -417,7 +417,7 @@ that page. A sheet: it wears **Global**'s glass at the sheets' floor over the wa
 strip, a row of session cards for each **Workspace** that holds several sessions, and a Saved row
 for saved sessions. It replaced the sessions manager and Edit pages (#360). Spec: `project-docs/active/overview-2026-11-24.md`.
 Code: `com.termux.app.overview`.
-_Avoid_: page overview, Edit pages, sessions manager, sessions drawer, sessions panel, recents, switcher (the **Switcher** is the bar's swipe-up chips)
+_Avoid_: page overview, Edit pages, sessions manager, sessions drawer, sessions panel, recents, switcher (the **Switcher** is the four-arrow button's thumb switcher)
 _Tiling desktop (decided 2026-11-27, not built): Overview shows the stack, one row each for Home and every **Workspace**, a small card per window; a card dragged to another row moves the window there, onto another card makes them tabs. Opened by holding the **control bar**._
 _Tiling desktop (decided 2026-11-27, not built): saved Workspaces are managed only here: a Workspace's menu has Save; the Saved row lists them, a tap loads one, a hold offers Rename, Delete and Open at start. Settings has nothing for them._
 
@@ -616,12 +616,14 @@ _Avoid_: panel, layer, widget (for the Widgets element say "the Widgets surface"
 _ADR 0031 (accepted, not yet built): as built every element holds every look property, per kind of page._
 _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control bar**, the keyboard, **windows** (every kind wears one card), the sheets (search, the drawer, the Workspace list, Overview, menus, notices) and the Home widgets; the status bar and the dock retire._
 
-**Switcher** (tiling desktop, decided 2026-11-29, not built):
-What a swipe up on the **control bar** opens: one rounded chip per place (Home, each **Workspace**,
-the empty one), each showing its windows as small cards with their **window pictures**, floating with
-no sheet behind them where the finger landed. The same finger picks: vertical steps pick a place,
-sideways steps (only after a vertical one) pick a window, lifting goes; each step ticks. The bar's
-navigation-mode button works it as a joystick. It replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+**Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
+Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
+mode; a quick flick steps one place (up, down) or one window (left, right) at once with a tick and a
+hint that fades; a hold brings up a joystick under the thumb with floating pills: the places as a
+short column above it, the picked place's windows either side, showing their **window pictures**
+when they have them. Each nudge steps one pill with a tick, lifting goes, Back cancels. A tap on the
+place badge opens the same pills for a tap; a mark dragged up carries its window to a place. It
+replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):

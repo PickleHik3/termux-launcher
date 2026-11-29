@@ -190,111 +190,122 @@ drawn by the existing highlight path, changed only when the target changes, neve
 
 ### What the user gets
 
-- **Opening it.** A swipe up from the control bar (anywhere on it, every place, Home included) opens
-  the **Switcher**, replacing today's Workspace list (`controlbar/WorkspaceList`). **Decided.**
-- **Where it stands.** No sheet, no background card: only the chips, floating over the place you are
-  in. It pops up **where the finger landed**: its horizontal centre is the finger's x at the moment
-  the swipe passed the slop, clamped so the chips keep the side gutter; it stands just above the
-  finger, never pinned to the bar's left. In the landscape rail it opens beside the rail at the
-  finger's y. **Decided.**
-- **What it shows.** One rounded-rectangle **chip** per place: Home at the top, then each Workspace
-  by number, then the waiting empty one (a dashed outline with +). A chip shows its windows inside,
-  as the Overview's rows do: each window a small card in its place in the Workspace's row (columns
-  side by side, stacked windows top over bottom, a tab group as its shown tab with a tab mark),
-  carrying its **window picture** (below) or, until it has one, the schematic Overview card. Home's
-  chip shows its page dots and the pinned apps' icons. The Workspace's number and its main window's
-  icon sit at the chip's left. **Decided** (chips like the Overview); the content details are this
-  spec's.
-- **One continuous gesture.** The finger that opened it keeps going. **Decided.**
-  - **Vertical picks a place.** Each 32 dp of vertical travel from where the Switcher opened is one
-    step: up to the place above, down to the place below. The picked chip grows slightly and its
-    border glows; the chips scroll to keep it whole on screen.
-  - **Sideways picks a window, only after a vertical move.** Until the finger has made one vertical
-    step (or the Switcher was opened by a swipe that itself travelled one step past the slop),
-    sideways movement is ignored, so the opening swipe's drift never picks a window. Once unlocked,
-    each 32 dp sideways steps one window in the picked chip's row (mark order), lighting that
-    window's border. A later vertical step picks another place and resets the window to that
-    place's focused one.
-  - **Lift to go.** Lifting goes to the picked place and window. Lifting without a step goes nowhere
-    (the place you are in was picked from the start).
-  - **Each step** gives a light haptic tick (`haptics/Haptics.tick`, the clock-tick constant).
-  - **Cancel:** sliding back down onto the bar and lifting there, or Back, closes it without going.
-- **Carrying a window.** Dragging a mark up out of the bar (today: into the Workspace list) opens the
-  Switcher in carry mode: the same steps pick a place and a slot; lifting moves the window there
-  (after the picked window). This keeps the first spec's "dragging a mark up moves the window to
-  another Workspace".
-- **The joystick.** The bar's navigation-mode button (the four-arrow cluster) also works as a
-  joystick: press and drag from it and the Switcher opens anchored on the button; deflecting the
-  finger 16 dp past the button's centre in a direction takes one step that way (up and down a place,
-  left and right a window, with no unlock needed: the button is a deliberate start), with a haptic
-  tick per step; returning within 8 dp of the centre re-arms; lifting goes. A plain tap still
-  toggles navigation mode. **Decided** (joystick, tick per step); thresholds and repeat are this
-  spec's (Open question 4).
+**Revised 2026-11-29 (thumb switcher, mockup C "Floating joystick").** The Switcher lives on the
+bar's four-arrow (navigation) button and is worked by the thumb; the bar-wide swipe up and the
+chips column are gone. **Decided.**
+
+- **Tap** the four-arrow button: navigation mode toggles, as before. **Decided.**
+- **Flick** the button (a short, fast swipe of at least 24 dp, released within 250 ms): one step
+  at once, with one haptic tick. Up goes to the place above, down to the place below (places top to
+  bottom as the stack orders them: Home, then each Workspace by number, then the waiting empty
+  one), left and right to the previous and next window in this place (mark order). No UI opens; a
+  small hint pill above the button names where you landed and fades on its own (600 ms, then a
+  200 ms fade; nothing repaints in between). At an edge nothing happens and nothing ticks. A press
+  that travels past a tap's 8 dp but short of a flick does nothing, so a half-made flick never
+  toggles navigation mode. **Decided** (flick, tick, no UI); the numbers are this spec's.
+- **Hold** the button (still down 250 ms after it landed, however far it has travelled): the
+  **joystick** comes up at the thumb and the **pills** float above it. **Decided.**
+  - The places are a short column of pills centred above the joystick, the picked one larger with
+    an accent rim; it shows at most 5 places (fewer when the room is short), the picked one always
+    among them. Home's pill carries the home glyph, a Workspace's its number, the waiting one a +
+    with a dashed rim.
+  - The picked place's windows are pills to its left and right, in mark order, the first half on
+    the left; at most 2 a side (fewer when the room is narrow), the picked window always among
+    them. A window pill shows its **window picture** when the store has one, else its kind's glyph
+    (or a Linux app's own icon) and a short title.
+  - Nudging the stick 16 dp past the button's centre steps one pill that way, with a tick: up and
+    down pick places (the window resets to that place's focused one), left and right pick windows.
+    Holding a direction repeats after 0.4 s, then every 0.3 s (`JoystickSteps`). Returning within
+    8 dp of the centre re-arms. The knob shows the way of the last step.
+  - A finger already pushed past the deflection when the hold lands steps at once.
+  - **Lift** goes to the picked place and window; lifting without a step goes nowhere.
+  - **Back or Esc** closes it with no change; the lift that follows goes nowhere.
+  - The pills stay on screen: near an edge they shift as one group, never clipped; the joystick
+    stays at the thumb.
+- **The place badge.** A tap on the place badge (and the bar's Switcher accessibility action) opens
+  the same pills with no joystick, above the bar's centre; a tap on a place's pill goes there, a tap
+  on a window's pill focuses it, a tap outside closes. A swipe up from the badge opens nothing.
+- **Carrying a window.** Dragging a held mark up out of the bar opens the same pills (no joystick)
+  above the finger, in carry mode: each 32 dp of vertical travel picks a place, sideways picks the
+  slot after a window once a vertical step was taken (`SwitcherGesture`); lifting moves the window
+  there, lifting back on the bar cancels. This keeps the first spec's "dragging a mark up moves the
+  window to another Workspace".
 - **Window pictures, in the Switcher and in Overview.** **Decided:** real pictures, taken when you
   leave a window, scaled down, in a bounded store; not live for every window.
   - Taken when focus leaves a window (another window focused, another place shown, the launcher
     left for an Android app), deferred to the next rest after the move (never on a gesture frame).
   - Also taken for the windows on screen when the Switcher or Overview opens, one window per frame
     after the opening frame, so the place you are in is current.
-  - Each card wears a **border** (the card's rim) that glows in the accent colour for the focused
-    window and for the window under the finger (or picked by the gesture); otherwise a hairline.
-  - A window that has none yet (just opened, evicted, after a restart) shows the schematic card it
-    shows today; a picture never blocks the card.
-- **Overview** draws the same cards: one card renderer for both (below), so Overview's windows show
-  their pictures too.
+  - Overview's cards wear a **border** (the card's rim) that glows in the accent colour for the
+    focused window and the window under the finger; otherwise a hairline. The Switcher's window
+    pills light their rim the same way for the picked window.
+  - A window that has none yet (just opened, evicted, after a restart) shows its schematic card in
+    Overview and its glyph and title in the Switcher; a picture never blocks either.
 
 ### States and their reverse
 
 | In | Out | How it shows |
 |---|---|---|
-| Swipe up on the bar opens the Switcher | lift (goes), lift on the bar or Back (stays) | the chips; the picked chip and window glow |
-| Sideways locked | one vertical step unlocks | the window border lights only after unlock |
-| Carry mode (a mark dragged up) | lift on a chip (moves) or on the bar (cancels) | the carried window's card under the finger |
-| Joystick | lift | the same chips, anchored on the button |
+| Flick on the button | (none: one step, done) | the hint pill, fading on its own |
+| Hold on the button: joystick and pills | lift (goes), Back or Esc (stays), a cancelled finger (stays) | the pills; the picked place and window lit; the knob pushed the last way |
+| Tap on the badge: pills held | a tap on a pill (goes), a tap outside, Back or Esc (stays) | the same pills, no joystick |
+| Carry mode (a mark dragged up) | lift above the bar (moves) or on the bar (cancels) | the same pills above the finger |
 
 ### Surfaces
 
-- **Keyboard up:** the one-row bar rides on the keyboard; the Switcher opens above it, so with the
-  keyboard up it has less height and scrolls its chips. It never moves the keyboard.
-- **Landscape rail:** opens beside the rail; vertical still picks places, sideways windows.
-- **One window and many:** a chip's cards share the chip's width in the row's proportions, at least
-  12 dp each; past that the row shows the cards around the focused one and a count.
-- **Many Workspaces:** chips scroll; the step size is constant, so the finger never has to reach a
-  chip.
-- **Themes:** chips wear the sheets' Look through the glass service (ADR 0021/0029/0031): **one
-  panel registration for the whole Switcher**, its outline the union of the chips' rounded
-  rectangles, so any number of chips costs one Live slot (`GlassRegistry.LIVE_SLOTS = 8`). If the
-  glass service cannot outline a panel by a path, the fallback is the Snapshot kind per chip, never
-  a Live slot per chip.
-- **Density and font scale:** a chip holds no text but the Workspace number (single line).
-- **Under the Terminal launcher mode:** no Home chip.
+- **Keyboard up:** the one-row bar rides on the keyboard and the button with it; the pills stand
+  above the joystick in the room left under the status bar, showing fewer places when it is short.
+  It never moves the keyboard.
+- **Landscape rail:** the button lives in the rail; the joystick comes up on it and the pills stand
+  above it in the room beside the rail (the rail's side excluded), fewer windows when that room is
+  narrow.
+- **Dock styles:** Docked and Floating differ only in where the bar (and so the button) stands; the
+  pills read the bar's box on screen at the opening and need nothing per style.
+- **Many Workspaces:** the column shows at most 5 places around the picked one; the step is one pill
+  whatever the count, so the thumb travels the same 16 dp for 3 places or 30.
+- **Themes:** the pills and the joystick wear the sheets' Look through the glass service
+  (ADR 0021/0029/0031): **one panel registration for the whole Switcher**, its outline the union of
+  the pills and the joystick's ring, so any number of pills costs one Live slot
+  (`GlassRegistry.LIVE_SLOTS = 8`). Ink and accent come from the bar's host, so light, dark, black,
+  Material You and the scheme chrome follow it. Without glass the panel is a scrim opposite the ink.
+- **Density and font scale:** place pills hold a glyph or the Workspace number (single line);
+  window titles are ellipsized to the pill.
+- **Haptics:** every tick is `Haptics.tick` (the clock-tick constant), which respects the
+  launcher's haptics setting and the system's.
+- **Under the Terminal launcher mode:** no Home pill.
 - **Editions:** none.
 
 ### Code seams
 
 | Change | Lands in |
 |---|---|
-| The gesture | `controlbar/BarGesture.java` (SLIDE_UP opens the Switcher; the 250 ms quick-swipe rule `releaseChooses` stays), `controlbar/ControlBarView.java:1156-1212` |
-| Switcher replaces the Workspace list | `controlbar/WorkspaceList.java`, `WorkspaceListView.java`, `WorkspaceListRows.java` become `controlbar/Switcher`, `SwitcherView`; `SwitcherView` joins `WindowLayer.SHEETS` through `WindowLayers.add` (as `WorkspaceList.java:152` does) |
-| Joystick | `controlbar/ControlBar.java:913` (navigation tool: tap toggles, drag opens the Switcher as joystick) |
-| One card renderer | the window tile built in `overview/StackOverviewView.java:558-600` (glass face, accent ring, `CardView` mark, icon, name) moves to one class, `overview/WindowCard` (a view: face, picture or schematic, border glow), used by `StackOverviewView` and `SwitcherView`. `CardView` gains the picture route; it stays the only code that draws a window card. No second renderer. |
-| Pictures | `tiling/desktop/WindowPictureStore` (new, the budget below); capture hooks at `TilingDesktop.focusChanged()` (:2792) and `placeChanged()` (:2797), deferred to rest by `StackMotion`'s settle; terminal content drawn from its `TerminalView` into a reused bitmap at the store's scale; Linux windows through `TextureView.getBitmap(w, h)` at that scale (as `LinuxWindowsController.pictureOf` :738 does at half today) |
+| The press | `controlbar/ControlBarView.java`: a press on the navigation tool posts the hold at `ThumbGesture.HOLD_MS` (not Overview's long press); lifted before it, `ThumbGesture.onLift` says tap (`onTool(NAVIGATION)`) or flick (`Listener.onThumbFlick`); held, `Listener.onJoystickOpen` then `JoystickSteps` drives `onJoystickStep`, repeating by `postDelayed`. The bar-wide `SLIDE_UP` no longer raises anything but Search's A–Z rail. |
+| The Switcher | `controlbar/Switcher` (flick, joystick, held, carry; the free room; the hint) and `controlbar/SwitcherView` (the pills and the joystick, drawn in one view over one glass panel); `SwitcherView` joins `WindowLayer.SHEETS` through `WindowLayers.add`. `SwitcherChips` and `SwitcherAnchor` are gone with the chips column. |
+| Wiring | `controlbar/ControlBar.java`: `onThumbFlick`, `onJoystickOpen/Step/Release/Cancel`, `onListHeldOpen` (badge), `onMarkLifted/Dropped` (carry). |
+| One card renderer | `overview/WindowCard` stays Overview's only card; the Switcher's pills are not cards and never build a `CardView` (`WindowCardParityTest`). |
+| Pictures | `tiling/desktop/WindowPictureStore` and `WindowPictures`, unchanged by the thumb switcher. |
 | Trim | `TermuxActivity.onTrimMemory` and `ChromePolicy` gain the store's lines |
-| Haptics | `Haptics.tick` for every step (the bar's direct `performHapticFeedback` calls at `ControlBarView.java:1169`, `:1198` move to it too, so the bar has one tick) |
+| Haptics | `Haptics.tick` for every step |
 
 ### Pure policies and tests
 
-- `controlbar/SwitcherGesture` (new): steps from travel, the vertical-before-sideways unlock, the
-  cancel band over the bar, the reset on a vertical step, carry mode's slot. `SwitcherGestureTest`.
-- `controlbar/SwitcherAnchor` (new): where the chips stand from the finger, the gutters, the rail
-  and the keyboard-up height. `SwitcherAnchorTest` over pong's portrait, landscape rail and
-  keyboard-up fixtures (`place/LayoutFixtures`).
-- `controlbar/JoystickSteps` (new): deflection, re-arm, repeat. `JoystickStepsTest`.
+- `controlbar/ThumbGesture` (new): tap vs flick vs hold, one constant each (`TAP_SLOP_DP` 8,
+  `FLICK_DP` 24, `HOLD_MS` 250), the flick's direction. `ThumbGestureTest`.
+- `controlbar/ThumbSteps` (new): a step's target (the neighbouring place or window, edges stop, no
+  wrap, a place step lands on that place's focused window). `ThumbStepsTest`. `SwitcherGesture`'s
+  joystick steps go through it.
+- `controlbar/ThumbPills` (new): the pills around the thumb (column above the joystick, windows
+  either side, how many fit), the group's shift at the edges, the hit test for a held tap.
+  `ThumbPillsTest` over pong's portrait, a short keyboard-up room and a narrow rail room.
+- `controlbar/JoystickSteps`: deflection, re-arm, repeat. `JoystickStepsTest`.
+- `controlbar/SwitcherGesture`: carry mode's travel steps, unlock and cancel band.
+  `SwitcherGestureTest`.
+- The bar by touch: `ControlBarViewTest` (tap, flick, half flick, hold, hold never opens Overview,
+  a slide up raises nothing) and `ControlBarSwitcherTest` (hold opens the pills, a nudge and lift
+  goes, Back cancels, a flick goes at once, a flick past the top changes nothing, the badge's tap).
 - `WindowPictureStore` budget: `WindowPictureStoreTest` asserts the constants, eviction order,
   trim levels and that a closed window's picture is dropped.
-- `overview/CardGeometry` gains the picture rect; `CardGeometryTest`. A parity test that
-  `StackOverviewView` and `SwitcherView` build their cards through `WindowCard` (a source scan, as
-  the other source-rule tests do).
+- `overview/CardGeometry` gains the picture rect; `CardGeometryTest`.
 
 ### Memory and performance
 
@@ -323,16 +334,23 @@ drawn by the existing highlight path, changed only when the target changes, neve
 
 ### Acceptance (pong)
 
-1. Swipe up from the bar's right end: the chips open above the finger's x, not at the bar's left.
-2. Without lifting: up two steps (two ticks), then sideways one step (one tick), lift: lands on that
-   window. Sideways before any vertical step does nothing.
-3. Open and lift without moving: nothing changes. Slide back to the bar and lift: closes.
-4. Drag from the four-arrow button: joystick steps with ticks; a tap still enters navigation mode.
-5. Visit three windows, open Overview and the Switcher: real pictures with the focused one's
-   border lit; a just-opened window shows its schematic card.
-6. Drag a mark up into the Switcher and lift on Workspace 2's chip: the window moves there.
-7. Keyboard up; landscape rail; light, dark, black; idle PSS after visiting eight windows against the
-   budget; frames at rest with the Switcher closed.
+1. Tap the four-arrow button: navigation mode toggles, nothing else opens.
+2. Flick it up, down, left, right: each lands one place or window that way at once with one tick
+   and a hint that fades on its own; a flick past the top or the last window does nothing.
+3. Hold it: the joystick comes up under the thumb with the place pills above (the current one
+   highlighted) and its windows either side. Nudge down twice (two ticks), right once (one tick),
+   lift: lands on that window. Hold a direction: one step, then a repeat after 0.4 s and every
+   0.3 s.
+4. Hold, step, press Back: closes, nothing changes. Hold and lift without a step: nothing changes.
+5. Hold with the button near the screen's edge (Floating dock, landscape rail): every pill on
+   screen, the group shifted, the joystick under the thumb.
+6. A swipe up anywhere else on the bar opens no Switcher; Search's slide up still raises the A–Z
+   rail.
+7. Visit three windows, open Overview and hold the button: real pictures in Overview's cards and in
+   the window pills; a just-opened window shows its schematic card and its glyph and title.
+8. Drag a mark up and travel one step, lift above the bar: the window moves to that place.
+9. Keyboard up; landscape rail; Docked and Floating; light, dark, black, scheme chrome; haptics off
+   in Settings gives no ticks; frames at rest with the Switcher closed and open.
 
 ---
 
@@ -492,6 +510,22 @@ The developer settled every open question on 2026-11-29, each as recommended:
 7. **A double Esc within 400 ms, with the cursor idle, leaves the mode.** A single Esc always goes to
    the app.
 8. **The Switcher replaces the Workspace list completely.**
+
+Thumb switcher (decided 2026-11-29, after using the chips Switcher; mockup C "Floating joystick"):
+
+9. **A tap on the four-arrow button still toggles navigation mode,** unchanged.
+10. **A quick flick on the button steps at once** with one haptic tick: up the place above, down
+    the place below, left and right the previous and next window in this place. No UI opens; at
+    most a brief hint naming where you landed, which fades on its own (no continuous animation).
+11. **Holding the button (about 250 ms) brings up the joystick at the thumb and floating pills:**
+    the places as a short column centred above the thumb (the current one highlighted), the
+    current place's windows either side; a nudge steps one pill with a tick and a held direction
+    repeats after 0.4 s then every 0.3 s; up and down are places, left and right windows; lifting
+    goes to the highlighted place and window; Back or Esc cancels with no change; the pills shift
+    as a group near edges and are never clipped; window pills show real pictures when the store
+    has them, else a glyph and a short title.
+12. **The bar-wide swipe up and the chips column are removed;** the floating pills replace them.
+    The picture store and Overview's pictures stay.
 
 One addition from the same round:
 
