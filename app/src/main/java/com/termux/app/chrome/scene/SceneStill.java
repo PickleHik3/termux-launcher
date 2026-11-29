@@ -81,6 +81,15 @@ public final class SceneStill {
     @Nullable
     public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1, int widthPx, int heightPx,
                                 @Nullable ShaderLook look) {
+        return render(source, channel0, channel1, null, widthPx, heightPx, look);
+    }
+
+    /** As above, with the photo's framed home view (fractions of the photo) for {@code tlPhotoHome}; null is the centre cover. */
+    @WorkerThread
+    @Nullable
+    public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1,
+                                @Nullable float[] photoHome, int widthPx, int heightPx,
+                                @Nullable ShaderLook look) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null;
         int[] size = fitSize(widthPx, heightPx);
         int width = size[0], height = size[1];
@@ -102,6 +111,9 @@ public final class SceneStill {
             ShaderInputs in = new ShaderInputs();
             in.setDate(System.currentTimeMillis());
             in.pageOffset = 0f;
+            SceneChannel photo = gl.channels[0];
+            in.settlePhotoHome(photoHome, photo == null ? 0 : photo.width(),
+                photo == null ? 0 : photo.height(), width, height);
             in.battery = 1f;
             if (look != null) look.applyTo(in);
             gl.renderScene(in, width, height, 0L);

@@ -71,9 +71,12 @@ final class SceneSource {
             File source = ShaderStore.sourceFile(context, motion.id);
             File channel0 = ShaderStore.textureFile(context, motion.id, meta);
             File channel1 = ShaderStore.depthFile(context, motion.id, meta);
-            String key = motion.format();
+            // A framed photo's home view is part of the layer's identity, as a video's framing is.
+            float[] photoHome = ShaderStore.photoHome(channel0);
+            String key = motion.format()
+                + (photoHome == null ? "" : "#" + java.util.Arrays.hashCode(photoHome));
             return new SceneSource(key, meta.rateHz, source, channel0, channel1,
-                new SceneLayerView.Spec(key, source, channel0, channel1, meta.quality, false), false,
+                new SceneLayerView.Spec(key, source, channel0, channel1, meta.quality, false, photoHome), false,
                 null, null);
         }
         return null;
@@ -121,6 +124,6 @@ final class SceneSource {
                 ? VideoStill.render(mFile, widthPx, heightPx) : null;
         }
         String text = ShaderStore.readText(mFile);
-        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, widthPx, heightPx, look);
+        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, mSpec.photoHome, widthPx, heightPx, look);
     }
 }
