@@ -792,6 +792,71 @@ public abstract class WallpaperPickerPageTestBase {
     }
 
     @Test
+    public void theClockControlsNeverOverlapAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+        screen.step.setText(R.string.layered_photo_title);
+        screen.message.setText(R.string.layered_photo_ready);
+        screen.sliderBox.setVisibility(View.VISIBLE);
+        screen.extras.setVisibility(View.VISIBLE);
+        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+        LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
+        layOut(screen.root);
+        assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        assertTrue("the preview keeps room", screen.preview.getHeight() > dp(80));
+        assertTrue(screen.clockSwitch.isChecked());
+        assertEquals(View.VISIBLE, screen.clockControls.getVisibility());
+        View root = screen.root;
+        for (View control : new View[] {screen.clockSwitch, screen.clockSize, screen.clockHeight,
+            screen.dateSwitch}) {
+            Rect r = new Rect(0, 0, control.getWidth(), control.getHeight());
+            ((ViewGroup) root).offsetDescendantRectToMyCoords(control, r);
+            assertTrue("inside the screen's width", r.left >= 0 && r.right <= root.getWidth());
+        }
+        // The size slider's name and the slider do not overlap.
+        View sizeRow = (View) screen.clockSize.getParent();
+        View sizeName = ((ViewGroup) sizeRow).getChildAt(0);
+        assertTrue(sizeName.getRight() <= screen.clockSize.getLeft());
+        // Switched off, only the switch stays.
+        screen.showClock(com.termux.ai.LayeredStore.Clock.OFF, 0);
+        assertEquals(View.GONE, screen.clockControls.getVisibility());
+    }
+
+    @Test
+    public void theTapToolNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+        screen.step.setText(R.string.layered_photo_title);
+        screen.message.setText(R.string.layered_photo_tap_failed_missing);
+        screen.tapBox.setVisibility(View.VISIBLE);
+        screen.showTapButtons(true, false);
+        screen.extras.setVisibility(View.VISIBLE);
+        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+        LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
+        layOut(screen.root);
+        assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        assertTrue("the preview keeps room", screen.preview.getHeight() > dp(80));
+        assertTrue("the hint leaves the glyphs their room", screen.tapHint.getRight() <= screen.undo.getLeft());
+        assertTrue(screen.undo.getRight() <= screen.reset.getLeft());
+        assertTrue(screen.reset.getRight() <= screen.tapBox.getWidth());
+        assertTrue("a glyph is a touch target", screen.undo.getWidth() >= dp(48) - 1);
+        assertTrue("the hint wraps, whole", screen.tapHint.getLayout().getEllipsisCount(
+            screen.tapHint.getLayout().getLineCount() - 1) == 0);
+        assertTrue(screen.undo.isEnabled());
+        assertFalse(screen.reset.isEnabled());
+    }
+
+    @Test
     public void theFramingStepsBarNeverOverlapsAtLargeFontScale() {
         android.content.res.Configuration big = new android.content.res.Configuration(
             mThemed.getResources().getConfiguration());

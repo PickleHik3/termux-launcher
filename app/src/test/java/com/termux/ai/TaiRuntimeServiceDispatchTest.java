@@ -110,4 +110,12 @@ public class TaiRuntimeServiceDispatchTest {
         assertFalse(TaiRuntimeService.isImageOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
         assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
     }
+
+    /** A tap-to-choose tap rides the same lane as the subject mask, so one never runs beside the other. */
+    @Test
+    public void subjectTap_sharesTheDepthLane() {
+        assertTrue(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_TAP));
+        assertFalse(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_TAP));
+        assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_SUBJECT_TAP));
+    }
 }

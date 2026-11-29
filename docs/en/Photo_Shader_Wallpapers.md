@@ -90,6 +90,26 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
 A depth image stays lined up: framing never crops the photo, so the depth image fits it as before.
 
+## A Layered photo as the photo
+
+When you choose a photo for a shader, **Choose a photo** also lists the Layered photos you have made.
+Pick one and the shader gets its photo and its depth image, and a third input:
+
+- `iChannel2`: the subject mask, a grey picture the same shape as the photo, white where the subject
+  is and black elsewhere. Read it with `texture(iChannel2, uv).r`, at the same `uv` as the photo.
+  When the photo has no subject mask, because it came from the gallery or the Layered photo is gone,
+  `iChannel2` reads `0` everywhere and `iChannelResolution[2]` is `(0, 0, 0)`, so a shader can tell.
+
+A shader that does not read `iChannel2` draws as it always did.
+
+If the Layered photo has a wallpaper clock, the launcher draws it over the shader's output, and then
+the subject in front of it, so the clock sits behind the subject. The subject is the photo at the
+home view (`tlPhotoHome`) cut out by the mask. It lines up with a shader that draws the photo there,
+as the example above does with no pan. A shader that moves, warps or recolours the photo does not
+line up with it: the subject then shows over the shader as a flat copy of the photo. To avoid that,
+switch the clock off on the Layered photo's making screen. The subject is left out too, and the
+shader draws alone. A photo with no subject shows the clock on top.
+
 ## Without depth
 
 **Remove** takes the depth image away. The shader then works from the photo alone, and the wallpaper

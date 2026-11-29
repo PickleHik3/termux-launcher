@@ -73,7 +73,7 @@ public final class SubjectMaker {
         public final long rssBeforeBytes;
         public final long hwmAfterBytes;
         public final long lowestAvailableBytes;
-        /** True when a mask file was written; false for a timing-only model (the SAM encoder) and for any failure. */
+        /** True when a file was written: the mask, or the tap encoder's features ({@link SamEmbedding}); false for a timing-only run and for any failure. */
         public final boolean maskWritten;
         /** The soft and hard free-memory floors the run was guarded by; {@link #UNKNOWN} when it never started. */
         public final long floorBytes;
@@ -204,9 +204,9 @@ public final class SubjectMaker {
 
     /**
      * Makes the subject mask of {@code photo} with {@code model} on {@code accelerator} and writes
-     * it to {@code out} (through {@code out.tmp}, then a rename). A timing-only model (the SAM
-     * encoder, {@link SubjectModelProfile#producesMask} false) is run and timed, writes nothing and
-     * needs no {@code out}. Never throws for a model, photo or memory problem; the result carries
+     * it to {@code out} (through {@code out.tmp}, then a rename). The tap encoder (the SAM
+     * encoder, {@link SubjectModelProfile#producesMask} false) writes its features ({@link SamEmbedding}) to
+     * {@code out}, or with no {@code out} is only timed. Never throws for a model, photo or memory problem; the result carries
      * the measurements on every path.
      */
     @NonNull
@@ -284,11 +284,33 @@ public final class SubjectMaker {
                             message = messageOf(e);
                         }
                         inferenceMs = millisSince(inferStart);
-                        if (raw != null && !cancelRequested && !profile.producesMask) {
+                        if (raw != null && !cancelRequested && !profile.producesMask && out == null) {
                             // Timing only: the outputs were run and discarded, no mask, no file.
                             ok = true;
                             code = CODE_OK;
                             message = "";
+                        } else if (raw != null && !cancelRequested && !profile.producesMask && tmp != null) {
+                            // The tap-to-choose encoder: its features kept for the taps.
+                            progress.onStage(DepthMaker.STAGE_WRITING, 90);
+                            current = null;
+                            graph.close();
+                            graph = null;
+                            String written = writeEmbedding(raw, out, tmp);
+                            if (written != null) {
+                                code = CODE_WRITE_FAILED;
+                                message = written;
+                            } else if (cancelRequested) {
+                                code = CODE_CANCELLED;
+                            } else if (!replace(tmp, out)) {
+                                code = CODE_WRITE_FAILED;
+                                message = "Could not write " + out.getName();
+                            } else {
+                                renamed = true;
+                                ok = true;
+                                code = CODE_OK;
+                                message = "";
+                                progress.onStage(DepthMaker.STAGE_WRITING, 100);
+                            }
                         } else if (raw != null && !cancelRequested && out != null && tmp != null) {
                             if (raw.length != plane[0] * plane[1]) {
                                 code = CODE_RUN_FAILED;
@@ -372,6 +394,19 @@ public final class SubjectMaker {
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) return "Could not create " + dir;
         try (FileOutputStream stream = new FileOutputStream(tmp)) {
             stream.write(png);
+            return null;
+        } catch (IOException e) {
+            return messageOf(e);
+        }
+    }
+
+    /** Writes the encoder's joined features to {@code tmp}; the failure's text, or {@code null} when written. */
+    @Nullable
+    private static String writeEmbedding(@NonNull float[] values, @NonNull File out, @NonNull File tmp) {
+        File dir = out.getAbsoluteFile().getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) return "Could not create " + dir;
+        try {
+            SamEmbedding.write(tmp, values);
             return null;
         } catch (IOException e) {
             return messageOf(e);
