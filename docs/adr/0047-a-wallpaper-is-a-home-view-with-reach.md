@@ -17,20 +17,28 @@ then needed room above, below and beyond both ends for its layers, which the fra
 On 2026-11-29 the developer asked for one model, shown to the user as a dotted overlay with the
 home screen in the middle and the picture's extension drawn outward.
 
-1. **Every managed wallpaper has a home view.** It is the screen-sized part the wall's first page
-   shows at rest. The lock screen and the system's copy show the same part, so unlocking does not
-   shift the picture. The home view is stored with the wallpaper as a rectangle inside its picture.
-2. **Around the home view is reach, per side.** Sideways reach is what parallax travels into; the
-   pan rule itself is unchanged (the first page rests on the home view and the whole sideways reach
-   is spread over the row), so a wallpaper set before this decision is the case "home view at the
-   left edge, half a screen of reach to the right, none elsewhere" and looks exactly as it did.
-   Reach above and below is kept in the model for the tiling desktop's drift between Workspaces,
-   which is not built; no wallpaper pays memory for it until it is.
+1. **Every managed wallpaper has a home view.** It is the screen-sized part Home page 1 shows at
+   rest. The lock screen and the system's copy show the same part, so unlocking does not shift
+   the picture. The home view is stored with the wallpaper as a rectangle inside its picture.
+2. **Around the home view is reach, per side, and the pan is anchored on the home view.** Home
+   page 1 is not always the wall's first page: the optional AI page sits to its left. So the pan
+   is measured from Home page 1: it rests exactly on the home view whatever the row holds, the
+   pages to its right spread the right reach evenly between them, and the pages to its left
+   spread the left reach. Opening a window or switching the AI page on never moves what Home page
+   1 shows. With nothing left of Home page 1 this gives the same numbers as the rule it replaces
+   (the whole spare spread over the row from the first page). Reach above and below is kept in the
+   model for the tiling desktop's drift between Workspaces, which is not built; no wallpaper pays
+   memory for it until it is.
 3. **Reach is what the picture offers under the user's framing, up to the standard.** The standard
-   is half a screen to the right. The user is no longer forced to zoom until the frame is full: a
-   picture framed with less to the right of the home view pans less, and one with none stays
-   still. The picker opens on the framing that gives the full standard reach, so the default is
-   what a wallpaper did before.
+   is half a screen to the right and, when a page sits left of Home page 1 at the time of framing,
+   a quarter of a screen to the left. The user is no longer forced to zoom until the frame is
+   full: a picture framed with less beside the home view pans less that way, and a side with none
+   does not move (those pages show the home view). The picker opens on the framing that gives the
+   full standard reach.
+
+   **A wallpaper set before this decision is not touched.** It has no home view on record and
+   keeps the old rule as it was, so no existing install's wallpaper shifts, on Home page 1 or on
+   the lock screen. It takes the new rule the next time it is framed.
 4. **Framing is one step, with one overlay, for every kind.** The launcher's own framing view
    replaces the third-party cropper: the picture moves and zooms under a dotted overlay whose
    centre cell is the home view and whose lines run out as far as the reach goes on each side;
@@ -46,8 +54,8 @@ home screen in the middle and the picture's extension drawn outward.
    subject cut off by the photo's edge never shows its cut. A plain photo has no margin and costs
    what it did.
 7. **Slide depth is measured from the home view.** The subject pans a fixed share further than
-   its background across the whole row, so the layers register exactly on the first page and sit
-   slightly parted on the others. This replaces "distance from rest on the page in front", which
+   its background across the whole row, in either direction, so the layers register exactly on
+   Home page 1 and sit slightly parted on the others. This replaces "distance from rest on the page in front", which
    jumped when a swipe committed. The alternative that kept every page's rest picture equal to the
    photo (the subject leading and settling back) was not true parallax.
 8. **Glass matches at rest by re-cutting the shared frame.** Glass still samples one stored,

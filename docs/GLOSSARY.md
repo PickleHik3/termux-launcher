@@ -479,9 +479,9 @@ glass on every surface staying aligned to the wallpaper behind it.
 _Avoid_: wallpaper scroll, wall motion
 
 **Home view**:
-The screen-sized part of a **managed wallpaper** that the wall's first page shows at rest, and that
-the lock screen shows. The user frames it in the wallpaper picker; every other page's view is
-measured from it. Decided 2026-11-29 (ADR 0047), not built.
+The screen-sized part of a **managed wallpaper** that Home page 1 shows at rest, and that the lock
+screen shows. The user frames it in the wallpaper picker; every other page's view is measured
+from it, to its right and, for the AI page, to its left. Decided 2026-11-29 (ADR 0047), not built.
 _Avoid_: crop, safe area, focus area
 
 **Reach**:
