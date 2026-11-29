@@ -2260,8 +2260,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed || window == null) return;
         long neighbour = tabNeighbour(windowId, step);
         if (neighbour == TilingStack.NO_WINDOW) return;
+        long shown = shownTabOf(windowId);
         int before = currentLevel();
-        if (mStack.joinTab(windowId, neighbour, step < 0)) afterRearrange(before);
+        if (!mStack.joinTab(windowId, neighbour, step < 0)) return;
+        // A reorder keeps the group's selection and focus (spec section 05).
+        if (shown != TilingStack.NO_WINDOW) mStack.focusWindow(shown);
+        afterRearrange(before);
     }
 
     @Override
@@ -2280,6 +2284,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return TilingStack.NO_WINDOW;
     }
 
+    /** The tab shown in {@code windowId}'s tile group; NO_WINDOW for a Float or a window on Home. */
+    private long shownTabOf(long windowId) {
+        Place place = mStack.placeOf(windowId);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        int index = workspace == null ? -1 : groupIndexOf(workspace, windowId);
+        return index < 0 ? TilingStack.NO_WINDOW : workspace.groups().get(index).active().id();
+    }
+
     /** The windows of {@code windowId}'s tile group, in order; empty for a Float or a window on Home. */
     @NonNull
     private List<TilingWindow> groupOf(long windowId) {
@@ -2296,8 +2308,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return;
         mPanning = false;
         if (mView.isResizingGap()) endDragOnChange();
+        // dropFromHeader leaves the focus where the spec puts it.
         dropFromHeader(windowId, wholeGroup, level, drop, slot);
-        if (mStack.window(windowId) != null) mStack.focusWindow(windowId);
         placeChanged();
     }
 
@@ -2319,10 +2331,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         long first = carried.get(0).id();
         boolean changed;
+        long keep = TilingStack.NO_WINDOW;
         if (drop.type == NavigationDrop.Type.TAB) {
             if (level < 1) return false;
             List<TilingWindow> target = groupOf(drop.targetId);
             if (target.isEmpty()) return false;
+            // A tab moved within its own group: a reorder, which keeps the selection and focus.
+            if (!wholeGroup && target.contains(carried.get(0))) keep = shownTabOf(first);
             int at = slot < 0 ? target.size() : Math.min(slot, target.size());
             // Before the tab at the slot, else after the last; a slot on the carried tab itself is no move.
             long anchor = at < target.size() ? target.get(at).id() : target.get(target.size() - 1).id();
@@ -2338,7 +2353,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             long id = carried.get(i).id();
             if (mStack.joinTab(id, previous, false)) previous = id;
         }
-        if (mStack.window(windowId) != null) mStack.focusWindow(windowId);
+        long focus = keep != TilingStack.NO_WINDOW ? keep : windowId;
+        if (mStack.window(focus) != null) mStack.focusWindow(focus);
         return true;
     }
 
@@ -2740,7 +2756,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             ScrollingLayoutPolicy.Layout maxed = maximised == TilingStack.NO_WINDOW ? layout
                 : MaximisedLayout.over(layout, maximised, shownState.scroll, viewport.width, viewport.height);
             // A tab group's shown window stands under its tab strip (ADR 0045), in the row.
-            ScrollingColumns.Tabbed tabbed = fullScreen != null || maxed != layout
+            // A maximised group keeps its whole header, every tab.
+            ScrollingColumns.Tabbed tabbed = fullScreen != null
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;

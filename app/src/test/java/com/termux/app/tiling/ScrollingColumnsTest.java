@@ -77,6 +77,25 @@ public class ScrollingColumnsTest {
     }
 
     @Test
+    public void aMaximisedGroupKeepsItsWholeTabStrip() {
+        // The window header: maximised, a tab group still shows every tab over the room.
+        TilingStack stack = withShells(1);
+        long second = stack.open(WindowSpec.shell(null));
+        assertTrue(stack.joinTab(second, 1));
+        stack.focusWindow(second);
+        ScrollingLayoutPolicy.State state = ScrollingColumns.sync(stack.workspace(1), null, PORTRAIT);
+        ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(state, PORTRAIT);
+        ScrollingLayoutPolicy.Layout maxed = MaximisedLayout.over(layout, second, state.scroll,
+            PORTRAIT.width, PORTRAIT.height);
+
+        ScrollingColumns.Tabbed tabbed = ScrollingColumns.withTabStrips(stack.workspace(1), maxed, 56f);
+
+        assertEquals(1, tabbed.strips.size());
+        assertEquals(2, tabbed.strips.get(0).windows.length);
+        assertEquals(second, tabbed.strips.get(0).shown);
+    }
+
+    @Test
     public void switchingTabsIsNoOpeningAndKeepsEveryWidth() {
         // Review of round 2: a tab switch changes the column's shown window; it is no new column,
         // so neither it nor the column that had the focus changes width.
