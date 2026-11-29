@@ -344,7 +344,7 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
      */
     @NonNull
     public SubjectMaker.Result makeSubject(@NonNull TaiModelSpec spec, @NonNull File photo, @NonNull File model,
-                                           @NonNull File out, @NonNull String accelerator,
+                                           @Nullable File out, @NonNull String accelerator,
                                            @NonNull SubjectMemoryGuard.Probe memory, @NonNull SubjectMemoryGuard.Killer killer,
                                            @NonNull DepthMaker.Progress progress) {
         SubjectMaker maker = new SubjectMaker(memory, killer);

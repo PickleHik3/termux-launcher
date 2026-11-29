@@ -30,6 +30,10 @@ import java.nio.file.Paths;
 public final class SubjectMaker {
     public static final String ACCELERATOR_CPU = "cpu";
     public static final String ACCELERATOR_GPU = "gpu";
+    /** The GPU with the CPU beside it for the ops the GPU refuses. */
+    public static final String ACCELERATOR_AUTO = "auto";
+    /** What {@link Result#acceleratorUsed} says for an {@link #ACCELERATOR_AUTO} graph. */
+    public static final String USED_GPU_CPU = "gpu+cpu";
 
     public static final String CODE_OK = DepthMaker.CODE_OK;
     public static final String CODE_CANCELLED = DepthMaker.CODE_CANCELLED;
@@ -69,10 +73,13 @@ public final class SubjectMaker {
         public final long rssBeforeBytes;
         public final long hwmAfterBytes;
         public final long lowestAvailableBytes;
+        /** True when a mask file was written; false for a timing-only model (the SAM encoder) and for any failure. */
+        public final boolean maskWritten;
 
         Result(boolean ok, boolean cancelled, @NonNull String code, @NonNull String message, @NonNull String model,
                @NonNull String acceleratorRequested, @NonNull String acceleratorUsed, long loadMs, long inferenceMs,
-               long totalMs, long rssBeforeBytes, long hwmAfterBytes, long lowestAvailableBytes) {
+               long totalMs, long rssBeforeBytes, long hwmAfterBytes, long lowestAvailableBytes, boolean maskWritten) {
+            this.maskWritten = maskWritten;
             this.ok = ok;
             this.cancelled = cancelled;
             this.code = code;
@@ -93,7 +100,7 @@ public final class SubjectMaker {
         static Result refused(@NonNull String code, @NonNull String message, @NonNull String model,
                               @NonNull String acceleratorRequested) {
             return new Result(false, CODE_CANCELLED.equals(code), code, message, model, acceleratorRequested, "",
-                UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN);
+                UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false);
         }
 
         @NonNull
@@ -103,7 +110,7 @@ public final class SubjectMaker {
                 .put("acceleratorRequested", acceleratorRequested).put("acceleratorUsed", acceleratorUsed)
                 .put("loadMs", loadMs).put("inferenceMs", inferenceMs).put("totalMs", totalMs)
                 .put("rssBeforeBytes", rssBeforeBytes).put("hwmAfterBytes", hwmAfterBytes)
-                .put("lowestAvailableBytes", lowestAvailableBytes);
+                .put("lowestAvailableBytes", lowestAvailableBytes).put("maskWritten", maskWritten);
         }
 
         @NonNull
@@ -118,20 +125,20 @@ public final class SubjectMaker {
                 json.optString("acceleratorRequested", requested), json.optString("acceleratorUsed", ""),
                 json.optLong("loadMs", UNKNOWN), json.optLong("inferenceMs", UNKNOWN), json.optLong("totalMs", UNKNOWN),
                 json.optLong("rssBeforeBytes", UNKNOWN), json.optLong("hwmAfterBytes", UNKNOWN),
-                json.optLong("lowestAvailableBytes", UNKNOWN));
+                json.optLong("lowestAvailableBytes", UNKNOWN), json.optBoolean("maskWritten", false));
         }
 
         /** The same result under another code and message (a failure the caller reached after the run). */
         @NonNull
         Result withCode(boolean newOk, boolean newCancelled, @NonNull String newCode, @NonNull String newMessage) {
             return new Result(newOk, newCancelled, newCode, newMessage, model, acceleratorRequested, acceleratorUsed,
-                loadMs, inferenceMs, totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes);
+                loadMs, inferenceMs, totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, maskWritten);
         }
     }
 
-    /** Opens the graph for the accelerator asked for. */
+    /** Opens the graph for the accelerator asked for and the model being run. */
     interface Openers {
-        @NonNull DepthMaker.GraphOpener forAccelerator(@NonNull String accelerator);
+        @NonNull DepthMaker.GraphOpener forAccelerator(@NonNull String accelerator, @NonNull SubjectModelProfile profile);
     }
 
     private final Openers openers;
@@ -151,7 +158,7 @@ public final class SubjectMaker {
      * {@code killer} ends the process the run is in when the guard's hard stop fires.
      */
     public SubjectMaker(@NonNull SubjectMemoryGuard.Probe memoryProbe, @NonNull SubjectMemoryGuard.Killer killer) {
-        this(SubjectGraphs::opener, DepthMaker::decodePhoto, new ProcStatus(), memoryProbe,
+        this(SubjectGraphs::opener,DepthMaker::decodePhoto, new ProcStatus(), memoryProbe,
             SubjectMemoryGuard.FLOOR_BYTES, SubjectMemoryGuard.HARD_FLOOR_BYTES, SubjectMemoryGuard.GRACE_MS,
             SubjectMemoryGuard.POLL_MS, killer);
     }
@@ -188,15 +195,24 @@ public final class SubjectMaker {
 
     /**
      * Makes the subject mask of {@code photo} with {@code model} on {@code accelerator} and writes
-     * it to {@code out} (through {@code out.tmp}, then a rename). Never throws for a model, photo
-     * or memory problem; the result carries the measurements on every path.
+     * it to {@code out} (through {@code out.tmp}, then a rename). A timing-only model (the SAM
+     * encoder, {@link SubjectModelProfile#producesMask} false) is run and timed, writes nothing and
+     * needs no {@code out}. Never throws for a model, photo or memory problem; the result carries
+     * the measurements on every path.
      */
     @NonNull
-    public Result make(@NonNull String modelId, @NonNull File photo, @NonNull File model, @NonNull File out,
+    public Result make(@NonNull String modelId, @NonNull File photo, @NonNull File model, @Nullable File out,
                        @NonNull String accelerator, @NonNull DepthMaker.Progress progress) {
+        SubjectModelProfile profile = SubjectModelProfile.forId(modelId);
+        if (profile == null) {
+            return Result.refused(CODE_MODEL_UNUSABLE, modelId + " is not a subject model.", modelId, accelerator);
+        }
+        if (profile.producesMask && out == null) {
+            return Result.refused(CODE_WRITE_FAILED, "An output path is required.", modelId, accelerator);
+        }
         long startNs = System.nanoTime();
         long rssBefore = processMemory.rssBytes();
-        File tmp = new File(out.getPath() + ".tmp");
+        File tmp = out == null ? null : new File(out.getPath() + ".tmp");
         DepthMaker.Graph graph = null;
         boolean renamed = false;
         long loadMs = UNKNOWN;
@@ -224,8 +240,8 @@ public final class SubjectMaker {
                 if (decoded != null && !cancelRequested) {
                     long loadStart = System.nanoTime();
                     try {
-                        graph = openers.forAccelerator(accelerator).open(model);
-                        used = accelerator;
+                        graph = openers.forAccelerator(accelerator, profile).open(model);
+                        used = ACCELERATOR_AUTO.equals(accelerator) ? USED_GPU_CPU : accelerator;
                     } catch (IOException | RuntimeException | LinkageError e) {
                         code = ACCELERATOR_GPU.equals(accelerator) ? CODE_GPU_UNAVAILABLE : CODE_MODEL_UNUSABLE;
                         message = messageOf(e);
@@ -236,7 +252,8 @@ public final class SubjectMaker {
                         progress.onStage(DepthMaker.STAGE_RUNNING, 25);
                         int[] in = graph.inputSize();
                         int[] plane = graph.outputPlane();
-                        float[] input = SubjectMath.preprocess(decoded.argb, decoded.width, decoded.height, in[0], in[1]);
+                        float[] input = SubjectMath.preprocess(decoded.argb, decoded.width, decoded.height, in[0], in[1],
+                            profile);
                         float[] raw = null;
                         long inferStart = System.nanoTime();
                         try {
@@ -246,13 +263,18 @@ public final class SubjectMaker {
                             message = messageOf(e);
                         }
                         inferenceMs = millisSince(inferStart);
-                        if (raw != null && !cancelRequested) {
+                        if (raw != null && !cancelRequested && !profile.producesMask) {
+                            // Timing only: the outputs were run and discarded, no mask, no file.
+                            ok = true;
+                            code = CODE_OK;
+                            message = "";
+                        } else if (raw != null && !cancelRequested && out != null && tmp != null) {
                             if (raw.length != plane[0] * plane[1]) {
                                 code = CODE_RUN_FAILED;
                                 message = "Subject output " + raw.length + " does not match " + plane[0] + "x" + plane[1];
                             } else {
                                 progress.onStage(DepthMaker.STAGE_WRITING, 90);
-                                byte[] png = SubjectMath.maskPng(raw, plane[1], plane[0], decoded.width, decoded.height);
+                                byte[] png = SubjectMath.maskPng(SubjectMath.applyOutput(raw, profile.output),plane[1], plane[0], decoded.width, decoded.height);
                                 // The graph is done with: close it before the file is written.
                                 current = null;
                                 graph.close();
@@ -286,8 +308,8 @@ public final class SubjectMaker {
             current = null;
             guard.close();
             if (graph != null) graph.close();
-            if (!renamed) tmp.delete();
-            if (renamed && cancelRequested) {
+            if (!renamed && tmp != null) tmp.delete();
+            if (renamed && cancelRequested && out != null) {
                 // Cancelled just as it finished.
                 out.delete();
                 renamed = false;
@@ -308,7 +330,7 @@ public final class SubjectMaker {
         }
         long hwm = processMemory.peakRssBytes();
         return new Result(ok, cancelled && !ok, code, message, modelId, accelerator, used, loadMs, inferenceMs,
-            millisSince(startNs), rssBefore, hwm, guard.lowestAvailableBytes());
+            millisSince(startNs), rssBefore, hwm, guard.lowestAvailableBytes(), ok && renamed);
     }
 
     private static long millisSince(long startNs) {

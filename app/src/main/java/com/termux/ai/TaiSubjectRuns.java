@@ -37,7 +37,10 @@ public final class TaiSubjectRuns {
     TaiModelSpec resolveSubjectModel(@Nullable JSONObject request, @Nullable String modelId) {
         if (modelId == null || !TaiSubjectModels.isSubjectModel(modelId)) return null;
         TaiModelSpec spec = request == null ? manager.resolveModel(modelId) : manager.resolveModel(request, modelId);
-        if (spec == null || !spec.capabilities.contains(TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION)) return null;
+        if (spec == null || !(spec.capabilities.contains(TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION)
+            || spec.capabilities.contains(TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION))) {
+            return null;
+        }
         if (spec.localPath == null || spec.localPath.trim().isEmpty()) return null;
         File file = new File(spec.localPath);
         return file.isFile() && file.canRead() ? spec : null;
@@ -54,10 +57,12 @@ public final class TaiSubjectRuns {
         String id = modelId == null ? "" : modelId.trim();
         String requested = TaiSubjectModels.accelerator(accelerator);
         String shown = requested == null ? String.valueOf(accelerator) : requested;
-        if (requested == null || photoPath == null || photoPath.trim().isEmpty() || outPath == null
-            || outPath.trim().isEmpty()) {
+        boolean needsOut = TaiSubjectModels.writesMask(id);
+        if (requested == null || photoPath == null || photoPath.trim().isEmpty()
+            || (needsOut && (outPath == null || outPath.trim().isEmpty()))) {
             return SubjectMaker.Result.refused(CODE_BAD_REQUEST,
-                "A photo, an output path and an accelerator of cpu or gpu are required.", id, shown);
+                "A photo, an output path (not needed for the SAM encoder) and an accelerator of cpu, gpu or auto are required.",
+                id, shown);
         }
         try {
             TaiModelSpec spec = resolveSubjectModel(null, id);
@@ -66,7 +71,7 @@ public final class TaiSubjectRuns {
             }
             JSONObject body = new JSONObject();
             body.put("photoPath", photoPath);
-            body.put("outPath", outPath);
+            body.put("outPath", outPath == null ? "" : outPath);
             body.put("model", spec.id);
             body.put("accelerator", requested);
             body.put(TaiManager.INTERNAL_MODEL_SPEC, spec.toJson());
@@ -174,9 +179,10 @@ public final class TaiSubjectRuns {
         String outPath = request.optString("outPath", "").trim();
         String modelId = request.optString("model", "").trim();
         String accelerator = TaiSubjectModels.accelerator(request.optString("accelerator", ""));
-        if (photoPath.isEmpty() || outPath.isEmpty() || accelerator == null) {
+        if (photoPath.isEmpty() || (outPath.isEmpty() && TaiSubjectModels.writesMask(modelId)) || accelerator == null) {
             return SubjectMaker.Result.refused(CODE_BAD_REQUEST,
-                "A photo, an output path and an accelerator of cpu or gpu are required.", modelId, request.optString("accelerator", ""));
+                "A photo, an output path (not needed for the SAM encoder) and an accelerator of cpu, gpu or auto are required.",
+                modelId, request.optString("accelerator", ""));
         }
         TaiModelSpec spec = resolveSubjectModel(request, modelId);
         if (spec == null) {
@@ -195,7 +201,8 @@ public final class TaiSubjectRuns {
             return SubjectMaker.Result.refused(CODE_RUNTIME_BUSY, "A model is busy answering.", spec.id, accelerator);
         }
         final IOException[] failure = new IOException[1];
-        return router.makeSubject(spec, new File(photoPath), new File(spec.localPath), new File(outPath), accelerator,
+        return router.makeSubject(spec, new File(photoPath), new File(spec.localPath),
+            outPath.isEmpty() ? null : new File(outPath), accelerator,
             new SystemMemoryProbe(manager.appContext), runtimeKiller(), (stage, percent) -> {
                 if (failure[0] != null) return;
                 try {

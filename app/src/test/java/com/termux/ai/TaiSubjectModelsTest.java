@@ -19,8 +19,41 @@ public class TaiSubjectModelsTest {
     public void onlyTheSubjectModelIsASubjectModel() {
         assertTrue(TaiSubjectModels.isSubjectModel(TaiModelCatalog.BIREFNET_LITE_ID));
         assertFalse(TaiSubjectModels.isSubjectModel(TaiModelCatalog.DEPTH_ANYTHING_3_SMALL_ID));
-        assertFalse(TaiSubjectModels.isSubjectModel(TaiModelCatalog.SAM2_TINY_ENCODER_ID));
+        assertTrue(TaiSubjectModels.isSubjectModel(TaiModelCatalog.SAM2_TINY_ENCODER_ID));
+        assertFalse(TaiSubjectModels.isSubjectModel(TaiModelCatalog.SAM2_TINY_DECODER_ID));
         assertFalse(TaiSubjectModels.isSubjectModel(null));
+    }
+
+    @Test
+    public void modelParsesShortNamesAndCatalogueIdsAndBlankIsBiRefNetLite() {
+        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.model(null));
+        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.model("  "));
+        assertEquals(TaiModelCatalog.BIREFNET_LITE_ID, TaiSubjectModels.model("birefnet-lite"));
+        assertEquals(TaiModelCatalog.U2NET_SUBJECT_ID, TaiSubjectModels.model("U2NET"));
+        assertEquals(TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiSubjectModels.model("sam2-encoder"));
+        assertEquals(TaiModelCatalog.U2NET_SUBJECT_ID, TaiSubjectModels.model(TaiModelCatalog.U2NET_SUBJECT_ID));
+        assertEquals(TaiModelCatalog.ORMBG_ID, TaiSubjectModels.model("ormbg"));
+        assertEquals(TaiModelCatalog.DIS_ISNET_ID, TaiSubjectModels.model("DIS-ISNet"));
+        assertTrue(TaiSubjectModels.writesMask(TaiModelCatalog.ORMBG_ID));
+        assertTrue(TaiSubjectModels.writesMask(TaiModelCatalog.DIS_ISNET_ID));
+        assertNull(TaiSubjectModels.model("segformer"));
+        assertNull(TaiSubjectModels.model(TaiModelCatalog.SAM2_TINY_DECODER_ID));
+        assertTrue(TaiSubjectModels.writesMask(TaiModelCatalog.U2NET_SUBJECT_ID));
+        assertFalse(TaiSubjectModels.writesMask(TaiModelCatalog.SAM2_TINY_ENCODER_ID));
+    }
+
+    @Test
+    public void autoIsAnAccelerator() {
+        assertEquals("auto", TaiSubjectModels.accelerator(" AUTO "));
+    }
+
+    @Test
+    public void aTimingOnlyResultSaysNoMaskWasWritten() throws Exception {
+        SubjectMaker.Result timed = new SubjectMaker.Result(true, false, "ok", "", "sam2.1-tiny-image-encoder", "auto",
+            "gpu+cpu", 900L, 2500L, 3500L, 120L << 20, 1500L << 20, 2500L << 20, false);
+        String lines = TaiCliFormatter.subjectResultLines(new JSONObject(timed.toJson().toString()), "");
+        assertTrue(lines.startsWith("timed no mask written\n"));
+        assertTrue(lines.contains("measure accelerator: asked auto, used gpu+cpu\n"));
     }
 
     @Test
@@ -35,7 +68,7 @@ public class TaiSubjectModelsTest {
     @Test
     public void theCliLinesCarryTheResultAndEveryFigureOnSuccessAndFailure() throws Exception {
         SubjectMaker.Result ok = new SubjectMaker.Result(true, false, "ok", "", "birefnet-lite", "cpu", "cpu",
-            1200L, 3400L, 4700L, 120L << 20, 2100L << 20, 1700L << 20);
+            1200L, 3400L, 4700L, 120L << 20, 2100L << 20, 1700L << 20, true);
         String lines = TaiCliFormatter.subjectResultLines(ok.toJson(), "/sdcard/mask.png");
         assertTrue(lines.startsWith("done /sdcard/mask.png\n"));
         assertTrue(lines.contains("measure accelerator: asked cpu, used cpu\n"));

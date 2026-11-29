@@ -30,7 +30,12 @@ public final class TaiModelCatalog {
     public static final String DEPTH_ANYTHING_V2_SMALL_ID = "depth-anything-v2-small";
     /** The Layered photo's subject model (BiRefNet-Lite), run once by {@link SubjectMaker}. */
     public static final String BIREFNET_LITE_ID = "birefnet-lite";
-    /** SAM 2.1 Tiny, image encoder and mask decoder: catalogue and download only, no run path yet. */
+    /** U-2-Net, the small subject model measured against BiRefNet-Lite. Not the retired "u2net" the leftover cleanup deletes. */
+    public static final String U2NET_SUBJECT_ID = "u2net-subject";
+    /** The other two mask models of the subject comparison. */
+    public static final String ORMBG_ID = "ormbg";
+    public static final String DIS_ISNET_ID = "dis-isnet";
+    /** SAM 2.1 Tiny, image encoder and mask decoder. The encoder has a timing-only run; the decoder is download only. */
     public static final String SAM2_TINY_ENCODER_ID = "sam2.1-tiny-image-encoder";
     public static final String SAM2_TINY_DECODER_ID = "sam2.1-tiny-mask-decoder";
     private static final Map<String, CatalogEntry> BUILT_IN_ENTRIES = buildEntries();
@@ -423,6 +428,24 @@ public final class TaiModelCatalog {
             "BiRefNet-Lite-fp32.tflite", "MIT", 184_001_424L,
             "ddfafe4f881ea08dca4bef19391136989a21a53aea12fc639d275fd4c643677d",
             "birefnet", "fp32", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "Subject", "175 MB", "8GB+"));
+        entries.put(U2NET_SUBJECT_ID, visionAvailable(
+            U2NET_SUBJECT_ID, "U-2-Net", "Subject for Layered photos",
+            "litert-community/U-2-Net", "defc203955a46f3cc760deb8c76d96f10331a46c",
+            "u2net_fp16.tflite", "Apache-2.0", 88_230_272L,
+            "dd338f190a538ca3de9792b20b7617038cd56f8e440f38ff25da5554f32b9df2",
+            "u2net", "fp16", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "Subject", "84 MB", "4GB+"));
+        entries.put(ORMBG_ID, visionAvailable(
+            ORMBG_ID, "ormbg", "Subject for Layered photos",
+            "litert-community/ormbg-LiteRT", "8dfdacc4ebceafd4d55195fdbd3baf8470610518",
+            "ormbg.tflite", "Apache-2.0", 176_240_148L,
+            "f6e359cf35c55e7bf216eb3141f6d76828667a5e8e67a929f53e9f7f38fae030",
+            "ormbg", "fp32", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "Subject", "168 MB", "8GB+"));
+        entries.put(DIS_ISNET_ID, visionAvailable(
+            DIS_ISNET_ID, "DIS-ISNet", "Subject for Layered photos",
+            "litert-community/DIS-ISNet-LiteRT", "1b966dbe2f33bd5ca1299cf94fbab59265210b6b",
+            "dis.tflite", "Apache-2.0", 176_223_448L,
+            "0c3c93b6a2a65e7c69137ec82596944e6bfb97d982c75bab03acb0738dbaa087",
+            "dis-isnet", "fp32", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "Subject", "168 MB", "8GB+"));
         entries.put(SAM2_TINY_ENCODER_ID, visionAvailable(
             SAM2_TINY_ENCODER_ID, "SAM 2.1 Tiny image encoder", "Segment by point for Layered photos",
             "litert-community/SAM2.1-Hiera-Tiny-Image-Encoder", "d701df10082ef6bc9d5c47484070813578539df1",

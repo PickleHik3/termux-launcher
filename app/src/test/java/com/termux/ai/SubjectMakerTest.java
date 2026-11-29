@@ -95,7 +95,7 @@ public class SubjectMakerTest {
     }
 
     private SubjectMaker maker(FakeGraph graph, FakeProbe probe, List<String> asked) {
-        return new SubjectMaker(accelerator -> {
+        return new SubjectMaker((accelerator, profile) -> {
             if (asked != null) asked.add(accelerator);
             return f -> graph;
         }, photo(400, 300), PROCESS, probe, SubjectMemoryGuard.FLOOR_BYTES, 2L);
@@ -154,7 +154,7 @@ public class SubjectMakerTest {
     @Test
     public void aGpuGraphThatCannotBeMadeIsReportedAndNeverFallsBackToTheCpu() throws Exception {
         List<String> asked = new ArrayList<>();
-        SubjectMaker maker = new SubjectMaker(accelerator -> {
+        SubjectMaker maker = new SubjectMaker((accelerator, profile) -> {
             asked.add(accelerator);
             return f -> {
                 throw new IOException("OpenCL not available");
@@ -174,7 +174,7 @@ public class SubjectMakerTest {
 
     @Test
     public void aNativeLinkageErrorFromTheGraphIsAFailureNotACrash() throws Exception {
-        SubjectMaker maker = new SubjectMaker(accelerator -> f -> {
+        SubjectMaker maker = new SubjectMaker((accelerator, profile) -> f -> {
             throw new UnsatisfiedLinkError("libLiteRt.so");
         }, photo(400, 300), PROCESS, new FakeProbe(4L * GB), SubjectMemoryGuard.FLOOR_BYTES, 2L);
         SubjectMaker.Result result = maker.make(MODEL_ID, folder.newFile("p.jpg"), model(), out(), "gpu", QUIET);
@@ -231,7 +231,7 @@ public class SubjectMakerTest {
 
     @Test
     public void anUnreadablePhotoIsReported() throws Exception {
-        SubjectMaker maker = new SubjectMaker(accelerator -> f -> new FakeGraph(), file -> {
+        SubjectMaker maker = new SubjectMaker((accelerator, profile) -> f -> new FakeGraph(), file -> {
             throw new IOException("Not an image: p.jpg");
         }, PROCESS, new FakeProbe(4L * GB), SubjectMemoryGuard.FLOOR_BYTES, 2L);
         SubjectMaker.Result result = maker.make(MODEL_ID, folder.newFile("p.jpg"), model(), out(), "cpu", QUIET);
@@ -288,7 +288,7 @@ public class SubjectMakerTest {
                 }
             }
         };
-        SubjectMaker maker = new SubjectMaker(accelerator -> f -> graph, photo(400, 300), PROCESS, probe,
+        SubjectMaker maker = new SubjectMaker((accelerator, profile) -> f -> graph, photo(400, 300), PROCESS, probe,
             SubjectMemoryGuard.FLOOR_BYTES, SubjectMemoryGuard.HARD_FLOOR_BYTES, SubjectMemoryGuard.GRACE_MS, 2L,
             kills::incrementAndGet);
         SubjectMaker.Result result = maker.make(MODEL_ID, folder.newFile("p.jpg"), model(), out(), "gpu", QUIET);
@@ -310,11 +310,11 @@ public class SubjectMakerTest {
     @Test
     public void theResultSurvivesItsJsonRoundTripWithEveryMeasurement() throws Exception {
         SubjectMaker.Result result = new SubjectMaker.Result(false, false, SubjectMaker.CODE_INSUFFICIENT_MEMORY,
-            "Not enough free memory", MODEL_ID, "gpu", "gpu", 4100L, 2300L, 6600L, 120L * MB, 2100L * MB, 900L * MB);
+            "Not enough free memory", MODEL_ID, "gpu", "gpu", 4100L, 2300L, 6600L, 120L * MB, 2100L * MB, 900L * MB, true);
         JSONObject json = new JSONObject(result.toJson().toString());
         for (String key : new String[] {"ok", "cancelled", "code", "message", "model", "acceleratorRequested",
             "acceleratorUsed", "loadMs", "inferenceMs", "totalMs", "rssBeforeBytes", "hwmAfterBytes",
-            "lowestAvailableBytes"}) {
+            "lowestAvailableBytes", "maskWritten"}) {
             assertTrue(key, json.has(key));
         }
         SubjectMaker.Result back = SubjectMaker.Result.fromJson(json, "x", "cpu");
@@ -340,6 +340,45 @@ public class SubjectMakerTest {
         assertEquals(MODEL_ID, result.model);
         assertEquals(SubjectMaker.UNKNOWN, result.totalMs);
         assertNotNull(result.message);
+    }
+
+    @Test
+    public void theEncoderIsTimedAndWritesNoFileWhateverTheOutputShape() throws Exception {
+        // The encoder's outputs are not a mask plane: the graph hands back nothing and no check rejects it.
+        FakeGraph graph = new FakeGraph() {
+            @Override public float[] run(float[] nchw) { return new float[0]; }
+        };
+        List<String> asked = new ArrayList<>();
+        File missing = new File(folder.getRoot(), "none.png");
+        SubjectMaker.Result result = maker(graph, new FakeProbe(4L * GB), asked)
+            .make(TaiModelCatalog.SAM2_TINY_ENCODER_ID, folder.newFile("p.jpg"), model(), null, "auto", QUIET);
+        assertTrue(result.code + " " + result.message, result.ok);
+        assertFalse(result.maskWritten);
+        assertEquals("auto", result.acceleratorRequested);
+        assertEquals("gpu+cpu", result.acceleratorUsed);
+        assertEquals(java.util.Collections.singletonList("auto"), asked);
+        assertTrue(result.inferenceMs >= 0L && result.loadMs >= 0L);
+        assertEquals(1, graph.closed);
+        assertFalse(missing.exists());
+        assertEquals(0, folder.getRoot().listFiles((d, n) -> n.endsWith(".png") || n.endsWith(".tmp")).length);
+    }
+
+    @Test
+    public void aMaskModelWritesAMaskAndSaysSo() throws Exception {
+        SubjectMaker.Result result = maker(new FakeGraph(), new FakeProbe(4L * GB), null)
+            .make(TaiModelCatalog.U2NET_SUBJECT_ID, folder.newFile("p.jpg"), model(), out(), "gpu", QUIET);
+        assertTrue(result.code + " " + result.message, result.ok);
+        assertTrue(result.maskWritten);
+        assertTrue(out().exists());
+    }
+
+    @Test
+    public void aMaskModelWithNoOutputPathIsRefusedAndANonSubjectModelToo() throws Exception {
+        SubjectMaker maker = maker(new FakeGraph(), new FakeProbe(4L * GB), null);
+        File model = model();
+        assertFalse(maker.make(TaiModelCatalog.BIREFNET_LITE_ID, folder.newFile("p.jpg"), model, null, "cpu", QUIET).ok);
+        assertEquals(SubjectMaker.CODE_MODEL_UNUSABLE,
+            maker.make("u2net", folder.newFile("q.jpg"), model, out(), "cpu", QUIET).code);
     }
 
     @Test
