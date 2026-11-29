@@ -100,4 +100,14 @@ public class ReadingGlyphsTest {
         float rail = ReadingGlyphLayout.glyphsWidthPx(1f);
         assertTrue("the glyph line fits a 52dp rail, got " + rail, rail <= 52f);
     }
+
+    @Test public void theRailDividerHasEqualAirAboveAndBelow() {
+        float density = 1f;
+        float side = ReadingGlyphLayout.GLYPH_DP;
+        float centre = ReadingGlyphLayout.railDividerCentrePx(side, density);
+        float above = centre - side * ReadingGlyphLayout.GLYPH_INK_BOTTOM;
+        float below = side + ReadingGlyphLayout.RAIL_LINE_GAP_DP * density - centre;
+        assertEquals(above, below, 1e-3);
+        assertTrue("room for the hairline, got " + above, above > ReadingGlyphLayout.DIVIDER_DP);
+    }
 }

@@ -39,6 +39,11 @@ public final class ReadingGlyphLayout {
     public static final int DIVIDER_ALPHA = 64;
     /** How far the divider stops short of the capsule's top and bottom (and of the rail's cluster ends), dp. */
     public static final float DIVIDER_INSET_DP = 7f;
+    /** Down the rail: the air between the glyph box and the weather's line, and the divider's inset at each end, dp. */
+    public static final float RAIL_LINE_GAP_DP = 2f;
+    public static final float RAIL_DIVIDER_INSET_DP = 4f;
+    /** The lowest ink in a glyph box (the chip's pins), as a fraction of its side. */
+    public static final float GLYPH_INK_BOTTOM = 20.4f / 24f;
     /** The air on each side of the divider, dp. */
     public static final float DIVIDER_GAP_DP = 2.5f;
 
@@ -86,5 +91,17 @@ public final class ReadingGlyphLayout {
         if (step < 0) return inkLeftPx;
         float clamped = Math.min(1f, step / (float) ReadingGlyphs.STEPS);
         return inkLeftPx + Math.round(clamped * Math.max(0, inkRightPx - inkLeftPx));
+    }
+
+    /**
+     * Down the rail, where the hairline's centre stands below the glyph line's top: halfway between
+     * the lowest glyph ink and the weather's line, so the air above and below it is equal. At 22 dp
+     * the ink ends 18.7 dp down and the weather's line starts at 24 dp, so the hairline centres at
+     * 21.35 dp with 2.15 dp of air either side of its 1 dp.
+     */
+    public static float railDividerCentrePx(float glyphSidePx, float density) {
+        float inkBottom = glyphSidePx * GLYPH_INK_BOTTOM;
+        float weatherTop = glyphSidePx + RAIL_LINE_GAP_DP * density;
+        return (inkBottom + weatherTop) / 2f;
     }
 }
