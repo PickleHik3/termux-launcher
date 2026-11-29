@@ -63,6 +63,27 @@ public class ControlBarMorphTest {
         }
     }
 
+    /**
+     * Parity: the Workspaces end on the room the layout reads for the bar's form, and with the
+     * palette open (the one row) that is the keyboard-up room, whatever the palette's height.
+     */
+    @Test
+    public void thePaletteOpenKeepsTheKeyboardUpRoomForTheWorkspaces() {
+        for (Place place : Place.values()) {
+            State open = State.of(ControlBarForm.ONE_ROW, place, true);
+            State typing = State.of(ControlBarForm.ONE_ROW, place, false);
+            // The layout reads the room of the form's state without the palette.
+            State laidOut = State.of(open.form(), place, false);
+            assertEquals(typing, laidOut);
+            int room = Math.round(ControlBarMorph.roomDp(laidOut, place, false) * DENSITY);
+            int keyboardUp = Math.round(ControlBarMorph.roomDp(State.KEYBOARD_UP, place, false) * DENSITY);
+            assertEquals(keyboardUp, room);
+            // And the outline the bar draws reaches above that room by the palette alone.
+            float outline = ControlBarMorph.heightDp(open, place, false, PALETTE_DP);
+            assertEquals(ControlBarMorph.roomDp(State.KEYBOARD_UP, place, false) + PALETTE_DP, outline, 0f);
+        }
+    }
+
     @Test
     public void theCurveRunsFromZeroToOneAndNeverBack() {
         assertEquals(0f, ControlBarMorph.ease(0f), 0f);

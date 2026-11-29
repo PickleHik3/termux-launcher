@@ -463,15 +463,26 @@ public final class ControlBarView extends View {
         setClipToOutline(true);
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
+                // The morph's outline (ControlBarMorph), bottom-anchored inside the bounds: the
+                // glass is laid at the bounds and this clip is all that moves on a morph's frame.
+                float height = outlineHeightPx();
+                ControlBarMorph.outline(mOutlineRect, view.getWidth(), view.getHeight(), height);
+                float drawn = mOutlineRect[3] - mOutlineRect[1];
+                float top = ControlBarMorph.topCornerPx(mCornerPx, drawn);
                 if (mFlush) {
                     // Flush with the screen's bottom: the top corners round, the bottom ones are square.
-                    android.graphics.Path path = new android.graphics.Path();
-                    path.addRoundRect(0, 0, view.getWidth(), view.getHeight(), new float[] {
-                        mCornerPx, mCornerPx, mCornerPx, mCornerPx, 0f, 0f, 0f, 0f},
-                        android.graphics.Path.Direction.CW);
-                    outline.setConvexPath(path);
+                    float[] radii = mOutlineRadii;
+                    radii[0] = top;
+                    radii[1] = top;
+                    radii[2] = top;
+                    radii[3] = top;
+                    mOutlinePath.reset();
+                    mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
+                        mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
+                    outline.setConvexPath(mOutlinePath);
                 } else {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), mCornerPx);
+                    outline.setRoundRect(Math.round(mOutlineRect[0]), Math.round(mOutlineRect[1]),
+                        Math.round(mOutlineRect[2]), Math.round(mOutlineRect[3]), top);
                 }
             }
         });
@@ -488,7 +499,11 @@ public final class ControlBarView extends View {
     /** The rows to show; nothing happens when they are the ones shown. */
     public void setRows(@NonNull ControlBarRows rows) {
         if (rows.equals(mRows)) return;
+        // Home and a Workspace are two states: the parts fade over the morph between them.
+        boolean placeChanged = mRows == null || mRows.home != rows.home;
+        if (placeChanged) snapshotForMorph();
         mRows = rows;
+        if (placeChanged) retargetMorph(true);
         place();
         invalidate();
     }
@@ -501,7 +516,9 @@ public final class ControlBarView extends View {
     /** The bar's shape; nothing happens when it is the one shown. */
     public void setForm(@NonNull ControlBarForm form) {
         if (form == mKit.form) return;
+        snapshotForMorph();
         mKit.form = form;
+        retargetMorph(true);
         place();
         invalidate();
     }
@@ -679,7 +696,9 @@ public final class ControlBarView extends View {
     public void setAzBandPx(int px) {
         int band = Math.max(0, px);
         if (band == mAzBandPx) return;
+        snapshotForMorph();
         mAzBandPx = band;
+        retargetMorph(true);
         place();
         invalidate();
     }
@@ -687,6 +706,206 @@ public final class ControlBarView extends View {
     /** The band kept for Home's A–Z letters, px. */
     int azBandPx() {
         return mAzBandPx;
+    }
+
+    // ---- the state morph (ControlBarMorph) ------------------------------------------------------
+
+    /** The morph of the outline; null until the bar first has a state to stand in. */
+    @Nullable private ControlBarMorph.Run mMorph;
+    /** The palette's wanted height above the row, px; 0 while it is shut (control bar's search). */
+    private float mPalettePx;
+    /** The state's room the cells are placed in (bottom-anchored), px; 0 for none (a rail). */
+    private int mRoomPx;
+    /** The outline's height at the state's rest, px; -1 before the first. */
+    private int mTargetPx = -1;
+    @NonNull private final float[] mOutlineRect = new float[4];
+    @NonNull private final float[] mOutlineRadii = new float[8];
+    @NonNull private final android.graphics.Path mOutlinePath = new android.graphics.Path();
+    /** The leaving state's content, recorded once as a morph starts and faded out over it. */
+    @Nullable private Object mSnapNode;
+    /** The arriving state's content while a morph runs, faded in. */
+    @Nullable private Object mFreshNode;
+    /** The leaving content's room, px: it stays on the bottom edge as it fades. */
+    private int mSnapRoomPx;
+    private boolean mSnapShown;
+    private boolean mMorphPosted;
+    @NonNull private final Runnable mMorphFrame = this::morphFrame;
+    /** Told when the bounds the morph wants change: the layout reads {@link #morphBoundsPx}. */
+    @Nullable private Runnable mMorphListener;
+
+    void setMorphListener(@Nullable Runnable listener) {
+        mMorphListener = listener;
+    }
+
+    /**
+     * The control bar's search opened the palette in the bar's glass, {@code px} tall above its
+     * row (0 shuts it): the outline morphs to it; nothing is laid out per keystroke, only the
+     * bounds once per morph.
+     */
+    public void setPaletteHeightPx(float px) {
+        float height = Math.max(0f, px);
+        if (height == mPalettePx) return;
+        mPalettePx = height;
+        retargetMorph(false);
+    }
+
+    /** Whether the palette stands in the bar's glass (asked open). */
+    public boolean paletteOpen() {
+        return mPalettePx > 0f;
+    }
+
+    /** The state the bar shows now; null for a rail or before its rows are read. */
+    @Nullable
+    ControlBarMorph.State morphState() {
+        ControlBarRows rows = mRows;
+        // Before the front is read there is no place: the layout's thickness stands.
+        if (rows == null) return null;
+        return ControlBarMorph.State.of(mKit.form, ControlBarPlacement.Place.of(rows.home),
+            mPalettePx > 0f);
+    }
+
+    /** Works out the state's room and outline; morphs to it when it changed. */
+    private void retargetMorph(boolean crossfade) {
+        ControlBarMorph.State state = morphState();
+        if (state == null) {
+            mRoomPx = 0;
+            mTargetPx = -1;
+            if (mMorph != null) {
+                mMorph = null;
+                endMorphDrawing();
+                invalidateOutline();
+                notifyMorphBounds();
+            }
+            return;
+        }
+        ControlBarRows rows = mRows;
+        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows == null || rows.home);
+        boolean az = mAzBandPx > 0;
+        mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az) * mKit.density);
+        // The palette's px stand above the room as they are: the palette's own number.
+        int target = mRoomPx + (state.holdsPalette() ? Math.round(mPalettePx) : 0);
+        if (target == mTargetPx && mMorph != null) return;
+        mTargetPx = target;
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (mMorph == null) {
+            mMorph = new ControlBarMorph.Run(target);
+        } else {
+            // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
+            boolean jump = !isAttachedToWindow() || getHeight() <= 0
+                || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext());
+            mMorph.retarget(target, now, jump);
+            if (jump) endMorphDrawing();
+            if (!mMorph.doneAt(now)) postMorphFrame();
+        }
+        invalidateOutline();
+        notifyMorphBounds();
+    }
+
+    /**
+     * The bounds the layout gives the bar's row now, px: the larger of the morph's two ends
+     * while it runs, its target at rest; -1 for a rail (the layout's own thickness).
+     */
+    public int morphBoundsPx() {
+        if (mMorph == null) return -1;
+        return (int) Math.ceil(mMorph.boundsPx(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+    }
+
+    /** The outline's drawn height now, px: the view's height at rest or for a rail. */
+    private float outlineHeightPx() {
+        if (mMorph == null) return getHeight();
+        return mMorph.heightAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+    }
+
+    /** The palette's part of the outline drawn now, above the row, px: what the palette fills. */
+    public float paletteDrawnPx() {
+        if (mMorph == null) return 0f;
+        return Math.max(0f, outlineHeightPx() - mRoomPx);
+    }
+
+    /** Whether a morph is running. */
+    public boolean morphing() {
+        return mMorph != null && !mMorph.doneAt(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+    }
+
+    /** The row's top in the view, px: the cells stand bottom-anchored in the state's room. */
+    float contentTopPx() {
+        return mRoomPx > 0 ? getHeight() - mRoomPx : 0f;
+    }
+
+    /** The height the cells are placed in: the state's room, or the view's (a rail). */
+    private int contentHeightPx() {
+        return mRoomPx > 0 ? mRoomPx : getHeight();
+    }
+
+    private void notifyMorphBounds() {
+        if (mMorphListener != null) mMorphListener.run();
+    }
+
+    private void postMorphFrame() {
+        if (mMorphPosted) return;
+        mMorphPosted = true;
+        postOnAnimation(mMorphFrame);
+    }
+
+    /** One frame of a morph: the outline is re-aimed and the parts redrawn; nothing is laid out. */
+    private void morphFrame() {
+        mMorphPosted = false;
+        ControlBarMorph.Run morph = mMorph;
+        if (morph == null) return;
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        invalidateOutline();
+        invalidate();
+        if (morph.doneAt(now)) {
+            boolean shrinks = getHeight() != (int) Math.ceil(morph.targetPx());
+            morph.land();
+            endMorphDrawing();
+            // Shrinking: the bounds follow only now, once.
+            if (shrinks) notifyMorphBounds();
+            return;
+        }
+        postMorphFrame();
+    }
+
+    /** Lands any morph at once: the fail-safe when frames stop (detached). */
+    private void landMorph() {
+        removeCallbacks(mMorphFrame);
+        mMorphPosted = false;
+        if (mMorph == null) return;
+        boolean was = !mMorph.doneAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        mMorph.land();
+        endMorphDrawing();
+        invalidateOutline();
+        if (was) notifyMorphBounds();
+    }
+
+    private void endMorphDrawing() {
+        mSnapShown = false;
+    }
+
+    /**
+     * Records what the bar shows now, once, so the next state's parts fade in over it. A software
+     * build (below Android 10) has no node to record into: the arriving parts show at once.
+     */
+    private void snapshotForMorph() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
+            || getWidth() <= 0 || getHeight() <= 0 || !isAttachedToWindow()) {
+            mSnapShown = false;
+            return;
+        }
+        if (mSnapNode == null) mSnapNode = new android.graphics.RenderNode("control-bar-leaving");
+        android.graphics.RenderNode node = (android.graphics.RenderNode) mSnapNode;
+        int room = contentHeightPx();
+        node.setPosition(0, 0, getWidth(), room);
+        android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), room);
+        try {
+            drawContent(canvas);
+        } finally {
+            node.endRecording();
+        }
+        mSnapRoomPx = room;
+        mSnapShown = true;
     }
 
     // ---- placing ---------------------------------------------------------------------------------
@@ -709,7 +928,7 @@ public final class ControlBarView extends View {
 
     private void placeCells() {
         int width = getWidth();
-        int height = getHeight();
+        int height = contentHeightPx();
         mToolCells.clear();
         mToolOrder.clear();
         mPinnedCells.clear();
@@ -1104,6 +1323,52 @@ public final class ControlBarView extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        if (mRows == null) return;
+        float top = contentTopPx();
+        if (mSnapShown && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+                && canvas instanceof android.graphics.RecordingCanvas) {
+            drawCrossfade((android.graphics.RecordingCanvas) canvas, top);
+            return;
+        }
+        int save = canvas.save();
+        canvas.translate(0f, top);
+        drawContent(canvas);
+        canvas.restoreToCount(save);
+    }
+
+    /**
+     * A morph between two states' parts: the leaving ones (recorded once as it began) fade out and
+     * the arriving ones fade in, each on the bottom edge; their nodes' alphas are what changes.
+     */
+    @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.Q)
+    private void drawCrossfade(@NonNull android.graphics.RecordingCanvas canvas, float top) {
+        float shown = ControlBarMorph.ease(mMorph.fractionAt(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+        android.graphics.RenderNode leaving = (android.graphics.RenderNode) mSnapNode;
+        leaving.setAlpha(1f - shown);
+        int save = canvas.save();
+        canvas.translate(0f, getHeight() - mSnapRoomPx);
+        canvas.drawRenderNode(leaving);
+        canvas.restoreToCount(save);
+        if (mFreshNode == null) mFreshNode = new android.graphics.RenderNode("control-bar-arriving");
+        android.graphics.RenderNode arriving = (android.graphics.RenderNode) mFreshNode;
+        int room = Math.max(1, contentHeightPx());
+        arriving.setPosition(0, 0, getWidth(), room);
+        android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
+        try {
+            drawContent(fresh);
+        } finally {
+            arriving.endRecording();
+        }
+        arriving.setAlpha(shown);
+        save = canvas.save();
+        canvas.translate(0f, top);
+        canvas.drawRenderNode(arriving);
+        canvas.restoreToCount(save);
+    }
+
+    /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
+    private void drawContent(@NonNull Canvas canvas) {
         ControlBarRows rows = mRows;
         if (rows == null) return;
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
@@ -1126,6 +1391,19 @@ public final class ControlBarView extends View {
     }
 
     // ---- touch -----------------------------------------------------------------------------------
+
+    /** Touches reach the cells in their room's coordinates: the row stands at the bottom. */
+    @Override
+    public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        float top = contentTopPx();
+        if (top == 0f) return super.dispatchTouchEvent(event);
+        event.offsetLocation(0f, -top);
+        try {
+            return super.dispatchTouchEvent(event);
+        } finally {
+            event.offsetLocation(0f, top);
+        }
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     @Override
@@ -1421,8 +1699,9 @@ public final class ControlBarView extends View {
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         RectF cell = mPinnedCells.get(index);
-        mListener.onPinnedAppHeld(mPinnedFirst + index, new Rect(Math.round(cell.left), Math.round(cell.top),
-            Math.round(cell.right), Math.round(cell.bottom)));
+        int top = Math.round(contentTopPx());
+        mListener.onPinnedAppHeld(mPinnedFirst + index, new Rect(Math.round(cell.left),
+            Math.round(cell.top) + top, Math.round(cell.right), Math.round(cell.bottom) + top));
     }
 
     /**
@@ -1499,8 +1778,9 @@ public final class ControlBarView extends View {
     /** The reading slot's pill in view coordinates, whole pixels. */
     @NonNull
     Rect readingCell() {
-        return new Rect(Math.round(mReading.left), Math.round(mReading.top),
-            Math.round(mReading.right), Math.round(mReading.bottom));
+        int top = Math.round(contentTopPx());
+        return new Rect(Math.round(mReading.left), Math.round(mReading.top) + top,
+            Math.round(mReading.right), Math.round(mReading.bottom) + top);
     }
 
     /** Whether the badge stands for a Workspace, whose menu a hold opens (Home's has none yet). */
@@ -1523,6 +1803,7 @@ public final class ControlBarView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        landMorph();
         removeCallbacks(mHold);
         mSystemWatch.stop();
         if (mPressAnimator != null) mPressAnimator.cancel();
@@ -1928,7 +2209,7 @@ public final class ControlBarView extends View {
 
         @Override
         protected int getVirtualViewAt(float x, float y) {
-            return virtualViewAt(x, y);
+            return virtualViewAt(x, y - contentTopPx());
         }
 
         @Override
@@ -1949,6 +2230,7 @@ public final class ControlBarView extends View {
             node.setContentDescription(label != null ? label : "");
             Rect rect = new Rect();
             if (bounds != null) bounds.round(rect);
+            rect.offset(0, Math.round(contentTopPx()));
             node.setBoundsInParent(rect);
             if (label == null) return;
             if (id == BADGE_NODE) {

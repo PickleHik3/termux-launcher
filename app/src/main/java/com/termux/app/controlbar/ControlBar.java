@@ -487,6 +487,60 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mAzRowListener = listener;
     }
 
+    // ---- the command palette in the bar's glass (control bar refinement, wave 3) ---------------
+
+    /** Who lays the bar out again when the morph's bounds change (once per morph). */
+    void setMorphListener(@Nullable Runnable listener) {
+        mView.setMorphListener(listener);
+    }
+
+    /**
+     * The control bar's search opened the palette in the bar's glass, {@code heightPx} tall above
+     * its row, or shut it (0): the outline morphs to it, the bar stands in its one row while it is
+     * open, and the search tool is lit. A rail holds no palette: the palette stands beside it in
+     * its own glass ({@link #holdsPalette}).
+     */
+    public void setPalette(float heightPx) {
+        boolean wasOpen = mView.paletteOpen();
+        mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
+        if (wasOpen != mView.paletteOpen()) {
+            mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
+                : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+            // The form follows: one row while the palette is open.
+            if (mAzRowListener != null) mAzRowListener.run();
+        }
+    }
+
+    /** Whether the bar can hold the palette in its glass: a row can, a rail cannot. */
+    public boolean holdsPalette() {
+        return !mView.form().isRail();
+    }
+
+    /** Whether the palette stands in the bar's glass. */
+    public boolean paletteOpen() {
+        return mView.paletteOpen();
+    }
+
+    /** The palette's part of the bar's outline drawn on this frame, px. */
+    public float paletteDrawnPx() {
+        return mView.paletteDrawnPx();
+    }
+
+    /** The bounds the morph asks the layout for, px; -1 for a rail. */
+    int morphBoundsPx() {
+        return mView.morphBoundsPx();
+    }
+
+    /** Whether the bar's outline is morphing on this frame. */
+    public boolean morphing() {
+        return mView.morphing();
+    }
+
+    /** The bar's row (its room, without the palette's part) in the view, px from its top. */
+    public float rowTopPx() {
+        return mView.contentTopPx();
+    }
+
     /**
      * Whether the bar is asked to carry Home's A–Z as a row of its card: the letters stand at the
      * bottom, Home is in front and there is a row to carry. A rail still does not
@@ -761,7 +815,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasNavigating = mNavigatingSeen;
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
-        mView.setLitTool(mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+        mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
+            : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
         ControlBarRows rows = ControlBarRows.of(front(), mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
