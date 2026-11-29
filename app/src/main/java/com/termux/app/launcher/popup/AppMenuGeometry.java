@@ -62,6 +62,18 @@ public final class AppMenuGeometry {
     }
 
     /**
+     * How far a block slab's content must stand in from its top and bottom so a corner of the
+     * content, {@code sidePx} in from the slab's side, lies inside the corner arc of radius
+     * {@code radiusPx}: the arc's height at that distance from the side. Zero once the side
+     * inset alone clears the arc.
+     */
+    public static float blockCornerInsetPx(float radiusPx, float sidePx) {
+        if (radiusPx <= 0f || sidePx >= radiusPx) return 0f;
+        float across = radiusPx - Math.max(0f, sidePx);
+        return radiusPx - (float) Math.sqrt(radiusPx * radiusPx - across * across);
+    }
+
+    /**
      * Which of the three shades group {@code index} takes: one step per group from the top, the
      * way Launcher3 hands out popup_shade_first, second and third.
      */
