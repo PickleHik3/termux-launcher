@@ -46,8 +46,9 @@ import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
  * subject: the frame itself through the mask, one rect over the subject's bounds with a shader
  * that composes the frame with the mask (no offscreen layer), at the subject's offset; then the
  * dim. Per frame of a slide that is the frame, the patch's rect and the subject's rect: three
- * draws, nothing allocated. Glass does not read this view: it keeps sampling the stored frame at
- * the pan, which is the photo (ticket 473 re-cuts it on settle).</p>
+ * draws, nothing allocated. Glass does not read this view: it samples the stored frame at the pan,
+ * which the blur cache re-cuts from the composed picture when the row rests where the layers part
+ * (ticket 473); radius 0, this view's own frame, always stays the photo.</p>
  */
 public final class WallpaperBackdropView extends View {
 
@@ -188,6 +189,18 @@ public final class WallpaperBackdropView extends View {
         mSubjectX = subjectX;
         mSubjectY = subjectY;
         if (mFrame != null && mLayers != null) invalidate();
+    }
+
+    /**
+     * The offsets this view draws the layers at, into {@code out} in
+     * {@link com.termux.app.wall.LayeredPhotoLayers#answerInto}'s background and subject slots:
+     * glass's re-cut names its picture from the same answer (ticket 473's parity test).
+     */
+    public void copyLayerOffsets(@NonNull float[] out) {
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_BACKGROUND_X] = mBackgroundX;
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_BACKGROUND_Y] = mBackgroundY;
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_SUBJECT_X] = mSubjectX;
+        out[com.termux.app.wall.LayeredPhotoLayers.OUT_SUBJECT_Y] = mSubjectY;
     }
 
     /** True while any layer is off its rest. */

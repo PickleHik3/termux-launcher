@@ -56,4 +56,13 @@
     <item name="wallpaper_framing_cancel" type="id" />
     <item name="wallpaper_framing_preview" type="id" />
     <item name="wallpaper_framing_apply" type="id" />
+
+    <!-- The Layered photo making screen (LayeredPhotoScreen). -->
+    <item name="layered_photo_preview" type="id" />
+    <item name="layered_photo_step" type="id" />
+    <item name="layered_photo_progress" type="id" />
+    <item name="layered_photo_message" type="id" />
+    <item name="layered_photo_slider" type="id" />
+    <item name="layered_photo_start" type="id" />
+    <item name="layered_photo_end" type="id" />
 </resources>

@@ -94,4 +94,23 @@ public class VideoCropTest {
             }
         }
     }
+
+    @Test
+    public void aChosenRectIsWhatTheTargetShows() {
+        float[] m = new float[16];
+        float[] rect = {0.25f, 0.1f, 0.75f, 0.9f};
+        VideoCrop.fillFromRect(m, IDENTITY, 0, rect, new float[2]);
+        assertArrayEquals(new float[] {0.25f, 0.1f}, map(m, 0f, 0f), EPS);
+        assertArrayEquals(new float[] {0.75f, 0.9f}, map(m, 1f, 1f), EPS);
+    }
+
+    @Test
+    public void theCoverRectThroughFillFromRectIsFill() {
+        float[] viaFill = new float[16];
+        float[] viaRect = new float[16];
+        VideoCrop.fill(viaFill, FLIP_Y, 320, 320, 90, 1080, 2400);
+        VideoCrop.fillFromRect(viaRect, FLIP_Y, 90, VideoCrop.coverRect(320, 320, 1080, 2400),
+            new float[2]);
+        assertArrayEquals(viaFill, viaRect, 0f);
+    }
 }

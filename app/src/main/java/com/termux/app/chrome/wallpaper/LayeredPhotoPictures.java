@@ -108,8 +108,12 @@ public final class LayeredPhotoPictures {
         return frameWidth == width && frameHeight == height;
     }
 
-    /** Lets go of both pictures' pixels. Only after no view draws them any more. */
-    public void recycle() {
+    /**
+     * Lets go of both pictures' pixels. Only after no view draws them any more. Under this
+     * object's lock, which glass's re-cut holds while it copies them on its worker
+     * ({@link LayeredFrameComposer}).
+     */
+    public synchronized void recycle() {
         if (!patch.isRecycled()) patch.recycle();
         if (!mask.isRecycled()) mask.recycle();
     }

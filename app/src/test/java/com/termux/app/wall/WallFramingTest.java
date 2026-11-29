@@ -192,4 +192,103 @@ public class WallFramingTest {
         WallFraming.uprightToRawInto(upright, 400, 300, 270, out);
         assertArrayEquals(new float[] {180, 10, 380, 110}, out, EPS);
     }
+
+    @Test
+    public void theHomeRectIsTheHomeViewInThePhotosPixels() {
+        WallFraming f = photo(6000, 4000, 0f);
+        f.set(1000f, 500f, 1f);
+        float[] home = new float[4];
+        f.homeRectInto(home);
+        assertArrayEquals(new float[] {1000, 500, 1000 + SW, 500 + SH}, home, EPS);
+    }
+
+    @Test
+    public void theCanvasAroundTheDefaultHomeIsTheDefaultCanvas() {
+        // A Layered photo framed where the step opened is cut exactly as before framing existed.
+        float[] margins = new float[4];
+        LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, margins);
+        int[] canvas = new int[4];
+        int[] home = new int[4];
+        WallCanvas.defaultFraming(9000, 3000, SW, SH, WallCanvas.STANDARD_REACH_LEFT,
+            WallCanvas.STANDARD_REACH_RIGHT, margins, canvas, home);
+        int[] around = new int[4];
+        WallFraming.canvasAroundHomeInto(home, 9000, 3000, SW, SH, WallCanvas.STANDARD_REACH_LEFT,
+            WallCanvas.STANDARD_REACH_RIGHT, margins, around);
+        for (int i = 0; i < 4; i++) assertEquals("side " + i, canvas[i], around[i], 2);
+    }
+
+    @Test
+    public void theCanvasAroundAMovedHomeStaysInsideThePhoto() {
+        float[] margins = new float[4];
+        LayeredPhotoLayers.marginsInto(0f, WallCanvas.STANDARD_REACH_RIGHT, margins);
+        // Home view at the photo's right edge, zoomed in: no reach is left on the right.
+        int[] home = {5000 - 540, 1000, 5000, 1000 + 1200};
+        int[] around = new int[4];
+        WallFraming.canvasAroundHomeInto(home, 5000, 4000, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT,
+            margins, around);
+        assertEquals(5000, around[WallCanvas.RIGHT]);
+        assertEquals(home[WallCanvas.LEFT] - Math.round(margins[WallCanvas.LEFT] * 540), around[WallCanvas.LEFT], 1);
+        assertTrue(around[WallCanvas.TOP] < home[WallCanvas.TOP]);
+        assertTrue(around[WallCanvas.BOTTOM] > home[WallCanvas.BOTTOM] && around[WallCanvas.BOTTOM] <= 4000);
+    }
+
+    // ---- A video: opens on the centre cover, no reach until it is moved ----------------------
+
+    private static WallFraming video(int width, int height) {
+        WallFraming f = new WallFraming();
+        f.reset(width, height, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, true);
+        return f;
+    }
+
+    @Test
+    public void aVideoOpensOnTheCentreCoverWithNoReach() {
+        // 16:9 landscape, 1920 x 1080: the cover is its full height, centred across.
+        WallFraming f = video(1920, 1080);
+        int[] canvas = new int[4];
+        int[] home = new int[4];
+        WallCanvas.defaultFraming(1920, 1080, SW, SH, 0f, 0f, null, canvas, home);
+        assertEquals(home[WallCanvas.LEFT], f.homeLeft(), EPS);
+        assertEquals(0f, f.homeTop(), EPS);
+        assertTrue(f.reachHeld());
+        assertEquals(0, f.reachPx(WallCanvas.LEFT));
+        assertEquals("picture is on offer but not yet asked for", 0, f.reachPx(WallCanvas.RIGHT));
+        int[] size = new int[2];
+        f.storedSizeInto(size);
+        assertEquals(SW, size[0]);
+    }
+
+    @Test
+    public void movingTheVideoGivesTheReachThePictureOffers() {
+        WallFraming f = video(1920, 1080);
+        f.dragBy(200f, 0f);
+        assertTrue(!f.reachHeld());
+        // Dragged right: the photo moves right under the overlay, the home view slides left.
+        assertTrue(f.reachPx(WallCanvas.RIGHT) > 0);
+        assertTrue(f.reachPx(WallCanvas.RIGHT) <= SW / 2);
+        assertHomeCovered(f);
+    }
+
+    @Test
+    public void zoomingOrAnyChangeReleasesTheHold() {
+        WallFraming zoomed = video(1920, 1080);
+        zoomed.zoomBy(1f, 0f, 0f);
+        assertTrue("a no-op zoom changes nothing", zoomed.reachHeld());
+        zoomed.zoomBy(1.5f, 0f, 0f);
+        assertTrue(!zoomed.reachHeld());
+        WallFraming noop = video(1920, 1080);
+        noop.dragBy(0f, 0f);
+        noop.set(noop.homeLeft(), noop.homeTop(), noop.unit());
+        assertTrue("restoring the same framing keeps the hold", noop.reachHeld());
+        noop.set(noop.homeLeft() - 10f, noop.homeTop(), noop.unit());
+        assertTrue(!noop.reachHeld());
+    }
+
+    @Test
+    public void aPhotoNeverHoldsItsReach() {
+        assertTrue(!photo(3600, 2400, 0f).reachHeld());
+        WallFraming f = new WallFraming();
+        f.reset(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, false);
+        assertTrue(!f.reachHeld());
+        assertEquals(SW / 2, f.reachPx(WallCanvas.RIGHT));
+    }
 }

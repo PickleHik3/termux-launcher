@@ -5550,6 +5550,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
         placeLayeredPhoto(offsetPx);
+        if (mScene != null) mScene.setWallPanPx(offsetPx);
         // Terl's glass on the stored frame samples it at the parallax offset, so it follows a
         // Home page change as the dock does; a transform alone redraws nothing.
         if (mTerlGlassWear != null) mTerlGlassWear.invalidateStored();
@@ -9818,8 +9819,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         placeLayeredPhoto(mWallpaperParallax.offsetPx());
                     }
                 });
+            // Glass's shared frame is re-cut where the layers part, once the row rests (#473).
+            mLayeredPhoto.setGlassHost(com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper
+                .glassHost(main, () -> mChrome == null ? null : mChrome.blurCache(),
+                    this::wallpaperRowAtRest));
         }
         return mLayeredPhoto;
+    }
+
+    /**
+     * True while the wallpaper's row stands exactly on a stop and nothing moves it: no drag or
+     * slide of the wall, no settle of the pan, no Home swipe or window nudge part way.
+     */
+    private boolean wallpaperRowAtRest() {
+        if (mWallpaperParallaxHeld || mWallpaperParallaxSettle != null
+            || mPaneWallController == null || mPaneWallController.wall().isMoving()) {
+            return false;
+        }
+        float at = mPaneWallController.rowPosition();
+        return Math.abs(at - Math.round(at)) < 1e-3f;
     }
 
     /**
@@ -22200,6 +22218,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .photo(sourceUri, portraitWidth, portraitHeight, pageLeftOfHome, output));
     }
 
+    /**
+     * The wallpaper page's Layered photo: the making screen picks, frames and makes on its own,
+     * shaped like {@link #launchWallpaperFraming} for the portrait screen and the page left of
+     * Home page 1 now. Its Apply tells the launcher through {@link #onHomeWallpaperApplied}.
+     */
+    private void launchLayeredPhoto() {
+        Rect screenRect = getSystemWallpaperFrameRect();
+        int portraitWidth = Math.max(1, Math.min(screenRect.width(), screenRect.height()));
+        int portraitHeight = Math.max(1, Math.max(screenRect.width(), screenRect.height()));
+        boolean pageLeftOfHome = mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
+        com.termux.app.chrome.wallpaper.LayeredPhotoActivity.setLanding(
+            app -> onHomeWallpaperApplied(app, true));
+        try {
+            startActivity(com.termux.app.chrome.wallpaper.LayeredPhotoActivity.pickIntent(this,
+                portraitWidth, portraitHeight, pageLeftOfHome));
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Opening the Layered photo screen failed", e);
+            showToast(getString(R.string.error_wallpaper_set_failed), true);
+        }
+    }
+
     private void handleWallpaperFramingResult(@Nullable Integer resultCode) {
         int code = resultCode == null ? RESULT_CANCELED : resultCode;
         if (code == RESULT_CANCELED) {
@@ -26506,6 +26545,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     new com.termux.app.chrome.wallpaper.WallpaperLiveHost(TermuxActivity.this, picker,
                         () -> applyHomeWallpaperInPlace(true));
                 liveHost.setHeldReasonSource(() -> mScene == null ? null : mScene.heldReason());
+                liveHost.setPageLeftOfHomeSource(
+                    () -> mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0);
                 liveHost.setVideoSource(new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource() {
                     @Override
                     public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u) {
@@ -26652,6 +26693,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // becomes the page's pending choice in place (returnFromWallpaperPhoto).
                 mSetupPickerPhotoTrip = true;
                 launchManagedWallpaperPicker(slot, back);
+            }
+
+            @Override public void onPickLayeredPhoto() {
+                launchLayeredPhoto();
             }
 
             @Override public void onApplied(

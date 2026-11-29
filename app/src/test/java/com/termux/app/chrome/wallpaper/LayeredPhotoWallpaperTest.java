@@ -171,6 +171,44 @@ public class LayeredPhotoWallpaperTest {
         assertTrue(layout.margin[WallCanvas.RIGHT] >= 5);
     }
 
+    @Test
+    public void framingFollowsTheHomeViewTheUserFramed() throws IOException {
+        File photo = new File(filesDir, "wide.png");
+        writePng(photo, 4000, 2000);
+        // The framing step's whole photo and its record: a home view zoomed in at the left.
+        int[] home = {800, 400, 1300, 1400};
+        assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(4000, 2000, home, 4000, 2000,
+            new int[] {0, 0, 4000, 2000})));
+        File dir = new File(filesDir, "made");
+        assertTrue(LayeredPhotoWallpaper.keepHomeView(photo, dir));
+        File to = new File(filesDir, "framed.png");
+        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true,
+            new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(to.getPath(), o);
+        WallCanvasRecord record = WallCanvasRecord.read(to, o.outWidth, o.outHeight);
+        assertNotNull(record);
+        assertNotNull(record.source);
+        // The home view sits where it was framed: 1000 photo px tall, five per screen pixel.
+        int[] canvas = record.source;
+        float scale = (float) record.pictureWidth / (canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT]);
+        assertEquals(800, canvas[WallCanvas.LEFT] + record.home[WallCanvas.LEFT] / scale, 6f);
+        assertEquals(400, canvas[WallCanvas.TOP] + record.home[WallCanvas.TOP] / scale, 6f);
+        assertEquals(200f, record.home[WallCanvas.BOTTOM] - record.home[WallCanvas.TOP], 1f);
+        // Reach and margins around it, inside the photo.
+        assertTrue(canvas[WallCanvas.LEFT] < 800 && canvas[WallCanvas.RIGHT] > 1300);
+        assertTrue(canvas[WallCanvas.TOP] < 400 && canvas[WallCanvas.BOTTOM] > 1400);
+        // Without the record the default framing is used.
+        File other = new File(filesDir, "framed2.png");
+        assertTrue(LayeredPhotoWallpaper.frame(photo, other, 100, 200, true,
+            new File(filesDir, "missing")));
+        android.graphics.BitmapFactory.decodeFile(other.getPath(), o);
+        WallCanvasRecord plain = WallCanvasRecord.read(other, o.outWidth, o.outHeight);
+        assertNotNull(plain);
+        assertEquals(0, plain.source[WallCanvas.TOP]);
+    }
+
     private static void writePng(File file, int width, int height) throws IOException {
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(file, false)) {
@@ -411,6 +449,186 @@ public class LayeredPhotoWallpaperTest {
         LayeredPhotoLayers.writeRest(rest);
         assertArrayEquals(rest, module.offsets(), 0f);
         assertTrue(loads.isEmpty());
+    }
+
+    // ---- glass's shared frame (#473) ----
+
+    /** The activity's side of the re-cut: a recording sink, a hand-run clock and rest. */
+    private static final class FakeGlass implements LayeredPhotoWallpaper.GlassHost,
+        com.termux.app.chrome.CompositionSink {
+        final List<String> calls = new ArrayList<>();
+        final List<Long> wanted = new ArrayList<>();
+        final List<Runnable> posted = new ArrayList<>();
+        boolean atRest = true;
+        long now;
+
+        @Override public com.termux.app.chrome.CompositionSink glassFrame() {
+            return this;
+        }
+
+        @Override public boolean rowAtRest() {
+            return atRest;
+        }
+
+        @Override public void postDelayed(Runnable check, long delayMs) {
+            posted.add(check);
+        }
+
+        @Override public void cancel(Runnable check) {
+            posted.remove(check);
+        }
+
+        @Override public long uptimeMs() {
+            return now;
+        }
+
+        @Override public void holdComposition() {
+            calls.add("hold");
+        }
+
+        @Override public void wantComposition(long key,
+                                              com.termux.app.chrome.WallpaperBlurCache.Composer composer) {
+            calls.add("want");
+            wanted.add(key);
+            assertEquals(key == com.termux.app.wall.LayeredGlassFrame.FLAT, composer == null);
+        }
+
+        /** The pan stood still long enough: the posted check runs. */
+        void quiet() {
+            now += LayeredPhotoWallpaper.REST_CHECK_QUIET_MS;
+            List<Runnable> due = new ArrayList<>(posted);
+            posted.clear();
+            for (Runnable check : due) check.run();
+        }
+
+        long lastWanted() {
+            return wanted.get(wanted.size() - 1);
+        }
+    }
+
+    private LayeredPhotoWallpaper layeredWithGlass(FakeGlass glass) throws IOException {
+        madeFolder(ID);
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        sync(module);
+        module.setGlassHost(glass);
+        return module;
+    }
+
+    @Test
+    public void glassIsCutFromTheSameOffsetsTheWallpapersViewDraws() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        int[] extents = {0, 0, 1000, 0};
+        // A slide to Home page 2 and its last frame.
+        module.place(view, 120f, PageKind.HOME, 1080, 2400, extents);
+        module.place(view, 270f, PageKind.HOME, 1080, 2400, extents);
+        assertEquals("one hold for the whole slide", java.util.Arrays.asList("hold"), glass.calls);
+        glass.quiet();
+
+        assertEquals(java.util.Arrays.asList("hold", "want"), glass.calls);
+        long key = glass.lastWanted();
+        float[] drawn = new float[LayeredPhotoLayers.OUT_SIZE];
+        LayeredPhotoLayers.writeRest(drawn);
+        view.copyLayerOffsets(drawn);
+        assertEquals("parity: glass's key is the view's answer",
+            com.termux.app.wall.LayeredGlassFrame.keyFor(drawn, true), key);
+        assertEquals(Math.round(drawn[LayeredPhotoLayers.OUT_SUBJECT_X]),
+            com.termux.app.wall.LayeredGlassFrame.subjectX(key));
+        assertTrue(com.termux.app.wall.LayeredGlassFrame.subjectX(key) != 0);
+        assertEquals(key, module.toldGlassKey());
+    }
+
+    @Test
+    public void backOnHomePageOneGlassGoesBackToThePhoto() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        int[] extents = {0, 0, 1000, 0};
+        module.place(view, 270f, PageKind.HOME, 1080, 2400, extents);
+        glass.quiet();
+        module.place(view, 100f, PageKind.HOME, 1080, 2400, extents);
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, extents);
+        glass.quiet();
+
+        assertEquals(java.util.Arrays.asList("hold", "want", "hold", "want"), glass.calls);
+        assertEquals(com.termux.app.wall.LayeredGlassFrame.FLAT, glass.lastWanted());
+    }
+
+    @Test
+    public void aRowThatDoesNotRestYetIsAskedAgainOnItsNextMove() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        int[] extents = {0, 0, 1000, 0};
+        glass.atRest = false;
+        module.place(view, 200f, PageKind.HOME, 1080, 2400, extents);
+        glass.quiet();
+        assertEquals("a finger holds the page: glass stays held", java.util.Arrays.asList("hold"), glass.calls);
+        assertTrue("and nothing polls", glass.posted.isEmpty());
+
+        glass.atRest = true;
+        module.place(view, 270f, PageKind.HOME, 1080, 2400, extents);
+        assertEquals("still one hold", java.util.Arrays.asList("hold"), glass.calls);
+        glass.quiet();
+        assertEquals(java.util.Arrays.asList("hold", "want"), glass.calls);
+    }
+
+    @Test
+    public void aCheckThatComesEarlyWaitsForThePanToStandStill() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        int[] extents = {0, 0, 1000, 0};
+        module.place(view, 200f, PageKind.HOME, 1080, 2400, extents);
+        glass.now += LayeredPhotoWallpaper.REST_CHECK_QUIET_MS - 1;
+        module.place(view, 270f, PageKind.HOME, 1080, 2400, extents);
+        // The first check runs as posted, a hair after the last move: it posts itself again.
+        Runnable check = glass.posted.remove(0);
+        check.run();
+        assertEquals(java.util.Arrays.asList("hold"), glass.calls);
+        assertEquals(1, glass.posted.size());
+        glass.quiet();
+        assertEquals(java.util.Arrays.asList("hold", "want"), glass.calls);
+    }
+
+    @Test
+    public void withAnimationsOffGlassIsNeverHeldOrCut() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        madeFolder(ID);
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        module.sync(prefs, true, placement(FRAME_W, FRAME_H), false);
+        module.setGlassHost(glass);
+        module.place(new WallpaperBackdropView(app), 270f, PageKind.HOME, 1080, 2400,
+            new int[] {0, 0, 1000, 0});
+        assertTrue(glass.calls.isEmpty());
+        assertTrue(glass.posted.isEmpty());
+    }
+
+    @Test
+    public void aPlainPhotoNeverTouchesGlass() {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        sync(module);
+        module.setGlassHost(glass);
+        module.place(new WallpaperBackdropView(app), 270f, PageKind.HOME, 1080, 2400,
+            new int[] {0, 0, 1000, 0});
+        module.release();
+        assertTrue(glass.calls.isEmpty());
+    }
+
+    @Test
+    public void lettingThePicturesGoPutsGlassBackOnThePhoto() throws IOException {
+        FakeGlass glass = new FakeGlass();
+        LayeredPhotoWallpaper module = layeredWithGlass(glass);
+        module.place(new WallpaperBackdropView(app), 270f, PageKind.HOME, 1080, 2400,
+            new int[] {0, 0, 1000, 0});
+        glass.quiet();
+        module.release();
+        assertEquals(java.util.Arrays.asList("hold", "want", "want"), glass.calls);
+        assertEquals(com.termux.app.wall.LayeredGlassFrame.FLAT, glass.lastWanted());
     }
 
     @Test

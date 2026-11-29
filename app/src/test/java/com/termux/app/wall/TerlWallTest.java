@@ -12,6 +12,34 @@ import org.junit.Test;
 /** v1's wall under Terl: Home's pages, and the AI page left of Home 1 while it is on. */
 public class TerlWallTest {
 
+    @Test public void theRowUnderTerlHoldsHomePagesAlone() {
+        assertEquals(3, TerlWall.rowCount(3, false));
+        assertEquals(0, TerlWall.rowIndex(PageKind.HOME, 0, 3, false));
+        assertEquals(2, TerlWall.rowIndex(PageKind.HOME, 2, 3, false));
+        assertEquals(2, TerlWall.rowIndex(PageKind.HOME, 9, 3, false));
+        assertEquals(1, TerlWall.rowCount(0, false));
+    }
+
+    @Test public void theAiPageIsTheRowsFirstStopLeftOfHomeOne() {
+        assertEquals(4, TerlWall.rowCount(3, true));
+        assertEquals(0, TerlWall.rowIndex(PageKind.ASSISTANT, 0, 3, true));
+        assertEquals(1, TerlWall.rowIndex(PageKind.HOME, 0, 3, true));
+        assertEquals(3, TerlWall.rowIndex(PageKind.HOME, 2, 3, true));
+    }
+
+    @Test public void theAiPageGivesTheAnchoredPanItsLeftReach() {
+        int anchor = TerlWall.rowIndex(PageKind.HOME, 0, 2, true);
+        int count = TerlWall.rowCount(2, true);
+        assertEquals(0f, WallCanvas.anchoredPanPx(anchor, count, anchor, 100, 60), 1e-4f);
+        assertEquals(-100f, WallCanvas.anchoredPanPx(0f, count, anchor, 100, 60), 1e-4f);
+        assertEquals(-50f, WallCanvas.anchoredPanPx(0.5f, count, anchor, 100, 60), 1e-4f);
+        assertEquals(60f, WallCanvas.anchoredPanPx(2f, count, anchor, 100, 60), 1e-4f);
+        // Without the AI page Home 1 is the first stop: no left reach to use.
+        assertEquals(0f, WallCanvas.anchoredPanPx(0f, 2, 0, 100, 60), 1e-4f);
+        assertEquals(0f, WallParallax.pageFraction(0f, count), 1e-4f);
+        assertEquals(1f, WallParallax.pageFraction(2f, count), 1e-4f);
+    }
+
     @Test public void underTerlOnlyHomePagesAreLaidOut() {
         assertTrue(TerlWall.laysOut(PageKind.HOME, true));
         assertFalse(TerlWall.laysOut(PageKind.TERMINAL, true));

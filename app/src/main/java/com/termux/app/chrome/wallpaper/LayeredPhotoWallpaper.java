@@ -15,7 +15,10 @@ import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
 import com.termux.ai.LayeredStore;
+import com.termux.app.chrome.CompositionSink;
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.WallpaperBlurCache;
+import com.termux.app.wall.LayeredGlassFrame;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
@@ -23,6 +26,7 @@ import com.termux.app.page.PageKind;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
+import com.termux.app.wall.WallFraming;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
 import com.termux.shared.logger.Logger;
@@ -65,6 +69,63 @@ public final class LayeredPhotoWallpaper {
     public interface Listener {
         void onPicturesChanged();
     }
+
+    /**
+     * What re-cutting glass's shared frame needs from the activity (ticket 473): the frame, whether
+     * the row rests, and a main-thread clock. {@link #glassHost} builds it from a handler.
+     */
+    public interface GlassHost {
+        /** The shared frame glass samples; null while there is none. */
+        @Nullable CompositionSink glassFrame();
+
+        /** True while the row stands exactly on a page and nothing moves it. */
+        boolean rowAtRest();
+
+        /** Runs {@code check} on the main thread after {@code delayMs}. */
+        void postDelayed(@NonNull Runnable check, long delayMs);
+
+        /** Forgets {@code check} if it has not run. */
+        void cancel(@NonNull Runnable check);
+
+        /** Uptime, ms. */
+        long uptimeMs();
+    }
+
+    /** A {@link GlassHost} on {@code main}'s looper. */
+    @NonNull
+    public static GlassHost glassHost(@NonNull android.os.Handler main,
+                                      @NonNull java.util.function.Supplier<CompositionSink> frame,
+                                      @NonNull java.util.function.BooleanSupplier rowAtRest) {
+        return new GlassHost() {
+            @Nullable @Override public CompositionSink glassFrame() {
+                return frame.get();
+            }
+
+            @Override public boolean rowAtRest() {
+                return rowAtRest.getAsBoolean();
+            }
+
+            @Override public void postDelayed(@NonNull Runnable check, long delayMs) {
+                main.postDelayed(check, delayMs);
+            }
+
+            @Override public void cancel(@NonNull Runnable check) {
+                main.removeCallbacks(check);
+            }
+
+            @Override public long uptimeMs() {
+                return android.os.SystemClock.uptimeMillis();
+            }
+        };
+    }
+
+    /**
+     * How long the pan must stand still before the row is asked whether it rests. Not a tuning of
+     * when glass changes: the row's own state decides; this only keeps the question off the
+     * frames of a slide, which move the pan every frame.
+     */
+    @VisibleForTesting
+    static final long REST_CHECK_QUIET_MS = 120L;
 
     /** Makes the pictures; {@link LayeredPhotoPictures#load} outside tests. */
     @VisibleForTesting
@@ -143,7 +204,8 @@ public final class LayeredPhotoWallpaper {
         String error;
         try {
             int[] portrait = ManagedWallpaper.portraitSize(app);
-            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app))) {
+            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app),
+                new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
             error = setter.set(app, framed);
@@ -157,6 +219,8 @@ public final class LayeredPhotoWallpaper {
             ShaderStore.apply(app, prefs, WallpaperMotion.photo());
         }
         remember(prefs, dir.getName());
+        // Applied again after the making screen changed its front: the held pictures are stale.
+        sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
         return null;
     }
@@ -167,6 +231,27 @@ public final class LayeredPhotoWallpaper {
             TermuxAppSharedPreferences.build(context.getApplicationContext(), false);
         if (preferences != null) forget(preferences.getSharedPreferences());
     }
+
+    /**
+     * The name the user's framing is kept under in a Layered photo's folder: its home view record
+     * ({@link WallCanvasRecord#fileFor}) names the home view in the folder's photo's pixels. A
+     * folder without one (made from the shell) is framed by the canvas's default.
+     */
+    public static final String HOME_VIEW_NAME = "home";
+
+    /**
+     * Keeps the framing written beside {@code framedPhoto} (the framing step's whole photo) as the
+     * home view of the Layered photo in {@code dir}; the folder is made when missing. Any thread.
+     */
+    public static boolean keepHomeView(@NonNull File framedPhoto, @NonNull File dir) {
+        if (!WallCanvasRecord.fileFor(framedPhoto).isFile()) return false;
+        if (!dir.isDirectory() && !dir.mkdirs()) return false;
+        WallCanvasRecord.carry(framedPhoto, new File(dir, HOME_VIEW_NAME));
+        return WallCanvasRecord.fileFor(new File(dir, HOME_VIEW_NAME)).isFile();
+    }
+
+    /** Counts applies, so the same id applied again (its layers changed) loads its pictures again. */
+    private static volatile int sRevision;
 
     /** Where the framed picture is cut to before it is set; removed once set. */
     @VisibleForTesting
@@ -186,6 +271,19 @@ public final class LayeredPhotoWallpaper {
     @WorkerThread
     static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
                          boolean pageLeftOfHome) {
+        return frame(photo, to, screenWidth, screenHeight, pageLeftOfHome, null);
+    }
+
+    /**
+     * As {@link #frame(File, File, int, int, boolean)}, but around the home view the user framed
+     * when {@code homeView}'s record fits the photo ({@link #HOME_VIEW_NAME}): the canvas is that
+     * home view grown by the same reach and margins, as far as the photo goes
+     * ({@link WallFraming#canvasAroundHomeInto}).
+     */
+    @VisibleForTesting
+    @WorkerThread
+    static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
+                         boolean pageLeftOfHome, @Nullable File homeView) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(photo.getPath(), bounds);
@@ -200,8 +298,17 @@ public final class LayeredPhotoWallpaper {
         LayeredPhotoLayers.marginsInto(reachLeft, reachRight, margins);
         int[] canvas = new int[4];
         int[] home = new int[4];
-        WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-            reachRight, margins, canvas, home);
+        WallCanvasRecord framedHome = homeView == null ? null
+            : WallCanvasRecord.read(homeView, photoWidth, photoHeight);
+        if (framedHome != null && framedHome.home[WallCanvas.RIGHT] > framedHome.home[WallCanvas.LEFT]
+            && framedHome.home[WallCanvas.BOTTOM] > framedHome.home[WallCanvas.TOP]) {
+            System.arraycopy(framedHome.home, 0, home, 0, 4);
+            WallFraming.canvasAroundHomeInto(home, photoWidth, photoHeight, screenWidth, screenHeight,
+                reachLeft, reachRight, margins, canvas);
+        } else {
+            WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
+                reachRight, margins, canvas, home);
+        }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
         int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
@@ -284,8 +391,28 @@ public final class LayeredPhotoWallpaper {
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
     /** True once a load for {@code mWant*} has finished, made or not: it is not tried again. */
     private boolean mSettled;
+    /** {@link #sRevision} when the held or pending pictures were asked for. */
+    private int mWantRevision;
     private int mGeneration;
     private boolean mAnimationsOn = true;
+
+    // ---- Glass's shared frame (ticket 473): main thread, but for mComposePictures ----
+    @Nullable private GlassHost mGlass;
+    /** The composed frame last asked of glass at rest; {@link LayeredGlassFrame#FLAT} at first. */
+    private long mToldKey = LayeredGlassFrame.FLAT;
+    /** True from the first frame the layers leave the told rest until the row rests again. */
+    private boolean mGlassMoving;
+    private long mLastMovedMs;
+    private boolean mRestCheckPosted;
+    @NonNull private final Runnable mRestCheck = this::checkRest;
+    /** The pictures the worker composes from; null once they are let go. */
+    @Nullable private volatile LayeredPhotoPictures mComposePictures;
+    /** Draws the held pictures onto glass's capture, on the blur worker. Made once. */
+    @NonNull private final WallpaperBlurCache.Composer mComposer = (frame, frameRect, key) -> {
+        LayeredPhotoPictures pictures = mComposePictures;
+        return pictures == null ? null
+            : LayeredFrameComposer.compose(frame, frameRect, pictures, key);
+    };
 
     public LayeredPhotoWallpaper(@NonNull File filesDir, @NonNull Executor worker,
                                  @NonNull Executor mainThread, @NonNull Listener listener) {
@@ -346,7 +473,8 @@ public final class LayeredPhotoWallpaper {
             release();
             return;
         }
-        if (id.equals(mWantId) && placement.equals(mWantPlacement)) return;
+        int revision = sRevision;
+        if (id.equals(mWantId) && placement.equals(mWantPlacement) && revision == mWantRevision) return;
         File dir;
         try {
             dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
@@ -358,6 +486,7 @@ public final class LayeredPhotoWallpaper {
         release();
         mWantId = id;
         mWantPlacement = placement;
+        mWantRevision = revision;
         mSettled = false;
         final int generation = mGeneration;
         final String loadId = id;
@@ -394,10 +523,12 @@ public final class LayeredPhotoWallpaper {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: " + load.status);
             return;
         }
+        mComposePictures = null;
         if (!mStore.offer(load.pictures)) {
             Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: over budget");
             return;
         }
+        mComposePictures = load.pictures;
         mListener.onPicturesChanged();
     }
 
@@ -412,6 +543,8 @@ public final class LayeredPhotoWallpaper {
         mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
+        mComposePictures = null;
+        backToFlatGlass();
         LayeredPhotoPictures held = mStore.take();
         if (held == null) return;
         mListener.onPicturesChanged();
@@ -459,6 +592,86 @@ public final class LayeredPhotoWallpaper {
             mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_Y],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_X],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_Y]);
+        noteGlassPlacement();
+    }
+
+    // ---- Glass's shared frame ------------------------------------------------------------------
+
+    /**
+     * Re-cuts glass's shared frame where the layers part (ticket 473), through {@code host}; null
+     * stops it. The composed picture is named from {@link #mOffsets}, the very answer the
+     * wallpaper's own view was handed, so glass and the view agree on where the subject stands.
+     */
+    @MainThread
+    public void setGlassHost(@Nullable GlassHost host) {
+        if (mGlass == host) return;
+        backToFlatGlass();
+        mGlass = host;
+    }
+
+    /**
+     * Per frame the layers are placed: the first that leaves the rest glass was last told about
+     * holds glass's frame, and every one pushes the rest check back. Allocates nothing.
+     */
+    private void noteGlassPlacement() {
+        GlassHost host = mGlass;
+        if (host == null) return;
+        if (!mGlassMoving) {
+            if (LayeredGlassFrame.keyFor(mOffsets, mAnimationsOn) == mToldKey) return;
+            mGlassMoving = true;
+            CompositionSink sink = host.glassFrame();
+            if (sink != null) sink.holdComposition();
+        }
+        mLastMovedMs = host.uptimeMs();
+        if (!mRestCheckPosted) {
+            mRestCheckPosted = true;
+            host.postDelayed(mRestCheck, REST_CHECK_QUIET_MS);
+        }
+    }
+
+    /**
+     * The pan has stood still: if the row rests, glass is told which composed frame this rest
+     * wants. If it does not (a finger holds the page), the next placement looks again.
+     */
+    @VisibleForTesting
+    void checkRest() {
+        mRestCheckPosted = false;
+        GlassHost host = mGlass;
+        if (host == null || !mGlassMoving) return;
+        long quietMs = host.uptimeMs() - mLastMovedMs;
+        if (quietMs < REST_CHECK_QUIET_MS) {
+            mRestCheckPosted = true;
+            host.postDelayed(mRestCheck, REST_CHECK_QUIET_MS - quietMs);
+            return;
+        }
+        if (!host.rowAtRest()) return;
+        mGlassMoving = false;
+        long key = mStore.held() == null ? LayeredGlassFrame.FLAT
+            : LayeredGlassFrame.keyFor(mOffsets, mAnimationsOn);
+        mToldKey = key;
+        CompositionSink sink = host.glassFrame();
+        if (sink != null) sink.wantComposition(key, key == LayeredGlassFrame.FLAT ? null : mComposer);
+    }
+
+    /** Glass goes back to the photo's frames; nothing when it already samples them. */
+    private void backToFlatGlass() {
+        GlassHost host = mGlass;
+        if (host == null) return;
+        if (mRestCheckPosted) {
+            mRestCheckPosted = false;
+            host.cancel(mRestCheck);
+        }
+        if (!mGlassMoving && mToldKey == LayeredGlassFrame.FLAT) return;
+        mGlassMoving = false;
+        mToldKey = LayeredGlassFrame.FLAT;
+        CompositionSink sink = host.glassFrame();
+        if (sink != null) sink.wantComposition(LayeredGlassFrame.FLAT, null);
+    }
+
+    /** The composed frame last asked of glass. For tests. */
+    @VisibleForTesting
+    long toldGlassKey() {
+        return mToldKey;
     }
 
     /** The policy's last answer, in {@link LayeredPhotoLayers#answerInto}'s slots. For tests. */

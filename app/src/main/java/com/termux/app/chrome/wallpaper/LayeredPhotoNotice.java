@@ -1,0 +1,115 @@
+package com.termux.app.chrome.wallpaper;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.os.Build;
+
+import androidx.annotation.MainThread;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+
+import com.termux.R;
+import com.termux.ai.LayeredMaker;
+import com.termux.app.notice.AppNotice;
+import com.termux.shared.logger.Logger;
+
+/**
+ * Says when a Layered photo the user left is ready, or was not made: a notification that opens the
+ * making screen on it ({@link LayeredPhotoActivity#openIntent}), or the launcher's notice pill when
+ * notifications are off. Nothing is said while the making screen shows that make; it says it
+ * itself.
+ *
+ * <p>One listener on the {@link LayeredMaker} for the process, attached by the making screen when
+ * it starts a make; it holds the application context only. It speaks only for a make it saw
+ * running, so attaching after an end (the maker hands the current state at once) says nothing.</p>
+ */
+public final class LayeredPhotoNotice {
+
+    private static final String LOG_TAG = "LayeredPhotoNotice";
+    private static final String CHANNEL_ID = "termux_launcher_layered_photo";
+    private static final int NOTIFICATION_ID = 24115;
+
+    @Nullable private static LayeredMaker.Listener sListener;
+    /** The make the screen in front shows, or null; main thread. */
+    @Nullable private static String sShownId;
+    /** The make last seen running; main thread. */
+    @Nullable private static String sRunningId;
+
+    private LayeredPhotoNotice() {}
+
+    /** Starts listening, once per process. Main thread. */
+    @MainThread
+    public static void watch(@NonNull Context context) {
+        if (sListener != null) return;
+        Context app = context.getApplicationContext();
+        sListener = state -> onState(app, state);
+        LayeredMaker.get(app).addListener(sListener);
+    }
+
+    /** The making screen shows make {@code id} (null: it left); its notification goes. Main thread. */
+    @MainThread
+    public static void showing(@NonNull Context context, @Nullable String id) {
+        sShownId = id;
+        if (id != null) cancel(context.getApplicationContext());
+    }
+
+    @MainThread
+    private static void onState(@NonNull Context app, @NonNull LayeredMaker.State state) {
+        if (state.phase == LayeredMaker.Phase.RUNNING) {
+            sRunningId = state.id;
+            return;
+        }
+        boolean sawRunning = state.id.equals(sRunningId);
+        if (state.phase == LayeredMaker.Phase.DONE || state.phase == LayeredMaker.Phase.FAILED
+            || state.phase == LayeredMaker.Phase.CANCELLED) {
+            sRunningId = null;
+        }
+        if (!sawRunning || state.id.equals(sShownId)) return;
+        if (state.phase == LayeredMaker.Phase.DONE) {
+            tell(app, state.id, app.getString(R.string.layered_photo_notice_ready),
+                app.getString(R.string.layered_photo_notice_ready_text));
+        } else if (state.phase == LayeredMaker.Phase.FAILED) {
+            tell(app, state.id, app.getString(R.string.layered_photo_notice_failed),
+                app.getString(LayeredPhotoActivity.reasonText(LayeredMaking.reasonOf(state.code))));
+        }
+    }
+
+    private static void tell(@NonNull Context app, @NonNull String id, @NonNull String title, @NonNull String text) {
+        if (!PhotoShaderNotification.canPost(app)) {
+            AppNotice.show(app, title, false);
+            return;
+        }
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(CHANNEL_ID) == null) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                app.getString(R.string.layered_photo_notice_channel), NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription(app.getString(R.string.layered_photo_notice_channel_description));
+            manager.createNotificationChannel(channel);
+        }
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT
+            | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+        PendingIntent open = PendingIntent.getActivity(app, 0, LayeredPhotoActivity.openIntent(app, id), flags);
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(app, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_service_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true);
+        try {
+            manager.notify(NOTIFICATION_ID, builder.build());
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Posting the notice failed", e);
+        }
+    }
+
+    private static void cancel(@NonNull Context app) {
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        if (manager != null) manager.cancel(NOTIFICATION_ID);
+    }
+}

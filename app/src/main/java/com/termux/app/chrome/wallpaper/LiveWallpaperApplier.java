@@ -14,6 +14,7 @@ import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.SceneStill;
 import com.termux.app.chrome.scene.ShaderLook;
 import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.scene.VideoFramingStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -112,6 +113,12 @@ public final class LiveWallpaperApplier {
             } finally {
                 bitmap.recycle();
             }
+
+            // A framed video's still is its framed picture: its home view record goes with it, so
+            // Home and Lock show the home view and glass pans like a photo's (ADR 0047). Any other
+            // still has no record, and a stale one is removed.
+            VideoFramingStore.carryRecord(app, motion.kind == WallpaperMotion.Kind.VIDEO
+                && VideoFramingStore.read(app) != null, stillFile);
 
             LiveRestorePlan.Memory stored = readMemory(app);
             int homeId = ManagedWallpaper.currentSystemWallpaperId(app);
