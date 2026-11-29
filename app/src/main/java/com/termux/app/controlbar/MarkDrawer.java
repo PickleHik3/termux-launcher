@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.tiling.WindowKind;
@@ -25,6 +26,10 @@ final class MarkDrawer {
     @NonNull private final Paint mDigit = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
     @NonNull private String[] mLabels = new String[0];
+    private float mWidest;
+    private int mWidestPages = -1;
+    private float mWidestSize;
+    @Nullable private Typeface mWidestFace;
     @NonNull private final Map<WindowKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
 
@@ -57,10 +62,19 @@ final class MarkDrawer {
 
     /** A Home page segment's width when there are {@code pages} of them: for the widest number. */
     float segmentCellPx(int pages) {
-        mDigit.setTextSize(mKit.sp(BarType.SEGMENT_SP));
-        float widest = 0f;
-        for (int i = 0; i < pages; i++) widest = Math.max(widest, mDigit.measureText(label(i)));
-        return PageSegments.cellPx(widest, mKit.density);
+        float size = mKit.sp(BarType.SEGMENT_SP);
+        Typeface face = mDigit.getTypeface();
+        // Measured with the segment paint once per page count, size or face, never per frame.
+        if (pages != mWidestPages || size != mWidestSize || face != mWidestFace) {
+            mDigit.setTextSize(size);
+            float widest = 0f;
+            for (int i = 0; i < pages; i++) widest = Math.max(widest, mDigit.measureText(label(i)));
+            mWidest = widest;
+            mWidestPages = pages;
+            mWidestSize = size;
+            mWidestFace = face;
+        }
+        return PageSegments.cellPx(mWidest, mKit.density);
     }
 
     /** The marks in the top row, from the strip the view placed; {@code carried} is the held mark's window, or -1. */

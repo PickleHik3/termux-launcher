@@ -73,4 +73,14 @@ public class PageSegmentsTest {
         assertEquals(22f * DENSITY - height / 2f, PageSegments.top(22f * DENSITY, height), DELTA);
         assertEquals(10f, PageSegments.heightPx(10f, DENSITY), DELTA);
     }
+
+    @Test public void twoDigitPageCountsFitTheirMeasuredNumbersWithoutClipping() {
+        // Measured widths, as the segment paint reports them: 2 digits at 1 and at 1.3.
+        for (float widest : new float[] {17f, 22f, 30f, 45f}) {
+            float cell = PageSegments.cellPx(widest, DENSITY);
+            assertTrue(cell >= 26f * DENSITY);
+            assertTrue(cell >= widest + 2f * PageSegments.PAD_DP * DENSITY - DELTA);
+            assertEquals(1f, PageSegments.labelScale(widest, cell, DENSITY), DELTA);
+        }
+    }
 }
