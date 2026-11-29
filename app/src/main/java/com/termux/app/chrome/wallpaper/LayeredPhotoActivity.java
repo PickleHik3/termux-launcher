@@ -225,6 +225,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     @Nullable private LayeredTapSession mTapSession;
     @Nullable private java.util.List<LayeredTaps.Tap> mRestoredTaps;
     private int mRestoredNextId;
+    /** Bumped when a new photo replaces the shown one, so nothing made for the old one lands. */
+    private int mPhotoGeneration;
     /** Bumped per combine, so only the newest one lands. */
     private int mCombineGeneration;
     /** What the tap in flight is doing (a string), or 0. */
@@ -450,6 +452,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             return;
         }
         if (mHasPhoto && pendingPhoto(this).isFile()) {
+            forgetPhoto();
             mId = null;
             mMake = null;
             startNew();
@@ -500,6 +503,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             if (nothingShown()) finish();
             return;
         }
+        forgetPhoto();
         mHasPhoto = true;
         mId = null;
         mMake = null;
@@ -512,6 +516,49 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         load();
         queryMissing();
         render();
+    }
+
+    /**
+     * A new photo replaces the one shown: everything kept for the old one goes (its front and depth
+     * pictures, its tap session and any tap in flight, its clock, tilt and lock choices, its measured
+     * colour), and a combine, recut or tap still running for it lands nowhere.
+     */
+    @MainThread
+    private void forgetPhoto() {
+        LayeredTapSession session = mTapSession;
+        if (session != null) {
+            Context app = getApplicationContext();
+            boolean running = session.draft().running();
+            WORKER.execute(() -> {
+                if (running) LayeredTapping.cancel(app);
+                LayeredTapping.endTaps(app);
+            });
+        }
+        mTapSession = null;
+        mRestoredTaps = null;
+        mRestoredNextId = 0;
+        mCombineGeneration++;
+        mPhotoGeneration++;
+        mTapStatus = 0;
+        mTapFailure = 0;
+        mMain.removeCallbacks(mRecut);
+        mScreen.preview.setFront(null);
+        mScreen.preview.setDepth(null);
+        recycle(mFront);
+        recycle(mDepth);
+        mFront = null;
+        mDepth = null;
+        mDepthPlane = null;
+        mClockDraft = null;
+        mTiltDraft = null;
+        mLockDraft = null;
+        mMeasured = 0;
+        mMadeLevel = Float.NaN;
+        mScreen.preview.setClock(null, 0, false, 0L);
+        // The photo itself may stay (a retry makes it again); its depth map and front are read anew.
+        mLoaded = Math.min(mLoaded, 1);
+        mAsked = 0;
+        mLastStep = "";
     }
 
     /** Nothing to show: no photo picked and no Layered photo open. */
@@ -1127,10 +1174,11 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         int w = mDepthWidth;
         int h = mDepthHeight;
         float level = LayeredMaking.levelOf((float) mScreen.slider.getProgress() / LayeredPhotoScreen.SLIDER_MAX);
+        int photo = mPhotoGeneration;
         WORKER.execute(() -> {
             Bitmap front = alpha(LayeredRecut.cut(plane, w, h, level), w, h);
             mMain.post(() -> {
-                if (mDestroyed) {
+                if (mDestroyed || photo != mPhotoGeneration) {
                     recycle(front);
                     return;
                 }
