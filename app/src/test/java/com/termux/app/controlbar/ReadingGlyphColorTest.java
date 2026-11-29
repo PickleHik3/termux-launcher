@@ -58,9 +58,17 @@ public class ReadingGlyphColorTest {
             double dark = Hct.fromInt(ReadingGlyphColor.fill(u, BLUE_PRIMARY, true)).getTone();
             double light = Hct.fromInt(ReadingGlyphColor.fill(u, BLUE_PRIMARY, false)).getTone();
             assertEquals("dark tone at " + u, ReadingGlyphColor.TONE_DARK, dark, 4d);
-            assertEquals("light tone at " + u, ReadingGlyphColor.TONE_LIGHT, light, 4d);
-            assertTrue(dark > light + 25d);
+            assertEquals("light tone at " + u, ReadingGlyphColor.toneFor(u, false), light, 4d);
+            assertTrue(dark > light + 8d);
         }
+    }
+
+    @Test public void aLightBarLiftsYellowAndOrangeAboveGreenAndRed() {
+        assertEquals(ReadingGlyphColor.TONE_LIGHT_YELLOW, ReadingGlyphColor.toneFor(60f, false), 1e-9);
+        assertEquals(ReadingGlyphColor.TONE_LIGHT_ORANGE, ReadingGlyphColor.toneFor(78f, false), 1e-9);
+        assertEquals(ReadingGlyphColor.TONE_LIGHT, ReadingGlyphColor.toneFor(10f, false), 1e-9);
+        assertEquals(ReadingGlyphColor.TONE_LIGHT, ReadingGlyphColor.toneFor(98f, false), 1e-9);
+        assertEquals("a dark bar keeps one tone", ReadingGlyphColor.TONE_DARK, ReadingGlyphColor.toneFor(60f, true), 1e-9);
     }
 
     @Test public void theBatteryRunsTheOtherWay() {

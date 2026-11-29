@@ -1077,10 +1077,19 @@ public final class ControlBarView extends View {
             // empty track it wears the ink.
             int boltRow = top + Math.round(BOLT_CENTRE * s);
             bolt.setBounds(mIconBounds);
-            bolt.setTint(step > 0 && fillTop <= boltRow
-                ? ReadingPill.backingColor(mInk) | 0xFF000000 : mInk);
+            bolt.setTint(step > 0 && fillTop <= boltRow ? boltOn(fill) : mInk);
             bolt.draw(canvas);
         }
+    }
+
+    /**
+     * The bolt's colour over {@code fill}: whichever of the ink and the pill's backing (the ink's
+     * opposite) stands out more against it, so a pale yellow fill takes the dark one.
+     */
+    private int boltOn(int fill) {
+        int backing = ReadingPill.backingColor(mInk) | 0xFF000000;
+        return ColorUtils.calculateContrast(backing, fill) >= ColorUtils.calculateContrast(mInk | 0xFF000000, fill)
+            ? backing : mInk;
     }
 
     /**

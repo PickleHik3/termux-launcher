@@ -33,19 +33,32 @@ public final class ReadingGlyphColor {
     /** HCT chroma and tone of every hue: the tone is the polarity's, so lightness never tells the bands apart. */
     static final double CHROMA = 62d;
     static final double TONE_DARK = 72d;
+    /** Light bars: the tone each band's hue needs to read as itself (yellow turns olive when dark). */
     static final double TONE_LIGHT = 42d;
+    static final double TONE_LIGHT_YELLOW = 60d;
+    static final double TONE_LIGHT_ORANGE = 52d;
 
     /**
      * The hue of use {@code percent} (0 to 100, held to it): flat inside a band and a smoothstep
      * across the {@link #EDGE_BLEND} either side of each edge.
      */
     static double hueFor(float percent) {
+        return along(percent, HUE_GREEN, HUE_YELLOW, HUE_ORANGE, HUE_RED);
+    }
+
+    /** The tone of use {@code percent}: one for a dark bar, the bands' own on a light one. */
+    static double toneFor(float percent, boolean dark) {
+        if (dark) return TONE_DARK;
+        return along(percent, TONE_LIGHT, TONE_LIGHT_YELLOW, TONE_LIGHT_ORANGE, TONE_LIGHT);
+    }
+
+    private static double along(float percent, double green, double yellow, double orange, double red) {
         float u = Math.max(0f, Math.min(100f, percent));
-        double hue = HUE_GREEN;
-        hue = blend(hue, HUE_YELLOW, u, GREEN_TO);
-        hue = blend(hue, HUE_ORANGE, u, YELLOW_TO);
-        hue = blend(hue, HUE_RED, u, ORANGE_TO);
-        return hue;
+        double v = green;
+        v = blend(v, yellow, u, GREEN_TO);
+        v = blend(v, orange, u, YELLOW_TO);
+        v = blend(v, red, u, ORANGE_TO);
+        return v;
     }
 
     /** {@code from} turning to {@code to} across {@code edge} +- {@link #EDGE_BLEND}; {@code from} below, {@code to} above. */
@@ -60,7 +73,7 @@ public final class ReadingGlyphColor {
     /** The fill of a glyph showing {@code percent} in use, harmonized toward {@code primary}. */
     @ColorInt
     public static int fill(float percent, @ColorInt int primary, boolean dark) {
-        int design = Hct.from(hueFor(percent), CHROMA, dark ? TONE_DARK : TONE_LIGHT).toInt();
+        int design = Hct.from(hueFor(percent), CHROMA, toneFor(percent, dark)).toInt();
         return MaterialColors.harmonize(design, primary);
     }
 

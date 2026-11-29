@@ -15,7 +15,7 @@ public final class ReadingGlyphLayout {
     public static final float GLYPH_DP = 22f;
     /** The room each glyph's ink needs along a row, dp (the chip's pins, the stick, the battery). */
     public static final float CPU_CELL_DP = 16f;
-    public static final float RAM_CELL_DP = 10f;
+    public static final float RAM_CELL_DP = 19f;
     public static final float BATTERY_CELL_DP = 10f;
     /** The air between two glyphs, dp. */
     public static final float GAP_DP = 3f;
@@ -26,8 +26,8 @@ public final class ReadingGlyphLayout {
     /** Where each body's ink starts and ends down its drawable, as fractions of its 24 units. */
     public static final float CPU_BODY_TOP = 8.4f / 24f;
     public static final float CPU_BODY_BOTTOM = 15.6f / 24f;
-    public static final float RAM_BODY_TOP = 5.3f / 24f;
-    public static final float RAM_BODY_BOTTOM = 15.7f / 24f;
+    public static final float RAM_BODY_TOP = 7.3f / 24f;
+    public static final float RAM_BODY_BOTTOM = 13.7f / 24f;
     public static final float BATTERY_BODY_TOP = 6.3f / 24f;
     public static final float BATTERY_BODY_BOTTOM = 19.7f / 24f;
 
