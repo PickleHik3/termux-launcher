@@ -326,4 +326,28 @@ public final class GlassAnchor {
     public static Origin screen(@NonNull View view) {
         return view::getLocationOnScreen;
     }
+
+    /** An origin whose surface its owner may draw scaled about a point: how much, read per draw. */
+    public interface Scaled extends Origin {
+        float scale();
+    }
+
+    /**
+     * {@link #screen} for a surface whose own scale its owner animates (a Terl window sinking under
+     * a border hold): the origin is the scaled surface's corner on screen, and the draw divides its
+     * aim by the surface's own scale, so the glass keeps showing the wallpaper under each pixel
+     * while the surface shrinks. Only the view's own scale: transforms above it stay out, as above.
+     */
+    @NonNull
+    public static Origin screenScaled(@NonNull View view) {
+        return new Scaled() {
+            @Override public void originOnScreen(@NonNull int[] out) {
+                view.getLocationOnScreen(out);
+            }
+
+            @Override public float scale() {
+                return view.getScaleX();
+            }
+        };
+    }
 }

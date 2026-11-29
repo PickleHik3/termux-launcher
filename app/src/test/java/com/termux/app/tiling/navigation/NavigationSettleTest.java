@@ -86,5 +86,68 @@ public class NavigationSettleTest {
     @Test
     public void nothingToSettleOnIsNull() {
         assertNull(NavigationSettle.nearest(Collections.<NavigationSettle.Candidate>emptyList(), 0f, 0f));
+        assertNull(NavigationSettle.settle(Collections.<NavigationSettle.Candidate>emptyList(), 0f, 0f,
+            0f, -5000f, 2f));
+    }
+
+    // Two places 1000 tall over a 1000 by 1000 view, centre (500, 500), density 2: a flick is 800 px/s.
+    private static final float DENSITY = 2f;
+    private static final float FLICK = NavigationSettle.FLICK_DP_PER_SEC * DENSITY;
+
+    /** Workspace 1 and 2, the view dragged {@code shown} of a place toward 2 (the finger went up). */
+    private static List<NavigationSettle.Candidate> placesShowing(float shown) {
+        float top = -shown * 1000f;
+        return Arrays.asList(
+            window(1, 10L, 0f, top, 1000f, top + 1000f),
+            window(2, 20L, 0f, top + 1000f, 1000f, top + 2000f));
+    }
+
+    @Test
+    public void aSlowLiftShortOfHalfwayGoesBack() {
+        assertEquals(1, NavigationSettle.settle(placesShowing(0.3f), 500f, 500f, 0f, -(FLICK - 1f), DENSITY).level);
+        assertEquals(2, NavigationSettle.settle(placesShowing(0.6f), 500f, 500f, 0f, 0f, DENSITY).level);
+    }
+
+    @Test
+    public void aFlickShortOfHalfwayMovesOnePlaceTheWayItThrows() {
+        // The finger flicked up: the stack follows it, so the place below comes in.
+        assertEquals(2, NavigationSettle.settle(placesShowing(0.15f), 500f, 500f, 0f, -FLICK, DENSITY).level);
+        // A flick back down from past halfway returns to where the pan began.
+        assertEquals(1, NavigationSettle.settle(placesShowing(0.6f), 500f, 500f, 0f, FLICK, DENSITY).level);
+    }
+
+    @Test
+    public void aFlickPastHalfwayNeverSkipsAPlace() {
+        List<NavigationSettle.Candidate> three = Arrays.asList(
+            window(1, 10L, 0f, -600f, 1000f, 400f),
+            window(2, 20L, 0f, 400f, 1000f, 1400f),
+            window(3, 30L, 0f, 1400f, 1000f, 2400f));
+        assertEquals(2, NavigationSettle.settle(three, 500f, 500f, 0f, -FLICK * 3f, DENSITY).level);
+    }
+
+    @Test
+    public void aFlickWithNothingThatWaySettlesOnTheNearest() {
+        // At the last place, flicked further down the stack: nothing lies below.
+        assertEquals(2, NavigationSettle.settle(placesShowing(1.1f), 500f, 500f, 0f, -FLICK, DENSITY).level);
+    }
+
+    @Test
+    public void aSidewaysFlickStepsOneWindowAlongTheStrip() {
+        // Three columns, the view on the middle one moved 100 px toward the right one.
+        List<NavigationSettle.Candidate> strip = Arrays.asList(
+            window(1, 10L, -1100f, 0f, -100f, 1000f),
+            window(1, 11L, -100f, 0f, 900f, 1000f),
+            window(1, 12L, 900f, 0f, 1900f, 1000f));
+        assertEquals("slow: the nearest", 11L,
+            NavigationSettle.settle(strip, 500f, 500f, -300f, 0f, DENSITY).windowId);
+        assertEquals("flicked left: the window to the right comes in", 12L,
+            NavigationSettle.settle(strip, 500f, 500f, -FLICK, 10f, DENSITY).windowId);
+        assertEquals("flicked back right: the window the pan began on", 11L,
+            NavigationSettle.settle(strip, 500f, 500f, FLICK, 0f, DENSITY).windowId);
+        assertEquals("flicked right from rest: the window to the left", 10L,
+            NavigationSettle.settle(Arrays.asList(
+                window(1, 10L, -1000f, 0f, 0f, 1000f),
+                window(1, 11L, 0f, 0f, 1000f, 1000f),
+                window(1, 12L, 1000f, 0f, 2000f, 1000f)), 480f, 500f, FLICK, 0f, DENSITY).windowId);
     }
 }

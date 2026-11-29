@@ -51,6 +51,9 @@ import com.termux.app.wall.BorderDrag;
 import com.termux.app.wall.BorderGrabber;
 import com.termux.app.wall.BorderHold;
 import com.termux.app.wall.BorderHoldGlyph;
+import com.termux.app.wall.HoldEdgeGlow;
+import com.termux.app.wall.PageSink;
+import com.termux.app.wall.SettleSpring;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -221,6 +224,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private final Map<Integer, Page> mPages = new HashMap<>();
     @NonNull private final BorderHold mHold = new BorderHold(true);
     @NonNull private final BorderHoldGlyph mGlyph = new BorderHoldGlyph();
+    @NonNull private final HoldEdgeGlow mGlow = new HoldEdgeGlow();
     @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
     @NonNull private final Runnable mHoldElapsed = this::onHoldElapsed;
     private final float mDensity;
@@ -577,11 +581,28 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             fadeIn();
             return;
         }
-        ValueAnimator motion = ValueAnimator.ofFloat(mPosition, level);
-        motion.setDuration(StackMotion.MOVE_MS);
-        motion.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
-            StackMotion.EASE[2], StackMotion.EASE[3]));
-        motion.addUpdateListener(a -> setPosition((float) a.getAnimatedValue()));
+        mMoveLevel = level;
+        ValueAnimator motion;
+        int height = getHeight();
+        if (!Float.isNaN(mSettlePlaceVelocity)) {
+            // A navigation pan let go: the stack carries on at the finger's speed into its place on
+            // the wall's page spring (critically damped, so it lands without a wobble).
+            final SettleSpring spring = SettleSpring.page((mPosition - level) * height,
+                mSettlePlaceVelocity * height, 1f);
+            mSettlePlaceVelocity = Float.NaN;
+            final long duration = Math.max(1L, spring.durationMs(SettleSpring.PAGE_REST_PX));
+            motion = ValueAnimator.ofFloat(0f, 1f);
+            motion.setDuration(duration);
+            motion.setInterpolator(null);
+            motion.addUpdateListener(a -> setPosition(level
+                + spring.displacementAt(Math.min(duration, a.getCurrentPlayTime()) / 1000f) / height));
+        } else {
+            motion = ValueAnimator.ofFloat(mPosition, level);
+            motion.setDuration(StackMotion.MOVE_MS);
+            motion.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
+                StackMotion.EASE[2], StackMotion.EASE[3]));
+            motion.addUpdateListener(a -> setPosition((float) a.getAnimatedValue()));
+        }
         motion.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationCancel(Animator animation) {
                 if (mMotion == animation) mMotion = null;
@@ -725,6 +746,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private TilingInput.Zone zoneAt(float x, float y) {
         Page front = mPages.get(Math.round(mPosition));
         Rect room = roomOf(front);
+        // A full-screen window leaves no air round it: its own outer band holds instead.
+        if (front != null && front.mFullScreen) {
+            TilingInput.Zone edge = TilingInput.windowEdgeAt(x, y, getWidth(), mInsetTop,
+                getHeight() - mInsetBottom, room.left, room.top, room.right, room.bottom, EDGE_DP * mDensity);
+            if (edge.kind != TilingInput.Zone.Kind.CONTENT) return edge;
+        }
         if (front != null && front.mTiles != null) {
             return TilingInput.zoneAtTiles(x, y, getWidth(), mInsetTop, getHeight() - mInsetBottom,
                 room.left, room.top, room.right, room.bottom, front.mTiles, TilingInput.GAP_STRIP_DP * mDensity);
@@ -793,6 +820,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     float dy = ev.getY() - mDownY;
                     if (!mGapResizing && dx * dx + dy * dy > (float) mTouchSlop * mTouchSlop) {
                         endHold();
+                        // A drag resizes the window: it stands flush at once, not rising under the drag.
+                        finishSink();
                         mGapResizing = true;
                         mListener.onGapDragBegin(mZone);
                     }
@@ -804,6 +833,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         invalidate();
                         break;
                     }
+                }
+                if (mHold.isFilling() && TilingInput.isOuterEdge(mZone)
+                    && swipeFromEdge(ev.getX() - mDownX, ev.getY() - mDownY)) {
+                    break;
                 }
                 if (mHold.isFilling()) {
                     mHold.moved(ev.getX(), ev.getY(), mTouchSlop, false, SystemClock.uptimeMillis());
@@ -982,32 +1015,290 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mHoldY = y;
         mHold.begin(zone.side, x, y, SystemClock.uptimeMillis());
         mHandler.removeCallbacks(mHoldElapsed);
+        mHandler.removeCallbacks(mRepeatSink);
         mHandler.postDelayed(mHoldElapsed, mHold.beatMs());
+        // Nowhere to go that way: a shallow sink shows the press was taken, no chevron, no fire.
+        mHoldRefused = mHold.side() != BorderDrag.Border.NONE && !mListener.canStep(zone);
+        mGlowFlash = false;
+        mHeldSide = zone.side;
+        if (mHold.isFilling()) {
+            captureHeld(x, y);
+            sinkUnder(x, y);
+        }
         invalidate();
+    }
+
+    /**
+     * A finger held on an outer edge moved ({@code dx}, {@code dy}) from where it went down
+     * ({@link TilingInput#swipe}): inward (or the page's way, at the top and bottom) steps now by
+     * the same path as the timed fire; outward or along gives the hold up. True when it decided
+     * the move (a step), false to leave it to the ordinary hold.
+     */
+    private boolean swipeFromEdge(float dx, float dy) {
+        TilingInput.Swipe verdict = TilingInput.swipe(mZone.side, dx, dy, mTouchSlop);
+        if (verdict != TilingInput.Swipe.STEP) return false;
+        TilingInput.Zone zone = TilingInput.withSide(mZone, TilingInput.swipeSide(mZone.side, dy));
+        mHandler.removeCallbacks(mHoldElapsed);
+        mHandler.removeCallbacks(mRepeatSink);
+        mHold.end();
+        if (mListener.canStep(zone)) {
+            stepNow(zone);
+        } else {
+            // Nowhere to go that way: the shallow sink shows the swipe was taken, and nothing steps.
+            nudgeSink();
+        }
+        invalidate();
+        return true;
+    }
+
+    /** One step toward {@code zone}'s side, a tick, the window rises: the timed fire's and the swipe's. */
+    private void stepNow(@NonNull TilingInput.Zone zone) {
+        mStepped = true;
+        mGlowFlash = TilingInput.isOuterEdge(zone);
+        Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
+        riseSink();
+        mListener.onEdgeHold(zone);
     }
 
     private void endHold() {
         mHandler.removeCallbacks(mHoldElapsed);
+        mHandler.removeCallbacks(mRepeatSink);
+        riseSink();
         if (mHold.side() == BorderDrag.Border.NONE) return;
         mHold.end();
         invalidate();
     }
 
-    /** The beat is spent: one step, a tick, and the next beat if the finger stays. */
+    /** The beat is spent: one step, a tick, the window rises, and the next beat if the finger stays. */
     private void onHoldElapsed() {
         BorderDrag.Border side = mHold.side();
         long now = SystemClock.uptimeMillis();
         if (!mHold.fires(now, side != BorderDrag.Border.NONE && mListener.canStep(mZone))) {
+            // A refused hold's shallow sink stays until the finger lets go.
+            if (!mHoldRefused) riseSink();
             invalidate();
             return;
         }
-        mStepped = true;
-        Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
-        mListener.onEdgeHold(mZone);
+        stepNow(mZone);
         // The hold goes on: the next step comes a beat later, if there is still somewhere to go.
         mHold.repeat(now);
         mHandler.postDelayed(mHoldElapsed, mHold.beatMs());
+        // The repeat's sink starts once the step has laid out, on the window then under the finger.
+        mHandler.post(mRepeatSink);
         invalidate();
+    }
+
+    // ---- the border hold's sink (the v1 wall's PageSink on the held window) ----------------------
+
+    /** The window sinking under the hold, or still rising after it; null at rest. */
+    @Nullable private WindowFrame mSinkFrame;
+    /** Where it stands: 0 at rest, 1 fully down ({@link PageSink}). */
+    private float mSink;
+    /** Where the hold in progress found it, so a repeat on a window still rising does not jump. */
+    private float mSinkFrom;
+    /** The ticker of the sink: the hold's countdown going down, or the spring coming up. */
+    @Nullable private ValueAnimator mSinkMotion;
+    /**
+     * The hold has nowhere to go ({@link Listener#canStep} false at its start): the window sinks
+     * only {@link PageSink#REFUSED_DEPTH}, and there is no chevron.
+     */
+    private boolean mHoldRefused;
+    /** The place a slide through the places is going to; the front once it lands. */
+    private int mMoveLevel;
+    @NonNull private final Runnable mRepeatSink = this::onRepeatSink;
+
+    private void onRepeatSink() {
+        if (!mHold.isFilling()) return;
+        mHoldRefused = !mListener.canStep(mZone);
+        mGlowFlash = false;
+        captureHeld(mHoldX, mHoldY);
+        sinkUnder(mHoldX, mHoldY);
+        invalidate();
+    }
+
+    /**
+     * The window nearest the press at ({@code x}, {@code y}) on the place in front (or the one a
+     * slide is going to) sinks over the hold's beat: fully down exactly when the hold fires
+     * ({@link PageSink#forHold}). Only its scale and its veil change, never its layout.
+     */
+    private void sinkUnder(float x, float y) {
+        if (mMotionKind == StackMotion.Kind.FADE) return;
+        WindowFrame frame = frameNear(x, y);
+        if (frame == null || frame.getWidth() <= 0 || frame.getHeight() <= 0) return;
+        stopSinkMotion();
+        // The window the last hold left, still rising, lands at rest before this one goes down.
+        if (mSinkFrame != null && mSinkFrame != frame) finishSink();
+        if (mSinkFrame == null) {
+            mSinkFrame = frame;
+            mSink = 0f;
+        }
+        frame.setPivotX(frame.getWidth() / 2f);
+        frame.setPivotY(frame.getHeight() / 2f);
+        mSinkFrom = mSink;
+        final long start = mHold.startMs();
+        final long beat = Math.max(1L, mHold.beatMs());
+        // A refused hold eases in the same way, only a third as deep, and never fires.
+        final float depth = mHoldRefused ? PageSink.REFUSED_DEPTH : PageSink.HOLD_DEPTH;
+        ValueAnimator countdown = ValueAnimator.ofFloat(0f, 1f);
+        countdown.setDuration(Math.max(1L, beat - (SystemClock.uptimeMillis() - start)));
+        countdown.setInterpolator(null);
+        countdown.addUpdateListener(a -> setSink(PageSink.forHold(mSinkFrom,
+            (SystemClock.uptimeMillis() - start) / (float) beat, depth)));
+        countdown.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (mSinkMotion == animation) mSinkMotion = null;
+            }
+        });
+        mSinkMotion = countdown;
+        countdown.start();
+    }
+
+    /** The swipe had nowhere to go: the held window dips the refused depth and springs back. */
+    private void nudgeSink() {
+        WindowFrame frame = mHeldFrame;
+        if (mMotionKind == StackMotion.Kind.FADE || frame == null || frame.getWidth() <= 0) return;
+        stopSinkMotion();
+        if (mSinkFrame != null && mSinkFrame != frame) finishSink();
+        mSinkFrame = frame;
+        frame.setPivotX(frame.getWidth() / 2f);
+        frame.setPivotY(frame.getHeight() / 2f);
+        setSink(PageSink.REFUSED_DEPTH);
+        riseSink();
+    }
+
+    /** The finger let go, moved off, or the hold fired: the window springs back up. */
+    private void riseSink() {
+        if (mSinkFrame == null) return;
+        stopSinkMotion();
+        final float from = mSink;
+        if (from == 0f) {
+            finishSink();
+            return;
+        }
+        final long duration = Math.max(1L, PageSink.durationMs(PageSink.RISE_STIFFNESS, PageSink.RISE_DAMPING));
+        ValueAnimator spring = ValueAnimator.ofFloat(0f, 1f);
+        spring.setDuration(duration);
+        spring.setInterpolator(null);
+        spring.addUpdateListener(a -> setSink(PageSink.value(from, 0f,
+            Math.min(duration, a.getCurrentPlayTime()), PageSink.RISE_STIFFNESS, PageSink.RISE_DAMPING)));
+        spring.addListener(new AnimatorListenerAdapter() {
+            private boolean mCancelled;
+            @Override public void onAnimationCancel(Animator animation) { mCancelled = true; }
+            @Override public void onAnimationEnd(Animator animation) {
+                if (mSinkMotion == animation) mSinkMotion = null;
+                if (!mCancelled) finishSink();
+            }
+        });
+        mSinkMotion = spring;
+        spring.start();
+    }
+
+    private void stopSinkMotion() {
+        ValueAnimator motion = mSinkMotion;
+        mSinkMotion = null;
+        if (motion != null) motion.cancel();
+    }
+
+    /** The sunk window stands at rest again, as it was. */
+    private void finishSink() {
+        stopSinkMotion();
+        WindowFrame frame = mSinkFrame;
+        mSinkFrame = null;
+        mSink = 0f;
+        mGlowFlash = false;
+        if (frame == null) return;
+        frame.setScaleX(1f);
+        frame.setScaleY(1f);
+        frame.setSinkDim(0f);
+    }
+
+    /** Draws the held window at {@code sink}: its scale about its centre and its veil. Allocation-free. */
+    private void setSink(float sink) {
+        WindowFrame frame = mSinkFrame;
+        if (frame == null) return;
+        mSink = sink;
+        float scale = PageSink.scale(sink);
+        frame.setScaleX(scale);
+        frame.setScaleY(scale);
+        frame.setSinkDim(PageSink.dim(sink));
+        // The glow rides the sink: a redraw of this view, no layout.
+        invalidate();
+    }
+
+    /** The window drawn at {@code sink} now (for tests): its scale, or 1 when none is sinking. */
+    float sinkScale() {
+        return mSinkFrame == null ? 1f : mSinkFrame.getScaleX();
+    }
+
+    /**
+     * The tiled window of the place in front (or the place a slide is going to) nearest
+     * ({@code x}, {@code y}) in this view: the one whose edge the press is on. Read on a press,
+     * never per frame. The page's own slide is left out: the place it is going to is at rest there.
+     */
+    @Nullable
+    private WindowFrame frameNear(float x, float y) {
+        Page page = mPages.get(mMotion != null ? mMoveLevel : Math.round(mPosition));
+        if (page == null) return null;
+        WindowFrame best = null;
+        float bestDistance = Float.MAX_VALUE;
+        for (WindowFrame frame : page.mFrames.values()) {
+            if (frame.getVisibility() != VISIBLE || frame.getWidth() <= 0) continue;
+            float left = frame.getLeft() + frame.getTranslationX();
+            float top = frame.getTop() + frame.getTranslationY();
+            for (View v = (View) frame.getParent(); v != null && v != this; ) {
+                left += v.getLeft() - v.getScrollX();
+                top += v.getTop() - v.getScrollY();
+                if (v != page) {
+                    left += v.getTranslationX();
+                    top += v.getTranslationY();
+                }
+                v = v.getParent() instanceof View ? (View) v.getParent() : null;
+            }
+            float right = left + frame.getWidth();
+            float bottom = top + frame.getHeight();
+            float dx = Math.max(0f, Math.max(left - x, x - right));
+            float dy = Math.max(0f, Math.max(top - y, y - bottom));
+            float distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = frame;
+            }
+        }
+        return best;
+    }
+
+    /** The window the hold is on, and where it stands (this view's coordinates, at rest) with its corner. */
+    @Nullable private WindowFrame mHeldFrame;
+    @NonNull private final android.graphics.RectF mHeldRect = new android.graphics.RectF();
+    private float mHeldRadius;
+    /** The side the hold is on, kept for the flash that outlives the finger. */
+    @NonNull private BorderDrag.Border mHeldSide = BorderDrag.Border.NONE;
+    @NonNull private final android.graphics.RectF mGlowRect = new android.graphics.RectF();
+    /** The hold has fired: its edge flashes full and fades with the window's rise. */
+    private boolean mGlowFlash;
+
+    /** Notes the window under the press and where it stands, once per hold (never per frame). */
+    private void captureHeld(float x, float y) {
+        WindowFrame frame = frameNear(x, y);
+        if (frame == null || frame.getWidth() <= 0 || frame.getHeight() <= 0) {
+            mHeldFrame = null;
+            return;
+        }
+        mHeldFrame = frame;
+        float left = frame.getLeft() + frame.getTranslationX();
+        float top = frame.getTop() + frame.getTranslationY();
+        Page page = mPages.get(mMotion != null ? mMoveLevel : Math.round(mPosition));
+        for (View v = (View) frame.getParent(); v != null && v != this; ) {
+            left += v.getLeft() - v.getScrollX();
+            top += v.getTop() - v.getScrollY();
+            if (v != page) {
+                left += v.getTranslationX();
+                top += v.getTranslationY();
+            }
+            v = v.getParent() instanceof View ? (View) v.getParent() : null;
+        }
+        mHeldRect.set(left, top, left + frame.getWidth(), top + frame.getHeight());
+        mHeldRadius = frame.radiusPx();
     }
 
     /** The windows' glass aim at the glass commit ({@link WindowGlassAim}). */
@@ -1023,20 +1314,29 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     protected void onDetachedFromWindow() {
         mGlassAim.detach();
         mHandler.removeCallbacks(mHoldElapsed);
+        mHandler.removeCallbacks(mRepeatSink);
         mHandler.removeCallbacks(mLongPress);
         mHandler.removeCallbacks(mEdgeFrame);
         mEdgeFrameQueued = false;
         if (mMotion != null) mMotion.cancel();
+        finishSink();
         super.onDetachedFromWindow();
     }
 
-    /** The hold's chevron at the held edge, pointing the way it steps, drawn only while it fills. */
+    /**
+     * The hold's chevron at the held edge, pointing the way it steps, drawn only while it fills and
+     * the hold has somewhere to go: it stands in the room the sinking window leaves.
+     */
     @Override
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
         if (mNavigating) drawNavigation(canvas);
         if (mGapResizing) drawGapHandle(canvas);
-        if (!mHold.isFilling()) return;
+        if (mGlowFlash || (mHold.isFilling() && TilingInput.isOuterEdge(mZone))) {
+            drawEdgeHold(canvas);
+            return;
+        }
+        if (!mHold.isFilling() || mHoldRefused) return;
         long now = SystemClock.uptimeMillis();
         float strength = mHold.glyph(now);
         if (strength > 0f) {
@@ -1071,30 +1371,58 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     strength, mDensity, color);
                 side = BorderDrag.Border.NONE;
             }
-            switch (side) {
-                case LEFT:
-                    mGlyph.draw(canvas, side, 0f, mHoldY, strength, mDensity, color);
-                    break;
-                case RIGHT:
-                    mGlyph.draw(canvas, side, getWidth(), mHoldY, strength, mDensity, color);
-                    break;
-                case TOP:
-                    // A left chevron turned a quarter clockwise points up.
-                    canvas.translate(mHoldX, mInsetTop);
-                    canvas.rotate(90f);
-                    mGlyph.draw(canvas, BorderDrag.Border.LEFT, 0f, 0f, strength, mDensity, color);
-                    break;
-                case BOTTOM:
-                    canvas.translate(mHoldX, getHeight() - mInsetBottom);
-                    canvas.rotate(90f);
-                    mGlyph.draw(canvas, BorderDrag.Border.RIGHT, 0f, 0f, strength, mDensity, color);
-                    break;
-                default:
-                    break;
-            }
             canvas.restoreToCount(save);
         }
         if (mHold.fill(now) < 1f) postInvalidateOnAnimation();
+    }
+
+    /**
+     * An outer-edge hold's look: the held window's edge lit from the finger outward, full as the
+     * hold fires, and the row of three chevrons beside it, stood clear of the finger. A refused
+     * hold shows the edge dim and unfilled, no chevrons. After a fire the edge flashes and fades
+     * with the window's rise. Reads numbers kept at the press; allocates nothing.
+     */
+    private void drawEdgeHold(@NonNull Canvas canvas) {
+        WindowFrame frame = mHeldFrame;
+        BorderDrag.Border side = mHeldSide;
+        if (frame == null || side == BorderDrag.Border.NONE) return;
+        boolean sideways = side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT;
+        // The edge follows the window as it sinks: scaled about its middle.
+        float scale = mSinkFrame == frame ? frame.getScaleX() : 1f;
+        float cx = mHeldRect.centerX();
+        float cy = mHeldRect.centerY();
+        float halfW = mHeldRect.width() / 2f * scale;
+        float halfH = mHeldRect.height() / 2f * scale;
+        mGlowRect.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
+        float radius = mHeldRadius * scale;
+        int color = BorderGrabber.accent(getContext());
+        float finger = sideways ? mHoldY : mHoldX;
+        if (mGlowFlash) {
+            float k = Math.max(0f, Math.min(1f, mSink / PageSink.HOLD_DEPTH));
+            mGlow.draw(canvas, mGlowRect, radius, side, finger, 1f, k, 1f + 0.8f * k, mDensity, color);
+            return;
+        }
+        if (mHoldRefused) {
+            mGlow.draw(canvas, mGlowRect, radius, side, finger, 1f, HoldEdgeGlow.REFUSED_ALPHA, 1f,
+                mDensity, color);
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        float fill = mHold.fill(now);
+        mGlow.draw(canvas, mGlowRect, radius, side, finger, fill, 1f, 1f, mDensity, color);
+        // The row stands in the room the sinking window leaves, centred on the screen's middle
+        // along the edge, or beside the finger when that spot is under it.
+        float row = BorderHoldGlyph.ROW_PITCH_DP * mDensity * (BorderHoldGlyph.ROW_COUNT - 1) / 2f;
+        float middle = sideways ? (mInsetTop + getHeight() - mInsetBottom) / 2f : getWidth() / 2f;
+        float lo = (sideways ? mGlowRect.top : mGlowRect.left) + row;
+        float hi = (sideways ? mGlowRect.bottom : mGlowRect.right) - row;
+        float centre = BorderHoldGlyph.rowCentre(middle, finger, BorderHoldGlyph.ROW_AVOID_DP * mDensity,
+            lo, Math.max(lo, hi));
+        float edge = side == BorderDrag.Border.LEFT ? mGlowRect.left
+            : side == BorderDrag.Border.RIGHT ? mGlowRect.right
+            : side == BorderDrag.Border.TOP ? mGlowRect.top : mGlowRect.bottom;
+        mGlyph.drawRow(canvas, side, edge, centre, finger < centre, fill, mDensity, color);
+        if (fill < 1f) postInvalidateOnAnimation();
     }
 
     // ---- navigation mode (#433) -----------------------------------------------------------------
@@ -1153,10 +1481,47 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return page.mTiles != null ? page.mTiles.layout : page.mLayout;
     }
 
+    /** The finger's speed through a navigation pan; obtained on its down, given back at its lift. */
+    @Nullable private android.view.VelocityTracker mNavVelocity;
+    /**
+     * A settle's release speeds for the moves it starts ({@link #moveTo}, the strip's slide), so
+     * the stack carries on at the finger's speed: places per second through the stack, and px per
+     * second of the strip's translation on the place the pan slid ({@link #mSettleStripLevel}).
+     * NaN outside a settle.
+     */
+    private float mSettlePlaceVelocity = Float.NaN;
+    private float mSettleStripVelocity = Float.NaN;
+    private int mSettleStripLevel;
+
+    /** Feeds the pan's tracker; at the lift returns the finger's {x, y} speed in px/s into {@code out}. */
+    private void trackNavVelocity(@NonNull MotionEvent ev, @NonNull float[] out) {
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (mNavVelocity == null) mNavVelocity = android.view.VelocityTracker.obtain();
+            else mNavVelocity.clear();
+        }
+        android.view.VelocityTracker tracker = mNavVelocity;
+        if (tracker == null) return;
+        tracker.addMovement(ev);
+        if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) return;
+        if (action == MotionEvent.ACTION_UP) {
+            tracker.computeCurrentVelocity(1000);
+            out[0] = tracker.getXVelocity();
+            out[1] = tracker.getYVelocity();
+        }
+        tracker.recycle();
+        mNavVelocity = null;
+    }
+
+    @NonNull private final float[] mNavRelease = new float[2];
+
     private boolean onNavigationTouch(@NonNull MotionEvent ev) {
         float x = ev.getX();
         float y = ev.getY();
         long now = ev.getEventTime();
+        mNavRelease[0] = 0f;
+        mNavRelease[1] = 0f;
+        trackNavVelocity(ev, mNavRelease);
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 // A settle still sliding stops where it is drawn (a cancelled move would jump to its
@@ -1169,7 +1534,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
                 for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
                     Page page = entry.getValue();
-                    page.mStrip.animate().cancel();
+                    page.stopStrip();
                 }
                 mNav.down(x, y, now);
                 mNavDownX = x;
@@ -1216,7 +1581,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 break;
             }
             case SETTLE:
-                settle();
+                // A pan let go: where it rests, and how fast, are the finger's.
+                settle(mNavRelease[0], mNavRelease[1]);
                 break;
             case DROP: {
                 // Where the finger lifts, not where it last moved.
@@ -1276,8 +1642,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return moved;
     }
 
-    /** The slide was let go: the window nearest the view's centre, across places, is where it settles. */
+    /** A slide let go with no throw in it (a tap beside the windows, a carry put back, a cancel). */
     private void settle() {
+        settle(0f, 0f);
+    }
+
+    /**
+     * The slide was let go with the finger moving at ({@code vx}, {@code vy}) px/s: a slow lift
+     * settles on the window nearest the view's centre, across places, a flick one step the way it
+     * throws ({@link NavigationSettle#settle}); the moves it starts carry on at the finger's speed.
+     */
+    private void settle(float vx, float vy) {
+        int panned = Math.round(mPosition);
         List<NavigationSettle.Candidate> candidates = new ArrayList<>();
         int height = getHeight();
         if (mHasHome && mFirstLevel == 0) {
@@ -1303,10 +1679,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
         mPanScroll.clear();
-        NavigationSettle.Target target = NavigationSettle.nearest(candidates, mRoomPx.exactCenterX(),
-            mRoomPx.exactCenterY());
-        if (target != null) mListener.onNavigationSettle(target);
-        else mListener.onNavigationReleased();
+        NavigationSettle.Target target = NavigationSettle.settle(candidates, mRoomPx.exactCenterX(),
+            mRoomPx.exactCenterY(), vx, vy, mDensity);
+        if (target == null) {
+            mListener.onNavigationReleased();
+            return;
+        }
+        // The stack follows the finger: a finger moving down moves the view toward the places above.
+        mSettlePlaceVelocity = height > 0 ? -vy / height : 0f;
+        mSettleStripVelocity = vx;
+        mSettleStripLevel = panned;
+        try {
+            mListener.onNavigationSettle(target);
+        } finally {
+            mSettlePlaceVelocity = Float.NaN;
+            mSettleStripVelocity = Float.NaN;
+        }
     }
 
     /** A window under the finger: its place's level, its id, and whether it is a Float. */
@@ -1650,13 +2038,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mStrip.setLayoutParams(strip);
             }
             // A focus that scrolls slides the strip there: only its translation moves.
-            mStrip.animate().cancel();
+            stopStrip();
             if (mStrip.getTranslationX() != -scroll) {
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
                     mStrip.setAlpha(StackMotion.FADE_FROM);
                     mStrip.animate().alpha(1f).setDuration(StackMotion.FADE_MS)
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
+                } else if (animate && isShown() && !Float.isNaN(mSettleStripVelocity)
+                    && mPages.get(mSettleStripLevel) == this) {
+                    // A navigation pan let go along this strip: it carries on at the finger's speed.
+                    float velocity = mSettleStripVelocity;
+                    mSettleStripVelocity = Float.NaN;
+                    springStrip(-scroll, velocity);
                 } else if (animate && isShown()) {
                     mStrip.animate().translationX(-scroll).setDuration(StackMotion.MOVE_MS)
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
@@ -1667,6 +2061,40 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             showNewTerminal(layout.placements.isEmpty());
             return dropped;
+        }
+
+        /** The strip's slide after a navigation pan, on the wall's page spring; null at rest. */
+        @Nullable private ValueAnimator mStripSpring;
+
+        /** Stops the strip's slide where it is drawn: the eased one and the spring alike. */
+        void stopStrip() {
+            mStrip.animate().cancel();
+            ValueAnimator spring = mStripSpring;
+            mStripSpring = null;
+            if (spring != null) spring.cancel();
+        }
+
+        /** Slides the strip to {@code target} from where it stands, starting at {@code velocity} px/s. */
+        private void springStrip(float target, float velocity) {
+            final SettleSpring spring = SettleSpring.page(mStrip.getTranslationX() - target, velocity, 1f);
+            final long duration = Math.max(1L, spring.durationMs(SettleSpring.PAGE_REST_PX));
+            ValueAnimator motion = ValueAnimator.ofFloat(0f, 1f);
+            motion.setDuration(duration);
+            motion.setInterpolator(null);
+            motion.addUpdateListener(a -> mStrip.setTranslationX(target
+                + spring.displacementAt(Math.min(duration, a.getCurrentPlayTime()) / 1000f)));
+            motion.addListener(new AnimatorListenerAdapter() {
+                private boolean mCancelled;
+                @Override public void onAnimationCancel(Animator animation) { mCancelled = true; }
+                @Override public void onAnimationEnd(Animator animation) {
+                    if (mStripSpring == animation) mStripSpring = null;
+                    if (mCancelled) return;
+                    mStrip.setTranslationX(target);
+                    notifyRest();
+                }
+            });
+            mStripSpring = motion;
+            motion.start();
         }
 
         private void showNewTerminal(boolean show) {
@@ -1970,10 +2398,31 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             drawDragBox(canvas);
         }
 
+        /** The border hold's sink veil, an alpha of black (PageSink.dim); 0 at rest. */
+        private int mSinkVeil;
+
+        /**
+         * The border hold sank the window to {@code dim} of brightness taken (its scale is set
+         * beside it): the veil follows, and under the blurred wallpaper the frame draws again, so
+         * its glass aims at the new scale ({@code GlassAnchor.screenScaled}). Allocation-free.
+         */
+        void setSinkDim(float dim) {
+            int alpha = Math.round(255f * Math.max(0f, Math.min(1f, dim)));
+            if (alpha == mSinkVeil && !wearsBackdropGlass()) return;
+            mSinkVeil = alpha;
+            invalidate();
+        }
+
         @Override
         protected void dispatchDraw(Canvas canvas) {
             drawGrownGround(canvas);
             super.dispatchDraw(canvas);
+            if (mSinkVeil > 0) {
+                if (mVeil == null) mVeil = new Paint();
+                mVeil.setStyle(Paint.Style.FILL);
+                mVeil.setColor(Color.argb(mSinkVeil, 0, 0, 0));
+                canvas.drawRect(0, 0, shownWidth(), shownHeight(), mVeil);
+            }
             int dim = WindowLook.veilAlpha(mInFloat ? mDimFocus : mFocused, mLook.unfocusedDimPercent(),
                 mNavigationLook);
             if (dim > 0) {

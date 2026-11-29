@@ -76,6 +76,42 @@ public class TilingInputTest {
     }
 
     @Test
+    public void aFullScreenRoomHasNoAirSoTheWindowsOwnBandHolds() {
+        // The full room: 0..1000 by 50..1960 (only Android's bars clear), a 31 px band.
+        float w = 1000f, top = 50f, bottom = 1960f, band = 31f;
+        float l = 0f, t = 50f, r = 1000f, b = 1960f;
+        assertEquals("no air round a full-screen room", BorderDrag.Border.NONE,
+            TilingInput.holdAt(5f, 1000f, w, top, bottom, l, t, r, b));
+        assertEquals(BorderDrag.Border.LEFT, TilingInput.windowEdgeAt(5f, 1000f, w, top, bottom, l, t, r, b, band).side);
+        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE,
+            TilingInput.windowEdgeAt(5f, 1000f, w, top, bottom, l, t, r, b, band).kind);
+        assertEquals(BorderDrag.Border.LEFT, TilingInput.windowEdgeAt(30.9f, 1000f, w, top, bottom, l, t, r, b, band).side);
+        assertEquals(BorderDrag.Border.RIGHT, TilingInput.windowEdgeAt(969f, 1000f, w, top, bottom, l, t, r, b, band).side);
+        assertEquals(BorderDrag.Border.TOP, TilingInput.windowEdgeAt(500f, 60f, w, top, bottom, l, t, r, b, band).side);
+        assertEquals(BorderDrag.Border.BOTTOM, TilingInput.windowEdgeAt(500f, 1950f, w, top, bottom, l, t, r, b, band).side);
+        assertEquals("the window's body", TilingInput.Zone.Kind.CONTENT,
+            TilingInput.windowEdgeAt(31f, 1000f, w, top, bottom, l, t, r, b, band).kind);
+        assertEquals("a corner", TilingInput.Zone.Kind.CONTENT,
+            TilingInput.windowEdgeAt(5f, 60f, w, top, bottom, l, t, r, b, band).kind);
+        assertEquals("under Android's bars", TilingInput.Zone.Kind.CONTENT,
+            TilingInput.windowEdgeAt(500f, 20f, w, top, bottom, l, t, r, b, band).kind);
+        assertEquals("no band", TilingInput.Zone.Kind.CONTENT,
+            TilingInput.windowEdgeAt(5f, 1000f, w, top, bottom, l, t, r, b, 0f).kind);
+    }
+
+    @Test
+    public void aTiledRoomsBandIsTheAirRoundItsWindows() {
+        // The tiled room of the same view: its air is the band, the same 31 px deep as a full-screen window's.
+        float w = 1000f, top = 50f, bottom = 1960f;
+        assertEquals(TilingInput.Zone.Kind.OUTER, TilingInput.zoneAt(5f, 1000f, w, top, bottom, 31f, 81f, 969f, 1929f,
+            ScrollingLayoutPolicy.layout(ScrollingLayoutPolicy.State.EMPTY,
+                new ScrollingLayoutPolicy.Viewport(938f, 1848f, 8f, false)), 0f).kind);
+        assertEquals(TilingInput.Zone.Kind.CONTENT, TilingInput.zoneAt(40f, 1000f, w, top, bottom, 31f, 81f, 969f, 1929f,
+            ScrollingLayoutPolicy.layout(ScrollingLayoutPolicy.State.EMPTY,
+                new ScrollingLayoutPolicy.Viewport(938f, 1848f, 8f, false)), 0f).kind);
+    }
+
+    @Test
     public void aWindowsOuterPixelIsNeverAHold() {
         float l = 31f, t = 81f, r = 969f, b = 1929f;
         assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(l, 1000f, 1000f, 50f, 1960f, l, t, r, b));
@@ -406,5 +442,43 @@ public class TilingInputTest {
         assertEquals(0, TilingInput.workspaceToGo(null));
         assertEquals(3, TilingInput.workspaceToSendTo("window.send.3"));
         assertEquals(0, TilingInput.workspaceToSendTo("workspace.go.3"));
+    }
+
+    private static final float SLOP = 8f;
+
+    @Test
+    public void aSwipeInwardFromASideEdgeStepsAndOutwardOrAlongCancels() {
+        BorderDrag.Border r = BorderDrag.Border.RIGHT;
+        BorderDrag.Border l = BorderDrag.Border.LEFT;
+        assertEquals(TilingInput.Swipe.WAIT, TilingInput.swipe(r, -3f, 2f, SLOP));
+        assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(r, -20f, 4f, SLOP));
+        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(r, 20f, 0f, SLOP));
+        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(r, -4f, 30f, SLOP));
+        assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(l, 20f, -4f, SLOP));
+        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(l, -20f, 0f, SLOP));
+        assertEquals("the step goes toward the held edge's side", r, TilingInput.swipeSide(r, 0f));
+        assertEquals(l, TilingInput.swipeSide(l, 5f));
+    }
+
+    @Test
+    public void aSwipeFromTheTopOrBottomEdgeDragsThePageEitherWayAndSidewaysCancels() {
+        for (BorderDrag.Border held : new BorderDrag.Border[] {BorderDrag.Border.TOP, BorderDrag.Border.BOTTOM}) {
+            assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(held, 2f, 30f, SLOP));
+            assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(held, 2f, -30f, SLOP));
+            assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(held, 30f, 3f, SLOP));
+            assertEquals("down shows the place above", BorderDrag.Border.TOP, TilingInput.swipeSide(held, 30f));
+            assertEquals("up shows the place below", BorderDrag.Border.BOTTOM, TilingInput.swipeSide(held, -30f));
+        }
+    }
+
+    @Test
+    public void aStepZoneKeepsItsKindAndTakesTheSwipesSide() {
+        TilingInput.Zone zone = TilingInput.windowEdgeAt(500f, 5f, 1000f, 0f, 2000f, 0f, 0f, 1000f, 2000f, 40f);
+        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE, zone.kind);
+        assertTrue(TilingInput.isOuterEdge(zone));
+        TilingInput.Zone other = TilingInput.withSide(zone, BorderDrag.Border.BOTTOM);
+        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE, other.kind);
+        assertEquals(BorderDrag.Border.BOTTOM, other.side);
+        assertFalse(TilingInput.isOuterEdge(TilingInput.zoneNone()));
     }
 }

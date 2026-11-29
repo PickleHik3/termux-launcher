@@ -181,6 +181,81 @@ public final class TilingInput {
         return BorderDrag.Border.NONE;
     }
 
+    /**
+     * The border a press at ({@code x}, {@code y}) holds on a full-screen window standing in the
+     * room {@code roomLeft} … {@code roomBottom} (the full room: no air round it, so {@link #holdAt}
+     * finds nothing): the window's own outer band {@code bandPx} deep, the depth of the air round a
+     * tiled room, so the hold sits in the same place in both. The corners, Android's bars and the
+     * rest of the window are CONTENT. At the screen's sides the band lies inside the phone's
+     * back-swipe edge: a still finger is not a back swipe, so the hold keeps it, and a finger that
+     * swipes is the back gesture's (the hold sees a cancel and does nothing).
+     */
+    @NonNull
+    public static Zone windowEdgeAt(float x, float y, float width, float top, float bottom,
+                                    float roomLeft, float roomTop, float roomRight, float roomBottom,
+                                    float bandPx) {
+        if (bandPx <= 0f || roomRight - roomLeft <= 2f * bandPx || roomBottom - roomTop <= 2f * bandPx) {
+            return Zone.NONE;
+        }
+        BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft + bandPx, roomTop + bandPx,
+            roomRight - bandPx, roomBottom - bandPx);
+        return border == BorderDrag.Border.NONE ? Zone.NONE
+            : new Zone(Zone.Kind.WINDOW_EDGE, border, -1, 0f, 0f);
+    }
+
+    /** What a finger moving from an outer-edge hold decides ({@link #swipe}). */
+    public enum Swipe {
+        /** Still within the slop: the hold goes on. */
+        WAIT,
+        /** Outward or along the edge: the hold is given up. */
+        CANCEL,
+        /** Inward or the way the desktop drags: it steps now, toward {@link #swipeSide}. */
+        STEP
+    }
+
+    /**
+     * A finger held on the desktop's outer edge {@code held} has moved ({@code dx}, {@code dy}) px
+     * from where it went down. Left and right: inward (away from the edge) steps, outward or along
+     * cancels. Top and bottom: either vertical direction steps, sideways cancels.
+     */
+    @NonNull
+    public static Swipe swipe(@NonNull BorderDrag.Border held, float dx, float dy, float slopPx) {
+        if (dx * dx + dy * dy <= slopPx * slopPx) return Swipe.WAIT;
+        boolean sideEdge = held == BorderDrag.Border.LEFT || held == BorderDrag.Border.RIGHT;
+        boolean endEdge = held == BorderDrag.Border.TOP || held == BorderDrag.Border.BOTTOM;
+        if (sideEdge) {
+            boolean inward = held == BorderDrag.Border.LEFT ? dx > 0f : dx < 0f;
+            return inward && Math.abs(dx) > Math.abs(dy) ? Swipe.STEP : Swipe.CANCEL;
+        }
+        if (endEdge) return Math.abs(dy) > Math.abs(dx) ? Swipe.STEP : Swipe.CANCEL;
+        return Swipe.CANCEL;
+    }
+
+    /**
+     * The side a stepping swipe steps toward: the held side itself for left and right (the
+     * neighbour on that side), and for top and bottom the page's way: swiping down shows the place
+     * above (TOP), swiping up the place below (BOTTOM).
+     */
+    @NonNull
+    public static BorderDrag.Border swipeSide(@NonNull BorderDrag.Border held, float dy) {
+        if (held == BorderDrag.Border.TOP || held == BorderDrag.Border.BOTTOM) {
+            return dy > 0f ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM;
+        }
+        return held;
+    }
+
+    /** {@code zone} stepping toward {@code side} instead: the same zone for the step path. */
+    @NonNull
+    public static Zone withSide(@NonNull Zone zone, @NonNull BorderDrag.Border side) {
+        if (zone.side == side) return zone;
+        return new Zone(zone.kind, side, zone.column, zone.centreX, zone.centreY, zone.split, zone.sideBySide);
+    }
+
+    /** Whether {@code zone} is on the desktop's outer edge: the air round the windows or a full-screen window's band. */
+    public static boolean isOuterEdge(@NonNull Zone zone) {
+        return zone.kind == Zone.Kind.OUTER || zone.kind == Zone.Kind.WINDOW_EDGE;
+    }
+
     /** The zone of nothing held: CONTENT. */
     @NonNull
     public static Zone zoneNone() {
@@ -201,6 +276,11 @@ public final class TilingInput {
              * gap ({@link #split} 0 or more) a drag resizes.
              */
             TILE_GAP,
+            /**
+             * The outer band of a full-screen window, which leaves no air round it
+             * ({@link #windowEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
+             */
+            WINDOW_EDGE,
             /** Anything else, a window's body above all: the touch belongs to it. */
             CONTENT
         }
