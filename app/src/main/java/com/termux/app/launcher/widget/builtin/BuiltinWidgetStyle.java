@@ -242,6 +242,57 @@ public final class BuiltinWidgetStyle {
         nerd = src.nerd;
     }
 
+    /**
+     * {@code src} standing on a photo (the Layered photo's wallpaper clock): every ink role is
+     * {@code ink} and every surface role {@code ground}, dark when the ink is the light side.
+     */
+    private BuiltinWidgetStyle(@NonNull BuiltinWidgetStyle src, @ColorInt int ink,
+                               @ColorInt int ground) {
+        numeralsChoice = src.numeralsChoice;
+        glass = false;
+        bare = true;
+        dark = ColorUtils.calculateLuminance(ink) > ColorUtils.calculateLuminance(ground);
+        night = dark;
+        density = src.density;
+        cornerRadiusPx = src.cornerRadiusPx;
+        barRadiusPx = src.barRadiusPx;
+        card = ground;
+        container = ground;
+        containerHigh = ground;
+        onSurface = ink;
+        onSurfaceVariant = ink;
+        outlineVariant = ground;
+        outline = ink;
+        primary = ink;
+        onPrimary = ground;
+        primaryContainer = ground;
+        onPrimaryContainer = ink;
+        tertiaryContainer = ground;
+        onTertiaryContainer = ink;
+        error = src.error;
+        done = src.done;
+        warm = ink;
+        ringInner = ground;
+        face = ground;
+        sans = src.sans;
+        sansMedium = src.sansMedium;
+        sansBold = src.sansBold;
+        mono = src.mono;
+        monoMedium = src.monoMedium;
+        numerals = src.numerals;
+        nerd = src.nerd;
+    }
+
+    /**
+     * The widgets' look on a photo, for a clock face drawn into the wallpaper: {@code ink} for
+     * every ink, {@code ground} (opaque) for every surface, the Flip's tiles included.
+     */
+    @NonNull public static BuiltinWidgetStyle onPhoto(@NonNull Context context, @ColorInt int ink,
+                                                      @ColorInt int ground) {
+        BuiltinWidgetStyle base = new BuiltinWidgetStyle(context, Numerals.SANS, false, null, 0f);
+        return new BuiltinWidgetStyle(base, ink | 0xFF000000, ground | 0xFF000000);
+    }
+
     /** The Material dark scheme's tone for each role a dark card re-tones. */
     public static final class DarkTones {
         private DarkTones() { }

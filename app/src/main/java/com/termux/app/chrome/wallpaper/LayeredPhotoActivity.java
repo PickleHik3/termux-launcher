@@ -199,6 +199,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     @Nullable private Boolean mLockDraft;
     /** The colour measured from the photo under the clock's box; 0 before a photo is there. */
     private int mMeasured;
+    /** The photo's average colour under the clock's box, which the face's ground is toned from; 0 before a photo. */
+    private int mUnderClock;
     private final float[] mClockBoxes = new float[WallpaperClockPolicy.OUT_SIZE];
     private final float[] mClockPoints = new float[WallpaperClockPolicy.SAMPLE_COUNT * 2];
 
@@ -549,8 +551,9 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         mTiltDraft = null;
         mLockDraft = null;
         mMeasured = 0;
+        mUnderClock = 0;
         mMadeLevel = Float.NaN;
-        mScreen.preview.setClock(null, 0, false, 0L);
+        mScreen.preview.setClock(null, 0, 0, false, 0L);
         // The photo itself may stay (a retry makes it again); its depth map and front are read anew.
         mLoaded = Math.min(mLoaded, 1);
         mAsked = 0;
@@ -1136,10 +1139,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             WallpaperClockPolicy.samplePointsInto(mClockBoxes[WallpaperClockPolicy.CLOCK_LEFT],
                 mClockBoxes[WallpaperClockPolicy.CLOCK_TOP], mClockBoxes[WallpaperClockPolicy.CLOCK_RIGHT],
                 mClockBoxes[WallpaperClockPolicy.CLOCK_BOTTOM], mClockPoints);
-            mMeasured = WallpaperClockScene.sample(photo, mClockPoints);
+            mUnderClock = WallpaperClockScene.sampleAverage(photo, mClockPoints);
+            mMeasured = mUnderClock == 0 ? WallpaperClockPolicy.FALLBACK_INK
+                : WallpaperClockPolicy.inkOver(mUnderClock);
         }
         mScreen.showClock(d, mMeasured);
-        mScreen.preview.setClock(d, WallpaperClockArt.inkOf(d, mMeasured),
+        int ink = WallpaperClockArt.inkOf(d, mMeasured);
+        mScreen.preview.setClock(d, ink, WallpaperClockPolicy.groundFor(mUnderClock, ink),
             android.text.format.DateFormat.is24HourFormat(this), System.currentTimeMillis());
     }
 

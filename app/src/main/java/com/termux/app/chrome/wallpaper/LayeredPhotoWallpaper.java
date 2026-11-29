@@ -532,8 +532,8 @@ public final class LayeredPhotoWallpaper {
                                           @NonNull android.graphics.Bitmap frame) {
         Context context = mContext;
         if (context == null || scene.frameWidth <= 0 || scene.frameHeight <= 0) return null;
-        WallpaperClockArt art = new WallpaperClockArt(context.getResources());
-        art.configure(scene.clock, scene.ink, mComposeIs24);
+        WallpaperClockArt art = new WallpaperClockArt(context);
+        art.configure(scene.clock, scene.ink, scene.ground, mComposeIs24);
         art.setTime(mWallClock.getAsLong());
         float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
         scene.boxesInto(0f, 0f, (float) frame.getWidth() / scene.frameWidth,
@@ -578,6 +578,20 @@ public final class LayeredPhotoWallpaper {
             forget(prefs);
             id = "";
         }
+        // TEMP LayeredNoRoomDiag: why a Layered photo is let go before any load, once per change.
+        String diag = "id=" + id + " managedOnScreen=" + managedOnScreen + " placement="
+            + (placement == null ? "null" : placement.frameWidth + "x" + placement.frameHeight
+                + " picture " + placement.pictureWidth + "x" + placement.pictureHeight
+                + " photo " + placement.photoWidth + "x" + placement.photoHeight
+                + " source " + java.util.Arrays.toString(placement.source)
+                + " part " + java.util.Arrays.toString(placement.frameSource)
+                + " home " + java.util.Arrays.toString(placement.homeInFrame));
+        if (!diag.equals(sDiag)) {
+            sDiag = diag;
+            Logger.logInfo("LayeredNoRoomDiag", android.os.SystemClock.uptimeMillis() + " sync "
+                + diag + " held=" + (mStore.held() != null) + " clock=" + (mClock != null)
+                + " at " + android.util.Log.getStackTraceString(new Throwable()).split("\n", 8)[1]);
+        }
         if (id.isEmpty() || !managedOnScreen || placement == null || placement.frameWidth <= 0
             || placement.frameHeight <= 0 || placement.pictureWidth <= 0
             || placement.pictureHeight <= 0) {
@@ -610,11 +624,11 @@ public final class LayeredPhotoWallpaper {
                 } catch (RuntimeException | OutOfMemoryError failed) {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
-                // The clock stands between the layers, or on top when the mask is empty; with no
-                // layers for any other reason the photo stays plain, clock and all.
+                // The clock stands between the layers, or on top of the plain photo whenever there
+                // are no layers to stand between (no subject, the budget, a failed decode): a made
+                // Layered photo never loses its clock. Only a Layered photo that is gone has none.
                 WallpaperClockScene clock = null;
-                if (load.status == LayeredPhotoPictures.Status.MADE
-                    || load.status == LayeredPhotoPictures.Status.NO_SUBJECT) {
+                if (load.status != LayeredPhotoPictures.Status.MISSING) {
                     try {
                         clock = WallpaperClockScene.load(dir, placement);
                     } catch (RuntimeException | OutOfMemoryError failed) {
@@ -635,9 +649,14 @@ public final class LayeredPhotoWallpaper {
         }
     }
 
+    /** TEMP LayeredNoRoomDiag: the last sync's inputs, logged once per change. */
+    @Nullable private static String sDiag;
+
     @MainThread
     private void onLoaded(int generation, @NonNull LayeredPhotoPictures.Load load,
                           @Nullable WallpaperClockScene clock) {
+        Logger.logInfo("LayeredNoRoomDiag", android.os.SystemClock.uptimeMillis() + " loaded "
+            + load.status + " clock=" + (clock != null) + " current=" + (generation == mGeneration));
         if (generation != mGeneration) {
             if (load.pictures != null) load.pictures.recycle();
             return;
@@ -657,7 +676,10 @@ public final class LayeredPhotoWallpaper {
         }
         mComposePictures = null;
         if (!mStore.offer(load.pictures)) {
-            Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: over budget");
+            Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
+                + (clock != null ? "with the clock on top: " : "plain: ") + "over budget");
+            if (clock != null) holdClock(clock);
+            tryEntrance();
             return;
         }
         mComposePictures = load.pictures;
