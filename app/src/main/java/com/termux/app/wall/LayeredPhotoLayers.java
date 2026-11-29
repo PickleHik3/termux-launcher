@@ -1,0 +1,132 @@
+package com.termux.app.wall;
+
+import androidx.annotation.Nullable;
+import com.termux.app.page.PageKind;
+
+/**
+ * Where each layer of a Layered photo sits on top of the wallpaper's pan: the layer policy, pure
+ * and tested. A Layered photo has three layers, the background, the wallpaper clock and the
+ * subject. {@link WallParallax} keeps owning the pan; the answer here is added to it, in the
+ * pan's own direction, and is zero at rest. Slide depth, Wallpaper tilt and the unlock entrance
+ * all read this one policy, and views and the renderer only apply its answer.
+ *
+ * <p>The three motions are summed per layer and each sum is held to its stated maximum
+ * ({@link #MAX_X_FRACTION} of the width, {@link #MAX_Y_FRACTION} of the height), so only a thin
+ * band of the filled background is ever shown. With animations off, or for any input that is not
+ * a number, the answer is {@link #REST}.
+ */
+public final class LayeredPhotoLayers {
+
+    /** What every layer sits at when nothing moves: no offset and the clock fully shown. */
+    public static final LayeredPhotoLayers REST = new LayeredPhotoLayers(0f, 0f, 0f, 0f, 0f, 0f, 1f);
+
+    /**
+     * Slide depth: the subject's extra offset as a share of the pan's distance from rest. The
+     * background and the clock get none, so the clock moves at the background's rate.
+     */
+    static final float SLIDE_DEPTH = 0.08f;
+
+    /** Wallpaper tilt at full tilt, as a share of the screen's size: the subject... */
+    static final float TILT_SUBJECT_FRACTION = 0.015f;
+    /** ...and the background (and the clock with it), the opposite way and by less. */
+    static final float TILT_BACKGROUND_FRACTION = 0.006f;
+
+    /** The entrance's start: how far down, as a share of the height, the clock waits behind the subject. */
+    static final float ENTRANCE_CLOCK_DROP_FRACTION = 0.08f;
+    /** The entrance's start: how far, as a share of the width, subject and background are parted. */
+    static final float ENTRANCE_PART_FRACTION = 0.01f;
+
+    /** No offset of any layer exceeds this share of the screen's width. */
+    static final float MAX_X_FRACTION = 0.06f;
+    /** No offset of any layer exceeds this share of the screen's height. */
+    static final float MAX_Y_FRACTION = 0.12f;
+
+    public final float backgroundX;
+    public final float backgroundY;
+    public final float clockX;
+    public final float clockY;
+    public final float subjectX;
+    public final float subjectY;
+    /** The wallpaper clock's alpha, 0..1. */
+    public final float clockAlpha;
+
+    private LayeredPhotoLayers(float backgroundX, float backgroundY, float clockX, float clockY,
+                               float subjectX, float subjectY, float clockAlpha) {
+        this.backgroundX = backgroundX;
+        this.backgroundY = backgroundY;
+        this.clockX = clockX;
+        this.clockY = clockY;
+        this.subjectX = subjectX;
+        this.subjectY = subjectY;
+        this.clockAlpha = clockAlpha;
+    }
+
+    /**
+     * The answer for one frame.
+     *
+     * @param panPx            the wallpaper's current pan ({@link WallParallax#offsetPx})
+     * @param restPanPx        its pan at rest on the page in front; the distance between the two
+     *                         is how far the row is from rest, whatever moved it
+     * @param kind             the kind of page in front; tilt runs only on {@link PageKind#HOME}
+     * @param tiltX            the tilt, -1..1, already smoothed by the caller
+     * @param tiltY            likewise
+     * @param entranceProgress 0 as the entrance starts, 1 once finished (the rest state)
+     * @param animationsOn     false when the system's animations are off: the rest answer
+     * @param screenWidthPx    the screen's size, for the maxima and the motions' scale
+     * @param screenHeightPx   likewise
+     */
+    public static LayeredPhotoLayers answer(float panPx, float restPanPx, @Nullable PageKind kind,
+                                            float tiltX, float tiltY, float entranceProgress,
+                                            boolean animationsOn, int screenWidthPx,
+                                            int screenHeightPx) {
+        if (!animationsOn || screenWidthPx <= 0 || screenHeightPx <= 0) return REST;
+        float width = screenWidthPx;
+        float height = screenHeightPx;
+
+        float slide = finiteOrZero(panPx - restPanPx) * SLIDE_DEPTH;
+
+        boolean tilting = kind == PageKind.HOME;
+        float tx = tilting ? clampUnit(tiltX) : 0f;
+        float ty = tilting ? clampUnit(tiltY) : 0f;
+
+        // The unfinished share of the entrance, eased so it ends exactly at 0 and is monotonic.
+        float eased = ease(clampUnit01(entranceProgress));
+        float left = 1f - eased;
+
+        float maxX = MAX_X_FRACTION * width;
+        float maxY = MAX_Y_FRACTION * height;
+
+        float partX = ENTRANCE_PART_FRACTION * width * left;
+        float backgroundX = hold(-tx * TILT_BACKGROUND_FRACTION * width - partX, maxX);
+        float backgroundY = hold(-ty * TILT_BACKGROUND_FRACTION * height, maxY);
+        float subjectX = hold(slide + tx * TILT_SUBJECT_FRACTION * width + partX, maxX);
+        float subjectY = hold(ty * TILT_SUBJECT_FRACTION * height, maxY);
+        float clockY = hold(backgroundY + ENTRANCE_CLOCK_DROP_FRACTION * height * left, maxY);
+
+        return new LayeredPhotoLayers(backgroundX, backgroundY, backgroundX, clockY,
+            subjectX, subjectY, eased);
+    }
+
+    /** Smoothstep: 0 at 0 and exactly 1 at 1, rising throughout. */
+    private static float ease(float p) {
+        return p * p * (3f - 2f * p);
+    }
+
+    /** {@code value} held to +-{@code max}; the {@code + 0f} turns a negative zero into zero. */
+    private static float hold(float value, float max) {
+        return Math.max(-max, Math.min(max, value)) + 0f;
+    }
+
+    private static float clampUnit(float v) {
+        return Float.isNaN(v) ? 0f : Math.max(-1f, Math.min(1f, v));
+    }
+
+    /** A progress that is not a number is a finished entrance. */
+    private static float clampUnit01(float v) {
+        return Float.isNaN(v) ? 1f : Math.max(0f, Math.min(1f, v));
+    }
+
+    private static float finiteOrZero(float v) {
+        return Float.isNaN(v) || Float.isInfinite(v) ? 0f : v;
+    }
+}
