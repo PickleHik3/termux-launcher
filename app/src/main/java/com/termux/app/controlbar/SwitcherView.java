@@ -108,6 +108,8 @@ final class SwitcherView extends FrameLayout {
     @NonNull private final Path mClip = new Path();
     @Nullable private final Drawable mHome;
     @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
+    /** Each place's pill text (its number, + for the waiting one), built once per opening. */
+    @NonNull private String[] mPlaceText = new String[0];
     @Nullable private ThumbPills.Layout mLayout;
     private int mPlace = -1;
     private int mWindow = -1;
@@ -151,7 +153,14 @@ final class SwitcherView extends FrameLayout {
      */
     void bind(@NonNull List<StackOverviewModel.Row> rows, @NonNull ThumbPills.Layout layout, int place,
               int window, @NonNull JoystickSteps.Dir knob) {
-        mRows = rows;
+        if (mRows != rows) {
+            mRows = rows;
+            mPlaceText = new String[rows.size()];
+            for (int i = 0; i < rows.size(); i++) {
+                StackOverviewModel.Row row = rows.get(i);
+                mPlaceText[i] = row.waiting ? "+" : row.isHome() ? "" : String.valueOf(row.place.workspaceNumber());
+            }
+        }
         mLayout = layout;
         mPlace = place;
         mWindow = window;
@@ -267,8 +276,7 @@ final class SwitcherView extends FrameLayout {
                 mHome.draw(canvas);
             } else {
                 mText.setColor(color);
-                String label = row.waiting ? "+" : String.valueOf(row.place.workspaceNumber());
-                canvas.drawText(label, box.centerX(), box.centerY() - (mText.ascent() + mText.descent()) / 2f, mText);
+                canvas.drawText(mPlaceText[index], box.centerX(), box.centerY() - (mText.ascent() + mText.descent()) / 2f, mText);
             }
         }
         float glyph = GLYPH_DP * mDensity;
