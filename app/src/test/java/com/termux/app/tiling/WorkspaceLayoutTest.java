@@ -89,7 +89,7 @@ public class WorkspaceLayoutTest {
     }
 
     @Test
-    public void aTabGroupGetsAStripOverItsColumnAndItsWindowStandsBelow() throws Exception {
+    public void aTabGroupsStripIsTheTopOfItsWindowWhichKeepsItsWholeColumn() throws Exception {
         TilingWorkspace workspace = first(saved("scrolling"));
         ScrollingLayoutPolicy.Viewport v = new ScrollingLayoutPolicy.Viewport(1000f, 2000f, 10f, false);
         ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(ScrollingColumns.sync(workspace, null, v), v);
@@ -99,9 +99,21 @@ public class WorkspaceLayoutTest {
         assertEquals(2, strip.windows.length);
         long shown = workspace.groups().get(1).active().id();
         assertEquals(shown, strip.shown);
-        for (ScrollingLayoutPolicy.Placement p : tabbed.layout.placements) {
-            if (p.windowId == shown) assertEquals(strip.bottom, p.top, 0.01f);
+        assertEquals(layout.placements.size(), tabbed.layout.placements.size());
+        boolean found = false;
+        for (int i = 0; i < tabbed.layout.placements.size(); i++) {
+            ScrollingLayoutPolicy.Placement p = tabbed.layout.placements.get(i);
+            ScrollingLayoutPolicy.Placement before = layout.placements.get(i);
+            // One shape: the window keeps its place, and the strip is the top of its frame.
+            assertEquals(before.top, p.top, 0.01f);
+            assertEquals(before.bottom, p.bottom, 0.01f);
+            if (p.windowId != shown) continue;
+            found = true;
+            assertEquals(p.top, strip.top, 0.01f);
+            assertEquals(p.left, strip.left, 0.01f);
+            assertEquals(p.right, strip.right, 0.01f);
         }
+        assertTrue(found);
         assertEquals(26f, strip.bottom - strip.top, 0.01f);
     }
 }
