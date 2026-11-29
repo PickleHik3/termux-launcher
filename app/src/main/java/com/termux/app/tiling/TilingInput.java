@@ -6,6 +6,8 @@ import androidx.annotation.Nullable;
 import com.termux.app.wall.BorderDrag;
 import com.termux.launcherctl.LauncherToolRegistry;
 
+import java.util.List;
+
 /**
  * The tracer's ways into the stack's moves (#418), before the control bar (#424), the leader
  * (#438) and the four-edge border hold (#432) replace them:
@@ -27,7 +29,7 @@ import com.termux.launcherctl.LauncherToolRegistry;
 public final class TilingInput {
 
     /** A move of the stack, or nothing for input that stays where it was going. */
-    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_TERMINAL, NEW_TERMINAL_LEFT, SPLIT, CLOSE, TOGGLE_LAYOUT,
+    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_TERMINAL, NEW_TERMINAL_LEFT, SPLIT, CLOSE,
         FLOAT, PIN, TOGGLE_FULLSCREEN, MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, TAB,
         // Round 3's chord table (K1-K10).
         SPLIT_OTHER, CONSUME_LEFT, CONSUME_RIGHT, WIDTH_NEXT, WIDTH_PREVIOUS, NARROWER, WIDER, SHORTER, TALLER,
@@ -62,8 +64,6 @@ public final class TilingInput {
                 return workspaceInFront ? Command.LEFT : Command.NONE;
             case LauncherToolRegistry.TOOL_WINDOW_CLOSE:
                 return workspaceInFront ? Command.CLOSE : Command.NONE;
-            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
-                return workspaceInFront ? Command.TOGGLE_LAYOUT : Command.NONE;
             // The focused window floats or tiles, and a Float pins or unpins (#421): on Home too,
             // where the focused window is a Home page's Float. Only the desktop runs them.
             case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
@@ -129,6 +129,22 @@ public final class TilingInput {
     /** The Workspace number 1…10 that {@code tool} ({@code workspace.go.N}) goes to, or 0 for another tool. */
     public static int workspaceToGo(@Nullable String tool) {
         return numbered(tool, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX);
+    }
+
+    /** The window number 1…10 that {@code tool} ({@code window.go.N}) focuses in the row, or 0 for another tool. */
+    public static int windowToGo(@Nullable String tool) {
+        return numbered(tool, LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX);
+    }
+
+    /**
+     * The id of window {@code number} (from 1) of {@code workspace}, counted in mark order: every
+     * tiled window group by group, a tab group's tabs and a column's stacked windows included,
+     * then the Floats (2026-11-29). {@link TilingStack#NO_WINDOW} past the last one.
+     */
+    public static long windowNumbered(@Nullable TilingWorkspace workspace, int number) {
+        if (workspace == null || number < 1) return TilingStack.NO_WINDOW;
+        List<TilingWindow> windows = workspace.windows();
+        return number <= windows.size() ? windows.get(number - 1).id() : TilingStack.NO_WINDOW;
     }
 
     /** The Workspace number 1…9 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */

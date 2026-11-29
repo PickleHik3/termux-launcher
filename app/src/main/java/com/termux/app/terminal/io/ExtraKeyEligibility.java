@@ -201,6 +201,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_DELETE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_PICKER, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_SAVE_PROMPT, Band.MULTIPLEX);
+        // Retired under Terl (ADR 0045); classified so a stored key naming it still reads.
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_FLOAT, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_PIN, Band.MULTIPLEX);
@@ -235,6 +236,8 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + 10, Band.MULTIPLEX);
+        tools.put(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX, Band.MULTIPLEX);
+        for (int n = 1; n <= 10; n++) tools.put(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + n, Band.MULTIPLEX);
         for (int n = 1; n <= 9; n++) {
             tools.put(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, Band.MULTIPLEX);
             tools.put(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX + n, Band.MULTIPLEX);

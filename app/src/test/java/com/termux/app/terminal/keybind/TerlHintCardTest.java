@@ -112,10 +112,10 @@ public class TerlHintCardTest {
         assertEquals("- =", row(card, TerlHintCard.Family.WIDTH_NUDGE).capsText());
         assertEquals("⇧ - =", row(card, TerlHintCard.Family.HEIGHT_NUDGE).capsText());
         assertEquals("⇧ F", row(card, TerlHintCard.Family.FULL_WIDTH).capsText());
-        assertEquals("1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
-        assertEquals("⇧ 1 2 3 …9", row(card, TerlHintCard.Family.SEND).capsText());
+        assertEquals("1 2 3 …0", row(card, TerlHintCard.Family.WINDOW_GO).capsText());
+        assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
+        assertNull("no default send-to-N chord", row(card, TerlHintCard.Family.SEND));
         assertEquals("PgUp PgDn", row(card, TerlHintCard.Family.WORKSPACE_STEP).capsText());
-        assertEquals("L", row(card, TerlHintCard.Family.LAYOUT).capsText());
         assertEquals("V", row(card, TerlHintCard.Family.FLOAT).capsText());
         assertEquals("F", row(card, TerlHintCard.Family.FULL_SCREEN).capsText());
         assertEquals("G", row(card, TerlHintCard.Family.TAB).capsText());
@@ -126,7 +126,7 @@ public class TerlHintCardTest {
         TerlHintCard.Row move = row(card, TerlHintCard.Family.MOVE);
         assertNull(move.caps.get(0).chord);
         assertEquals("shift+left", move.caps.get(1).chord);
-        assertNull(row(card, TerlHintCard.Family.GO).caps.get(3).chord);
+        assertNull(row(card, TerlHintCard.Family.WINDOW_GO).caps.get(3).chord);
     }
 
     @Test
@@ -157,10 +157,10 @@ public class TerlHintCardTest {
 
     @Test
     public void aGapInTheWorkspacesShowsEveryKeyItHolds() {
-        // Workspace 5's key was taken off: the row must not read as 1 2 3 …9.
+        // Window 5's key was taken off: the row must not read as 1 2 3 …0.
         List<TerlHintCard.Section> card = card(terl("unmap ctrl+alt+5\n"));
-        assertEquals("1 2 3 4 6 7 8 9 0", row(card, TerlHintCard.Family.GO).capsText());
-        assertEquals("⇧ 1 2 3 …9", row(card, TerlHintCard.Family.SEND).capsText());
+        assertEquals("1 2 3 4 6 7 8 9 0", row(card, TerlHintCard.Family.WINDOW_GO).capsText());
+        assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
     }
 
     @Test

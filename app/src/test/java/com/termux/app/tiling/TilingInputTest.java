@@ -271,11 +271,35 @@ public class TilingInputTest {
     }
 
     @Test
-    public void theLayoutToggleIsTheWorkspacesOnly() {
-        assertEquals(TilingInput.Command.TOGGLE_LAYOUT,
+    public void theRetiredLayoutToggleIsNoCommand() {
+        // ADR 0045: Auto is the one layout.
+        assertEquals(TilingInput.Command.NONE,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, true));
         assertEquals(TilingInput.Command.NONE,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, false));
+    }
+
+    @Test
+    public void windowNIsCountedInMarkOrderTabsAndStackedIncluded() {
+        // 2026-11-29: leader+N counts every window the bar's marks show, a hidden tab included.
+        TilingStack stack = TilingStack.empty(1);
+        long a = stack.open(WindowSpec.shell("/home"));
+        long b = stack.open(WindowSpec.shell("/home"));
+        long c = stack.open(WindowSpec.shell("/home"));
+        long d = stack.open(WindowSpec.shell("/home"));
+        // b and c share a tile as tabs, b shown: c is hidden and still counted.
+        assertTrue(stack.joinTab(c, b));
+        stack.focusWindow(b);
+        TilingWorkspace workspace = stack.workspace(stack.placeOf(a).workspaceNumber());
+        assertEquals(a, TilingInput.windowNumbered(workspace, 1));
+        assertEquals(b, TilingInput.windowNumbered(workspace, 2));
+        assertEquals(c, TilingInput.windowNumbered(workspace, 3));
+        assertEquals(d, TilingInput.windowNumbered(workspace, 4));
+        assertEquals(TilingStack.NO_WINDOW, TilingInput.windowNumbered(workspace, 5));
+        assertEquals(TilingStack.NO_WINDOW, TilingInput.windowNumbered(null, 1));
+        assertEquals(3, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + "3"));
+        assertEquals(10, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + "10"));
+        assertEquals(0, TilingInput.windowToGo(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + "3"));
     }
 
     @Test

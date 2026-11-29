@@ -19,8 +19,9 @@ import java.util.Map;
  * places), leader+Home/End the first/last column, leader+C centre it, leader+Shift+arrows move the
  * window, leader+[ and ] into or out of a column, leader+J split (Shift: the other way), leader+R
  * the next width (Shift: back), leader+minus/equals narrower/wider (Shift: height),
- * leader+1…9 and 0 go to a Workspace, leader+Shift+1…9 send the window there, PageUp/PageDown the
- * Workspace above/below, leader+L the layout, leader+V float, leader+F full screen (Shift: a full-width column), leader+G tab
+ * leader+1…9 and 0 focus window N of the row (mark order), leader+Shift+1…9 and 0 go to Workspace N
+ * (sending a window to Workspace N has no default chord), PageUp/PageDown the Workspace
+ * above/below, leader+V float, leader+F full screen (Shift: a full-width column), leader+G tab
  * group, leader+Space search, leader+Tab Overview, leader+comma edit mode.
  *
  * <p>Strokes are stored the way the resolver stores leader-relative bindings, under
@@ -68,16 +69,16 @@ public final class TerlDefaultBindings {
         put(table, LauncherToolRegistry.TOOL_WINDOW_WIDER, "equals");
         put(table, LauncherToolRegistry.TOOL_WINDOW_SHORTER, "shift+minus");
         put(table, LauncherToolRegistry.TOOL_WINDOW_TALLER, "shift+equals");
-        // Workspaces.
-        for (int n = 1; n <= 9; n++) {
-            put(table, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, String.valueOf(n));
-            put(table, LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX + n, "shift+" + n);
+        // Windows and Workspaces by number (2026-11-29): leader+N steps sideways to window N of
+        // the row, leader+Shift+N the vertical axis to Workspace N; 0 is 10 either way.
+        for (int n = 1; n <= 10; n++) {
+            String digit = String.valueOf(n % 10);
+            put(table, LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + n, digit);
+            put(table, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, "shift+" + digit);
         }
-        put(table, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + 10, "0");
         put(table, LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, "pageup");
         put(table, LauncherToolRegistry.TOOL_WORKSPACE_NEXT, "pagedown");
-        // Layout.
-        put(table, LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, "l");
+        // Windows' forms (Auto is the one layout, ADR 0045: leader+L is free).
         put(table, LauncherToolRegistry.TOOL_WINDOW_FLOAT, "v");
         put(table, LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, "f");
         put(table, LauncherToolRegistry.TOOL_WINDOW_TAB, "g");
