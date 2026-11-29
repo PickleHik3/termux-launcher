@@ -1,4 +1,4 @@
-package com.termux.app.controlbar;
+package com.termux.app.chrome;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;

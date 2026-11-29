@@ -24,7 +24,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.app.controlbar.MarkStyle;
+import com.termux.app.chrome.MarkStyle;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;

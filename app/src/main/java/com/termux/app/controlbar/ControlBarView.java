@@ -27,6 +27,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.R;
+import com.termux.app.chrome.MarkStyle;
 import com.termux.app.launcher.notifications.NotificationDots;
 import com.termux.app.tiling.WindowKind;
 
