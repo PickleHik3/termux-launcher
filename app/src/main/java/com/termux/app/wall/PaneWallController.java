@@ -1204,6 +1204,8 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * page, in the order of the cells, so the pan reads the wall the user arranged.
      */
     public int rowCount() {
+        // Under Terl the row is the laid-out cells: the AI page while on, then Home's pages.
+        if (mFacts.homePagesOnly()) return TerlWall.rowCount(rowHomeCount(), aiPageLaidOut());
         if ((!mDefaultOrder || mHasDisplayPage) && mKnownPages != null) {
             return WallParallax.rowCount(mKnownPages, rowWindowCount());
         }
@@ -1280,6 +1282,9 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     private int rowIndexOf(@NonNull PageKind kind, int index, int pageId, int homes,
                            int windows) {
+        if (mFacts.homePagesOnly()) {
+            return TerlWall.rowIndex(kind, index, homes, aiPageLaidOut());
+        }
         WallPages pages = mKnownPages;
         if ((mDefaultOrder && !mHasDisplayPage) || pages == null) {
             return WallParallax.rowIndex(kind, index, homes, windows);
