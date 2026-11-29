@@ -195,4 +195,27 @@ public final class CardGeometry {
     private static float clamp01(float v) {
         return v < 0f ? 0f : Math.min(v, 1f);
     }
+
+    /**
+     * The part of a window picture {@code pictureW} x {@code pictureH} a card {@code cardW} x
+     * {@code cardH} shows: the centre, cropped to the card's proportions so the picture fills the
+     * card unstretched. Written as {left, top, right, bottom} into {@code out}, in picture px; all
+     * zero when either has no size.
+     */
+    static void pictureSource(int pictureW, int pictureH, float cardW, float cardH, @NonNull int[] out) {
+        if (pictureW <= 0 || pictureH <= 0 || cardW <= 0f || cardH <= 0f) {
+            out[0] = out[1] = out[2] = out[3] = 0;
+            return;
+        }
+        float card = cardW / cardH;
+        float picture = (float) pictureW / pictureH;
+        int w = pictureW;
+        int h = pictureH;
+        if (picture > card) w = Math.max(1, Math.round(pictureH * card));
+        else h = Math.max(1, Math.round(pictureW / card));
+        out[0] = (pictureW - w) / 2;
+        out[1] = (pictureH - h) / 2;
+        out[2] = out[0] + w;
+        out[3] = out[1] + h;
+    }
 }
