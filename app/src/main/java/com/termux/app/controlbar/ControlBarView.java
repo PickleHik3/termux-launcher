@@ -1029,14 +1029,28 @@ public final class ControlBarView extends View {
             size, ReadingGlyphLayout.RAM_BODY_TOP, ReadingGlyphLayout.RAM_BODY_BOTTOM,
             glyphs.ramStep(), mRamFill, false);
         x += dp(ReadingGlyphLayout.RAM_CELL_DP) + gap;
-        drawBodyGlyph(canvas, mBatteryOutline, mBatteryBody, mBatteryBolt,
-            x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f, cy, size,
-            ReadingGlyphLayout.BATTERY_BODY_TOP, ReadingGlyphLayout.BATTERY_BODY_BOTTOM,
+        drawBatteryGlyph(canvas, x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f, cy, size,
             glyphs.batteryStep(), mBatteryFill, glyphs.charging());
         if (weatherPx <= 0f) return;
         float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
-        float left = rail ? mReading.centerX() - weatherPx / 2f : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + gap;
+        float dividerGap = dp(ReadingGlyphLayout.DIVIDER_GAP_DP);
+        float left = rail ? mReading.centerX() - weatherPx / 2f
+            : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + dividerGap + dp(ReadingGlyphLayout.DIVIDER_DP) + dividerGap;
         float lineCentre = rail ? top + weatherLine + textHeight() / 2f : cy;
+        // The fine divider: down the capsule between the battery and the weather along a row, across
+        // the cluster between the glyph line and the weather's line down the rail.
+        float line = dp(ReadingGlyphLayout.DIVIDER_DP);
+        float inset = dp(ReadingGlyphLayout.DIVIDER_INSET_DP);
+        mFill.setColor(ColorUtils.setAlphaComponent(mInk, ReadingGlyphLayout.DIVIDER_ALPHA));
+        if (rail) {
+            float y = top + size + dp(1f) - line / 2f;
+            mScratch.set(mReading.centerX() - glyphsWidth / 2f + dp(4f), y,
+                mReading.centerX() + glyphsWidth / 2f - dp(4f), y + line);
+        } else {
+            float dx = left - dividerGap - line;
+            mScratch.set(dx, mReading.top + inset, dx + line, mReading.bottom - inset);
+        }
+        canvas.drawRect(mScratch, mFill);
         mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
         drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, weatherIcon, mInk);
         float textLeft = left + weatherIcon + dp(ReadingGlyphLayout.WEATHER_GAP_DP);
@@ -1079,6 +1093,45 @@ public final class ControlBarView extends View {
             bolt.setBounds(mIconBounds);
             bolt.setTint(step > 0 && fillTop <= boltRow ? boltOn(fill) : mInk);
             bolt.draw(canvas);
+        }
+    }
+
+    /**
+     * The horizontal battery centred on {@code (cx, cy)}: its body in a dim track, the same body
+     * filled from the left to {@code step} in {@code fill}, its outline and nub, and the bolt while
+     * charging. Draws drawables and clips only.
+     */
+    private void drawBatteryGlyph(@NonNull Canvas canvas, float cx, float cy, float size, int step,
+                                  int fill, boolean charging) {
+        Drawable outline = mBatteryOutline;
+        Drawable body = mBatteryBody;
+        if (outline == null || body == null) return;
+        int s = Math.round(size);
+        int left = Math.round(cx - s / 2f);
+        int top = Math.round(cy - s / 2f);
+        mIconBounds.set(left, top, left + s, top + s);
+        int inkLeft = left + Math.round(ReadingGlyphLayout.BATTERY_BODY_LEFT * s);
+        int inkRight = left + Math.round(ReadingGlyphLayout.BATTERY_BODY_RIGHT * s);
+        int fillRight = ReadingGlyphLayout.fillRightCol(step, inkLeft, inkRight);
+        body.setBounds(mIconBounds);
+        body.setTint(ColorUtils.setAlphaComponent(mInk, READING_TRACK_ALPHA));
+        body.draw(canvas);
+        if (step > 0 && fillRight > inkLeft) {
+            int saved = canvas.save();
+            canvas.clipRect(left, top, fillRight, top + s);
+            body.setTint(fill);
+            body.draw(canvas);
+            canvas.restoreToCount(saved);
+        }
+        outline.setBounds(mIconBounds);
+        outline.setTint(ColorUtils.setAlphaComponent(mInk, READING_OUTLINE_ALPHA));
+        outline.draw(canvas);
+        if (charging && mBatteryBolt != null) {
+            // On the fill the bolt wears the pill's backing, the ink's opposite; over the track the ink.
+            int boltCol = left + Math.round(ReadingGlyphLayout.BATTERY_BOLT_CENTRE * s);
+            mBatteryBolt.setBounds(mIconBounds);
+            mBatteryBolt.setTint(step > 0 && fillRight >= boltCol ? boltOn(fill) : mInk);
+            mBatteryBolt.draw(canvas);
         }
     }
 

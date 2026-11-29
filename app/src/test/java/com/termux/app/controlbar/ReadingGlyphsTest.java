@@ -68,4 +68,36 @@ public class ReadingGlyphsTest {
         assertEquals("no temperature, no weather cell", ReadingGlyphLayout.glyphsWidthPx(density),
             ReadingGlyphLayout.rowWidthPx(density, ReadingGlyphLayout.weatherWidthPx(density, 0f)), 1e-3);
     }
+
+    @Test public void theBatteryFillsLeftToRight() {
+        assertEquals("empty: the edge is the left column", 10, ReadingGlyphLayout.fillRightCol(0, 10, 40));
+        assertEquals("full: the edge is the right column", 40,
+            ReadingGlyphLayout.fillRightCol(ReadingGlyphs.STEPS, 10, 40));
+        assertEquals("half", 25, ReadingGlyphLayout.fillRightCol(10, 10, 40));
+        assertEquals("unknown fills nothing", 10, ReadingGlyphLayout.fillRightCol(ReadingGlyphs.UNKNOWN, 10, 40));
+        int last = 9;
+        for (int step = 0; step <= ReadingGlyphs.STEPS; step++) {
+            int col = ReadingGlyphLayout.fillRightCol(step, 10, 40);
+            assertTrue(col >= last);
+            last = col;
+        }
+    }
+
+    @Test public void theBoltStandsInsideTheBatteryBody() {
+        assertTrue(ReadingGlyphLayout.BATTERY_BODY_LEFT < ReadingGlyphLayout.BATTERY_BOLT_CENTRE);
+        assertTrue(ReadingGlyphLayout.BATTERY_BOLT_CENTRE < ReadingGlyphLayout.BATTERY_BODY_RIGHT);
+    }
+
+    @Test public void theDividerTakesItsGapsAlongARowAndNothingWithoutWeather() {
+        float density = 2f;
+        float glyphs = ReadingGlyphLayout.glyphsWidthPx(density);
+        assertEquals(glyphs + ReadingGlyphLayout.dividerSpanPx(density) + 40f,
+            ReadingGlyphLayout.rowWidthPx(density, 40f), 1e-3);
+        assertEquals(glyphs, ReadingGlyphLayout.rowWidthPx(density, 0f), 1e-3);
+    }
+
+    @Test public void theGlyphLineStillFitsTheRail() {
+        float rail = ReadingGlyphLayout.glyphsWidthPx(1f);
+        assertTrue("the glyph line fits a 52dp rail, got " + rail, rail <= 52f);
+    }
 }
