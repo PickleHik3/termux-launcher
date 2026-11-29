@@ -92,6 +92,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
     @NonNull private final int[] mLoc = new int[2];
     @Nullable private SceneLayerView mLayer;
     private float mPageOffset;
+    /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
+    private float mWallPanScreens;
     private boolean mAttached;
     @Nullable private SceneInvalTrace mInvalTrace;
     /** The persisted choice as of the last attach or {@link #refresh}; read here, never per touch. */
@@ -446,6 +448,18 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (layer != null) layer.setPageOffset(offset);
     }
 
+    /**
+     * The wall's pan in px from Home page 1's view ({@code WallCanvas#anchoredPanPx}, the same
+     * number a photo's glass samples at), for a framed video: it shows the window that far along
+     * its picture. Kept for a layer installed later; nothing to a layer without a framing.
+     */
+    public void setWallPanPx(float panPx) {
+        int widthPx = mActivity.getResources().getDisplayMetrics().widthPixels;
+        mWallPanScreens = widthPx > 0 ? panPx / widthPx : 0f;
+        SceneLayerView layer = mLayer;
+        if (layer != null) layer.setWallPan(mWallPanScreens);
+    }
+
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
             reason -> onLayerReverted(spec, reason));
@@ -459,6 +473,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         layer.setPowerHold(mPowerHold);
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
+        layer.setWallPan(mWallPanScreens);
         host.addView(layer, index, lp);
         mContainer.addOnLayoutChangeListener(mPlace);
         place();

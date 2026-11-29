@@ -1,5 +1,6 @@
 package com.termux.app.chrome.wallpaper;
 
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -25,11 +26,13 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
+import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.LiveWallpaperChoice;
 import com.termux.app.chrome.scene.ShaderCheck;
 import com.termux.app.chrome.scene.ShaderErrors;
 import com.termux.app.chrome.scene.ShaderExamples;
 import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.scene.VideoFramingStore;
 import com.termux.app.chrome.scene.VideoImport;
 import com.termux.app.chrome.scene.VideoVariants;
 import com.termux.app.chrome.scene.WallpaperMotion;
@@ -44,6 +47,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -190,6 +194,11 @@ public final class WallpaperLiveHost {
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mTextureLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mVideoLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mDepthLauncher;
+    /** The framing step for a picked video, and the pick it is framing. */
+    @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mFramingLauncher;
+    @Nullable private Uri mFramingVideo;
+    /** Whether a page sits left of Home page 1 now (the framing's left reach); false until the activity says. */
+    @NonNull private BooleanSupplier mPageLeftOfHome = () -> false;
     @Nullable private String mTextureTarget;
     @Nullable private String mDepthTarget;
 
@@ -364,6 +373,11 @@ public final class WallpaperLiveHost {
         mVideoSource = source;
     }
 
+    /** Whether a page sits left of Home page 1 now: a video's framing then keeps a quarter screen of left reach. */
+    public void setPageLeftOfHomeSource(@NonNull BooleanSupplier source) {
+        mPageLeftOfHome = source;
+    }
+
     /** The running shader's hold reason (the scene controller's), read when the editor opens. */
     public void setHeldReasonSource(@Nullable Supplier<String> source) {
         mHeldReason = source;
@@ -456,6 +470,8 @@ public final class WallpaperLiveHost {
         if (mTextureLauncher != null) mTextureLauncher.unregister();
         if (mDepthLauncher != null) mDepthLauncher.unregister();
         if (mVideoLauncher != null) mVideoLauncher.unregister();
+        if (mFramingLauncher != null) mFramingLauncher.unregister();
+        mFramingLauncher = null;
         mImportLauncher = null;
         mTextureLauncher = null;
         mDepthLauncher = null;
@@ -1133,6 +1149,8 @@ public final class WallpaperLiveHost {
             new ActivityResultContracts.PickVisualMedia(), this::onDepthPicked);
         mVideoLauncher = activity.getActivityResultRegistry().register(prefix + "video",
             new ActivityResultContracts.PickVisualMedia(), this::onVideoPicked);
+        mFramingLauncher = activity.getActivityResultRegistry().register(prefix + "video_framing",
+            new WallpaperFramingActivity.Contract(), this::onVideoFramed);
     }
 
     @Nullable
@@ -1233,8 +1251,55 @@ public final class WallpaperLiveHost {
         return null;
     }
 
+    /**
+     * A video or GIF was picked: a still frame of it goes to the framing step, which opens on the
+     * fit the video has always had (ADR 0047); then it is imported. With no frame to show, or no
+     * way to open the step, the video is imported as it always was.
+     */
     private void onVideoPicked(@Nullable Uri uri) {
         if (uri == null || mReleased || mVideo == null) return;
+        final ActivityResultLauncher<WallpaperFramingActivity.Request> framing = mFramingLauncher;
+        if (framing == null) {
+            importPicked(uri);
+            return;
+        }
+        final Context app = mContext.getApplicationContext();
+        IO.execute(() -> {
+            VideoFramingStore.discardPending(app);
+            boolean framed = VideoFramingStore.writeFrame(app, uri, VideoImport.isGif(displayName(app, uri)));
+            mRoot.post(() -> {
+                if (mReleased || mVideo == null) return;
+                if (!framed) {
+                    importPicked(uri);
+                    return;
+                }
+                int[] size = ManagedWallpaper.portraitSize(app);
+                mFramingVideo = uri;
+                framing.launch(WallpaperFramingActivity.Request.video(
+                    Uri.fromFile(VideoFramingStore.frameFile(app)), size[0], size[1],
+                    mPageLeftOfHome.getAsBoolean(), VideoFramingStore.pending(app)));
+            });
+        });
+    }
+
+    /** The framing step ended: Apply (or a fit left as it opened) imports the video; Cancel leaves everything as it was. */
+    private void onVideoFramed(@Nullable Integer resultCode) {
+        final Uri uri = mFramingVideo;
+        mFramingVideo = null;
+        final Context app = mContext.getApplicationContext();
+        if (uri == null || mReleased || mVideo == null) {
+            IO.execute(() -> VideoFramingStore.discardPending(app));
+            return;
+        }
+        if (resultCode != null && resultCode == Activity.RESULT_CANCELED) {
+            IO.execute(() -> VideoFramingStore.discardPending(app));
+            return;
+        }
+        // A step that failed leaves no framing pending: the video keeps its fit.
+        importPicked(uri);
+    }
+
+    private void importPicked(@NonNull Uri uri) {
         mPrepCancel.set(true);
         mPrepRate = 0;
         mPrepToken++;
@@ -1259,6 +1324,9 @@ public final class WallpaperLiveHost {
                 result = new VideoSource.Result(false, null, null, null);
             }
             final VideoSource.Result done = result;
+            // The framing the step wrote belongs to this video; a failed import drops it.
+            if (done.ok && done.name != null) VideoFramingStore.adoptPending(app);
+            else VideoFramingStore.discardPending(app);
             mRoot.post(() -> {
                 if (mReleased || mVideo == null) return;
                 if (!done.ok || done.name == null) {

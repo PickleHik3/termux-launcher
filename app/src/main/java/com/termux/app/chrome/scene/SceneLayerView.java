@@ -97,9 +97,21 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         public final boolean debugFile;
         /** A video or GIF to play through the passthrough program (spec decision 9); null for a shader. */
         @Nullable public final File video;
+        /**
+         * A framed video's home view as fractions of its frame (ADR 0047), which the layer shows
+         * and pans from; null shows the centre cover of the whole frame, as a video always was.
+         */
+        @Nullable public final float[] videoHome;
 
         /** A video layer: Full quality, the file is its own source. */
         public Spec(@NonNull String key, @NonNull File videoFile, boolean debugFile) {
+            this(key, videoFile, debugFile, null);
+        }
+
+        /** A framed video layer: {@code videoHome} is {@code {left, top, right, bottom}} of its frame. */
+        public Spec(@NonNull String key, @NonNull File videoFile, boolean debugFile,
+                    @Nullable float[] videoHome) {
+            this.videoHome = videoHome == null ? null : videoHome.clone();
             this.key = key;
             this.source = videoFile;
             this.channel0 = null;
@@ -118,6 +130,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             this.quality = quality;
             this.debugFile = debugFile;
             this.video = null;
+            this.videoHome = null;
         }
     }
 
@@ -165,6 +178,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** Why the shader holds at its still on its own ({@link ShaderSafety#REASON_TOO_HEAVY}), or null. */
     @Nullable private volatile String mHeldReason;
     private volatile float mPageOffset, mKeyboard;
+    /** A framed video's pan, in screens from Home page 1's view ({@link #setWallPan}); and its change count. */
+    private volatile float mWallPan;
+    private volatile int mWallPanGen;
     /** The look's dark flag and colours (accent, surface, on-surface); applied when {@link #mLookGen} moves. */
     private volatile boolean mDark;
     private volatile int mAccent, mSurface, mOnSurface;
@@ -252,6 +268,19 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
      */
     public void setPageOffset(float offset) {
         mPageOffset = Math.max(0f, Math.min(1f, offset));
+    }
+
+    /**
+     * The pan of a framed video ({@code Spec#videoHome}), in screens: how far the pages have moved
+     * the wall from the home view, anchored on Home page 1 ({@code WallCanvas#anchoredPanPx} over
+     * the screen's width). Per frame of a slide: stores a number and, when it moved, asks for one
+     * draw of the frame already decoded. Nothing for a layer without a framing.
+     */
+    public void setWallPan(float screens) {
+        if (mSpec.videoHome == null || screens == mWallPan) return;
+        mWallPan = screens;
+        mWallPanGen++;
+        kick();
     }
 
     /** {@code tlDark} and {@code tlColor0..2}: the look's accent, surface and on-surface (ARGB). */
@@ -440,6 +469,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         @Nullable private ShaderSafety.Quality mDrawQuality;
         @Nullable private ShaderSafety.Quality mSeenQuality;
         private int mSeenLookGen = -1;
+        private int mSeenPanGen = -1;
         private long mSourceMtime = Long.MIN_VALUE;
         /** Uptime of the last battery read; NONE until the first frame reads it. */
         private long mBatteryAtMs = NONE_MS;
@@ -514,6 +544,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mSurfaceBlank = true;
             }
             boolean heavyHold = mHeldReason != null;
+            if (mWallPanGen != mSeenPanGen) {
+                // A framed video's pan moved: draw the frame again at the new window.
+                mSeenPanGen = mWallPanGen;
+                if (video != null) video.setPan(mWallPan);
+                mSurfaceBlank = true;
+            }
             if (mLookGen != mSeenLookGen) {
                 mSeenLookGen = mLookGen;
                 mSurfaceBlank = true;
@@ -734,6 +770,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
             if (fresh) {
                 mSeenLookGen = -1;
+                mSeenPanGen = -1;
                 if (mSpec.video != null) {
                     loadVideo();
                 } else {
@@ -821,6 +858,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             try {
                 gl.setShader(GlShader.buildPassthrough());
                 VideoChannel channel = new VideoChannel(file);
+                channel.setHome(mSpec.videoHome);
+                channel.setPan(mWallPan);
                 mVideo = channel;
                 gl.setChannel(0, channel);
                 Log.i(TAG, "video layer on " + file.getName());

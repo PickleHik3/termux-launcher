@@ -5550,6 +5550,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
         placeLayeredPhoto(offsetPx);
+        if (mScene != null) mScene.setWallPanPx(offsetPx);
         // Terl's glass on the stored frame samples it at the parallax offset, so it follows a
         // Home page change as the dock does; a transform alone redraws nothing.
         if (mTerlGlassWear != null) mTerlGlassWear.invalidateStored();
@@ -26502,6 +26503,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     new com.termux.app.chrome.wallpaper.WallpaperLiveHost(TermuxActivity.this, picker,
                         () -> applyHomeWallpaperInPlace(true));
                 liveHost.setHeldReasonSource(() -> mScene == null ? null : mScene.heldReason());
+                liveHost.setPageLeftOfHomeSource(
+                    () -> mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0);
                 liveHost.setVideoSource(new com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource() {
                     @Override
                     public com.termux.app.chrome.wallpaper.WallpaperLiveHost.VideoSource.Result importFile(android.content.Context c, android.net.Uri u) {
