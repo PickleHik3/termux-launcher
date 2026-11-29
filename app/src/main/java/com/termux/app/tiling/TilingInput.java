@@ -181,6 +181,28 @@ public final class TilingInput {
         return BorderDrag.Border.NONE;
     }
 
+    /**
+     * The border a press at ({@code x}, {@code y}) holds on a full-screen window standing in the
+     * room {@code roomLeft} … {@code roomBottom} (the full room: no air round it, so {@link #holdAt}
+     * finds nothing): the window's own outer band {@code bandPx} deep, the depth of the air round a
+     * tiled room, so the hold sits in the same place in both. The corners, Android's bars and the
+     * rest of the window are CONTENT. At the screen's sides the band lies inside the phone's
+     * back-swipe edge: a still finger is not a back swipe, so the hold keeps it, and a finger that
+     * swipes is the back gesture's (the hold sees a cancel and does nothing).
+     */
+    @NonNull
+    public static Zone windowEdgeAt(float x, float y, float width, float top, float bottom,
+                                    float roomLeft, float roomTop, float roomRight, float roomBottom,
+                                    float bandPx) {
+        if (bandPx <= 0f || roomRight - roomLeft <= 2f * bandPx || roomBottom - roomTop <= 2f * bandPx) {
+            return Zone.NONE;
+        }
+        BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft + bandPx, roomTop + bandPx,
+            roomRight - bandPx, roomBottom - bandPx);
+        return border == BorderDrag.Border.NONE ? Zone.NONE
+            : new Zone(Zone.Kind.WINDOW_EDGE, border, -1, 0f, 0f);
+    }
+
     /** The zone of nothing held: CONTENT. */
     @NonNull
     public static Zone zoneNone() {
@@ -201,6 +223,11 @@ public final class TilingInput {
              * gap ({@link #split} 0 or more) a drag resizes.
              */
             TILE_GAP,
+            /**
+             * The outer band of a full-screen window, which leaves no air round it
+             * ({@link #windowEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
+             */
+            WINDOW_EDGE,
             /** Anything else, a window's body above all: the touch belongs to it. */
             CONTENT
         }

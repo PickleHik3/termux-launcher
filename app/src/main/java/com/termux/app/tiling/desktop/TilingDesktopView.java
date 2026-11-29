@@ -725,6 +725,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private TilingInput.Zone zoneAt(float x, float y) {
         Page front = mPages.get(Math.round(mPosition));
         Rect room = roomOf(front);
+        // A full-screen window leaves no air round it: its own outer band holds instead.
+        if (front != null && front.mFullScreen) {
+            TilingInput.Zone edge = TilingInput.windowEdgeAt(x, y, getWidth(), mInsetTop,
+                getHeight() - mInsetBottom, room.left, room.top, room.right, room.bottom, EDGE_DP * mDensity);
+            if (edge.kind != TilingInput.Zone.Kind.CONTENT) return edge;
+        }
         if (front != null && front.mTiles != null) {
             return TilingInput.zoneAtTiles(x, y, getWidth(), mInsetTop, getHeight() - mInsetBottom,
                 room.left, room.top, room.right, room.bottom, front.mTiles, TilingInput.GAP_STRIP_DP * mDensity);
