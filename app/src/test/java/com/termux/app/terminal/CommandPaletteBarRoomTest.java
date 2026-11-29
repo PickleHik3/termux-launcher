@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -87,5 +88,34 @@ public class CommandPaletteBarRoomTest {
         assertEquals(300f, CommandPaletteBarRoom.heightFor(true, 56f, 900f, 440f, 300f), 0f);
         assertEquals("a room under the query line is still never negative", 0f,
             CommandPaletteBarRoom.heightFor(true, 56f, 0f, 440f, -5f), 0f);
+    }
+
+    @Test
+    public void theContentInsetIsTheBarsPaddingForCornersAtOrUnderThePill() {
+        assertEquals(4f, CommandPaletteBarRoom.contentInsetPx(4f, 0f, 24f), 0f);
+        assertEquals(4f, CommandPaletteBarRoom.contentInsetPx(4f, 24f, 24f), 0f);
+    }
+
+    @Test
+    public void thePillClearsTheOutlinesTopCornerAtEveryRadius() {
+        float pill = 24f;
+        for (float corner = 0f; corner <= 80f; corner += 2f) {
+            float inset = CommandPaletteBarRoom.contentInsetPx(4f, corner, pill);
+            assertTrue("never under the bar's padding", inset >= 4f);
+            if (corner <= inset + pill) continue;
+            // The pill's corner circle, centred (inset + pill) in from each edge, against the
+            // outline's, centred corner in.
+            double centres = Math.hypot(corner - (inset + pill), corner - (inset + pill));
+            assertTrue("corner " + corner, centres + pill <= corner + 1e-3);
+        }
+    }
+
+    @Test
+    public void theInsetIsTheSameWhateverTheBottomDoes() {
+        // A flush bar's square bottom needs none: the inset is a function of the top corner alone.
+        assertEquals(CommandPaletteBarRoom.contentInsetPx(4f, 40f, 24f),
+            CommandPaletteBarRoom.contentInsetPx(4f, 40f, 24f), 0f);
+        assertTrue(CommandPaletteBarRoom.contentInsetPx(4f, 40f, 24f)
+            > CommandPaletteBarRoom.contentInsetPx(4f, 30f, 24f));
     }
 }

@@ -511,6 +511,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
+    /** The bar's corner radius, px. */
+    public float cornerRadiusPx() {
+        return mHost.cornerRadiusPx();
+    }
+
     /** Whether the bar can hold the palette in its glass: a row can, a rail cannot. */
     public boolean holdsPalette() {
         return !mView.form().isRail();

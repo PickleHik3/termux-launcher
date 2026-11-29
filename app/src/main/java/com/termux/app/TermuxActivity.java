@@ -39005,6 +39005,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mControlBar == null ? 0f : mControlBar.paletteDrawnPx();
         }
 
+        @Override public float barCornerPx() {
+            return mControlBar == null ? 0f : mControlBar.cornerRadiusPx();
+        }
+
         @Override public boolean barMorphing() {
             return mControlBar != null && mControlBar.morphing();
         }

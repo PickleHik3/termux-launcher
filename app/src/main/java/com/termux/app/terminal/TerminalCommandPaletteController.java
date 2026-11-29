@@ -267,6 +267,8 @@ public final class TerminalCommandPaletteController
     private boolean mBarPlaced;
     /** The bar's row in host coordinates, read when the glass is placed; the frame's base. */
     private float mBarRowLeft, mBarRowTop, mBarRowRight;
+    /** How far the content stands inside the bar's outline (sides and top), px. */
+    private float mBarInsetPx;
     /** The last height handed to the bar's morph while open, the divisor of the content's fade. */
     private float mBarFullPx;
     /** Uptime after which a close the bar's morph has not landed collapses anyway. */
@@ -623,6 +625,7 @@ public final class TerminalCommandPaletteController
         mContext = where;
         mBarGlass = where == CommandPaletteContext.CONTROL_BAR && mTerlHost.barHoldsPalette();
         mBarPlaced = false;
+        mBarInsetPx = 0f;
         mBarFullPx = 0f;
         mBrowse.edited();
         // Read once per show: Global's look, worn whole (tint, blur, Corners) from the bar.
@@ -936,7 +939,8 @@ public final class TerminalCommandPaletteController
             return;
         }
         if (mOpen && !mBarPlaced) return;
-        float px = CommandPaletteBarRoom.heightFor(mOpen, mView.chromeHeight(),
+        // The outline is the content's height plus the inset above it.
+        float px = CommandPaletteBarRoom.heightFor(mOpen, mView.chromeHeight() + mBarInsetPx,
             mView.wantedResultsHeight(), mMaxHeightPx, barRoomHeight());
         if (px > 0f) mBarFullPx = px;
         mTerlHost.setBarPalette(px);
@@ -1083,7 +1087,8 @@ public final class TerminalCommandPaletteController
     private void applyBarFrame() {
         float drawn = mTerlHost.barPaletteDrawnPx();
         float p = mBarFullPx > 0f ? clamp01(drawn / mBarFullPx) : 0f;
-        mFrame.set(mBarRowLeft, mBarRowTop - drawn, mBarRowRight, mBarRowTop);
+        mFrame.set(mBarRowLeft + mBarInsetPx, Math.min(mBarRowTop, mBarRowTop - drawn + mBarInsetPx),
+            mBarRowRight - mBarInsetPx, mBarRowTop);
         mCurrentRadius = 0f;
         mView.setFrame(mFrame, 0f, ramp(p, BODY_FADE_START, BODY_FADE_END), 0f, 0f, p);
     }
@@ -1204,8 +1209,11 @@ public final class TerminalCommandPaletteController
         mBarRowRight = read[4];
         // In the bar's glass the content is the bar's row wide, as its outline is, and ends on it.
         if (mBarGlass && !Float.isNaN(read[3])) {
-            mOpenLeft = read[2];
-            mOpenRight = read[4];
+            mBarInsetPx = CommandPaletteBarRoom.contentInsetPx(
+                dp(com.termux.app.controlbar.ControlBarPlacement.PAD_DP), mTerlHost.barCornerPx(),
+                dp(CommandPaletteBarRoom.QUERY_PILL_DP));
+            mOpenLeft = read[2] + mBarInsetPx;
+            mOpenRight = read[4] - mBarInsetPx;
             mAnchorY = Math.min(room.anchor, read[3]);
         }
         mHomeCenterY = Float.NaN;

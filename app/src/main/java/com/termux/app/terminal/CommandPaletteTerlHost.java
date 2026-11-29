@@ -61,6 +61,11 @@ public interface CommandPaletteTerlHost {
         return 0f;
     }
 
+    /** The bar's corner radius, px: the outline the palette's content must sit inside. */
+    default float barCornerPx() {
+        return 0f;
+    }
+
     /** Whether the bar's outline is morphing on this frame. */
     default boolean barMorphing() {
         return false;
