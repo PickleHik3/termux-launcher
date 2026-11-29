@@ -61,6 +61,9 @@
     <string name="layered_photo_clock_colour_blue">Blue</string>
     <string name="layered_photo_clock_colour_green">Green</string>
     <string name="layered_photo_clock_date">Date under the time</string>
+    <!-- Wallpaper tilt's switch, shown only on a phone with the sensor. -->
+    <string name="layered_photo_tilt">Move with the phone</string>
+    <string name="layered_photo_tilt_hint">The picture shifts as you tilt the phone on a Home page.</string>
 
     <!-- The notice for a make the user left running. -->
     <string name="layered_photo_notice_channel">Layered photo</string>

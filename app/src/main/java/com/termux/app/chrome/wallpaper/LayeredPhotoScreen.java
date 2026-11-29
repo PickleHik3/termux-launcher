@@ -49,6 +49,10 @@ public final class LayeredPhotoScreen {
     @NonNull public final TextView start;
     @NonNull public final TextView end;
 
+    /** Wallpaper tilt's switch and its sentence; gone on a phone without the sensor. */
+    @NonNull public final LinearLayout tiltBox;
+    @NonNull public final CompoundButton tiltSwitch;
+
     // ---- The wallpaper clock's controls ----
     @NonNull public final CompoundButton clockSwitch;
     /** Everything under the switch; shown while the clock is on. */
@@ -226,6 +230,18 @@ public final class LayeredPhotoScreen {
         dateSwitch.setId(R.id.layered_photo_clock_date);
         clockControls.addView(dateSwitch, wrapRow());
 
+        // Wallpaper tilt: one switch and a sentence, not there on a phone without the sensor.
+        tiltBox = new LinearLayout(context);
+        tiltBox.setOrientation(LinearLayout.VERTICAL);
+        tiltBox.setVisibility(WallpaperTilt.isAvailable(context) ? View.VISIBLE : View.GONE);
+        extras.addView(tiltBox, wrapRow());
+        tiltSwitch = toggle(context, R.string.layered_photo_tilt, dress.textColor, accent, target);
+        tiltSwitch.setId(R.id.layered_photo_tilt);
+        tiltBox.addView(tiltSwitch, wrapRow());
+        TextView tiltHint = text(context, dress.subTextColor, 12, false);
+        tiltHint.setText(R.string.layered_photo_tilt_hint);
+        tiltBox.addView(tiltHint, wrapRow());
+
         LinearLayout bar = new LinearLayout(context);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -258,6 +274,11 @@ public final class LayeredPhotoScreen {
         String next = text == null ? "" : text.toString();
         if (now != null && now.toString().equals(next)) return;
         view.setText(next);
+    }
+
+    /** Shows Wallpaper tilt's choice on its switch. Sets only what changed. */
+    public void showTilt(boolean on) {
+        if (tiltSwitch.isChecked() != on) tiltSwitch.setChecked(on);
     }
 
     /**

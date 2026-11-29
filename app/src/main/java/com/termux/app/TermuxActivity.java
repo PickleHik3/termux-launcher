@@ -3186,6 +3186,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // them over to it (Start in = Display).
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 mStartOnDisplayPending = false;
+                if (mLayeredPhoto != null) mLayeredPhoto.noteTouch();
                 // A raised control bar (full screen, #426) drops back on a touch outside it.
                 if (mControlBar != null) mControlBar.onWindowTouchDown(ev.getRawX(), ev.getRawY());
             }
@@ -33817,6 +33818,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int boundPlace = bound == 0L || ws == null ? -1 : ws.row.indexOfLinux(ws.windows, bound);
         boolean terminalPage = mPaneWallController.currentPage() == com.termux.app.page.PageKind.TERMINAL;
         mPaneWallController.setLinuxInFront(front != 0L);
+        // Wallpaper tilt runs on a Home page only.
+        if (mLayeredPhoto != null) mLayeredPhoto.setPageKind(mPaneWallController.currentPage());
         mLinuxWindows.bind(bound);
         mLinuxWindows.setTerminalShown(terminalPage);
         mLinuxWindows.setNearFront(terminalPage

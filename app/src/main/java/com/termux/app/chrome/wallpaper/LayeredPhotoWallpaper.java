@@ -30,6 +30,7 @@ import com.termux.app.wall.WallFraming;
 import com.termux.app.wall.WallPages;
 import com.termux.app.wall.WallPagesStore;
 import com.termux.app.wall.WallpaperClockPolicy;
+import com.termux.app.wall.WallpaperTiltRule;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -385,6 +386,40 @@ public final class LayeredPhotoWallpaper {
     @NonNull private final LayeredPhotoPictureStore mStore;
     /** The policy's last answer, written in place on every frame a slide pans the wallpaper. */
     @NonNull private final float[] mOffsets = new float[LayeredPhotoLayers.OUT_SIZE];
+    /** The same answer with no tilt: what glass's composed frame is named from (it ignores tilt). */
+    @NonNull private final float[] mRestOffsets = new float[LayeredPhotoLayers.OUT_SIZE];
+
+    // ---- Wallpaper tilt (ticket 474): main thread ----
+    /** The saved switch of the active Layered photo; false with none. */
+    private boolean mTiltOn;
+    /** The phone has been still: the sensor is let go until a resume, a Home page or a touch. */
+    private boolean mTiltStill;
+    @Nullable private PageKind mKind;
+    private float mTiltX;
+    private float mTiltY;
+    /** The last placement's inputs, so a sensor event places the layers again from them. */
+    private float mPan;
+    private int mScreenWidthPx;
+    private int mScreenHeightPx;
+    @Nullable private int[] mExtents;
+    /** The sensor's owner; made when the switch is first on. Null in tests. */
+    @Nullable private WallpaperTilt mTilt;
+    @NonNull private final WallpaperTilt.Sink mTiltSink = new WallpaperTilt.Sink() {
+        @Override public void onTilt(float x, float y) {
+            mTiltX = x;
+            mTiltY = y;
+            replace();
+        }
+
+        @Override public void onStill() {
+            mTiltStill = true;
+            syncTilt();
+        }
+
+        @Override public void onRecheck() {
+            syncTilt();
+        }
+    };
 
     @Nullable private SharedPreferences mPrefs;
     /** What the held or pending pictures are for; empty id while there are none. */
@@ -461,6 +496,7 @@ public final class LayeredPhotoWallpaper {
         mLoader = loader;
         mStore = store;
         LayeredPhotoLayers.writeRest(mOffsets);
+        LayeredPhotoLayers.writeRest(mRestOffsets);
     }
 
     /**
@@ -508,7 +544,9 @@ public final class LayeredPhotoWallpaper {
     public void sync(@Nullable SharedPreferences prefs, boolean managedOnScreen,
                      @Nullable LayeredPhotoPictures.Placement placement, boolean animationsOn) {
         mPrefs = prefs;
+        boolean animationsChanged = mAnimationsOn != animationsOn;
         mAnimationsOn = animationsOn;
+        if (animationsChanged) syncTilt();
         String id = activeId(prefs);
         if (!id.isEmpty() && prefs != null
             && ShaderStore.readMotion(prefs).kind != WallpaperMotion.Kind.PHOTO) {
@@ -561,7 +599,12 @@ public final class LayeredPhotoWallpaper {
                 }
                 final LayeredPhotoPictures.Load landed = load;
                 final WallpaperClockScene landedClock = clock;
-                mMainThread.execute(() -> onLoaded(generation, landed, landedClock));
+                LayeredStore.Choices saved = LayeredStore.readChoices(dir);
+                final boolean landedTilt = saved != null && saved.tilt;
+                mMainThread.execute(() -> {
+                    onLoaded(generation, landed, landedClock);
+                    if (generation == mGeneration) setTilt(landedTilt);
+                });
             });
         } catch (RejectedExecutionException e) {
             mSettled = true;
@@ -628,6 +671,11 @@ public final class LayeredPhotoWallpaper {
         mClock = null;
         mComposeClock = null;
         mClockStamp = 0;
+        mTiltOn = false;
+        mTiltX = 0f;
+        mTiltY = 0f;
+        LayeredPhotoLayers.writeRest(mRestOffsets);
+        syncTilt();
         syncTick();
         backToFlatGlass();
         LayeredPhotoPictures held = mStore.take();
@@ -670,12 +718,23 @@ public final class LayeredPhotoWallpaper {
                       @Nullable PageKind kind, int screenWidthPx, int screenHeightPx,
                       @NonNull int[] extents) {
         if (backdrop == null || !drawsLayers()) return;
-        // Tilt and the unlock entrance are later tickets: no tilt, the entrance finished.
+        mPan = panPx;
+        mScreenWidthPx = screenWidthPx;
+        mScreenHeightPx = screenHeightPx;
+        mExtents = extents;
+        if (kind != mKind) setPageKind(kind);
+        // The unlock entrance is a later ticket: the entrance finished. Glass's frame is named
+        // from the answer without tilt, which it does not follow (see the class's tilt notes).
         LayeredPhotoLayers.answerInto(panPx, kind, 0f, 0f, 1f, mAnimationsOn,
-            screenWidthPx, screenHeightPx, mOffsets);
-        LayeredPhotoLayers.holdInto(mOffsets, extents[WallCanvas.LEFT] + panPx,
-            extents[WallCanvas.TOP], extents[WallCanvas.RIGHT] - panPx,
-            extents[WallCanvas.BOTTOM]);
+            screenWidthPx, screenHeightPx, mRestOffsets);
+        holdToFrame(mRestOffsets, panPx, extents);
+        if (mTiltX == 0f && mTiltY == 0f) {
+            System.arraycopy(mRestOffsets, 0, mOffsets, 0, LayeredPhotoLayers.OUT_SIZE);
+        } else {
+            LayeredPhotoLayers.answerInto(panPx, kind, mTiltX, mTiltY, 1f, mAnimationsOn,
+                screenWidthPx, screenHeightPx, mOffsets);
+            holdToFrame(mOffsets, panPx, extents);
+        }
         backdrop.setLayerOffsets(mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_X],
             mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_Y],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_X],
@@ -684,6 +743,88 @@ public final class LayeredPhotoWallpaper {
             mOffsets[LayeredPhotoLayers.OUT_CLOCK_Y],
             mOffsets[LayeredPhotoLayers.OUT_CLOCK_ALPHA]);
         noteGlassPlacement();
+    }
+
+    private static void holdToFrame(@NonNull float[] out, float panPx, @NonNull int[] extents) {
+        LayeredPhotoLayers.holdInto(out, extents[WallCanvas.LEFT] + panPx, extents[WallCanvas.TOP],
+            extents[WallCanvas.RIGHT] - panPx, extents[WallCanvas.BOTTOM]);
+    }
+
+    /** Places the layers again for the last pan: a sensor event moved the tilt. Allocates nothing. */
+    private void replace() {
+        int[] extents = mExtents;
+        if (extents == null) return;
+        place(mBackdrop, mPan, mKind, mScreenWidthPx, mScreenHeightPx, extents);
+    }
+
+    // ---- Wallpaper tilt (ticket 474) -----------------------------------------------------------
+    //
+    // Tilt moves the layers through the same placement as a slide: the filtered tilt goes into the
+    // policy's answer and the backdrop view is handed the offsets, nothing more per sensor event.
+    // Glass does not follow tilt: its composed frame is re-cut only at rest, and every sampler
+    // reads the one pan offset, so following would redraw every glass surface at the sensor's
+    // rate. Glass stays on the frame of the layers' rest while the picture tilts.
+
+    /** The saved Wallpaper tilt switch of the active Layered photo, as it is now. */
+    @MainThread
+    public void setTilt(boolean on) {
+        if (mTiltOn == on) return;
+        mTiltOn = on;
+        mTiltStill = false;
+        syncTilt();
+    }
+
+    /** The page in front: tilt runs on a Home page and the sensor is let go on any other. */
+    @MainThread
+    public void setPageKind(@Nullable PageKind kind) {
+        if (kind == mKind) return;
+        mKind = kind;
+        if (kind == PageKind.HOME) mTiltStill = false;
+        syncTilt();
+    }
+
+    /** A touch: a sensor let go for stillness comes back. Cheap when there is nothing to bring back. */
+    @MainThread
+    public void noteTouch() {
+        if (!mTiltStill) return;
+        mTiltStill = false;
+        syncTilt();
+    }
+
+    /**
+     * Registers the sensor when {@link WallpaperTiltRule} says so and lets it go when it does not;
+     * a released sensor leaves the layers at rest. Called wherever one of the rule's inputs
+     * changes; the running sensor asks again every few seconds for battery saver and the screen.
+     */
+    private void syncTilt() {
+        WallpaperTilt tilt = mTilt;
+        if (tilt == null) {
+            if (!mTiltOn || mContext == null) return;
+            tilt = mTilt = new WallpaperTilt(mContext, mTiltSink);
+        }
+        boolean layers = mTiltOn && drawsLayers();
+        boolean home = mKind == PageKind.HOME;
+        // The system is asked about the screen and battery saver only when nothing else says no.
+        boolean ask = layers && home && mInFront && mAnimationsOn && !mTiltStill;
+        boolean run = WallpaperTiltRule.shouldRegister(layers, home, mInFront,
+            !ask || tilt.screenOn(), ask && tilt.batterySaver(), mAnimationsOn, mTiltStill,
+            tilt.present());
+        if (run) {
+            tilt.start();
+            return;
+        }
+        tilt.stop();
+        if (mTiltX != 0f || mTiltY != 0f) {
+            mTiltX = 0f;
+            mTiltY = 0f;
+            replace();
+        }
+    }
+
+    /** Whether the tilt sensor is registered. For tests. */
+    @VisibleForTesting
+    boolean tiltRegistered() {
+        return mTilt != null && mTilt.registered();
     }
 
     // ---- The wallpaper clock -------------------------------------------------------------------
@@ -724,6 +865,8 @@ public final class LayeredPhotoWallpaper {
     public void setInFront(boolean inFront) {
         if (mInFront == inFront) return;
         mInFront = inFront;
+        if (inFront) mTiltStill = false;
+        syncTilt();
         if (inFront && mClock != null) {
             onMinute();
             return;
@@ -787,7 +930,7 @@ public final class LayeredPhotoWallpaper {
     /** The composed frame the rest now wants: the layers' offsets and the clock's minute. */
     private long restKey() {
         if (!drawsLayers()) return LayeredGlassFrame.FLAT;
-        return LayeredGlassFrame.keyFor(mOffsets, mAnimationsOn, mClockStamp);
+        return LayeredGlassFrame.keyFor(mRestOffsets, mAnimationsOn, mClockStamp);
     }
 
     /** The system's 12 or 24 hour setting; 24 where there is no context to ask. */
