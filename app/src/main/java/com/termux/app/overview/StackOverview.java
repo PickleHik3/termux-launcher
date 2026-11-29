@@ -77,9 +77,14 @@ public final class StackOverview {
     /** The window pictures (Terl spec B): a window's still, or null for its schematic card. */
     @NonNull private java.util.function.LongFunction<android.graphics.Bitmap> mPictures = id -> null;
 
-    /** Gives the cards their window pictures. */
-    public void setPictures(@NonNull java.util.function.LongFunction<android.graphics.Bitmap> pictures) {
+    /** Asks for fresh pictures of the windows on screen as Overview opens. */
+    @NonNull private Runnable mTakeOnOpen = () -> {};
+
+    /** Gives the cards their window pictures, and the call that takes fresh ones as Overview opens. */
+    public void setPictures(@NonNull java.util.function.LongFunction<android.graphics.Bitmap> pictures,
+                            @NonNull Runnable takeOnOpen) {
         mPictures = pictures;
+        mTakeOnOpen = takeOnOpen;
     }
 
     /** Runs each time Overview closes, whichever way. */
@@ -190,6 +195,8 @@ public final class StackOverview {
     /** Opens Overview over the place in front; nothing when it is up. */
     public void open() {
         if (mView != null) return;
+        // Before the sheet covers them: the windows on screen are photographed as they stand.
+        mTakeOnOpen.run();
         StackOverviewView view = new StackOverviewView(mActivity, mHost.look(), mListener);
         // The sheet stands clear of the bar: above a row, beside a rail.
         view.setBarRoom(barRoom(WindowLayers.host(mActivity, WindowLayer.SHEETS)));

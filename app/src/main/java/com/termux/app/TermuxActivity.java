@@ -12165,7 +12165,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onTrimMemory(level);
         if (mIsInvalidState) return;
         // The window pictures keep the front place and its neighbours when running low, none in the background.
-        if (mTilingDesktop != null) mTilingDesktop.trimPictures(level);
+        if (mTilingDesktop != null && ChromePolicy.trimTouchesWindowPictures(level)) {
+            mTilingDesktop.trimPictures(level);
+        }
         // The terminal hears about pressure before the chrome does, and at levels the chrome
         // ignores. RUNNING_LOW and RUNNING_CRITICAL arrive while we are still in front — which for
         // a home app is exactly when a vendor's killer is circling — and the biggest thing a
@@ -38285,7 +38287,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
         overview().setStack(stackOverview);
         // Overview's cards show the window pictures the desktop takes.
-        stackOverview.setPictures(mTilingDesktop::pictureOf);
+        stackOverview.setPictures(mTilingDesktop::pictureOf, mTilingDesktop::pictureVisible);
         // The keyboard types into Overview while it is up and hands the keys back as it closes.
         stackOverview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
         // A row the finger rests on is made ready ahead of the go (live window residency).

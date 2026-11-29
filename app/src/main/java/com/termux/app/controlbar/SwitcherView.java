@@ -48,6 +48,10 @@ final class SwitcherView extends FrameLayout {
     static final float CARDS_INSET_DP = 6f;
     /** The gap between cards in a chip, in dp. */
     static final float CARD_GAP_DP = 3f;
+    /** A card narrower than this collapses its chip to the cards around the focused one. */
+    static final float MIN_CARD_DP = 12f;
+    /** The "+N" count's room at a chip's right. */
+    static final float COUNT_DP = 22f;
     /** How much the picked chip grows. */
     static final float PICKED_GROW = 0.03f;
 
@@ -271,6 +275,14 @@ final class SwitcherView extends FrameLayout {
                 view.addView(mark, markParams);
             }
             views.cards.add(card);
+        }
+        if (chip.more > 0) {
+            TextView count = text(context, "+" + chip.more, ink);
+            count.setTextSize(TypedValue.COMPLEX_UNIT_PX, 10f * mDensity);
+            LayoutParams countParams = new LayoutParams(Math.round(COUNT_DP * mDensity),
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+            countParams.rightMargin = inset;
+            view.addView(count, countParams);
         }
         return views;
     }

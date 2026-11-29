@@ -83,4 +83,15 @@ public class ChromePolicyTest {
         Assert.assertTrue(ChromePolicy.trimReleasesBlurFrames(
             android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE));
     }
+
+    /** Window pictures keep through the ordinary departure; real pressure trims them. */
+    @Test
+    public void realPressureTrimsTheWindowPictures() {
+        Assert.assertFalse(ChromePolicy.trimTouchesWindowPictures(
+            android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN));
+        Assert.assertTrue(ChromePolicy.trimTouchesWindowPictures(
+            android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW));
+        Assert.assertTrue(ChromePolicy.trimTouchesWindowPictures(
+            android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE));
+    }
 }

@@ -45,11 +45,14 @@ public final class SwitcherChips {
         @NonNull public final List<Slot> slots;
         /** The place's focused window's slot; -1 for none. */
         public final int focused;
+        /** Windows left out because their cards would be under the minimum width; 0 for none. */
+        public final int more;
 
-        Chip(@NonNull StackOverviewModel.Row row, @NonNull List<Slot> slots, int focused) {
+        Chip(@NonNull StackOverviewModel.Row row, @NonNull List<Slot> slots, int focused, int more) {
             this.row = row;
             this.slots = Collections.unmodifiableList(slots);
             this.focused = focused;
+            this.more = more;
         }
     }
 
@@ -58,10 +61,14 @@ public final class SwitcherChips {
     /**
      * The chips for {@code model}, cards laid out in an area {@code areaW} x {@code areaH} with
      * {@code gap} between them; {@code focusedOf} gives a Workspace's focused window id by number.
+     * A chip with a card under {@code minW} shows only the cards around its focused one, evenly
+     * across the area less {@code countW} (room for the "+N" count) and counts the rest in
+     * {@link Chip#more}.
      */
     @NonNull
     public static List<Chip> of(@NonNull StackOverviewModel model, float areaW, float areaH,
-                                float gap, @NonNull IntToLongFunction focusedOf) {
+                                float gap, float minW, float countW,
+                                @NonNull IntToLongFunction focusedOf) {
         List<Chip> chips = new ArrayList<>();
         for (StackOverviewModel.Row row : model.rows()) {
             List<Slot> slots = new ArrayList<>();
@@ -80,9 +87,38 @@ public final class SwitcherChips {
                     slots.add(slot);
                 }
             }
-            chips.add(new Chip(row, slots, focused < 0 && !slots.isEmpty() ? 0 : focused));
+            if (focused < 0 && !slots.isEmpty()) focused = 0;
+            int more = 0;
+            if (narrowest(slots) < minW && slots.size() > 1) {
+                int k = Math.max(1, (int) Math.floor((areaW - countW + gap) / (minW + gap)));
+                if (k < slots.size()) {
+                    int start = around(slots.size(), focused, k);
+                    float w = Math.max(1f, (areaW - countW - gap * (k - 1)) / k);
+                    List<Slot> kept = new ArrayList<>(k);
+                    for (int i = 0; i < k; i++) {
+                        Slot old = slots.get(start + i);
+                        float left = i * (w + gap);
+                        kept.add(new Slot(old.card, left, 0f, left + w, areaH, old.tabs));
+                    }
+                    more = slots.size() - k;
+                    focused -= start;
+                    slots = kept;
+                }
+            }
+            chips.add(new Chip(row, slots, focused, more));
         }
         return Collections.unmodifiableList(chips);
+    }
+
+    private static float narrowest(@NonNull List<Slot> slots) {
+        float min = Float.MAX_VALUE;
+        for (Slot slot : slots) min = Math.min(min, slot.right - slot.left);
+        return min;
+    }
+
+    /** The first of {@code k} consecutive of {@code n} that centres on {@code focused}, kept inside 0..n-k. */
+    static int around(int n, int focused, int k) {
+        return Math.max(0, Math.min(n - k, focused - (k - 1) / 2));
     }
 
     /** The index of the card a tab group shows: its focused tab, else its first; the card itself when not in tabs. */

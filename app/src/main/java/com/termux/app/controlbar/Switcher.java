@@ -80,10 +80,13 @@ public final class Switcher {
         @NonNull public final Place place;
         /** The window it lands after; {@link TilingStack#NO_WINDOW} for none. */
         public final long after;
+        /** The window in the slot after {@link #after}; {@link TilingStack#NO_WINDOW} for none (the window goes last). */
+        public final long before;
 
-        Drop(@NonNull Place place, long after) {
+        Drop(@NonNull Place place, long after, long before) {
             this.place = place;
             this.after = after;
+            this.before = before;
         }
     }
 
@@ -178,7 +181,7 @@ public final class Switcher {
         if (box.width <= 0f || box.height <= 0f) return false;
         float[] area = SwitcherView.cardArea(box.width, density);
         mChips = SwitcherChips.of(model, area[0], area[1], SwitcherView.CARD_GAP_DP * density,
-            number -> focusedOf(stack, number));
+            SwitcherView.MIN_CARD_DP * density, SwitcherView.COUNT_DP * density, number -> focusedOf(stack, number));
         int start = 0;
         for (int i = 0; i < mChips.size(); i++) {
             if (mChips.get(i).row.front) start = i;
@@ -339,7 +342,15 @@ public final class Switcher {
         SwitcherChips.Chip picked = mChips.get(chip);
         long after = slot >= 0 && slot < picked.slots.size() ? picked.slots.get(slot).card.windowId
             : TilingStack.NO_WINDOW;
-        return new Drop(picked.row.place, after);
+        long before = TilingStack.NO_WINDOW;
+        List<StackOverviewModel.Card> cards = picked.row.cards;
+        for (int i = 0; after != TilingStack.NO_WINDOW && i < cards.size() - 1; i++) {
+            if (cards.get(i).windowId == after) {
+                before = cards.get(i + 1).windowId;
+                break;
+            }
+        }
+        return new Drop(picked.row.place, after, before);
     }
 
     private void tapped(int chip, int slot) {
