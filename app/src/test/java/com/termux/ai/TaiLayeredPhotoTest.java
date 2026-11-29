@@ -75,6 +75,14 @@ public class TaiLayeredPhotoTest {
     }
 
     @Test
+    public void whatADeleteRemovesNeverIncludesTheDepthModel() {
+        List<String> installed = Arrays.asList(DA3, TaiModelCatalog.DEPTH_ANYTHING_V2_SMALL_ID, TaiModelCatalog.ORMBG_ID,
+            TaiModelCatalog.SAM2_TINY_DECODER_ID);
+        List<String> order = TaiLayeredPhoto.deleteOrder(TaiLayeredSet.LAYERED_ONLY_IDS, installed);
+        assertEquals(Arrays.asList(TaiModelCatalog.ORMBG_ID, TaiModelCatalog.SAM2_TINY_DECODER_ID), order);
+    }
+
+    @Test
     public void deletionListsOnlyWhatIsInstalledInOrder() {
         assertEquals(Arrays.asList(TaiModelCatalog.ORMBG_ID, DA3),
             TaiLayeredPhoto.deleteOrder(Arrays.asList(TaiModelCatalog.ORMBG_ID, TaiModelCatalog.U2NET_SUBJECT_ID, DA3),

@@ -168,14 +168,14 @@ public final class TaiLayeredPhoto {
     // ---- delete ----
 
     /**
-     * Deletes the whole set (the depth model, ormbg or U-2-Net, both tap-to-choose models) and
+     * Deletes the Layered photo's own models (ormbg, U-2-Net, both tap-to-choose models) and
      * forgets which subject model the phone runs. Returns {@code {ok, deleted: [ids], failed: [ids]}}.
      */
     @NonNull
     public static JSONObject delete(@NonNull Context context) {
         Context app = appContext(context);
         Set<String> ids = new LinkedHashSet<>();
-        ids.add(TaiDepth.modelId(app));
+        // Never the depth model: photo shader wallpapers use it too, and it has its own row.
         ids.addAll(TaiLayeredSet.LAYERED_ONLY_IDS);
         JSONArray deleted = new JSONArray();
         JSONArray failed = new JSONArray();

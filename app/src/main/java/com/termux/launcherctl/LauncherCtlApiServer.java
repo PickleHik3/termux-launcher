@@ -3052,7 +3052,7 @@ public class LauncherCtlApiServer {
             "  layered)\n" +
             "    sub=\"${1:-status}\"\n" +
             "    [ \"$#\" -eq 0 ] || shift\n" +
-            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes it from this phone)\" >&2; exit 2; }\n" +
+            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model)\" >&2; exit 2; }\n" +
             "    [ \"$#\" -eq 0 ] || usage_layered\n" +
             "    case \"$sub\" in\n" +
             "      status) get_json /v1/ai/layered ;;\n" +

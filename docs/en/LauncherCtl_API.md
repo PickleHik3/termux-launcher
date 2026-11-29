@@ -721,7 +721,7 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | GET | `/v1/ai/layered` | `tai layered status`: the models a Layered photo needs on this phone, their sizes and what is installed |
 | POST | `/v1/ai/layered/download` | `tai layered download`: downloads the whole set as one job with one progress figure |
 | POST | `/v1/ai/layered/cancel` | Stops the set's download in flight |
-| POST | `/v1/ai/layered/delete` | `tai layered delete`: removes the set from the phone and forgets which subject model it runs |
+| POST | `/v1/ai/layered/delete` | `tai layered delete`: removes the subject and tap-to-choose models (not the depth model) and forgets which subject model the phone runs |
 
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
 
@@ -858,8 +858,8 @@ goes on by itself on an unmetered network. Codes: `download_failed`, `hash_misma
 again), `no_space`, `download_paused`, `download_start_failed`, `download_busy` (one at a time), `cancelled`. An
 interrupted download continues where it stopped when the call is made again. With `stream` and `X-TAI-Output: text` the answer
 is lines: `size MB` (the whole megabytes to fetch), `download PERCENT`, then `done`, `cancelled` or `error CODE: message`.
-`POST /v1/ai/layered/cancel` stops it. `POST /v1/ai/layered/delete` removes every model of the set (depth model
-included) and forgets the remembered subject choice: `{ok, deleted: [ids], failed: [ids]}`.
+`POST /v1/ai/layered/cancel` stops it. `POST /v1/ai/layered/delete` removes the subject and tap-to-choose models
+(never the depth model, which photo shader wallpapers also use) and forgets the remembered subject choice: `{ok, deleted: [ids], failed: [ids]}`.
 
 `tai layered [status|download|cancel|delete]` calls these routes (`tai layered download` allows mobile data, shows the size,
 then one percentage; Ctrl-C cancels; `tai --json layered ...` prints the response).

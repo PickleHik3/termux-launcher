@@ -54,7 +54,7 @@ free-memory floor for this run) sets that floor to N MB, between 256 and 1536, a
 With --json it prints the result object.
 tai layered manages the models a Layered photo needs: status lists them and what is on this phone, download fetches
 the whole set (about 328 MB, with one progress figure; mobile data allowed) and continues where an interrupted
-download stopped, cancel stops it, and delete removes the set from this phone.
+download stopped, cancel stops it, and delete removes the Layered photo models from this phone (the depth model stays).
 TAI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.
 LiteRT-LM and MNN load in :tai_runtime after ABI/API/library/model/memory preflight.
 MNN models route through the bundled MNN backend when supported by the installed APK.
@@ -686,7 +686,7 @@ SPEAK_EOF
   layered)
     sub="${1:-status}"
     [ "$#" -eq 0 ] || shift
-    usage_layered() { echo "usage: tai layered [status|download|cancel|delete]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes it from this phone)" >&2; exit 2; }
+    usage_layered() { echo "usage: tai layered [status|download|cancel|delete]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model)" >&2; exit 2; }
     [ "$#" -eq 0 ] || usage_layered
     case "$sub" in
       status) get_json /v1/ai/layered ;;

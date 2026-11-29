@@ -15,6 +15,10 @@ import java.util.Set;
  * {@link TaiSubjectChoice}: ormbg until the phone is known to need U-2-Net (then ormbg is no longer
  * in the set), none where neither runs (then the set is the depth model alone). Sizes are the
  * catalogue's; nothing here touches a phone.
+ *
+ * <p>The set, its size and its download include the depth model, since a Layered photo needs it.
+ * Deleting does not: the depth model also feeds photo shader wallpapers and has its own row, so a
+ * delete removes only {@link #LAYERED_ONLY_IDS}.
  */
 final class TaiLayeredSet {
     /** What a member is for. */
