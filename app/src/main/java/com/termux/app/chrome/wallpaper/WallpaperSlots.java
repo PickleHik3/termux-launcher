@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -324,8 +325,15 @@ public final class WallpaperSlots {
             lockStaged.delete();
             return "wallpaper_failed";
         }
-        if (keepLockCopy && !lockStaged.renameTo(lockCopy)) {
-            Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
+        if (keepLockCopy) {
+            if (lockStaged.renameTo(lockCopy)) {
+                // The Lock copy keeps the picture's home view, or loses a stale one.
+                if (!picture.getAbsoluteFile().equals(lockCopy.getAbsoluteFile())) {
+                    WallCanvasRecord.carry(picture, lockCopy);
+                }
+            } else {
+                Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
+            }
         }
         if (recordLock != null && prefs != null) prefs.setWallpaperLockChoice(recordLock);
         if (recordHome) Logger.logInfo(LOG_TAG, "Home slot: photo");
@@ -435,31 +443,36 @@ public final class WallpaperSlots {
     }
 
     /**
-     * The photo cropper's output ({@link ManagedWallpaper#tempFile}) becomes a pending photo for
-     * the picker to preview, out of the way of any other set that writes the cropper's file.
+     * The framing step's output ({@link ManagedWallpaper#tempFile}) becomes a pending photo for
+     * the picker to preview, with its home view record, out of the way of any other set that
+     * stages through that file.
      *
-     * @return the pending photo, or null when there is no crop to take
+     * @return the pending photo, or null when there is no framed photo to take
      */
     @Nullable
-    public static File adoptCroppedPhoto(@NonNull Context ctx) {
+    public static File adoptFramedPhoto(@NonNull Context ctx) {
         Context app = ctx.getApplicationContext();
-        File crop = ManagedWallpaper.tempFile(app);
-        if (!crop.isFile() || crop.length() == 0) return null;
+        File framed = ManagedWallpaper.tempFile(app);
+        if (!framed.isFile() || framed.length() == 0) return null;
         File dir = pendingDir(app);
         if (!dir.isDirectory() && !dir.mkdirs()) return null;
         long stamp = System.currentTimeMillis();
         File target = new File(dir, stamp + ".png");
         while (target.exists()) target = new File(dir, (++stamp) + ".png");
-        if (crop.renameTo(target)) return target;
         try {
-            RecentWallpapers.copy(crop, target);
-            //noinspection ResultOfMethodCallIgnored
-            crop.delete();
-            return target;
+            if (!framed.renameTo(target)) {
+                RecentWallpapers.copy(framed, target);
+                //noinspection ResultOfMethodCallIgnored
+                framed.delete();
+            }
         } catch (IOException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Taking the cropped photo failed", e);
+            Logger.logStackTraceWithMessage(LOG_TAG, "Taking the framed photo failed", e);
             return null;
         }
+        WallCanvasRecord.carry(framed, target);
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(framed).delete();
+        return target;
     }
 
     /** Deletes {@code file} when it is a pending photo; any other file is left alone. */
@@ -469,6 +482,8 @@ public final class WallpaperSlots {
         if (parent == null || !parent.getAbsolutePath().equals(dir.getAbsolutePath())) return;
         //noinspection ResultOfMethodCallIgnored
         file.delete();
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(file).delete();
     }
 
     /** Deletes every pending photo: a fresh page has none, so these were left by a lost return. */

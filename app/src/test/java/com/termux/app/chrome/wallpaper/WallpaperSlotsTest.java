@@ -10,7 +10,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -198,5 +204,25 @@ public class WallpaperSlotsTest {
         assertNull("a path is never a hash", WallpaperSlots.retiredLivingHash("animated:living:../x"));
         assertNull(WallpaperSlots.retiredLivingHash("animated:"));
         assertNull(WallpaperSlots.retiredLivingHash(null));
+    }
+
+    @Test
+    public void aFramedPhotoComesBackPendingWithItsHomeViewAndLeavesWithIt() throws IOException {
+        Context context = RuntimeEnvironment.getApplication().getApplicationContext();
+        File framed = ManagedWallpaper.tempFile(context);
+        try (FileOutputStream out = new FileOutputStream(framed)) {
+            out.write(new byte[] {1, 2, 3});
+        }
+        WallCanvasRecord record = new WallCanvasRecord(1620, 2400, new int[] {0, 0, 1080, 2400},
+            4000, 3000, new int[] {988, 0, 3013, 3000});
+        assertTrue(WallCanvasRecord.write(framed, record));
+        File pending = WallpaperSlots.adoptFramedPhoto(context);
+        assertTrue(pending != null && pending.isFile());
+        assertEquals(record, WallCanvasRecord.read(pending, 1620, 2400));
+        assertFalse("the staging file is free again", framed.exists());
+        assertFalse(WallCanvasRecord.fileFor(framed).exists());
+        WallpaperSlots.discardPendingPhoto(context, pending);
+        assertFalse(pending.exists());
+        assertFalse("a discarded photo's record goes too", WallCanvasRecord.fileFor(pending).exists());
     }
 }

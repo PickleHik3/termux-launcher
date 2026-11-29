@@ -651,4 +651,77 @@ public abstract class WallpaperPickerPageTestBase {
         page.holdBusy(false);
         assertEquals(View.INVISIBLE, progress.getVisibility());
     }
+
+    // ---- The framing step ----
+
+    /** The framing screen on this width, with a 4:3 photo framed for a 1080 x 2400 screen. */
+    @NonNull
+    private WallpaperFramingScreen openFraming(@NonNull android.content.Context context,
+                                               @NonNull com.termux.app.wall.WallFraming framing) {
+        WallpaperFramingScreen screen = new WallpaperFramingScreen(context);
+        framing.reset(4000, 3000, 1080, 2400, 0f, com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT);
+        screen.framing.setPicture(Bitmap.createBitmap(500, 375, Bitmap.Config.ARGB_8888), 8,
+            new WallpaperFramingPictures.Facts(4000, 3000, 0), framing);
+        screen.setReady(true);
+        mActivity.setContentView(screen.root);
+        settle();
+        return screen;
+    }
+
+    @Test
+    public void theFramingStepFitsWithItsHomeViewShapedLikeTheScreen() {
+        com.termux.app.wall.WallFraming framing = new com.termux.app.wall.WallFraming();
+        WallpaperFramingScreen screen = openFraming(mThemed, framing);
+        View root = screen.root;
+        assertTrue("laid out", root.getWidth() > 0 && root.getHeight() > 0);
+        assertInside(root, root);
+        assertTrue("the picture keeps most of the height",
+            screen.framing.getHeight() > root.getHeight() / 2);
+        assertTrue("the glyph is a 48dp target", screen.preview.getWidth() >= dp(48)
+            && screen.preview.getHeight() >= dp(48));
+        assertTrue(screen.cancel.getHeight() >= dp(48) && screen.apply.getHeight() >= dp(48));
+
+        float[] cell = screen.framing.overlay().cell;
+        float[] kept = screen.framing.overlay().kept;
+        assertEquals("the cell has the screen's aspect", 1080f / 2400f,
+            (cell[2] - cell[0]) / (cell[3] - cell[1]), 1e-3f);
+        assertTrue("the cell lies in the picture", cell[0] >= 0 && cell[1] >= 0
+            && cell[2] <= screen.framing.getWidth() && cell[3] <= screen.framing.getHeight());
+        assertEquals("the lines run half a screen right", (cell[2] - cell[0]) / 2f,
+            kept[2] - cell[2], 1f);
+        assertEquals("and none left: no page there", cell[0], kept[0], 1e-3f);
+    }
+
+    @Test
+    public void theFramingStepShowsTheHomeViewFullSizeAndComesBack() {
+        com.termux.app.wall.WallFraming framing = new com.termux.app.wall.WallFraming();
+        WallpaperFramingScreen screen = openFraming(mThemed, framing);
+        float framedWidth = screen.framing.overlay().cell[2] - screen.framing.overlay().cell[0];
+        screen.showPreview(mThemed, true);
+        settle();
+        float[] cell = screen.framing.overlay().cell;
+        assertTrue("larger than in framing", cell[2] - cell[0] > framedWidth);
+        assertTrue("it touches the view's edges on one axis",
+            Math.abs(cell[2] - cell[0] - screen.framing.getWidth()) < 1f
+                || Math.abs(cell[3] - cell[1] - screen.framing.getHeight()) < 1f);
+        assertEquals(mThemed.getString(R.string.wallpaper_framing_back_to_framing),
+            screen.preview.getContentDescription());
+        screen.showPreview(mThemed, false);
+        settle();
+        assertFalse(screen.framing.isPreview());
+        assertEquals(framedWidth, screen.framing.overlay().cell[2] - screen.framing.overlay().cell[0], 1e-3f);
+    }
+
+    @Test
+    public void theFramingStepsBarNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        WallpaperFramingScreen screen = openFraming(scaled, new com.termux.app.wall.WallFraming());
+        assertTrue(screen.cancel.getRight() <= screen.preview.getLeft());
+        assertTrue(screen.preview.getRight() <= screen.apply.getLeft());
+        assertTrue(screen.apply.getRight() <= screen.bar().getWidth());
+    }
 }

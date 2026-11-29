@@ -662,7 +662,7 @@ final class DeviceControlRoutes {
         if (bounds == null) return error(415, "not_an_image", "The file is not an image Android can decode");
 
         Context app = context.getApplicationContext();
-        // The picker's Apply runs the same helper: stage through the cropper's pending file (so
+        // The picker's Apply runs the same helper: stage through the framing step's pending file (so
         // the exact copy follows), set, then record the slots. Home or both records the Home slot
         // (both makes the Lock slot Same as Home); lock records the Lock slot as a photo and keeps
         // its copy. The picture joins the recent photos either way.
