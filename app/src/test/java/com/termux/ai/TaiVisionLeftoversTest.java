@@ -45,12 +45,25 @@ public class TaiVisionLeftoversTest {
     }
 
     @Test
+    public void theLayeredPhotoModelsAreKeptAndTheRetiredOnesStillDeleted() {
+        TaiModelSpec subject = spec(TaiModelCatalog.BIREFNET_LITE_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        TaiModelSpec encoder = spec(TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION);
+        TaiModelSpec decoder = spec(TaiModelCatalog.SAM2_TINY_DECODER_ID, TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION);
+        TaiModelSpec u2net = spec("u2net", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        TaiModelSpec scene = spec("segformer-b0-ade20k", TaiModelSpec.CAPABILITY_SCENE_SEGMENTATION);
+        Set<String> ids = TaiVisionLeftovers.idsToDelete(Arrays.asList(subject, encoder, decoder, u2net, scene),
+            Arrays.asList(TaiModelCatalog.BIREFNET_LITE_ID, "u2net"));
+        assertEquals(new LinkedHashSet<>(Arrays.asList("u2net", "segformer-b0-ade20k")), ids);
+    }
+
+    @Test
     public void aVisionModelIsToolOnlyAndNeverChat() {
         String[][] cases = {
             {"depth-anything-3-small", TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION},
             {"depth-anything-v2-small", TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION},
             {"segformer-b0-ade20k", TaiModelSpec.CAPABILITY_SCENE_SEGMENTATION},
             {"u2net", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION},
+            {TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION},
         };
         for (String[] c : cases) {
             LinkedHashSet<String> source = new LinkedHashSet<>(Arrays.asList(c[1], TaiModelSpec.CAPABILITY_TEXT_CHAT));

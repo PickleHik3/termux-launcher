@@ -28,6 +28,11 @@ public final class TaiModelCatalog {
     /** Depth graphs for photo wallpapers: tool models run once by {@link DepthMaker}, never listed. */
     public static final String DEPTH_ANYTHING_3_SMALL_ID = "depth-anything-3-small";
     public static final String DEPTH_ANYTHING_V2_SMALL_ID = "depth-anything-v2-small";
+    /** The Layered photo's subject model (BiRefNet-Lite), run once by {@link SubjectMaker}. */
+    public static final String BIREFNET_LITE_ID = "birefnet-lite";
+    /** SAM 2.1 Tiny, image encoder and mask decoder: catalogue and download only, no run path yet. */
+    public static final String SAM2_TINY_ENCODER_ID = "sam2.1-tiny-image-encoder";
+    public static final String SAM2_TINY_DECODER_ID = "sam2.1-tiny-mask-decoder";
     private static final Map<String, CatalogEntry> BUILT_IN_ENTRIES = buildEntries();
     private static volatile Map<String, CatalogEntry> entries = BUILT_IN_ENTRIES;
     private static volatile Map<String, CatalogEntry> listed = withoutTools(BUILT_IN_ENTRIES);
@@ -410,6 +415,27 @@ public final class TaiModelCatalog {
             "f74509422e4a9270a354b249a9193abdd4903354be63701262238a7f4b869611",
             "depth-anything-v2", "int8", TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION, "Depth", "28 MB", "4GB+"));
 
+        // The Layered photo's models. Like the depth graphs: tool models, never listed; hashes and
+        // sizes from the Hugging Face API (LFS sha256), revisions pinned.
+        entries.put(BIREFNET_LITE_ID, visionAvailable(
+            BIREFNET_LITE_ID, "BiRefNet Lite", "Subject for Layered photos",
+            "litert-community/BiRefNet-Lite", "01e47453c1bba1a2655106c2efb7d35222c4e464",
+            "BiRefNet-Lite-fp32.tflite", "MIT", 184_001_424L,
+            "ddfafe4f881ea08dca4bef19391136989a21a53aea12fc639d275fd4c643677d",
+            "birefnet", "fp32", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "Subject", "175 MB", "8GB+"));
+        entries.put(SAM2_TINY_ENCODER_ID, visionAvailable(
+            SAM2_TINY_ENCODER_ID, "SAM 2.1 Tiny image encoder", "Segment by point for Layered photos",
+            "litert-community/SAM2.1-Hiera-Tiny-Image-Encoder", "d701df10082ef6bc9d5c47484070813578539df1",
+            "sam2_tiny_image_encoder_v2_fp16.tflite", "Apache-2.0", 80_278_528L,
+            "9f87693052c7c9bee2271f86d947420d7409ef0c2bec36c1885335afab90f6be",
+            "sam2.1-hiera-tiny", "fp16", TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "Segment", "77 MB", "4GB+"));
+        entries.put(SAM2_TINY_DECODER_ID, visionAvailable(
+            SAM2_TINY_DECODER_ID, "SAM 2.1 Tiny mask decoder", "Segment by point for Layered photos",
+            "litert-community/SAM2.1-Hiera-Tiny-Mask-Decoder", "8378b56235cbf6e4d74b487c1536e528b0d8c017",
+            "sam2_tiny_mask_decoder_v2_fp16.tflite", "Apache-2.0", 16_968_160L,
+            "80d668b19156c548f31a8c8eb3cc1da2127de36e24e96ef923467a1e54c99e76",
+            "sam2.1-hiera-tiny", "fp16", TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "Segment", "17 MB", "4GB+"));
+
         return Collections.unmodifiableMap(entries);
     }
 
@@ -589,6 +615,7 @@ public final class TaiModelCatalog {
         if (capabilities.contains(TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION)) tags.add("Depth");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_SCENE_SEGMENTATION)) tags.add("Scene");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION)) tags.add("Subject");
+        if (capabilities.contains(TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION)) tags.add("Segment");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_AUDIO_INPUT)) tags.add("Audio");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_CODE)) tags.add("Code");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_TOOL_USE)) tags.add("Tools");
