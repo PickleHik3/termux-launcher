@@ -5498,6 +5498,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         mWallpaperParallaxSparePx = Math.max(0, spanPx - frame.width());
+        // The old frame reaches past the screen only to the right, by the spare.
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.LEFT] = 0;
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.TOP] = 0;
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.RIGHT] = mWallpaperParallaxSparePx;
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.BOTTOM] = 0;
         frame.right = frame.left + spanPx;
         return frame;
     }
@@ -5545,13 +5550,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
-        if (mLayeredPhoto != null && mLayeredPhoto.pictures() != null && mPaneWallController != null) {
-            android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-            mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
-                com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.restPanPx(
-                    mPaneWallController.restRowIndex(), rowCount, sparePx),
-                mPaneWallController.currentPage(), screen.widthPixels, screen.heightPixels);
-        }
+        placeLayeredPhoto(offsetPx);
         // Terl's glass on the stored frame samples it at the parallax offset, so it follows a
         // Home page change as the dock does; a transform alone redraws nothing.
         if (mTerlGlassWear != null) mTerlGlassWear.invalidateStored();
@@ -5577,6 +5576,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /**
+     * Hands the layer policy's answer for the pan {@code offsetPx} to the wallpaper's own view,
+     * held to the frame's reach past the screen; nothing while no Layered photo's pictures are
+     * held. Per frame of a slide: allocates nothing.
+     */
+    private void placeLayeredPhoto(float offsetPx) {
+        if (mLayeredPhoto == null || mLayeredPhoto.pictures() == null) return;
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
+            mPaneWallController == null ? null : mPaneWallController.currentPage(),
+            screen.widthPixels, screen.heightPixels, mWallCanvasExtents);
+    }
+
     /** The offset the wall's live position asks for; 0 while nothing pans. */
     private float liveWallpaperParallaxPx(int sparePx) {
         if ((sparePx <= 0 && mWallpaperPanLeftPx <= 0) || mPaneWallController == null) return 0f;
@@ -5598,8 +5610,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The margins the wallpaper's canvas keeps for a Layered photo's layers; null for a photo. */
     @Nullable
     private com.termux.app.wall.WallCanvas.MarginRule wallCanvasMarginRule() {
-        return null;
+        if (mPreferences == null || com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper
+            .activeId(mPreferences.getSharedPreferences()).isEmpty()) {
+            return null;
+        }
+        return LAYERED_MARGINS;
     }
+
+    private static final com.termux.app.wall.WallCanvas.MarginRule LAYERED_MARGINS =
+        com.termux.app.wall.LayeredPhotoLayers::marginsInto;
 
     /**
      * Holds the wallpaper where it stands: a settle still running stops where it is, so its
@@ -5714,9 +5733,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A Layered photo draws its layers in this view; the frame stays the photo, as at rest.
         com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
         layeredPhoto().sync(mPreferences == null ? null : mPreferences.getSharedPreferences(),
-            shouldUseManagedWallpaperBlurSource(), captureRect.width(), captureRect.height(),
-            facts.managedWidth, facts.managedHeight, !reducedMotion);
+            shouldUseManagedWallpaperBlurSource(), layeredPlacement(captureRect, facts),
+            !reducedMotion);
         backdrop.setLayeredPictures(layeredPhoto().pictures());
+        placeLayeredPhoto(mWallpaperParallax.offsetPx());
         // In wallpaper mode the ground strip, above this view, carries every page's dim, so a
         // crossfade's two frames are both dimmed by the same layer and never by one that lags;
         // opaque mode never gets here (SELF_DRAWN is a wallpaper mode).
@@ -9754,6 +9774,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Set by the managed path when its read is in flight: draw nothing, a sync follows. */
     private boolean mManagedWallpaperPending;
 
+    /**
+     * Where the wallpaper frame comes from, for a Layered photo's layers to register with it: the
+     * frame's part of the stored picture ({@link com.termux.app.wall.WallCanvas#frameSourceInto},
+     * or the whole picture cover-centred for a wallpaper with no record) and the record's place in
+     * the photo. Null while the stored picture's size is unknown. Read after
+     * {@link #getWallpaperCaptureFrameRect()} for the same {@code captureRect}.
+     */
+    @Nullable
+    private com.termux.app.chrome.wallpaper.LayeredPhotoPictures.Placement layeredPlacement(
+            @NonNull Rect captureRect, @NonNull com.termux.app.chrome.WallpaperSourceFacts facts) {
+        if (!facts.hasManagedSize()) return null;
+        com.termux.app.chrome.WallCanvasRecord record = mWallFrameSourceSet ? mWallCanvasRecord : null;
+        float[] part = mWallFrameSource;
+        if (record == null) {
+            part = new float[4];
+            com.termux.app.wall.WallCanvas.legacyFrameSourceInto(facts.managedWidth,
+                facts.managedHeight, captureRect.width(), captureRect.height(), part);
+        }
+        return new com.termux.app.chrome.wallpaper.LayeredPhotoPictures.Placement(
+            captureRect.width(), captureRect.height(), facts.managedWidth, facts.managedHeight,
+            record == null ? 0 : record.photoWidth, record == null ? 0 : record.photoHeight,
+            record == null ? null : record.source, part);
+    }
+
     /** The active Layered photo and its pictures; made on first use, released with the activity. */
     @Nullable private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper mLayeredPhoto;
 
@@ -9771,6 +9815,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> {
                     if (mWallpaperBackdropView != null && mLayeredPhoto != null) {
                         mWallpaperBackdropView.setLayeredPictures(mLayeredPhoto.pictures());
+                        // Landed on a page other than Home page 1: parted there at once.
+                        placeLayeredPhoto(mWallpaperParallax.offsetPx());
                     }
                 });
         }

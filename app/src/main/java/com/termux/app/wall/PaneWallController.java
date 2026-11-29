@@ -1270,15 +1270,6 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             rowHomeCount(), rowWindowCount());
     }
 
-    /**
-     * The row index the page in front rests at: where {@link #rowPosition} stands once the wall
-     * stops on the current cell. Read on every frame the wallpaper pans while a Layered photo is
-     * the wallpaper; like {@link #rowPosition} it must not allocate.
-     */
-    public int restRowIndex() {
-        return rowIndexOfCell(mWall.currentPageId(), rowHomeCount(), rowWindowCount());
-    }
-
     private int rowIndexOfCell(int pageId, int homes, int windows) {
         PageKind kind = mWall.kindOf(pageId);
         if (kind == null) return 0;

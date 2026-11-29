@@ -18,11 +18,11 @@ import androidx.annotation.NonNull;
  * for a 1024x1536 picture), and at most {@code 3 + 2 * levels} arrays, {@code levels} being
  * {@code ceil(log2(longer side))}. Everything is released when the call returns.
  */
-final class LayeredFill {
+public final class LayeredFill {
     /** A mask value above this is the subject (a soft mask's faint rim is not). */
     static final int MASK_THRESHOLD = 32;
     /** The mask is widened by this many pixels in every direction before it is filled. */
-    static final int GROW_PX = 4;
+    public static final int GROW_PX = 4;
 
     private LayeredFill() {}
 

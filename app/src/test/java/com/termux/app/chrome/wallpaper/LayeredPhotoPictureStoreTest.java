@@ -34,7 +34,7 @@ public class LayeredPhotoPictureStoreTest {
         LayeredPhotoPictures p = pictures(100, 200, 50, 100);
         LayeredPhotoPictureStore store = new LayeredPhotoPictureStore();
         assertTrue(store.offer(p));
-        long expected = p.background.getAllocationByteCount() + p.mask.getAllocationByteCount();
+        long expected = p.patch.getAllocationByteCount() + p.mask.getAllocationByteCount();
         assertEquals(expected, store.heldBytes());
         assertTrue(store.heldBytes() >= 100L * 200 * 4);
         assertSame(p, store.held());
@@ -47,7 +47,7 @@ public class LayeredPhotoPictureStoreTest {
         assertFalse(store.offer(p));
         assertNull(store.held());
         assertEquals(0L, store.heldBytes());
-        assertTrue(p.background.isRecycled());
+        assertTrue(p.patch.isRecycled());
         assertTrue(p.mask.isRecycled());
     }
 
@@ -59,7 +59,7 @@ public class LayeredPhotoPictureStoreTest {
         store.release();
         assertNull(store.held());
         assertEquals(0L, store.heldBytes());
-        assertTrue(p.background.isRecycled());
+        assertTrue(p.patch.isRecycled());
     }
 
     @Test
@@ -69,7 +69,7 @@ public class LayeredPhotoPictureStoreTest {
         LayeredPhotoPictureStore store = new LayeredPhotoPictureStore();
         store.offer(first);
         store.offer(second);
-        assertTrue(first.background.isRecycled());
+        assertTrue(first.patch.isRecycled());
         assertSame(second, store.held());
     }
 
@@ -80,7 +80,7 @@ public class LayeredPhotoPictureStoreTest {
         store.offer(p);
         assertSame(p, store.take());
         assertNull(store.held());
-        assertFalse(p.background.isRecycled());
+        assertFalse(p.patch.isRecycled());
     }
 
     @Test

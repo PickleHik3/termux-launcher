@@ -2,6 +2,11 @@ package com.termux.app.chrome.wallpaper;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
 
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
@@ -15,13 +20,18 @@ import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
+import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
-import com.termux.app.wall.WallParallax;
+import com.termux.app.wall.WallCanvas;
+import com.termux.app.wall.WallPages;
+import com.termux.app.wall.WallPagesStore;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
@@ -29,12 +39,13 @@ import java.util.concurrent.RejectedExecutionException;
  * The active Layered photo: which one the wallpaper is drawn from, and the pictures the wallpaper's
  * own view needs to draw it (ADR 0044, ticket #469).
  *
- * <p>A Layered photo is a photo wallpaper. Applying one sets its photo as the managed wallpaper
- * through the ordinary photo path, so the system wallpaper, the stored frame, glass and parallax
- * all work as for any photo, and then records its id under
- * {@link TERMUX_APP#KEY_WALLPAPER_LAYERED_PHOTO}. At rest the two layers add up to exactly that
- * photo, so nothing but the plain frame is drawn; the layers are drawn only while the layer
- * policy ({@link LayeredPhotoLayers}) puts them off their rest.</p>
+ * <p>A Layered photo is a photo wallpaper. Applying one frames its photo with the canvas's default
+ * framing, margins for the layers included ({@link WallCanvas#defaultFraming}), cuts the stored
+ * picture from the photo accordingly with its home view record, and sets it through the ordinary
+ * photo path, so the system wallpaper, the stored frame, glass and parallax all work as for any
+ * photo; then it records its id under {@link TERMUX_APP#KEY_WALLPAPER_LAYERED_PHOTO}. On the home
+ * view the layers add up to exactly that photo, so nothing but the plain frame is drawn; the layers
+ * are drawn while the layer policy ({@link LayeredPhotoLayers}) puts them off their rest.</p>
  *
  * <p>The id is cleared by every other way a wallpaper is set: a managed set or an app-only picture
  * ({@link ManagedWallpaper}), a video or a shader ({@link ShaderStore#apply}), and here when the
@@ -59,8 +70,8 @@ public final class LayeredPhotoWallpaper {
     @VisibleForTesting
     interface Loader {
         @NonNull
-        LayeredPhotoPictures.Load load(@NonNull String id, @NonNull File dir, int frameWidth,
-                                       int frameHeight, int photoWidth, int photoHeight,
+        LayeredPhotoPictures.Load load(@NonNull String id, @NonNull File dir,
+                                       @NonNull LayeredPhotoPictures.Placement placement,
                                        long budgetBytes);
     }
 
@@ -128,7 +139,18 @@ public final class LayeredPhotoWallpaper {
         if (!LayeredStore.isMade(dir) || photo == null) return "not_made";
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
         if (preferences == null) return "wallpaper_failed";
-        String error = setter.set(app, photo);
+        File framed = new File(app.getCacheDir(), FRAMED_FILE);
+        String error;
+        try {
+            int[] portrait = ManagedWallpaper.portraitSize(app);
+            if (!frame(photo, framed, portrait[0], portrait[1], pageLeftOfHomeOne(app))) {
+                return "stage_failed";
+            }
+            error = setter.set(app, framed);
+        } finally {
+            framed.delete();
+            WallCanvasRecord.fileFor(framed).delete();
+        }
         if (error != null) return error;
         SharedPreferences prefs = preferences.getSharedPreferences();
         if (ShaderStore.readMotion(prefs).moves()) {
@@ -146,13 +168,103 @@ public final class LayeredPhotoWallpaper {
         if (preferences != null) forget(preferences.getSharedPreferences());
     }
 
+    /** Where the framed picture is cut to before it is set; removed once set. */
+    @VisibleForTesting
+    static final String FRAMED_FILE = "layered-framed.png";
+
     /**
-     * The pan at rest on the page in front: where {@link WallParallax#offsetPx} puts the picture
-     * when the row stands still on {@code restRowIndex}. The layer policy reads the distance from
-     * this to the live pan as how far the row is from rest.
+     * Cuts {@code to} from the photo with the canvas's default framing for a screen
+     * {@code screenWidth} x {@code screenHeight}: the home view, the standard reach to the right,
+     * a quarter screen to the left when a page sits left of Home page 1, and the layer policy's
+     * margins for that reach. The picture is scaled so the home view is the screen's height (never
+     * up), and its home view record, with its rectangle in the photo, is written beside it.
+     * Blocking; never on the main thread.
+     *
+     * @return false when the photo could not be read or the picture written
      */
-    public static float restPanPx(int restRowIndex, int rowCount, int sparePx) {
-        return WallParallax.offsetPx(restRowIndex, rowCount, sparePx);
+    @VisibleForTesting
+    @WorkerThread
+    static boolean frame(@NonNull File photo, @NonNull File to, int screenWidth, int screenHeight,
+                         boolean pageLeftOfHome) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(photo.getPath(), bounds);
+        int photoWidth = bounds.outWidth;
+        int photoHeight = bounds.outHeight;
+        if (photoWidth <= 0 || photoHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) {
+            return false;
+        }
+        float reachLeft = pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f;
+        float reachRight = WallCanvas.STANDARD_REACH_RIGHT;
+        float[] margins = new float[4];
+        LayeredPhotoLayers.marginsInto(reachLeft, reachRight, margins);
+        int[] canvas = new int[4];
+        int[] home = new int[4];
+        WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
+            reachRight, margins, canvas, home);
+        int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
+        int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
+        int homeHeight = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
+        if (canvasWidth <= 0 || canvasHeight <= 0 || homeHeight <= 0) return false;
+        float scale = Math.min(1f, (float) screenHeight / homeHeight);
+        int width = Math.max(1, Math.round(canvasWidth * scale));
+        int height = Math.max(1, Math.round(canvasHeight * scale));
+        int sample = 1;
+        while (scale * sample * 2f <= 1f) sample *= 2;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap decoded = null;
+        Bitmap cut = null;
+        try {
+            decoded = BitmapFactory.decodeFile(photo.getPath(), options);
+            if (decoded == null) return false;
+            cut = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            Matrix matrix = new Matrix();
+            matrix.setScale((float) photoWidth / decoded.getWidth() * scale,
+                (float) photoHeight / decoded.getHeight() * scale);
+            matrix.postTranslate(-canvas[WallCanvas.LEFT] * scale, -canvas[WallCanvas.TOP] * scale);
+            new Canvas(cut).drawBitmap(decoded, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
+            decoded.recycle();
+            decoded = null;
+            try (FileOutputStream out = new FileOutputStream(to, false)) {
+                if (!cut.compress(Bitmap.CompressFormat.PNG, 100, out)) return false;
+            }
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to frame the Layered photo", e);
+            return false;
+        } finally {
+            if (decoded != null) decoded.recycle();
+            if (cut != null) cut.recycle();
+        }
+        int[] homeInPicture = {
+            clamp(Math.round((home[WallCanvas.LEFT] - canvas[WallCanvas.LEFT]) * scale), width),
+            clamp(Math.round((home[WallCanvas.TOP] - canvas[WallCanvas.TOP]) * scale), height),
+            clamp(Math.round((home[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT]) * scale), width),
+            clamp(Math.round((home[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP]) * scale), height)};
+        return WallCanvasRecord.write(to, new WallCanvasRecord(width, height, homeInPicture,
+            photoWidth, photoHeight, canvas));
+    }
+
+    private static int clamp(int value, int high) {
+        return Math.max(0, Math.min(high, value));
+    }
+
+    /**
+     * Whether a page sits left of Home page 1 on the wallpaper's row now: Home page 1 is not the
+     * first stop of the wall's pages (v1's Assistant page, a Display page or the Terminal placed
+     * before it).
+     */
+    @WorkerThread
+    static boolean pageLeftOfHomeOne(@NonNull Context app) {
+        try {
+            WallPages pages = WallPagesStore.open(app).current();
+            java.util.List<WallPages.Page> homes = pages.homePages();
+            if (homes.isEmpty()) return false;
+            return pages.indexOf(WallPages.Stop.of(homes.get(0).id), 1) > 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     // ---- The pictures: main thread -------------------------------------------------------------
@@ -169,7 +281,7 @@ public final class LayeredPhotoWallpaper {
     @Nullable private SharedPreferences mPrefs;
     /** What the held or pending pictures are for; empty id while there are none. */
     @NonNull private String mWantId = "";
-    private int mWantFrameWidth, mWantFrameHeight, mWantPhotoWidth, mWantPhotoHeight;
+    @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
     /** True once a load for {@code mWant*} has finished, made or not: it is not tried again. */
     private boolean mSettled;
     private int mGeneration;
@@ -212,15 +324,13 @@ public final class LayeredPhotoWallpaper {
      *
      * @param prefs           the app's preferences; null reads as no Layered photo
      * @param managedOnScreen whether the frame is cut from the managed picture
-     * @param frameWidth      the wallpaper frame's size (the capture rect)
-     * @param frameHeight     likewise
-     * @param photoWidth      the managed picture's size; 0 while unknown
-     * @param photoHeight     likewise
+     * @param placement       where the wallpaper frame comes from; null while the stored
+     *                        picture's size is unknown
      * @param animationsOn    false when the system's animations are off: the layers then rest
      */
     @MainThread
-    public void sync(@Nullable SharedPreferences prefs, boolean managedOnScreen, int frameWidth,
-                     int frameHeight, int photoWidth, int photoHeight, boolean animationsOn) {
+    public void sync(@Nullable SharedPreferences prefs, boolean managedOnScreen,
+                     @Nullable LayeredPhotoPictures.Placement placement, boolean animationsOn) {
         mPrefs = prefs;
         mAnimationsOn = animationsOn;
         String id = activeId(prefs);
@@ -230,15 +340,13 @@ public final class LayeredPhotoWallpaper {
             forget(prefs);
             id = "";
         }
-        if (id.isEmpty() || !managedOnScreen || frameWidth <= 0 || frameHeight <= 0
-            || photoWidth <= 0 || photoHeight <= 0) {
+        if (id.isEmpty() || !managedOnScreen || placement == null || placement.frameWidth <= 0
+            || placement.frameHeight <= 0 || placement.pictureWidth <= 0
+            || placement.pictureHeight <= 0) {
             release();
             return;
         }
-        if (id.equals(mWantId) && frameWidth == mWantFrameWidth && frameHeight == mWantFrameHeight
-            && photoWidth == mWantPhotoWidth && photoHeight == mWantPhotoHeight) {
-            return;
-        }
+        if (id.equals(mWantId) && placement.equals(mWantPlacement)) return;
         File dir;
         try {
             dir = LayeredStore.dirIn(LayeredStore.rootIn(mFilesDir), id);
@@ -249,10 +357,7 @@ public final class LayeredPhotoWallpaper {
         }
         release();
         mWantId = id;
-        mWantFrameWidth = frameWidth;
-        mWantFrameHeight = frameHeight;
-        mWantPhotoWidth = photoWidth;
-        mWantPhotoHeight = photoHeight;
+        mWantPlacement = placement;
         mSettled = false;
         final int generation = mGeneration;
         final String loadId = id;
@@ -261,8 +366,7 @@ public final class LayeredPhotoWallpaper {
             mWorker.execute(() -> {
                 LayeredPhotoPictures.Load load;
                 try {
-                    load = mLoader.load(loadId, dir, frameWidth, frameHeight, photoWidth,
-                        photoHeight, budget);
+                    load = mLoader.load(loadId, dir, placement, budget);
                 } catch (RuntimeException | OutOfMemoryError failed) {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
@@ -305,7 +409,7 @@ public final class LayeredPhotoWallpaper {
     public void release() {
         mGeneration++;
         mWantId = "";
-        mWantFrameWidth = mWantFrameHeight = mWantPhotoWidth = mWantPhotoHeight = 0;
+        mWantPlacement = null;
         mSettled = false;
         LayeredPhotoLayers.writeRest(mOffsets);
         LayeredPhotoPictures held = mStore.take();
@@ -331,21 +435,26 @@ public final class LayeredPhotoWallpaper {
 
     /**
      * Places the layers for one frame of the wallpaper's pan and hands the answer to
-     * {@code backdrop}: called from the one place the pan is computed, on every frame it moves.
-     * Does nothing while no pictures are held, so a plain photo costs one null check. Allocates
-     * nothing.
+     * {@code backdrop}: called from the one place the pan is computed, on every frame it moves,
+     * and when the pictures land. Does nothing while no pictures are held, so a plain photo costs
+     * one null check. Allocates nothing.
      *
-     * @param panPx     the wallpaper's pan now
-     * @param restPanPx {@link #restPanPx} for the page in front
-     * @param kind      the page in front
+     * @param panPx   the wallpaper's pan now, zero on the home view
+     * @param kind    the page in front
+     * @param extents how far the wallpaper frame reaches past the screen on each side
+     *                ({@link WallCanvas#frameExtentsInto}); the layers are held to it
      */
     @MainThread
-    public void place(@Nullable WallpaperBackdropView backdrop, float panPx, float restPanPx,
-                      @Nullable PageKind kind, int screenWidthPx, int screenHeightPx) {
+    public void place(@Nullable WallpaperBackdropView backdrop, float panPx,
+                      @Nullable PageKind kind, int screenWidthPx, int screenHeightPx,
+                      @NonNull int[] extents) {
         if (backdrop == null || mStore.held() == null) return;
         // Tilt and the unlock entrance are later tickets: no tilt, the entrance finished.
-        LayeredPhotoLayers.answerInto(panPx, restPanPx, kind, 0f, 0f, 1f, mAnimationsOn,
+        LayeredPhotoLayers.answerInto(panPx, kind, 0f, 0f, 1f, mAnimationsOn,
             screenWidthPx, screenHeightPx, mOffsets);
+        LayeredPhotoLayers.holdInto(mOffsets, extents[WallCanvas.LEFT] + panPx,
+            extents[WallCanvas.TOP], extents[WallCanvas.RIGHT] - panPx,
+            extents[WallCanvas.BOTTOM]);
         backdrop.setLayerOffsets(mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_X],
             mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_Y],
             mOffsets[LayeredPhotoLayers.OUT_SUBJECT_X],

@@ -38,13 +38,16 @@ import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
  * shared offset and invalidates this view per frame of the slide, which draws the same bitmap
  * that much further left — a translate, never a new frame.</p>
  *
- * <p>A Layered photo ({@link #setLayeredPictures}) adds its filled background and the subject
- * mask. At rest the two layers add up to exactly the frame, so the frame alone is drawn, as for
- * any photo. While the layer policy puts them off their rest ({@link #setLayerOffsets}) the
- * background is drawn, then {@link #drawBetweenLayers}, then the subject: the frame itself
- * through the mask, one rect over the subject's bounds with a shader that composes the frame
- * with the mask (no offscreen layer); then the dim. Glass does not read this view: it keeps
- * sampling the stored frame at the pan, which is the layered picture at rest.</p>
+ * <p>A Layered photo ({@link #setLayeredPictures}) adds a patch of its filled background and the
+ * subject mask, both over the subject's bounds. At rest on the home view the layers add up to
+ * exactly the frame, so the frame alone is drawn, as for any photo. While the layer policy puts
+ * them off their rest ({@link #setLayerOffsets}) the background is the frame with the patch over
+ * the subject's place, both at the background's offset; then {@link #drawBetweenLayers}; then the
+ * subject: the frame itself through the mask, one rect over the subject's bounds with a shader
+ * that composes the frame with the mask (no offscreen layer), at the subject's offset; then the
+ * dim. Per frame of a slide that is the frame, the patch's rect and the subject's rect: three
+ * draws, nothing allocated. Glass does not read this view: it keeps sampling the stored frame at
+ * the pan, which is the photo (ticket 473 re-cuts it on settle).</p>
  */
 public final class WallpaperBackdropView extends View {
 
@@ -77,7 +80,7 @@ public final class WallpaperBackdropView extends View {
     private float mBackgroundX, mBackgroundY, mSubjectX, mSubjectY;
     /** The frame through the mask; rebuilt when the frame, the pictures or the rect change. */
     @NonNull private final Paint mSubjectPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-    /** {@link LayeredPhotoPictures#subjectBounds} in this view's coordinates. */
+    /** {@link LayeredPhotoPictures#subjectBounds} in this view's coordinates: patch and subject. */
     @NonNull private final Rect mSubjectRect = new Rect();
     @NonNull private final Matrix mFrameShaderMatrix = new Matrix();
     @NonNull private final Matrix mMaskShaderMatrix = new Matrix();
@@ -346,7 +349,7 @@ public final class WallpaperBackdropView extends View {
             postInvalidateOnAnimation();
         } else if (drawsLayers(canvas, frame)) {
             mPreviousFrame = null;
-            drawLayers(canvas);
+            drawLayers(canvas, frame);
         } else {
             mPreviousFrame = null;
             drawFrame(canvas, frame, 255);
@@ -366,13 +369,20 @@ public final class WallpaperBackdropView extends View {
             && mSubjectPaintFrame == frame && mLayers.usable();
     }
 
-    /** The background at its offset, what sits between the layers, then the subject at its own. */
-    private void drawLayers(@NonNull Canvas canvas) {
+    /**
+     * The background (the frame, the patch over the subject's place) at its offset, what sits
+     * between the layers, then the subject at its own.
+     */
+    private void drawLayers(@NonNull Canvas canvas, @NonNull Bitmap frame) {
         LayeredPhotoPictures layers = mLayers;
         if (layers == null) return;
         int save = canvas.save();
         canvas.translate(-mBackgroundX, mBackgroundY);
-        drawFrame(canvas, layers.background, 255);
+        drawFrame(canvas, frame, 255);
+        if (!mSubjectRect.isEmpty()) {
+            mFramePaint.setFilterBitmap(true);
+            canvas.drawBitmap(layers.patch, null, mSubjectRect, mFramePaint);
+        }
         canvas.restoreToCount(save);
         drawBetweenLayers(canvas);
         if (mSubjectRect.isEmpty()) return;

@@ -33,7 +33,8 @@ import java.util.List;
 
 /**
  * A Layered photo in the wallpaper's own view: at rest it draws exactly what a plain photo draws;
- * off its rest, the background, then the subject through the mask, each at its offset, then the dim.
+ * off its rest, the background (the frame with the patch over the subject's place), then the
+ * subject through the mask, each at its offset, then the dim.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -88,7 +89,7 @@ public class WallpaperBackdropViewLayersTest {
         }
 
         private String name(Bitmap bitmap) {
-            return bitmap == mFrame ? "frame" : bitmap == mBackground ? "background" : "bitmap";
+            return bitmap == mFrame ? "frame" : bitmap == mBackground ? "patch" : "bitmap";
         }
 
         @Override public boolean isHardwareAccelerated() { return mHardware; }
@@ -130,7 +131,7 @@ public class WallpaperBackdropViewLayersTest {
     }
 
     private Recorder draw(boolean hardware) {
-        Recorder canvas = new Recorder(hardware).naming(frame, layers.background);
+        Recorder canvas = new Recorder(hardware).naming(frame, layers.patch);
         backdrop.onDraw(canvas);
         return canvas;
     }
@@ -142,7 +143,7 @@ public class WallpaperBackdropViewLayersTest {
         plain.layout(0, 0, 100, 200);
         plain.setParallax(parallax);
         plain.showFrame(frame, FRAME, DIM);
-        Recorder canvas = new Recorder(true).naming(frame, layers.background);
+        Recorder canvas = new Recorder(true).naming(frame, layers.patch);
         plain.onDraw(canvas);
         return canvas.ops;
     }
@@ -164,15 +165,17 @@ public class WallpaperBackdropViewLayersTest {
         backdrop.setLayeredPictures(layers);
         backdrop.setLayerOffsets(0f, 0f, 12f, 0f);
         Recorder canvas = draw(true);
-        assertEquals(3, canvas.ops.size());
-        // The background at the pan alone (its offset is 0 while the row slides).
-        assertEquals("background at -30.0,0.0", canvas.ops.get(0));
+        assertEquals(4, canvas.ops.size());
+        // The background at the pan alone (its offset is 0 while the row slides): the frame, then
+        // the patch over the subject's place, never a second full picture.
+        assertEquals("frame at -30.0,0.0", canvas.ops.get(0));
+        assertEquals("patch into [40,60][90,180] at -30.0,0.0", canvas.ops.get(1));
         // The subject: the frame through the mask over its bounds, 12 px further along the pan.
-        assertEquals("rect [40,60][90,180] at -42.0,0.0", canvas.ops.get(1));
-        assertNotNull(canvas.paints.get(1).getShader());
-        assertSame(ComposeShader.class, canvas.paints.get(1).getShader().getClass());
+        assertEquals("rect [40,60][90,180] at -42.0,0.0", canvas.ops.get(2));
+        assertNotNull(canvas.paints.get(2).getShader());
+        assertSame(ComposeShader.class, canvas.paints.get(2).getShader().getClass());
         // The dim, unpanned, last.
-        assertEquals("rect [0,0][150,200] at 0.0,0.0", canvas.ops.get(2));
+        assertEquals("rect [0,0][150,200] at 0.0,0.0", canvas.ops.get(3));
     }
 
     @Test
@@ -181,8 +184,9 @@ public class WallpaperBackdropViewLayersTest {
         backdrop.setLayeredPictures(layers);
         backdrop.setLayerOffsets(5f, 7f, 12f, -3f);
         Recorder canvas = draw(true);
-        assertEquals("background at -35.0,7.0", canvas.ops.get(0));
-        assertEquals("rect [40,60][90,180] at -42.0,-3.0", canvas.ops.get(1));
+        assertEquals("frame at -35.0,7.0", canvas.ops.get(0));
+        assertEquals("patch into [40,60][90,180] at -35.0,7.0", canvas.ops.get(1));
+        assertEquals("rect [40,60][90,180] at -42.0,-3.0", canvas.ops.get(2));
     }
 
     @Test
@@ -201,7 +205,7 @@ public class WallpaperBackdropViewLayersTest {
         backdrop.showFrame(other, new Rect(0, 0, 100, 200), DIM);
         backdrop.setLayeredPictures(layers);
         backdrop.setLayerOffsets(0f, 0f, 12f, 0f);
-        Recorder canvas = new Recorder(true).naming(other, layers.background);
+        Recorder canvas = new Recorder(true).naming(other, layers.patch);
         backdrop.onDraw(canvas);
         assertEquals("frame at -30.0,0.0", canvas.ops.get(0));
         assertEquals(2, canvas.ops.size());
