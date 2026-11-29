@@ -608,6 +608,22 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
+    /** The tint correction layer's colour, alpha included ({@link ControlBarTint}); alpha 0 is none. */
+    @androidx.annotation.ColorInt private int mTint;
+    private final Paint mTintPaint = new Paint();
+
+    /** The layer drawn over the glass: set at a page's rest, or blended on a crossing's frames; allocates nothing. */
+    public void setTint(@androidx.annotation.ColorInt int tint) {
+        if (mTint == tint) return;
+        mTint = tint;
+        invalidate();
+    }
+
+    /** The layer now, for tests. */
+    int tint() {
+        return mTint;
+    }
+
     /** The bar's inks: {@code ink} for marks and tools, {@code accent} for what is lit. */
     /** The ink alone, the accent kept: a crossing's blend, set on its frames, allocating nothing. */
     public void setInk(int ink) {
@@ -1343,6 +1359,12 @@ public final class ControlBarView extends View {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
+        // The tint correction layer: one fill over the glass, under the parts, inside the outline
+        // the view clips to (the morph's, flush or floating).
+        if ((mTint >>> 24) != 0) {
+            mTintPaint.setColor(mTint);
+            canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
+        }
         if (mRows == null) return;
         float top = contentTopPx();
         if (mSnapShown && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q

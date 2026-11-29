@@ -101,16 +101,20 @@ public class ControlBarLegibilityTest {
         long home2 = LegibilityStore.pageKey(0, 2);
         face(home1, PALE);
         assertEquals("Home 2 never visited: nothing to blend", null,
-            ControlBarLegibility.crossingInks(store, home1, home2, THEME, 4.5));
+            ControlBarLegibility.crossing(store, home1, home2, 0xFF1C1B1F, THEME, 4.5));
         assertTrue("measured at rest, before the crossing",
             ControlBarLegibility.prepare(store, home2, 0, 2000, 1080, 2250, 7, () -> DARK));
         assertEquals("kept: not measured again", false,
             ControlBarLegibility.prepare(store, home2, 0, 2000, 1080, 2250, 7, () -> DARK));
 
         store.beginCrossing();
-        int[] inks = ControlBarLegibility.crossingInks(store, home1, home2, THEME, 4.5);
-        assertEquals(ControlBarLegibility.ink(PALE, THEME, 4.5), inks[0]);
-        assertEquals(ControlBarLegibility.ink(DARK, THEME, 4.5), inks[1]);
+        ControlBarTint.Result[] ends =
+            ControlBarLegibility.crossing(store, home1, home2, 0xFF1C1B1F, THEME, 4.5);
+        int[] inks = {ends[0].ink, ends[1].ink};
+        assertEquals(ControlBarLegibility.tinted(PALE, 0xFF1C1B1F, THEME, 4.5).ink, inks[0]);
+        assertEquals(ControlBarLegibility.tinted(DARK, 0xFF1C1B1F, THEME, 4.5).ink, inks[1]);
+        assertEquals("the layer is kept per page, worked out on its face",
+            ControlBarLegibility.tinted(PALE, 0xFF1C1B1F, THEME, 4.5).layer, ends[0].layer);
         assertEquals(inks[0], ControlBarLegibility.blend(inks[0], inks[1], 0f));
         assertEquals(inks[1], ControlBarLegibility.blend(inks[0], inks[1], 1f));
         int middle = ControlBarLegibility.blend(inks[0], inks[1], 0.5f);

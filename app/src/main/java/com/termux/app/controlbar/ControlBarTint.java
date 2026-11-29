@@ -1,7 +1,5 @@
 package com.termux.app.controlbar;
 
-import android.graphics.Color;
-
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 
@@ -9,12 +7,13 @@ import com.termux.app.chrome.GlassInk;
 import com.termux.app.chrome.OnGlass;
 
 /**
- * The control bar's adaptive tint (control bar refinement, "Material and contrast"; ADR 0029
- * section 9), pure. The face {@link ControlBarLegibility} kept for the page also sets the card's
- * tint: its opacity moves within a bounded range around the look's own, never its colour, so
- * the user's Opacity and Blur stay the base. Where the face would leave the scheme's ink short of
- * the target the tint deepens; where it already holds with room the tint thins. The ink is then
- * chosen on the composite, so text holds the text target and glyphs the lower one.
+ * The control bar's tint correction layer (control bar refinement, "Material and contrast"; ADR
+ * 0029 section 9), pure. The card's glass is not rebuilt per page: the bar draws one fill over it,
+ * in the look's tint colour, whose alpha is the extra the page's face needs so the scheme's ink
+ * holds the target for text. The face the layer is worked out on is the kept one, already under the
+ * look's glass and tint. It only deepens: zero when the look already holds, never negative, capped
+ * at {@link #DEEPEN}. Over a face the ink choice already serves ({@link GlassInk#faceInk}) the layer
+ * stays at zero or small.
  *
  * <p>Worked out once per page at rest from the kept face, never per frame and never in a crossing.
  */
@@ -22,61 +21,56 @@ public final class ControlBarTint {
 
     private ControlBarTint() {}
 
-    /** The most the tint's opacity deepens above the look's own, of 255 (30%). */
+    /** The most the layer's alpha reaches, of 255 (30%). */
     public static final int DEEPEN = 77;
-    /** The most it thins below the look's own, as a share of that opacity. */
-    public static final float THIN_SHARE = 0.5f;
-    /** The step the opacity is searched in, of 255. */
+    /** The step the alpha is searched in, of 255. */
     static final int STEP = 5;
 
-    /** The tint and the ink the bar wears on a face. */
+    /** The layer and the ink the bar wears on a face. */
     public static final class Result {
-        /** The card's tint: the look's colour at the corrected opacity. */
-        @ColorInt public final int tint;
-        /** The bar's ink on the card over the face. */
+        /** The layer: the look's tint colour at the extra alpha; alpha 0 draws nothing. */
+        @ColorInt public final int layer;
+        /** The bar's ink on the face under the layer. */
         @ColorInt public final int ink;
 
-        Result(int tint, int ink) {
-            this.tint = tint;
+        Result(int layer, int ink) {
+            this.layer = layer;
             this.ink = ink;
         }
     }
 
-    /** The lowest opacity the look's {@code alpha} may thin to. */
-    public static int floor(int alpha) {
-        return Math.round(alpha * (1f - THIN_SHARE));
-    }
-
-    /** The highest opacity the look's {@code alpha} may deepen to. */
-    public static int ceiling(int alpha) {
-        return Math.min(255, alpha + DEEPEN);
-    }
-
     /**
-     * The tint and ink on {@code face}: the least opacity within {@link #floor} and {@link
-     * #ceiling} at which {@code themeInk} holds {@code target} on the tint over the face (the
-     * ceiling when none does), and the ink chosen on that composite ({@link GlassInk#faceInk}).
-     * A transparent face (nothing measured) keeps the look's tint and the theme's ink.
+     * The layer and ink on {@code face}: the least alpha within {@link #DEEPEN} at which {@code
+     * themeInk} holds {@code target} on the layer over the face (none when it already holds; none
+     * either when no alpha improves on none), and the ink chosen on that composite ({@link
+     * GlassInk#faceInk}). A transparent face (nothing measured) has no layer and the theme's ink.
      *
-     * @param lookTint the look's own tint, its opacity included
+     * @param tintColour the look's tint colour; its alpha is ignored
      */
     @NonNull
-    public static Result decide(@ColorInt int face, @ColorInt int lookTint, @ColorInt int themeInk,
+    public static Result decide(@ColorInt int face, @ColorInt int tintColour, @ColorInt int themeInk,
                                 double target) {
-        if ((face >>> 24) == 0) return new Result(lookTint, themeInk);
-        int alpha = Color.alpha(lookTint);
-        int rgb = lookTint & 0x00FFFFFF;
+        int rgb = tintColour & 0x00FFFFFF;
+        if ((face >>> 24) == 0) return new Result(rgb, themeInk);
         int under = OnGlass.opaque(face);
-        int chosen = ceiling(alpha);
-        for (int a = floor(alpha); a < chosen; a += STEP) {
-            int composite = OnGlass.composite((a << 24) | rgb, under);
-            if (OnGlass.ratio(OnGlass.opaque(themeInk), composite) >= target) {
-                chosen = a;
-                break;
+        int ink = OnGlass.opaque(themeInk);
+        int chosen = 0;
+        double none = OnGlass.ratio(ink, under);
+        if (none < target) {
+            for (int a = STEP; a <= DEEPEN; a += STEP) {
+                if (OnGlass.ratio(ink, OnGlass.composite((a << 24) | rgb, under)) >= target) {
+                    chosen = a;
+                    break;
+                }
+            }
+            if (chosen == 0
+                    && OnGlass.ratio(ink, OnGlass.composite((DEEPEN << 24) | rgb, under)) > none) {
+                // None holds: the cap, only when it reads better than nothing.
+                chosen = DEEPEN;
             }
         }
-        int tint = (chosen << 24) | rgb;
-        int ink = GlassInk.faceInk(OnGlass.composite(tint, under), themeInk, target);
-        return new Result(tint, ink);
+        int layer = (chosen << 24) | rgb;
+        int composite = chosen == 0 ? under : OnGlass.composite(layer, under);
+        return new Result(layer, GlassInk.faceInk(composite, themeInk, target));
     }
 }

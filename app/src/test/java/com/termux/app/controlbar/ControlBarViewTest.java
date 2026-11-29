@@ -695,6 +695,41 @@ public class ControlBarViewTest {
         assertTrue("the Workspace's number is in the ink too", numberColours.contains(ink));
     }
 
+    /** The tint correction layer is one fill over the glass, drawn before any part and only when it has alpha. */
+    @Test public void theTintLayerIsOneFillUnderTheParts() {
+        int tint = 0x401C1B1F;
+        view.setTint(tint);
+        assertEquals(tint, view.tint());
+        view.setRows(ControlBarRows.of(ControlBarFront.home(2, 1)));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 96);
+        List<String> order = new ArrayList<>();
+        android.graphics.Canvas recorder = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+                388, 96, android.graphics.Bitmap.Config.ARGB_8888)) {
+            @Override public void drawRect(float l, float t, float r, float b,
+                                           @NonNull android.graphics.Paint paint) {
+                if (paint.getColor() == tint && l == 0f && t == 0f && r == 388f && b == 96f) {
+                    order.add("layer");
+                }
+                super.drawRect(l, t, r, b, paint);
+            }
+            @Override public void drawText(@NonNull String text, float x, float y,
+                                           @NonNull android.graphics.Paint paint) {
+                if (!order.contains("text")) order.add("text");
+                super.drawText(text, x, y, paint);
+            }
+        };
+        view.draw(recorder);
+        assertEquals("the layer once, before the first text", "layer", order.get(0));
+        assertEquals(1, java.util.Collections.frequency(order, "layer"));
+
+        view.setTint(0x001C1B1F);
+        order.clear();
+        view.draw(recorder);
+        assertTrue("alpha 0 draws no layer", !order.contains("layer"));
+    }
+
     @Test public void dotsOffOrNoNotificationsLeaveTheIconAlone() {
         view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam.pkg")));
         view.setDotPackages(java.util.Collections.singleton("cam.pkg"));

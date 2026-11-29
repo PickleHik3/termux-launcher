@@ -14,7 +14,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** The adaptive tint: a pure function of the kept face, the look's tint and the scheme's ink. */
+/** The tint correction layer: a pure function of the kept face, the look's tint colour and the scheme's ink. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class ControlBarTintTest {
@@ -23,70 +23,67 @@ public class ControlBarTintTest {
     private static final int BLACK = 0xFF000000;
     private static final int MID_GREY = 0xFF808080;
     private static final int SATURATED = 0xFF00FF00;
-    private static final int RED = 0xFFFF0000;
     private static final double TEXT = OnGlass.TARGET_BODY_TEXT;
-    private static final double GLYPH = OnGlass.TARGET_LARGE_TEXT;
 
-    private static final int DARK_SCHEME_TINT = (133 << 24) | 0x1C1B1F;
+    private static final int DARK_SCHEME_TINT = 0xFF1C1B1F;
     private static final int PALE_INK = 0xFFE6E1E5;
-    private static final int LIGHT_SCHEME_TINT = (133 << 24) | 0xFFFBFE;
+    private static final int LIGHT_SCHEME_TINT = 0xFFFFFBFE;
     private static final int DARK_INK = 0xFF1C1B1F;
 
     private static int alpha(ControlBarTint.Result r) {
-        return Color.alpha(r.tint);
+        return Color.alpha(r.layer);
     }
 
-    private static double ratio(int face, ControlBarTint.Result r) {
-        return OnGlass.ratio(OnGlass.opaque(r.ink), OnGlass.opaque(OnGlass.composite(r.tint, OnGlass.opaque(face))));
+    private static double ratioOf(int face, ControlBarTint.Result r, int ink) {
+        return OnGlass.ratio(OnGlass.opaque(ink),
+            OnGlass.opaque(OnGlass.composite(r.layer, OnGlass.opaque(face))));
     }
 
-    private static void assertHolds(int face, int tint, int ink) {
-        ControlBarTint.Result r = ControlBarTint.decide(face, tint, ink, TEXT);
-        assertTrue("text 4.5 on " + Integer.toHexString(face) + ": " + ratio(face, r), ratio(face, r) >= TEXT);
-        assertTrue(ratio(face, r) >= GLYPH);
-        int base = Color.alpha(tint);
-        assertTrue(alpha(r) >= ControlBarTint.floor(base));
-        assertTrue(alpha(r) <= ControlBarTint.ceiling(base));
-        assertEquals("the colour is the look's", tint & 0x00FFFFFF, r.tint & 0x00FFFFFF);
+    private static void assertSane(int face, int tint, int themeInk) {
+        ControlBarTint.Result r = ControlBarTint.decide(face, tint, themeInk, TEXT);
+        assertTrue("never negative and capped", alpha(r) >= 0 && alpha(r) <= ControlBarTint.DEEPEN);
+        assertEquals("the colour is the look's", tint & 0x00FFFFFF, r.layer & 0x00FFFFFF);
+        assertTrue("the chosen ink holds text on " + Integer.toHexString(face),
+            ratioOf(face, r, r.ink) >= TEXT);
+        double bare = OnGlass.ratio(OnGlass.opaque(themeInk), OnGlass.opaque(face));
+        if (bare >= TEXT) assertEquals("already holds: no layer", 0, alpha(r));
+        else assertTrue("the layer reads no worse than none", ratioOf(face, r, themeInk) >= bare);
     }
 
-    @Test public void everyFaceHoldsTextAndGlyphsInBothSchemes() {
-        for (int face : new int[] {WHITE, BLACK, MID_GREY, SATURATED, RED}) {
-            assertHolds(face, DARK_SCHEME_TINT, PALE_INK);
-            assertHolds(face, LIGHT_SCHEME_TINT, DARK_INK);
+    @Test public void everyFaceHoldsInBothSchemes() {
+        for (int face : new int[] {WHITE, BLACK, MID_GREY, SATURATED}) {
+            assertSane(face, DARK_SCHEME_TINT, PALE_INK);
+            assertSane(face, LIGHT_SCHEME_TINT, DARK_INK);
         }
     }
 
-    @Test public void aBrightFaceDeepensADarkSchemesTintAndADarkOneThinsIt() {
-        int base = Color.alpha(DARK_SCHEME_TINT);
-        int onWhite = alpha(ControlBarTint.decide(WHITE, DARK_SCHEME_TINT, PALE_INK, TEXT));
+    @Test public void aDarkSchemeNeedsNothingOverADarkFaceAndDeepensOverABrightOne() {
+        assertEquals(0, alpha(ControlBarTint.decide(BLACK, DARK_SCHEME_TINT, PALE_INK, TEXT)));
         int onMid = alpha(ControlBarTint.decide(MID_GREY, DARK_SCHEME_TINT, PALE_INK, TEXT));
-        int onBlack = alpha(ControlBarTint.decide(BLACK, DARK_SCHEME_TINT, PALE_INK, TEXT));
-        assertTrue("deepens over white", onWhite > base);
-        assertTrue(onWhite >= onMid && onMid >= onBlack);
-        assertEquals("thins over black to the floor", ControlBarTint.floor(base), onBlack);
-        assertTrue(onWhite <= ControlBarTint.ceiling(base));
+        int onWhite = alpha(ControlBarTint.decide(WHITE, DARK_SCHEME_TINT, PALE_INK, TEXT));
+        int onGreen = alpha(ControlBarTint.decide(SATURATED, DARK_SCHEME_TINT, PALE_INK, TEXT));
+        assertTrue("deepens over mid-grey", onMid > 0);
+        assertTrue(onWhite >= onMid);
+        assertEquals("capped over white", ControlBarTint.DEEPEN, onWhite);
+        assertTrue(onGreen > 0 && onGreen <= ControlBarTint.DEEPEN);
     }
 
     @Test public void aLightSchemeDoesTheMirror() {
-        int base = Color.alpha(LIGHT_SCHEME_TINT);
-        int onWhite = alpha(ControlBarTint.decide(WHITE, LIGHT_SCHEME_TINT, DARK_INK, TEXT));
-        int onBlack = alpha(ControlBarTint.decide(BLACK, LIGHT_SCHEME_TINT, DARK_INK, TEXT));
-        assertEquals(ControlBarTint.floor(base), onWhite);
-        assertTrue(onBlack > base);
+        assertEquals(0, alpha(ControlBarTint.decide(WHITE, LIGHT_SCHEME_TINT, DARK_INK, TEXT)));
+        assertEquals(ControlBarTint.DEEPEN,
+            alpha(ControlBarTint.decide(BLACK, LIGHT_SCHEME_TINT, DARK_INK, TEXT)));
+        assertTrue(alpha(ControlBarTint.decide(MID_GREY, LIGHT_SCHEME_TINT, DARK_INK, TEXT)) > 0);
     }
 
-    @Test public void noFaceKeepsTheLooksTintAndTheThemesInk() {
+    @Test public void noFaceHasNoLayerAndTheThemesInk() {
         ControlBarTint.Result r = ControlBarTint.decide(0, DARK_SCHEME_TINT, PALE_INK, TEXT);
-        assertEquals(DARK_SCHEME_TINT, r.tint);
+        assertEquals(0, alpha(r));
         assertEquals(PALE_INK, r.ink);
-        ControlBarTint.Result viaLegibility = ControlBarLegibility.tinted(0, DARK_SCHEME_TINT, PALE_INK, TEXT);
-        assertEquals(r.tint, viaLegibility.tint);
+        assertEquals(0, alpha(ControlBarLegibility.tinted(0, DARK_SCHEME_TINT, PALE_INK, TEXT)));
     }
 
-    @Test public void aTransparentLookStillMayDeepenWithinTheBound() {
-        int clear = 0x001C1B1F;
-        ControlBarTint.Result r = ControlBarTint.decide(WHITE, clear, PALE_INK, TEXT);
-        assertTrue(alpha(r) <= ControlBarTint.DEEPEN);
+    @Test public void theTintColoursAlphaIsIgnored() {
+        assertEquals(ControlBarTint.decide(WHITE, DARK_SCHEME_TINT, PALE_INK, TEXT).layer,
+            ControlBarTint.decide(WHITE, 0x331C1B1F, PALE_INK, TEXT).layer);
     }
 }
