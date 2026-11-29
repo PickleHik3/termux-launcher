@@ -565,6 +565,47 @@ public class TilingStackTest {
     }
 
     @Test
+    public void aGroupedWindowJoiningATileBringsOnlyItselfAndOneDropAddsOneTab() {
+        TilingStack stack = TilingStack.empty(1);
+        stack.goTo(Place.workspace(1));
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        long c = stack.open(SHELL);
+        long d = stack.open(SHELL);
+        assertTrue(stack.joinTab(b, a));
+        assertEquals(2, stack.workspace(1).groups().get(0).windows().size());
+
+        // c carried onto the group's tile: the group has three tabs, no more.
+        assertTrue(stack.joinTab(c, a));
+        assertEquals(3, stack.workspace(1).groups().get(0).windows().size());
+
+        // d is joined to c (already a tab of the group): d joins, the group is not dragged along.
+        assertTrue(stack.joinTab(d, c));
+        assertEquals(4, stack.workspace(1).groups().get(0).windows().size());
+
+        // A tab let go on its own group moves within it and adds nothing.
+        stack.joinTab(d, a);
+        assertEquals(4, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(1, stack.workspace(1).groups().size());
+    }
+
+    @Test
+    public void aGroupedTabDroppedOnAnotherTileLeavesItsGroupWithTheRest() {
+        TilingStack stack = TilingStack.empty(1);
+        stack.goTo(Place.workspace(1));
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        long c = stack.open(SHELL);
+        assertTrue(stack.joinTab(b, a));
+
+        assertTrue(stack.joinTab(b, c));
+
+        assertEquals(2, stack.workspace(1).groups().size());
+        assertEquals(1, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(2, stack.workspace(1).groups().get(1).windows().size());
+    }
+
+    @Test
     public void aStackedColumnHoldsAtMostTwoWindowsWhileTabsAreUnlimited() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));

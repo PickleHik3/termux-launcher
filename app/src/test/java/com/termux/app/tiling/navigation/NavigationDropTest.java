@@ -39,6 +39,18 @@ public class NavigationDropTest {
     }
 
     @Test
+    public void theCentreZoneEndsWhereTheEdgeBandBegins() {
+        // Window 1 is 490 wide, its middle at 245: the centre is 0.4 of the half-width, 98px each way.
+        assertEquals(NavigationDrop.Type.TAB, scrolling(4L, 245f + 96f, 1000f).type);
+        NavigationDrop.Drop edge = scrolling(4L, 245f + 100f, 1000f);
+        assertEquals(NavigationDrop.Type.SIDE, edge.type);
+        assertEquals(NavigationDrop.Side.RIGHT, edge.side);
+        // The lit band is a third of the window, along its right edge.
+        assertEquals(490f - 490f * NavigationDrop.EDGE_BAND, edge.left, 0.01f);
+        assertEquals(490f, edge.right, 0.01f);
+    }
+
+    @Test
     public void aWindowsTopOrBottomHalfStacksAboveOrBelowIt() {
         NavigationDrop.Drop top = scrolling(4L, 245f, 150f);
         assertEquals(NavigationDrop.Type.SIDE, top.type);

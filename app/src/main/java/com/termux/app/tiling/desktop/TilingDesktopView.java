@@ -218,12 +218,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     static final float NAVIGATION_GAP_CATCH_DP = 28f;
     /** The band along the screen's edges where a carried window keeps the view moving, in dp. */
     static final float NAVIGATION_EDGE_DP = 48f;
-    /** How fast a carried window held at the very edge moves the view, in dp per ms. */
-    static final float NAVIGATION_EDGE_SPEED_DP_PER_MS = 0.9f;
     /** How often a carried window held at an edge moves the view, in ms (it moves by the time that passed). */
     static final long NAVIGATION_EDGE_TICK_MS = 16L;
-    /** How long a carried window waits at an edge before the view moves. */
-    static final long NAVIGATION_EDGE_DWELL_MS = 250L;
+    /** How long a carried window dwells at an edge, filling its glow, before the view moves one place. */
+    static final long NAVIGATION_EDGE_DWELL_MS = 600L;
+    /** The tab glyph in a centre drop's zone, in dp wide. */
+    static final float TAB_GLYPH_DP = 28f;
     /** The carried window's own frame, faded where it stood. */
     static final float CARRIED_ALPHA = 0.35f;
     /** The carried window's picture under the finger, against its frame's size. */
@@ -289,7 +289,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private final Runnable mLongPress = this::onNavigationLongPress;
     @NonNull private final Runnable mEdgeFrame = this::onEdgeFrame;
     private boolean mEdgeFrameQueued;
-    @NonNull private final float[] mEdgeStep = new float[2];
     /** The window carried, or {@link NavigationDrop#NO_WINDOW}; where the finger holds it, and its picture's size. */
     private long mCarried = NavigationDrop.NO_WINDOW;
     private float mCarryX;
@@ -301,6 +300,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private int mDropLevel;
     @NonNull private final Paint mNavPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mNavRect = new RectF();
+    @NonNull private final RectF mZoneRect = new RectF();
+    @NonNull private final RectF mGlyphRect = new RectF();
 
     public TilingDesktopView(@NonNull Context context, @NonNull Listener listener, boolean hasHome) {
         super(context);
@@ -311,8 +312,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mDensity = getResources().getDisplayMetrics().density;
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mNav = new NavigationGesture(mTouchSlop, ViewConfiguration.getLongPressTimeout());
-        mEdgePan = new NavigationEdgePan(NAVIGATION_EDGE_DP * mDensity,
-            NAVIGATION_EDGE_SPEED_DP_PER_MS * mDensity, NAVIGATION_EDGE_DWELL_MS);
+        mEdgePan = new NavigationEdgePan(NAVIGATION_EDGE_DP * mDensity, NAVIGATION_EDGE_DWELL_MS);
         mFirstLevel = hasHome ? 0 : 1;
         mLastLevel = 1;
         setWillNotDraw(false);
@@ -1831,18 +1831,89 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mHandler.postDelayed(mEdgeFrame, NAVIGATION_EDGE_TICK_MS);
     }
 
-    /** A tick while a window is carried: held at an edge, the view moves on that way. */
+    /**
+     * A tick while a window is carried: held at an edge, its glow fills, and when it is full the
+     * view moves one place that way. Ticks go on only while the finger is in an edge's band.
+     */
     private void onEdgeFrame() {
         mEdgeFrameQueued = false;
         if (mCarried == NavigationDrop.NO_WINDOW) return;
-        boolean inBand = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(), getHeight() - mInsetBottom,
-            SystemClock.uptimeMillis(), mEdgeStep);
-        if (!inBand) return;
-        if ((mEdgeStep[0] != 0f || mEdgeStep[1] != 0f) && panBy(mEdgeStep[0], mEdgeStep[1])) {
+        long now = SystemClock.uptimeMillis();
+        NavigationEdgePan.Edge fired = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
+            getHeight() - mInsetBottom, edgesAllowed(), now);
+        if (fired != NavigationEdgePan.Edge.NONE) {
+            movePlace(fired);
             updateDrop();
-            invalidate();
         }
-        scheduleEdgeFrame();
+        // One last redraw clears the glow when the finger leaves the band.
+        invalidate();
+        if (mEdgePan.edge() != NavigationEdgePan.Edge.NONE) scheduleEdgeFrame();
+    }
+
+    /** The edges a carry may cross: the strip's ends and the places above (never Home) and below. */
+    private int edgesAllowed() {
+        int level = Math.round(mPosition);
+        int allowed = 0;
+        Page page = mPages.get(level);
+        ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
+        if (page != null && layout != null && !page.mFullScreen) {
+            float scroll = scrollOf(level, page);
+            float max = Math.max(0f, layout.stripWidth - roomOf(page).width());
+            if (scroll > 0.5f) allowed |= NavigationEdgePan.ALLOW_LEFT;
+            if (scroll < max - 0.5f) allowed |= NavigationEdgePan.ALLOW_RIGHT;
+        }
+        // Home is never a drop target: the lowest place a carry reaches is the first Workspace.
+        if (level - 1 >= Math.max(mFirstLevel, 1)) allowed |= NavigationEdgePan.ALLOW_TOP;
+        if (level + 1 <= mLastLevel) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
+        return allowed;
+    }
+
+    /** One place toward {@code edge}: a room's width along the strip, or the next Workspace. */
+    private void movePlace(@NonNull NavigationEdgePan.Edge edge) {
+        int level = Math.round(mPosition);
+        Page page = mPages.get(level);
+        switch (edge) {
+            case LEFT:
+            case RIGHT:
+                if (page == null) return;
+                float room = roomOf(page).width();
+                panBy(edge == NavigationEdgePan.Edge.LEFT ? -room : room, 0f);
+                break;
+            case TOP:
+                panBy(0f, (level - 1 - mPosition) * getHeight());
+                break;
+            case BOTTOM:
+                panBy(0f, (level + 1 - mPosition) * getHeight());
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** The screen edge the dwell fills: its border glow and chevron row, the accent, full as the view moves. */
+    private void drawEdgeDwell(@NonNull Canvas canvas, int accent) {
+        NavigationEdgePan.Edge edge = mEdgePan.edge();
+        if (edge == NavigationEdgePan.Edge.NONE) return;
+        float fill = mEdgePan.fill(SystemClock.uptimeMillis());
+        if (fill <= 0f) return;
+        boolean sideways = edge == NavigationEdgePan.Edge.LEFT || edge == NavigationEdgePan.Edge.RIGHT;
+        BorderDrag.Border side = edge == NavigationEdgePan.Edge.LEFT ? BorderDrag.Border.LEFT
+            : edge == NavigationEdgePan.Edge.RIGHT ? BorderDrag.Border.RIGHT
+            : edge == NavigationEdgePan.Edge.TOP ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM;
+        mGlowRect.set(0f, mInsetTop, getWidth(), getHeight() - mInsetBottom);
+        float finger = sideways ? mCarryY : mCarryX;
+        mGlow.draw(canvas, mGlowRect, WindowLook.cornerPx(mLook.cornerDp(), mDensity, getWidth(), getHeight()),
+            side, finger, fill, 1f, 1f, mDensity, accent);
+        float row = BorderHoldGlyph.ROW_PITCH_DP * mDensity * (BorderHoldGlyph.ROW_COUNT - 1) / 2f;
+        float middle = sideways ? (mInsetTop + getHeight() - mInsetBottom) / 2f : getWidth() / 2f;
+        float lo = (sideways ? mGlowRect.top : mGlowRect.left) + row;
+        float hi = (sideways ? mGlowRect.bottom : mGlowRect.right) - row;
+        float centre = BorderHoldGlyph.rowCentre(middle, finger, BorderHoldGlyph.ROW_AVOID_DP * mDensity,
+            lo, Math.max(lo, hi));
+        float at = edge == NavigationEdgePan.Edge.LEFT ? mGlowRect.left
+            : edge == NavigationEdgePan.Edge.RIGHT ? mGlowRect.right
+            : edge == NavigationEdgePan.Edge.TOP ? mGlowRect.top : mGlowRect.bottom;
+        mGlyph.drawRow(canvas, side, at, centre, finger < centre, fill, mDensity, accent);
     }
 
     /** The mode's scrim and outline; where a carried window would land, and its picture under the finger. */
@@ -1854,6 +1925,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float stroke = RIM_DP * mDensity;
         mNavPaint.setStrokeWidth(stroke);
         if (mCarried == NavigationDrop.NO_WINDOW) return;
+        drawEdgeDwell(canvas, accent);
         NavigationDrop.Drop drop = mDropAt;
         Page dropPage = drop == null ? null : mPages.get(mDropLevel);
         if (drop != null && dropPage != null && drop.type != NavigationDrop.Type.NONE) {
@@ -1869,6 +1941,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mNavPaint.setStyle(Paint.Style.STROKE);
             mNavPaint.setColor(accent);
             canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
+            if (drop.type == NavigationDrop.Type.TAB) drawTabZone(canvas, accent, radius, stroke);
         }
         mNavRect.set(mCarryX - mCarriedWidth / 2f, mCarryY - mCarriedHeight / 2f, mCarryX + mCarriedWidth / 2f,
             mCarryY + mCarriedHeight / 2f);
@@ -1878,6 +1951,34 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mNavPaint.setStyle(Paint.Style.STROKE);
         mNavPaint.setColor(accent);
         canvas.drawRoundRect(mNavRect, radius, radius, mNavPaint);
+    }
+
+    /**
+     * A centre drop's zone, inside the lit window ({@link #mNavRect}): the middle of it, outlined
+     * and tinted stronger, with a small tab glyph. Draws from numbers it keeps; allocates nothing.
+     */
+    private void drawTabZone(@NonNull Canvas canvas, int accent, float radius, float stroke) {
+        float cx = mNavRect.centerX();
+        float cy = mNavRect.centerY();
+        float hw = mNavRect.width() / 2f * NavigationDrop.CENTRE;
+        float hh = mNavRect.height() / 2f * NavigationDrop.CENTRE;
+        mZoneRect.set(cx - hw, cy - hh, cx + hw, cy + hh);
+        mNavPaint.setStyle(Paint.Style.FILL);
+        mNavPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0x50));
+        canvas.drawRoundRect(mZoneRect, radius, radius, mNavPaint);
+        mNavPaint.setStyle(Paint.Style.STROKE);
+        mNavPaint.setStrokeWidth(stroke * 1.5f);
+        mNavPaint.setColor(accent);
+        canvas.drawRoundRect(mZoneRect, radius, radius, mNavPaint);
+        mNavPaint.setStrokeWidth(stroke);
+        // The tab glyph: a card with a tab on its top left corner.
+        float u = TAB_GLYPH_DP * mDensity / 2f;
+        mNavPaint.setStrokeWidth(stroke * 1.25f);
+        mGlyphRect.set(cx - u, cy - u * 0.6f, cx + u, cy + u * 0.8f);
+        canvas.drawRoundRect(mGlyphRect, u * 0.2f, u * 0.2f, mNavPaint);
+        mGlyphRect.set(cx - u, cy - u * 0.6f - u * 0.4f, cx - u * 0.1f, cy - u * 0.6f);
+        canvas.drawRoundRect(mGlyphRect, u * 0.2f, u * 0.2f, mNavPaint);
+        mNavPaint.setStrokeWidth(stroke);
     }
 
     // ---- a Workspace's page ----------------------------------------------------------------------

@@ -32,7 +32,7 @@ public final class NavigationDrop {
     public static final long NO_WINDOW = -1L;
 
     /** The share of a window's half-width and half-height around its middle that is its centre. */
-    static final float CENTRE = 0.4f;
+    public static final float CENTRE = 0.4f;
 
     /** How deep an edge's glow reaches into the target window: a third of its width or height. */
     public static final float EDGE_BAND = 1f / 3f;
