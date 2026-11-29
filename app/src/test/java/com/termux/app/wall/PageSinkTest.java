@@ -109,6 +109,20 @@ public class PageSinkTest {
     }
 
     @Test
+    public void aHoldWithNowhereToGoSinksAThirdAndStaysThere() {
+        float depth = PageSink.REFUSED_DEPTH;
+        assertEquals(1f / 3f, depth, EPS);
+        assertEquals(0f, PageSink.forHold(0f, 0f, depth), EPS);
+        assertEquals("a third of the way down at the beat", depth, PageSink.forHold(0f, 1f, depth), EPS);
+        assertEquals("and no deeper after it", depth, PageSink.forHold(0f, 2f, depth), EPS);
+        // It eases in at once, as the full sink does, at a third of its depth.
+        assertEquals(PageSink.forHold(0f, 0.1f) * depth, PageSink.forHold(0f, 0.1f, depth), EPS);
+        assertTrue(PageSink.scale(depth) > PageSink.SCALE);
+        assertEquals("the full sink is depth 1", PageSink.forHold(0.2f, 0.5f),
+            PageSink.forHold(0.2f, 0.5f, 1f), EPS);
+    }
+
+    @Test
     public void aHoldThatBeginsOnARisingWindowStartsWhereItStands() {
         assertEquals("no jump", 0.4f, PageSink.forHold(0.4f, 0f), EPS);
         assertEquals(1f, PageSink.forHold(0.4f, 1f), EPS);

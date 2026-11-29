@@ -1011,9 +1011,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mHandler.removeCallbacks(mHoldElapsed);
         mHandler.removeCallbacks(mRepeatSink);
         mHandler.postDelayed(mHoldElapsed, mHold.beatMs());
-        // Nowhere to go that way: no sink and no chevron, the hold only waits out the finger.
+        // Nowhere to go that way: a shallow sink shows the press was taken, no chevron, no fire.
         mHoldRefused = mHold.side() != BorderDrag.Border.NONE && !mListener.canStep(zone);
-        if (mHold.isFilling() && !mHoldRefused) sinkUnder(x, y);
+        if (mHold.isFilling()) sinkUnder(x, y);
         invalidate();
     }
 
@@ -1031,7 +1031,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         BorderDrag.Border side = mHold.side();
         long now = SystemClock.uptimeMillis();
         if (!mHold.fires(now, side != BorderDrag.Border.NONE && mListener.canStep(mZone))) {
-            riseSink();
+            // A refused hold's shallow sink stays until the finger lets go.
+            if (!mHoldRefused) riseSink();
             invalidate();
             return;
         }
@@ -1057,7 +1058,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private float mSinkFrom;
     /** The ticker of the sink: the hold's countdown going down, or the spring coming up. */
     @Nullable private ValueAnimator mSinkMotion;
-    /** The hold has nowhere to go ({@link Listener#canStep} false at its start): no sink, no chevron. */
+    /**
+     * The hold has nowhere to go ({@link Listener#canStep} false at its start): the window sinks
+     * only {@link PageSink#REFUSED_DEPTH}, and there is no chevron.
+     */
     private boolean mHoldRefused;
     /** The place a slide through the places is going to; the front once it lands. */
     private int mMoveLevel;
@@ -1066,7 +1070,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private void onRepeatSink() {
         if (!mHold.isFilling()) return;
         mHoldRefused = !mListener.canStep(mZone);
-        if (!mHoldRefused) sinkUnder(mHoldX, mHoldY);
+        sinkUnder(mHoldX, mHoldY);
         invalidate();
     }
 
@@ -1091,11 +1095,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mSinkFrom = mSink;
         final long start = mHold.startMs();
         final long beat = Math.max(1L, mHold.beatMs());
+        // A refused hold eases in the same way, only a third as deep, and never fires.
+        final float depth = mHoldRefused ? PageSink.REFUSED_DEPTH : 1f;
         ValueAnimator countdown = ValueAnimator.ofFloat(0f, 1f);
         countdown.setDuration(Math.max(1L, beat - (SystemClock.uptimeMillis() - start)));
         countdown.setInterpolator(null);
         countdown.addUpdateListener(a -> setSink(PageSink.forHold(mSinkFrom,
-            (SystemClock.uptimeMillis() - start) / (float) beat)));
+            (SystemClock.uptimeMillis() - start) / (float) beat, depth)));
         countdown.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(Animator animation) {
                 if (mSinkMotion == animation) mSinkMotion = null;

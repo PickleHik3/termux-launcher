@@ -68,11 +68,26 @@ public final class PageSink {
      * lands on a window still rising), so the sink never jumps.
      */
     public static float forHold(float from, float fill) {
+        return forHold(from, fill, 1f);
+    }
+
+    /**
+     * How deep a hold with nowhere to go sinks the window, as a share of full: enough that the
+     * press shows it was taken, too shallow to read as a hold that will fire.
+     */
+    public static final float REFUSED_DEPTH = 1f / 3f;
+
+    /**
+     * {@link #forHold(float, float)} down to {@code depth} instead of fully down: a hold with
+     * nowhere to go passes {@link #REFUSED_DEPTH}, eases in the same way, and stays there.
+     */
+    public static float forHold(float from, float fill, float depth) {
         float f = fill < 0f ? 0f : fill > 1f ? 1f : fill;
         float rest = 1f - f;
         float eased = 1f - rest * rest * rest;
+        float end = Math.max(0f, Math.min(1f, depth));
         float start = Math.max(0f, Math.min(1f, from));
-        return start + (1f - start) * eased;
+        return start + (end - start) * eased;
     }
 
     /** The page's scale for a sink: overshoot past rest draws it a hair larger than flush. */
