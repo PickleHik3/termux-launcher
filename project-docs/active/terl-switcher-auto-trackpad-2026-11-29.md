@@ -475,50 +475,30 @@ match the finger-scroll baseline within noise.
 
 ---
 
-## Open questions
+## Decided (2026-11-29)
 
-Only what the decisions leave open. Each has a recommendation first.
+The developer settled every open question on 2026-11-29, each as recommended:
 
-1. **What "New window here" (Split) does in Auto.** *Recommended:* the three-step rule above (halve a
-   full column, then stack, then a new column). *Alternative:* always a half column beside. Gain of
-   the rule: two windows fill the screen at once and a third stacks without scrolling; loss: Split
-   means three things depending on what is focused. Gain of always beside: one predictable result;
-   loss: a third window always scrolls off screen and stacking needs a drag or leader+[.
-2. **Where "send to Workspace N" goes, now leader+Shift+N switches Workspace.** *Recommended:* no
-   default chord; leader+Shift+Up/Down already sends the window to the Workspace above or below, and
-   the window menu, a mark drag into the Switcher and the palette keep "Move to Workspace N".
-   *Alternative:* leader+Ctrl+Shift+N. Gain of none: no chord a hardware keyboard turns into Android's
-   or an app's; loss: sending far away takes several presses or a drag. Gain of the chord: one press;
-   loss: a four-key chord that, under the Ctrl+Alt leader, is Ctrl+Alt+Shift+N, which some Linux apps
-   use.
-3. **Whether leader+N counts tabs and stacked windows.** *Recommended:* yes, every window in mark
-   order, so leader+N always matches the Nth mark you see. *Alternative:* count tiles (a tab group
-   or column is one). Gain of every window: what you see is what you press, hidden tabs reachable in
-   one chord; loss: numbers shift when a window joins a group. Gain of tiles: numbers follow the
-   layout's columns; loss: a hidden tab needs a second key.
-4. **The joystick held past a step.** *Recommended:* a held deflection repeats one step every 300 ms
-   after a 400 ms beat, with a tick each. *Alternative:* one step per deflection only. Gain of repeat:
-   crossing many Workspaces without pumping; loss: an overshoot is easy if the finger rests deflected.
-   Gain of single steps: every step is chosen; loss: long trips need many flicks.
-5. **Trackpad mode at launcher start.** *Recommended:* off, always. *Alternative:* restored as it was.
-   Gain of off: a restart (update, crash) never leaves a user facing a cursor they did not expect on
-   the home screen; loss: a user who lives in the mode turns it on after every restart. Gain of
-   restored: no re-toggling; loss: a crash loop or a handed-over phone opens into a cursor.
-6. **What a stored per-app or default "Trackpad" (`touch_mode` / `touchMode` = `"1"`) becomes.**
-   *Recommended:* read as **Direct**, without rewriting the stored value (a read-time mapping, so a
-   downgrade keeps it). *Alternative:* read as Touch. Gain of Direct: the app keeps getting pointer
-   events, as it did, so apps that ignore touch still work; loss: a user who chose Trackpad for its
-   precision now taps under the finger, and must turn on the Workspace mode for the cursor. Gain of
-   Touch: the default everyone else has; loss: pointer-only apps may stop answering.
-7. **How Esc leaves the mode.** *Recommended:* a double Esc within 400 ms while the cursor is idle,
-   with single Esc always going to the app. *Alternative:* single Esc leaves the mode and is not
-   delivered. Gain of the double: terminals and apps keep their Esc (vim needs it constantly); loss:
-   a less obvious way out. Gain of the single: the obvious key does it; loss: every Esc meant for vim
-   or a dialog turns the mode off instead.
-8. **Whether the Switcher replaces the Workspace list completely.** *Recommended:* yes; the slide up,
-   the mark drag up and leader+Tab's Overview cover what the list did. *Alternative:* keep the list
-   behind a setting. Gain of replacing: one way to move between places, one code path; loss: users
-   who liked the list's names lose its text rows (chips show only number and icon).
+1. **"New window here" (Split) in Auto** halves a full column, then stacks within it, then opens a
+   new column.
+2. **No default chord sends a window to Workspace N.** Leader+Shift+Up/Down, the window menu, a mark
+   drag into the Switcher and the palette cover it.
+3. **Leader+N counts every window, tabs included,** in mark order.
+4. **A held joystick repeats:** one step, then one every 300 ms after a 400 ms beat, with a tick
+   each time.
+5. **Workspace Trackpad mode is always off** when the launcher starts.
+6. **A stored per-app or default "Trackpad" reads as Direct.** The mapping happens at read time and
+   the stored value is not rewritten.
+7. **A double Esc within 400 ms, with the cursor idle, leaves the mode.** A single Esc always goes to
+   the app.
+8. **The Switcher replaces the Workspace list completely.**
+
+One addition from the same round:
+
+- **Extra-keys entries.** "New window here" and the full-width "+" stay on the bar's terminal-row
+  tools. They also become entries a user can place on the extra-keys row. Wave 1 picks the
+  mechanism after checking the key kinds that row supports: one of the launcher's own keys if such a
+  kind exists, else a key that runs the bound leader chord (a keybind macro). Wave 1 records which.
 
 ## Code that contradicts a decision today
 
