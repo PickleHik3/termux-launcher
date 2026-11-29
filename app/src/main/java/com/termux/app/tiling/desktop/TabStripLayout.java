@@ -4,10 +4,12 @@ import androidx.annotation.NonNull;
 
 /**
  * The window header's geometry (spec "Adaptive glass terminal tabs", section 02, with the header
- * decisions of 2026-11-29): every window's header holds its tabs (one for a single window), the
- * dot grip in the free space after them, and the window buttons (Minimize, Maximize when it would
- * change anything, Close) or, where those do not fit, one ⋯ that opens the window menu. Pure: the
- * header applies the answer and asks again whenever the width, the tabs or the shown one change.
+ * decisions of 2026-11-29): a tab group's header holds its tabs, a single window's its title (icon
+ * and name, left-aligned, no capsule), then the drag handle (in the middle of a single window's
+ * header, of the free space in a group's), and the window buttons (Minimize, Maximize when it
+ * would change anything, Close) in one pill or, where those do not fit, one ⋯ in it that opens the
+ * window menu. Pure: the header applies the answer and asks again whenever the width, the tabs or
+ * the shown one change.
  *
  * <p>The capsules keep one padding, {@link #INSET_DP}, from the window's top and sides, and their
  * corners are concentric with the window's ({@link #capsuleRadiusPx}).
@@ -43,9 +45,8 @@ final class TabStripLayout {
     static final float EXPANDED_MAX_DP = 220f;
     /** The least grip worth drawing and holding, in dp. */
     static final float GRIP_MIN_DP = 24f;
-    /** The grip's dots: their radius and the pitch between their centres, in dp. */
-    static final float DOT_RADIUS_DP = 1f;
-    static final float DOT_PITCH_DP = 6f;
+    /** The drag handle glyph's drawn width, in dp (Material drag_indicator laid flat: 16×10dp of its 24dp box). */
+    static final float HANDLE_DP = 16f;
     /** The most window buttons that stand at the header's right when they fit. */
     static final int BUTTONS = 3;
     /** A tab's label size, in sp. */
@@ -83,16 +84,17 @@ final class TabStripLayout {
     /** The whole header across a window: the tabs' room, the grip and the controls, in px from its left. */
     static final class Header {
         @NonNull final Tabs tabs;
+        /** A single window's header: its one tab is a title (no capsule), the handle in the header's middle. */
+        final boolean titled;
         /** The tabs' room: where they are drawn and scrolled. */
         final float tabsLeft;
         final float tabsRight;
         /** The grip's span; empty ({@code gripRight <= gripLeft}) when there is no room for one. */
         final float gripLeft;
         final float gripRight;
-        /** The grip's dots as drawn: how many columns, and the first column's centre. */
-        final int dotColumns;
-        final float firstDot;
-        /** Where a press takes the grip: the drawn dots, padded towards a 48dp target, inside the grip's span. */
+        /** The drag handle's centre, as drawn. */
+        final float handleCentre;
+        /** Where a press takes the grip: a 48dp target round the handle, inside the grip's span. */
         final float gripTouchLeft;
         final float gripTouchRight;
         /** Whether the window buttons show; false when they fold into one ⋯. */
@@ -104,16 +106,16 @@ final class TabStripLayout {
         /** One control's square target, in px. */
         final float target;
 
-        Header(@NonNull Tabs tabs, float tabsLeft, float tabsRight, float gripLeft, float gripRight,
-               int dotColumns, float firstDot, float gripTouchLeft, float gripTouchRight,
+        Header(@NonNull Tabs tabs, boolean titled, float tabsLeft, float tabsRight, float gripLeft, float gripRight,
+               float handleCentre, float gripTouchLeft, float gripTouchRight,
                boolean buttons, int buttonCount, float controlsLeft, float target) {
             this.tabs = tabs;
+            this.titled = titled;
             this.tabsLeft = tabsLeft;
             this.tabsRight = tabsRight;
             this.gripLeft = gripLeft;
             this.gripRight = gripRight;
-            this.dotColumns = dotColumns;
-            this.firstDot = firstDot;
+            this.handleCentre = handleCentre;
             this.gripTouchLeft = gripTouchLeft;
             this.gripTouchRight = gripTouchRight;
             this.buttons = buttons;
@@ -123,7 +125,12 @@ final class TabStripLayout {
         }
 
         boolean hasGrip() {
-            return dotColumns > 0;
+            return gripRight > gripLeft;
+        }
+
+        /** Where the controls' pill ends: the right inset. */
+        float controlsRight() {
+            return controlsLeft + controls() * target;
         }
 
         /** How many controls stand at the right: the buttons, or the one ⋯. */
@@ -229,8 +236,10 @@ final class TabStripLayout {
      * The header of a window {@code widthPx} wide holding {@code count} tabs, tab {@code shown}
      * selected, with {@code buttonCount} window buttons (Maximize stays out where it would change
      * nothing). The buttons show while the tabs (unscrolled), a least grip and the buttons all fit;
-     * below that they fold into one ⋯. The grip is the free space after the tabs; it yields to
-     * tabs that can all expand.
+     * below that they fold into one ⋯. The grip is the free space after the tabs; in a group it
+     * yields to tabs that can all expand and its handle stands in its middle. A single window
+     * ({@code count} 1) is titled: its handle stands in the header's middle where its target
+     * clears the title's least width and the controls, and the title takes the room before it.
      */
     @NonNull
     static Header header(float widthPx, int count, int shown, int buttonCount, float density, float fontScale) {
@@ -249,34 +258,47 @@ final class TabStripLayout {
         float controls = (buttons ? bc : 1) * target;
         float controlsLeft = width - inset - controls;
         float tabRoom = Math.max(0f, usable - controls - g);
-        float allExpanded = n * e + (n - 1) * g;
-        float reserve;
-        if (n > 1 && tabRoom >= allExpanded && tabRoom - gripMin - g < allExpanded) {
-            // Every tab can show its label: they take the grip's least room.
-            reserve = 0f;
+        float half = target / 2f;
+        float room;
+        // A single window's handle stands in the header's middle, moved only to stay clear of the
+        // title's least width and of the controls; the title takes the room left of it.
+        float handle = Float.NaN;
+        if (n == 1) {
+            float least = inset + e + g;
+            float most = controlsLeft - g;
+            if (most - least >= gripMin) {
+                handle = least + half <= most - half
+                    ? Math.max(least + half, Math.min(most - half, width / 2f)) : (least + most) / 2f;
+                room = Math.max(least, handle - half) - g - inset;
+            } else {
+                room = tabRoom;
+            }
         } else {
-            // A least grip is kept while the shown tab still gets its expanded width beside it.
-            reserve = tabRoom - gripMin - g >= e ? gripMin + g : 0f;
+            float allExpanded = n * e + (n - 1) * g;
+            float reserve;
+            if (tabRoom >= allExpanded && tabRoom - gripMin - g < allExpanded) {
+                // Every tab can show its label: they take the grip's least room.
+                reserve = 0f;
+            } else {
+                // A least grip is kept while the shown tab still gets its expanded width beside it.
+                reserve = tabRoom - gripMin - g >= e ? gripMin + g : 0f;
+            }
+            room = tabRoom - reserve;
         }
-        float room = tabRoom - reserve;
         Tabs tabs = tabs(room, n, shown, density, fontScale);
         float tabsRight = inset + Math.min(tabs.content, room);
         float gripLeft = tabsRight + g;
         float gripRight = controlsLeft - g;
         if (gripRight - gripLeft < gripMin) gripRight = gripLeft;
-        // The dots as drawn, centred in the grip, and the press that takes them.
-        float pitch = DOT_PITCH_DP * density;
-        int cols = gripRight > gripLeft ? (int) Math.floor((gripRight - gripLeft) / pitch) : 0;
-        float centre = (gripLeft + gripRight) / 2f;
-        float firstDot = centre - (cols - 1) * pitch / 2f;
+        float centre = gripRight > gripLeft ? (Float.isNaN(handle) ? (gripLeft + gripRight) / 2f : handle) : gripLeft;
+        // The press that takes the handle: its 48dp target, inside the grip's span.
         float touchLeft = gripLeft;
         float touchRight = gripLeft;
-        if (cols > 0) {
-            float half = Math.max((cols - 1) * pitch / 2f + DOT_RADIUS_DP * density + g, target / 2f);
+        if (gripRight > gripLeft) {
             touchLeft = Math.max(gripLeft, centre - half);
             touchRight = Math.min(gripRight, centre + half);
         }
-        return new Header(tabs, inset, tabsRight, gripLeft, gripRight, cols, firstDot, touchLeft, touchRight,
+        return new Header(tabs, n == 1, inset, tabsRight, gripLeft, gripRight, centre, touchLeft, touchRight,
             buttons, bc, controlsLeft, target);
     }
 

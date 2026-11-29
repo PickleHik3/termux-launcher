@@ -30,9 +30,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Every tiled window's header (spec "Adaptive glass terminal tabs", decisions 2026-11-29): its
- * tabs as capsules (one for a single window), the dot grip in the free space, and the window
- * buttons or the ⋯ that folds them, drawn by the frame inside its own glass, outline and rim, so
+ * Every tiled window's header (spec "Adaptive glass terminal tabs", decisions 2026-11-29): a tab
+ * group's tabs as capsules, the shown one tinted, or a single window's icon and name as a title
+ * (no capsule); the drag handle; and the window buttons or the ⋯ that folds them in one pill,
+ * drawn by the frame inside its own glass, outline and rim, so
  * the window is one shape. The geometry is {@link TabStripLayout}'s, the labels
  * {@link TabLabels}'; both are asked again only when the width, the corner, the tabs or the shown
  * one change. A tap shows a tab or presses a button; a sideways swipe scrolls an overflowing strip
@@ -106,32 +107,32 @@ final class TilingTabStrip {
     static final float LABEL_GAP_DP = 6f;
     /** The room a label keeps from its capsule's sides, in dp. */
     static final float LABEL_PAD_DP = 10f;
-    /** The shown tab's underline, in dp, and how far above the capsule's foot it stands. */
-    static final float UNDERLINE_DP = 2f;
-    static final float UNDERLINE_LIFT_DP = 4f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
-    /** The grip's dots stand in rows of this many ({@link TabStripLayout} places their columns). */
-    static final int DOT_ROWS = 3;
     /**
-     * Every capsule's ground: the scheme's raised surface tone at this alpha, so a capsule reads on
-     * dark and bright wallpapers alike (spec section 03), in light and dark schemes.
+     * Every capsule's ground (a group's tabs and the buttons' pill): the scheme's raised surface
+     * tone at this alpha, so a capsule reads on dark and bright wallpapers alike (spec section 03),
+     * in light and dark schemes.
      */
     static final int CAPSULE_SURFACE_ALPHA = 0xB8;
-    /** The shown capsule's accent tint over that ground. */
+    /** The shown tab's accent tint over that ground: with its label's contrast, all that marks it. */
     static final int SELECTED_ALPHA = 0x66;
-    /** The capsules' 1dp edge: the ink for the others, the accent for the shown one, at these alphas. */
-    static final int INACTIVE_EDGE_ALPHA = 0x40;
-    static final int SELECTED_EDGE_ALPHA = 0xCC;
+    /** Every capsule's 1dp edge, an alpha of the ink. */
+    static final int EDGE_ALPHA = 0x40;
     /** The capsules' edge width, in dp. */
     static final float EDGE_DP = 1f;
-    /** The pressed overlay, an alpha of the ink. */
+    /** The pressed overlay on a tab, an alpha of the ink. */
     static final int PRESSED_ALPHA = 0x1F;
+    /** A pressed button's glow, an alpha of the accent; it fades over {@link #GLOW_MS} once let go. */
+    static final int GLOW_ALPHA = 0x66;
+    static final long GLOW_MS = 160L;
     /** Another tab's label and the buttons' glyphs, as alphas of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;
-    /** The grip's dots at rest and while a drag is on, as alphas of the ink. */
-    static final int DOTS_ALPHA = 0x5C;
-    static final int DOTS_DRAG_ALPHA = 0xE6;
+    /** The drag handle at rest and while a drag is on, as alphas of the ink. */
+    static final int HANDLE_ALPHA = 0x8C;
+    static final int HANDLE_DRAG_ALPHA = 0xF2;
+    /** The handle glyph's box, in dp (its dots fill {@link TabStripLayout#HANDLE_DP} of it once laid flat). */
+    static final float HANDLE_BOX_DP = 24f;
     /** The rule under the header, an alpha of the ink. */
     static final int RULE_ALPHA = 0x1A;
     /** The settle of a swiped strip back to rest, in ms (the spec's short, non-bouncy transition). */
@@ -161,6 +162,12 @@ final class TilingTabStrip {
     @NonNull private final List<Tab> mTabs = new ArrayList<>();
     @NonNull private final List<Drawable> mIcons = new ArrayList<>();
     @NonNull private final Drawable[] mButtonIcons = new Drawable[Button.values().length];
+    /** The drag handle (Material drag_indicator, laid flat when drawn); tinted when a drag starts or ends. */
+    @Nullable private final Drawable mHandle;
+    /** The control whose glow is fading after a press, and how lit it still is (1 to 0). */
+    private int mGlowIndex = -1;
+    private float mGlow;
+    @Nullable private ValueAnimator mGlowFade;
     private long mShown = Long.MIN_VALUE;
     private int mShownIndex;
     private boolean mMaximised;
@@ -233,6 +240,12 @@ final class TilingTabStrip {
             }
             mButtonIcons[i] = d;
         }
+        Drawable handle = ContextCompat.getDrawable(context, R.drawable.ic_drag_grip_24);
+        if (handle != null) {
+            handle = handle.mutate();
+            handle.setTint(ColorUtils.setAlphaComponent(mInk, HANDLE_ALPHA));
+        }
+        mHandle = handle;
     }
 
     /** The header's height, in px: the same for every window at one font scale. */
@@ -301,7 +314,9 @@ final class TilingTabStrip {
         for (int i = 0; i < n; i++) {
             String text = Integer.toString(i + 1);
             if (fit.tabs.expanded[i]) {
-                float room = fit.tabs.widths[i] - 2f * LABEL_PAD_DP * mDensity - icon - gap;
+                // A title has no capsule to keep its label from: it runs to its room's end.
+                float pads = fit.titled ? 0f : 2f * LABEL_PAD_DP * mDensity;
+                float room = fit.tabs.widths[i] - pads - icon - gap;
                 text = room <= 0f ? "" : TabLabels.fit(mTabs.get(i).name, keeps[i], room, mMeasure);
             }
             float w = mText.measureText(text);
@@ -351,21 +366,16 @@ final class TilingTabStrip {
             if (right < from || left > from + room) continue;
             boolean lit = i == mShownIndex;
             mCell.set(left, top, right, bottom);
-            mFill.setColor(ColorUtils.setAlphaComponent(mSurface, CAPSULE_SURFACE_ALPHA));
-            canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
+            if (fit.titled) {
+                // A single window's title: its icon and name from the left, no capsule.
+                drawTitle(canvas);
+                continue;
+            }
+            drawCapsule(canvas, left, top, right, bottom, capRadius, edge);
             if (lit) {
                 mFill.setColor(ColorUtils.setAlphaComponent(mAccent, SELECTED_ALPHA));
                 canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
             }
-            // The edge, inside the capsule, so its outline is the capsule's.
-            mFill.setStyle(Paint.Style.STROKE);
-            mFill.setStrokeWidth(edge);
-            mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, SELECTED_EDGE_ALPHA)
-                : ColorUtils.setAlphaComponent(mInk, INACTIVE_EDGE_ALPHA));
-            float e2 = edge / 2f;
-            canvas.drawRoundRect(left + e2, top + e2, right - e2, bottom - e2,
-                Math.max(0f, capRadius - e2), Math.max(0f, capRadius - e2), mFill);
-            mFill.setStyle(Paint.Style.FILL);
             if (mDownOn == ON_TAB && mDownIndex == i && !mMoved && !mHeld) {
                 mFill.setColor(ColorUtils.setAlphaComponent(mInk, PRESSED_ALPHA));
                 canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
@@ -382,15 +392,50 @@ final class TilingTabStrip {
         }
         canvas.restore();
         if (mDropText != null) drawDropText(canvas, fit, top, bottom);
-        else if (fit.hasGrip()) drawGrip(canvas, fit, h);
-        drawControls(canvas, fit, h);
+        else if (fit.hasGrip()) drawHandle(canvas, fit, h);
+        drawControls(canvas, fit, h, top, bottom, capRadius, edge);
         canvas.restore();
         // The rule under the header, as under every window's top bar.
         mFill.setColor(ColorUtils.setAlphaComponent(mInk, RULE_ALPHA));
         canvas.drawRect(0f, h - 1f, ruleWidth, h, mFill);
     }
 
-    /** Tab {@code i}'s glyph and label (or ordinal), centred in {@link #mCell}; the shown one underlined. */
+    /** A capsule's ground and its 1dp ink edge (inside it, so its outline is the capsule's). */
+    private void drawCapsule(@NonNull Canvas canvas, float left, float top, float right, float bottom,
+                             float radius, float edge) {
+        mFill.setColor(ColorUtils.setAlphaComponent(mSurface, CAPSULE_SURFACE_ALPHA));
+        canvas.drawRoundRect(left, top, right, bottom, radius, radius, mFill);
+        mFill.setStyle(Paint.Style.STROKE);
+        mFill.setStrokeWidth(edge);
+        mFill.setColor(ColorUtils.setAlphaComponent(mInk, EDGE_ALPHA));
+        float e2 = edge / 2f;
+        float r = Math.max(0f, radius - e2);
+        canvas.drawRoundRect(left + e2, top + e2, right - e2, bottom - e2, r, r, mFill);
+        mFill.setStyle(Paint.Style.FILL);
+    }
+
+    /** The single tab as a title: its glyph at {@link #mCell}'s left, its name after it, in the full ink. */
+    private void drawTitle(@NonNull Canvas canvas) {
+        Drawable icon = mIcons.isEmpty() ? null : mIcons.get(0);
+        String text = mTexts.length == 0 ? null : mTexts[0];
+        float size = ICON_DP * mDensity;
+        float x = mCell.left;
+        float cy = mCell.centerY();
+        if (icon != null) {
+            int s = Math.round(size);
+            int l = Math.round(x);
+            int t = Math.round(cy - s / 2f);
+            icon.setBounds(l, t, l + s, t + s);
+            icon.draw(canvas);
+            x += size + LABEL_GAP_DP * mDensity;
+        }
+        if (text != null) {
+            mText.setColor(mInk);
+            canvas.drawText(text, x, cy + mBaselineOffset, mText);
+        }
+    }
+
+    /** Tab {@code i}'s glyph and label (or ordinal), centred in {@link #mCell}. */
     private void drawTab(@NonNull Canvas canvas, int i, boolean lit) {
         Drawable icon = mIcons.get(i);
         String text = mTexts[i];
@@ -412,28 +457,20 @@ final class TilingTabStrip {
             mText.setColor(inkOf(lit));
             canvas.drawText(text, x, cy + mBaselineOffset, mText);
         }
-        if (lit) {
-            float half = Math.min(content, mCell.width() - 2f * mCapRadius) / 2f;
-            if (half <= 0f) return;
-            float y = mCell.bottom - UNDERLINE_LIFT_DP * mDensity;
-            float u = UNDERLINE_DP * mDensity;
-            mFill.setColor(mAccent);
-            canvas.drawRoundRect(mCell.centerX() - half, y - u, mCell.centerX() + half, y, u / 2f, u / 2f, mFill);
-        }
     }
 
-    /** The grip: a faint matrix of dots across the free space, brighter while a drag is on. */
-    private void drawGrip(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h) {
-        float pitch = TabStripLayout.DOT_PITCH_DP * mDensity;
-        float r = TabStripLayout.DOT_RADIUS_DP * mDensity;
-        int cols = fit.dotColumns;
-        if (cols < 1) return;
-        float left = fit.firstDot;
-        float top = h / 2f - (DOT_ROWS - 1) * pitch / 2f;
-        mFill.setColor(ColorUtils.setAlphaComponent(mInk, mDragging ? DOTS_DRAG_ALPHA : DOTS_ALPHA));
-        for (int row = 0; row < DOT_ROWS; row++) {
-            for (int col = 0; col < cols; col++) canvas.drawCircle(left + col * pitch, top + row * pitch, r, mFill);
-        }
+    /** The drag handle: Material drag_indicator laid flat at the handle's centre, brighter while a drag is on. */
+    private void drawHandle(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h) {
+        Drawable handle = mHandle;
+        if (handle == null) return;
+        int s = Math.round(HANDLE_BOX_DP * mDensity);
+        int l = Math.round(fit.handleCentre - s / 2f);
+        int t = Math.round(h / 2f - s / 2f);
+        handle.setBounds(l, t, l + s, t + s);
+        canvas.save();
+        canvas.rotate(90f, l + s / 2f, t + s / 2f);
+        handle.draw(canvas);
+        canvas.restore();
     }
 
     /** "Release to group" or "Release to reorder" in the free space, while a carried tab is over this header. */
@@ -448,16 +485,24 @@ final class TilingTabStrip {
         canvas.drawText(shown, fit.tabsRight + g, (top + bottom) / 2f + mBaselineOffset, mText);
     }
 
-    /** The buttons (Minimize, Maximize, Close) or the ⋯, right-aligned 48dp targets. */
-    private void drawControls(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h) {
+    /**
+     * The buttons (Minimize, Maximize, Close) or the ⋯: right-aligned 48dp targets in one pill of
+     * the capsules' material, spanning them at the capsules' height. A pressed one glows in the
+     * accent, fading once let go.
+     */
+    private void drawControls(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h,
+                              float top, float bottom, float capRadius, float edge) {
         int count = fit.controls();
+        drawCapsule(canvas, fit.controlsLeft, top, fit.controlsRight(), bottom, capRadius, edge);
         float size = BUTTON_ICON_DP * mDensity;
+        float glowRadius = Math.max(0f, (bottom - top) / 2f - TabStripLayout.GAP_DP * mDensity / 2f);
         for (int k = 0; k < count; k++) {
             Button button = buttonAt(fit, k);
             float cx = fit.controlsLeft + fit.target * (k + 0.5f);
-            if (mDownOn == ON_BUTTON && mDownIndex == k && !mMoved) {
-                mFill.setColor(ColorUtils.setAlphaComponent(mInk, PRESSED_ALPHA));
-                canvas.drawCircle(cx, h / 2f, fit.target / 2f - TabStripLayout.GAP_DP * mDensity, mFill);
+            float glow = mDownOn == ON_BUTTON && mDownIndex == k && !mMoved ? 1f : mGlowIndex == k ? mGlow : 0f;
+            if (glow > 0f) {
+                mFill.setColor(ColorUtils.setAlphaComponent(mAccent, Math.round(GLOW_ALPHA * glow)));
+                canvas.drawCircle(cx, h / 2f, glowRadius, mFill);
             }
             Drawable icon = mButtonIcons[button.ordinal()];
             if (icon == null) continue;
@@ -496,10 +541,11 @@ final class TilingTabStrip {
         return true;
     }
 
-    /** A drag is on somewhere on the desktop: the grip's dots brighten. True when it changed. */
+    /** A drag is on somewhere on the desktop: the drag handle brightens. True when it changed. */
     boolean setDragging(boolean dragging) {
         if (dragging == mDragging) return false;
         mDragging = dragging;
+        if (mHandle != null) mHandle.setTint(ColorUtils.setAlphaComponent(mInk, dragging ? HANDLE_DRAG_ALPHA : HANDLE_ALPHA));
         return true;
     }
 
@@ -619,6 +665,7 @@ final class TilingTabStrip {
                 } else if (on == ON_GRIP) {
                     mListener.onTabPressed(mShown);
                 } else if (on == ON_BUTTON && mFit != null) {
+                    glowOut(index);
                     press(buttonAt(mFit, index), index);
                 }
                 return true;
@@ -658,10 +705,35 @@ final class TilingTabStrip {
         }
     }
 
-    /** The header leaves its frame: no hold or settle outlives it. */
+    /** Control {@code k} was pressed and let go: its glow fades over {@link #GLOW_MS}, then stops. */
+    private void glowOut(int k) {
+        stopGlow();
+        mGlowIndex = k;
+        mGlow = 1f;
+        ValueAnimator fade = ValueAnimator.ofFloat(1f, 0f);
+        fade.setDuration(GLOW_MS);
+        fade.addUpdateListener(a -> {
+            mGlow = (float) a.getAnimatedValue();
+            mHost.invalidate();
+        });
+        mGlowFade = fade;
+        fade.start();
+    }
+
+    private void stopGlow() {
+        if (mGlowFade != null) {
+            mGlowFade.cancel();
+            mGlowFade = null;
+        }
+        mGlowIndex = -1;
+        mGlow = 0f;
+    }
+
+    /** The header leaves its frame: no hold, settle or glow outlives it. */
     void release() {
         mHost.removeCallbacks(mHold);
         stopSettle();
+        stopGlow();
         mSwipeDx = 0f;
         mDownOn = ON_NOTHING;
         mDropSlot = -1;

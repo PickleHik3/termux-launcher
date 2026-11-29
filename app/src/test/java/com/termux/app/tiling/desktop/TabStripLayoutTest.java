@@ -118,7 +118,11 @@ public class TabStripLayoutTest {
         assertTrue(h.buttons);
         assertEquals(3, h.controls());
         assertEquals((360f - 10f - 144f) * D, h.controlsLeft, EPS);
-        assertEquals(164f * D, h.tabs.widths[0], EPS);
+        assertTrue(h.titled);
+        // The handle moves left of the middle only to keep its target clear of the controls; the
+        // title takes the room before it.
+        assertEquals((360f - 10f - 144f - 4f - 24f) * D, h.handleCentre, EPS);
+        assertEquals(140f * D, h.tabs.widths[0], EPS);
         assertTrue(h.hasGrip());
         assertEquals(h.tabsRight + TabStripLayout.GAP_DP * D, h.gripLeft, EPS);
         assertEquals(h.controlsLeft - TabStripLayout.GAP_DP * D, h.gripRight, EPS);
@@ -247,15 +251,18 @@ public class TabStripLayoutTest {
                     continue;
                 }
                 assertTrue(h.hasGrip());
-                float pitch = TabStripLayout.DOT_PITCH_DP * d;
-                float dotsLeft = h.firstDot - TabStripLayout.DOT_RADIUS_DP * d;
-                float dotsRight = h.firstDot + (h.dotColumns - 1) * pitch + TabStripLayout.DOT_RADIUS_DP * d;
-                // The grip's region holds the drawn dots and stays clear of the tabs and the buttons.
-                assertTrue(h.gripTouchLeft <= dotsLeft && h.gripTouchRight >= dotsRight);
+                float glyphLeft = h.handleCentre - TabStripLayout.HANDLE_DP * d / 2f;
+                float glyphRight = h.handleCentre + TabStripLayout.HANDLE_DP * d / 2f;
+                // The grip's region is the handle's 48dp target, clear of the tabs and the buttons.
+                assertTrue(h.gripTouchLeft <= glyphLeft && h.gripTouchRight >= glyphRight);
                 assertTrue(h.gripTouchLeft >= h.tabsRight);
                 assertTrue(h.gripTouchRight < h.controlsLeft);
-                assertTrue(h.gripTouchRight - h.gripTouchLeft
-                    <= Math.max(TabStripLayout.TARGET_DP * d, dotsRight - dotsLeft + 2f * TabStripLayout.GAP_DP * d) + EPS);
+                assertTrue(h.gripTouchRight - h.gripTouchLeft <= TabStripLayout.TARGET_DP * d + EPS);
+                // A single window's handle stands in the header's middle, its full 48dp target round it.
+                if (n == 1) {
+                    assertEquals(540f, h.handleCentre, EPS);
+                    assertEquals(TabStripLayout.TARGET_DP * d, h.gripTouchRight - h.gripTouchLeft, EPS);
+                }
                 for (float x = 0f; x < 1080f; x += 1f) {
                     TabStripLayout.hit(h, x, 0f, out);
                     boolean onGrip = x >= h.gripTouchLeft && x < h.gripTouchRight;
