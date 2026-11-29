@@ -119,6 +119,12 @@ public final class NavigationGesture {
         return true;
     }
 
+    /** A finger already down at ({@code x}, {@code y}) is carrying a window: a hold on a tab picks one up this way. */
+    public void pickUp(float x, float y, long nowMs) {
+        down(x, y, nowMs);
+        mPhase = Phase.CARRYING;
+    }
+
     /** The finger lifts at ({@code x}, {@code y}). */
     @NonNull
     public Outcome up(float x, float y, long nowMs) {

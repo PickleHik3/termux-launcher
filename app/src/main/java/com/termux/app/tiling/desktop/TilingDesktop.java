@@ -2208,6 +2208,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     @Override
+    public boolean onTabHeld(long windowId) {
+        if (mDestroyed || mStack.window(windowId) == null) return false;
+        // The hold picks the window up as navigation mode's long press does: the mode goes on.
+        setNavigating(true);
+        return mNavigating;
+    }
+
+    @Override
+    public void onTabCarryEnded() {
+        // A carry begun from a tab ends back in the desktop's rest, not in the mode.
+        if (mNavigating) setNavigating(false);
+    }
+
+    @Override
     public void onNewTerminalPressed() {
         openTerminal();
     }

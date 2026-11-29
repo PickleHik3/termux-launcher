@@ -128,6 +128,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A tap on window {@code windowId}'s tab in a tabbed tile's strip: that window shows. */
         void onTabPressed(long windowId);
 
+        /**
+         * A hold on window {@code windowId}'s tab: navigation mode goes on, so the window can be
+         * carried out of its group. Returns whether the mode is on.
+         */
+        boolean onTabHeld(long windowId);
+
+        /** A window picked up from a tab was let go or cancelled: navigation mode goes off again. */
+        void onTabCarryEnded();
+
         /** A drag on Float {@code windowId}'s name strip, edge or corner ended: it stands at {@code box} now. */
         void onFloatBoxChanged(long windowId, @NonNull FloatGeometry.Box box);
 
@@ -1575,6 +1584,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 long carried = mCarried;
                 NavigationDrop.Drop drop = mDropAt;
                 int level = mDropLevel;
+                boolean fromTab = mCarryFromTab;
                 endCarry();
                 if (drop != null && drop.type != NavigationDrop.Type.NONE) {
                     mPanScroll.clear();
@@ -1582,12 +1592,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 } else {
                     settle();
                 }
+                if (fromTab) mListener.onTabCarryEnded();
                 break;
             }
-            case CANCEL:
+            case CANCEL: {
+                boolean fromTab = mCarryFromTab;
                 endCarry();
                 settle();
+                if (fromTab) mListener.onTabCarryEnded();
                 break;
+            }
             default:
                 break;
         }
@@ -1732,7 +1746,29 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private void onNavigationLongPress() {
         Hit hit = windowAt(mNavDownX, mNavDownY);
         if (!mNav.longPress(SystemClock.uptimeMillis(), hit != null && !hit.floating)) return;
-        mCarried = hit.windowId;
+        beginCarry(hit.windowId);
+    }
+
+    /**
+     * A hold on a tab of a tab group (navigation mode goes on first) picks that window up as the
+     * mode's own long press does; the finger is at ({@code rawX}, {@code rawY}) on screen.
+     */
+    private void carryFromTab(long windowId, float rawX, float rawY) {
+        if (mCarried != NavigationDrop.NO_WINDOW || !mListener.onTabHeld(windowId) || !mNavigating) return;
+        getLocationOnScreen(mOnScreen);
+        mNavDownX = rawX - mOnScreen[0];
+        mNavDownY = rawY - mOnScreen[1];
+        mNav.pickUp(mNavDownX, mNavDownY, SystemClock.uptimeMillis());
+        mCarryFromTab = true;
+        beginCarry(windowId);
+    }
+
+    @NonNull private final int[] mOnScreen = new int[2];
+    /** The carry began on a tab's hold: its end takes navigation mode off again. */
+    private boolean mCarryFromTab;
+
+    private void beginCarry(long windowId) {
+        mCarried = windowId;
         mCarryX = mNavDownX;
         mCarryY = mNavDownY;
         WindowFrame frame = frameOf(mCarried);
@@ -1756,6 +1792,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         mCarried = NavigationDrop.NO_WINDOW;
         mDropAt = null;
+        mCarryFromTab = false;
         mEdgePan.reset();
         mHandler.removeCallbacks(mEdgeFrame);
         mEdgeFrameQueued = false;
@@ -1858,6 +1895,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Nullable ScrollingLayoutPolicy.Layout mLayout;
         /** Each tab group's strip, by the first window of its group. */
         @NonNull private final Map<Long, TilingTabStrip> mTabStrips = new HashMap<>();
+        @NonNull private final TilingTabStrip.Listener mTabListener = new TilingTabStrip.Listener() {
+            @Override
+            public void onTabPressed(long windowId) {
+                mListener.onTabPressed(windowId);
+            }
+
+            @Override
+            public void onTabHeld(long windowId, float rawX, float rawY) {
+                carryFromTab(windowId, rawX, rawY);
+            }
+        };
         /** Whether a window of this page is full screen: the page stands in the full room. */
         boolean mFullScreen;
         @NonNull private final FrameLayout mViewport;
@@ -1955,7 +2003,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 long key = strip.windows[0];
                 TilingTabStrip view = mTabStrips.remove(key);
                 if (view == null) {
-                    view = new TilingTabStrip(getContext(), mListener::onTabPressed,
+                    view = new TilingTabStrip(getContext(), mTabListener,
                         BorderGrabber.accent(getContext()));
                     mStrip.addView(view, new LayoutParams(0, 0));
                 }

@@ -10,7 +10,10 @@ import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -38,9 +41,13 @@ import java.util.Objects;
 @SuppressLint("ViewConstructor")
 final class TilingTabStrip extends HorizontalScrollView {
 
-    /** What a tap on a tab asks for. */
+    /** What a tap, a swipe or a hold on a tab asks for. */
     interface Listener {
+        /** A tap on a tab, or a swipe that landed on it: its window shows. */
         void onTabPressed(long windowId);
+
+        /** A hold on a tab: its window is picked up, the finger at ({@code rawX}, {@code rawY}) on screen. */
+        void onTabHeld(long windowId, float rawX, float rawY);
     }
 
     /** One tab: its window, the kind it is, the name it shows and its own icon, if it has one. */
@@ -75,6 +82,8 @@ final class TilingTabStrip extends HorizontalScrollView {
     private static final float TEXT_SP = 12f;
     /** A tab's icon, in dp. */
     private static final float ICON_DP = 14f;
+    /** The settle of a swiped strip back to rest, in ms. */
+    private static final long SETTLE_MS = 140L;
     /** The glass's alpha over the Workspace's ground. */
     private static final int GLASS_ALPHA = 0x38;
 
@@ -86,6 +95,17 @@ final class TilingTabStrip extends HorizontalScrollView {
     @NonNull private final List<Tab> mTabs = new ArrayList<>();
     @Nullable private TabStripFit.Mode mMode;
     private long mShown = Long.MIN_VALUE;
+    private final int mSlop;
+    private final int mHoldMs;
+    private float mDownX;
+    private float mDownY;
+    private float mDownRawX;
+    private float mDownRawY;
+    private long mHoldTab = Long.MIN_VALUE;
+    private boolean mSwiping;
+    private boolean mHeld;
+    @Nullable private VelocityTracker mVelocity;
+    private final Runnable mHold = this::onHold;
 
     TilingTabStrip(@NonNull Context context, @NonNull Listener listener, int accent) {
         super(context);
@@ -93,6 +113,8 @@ final class TilingTabStrip extends HorizontalScrollView {
         mDensity = getResources().getDisplayMetrics().density;
         mInk = 0xE6FFFFFF;
         mAccent = accent;
+        mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mHoldMs = ViewConfiguration.getLongPressTimeout();
         setHorizontalScrollBarEnabled(false);
         setOverScrollMode(OVER_SCROLL_NEVER);
         setFillViewport(true);
@@ -151,6 +173,124 @@ final class TilingTabStrip extends HorizontalScrollView {
         } else if (getScrollX() != 0) {
             scrollTo(0, 0);
         }
+    }
+
+    // ---- swipe and hold --------------------------------------------------------------------------
+
+    /** Whether a sideways swipe changes the tab: a strip that scrolls keeps its finger for scrolling. */
+    private boolean swipeable() {
+        return mTabs.size() > 1 && mMode != TabStripFit.Mode.SCROLLING;
+    }
+
+    private int shownIndex() {
+        for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).windowId == mShown) return i;
+        return 0;
+    }
+
+    /** The tab under strip x, or none. */
+    private long tabAt(float x) {
+        float local = x + getScrollX() - mRow.getLeft();
+        for (int i = 0; i < mRow.getChildCount() && i < mTabs.size(); i++) {
+            View child = mRow.getChildAt(i);
+            if (local >= child.getLeft() && local < child.getRight()) return mTabs.get(i).windowId;
+        }
+        return Long.MIN_VALUE;
+    }
+
+    private void onHold() {
+        if (mSwiping || mHeld || mHoldTab == Long.MIN_VALUE) return;
+        mHeld = true;
+        mListener.onTabHeld(mHoldTab, mDownRawX, mDownRawY);
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        boolean scrolling = super.onInterceptTouchEvent(ev);
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mDownX = ev.getX();
+                mDownY = ev.getY();
+                mDownRawX = ev.getRawX();
+                mDownRawY = ev.getRawY();
+                mSwiping = false;
+                mHeld = false;
+                mRow.animate().cancel();
+                if (mRow.getTranslationX() != 0f) mRow.setTranslationX(0f);
+                mHoldTab = tabAt(mDownX);
+                removeCallbacks(mHold);
+                postDelayed(mHold, mHoldMs);
+                if (mVelocity == null) mVelocity = VelocityTracker.obtain();
+                else mVelocity.clear();
+                mVelocity.addMovement(ev);
+                return scrolling;
+            case MotionEvent.ACTION_MOVE: {
+                if (mHeld || mSwiping) return true;
+                if (mVelocity != null) mVelocity.addMovement(ev);
+                float dx = ev.getX() - mDownX;
+                float dy = ev.getY() - mDownY;
+                if (Math.abs(dx) <= mSlop && Math.abs(dy) <= mSlop) return scrolling;
+                removeCallbacks(mHold);
+                if (swipeable() && Math.abs(dx) > Math.abs(dy)) {
+                    mSwiping = true;
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
+                return scrolling;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(mHold);
+                return mHeld || mSwiping || scrolling;
+            default:
+                return scrolling;
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent ev) {
+        // Picked up: the desktop carries it now; this strip takes nothing more of the touch.
+        if (mHeld) return true;
+        if (!mSwiping) return super.onTouchEvent(ev);
+        if (mVelocity != null) mVelocity.addMovement(ev);
+        float dx = ev.getX() - mDownX;
+        int shown = shownIndex();
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                // The tabs follow the finger by translation alone; nothing is laid out.
+                mRow.setTranslationX(TabSwipe.follow(dx, shown, mTabs.size()));
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                float vx = 0f;
+                if (mVelocity != null) {
+                    mVelocity.computeCurrentVelocity(1000);
+                    vx = mVelocity.getXVelocity();
+                }
+                boolean up = ev.getActionMasked() == MotionEvent.ACTION_UP;
+                TabSwipe.Result result = up
+                    ? TabSwipe.decide(dx, vx, getWidth(), mDensity, shown, mTabs.size()) : TabSwipe.Result.STAY;
+                mSwiping = false;
+                // A small, quick settle back to rest; the tab commits now.
+                mRow.animate().translationX(0f).setDuration(SETTLE_MS).start();
+                if (result != TabSwipe.Result.STAY) {
+                    mListener.onTabPressed(mTabs.get(TabSwipe.target(shown, result)).windowId);
+                }
+                return true;
+            }
+            default:
+                return true;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(mHold);
+        if (mVelocity != null) {
+            mVelocity.recycle();
+            mVelocity = null;
+        }
+        super.onDetachedFromWindow();
     }
 
     /** The row of tabs, in order. */

@@ -2220,6 +2220,90 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(2), desktop.stack().placeOf(2));
     }
 
+    @Test public void aTabCarriedOutBesideAnotherWindowLeavesItsGroupAndALoneWindowStopsBeingOne() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+        float[] span = {0f, 0f, 2020f, 2000f};
+        List<com.termux.app.tiling.navigation.NavigationDrop.Tile> columns = Arrays.asList(
+            new com.termux.app.tiling.navigation.NavigationDrop.Tile(2, 0, 0f, 0f, 1000f, 2000f),
+            new com.termux.app.tiling.navigation.NavigationDrop.Tile(3, 1, 1020f, 0f, 2020f, 2000f));
+
+        assertTrue(desktop.dropWindow(2, 1,
+            com.termux.app.tiling.navigation.NavigationDrop.at(columns, 2, 2010f, 500f, 30f, span)));
+        idle();
+
+        List<TileGroup> groups = desktop.stack().workspace(1).groups();
+        assertEquals(3, groups.size());
+        for (TileGroup group : groups) {
+            assertEquals(1, group.windows().size());
+            assertEquals("a lone window is no tab group", TileGroup.Mode.STACK, group.mode());
+        }
+        assertEquals(1, groups.get(0).windows().get(0).id());
+        assertEquals(3, groups.get(1).windows().get(0).id());
+        assertEquals(2, groups.get(2).windows().get(0).id());
+    }
+
+    @Test public void aTabCarriedOntoAnotherWindowsCentreJoinsItsGroupAndTheOldGroupKeepsItsOthers() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        assertTrue(desktop.joinTab(3, 1));
+        idle();
+        float[] span = {0f, 0f, 2020f, 2000f};
+        List<com.termux.app.tiling.navigation.NavigationDrop.Tile> columns = Arrays.asList(
+            new com.termux.app.tiling.navigation.NavigationDrop.Tile(3, 0, 0f, 0f, 1000f, 2000f),
+            new com.termux.app.tiling.navigation.NavigationDrop.Tile(4, 1, 1020f, 0f, 2020f, 2000f));
+
+        assertTrue(desktop.dropWindow(3, 1,
+            com.termux.app.tiling.navigation.NavigationDrop.at(columns, 3, 1520f, 1000f, 30f, span)));
+        idle();
+
+        List<TileGroup> groups = desktop.stack().workspace(1).groups();
+        assertEquals(2, groups.size());
+        assertEquals(2, groups.get(0).windows().size());
+        assertEquals(TileGroup.Mode.TABS, groups.get(0).mode());
+        assertEquals(2, groups.get(1).windows().size());
+        assertEquals(TileGroup.Mode.TABS, groups.get(1).mode());
+        assertEquals(3, groups.get(1).active().id());
+    }
+
+    @Test public void aTabCarriedIntoEmptySpaceGoesBackInItsGroup() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+        float[] span = {0f, 0f, 1000f, 2000f};
+
+        assertFalse(desktop.dropWindow(2, 1, com.termux.app.tiling.navigation.NavigationDrop.at(
+            Collections.<com.termux.app.tiling.navigation.NavigationDrop.Tile>emptyList(), 2, 5f, 5f, 30f, span)));
+
+        assertEquals(1, desktop.stack().workspace(1).groups().size());
+        assertEquals(2, desktop.stack().workspace(1).groups().get(0).windows().size());
+    }
+
+    @Test public void aHoldOnATabTurnsNavigationOnAndTheEndOfItsCarryTurnsItOff() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+        assertFalse(desktop.isNavigating());
+
+        assertTrue(desktop.onTabHeld(2));
+        assertTrue(desktop.isNavigating());
+        desktop.onTabCarryEnded();
+        assertFalse(desktop.isNavigating());
+        assertFalse("an unknown window is not picked up", desktop.onTabHeld(99));
+    }
+
     @Test public void aWindowStackedAboveAnotherByItsTopHalfUnderScrolling() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
