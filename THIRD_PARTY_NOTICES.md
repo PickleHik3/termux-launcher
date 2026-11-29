@@ -165,7 +165,6 @@ The Android application also uses these independently maintained libraries:
 
 - AndroidX and Material Components for Android — Apache-2.0
 - AndroidSVG 1.4 — Apache-2.0
-- Android Image Cropper — Apache-2.0
 - Apache Commons IO — Apache-2.0
 - Google Guava — Apache-2.0
 - Google Gson — Apache-2.0 — through LiteRT-LM

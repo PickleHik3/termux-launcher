@@ -75,11 +75,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import com.github.mmin18.widget.AndroidStockBlurImpl;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.canhub.cropper.CropImage;
-import com.canhub.cropper.CropImageContract;
-import com.canhub.cropper.CropImageContractOptions;
-import com.canhub.cropper.CropImageOptions;
-import com.canhub.cropper.CropImageView;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.notice.TerminalDress;
@@ -1356,7 +1351,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * What the Overview opens with when the surface is opened again after Photo…: the centred slot
-     * and both pending choices, the cropped photo among them. Read once, by the next Overview.
+     * and both pending choices, the framed photo among them. Read once, by the next Overview.
      */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mOverviewRestore;
 
@@ -1926,18 +1921,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private ViewTreeObserver.OnGlobalLayoutListener mAccessoryKeyboardLayoutListener;
     @Nullable private View.OnLayoutChangeListener mAccessoryLayoutChangeListener;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mWallpaperPickerLauncher;
-    @Nullable private ActivityResultLauncher<CropImageContractOptions> mWallpaperCropLauncher;
+    @Nullable private ActivityResultLauncher<com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request>
+        mWallpaperFramingLauncher;
     /**
      * The slot the wallpaper picker page's Photo… named for the photo now being picked, and where
-     * the page goes back to when the pick and the crop end. Not dropped by onStop: the photo
-     * picker and the cropper are other activities. Null after a recreate; the crop then comes back
-     * as the Home card's pending photo.
+     * the page goes back to when the pick and the framing end. Not dropped by onStop: the photo
+     * picker and the framing step are other activities. Null after a recreate; the framed photo
+     * then comes back as the Home card's pending photo.
      */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperSlots.Slot mWallpaperPhotoSlot;
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage.ReturnState mWallpaperPhotoReturn;
     /**
-     * The wallpaper page on screen, which stays up under Android's photo picker and the crop and
-     * takes the cropped photo in place; null while there is none.
+     * The wallpaper page on screen, which stays up under Android's photo picker and the framing step and
+     * takes the framed photo in place; null while there is none.
      */
     @Nullable private com.termux.app.chrome.wallpaper.WallpaperPickerPage mLiveWallpaperPage;
     /** The help screen, launched for its result: what the reader asked the launcher to do. */
@@ -22142,28 +22138,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new ActivityResultContracts.PickVisualMedia(),
             uri -> {
                 if (uri != null) {
-                    launchWallpaperCrop(uri);
+                    launchWallpaperFraming(uri);
                 } else {
                     returnFromWallpaperPhoto(null);
                 }
             }
         );
-        mWallpaperCropLauncher = registerForActivityResult(
-            new CropImageContract(),
-            result -> {
-                if (result instanceof CropImage.CancelledResult) {
-                    returnFromWallpaperPhoto(null);
-                    return;
-                }
-                handleWallpaperCropResult(result);
-            }
+        mWallpaperFramingLauncher = registerForActivityResult(
+            new com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Contract(),
+            this::handleWallpaperFramingResult
         );
     }
 
     /**
-     * The wallpaper page's Photo…: Android's photo picker, then the crop. The page comes back on
-     * {@code back}'s slot with the cropped photo as that card's pending choice; nothing is applied
-     * until the page's Apply.
+     * The wallpaper page's Photo…: Android's photo picker, then the framing step. The page comes
+     * back on {@code back}'s slot with the framed photo as that card's pending choice; nothing is
+     * applied until the page's Apply.
      */
     private void launchManagedWallpaperPicker(
             @NonNull com.termux.app.chrome.wallpaper.WallpaperSlots.Slot slot,
@@ -22182,71 +22172,42 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         );
     }
 
-    private void launchWallpaperCrop(@NonNull Uri sourceUri) {
-        if (mWallpaperCropLauncher == null) {
+    /**
+     * The picked photo goes to the framing step (ADR 0047), shaped for the portrait screen
+     * whichever way the phone is held now, with left reach only when a page sits left of Home
+     * page 1 now. It writes the managed pending file and its home view record.
+     */
+    private void launchWallpaperFraming(@NonNull Uri sourceUri) {
+        if (mWallpaperFramingLauncher == null) {
             showToast(getString(R.string.error_wallpaper_set_failed), true);
             returnFromWallpaperPhoto(null);
             return;
         }
-
-        // One and a half portrait screens wide at the portrait screen's height, whichever way
-        // the phone is held now: the launcher keeps this wide picture as the managed copy and pans
-        // it as the places slide; the system gets its screen-sized centre.
         Rect screenRect = getSystemWallpaperFrameRect();
         int portraitWidth = Math.max(1, Math.min(screenRect.width(), screenRect.height()));
         int portraitHeight = Math.max(1, Math.max(screenRect.width(), screenRect.height()));
-        int cropWidth = com.termux.app.wall.WallParallax.pickerWidthPx(portraitWidth);
-        CropImageOptions cropOptions = new CropImageOptions();
-        cropOptions.fixAspectRatio = true;
-        cropOptions.aspectRatioX = cropWidth;
-        cropOptions.aspectRatioY = portraitHeight;
-        cropOptions.outputRequestWidth = cropWidth;
-        cropOptions.outputRequestHeight = portraitHeight;
-        File tempCropFile = getManagedWallpaperTempFile();
-        if (tempCropFile.exists()) {
-            tempCropFile.delete();
+        boolean pageLeftOfHome = mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
+        File output = getManagedWallpaperTempFile();
+        if (output.exists()) {
+            output.delete();
         }
-        cropOptions.customOutputUri = getManagedWallpaperTempFileUri(tempCropFile);
-        cropOptions.outputCompressFormat = Bitmap.CompressFormat.PNG;
-        cropOptions.outputCompressQuality = 100;
-        cropOptions.activityTitle = "";
-        cropOptions.cropMenuCropButtonTitle = getString(R.string.action_apply);
-        int surfaceBase = getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfaceBase, R.color.termux_surface_base);
-        int surfacePanelHigh = getTermuxThemeColor(com.termux.shared.R.attr.termuxColorSurfacePanelHigh, R.color.termux_surface_panel_high);
-        int primary = getTermuxThemeColor(com.termux.shared.R.attr.termuxColorPrimary, R.color.termux_primary);
-        int onSurface = getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurface, R.color.termux_on_surface);
-        int onSurfaceVariant = getTermuxThemeColor(com.termux.shared.R.attr.termuxColorOnSurfaceVariant, R.color.termux_on_surface_variant);
-        int accentContainer = getTermuxThemeColor(com.termux.shared.R.attr.termuxColorAccentContainer, R.color.termux_accent_container);
-        cropOptions.activityBackgroundColor = surfaceBase;
-        cropOptions.toolbarColor = surfacePanelHigh;
-        cropOptions.toolbarTitleColor = onSurface;
-        cropOptions.toolbarBackButtonColor = onSurface;
-        cropOptions.toolbarTintColor = primary;
-        cropOptions.activityMenuIconColor = primary;
-        cropOptions.activityMenuTextColor = primary;
-        cropOptions.backgroundColor = withAlphaComponent(Color.BLACK, 190);
-        cropOptions.guidelinesColor = withAlphaComponent(onSurfaceVariant, 210);
-        cropOptions.borderLineColor = withAlphaComponent(onSurface, 210);
-        cropOptions.borderCornerColor = onSurface;
-        cropOptions.circleCornerFillColorHexValue = onSurface;
-        cropOptions.progressBarColor = accentContainer;
-
-        mWallpaperCropLauncher.launch(new CropImageContractOptions(sourceUri, cropOptions));
+        com.termux.app.chrome.WallCanvasRecord.fileFor(output).delete();
+        mWallpaperFramingLauncher.launch(com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request
+            .photo(sourceUri, portraitWidth, portraitHeight, pageLeftOfHome, output));
     }
 
-    private void handleWallpaperCropResult(@NonNull CropImageView.CropResult result) {
-        if (!result.isSuccessful()) {
-            Logger.logError(LOG_TAG, "Wallpaper crop failed");
-            if (result.getError() != null) {
-                Logger.logStackTraceWithMessage(LOG_TAG, "Wallpaper crop failed", result.getError());
-            }
-            showToast(getString(R.string.error_wallpaper_set_failed), true);
+    private void handleWallpaperFramingResult(@Nullable Integer resultCode) {
+        int code = resultCode == null ? RESULT_CANCELED : resultCode;
+        if (code == RESULT_CANCELED) {
             returnFromWallpaperPhoto(null);
             return;
         }
-        // The cropper wrote the managed pending file; it becomes the page's pending photo.
-        File photo = com.termux.app.chrome.wallpaper.WallpaperSlots.adoptCroppedPhoto(this);
+        // The framing step wrote the managed pending file and its record; it becomes the page's
+        // pending photo.
+        File photo = code == RESULT_OK
+            ? com.termux.app.chrome.wallpaper.WallpaperSlots.adoptFramedPhoto(this) : null;
         if (photo == null) {
+            Logger.logError(LOG_TAG, "Wallpaper framing failed");
             showToast(getString(R.string.error_wallpaper_set_failed), true);
             returnFromWallpaperPhoto(null);
             return;
@@ -22255,7 +22216,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The photo pick and crop ended: {@code photo} (when the crop finished) becomes that slot's
+     * The photo pick and framing ended: {@code photo} (when the framing was applied) becomes that slot's
      * pending choice on the wallpaper page, which stayed up under them. Rebuilt meanwhile, the
      * activity opens the page again where Photo… left it. Nothing is applied here; the page's Done
      * sets it through {@code WallpaperSlots}.
@@ -22284,7 +22245,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             resumeSetupWizardAfterPicker();
             return;
         }
-        // Rebuilt during the crop with the surface handed on: its reopen (posted at the resume
+        // Rebuilt during the framing with the surface handed on: its reopen (posted at the resume
         // that follows this result) builds the page with the photo, the session continued.
         if (mAppearanceHandover.pending() != null && !mAppearance.isOpen()) {
             mOverviewRestore = restore;
@@ -22318,15 +22279,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private File getManagedWallpaperTempFile() {
         return com.termux.app.chrome.ManagedWallpaper.tempFile(this);
-    }
-
-    @NonNull
-    private Uri getManagedWallpaperTempFileUri(@NonNull File file) {
-        return FileProvider.getUriForFile(
-            this,
-            getPackageName() + ".cropper.fileprovider",
-            file
-        );
     }
 
     @NonNull
@@ -39153,7 +39105,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean barOnScreen(@NonNull Rect out) {
             View bar = mControlBar == null ? null : mControlBar.view();
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return false;
-            int[] at = new int[2];
+            // Read on every frame of the palette in the bar's glass: no allocation.
+            int[] at = mBarOnScreenAt;
             bar.getLocationOnScreen(at);
             // The row, not the grown bounds: the palette stands in what the morph adds above it.
             int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
@@ -39353,6 +39306,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The bar's place on screen, read when its face is looked up. */
     @NonNull private final int[] mControlBarAt = new int[2];
+    /** The bar's place on screen as the palette in its glass reads it, every frame. */
+    @NonNull private final int[] mBarOnScreenAt = new int[2];
 
     /**
      * The control bar's ink (ADR 0029 section 9): the theme's, chosen on the face kept for the

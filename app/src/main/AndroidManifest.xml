@@ -228,10 +228,13 @@
             android:taskAffinity="${TERMUX_PACKAGE_NAME}.settings"
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
+        <!-- The wallpaper picker's framing step: a picked photo placed under the home screen's outline. -->
         <activity
-            android:name="com.canhub.cropper.CropImageActivity"
-            android:theme="@style/Theme.TermuxCropImageActivity"
-            tools:replace="android:theme" />
+            android:name=".app.chrome.wallpaper.WallpaperFramingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/wallpaper_framing_title"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
         <activity
             android:name=".shared.activities.ReportActivity"
@@ -305,6 +308,17 @@
             android:exported="true"
             android:grantUriPermissions="true"
             android:permission="${TERMUX_PACKAGE_NAME}.permission.RUN_COMMAND" />
+
+        <!-- Files the launcher hands to the share sheet (Termux AI's diagnostics). -->
+        <provider
+            android:name=".app.ShareFileProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_file_paths" />
+        </provider>
 
         <!-- Pictures a program copied to the clipboard; the clipboard grants each reader access. -->
         <provider

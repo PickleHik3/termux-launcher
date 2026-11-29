@@ -1342,6 +1342,12 @@
 
     <string name="error_wallpaper_set_failed">Couldn\'t set wallpaper.</string>
     <string name="msg_wallpaper_applying">Applying wallpaper…</string>
+    <!-- The framing step after picking a photo: the photo under a dotted outline of the home screen. -->
+    <string name="wallpaper_framing_title">Frame your wallpaper</string>
+    <string name="wallpaper_framing_picture">Your photo. Drag to move it and pinch to zoom.</string>
+    <string name="wallpaper_framing_cancel">Cancel</string>
+    <string name="wallpaper_framing_see_home">See the home screen</string>
+    <string name="wallpaper_framing_back_to_framing">Back to framing</string>
 
 
 

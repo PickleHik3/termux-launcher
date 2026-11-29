@@ -146,4 +146,31 @@ public class WallpaperPickerLogicTest {
         assertEquals("no growth past the natural width", WallpaperPickerLogic.thumbWidth(112, 1080, 2400), roomy[0]);
         assertEquals(112, roomy[1]);
     }
+
+    @Test
+    @SuppressWarnings("ConstantConditions")
+    public void aPhotoIsFramedWithHalfAScreenRightAndAQuarterLeftOnlyWithAPageThere() {
+        java.io.File out = new java.io.File("pending.png");
+        WallpaperFramingActivity.Request alone =
+            WallpaperFramingActivity.Request.photo(null, 1080, 2400, false, out);
+        assertEquals(0f, alone.reachLeft, 0f);
+        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT, alone.reachRight, 0f);
+        assertEquals(1080, alone.screenWidth);
+        assertEquals(2400, alone.screenHeight);
+        WallpaperFramingActivity.Request withAiPage =
+            WallpaperFramingActivity.Request.photo(null, 1080, 2400, true, out);
+        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_LEFT, withAiPage.reachLeft, 0f);
+        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT, withAiPage.reachRight, 0f);
+    }
+
+    @Test
+    public void thePreviewIsDecodedUnderTwoScreensOfPixels() {
+        WallpaperFramingPictures.Facts big = new WallpaperFramingPictures.Facts(8000, 6000, 90);
+        int sample = WallpaperFramingPictures.previewSample(big, 1080, 2400);
+        long pixels = (long) (8000 / sample) * (6000 / sample);
+        assertTrue(pixels <= 2L * 1080 * 2400);
+        assertTrue("not sampled more than it needs", pixels * 4 > 2L * 1080 * 2400);
+        assertEquals("turned photos frame upright", 6000, big.uprightWidth());
+        assertEquals(8000, big.uprightHeight());
+    }
 }

@@ -1800,8 +1800,9 @@ public final class CommandPaletteView extends View {
             for (int i = 0; i < mRows.size(); i++) {
                 float top = base + dp(mTileTopDp[i]);
                 if (y < top || y >= top + dp(mTileHeightDp[i])) continue;
+                // Tiles side by side share a line: keep looking until the tile under x.
                 RectF tile = tileRect(i, top);
-                return x >= tile.left && x <= tile.right ? i : -1;
+                if (x >= tile.left && x <= tile.right) return i;
             }
             return -1;
         }
