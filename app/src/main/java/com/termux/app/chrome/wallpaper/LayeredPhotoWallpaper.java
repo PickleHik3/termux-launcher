@@ -610,11 +610,11 @@ public final class LayeredPhotoWallpaper {
                 } catch (RuntimeException | OutOfMemoryError failed) {
                     load = new LayeredPhotoPictures.Load(LayeredPhotoPictures.Status.FAILED, null);
                 }
-                // The clock stands between the layers, or on top when the mask is empty; with no
-                // layers for any other reason the photo stays plain, clock and all.
+                // The clock stands between the layers, or on top of the plain photo whenever there
+                // are no layers to stand between (no subject, the budget, a failed decode): a made
+                // Layered photo never loses its clock. Only a Layered photo that is gone has none.
                 WallpaperClockScene clock = null;
-                if (load.status == LayeredPhotoPictures.Status.MADE
-                    || load.status == LayeredPhotoPictures.Status.NO_SUBJECT) {
+                if (load.status != LayeredPhotoPictures.Status.MISSING) {
                     try {
                         clock = WallpaperClockScene.load(dir, placement);
                     } catch (RuntimeException | OutOfMemoryError failed) {
@@ -657,7 +657,10 @@ public final class LayeredPhotoWallpaper {
         }
         mComposePictures = null;
         if (!mStore.offer(load.pictures)) {
-            Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn plain: over budget");
+            Logger.logInfo(LOG_TAG, "Layered photo " + mWantId + " drawn "
+                + (clock != null ? "with the clock on top: " : "plain: ") + "over budget");
+            if (clock != null) holdClock(clock);
+            tryEntrance();
             return;
         }
         mComposePictures = load.pictures;
