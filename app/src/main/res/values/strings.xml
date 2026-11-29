@@ -1259,6 +1259,7 @@
     <string name="window_menu_new_workspace">New Workspace</string>
     <string name="window_menu_home">Home</string>
     <string name="window_menu_move_to">Move to %1$s</string>
+    <string name="window_menu_window_mark">%1$d · %2$s</string>
     <string name="window_menu_tab_with">Tab with %1$s</string>
     <string name="window_menu_stack_with">Stack with %1$s</string>
     <string name="terl_conf_not_applied">terl.conf not applied</string>

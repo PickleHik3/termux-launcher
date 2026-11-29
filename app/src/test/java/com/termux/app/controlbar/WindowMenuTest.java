@@ -171,6 +171,25 @@ public class WindowMenuTest {
     }
 
     @Test
+    public void theTabWithListNamesEachWindowAndItsMarkNumber() {
+        TilingStack stack = stack();
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        long c = stack.open(SHELL);
+
+        WindowMenu.Subject menu = WindowMenu.subjectOf(stack, a, false,
+            window -> window.id() == b ? "~/src" : window.id() == c ? "vim" : null);
+
+        assertEquals(2, menu.tabRows.size());
+        assertEquals("~/src", menu.tabRows.get(0).name);
+        assertEquals(2, menu.tabRows.get(0).mark);
+        assertEquals("vim", menu.tabRows.get(1).name);
+        assertEquals(3, menu.tabRows.get(1).mark);
+        // Two windows with the same title still differ by their marks.
+        assertFalse(menu.tabRows.get(0).equals(menu.tabRows.get(1)));
+    }
+
+    @Test
     public void aWindowSharingATileCanBeTakenOut() {
         TilingStack stack = stack();
         long a = stack.open(SHELL);

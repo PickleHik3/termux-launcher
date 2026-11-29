@@ -2973,6 +2973,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return content == null ? null : content.icon(window.id(), contentIdOf(window));
     }
 
+    /** A window's name as its tab and its menu rows show it (the Tab with list). */
+    @NonNull
+    public String tabTitle(@NonNull TilingWindow window) {
+        return tabName(window);
+    }
+
     /** A tab's short name: the window's own, its shell's title, else its kind's. */
     @NonNull
     private String tabName(@NonNull TilingWindow window) {

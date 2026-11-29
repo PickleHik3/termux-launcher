@@ -75,9 +75,11 @@ public final class WindowMenu {
         public final boolean tabs;
         /** A Set width row's column width, a fraction of the viewport; 0 for the others. */
         public final float width;
+        /** On a Tab or Stack row: the window's mark number in its Workspace, from 1; 0 for the others. */
+        public final int mark;
 
         private Row(@NonNull Action action, long window, @Nullable WindowKind kind, @Nullable String name,
-                    @Nullable Place place, boolean newWorkspace, boolean tabs, float width) {
+                    @Nullable Place place, boolean newWorkspace, boolean tabs, float width, int mark) {
             this.action = action;
             this.window = window;
             this.kind = kind;
@@ -86,31 +88,32 @@ public final class WindowMenu {
             this.newWorkspace = newWorkspace;
             this.tabs = tabs;
             this.width = width;
+            this.mark = mark;
         }
 
         @NonNull
         static Row of(@NonNull Action action) {
-            return new Row(action, TilingStack.NO_WINDOW, null, null, null, false, false, 0f);
+            return new Row(action, TilingStack.NO_WINDOW, null, null, null, false, false, 0f, 0);
         }
 
         @NonNull
         static Row separate(boolean tabs) {
-            return new Row(Action.SEPARATE, TilingStack.NO_WINDOW, null, null, null, false, tabs, 0f);
+            return new Row(Action.SEPARATE, TilingStack.NO_WINDOW, null, null, null, false, tabs, 0f, 0);
         }
 
         @NonNull
-        static Row join(@NonNull Action action, @NonNull TilingWindow with) {
-            return new Row(action, with.id(), with.kind(), with.name(), null, false, false, 0f);
+        static Row join(@NonNull Action action, @NonNull TilingWindow with, @Nullable String name, int mark) {
+            return new Row(action, with.id(), with.kind(), name, null, false, false, 0f, mark);
         }
 
         @NonNull
         static Row move(@NonNull Place place, @Nullable String name, boolean newWorkspace) {
-            return new Row(Action.MOVE, TilingStack.NO_WINDOW, null, name, place, newWorkspace, false, 0f);
+            return new Row(Action.MOVE, TilingStack.NO_WINDOW, null, name, place, newWorkspace, false, 0f, 0);
         }
 
         @NonNull
         static Row width(float fraction) {
-            return new Row(Action.SET_WIDTH, TilingStack.NO_WINDOW, null, null, null, false, false, fraction);
+            return new Row(Action.SET_WIDTH, TilingStack.NO_WINDOW, null, null, null, false, false, fraction, 0);
         }
 
         @Override
@@ -119,12 +122,12 @@ public final class WindowMenu {
             Row that = (Row) other;
             return action == that.action && window == that.window && kind == that.kind
                 && java.util.Objects.equals(name, that.name) && java.util.Objects.equals(place, that.place)
-                && newWorkspace == that.newWorkspace && tabs == that.tabs && width == that.width;
+                && newWorkspace == that.newWorkspace && tabs == that.tabs && width == that.width && mark == that.mark;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(action, window, kind, name, place, newWorkspace, tabs, width);
+            return java.util.Objects.hash(action, window, kind, name, place, newWorkspace, tabs, width, mark);
         }
 
         @Override
@@ -188,6 +191,17 @@ public final class WindowMenu {
 
     private WindowMenu() {}
 
+    @Nullable
+    private static String nameOf(@NonNull TilingWindow window,
+                                 @Nullable java.util.function.Function<TilingWindow, String> namer) {
+        return namer == null ? window.name() : namer.apply(window);
+    }
+
+    /** {@code window}'s mark number in {@code workspace}, from 1, counted in mark order; 0 when it is not there. */
+    static int markOf(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window) {
+        return workspace.windows().indexOf(window) + 1;
+    }
+
     /**
      * The Width row's column widths, narrowest first: the same in both orientations, as the
      * prototype has them (round 3; round 2 offered only a half and Full in portrait).
@@ -200,6 +214,16 @@ public final class WindowMenu {
      */
     @Nullable
     public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales) {
+        return subjectOf(stack, windowId, scales, null);
+    }
+
+    /**
+     * As above; {@code namer} names the windows of the Tab with and Stack with lists as their
+     * marks and tabs do (a shell's title, a Linux app's name), else the window's own name.
+     */
+    @Nullable
+    public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
+                                    @Nullable java.util.function.Function<TilingWindow, String> namer) {
         TilingWindow window = stack.window(windowId);
         Place place = stack.placeOf(windowId);
         if (window == null || place == null) return null;
@@ -221,7 +245,7 @@ public final class WindowMenu {
                 for (int i = 0; i < groups.size(); i++) {
                     if (i == own) continue;
                     TilingWindow shown = groups.get(i).active();
-                    if (!shown.isMinimised()) tabRows.add(Row.join(Action.TAB, shown));
+                    if (!shown.isMinimised()) tabRows.add(Row.join(Action.TAB, shown, nameOf(shown, namer), markOf(workspace, shown)));
                 }
                 // A column beside it with room for one more; a Float stacks into any.
                 {
@@ -230,7 +254,8 @@ public final class WindowMenu {
                         TileGroup beside = groups.get(i);
                         if (beside.mode() != TileGroup.Mode.STACK || beside.windows().size() >= TilingStack.MAX_STACKED
                             || beside.active().isMinimised()) continue;
-                        stackRows.add(Row.join(Action.STACK, beside.windows().get(beside.windows().size() - 1)));
+                        TilingWindow last = beside.windows().get(beside.windows().size() - 1);
+                        stackRows.add(Row.join(Action.STACK, last, nameOf(last, namer), markOf(workspace, last)));
                     }
                 }
             }
