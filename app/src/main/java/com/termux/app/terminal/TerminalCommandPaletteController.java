@@ -1088,12 +1088,25 @@ public final class TerminalCommandPaletteController
      * ending at the row's top and as tall as the morph has drawn it. Arithmetic only.
      */
     private void applyBarFrame() {
+        // The bar owns where its row stands: read it on every frame, never kept from the open.
+        // Opened from a Workspace, the bar settles from its two rows into the one row after the
+        // palette placed itself; a kept row top stood a row too high (pong, 2026-11-29).
+        followBarRow();
         float drawn = mTerlHost.barPaletteDrawnPx();
         float p = mBarFullPx > 0f ? clamp01(drawn / mBarFullPx) : 0f;
         mFrame.set(mBarRowLeft + mBarInsetPx, Math.min(mBarRowTop, mBarRowTop - drawn + mBarInsetPx),
             mBarRowRight - mBarInsetPx, mBarRowTop);
         mCurrentRadius = 0f;
         mView.setFrame(mFrame, 0f, ramp(p, BODY_FADE_START, BODY_FADE_END), 0f, 0f, p);
+    }
+
+    /** The bar's row as it stands now, in the host's coordinates; kept as it was when unread. */
+    private void followBarRow() {
+        if (!mTerlHost.barOnScreen(mScratchRect)) return;
+        mHost.getLocationOnScreen(mLocation);
+        mBarRowLeft = mScratchRect.left - mLocation[0];
+        mBarRowTop = mScratchRect.top - mLocation[1];
+        mBarRowRight = mScratchRect.right - mLocation[0];
     }
 
     /**

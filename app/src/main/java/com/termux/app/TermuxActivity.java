@@ -39149,7 +39149,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean barOnScreen(@NonNull Rect out) {
             View bar = mControlBar == null ? null : mControlBar.view();
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return false;
-            int[] at = new int[2];
+            // Read on every frame of the palette in the bar's glass: no allocation.
+            int[] at = mBarOnScreenAt;
             bar.getLocationOnScreen(at);
             // The row, not the grown bounds: the palette stands in what the morph adds above it.
             int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
@@ -39349,6 +39350,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The bar's place on screen, read when its face is looked up. */
     @NonNull private final int[] mControlBarAt = new int[2];
+    /** The bar's place on screen as the palette in its glass reads it, every frame. */
+    @NonNull private final int[] mBarOnScreenAt = new int[2];
 
     /**
      * The control bar's ink (ADR 0029 section 9): the theme's, chosen on the face kept for the

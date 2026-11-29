@@ -58,6 +58,27 @@ public class CommandPaletteBarGlassTest {
     }
 
     @Test
+    public void theContentFollowsTheBarsRowWhenItSettlesAfterTheOpen() {
+        Fixture f = new Fixture();
+        f.palette.toggleFromBar();
+        // Opened from a Workspace: the bar settles from its two rows into the one row, its row
+        // top a row lower than when the palette placed itself.
+        int row = Math.round(52f * f.paletteHost.getResources().getDisplayMetrics().density);
+        f.terl.bar.offset(0, row);
+        long t = 1_000_000_000L;
+        f.palette.doFrame(t += 16_000_000L);
+
+        RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
+        int[] at = new int[2];
+        f.paletteHost.getLocationOnScreen(at);
+        assertEquals("the frame still ends on the bar's row", f.terl.bar.top - at[1], frame.bottom, 0.5f);
+        assertEquals("and starts at the outline's top, inside its inset",
+            f.terl.bar.top - at[1] - f.terl.drawn
+                + ReflectionHelpers.<Float>getField(f.palette, "mBarInsetPx"),
+            frame.top, 0.5f);
+    }
+
+    @Test
     public void typingRetargetsTheBarWithoutAskingMoreThanOncePerChange() {
         Fixture f = new Fixture();
         f.palette.toggleFromBar();
