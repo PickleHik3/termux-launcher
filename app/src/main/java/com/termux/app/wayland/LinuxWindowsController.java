@@ -16,6 +16,7 @@ import android.util.Log;
 import android.util.LongSparseArray;
 import android.view.Gravity;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.TextureView;
@@ -1561,6 +1562,27 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @Override
     public TerminalKeyEventHandler.KeyValueInterceptor keys() {
         return keys;
+    }
+
+    /**
+     * A hardware keyboard's key for the focused pane window (a Terl window's): the app takes it
+     * as a key press. False for a key the host does not map, or while no pane window holds the
+     * keys; the key goes on as usual then.
+     */
+    public boolean hardwareKey(@Nullable KeyEvent event) {
+        if (event == null || !focusedIsPane()) return false;
+        switch (LinuxWindowKeys.hardware(event.getKeyCode(), event.getAction(), event.getRepeatCount())) {
+            case DOWN:
+                sendKey(event.getKeyCode(), true);
+                return true;
+            case UP:
+                sendKey(event.getKeyCode(), false);
+                return true;
+            case SWALLOW:
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Nullable

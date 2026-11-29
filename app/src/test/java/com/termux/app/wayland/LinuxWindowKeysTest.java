@@ -211,4 +211,29 @@ public class LinuxWindowKeysTest {
             assertEquals(around(KeyEvent.KEYCODE_CTRL_LEFT, tap(Integer.parseInt(pair[1]))), r.presses);
         }
     }
+
+    @Test
+    public void hardwareKeysTheHostMapsGoDownAndUpOnce() {
+        assertEquals(LinuxWindowKeys.Hardware.DOWN,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_A, KeyEvent.ACTION_DOWN, 0));
+        assertEquals(LinuxWindowKeys.Hardware.UP,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_A, KeyEvent.ACTION_UP, 0));
+        assertEquals(LinuxWindowKeys.Hardware.DOWN,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.ACTION_DOWN, 0));
+        assertEquals(LinuxWindowKeys.Hardware.DOWN,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_ESCAPE, KeyEvent.ACTION_DOWN, 0));
+        // The app repeats a held key itself: Android's repeats are dropped.
+        assertEquals(LinuxWindowKeys.Hardware.SWALLOW,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_A, KeyEvent.ACTION_DOWN, 3));
+    }
+
+    @Test
+    public void hardwareKeysTheHostDoesNotMapStayWithAndroid() {
+        assertEquals(LinuxWindowKeys.Hardware.PASS,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0));
+        assertEquals(LinuxWindowKeys.Hardware.PASS,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.ACTION_DOWN, 0));
+        assertEquals(LinuxWindowKeys.Hardware.PASS,
+            LinuxWindowKeys.hardware(KeyEvent.KEYCODE_UNKNOWN, KeyEvent.ACTION_MULTIPLE, 0));
+    }
 }

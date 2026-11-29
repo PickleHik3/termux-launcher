@@ -24774,6 +24774,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The front page when it is one the launcher's keyboard types into. */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage typingFrontPage() {
+        // A Linux window focused on the Terl desktop takes the keys, wherever it stands.
+        com.termux.app.terminal.inappkeyboard.TypingPage terl = terlLinuxTypingPage();
+        if (terl != null) return terl;
         com.termux.app.page.Page front = mPages.front();
         // A Linux window in front of the Terminal's row takes the keys (#392).
         if (front != null && front.kind() == com.termux.app.page.PageKind.TERMINAL
@@ -24798,6 +24801,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         return front instanceof com.termux.app.terminal.inappkeyboard.TypingPage
             ? (com.termux.app.terminal.inappkeyboard.TypingPage) front : null;
+    }
+
+    /**
+     * The frame of the Linux window focused on the Terl desktop ({@link
+     * com.termux.app.tiling.desktop.LinuxAppContent#focusedLinuxId}), which types like a page;
+     * null while Terl is off or no Linux window has its focus.
+     */
+    @Nullable
+    private com.termux.app.terminal.inappkeyboard.TypingPage terlLinuxTypingPage() {
+        if (mTilingDesktop == null || mTilingLinuxContent == null || mLinuxWindows == null) return null;
+        long id = mTilingLinuxContent.focusedLinuxId();
+        if (id == com.termux.app.tiling.desktop.LinuxAppContent.NO_FOCUS) return null;
+        return mLinuxWindows.paneFrame(id);
     }
 
     /** Whether the front page is one of the launcher's typing pages and one of its text fields holds focus. */
@@ -31040,6 +31056,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Navigation mode (#433): no window takes a key; Back and a layer over the page go on.
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
             mTilingDesktop.isNavigating(), event.isSystem(), mOverlays.anyOpen())) return true;
+        if (routeKeyToTerlLinuxWindow(event)) return true;
         if (routeKeyNobodyHolds(event)) {
             // DIAG(back-path): revert before merge.
             if (MotionLog.enabled && event.getKeyCode() == KeyEvent.KEYCODE_BACK)
@@ -31093,6 +31110,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             != com.termux.app.leader.LeaderGate.Verdict.RUN) return false;
         mLeaderGate.ran(event.getKeyCode());
         return true;
+    }
+
+    /**
+     * A hardware key goes to the Linux window focused on the Terl desktop, as the launcher's
+     * keyboard's keys do: the Wayland view never holds Android's focus, so the key would land in
+     * whatever view does. A layer over the window (an overlay, the palette, a sheet, a rename,
+     * the drawer's search) keeps its keys, as it does the launcher keyboard's.
+     */
+    private boolean routeKeyToTerlLinuxWindow(@NonNull KeyEvent event) {
+        if (mLinuxWindows == null || terlLinuxTypingPage() == null || mOverlays.anyOpen()) return false;
+        if (com.termux.app.terminal.inappkeyboard.TypingClaim.owner(mSheets.isCommandPaletteOpen(),
+                mSheets.isTerminalSheetOpen(), mSheets.isFolderRenameActive() || isTerminalRenameActive(),
+                isAppDrawerOpen(), isDisplayWindowTyping(), true)
+            != com.termux.app.terminal.inappkeyboard.TypingClaim.Owner.ASSISTANT) return false;
+        return mLinuxWindows.hardwareKey(event);
     }
 
     private boolean routeKeyNobodyHolds(@NonNull KeyEvent event) {
