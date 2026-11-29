@@ -19,7 +19,7 @@ import static org.junit.Assert.assertTrue;
 public class SubjectMakerTest {
     private static final long MB = 1024L * 1024L;
     private static final long GB = 1024L * MB;
-    private static final String MODEL_ID = "birefnet-lite";
+    private static final String MODEL_ID = TaiModelCatalog.U2NET_SUBJECT_ID;
 
     @Rule public TemporaryFolder folder = new TemporaryFolder();
 
@@ -396,7 +396,7 @@ public class SubjectMakerTest {
     public void aMaskModelWithNoOutputPathIsRefusedAndANonSubjectModelToo() throws Exception {
         SubjectMaker maker = maker(new FakeGraph(), new FakeProbe(4L * GB), null);
         File model = model();
-        assertFalse(maker.make(TaiModelCatalog.BIREFNET_LITE_ID, folder.newFile("p.jpg"), model, null, "cpu", QUIET).ok);
+        assertFalse(maker.make(TaiModelCatalog.U2NET_SUBJECT_ID, folder.newFile("p.jpg"), model, null, "cpu", QUIET).ok);
         assertEquals(SubjectMaker.CODE_MODEL_UNUSABLE,
             maker.make("u2net", folder.newFile("q.jpg"), model, out(), "cpu", QUIET).code);
     }

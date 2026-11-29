@@ -1,6 +1,7 @@
 package com.termux.launcherctl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Assume;
@@ -60,13 +61,61 @@ public class TaiCliScriptTest {
         assertEquals(file, java);
         assertTrue(java.contains("--model) shift;"));
         assertTrue(java.contains("cpu|gpu|auto"));
-        assertTrue(java.contains("birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder"));
+        assertTrue(java.contains("ormbg|u2net|sam2-encoder"));
+        assertFalse(java.contains("birefnet"));
+        assertFalse(java.contains("dis-isnet"));
+        // No accelerator is sent unless one is given: the phone's own choice follows.
+        assertTrue(java.contains("accel=\"\"\n"));
+        assertTrue(java.contains("[ -z \"$accel\" ] || body="));
         assertTrue(java.contains("\"$model\" = \"sam2-encoder\""));
         assertTrue(java.contains("\"timed \"*)"));
         assertTrue(java.contains("--floor-mb) shift;"));
         assertTrue(java.contains("floorMb"));
         for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
             assertTrue(script.contains("(for measuring: lowers the free-memory floor for this run)"));
+        }
+    }
+
+    @Test
+    public void layeredCommandMatchesResourceCopyAndHasItsVerbs() throws Exception {
+        String file = section(resourceScript(), "  layered)", "  doctor)");
+        String java = section(LauncherCtlApiServer.taiCliScript(PREFIX), "  layered)", "  doctor)");
+        assertEquals(file, java);
+        assertTrue(java.contains("status) get_json /v1/ai/layered ;;"));
+        assertTrue(java.contains("cancel) post_json /v1/ai/layered/cancel"));
+        assertTrue(java.contains("delete) post_json /v1/ai/layered/delete"));
+        assertTrue(java.contains("/v1/ai/layered/download"));
+        // Mobile data is allowed for this verb, as for tai subject.
+        assertTrue(java.contains("\"allowMetered\":true"));
+        assertTrue(java.contains("\"size \"*)"));
+        assertTrue(java.contains("\"download \"*)"));
+        for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
+            assertTrue(script.contains("  tai layered [status]\n"));
+            assertTrue(script.contains("  tai layered download\n"));
+            assertTrue(script.contains("  tai layered delete\n"));
+        }
+    }
+
+    @Test
+    public void layeredMakeListAndRemoveAreInBothCopiesAndAskForMobileData() throws Exception {
+        for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
+            String layered = section(script, "  layered)", "  doctor)");
+            assertTrue(layered.contains("      make)\n"));
+            assertTrue(layered.contains("--image) shift;"));
+            assertTrue(layered.contains("--level) shift;"));
+            assertTrue(layered.contains("--stop) post_json /v1/ai/layered/make/cancel"));
+            assertTrue(layered.contains("\"$BASE/v1/ai/layered/make\""));
+            assertTrue(layered.contains("\"step \"*)"));
+            assertTrue(layered.contains("\"done \"*)"));
+            assertTrue(layered.contains("list) get_json /v1/ai/layered/photos ;;"));
+            assertTrue(layered.contains("remove)\n"));
+            assertTrue(layered.contains("/v1/ai/layered/remove"));
+            // A Ctrl-C stops the make, not only the client.
+            assertTrue(layered.contains("trap 'post_json /v1/ai/layered/make/cancel"));
+            assertTrue(script.contains("  tai layered make --image PHOTO [--level 0-1] [--id ID]\n"));
+            assertTrue(script.contains("  tai layered make --stop\n"));
+            assertTrue(script.contains("  tai layered list\n"));
+            assertTrue(script.contains("  tai layered remove ID\n"));
         }
     }
 

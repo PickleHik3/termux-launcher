@@ -2,6 +2,7 @@ package com.termux.ai;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -30,11 +31,9 @@ public class TaiVisionLeftoversTest {
         TaiModelSpec current = spec(TaiModelCatalog.U2NET_SUBJECT_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
         TaiModelSpec retired = spec("u2net", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
         TaiModelSpec ormbg = spec(TaiModelCatalog.ORMBG_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
-        TaiModelSpec dis = spec(TaiModelCatalog.DIS_ISNET_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
         assertEquals(Collections.singleton("u2net"),
-            TaiVisionLeftovers.idsToDelete(Arrays.asList(current, ormbg, dis, retired),
-                Arrays.asList(TaiModelCatalog.U2NET_SUBJECT_ID, TaiModelCatalog.ORMBG_ID,
-                    TaiModelCatalog.DIS_ISNET_ID, "u2net")));
+            TaiVisionLeftovers.idsToDelete(Arrays.asList(current, ormbg, retired),
+                Arrays.asList(TaiModelCatalog.U2NET_SUBJECT_ID, TaiModelCatalog.ORMBG_ID, "u2net")));
     }
 
     @Test
@@ -58,14 +57,64 @@ public class TaiVisionLeftoversTest {
 
     @Test
     public void theLayeredPhotoModelsAreKeptAndTheRetiredOnesStillDeleted() {
-        TaiModelSpec subject = spec(TaiModelCatalog.BIREFNET_LITE_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        TaiModelSpec subject = spec(TaiModelCatalog.ORMBG_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
         TaiModelSpec encoder = spec(TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION);
         TaiModelSpec decoder = spec(TaiModelCatalog.SAM2_TINY_DECODER_ID, TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION);
         TaiModelSpec u2net = spec("u2net", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
         TaiModelSpec scene = spec("segformer-b0-ade20k", TaiModelSpec.CAPABILITY_SCENE_SEGMENTATION);
         Set<String> ids = TaiVisionLeftovers.idsToDelete(Arrays.asList(subject, encoder, decoder, u2net, scene),
-            Arrays.asList(TaiModelCatalog.BIREFNET_LITE_ID, "u2net"));
+            Arrays.asList(TaiModelCatalog.ORMBG_ID, "u2net"));
         assertEquals(new LinkedHashSet<>(Arrays.asList("u2net", "segformer-b0-ade20k")), ids);
+    }
+
+    private static List<TaiModelSpec> keptModels() {
+        return Arrays.asList(
+            spec(TaiModelCatalog.DEPTH_ANYTHING_3_SMALL_ID, TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION),
+            spec(TaiModelCatalog.DEPTH_ANYTHING_V2_SMALL_ID, TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION),
+            spec(TaiModelCatalog.ORMBG_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION),
+            spec(TaiModelCatalog.U2NET_SUBJECT_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION),
+            spec(TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION),
+            spec(TaiModelCatalog.SAM2_TINY_DECODER_ID, TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION));
+    }
+
+    private static List<String> keptIds() {
+        List<String> ids = new ArrayList<>();
+        for (TaiModelSpec spec : keptModels()) ids.add(spec.id);
+        return ids;
+    }
+
+    @Test
+    public void theSecondPassDeletesTheRetiredSubjectModelsFromSpecsRecordsAndFolders() {
+        TaiModelSpec birefnet = spec("birefnet-lite", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        List<TaiModelSpec> specs = new ArrayList<>(keptModels());
+        specs.add(birefnet);
+        Set<String> ids = TaiVisionLeftovers.retiredSubjectIdsToDelete(specs, Arrays.asList("dis-isnet", "gemma"),
+            Arrays.asList("birefnet-lite", "somewhere-else"));
+        assertEquals(new LinkedHashSet<>(Arrays.asList("birefnet-lite", "dis-isnet")), ids);
+    }
+
+    @Test
+    public void theSecondPassHasNothingToDeleteOnAPhoneWithoutThem() {
+        assertEquals(Collections.emptySet(), TaiVisionLeftovers.retiredSubjectIdsToDelete(
+            keptModels(), keptIds(), keptIds()));
+    }
+
+    @Test
+    public void theKeptModelsSurviveBothPasses() {
+        List<TaiModelSpec> kept = keptModels();
+        assertEquals(Collections.emptySet(), TaiVisionLeftovers.idsToDelete(kept, keptIds()));
+        assertEquals(Collections.emptySet(), TaiVisionLeftovers.retiredSubjectIdsToDelete(kept, keptIds(), keptIds()));
+        // The pre-existing first pass would delete the retired ids if it ran for the first time now,
+        // so a phone that never ran it loses them there; a phone that did loses them in the second.
+        TaiModelSpec dis = spec("dis-isnet", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        assertEquals(Collections.singleton("dis-isnet"),
+            TaiVisionLeftovers.idsToDelete(Arrays.asList(dis), Collections.<String>emptyList()));
+    }
+
+    @Test
+    public void thePassesAreKeyedSeparately() {
+        org.junit.Assert.assertNotEquals(TaiVisionLeftovers.KEY_DONE, TaiVisionLeftovers.KEY_RETIRED_SUBJECTS_DONE);
+        assertEquals("tai_vision_leftovers_cleaned_v1", TaiVisionLeftovers.KEY_DONE);
     }
 
     @Test

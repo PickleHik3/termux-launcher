@@ -2035,6 +2035,10 @@
         <string name="tai_centre_depth_header">Wallpaper depth</string>
         <string name="tai_centre_depth_sub">Tells a photo wallpaper which parts are near</string>
         <string name="tai_centre_kind_depth">depth</string>
+        <string name="tai_centre_layered_title">Layered photo</string>
+        <string name="tai_centre_layered_sub">Lets a photo wallpaper put your subject in front</string>
+        <string name="tai_centre_delete_layered_title">Delete Layered photo models?</string>
+        <string name="tai_centre_delete_layered_message">They download again the next time you make a Layered photo.</string>
         <string name="tai_centre_voice_output_header">Voice output</string>
         <string name="tai_centre_voice_output_sub">Hear text read aloud on the phone</string>
         <string name="tai_centre_kind_voice">voice</string>
