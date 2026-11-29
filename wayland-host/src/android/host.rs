@@ -1438,6 +1438,24 @@ impl State {
                 }
                 pointer.axis(self, frame);
             }
+            POINTER_SCROLL_FINGER => {
+                // A two-finger scroll from the Direct or Trackpad touch modes; zero is its end.
+                let mut frame = AxisFrame::new(time).source(smithay::backend::input::AxisSource::Finger);
+                if x == 0.0 && y == 0.0 {
+                    frame = frame.stop(smithay::backend::input::Axis::Horizontal).stop(smithay::backend::input::Axis::Vertical);
+                } else {
+                    let (ox, oy) = Self::surface_point(&self.toplevels[i], 0.0, 0.0);
+                    let (sx, sy) = Self::surface_point(&self.toplevels[i], x, y);
+                    let (dx, dy) = (sx - ox, sy - oy);
+                    if dx != 0.0 {
+                        frame = frame.value(smithay::backend::input::Axis::Horizontal, dx);
+                    }
+                    if dy != 0.0 {
+                        frame = frame.value(smithay::backend::input::Axis::Vertical, dy);
+                    }
+                }
+                pointer.axis(self, frame);
+            }
             POINTER_LEAVE => {
                 pointer.motion(self, None, &PointerMotion { location: (0.0, 0.0).into(), serial, time });
             }
