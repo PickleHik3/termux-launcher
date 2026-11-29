@@ -1,5 +1,6 @@
 package com.termux.app.wall;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.app.page.PageKind;
 
@@ -80,6 +81,40 @@ public final class LayeredPhotoLayers {
                                             boolean animationsOn, int screenWidthPx,
                                             int screenHeightPx) {
         if (!animationsOn || screenWidthPx <= 0 || screenHeightPx <= 0) return REST;
+        float[] out = new float[OUT_SIZE];
+        answerInto(panPx, restPanPx, kind, tiltX, tiltY, entranceProgress, animationsOn,
+            screenWidthPx, screenHeightPx, out);
+        return new LayeredPhotoLayers(out[OUT_BACKGROUND_X], out[OUT_BACKGROUND_Y],
+            out[OUT_CLOCK_X], out[OUT_CLOCK_Y], out[OUT_SUBJECT_X], out[OUT_SUBJECT_Y],
+            out[OUT_CLOCK_ALPHA]);
+    }
+
+    /** {@link #answerInto}'s slots: the background's offset... */
+    public static final int OUT_BACKGROUND_X = 0;
+    public static final int OUT_BACKGROUND_Y = 1;
+    /** ...the clock's... */
+    public static final int OUT_CLOCK_X = 2;
+    public static final int OUT_CLOCK_Y = 3;
+    /** ...the subject's... */
+    public static final int OUT_SUBJECT_X = 4;
+    public static final int OUT_SUBJECT_Y = 5;
+    /** ...and the clock's alpha. */
+    public static final int OUT_CLOCK_ALPHA = 6;
+    /** The length of the array {@link #answerInto} writes. */
+    public static final int OUT_SIZE = 7;
+
+    /**
+     * {@link #answer} written into {@code out} (at least {@link #OUT_SIZE} long) instead of a new
+     * object, for the caller that asks on every frame of a slide; the same numbers either way.
+     */
+    public static void answerInto(float panPx, float restPanPx, @Nullable PageKind kind,
+                                  float tiltX, float tiltY, float entranceProgress,
+                                  boolean animationsOn, int screenWidthPx, int screenHeightPx,
+                                  @NonNull float[] out) {
+        if (!animationsOn || screenWidthPx <= 0 || screenHeightPx <= 0) {
+            writeRest(out);
+            return;
+        }
         float width = screenWidthPx;
         float height = screenHeightPx;
 
@@ -103,8 +138,32 @@ public final class LayeredPhotoLayers {
         float subjectY = hold(ty * TILT_SUBJECT_FRACTION * height, maxY);
         float clockY = hold(backgroundY + ENTRANCE_CLOCK_DROP_FRACTION * height * left, maxY);
 
-        return new LayeredPhotoLayers(backgroundX, backgroundY, backgroundX, clockY,
-            subjectX, subjectY, eased);
+        out[OUT_BACKGROUND_X] = backgroundX;
+        out[OUT_BACKGROUND_Y] = backgroundY;
+        out[OUT_CLOCK_X] = backgroundX;
+        out[OUT_CLOCK_Y] = clockY;
+        out[OUT_SUBJECT_X] = subjectX;
+        out[OUT_SUBJECT_Y] = subjectY;
+        out[OUT_CLOCK_ALPHA] = eased;
+    }
+
+    /** Writes {@link #REST}'s numbers into {@code out}. */
+    public static void writeRest(@NonNull float[] out) {
+        out[OUT_BACKGROUND_X] = 0f;
+        out[OUT_BACKGROUND_Y] = 0f;
+        out[OUT_CLOCK_X] = 0f;
+        out[OUT_CLOCK_Y] = 0f;
+        out[OUT_SUBJECT_X] = 0f;
+        out[OUT_SUBJECT_Y] = 0f;
+        out[OUT_CLOCK_ALPHA] = 1f;
+    }
+
+    /** True when {@code out} holds {@link #REST}'s numbers: nothing is off its rest. */
+    public static boolean isRest(@NonNull float[] out) {
+        return out[OUT_BACKGROUND_X] == 0f && out[OUT_BACKGROUND_Y] == 0f
+            && out[OUT_CLOCK_X] == 0f && out[OUT_CLOCK_Y] == 0f
+            && out[OUT_SUBJECT_X] == 0f && out[OUT_SUBJECT_Y] == 0f
+            && out[OUT_CLOCK_ALPHA] == 1f;
     }
 
     /** Smoothstep: 0 at 0 and exactly 1 at 1, rising throughout. */
