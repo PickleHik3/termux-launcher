@@ -105,6 +105,7 @@ public abstract class WallpaperPickerPageTestBase {
         }
         @Nullable WallpaperPickerPage.ReturnState back;
 
+        @Override public void onPickLayeredPhoto() { calls.add("layered"); }
         @Override public void onOpenLook() { calls.add("look"); }
         @Override public void onOpenIcons() { calls.add("icons"); }
     }
@@ -133,6 +134,21 @@ public abstract class WallpaperPickerPageTestBase {
         mActivity.setContentView(page.root());
         settle();
         return page;
+    }
+
+    /** The page built in {@code context} (a large font scale) and laid out in the activity. */
+    @NonNull
+    private WallpaperPickerPage openIn(@NonNull android.content.Context context) {
+        WallpaperPickerPage page = new WallpaperPickerPage(context, mSlots, mListener, () -> {}, null);
+        mActivity.setContentView(page.root());
+        settle();
+        return page;
+    }
+
+    /** Lays {@code root} out as the activity's content. */
+    private void layOut(@NonNull View root) {
+        mActivity.setContentView(root);
+        settle();
     }
 
     /** Photos decode on the calling thread to a plain bitmap; {@link #mDecoded} lists the files. */
@@ -710,6 +726,69 @@ public abstract class WallpaperPickerPageTestBase {
         settle();
         assertFalse(screen.framing.isPreview());
         assertEquals(framedWidth, screen.framing.overlay().cell[2] - screen.framing.overlay().cell[0], 1e-3f);
+    }
+
+    @Test
+    public void theLayeredPhotoEntrySitsUnderChoosePhotoAndOpensTheMakingScreen() {
+        WallpaperPickerPage page = open();
+        View root = page.root();
+        View photo = root.findViewById(R.id.wallpaper_picker_photo);
+        View layered = root.findViewById(R.id.wallpaper_picker_layered);
+        assertTrue("Layered photo is there", layered.isShown());
+        assertTrue("a 48dp target", layered.getHeight() >= dp(48));
+        Rect a = new Rect(0, 0, photo.getWidth(), photo.getHeight());
+        Rect b = new Rect(0, 0, layered.getWidth(), layered.getHeight());
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(photo, a);
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(layered, b);
+        assertTrue("under Choose photo, not over it", b.top >= a.bottom);
+        assertInside(root, root);
+        layered.performClick();
+        assertEquals(Collections.singletonList("layered"), mListener.calls);
+        assertTrue("nothing pending changed", mSlots.calls.isEmpty());
+    }
+
+    @Test
+    public void thePhotoSectionNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        WallpaperPickerPage page = openIn(scaled);
+        View root = page.root();
+        View photo = root.findViewById(R.id.wallpaper_picker_photo);
+        View layered = root.findViewById(R.id.wallpaper_picker_layered);
+        Rect a = new Rect(0, 0, photo.getWidth(), photo.getHeight());
+        Rect b = new Rect(0, 0, layered.getWidth(), layered.getHeight());
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(photo, a);
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(layered, b);
+        assertFalse("the two entries do not overlap", Rect.intersects(a, b));
+        assertTrue("inside the page", b.left >= 0 && b.right <= root.getWidth() && b.bottom <= root.getHeight());
+        RecyclerView pager = root.findViewById(R.id.wallpaper_picker_pager);
+        assertTrue("the cards keep room", pager.getHeight() > 0 && pager.getBottom() <= root.getHeight());
+    }
+
+    @Test
+    public void theMakingScreenNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+        screen.step.setText(scaled.getString(R.string.layered_photo_step_percent,
+            scaled.getString(R.string.layered_photo_step_fill), 80));
+        screen.message.setText(R.string.layered_photo_failed_memory);
+        screen.sliderBox.setVisibility(View.VISIBLE);
+        LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+        LayeredPhotoScreen.setButton(screen.end, R.string.layered_photo_download);
+        layOut(screen.root);
+        assertTrue(screen.start.getRight() <= screen.end.getLeft());
+        assertTrue(screen.end.getRight() <= screen.bar().getWidth());
+        assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        assertTrue("the preview keeps room", screen.preview.getHeight() > dp(80));
+        assertTrue("the message wraps, whole", screen.message.getLayout().getEllipsisCount(
+            screen.message.getLayout().getLineCount() - 1) == 0);
     }
 
     @Test

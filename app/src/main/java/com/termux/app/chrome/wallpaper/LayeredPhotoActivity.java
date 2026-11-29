@@ -1,0 +1,808 @@
+package com.termux.app.chrome.wallpaper;
+
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.RectF;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.format.Formatter;
+import android.view.View;
+import android.widget.SeekBar;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.MainThread;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+import androidx.annotation.WorkerThread;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.termux.R;
+import com.termux.ai.LayeredMaker;
+import com.termux.ai.LayeredRecut;
+import com.termux.ai.LayeredStore;
+import com.termux.ai.TaiLayeredPhoto;
+import com.termux.app.TermuxActivity;
+import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.notice.AppNotice;
+import com.termux.app.wall.WallCanvas;
+import com.termux.app.wall.WallFraming;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
+import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The Layered photo making screen (ticket #470, ADR 0044, ADR 0047). From the picker's entry it
+ * opens Android's photo picker, then the framing step with the photo kept whole
+ * ({@link WallpaperFramingActivity.Request#layered}), then makes the photo: the size of the first
+ * download is stated and fetched only on the user's word, each step is named on the preview with
+ * its progress, the depth map and then the front show as they are found, and Stop, Try again and
+ * Apply answer. Back leaves; the make goes on in the {@link LayeredMaker}, which outlives this
+ * screen, and {@link LayeredPhotoNotice} says when it is ready and opens this screen on it again.
+ *
+ * <p>What it shows is {@link LayeredMaking}'s answer to the maker's state, observed through its
+ * listener (attached while started), and to what the photo's folder holds. A made photo opens
+ * on its files without making anything again. The current wallpaper is set only by Apply.</p>
+ *
+ * <p>An activity rather than a page of the Appearance surface: it must open from the notice
+ * without the surface, and the photo picker and the framing step are activities it waits on.
+ * Previews are decoded to the screen's size on a worker and recycled when the screen ends.</p>
+ */
+public final class LayeredPhotoActivity extends AppCompatActivity {
+
+    static final String EXTRA_ID = "com.termux.app.wallpaper.layered.ID";
+    static final String EXTRA_SCREEN_WIDTH = "com.termux.app.wallpaper.layered.SCREEN_WIDTH";
+    static final String EXTRA_SCREEN_HEIGHT = "com.termux.app.wallpaper.layered.SCREEN_HEIGHT";
+    static final String EXTRA_LEFT_OF_HOME = "com.termux.app.wallpaper.layered.LEFT_OF_HOME";
+
+    private static final String STATE_ID = "layered_id";
+    private static final String STATE_HAS_PHOTO = "layered_has_photo";
+    private static final String STATE_AGREED = "layered_agreed";
+    private static final String STATE_PICKING = "layered_picking";
+    private static final String STATE_SLIDER_MOVED = "layered_slider_moved";
+    private static final String STATE_SLIDER = "layered_slider";
+
+    /** The longest side the depth map and the front are held at for the preview. */
+    private static final int OVERLAY_MAX_SIDE = 1024;
+    /** How long the slider rests before the front is cut again. */
+    private static final long RECUT_DELAY_MS = 80L;
+
+    /** One worker for every instance; its thread ends when idle. */
+    private static final ExecutorService WORKER = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
+        new LinkedBlockingQueue<>());
+
+    /** Opens the screen on the Layered photo {@code id} (the notice's tap). */
+    @NonNull
+    public static Intent openIntent(@NonNull Context context, @NonNull String id) {
+        return new Intent(context, LayeredPhotoActivity.class).putExtra(EXTRA_ID, id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /**
+     * The picker's entry: a make in flight or the Layered photo on the wallpaper opens as it is,
+     * else the photo picker opens. The home view is shaped for a portrait screen {@code width x
+     * height}, with left reach when a page sits left of Home page 1.
+     */
+    @NonNull
+    public static Intent pickIntent(@NonNull Context context, int width, int height, boolean pageLeftOfHome) {
+        return new Intent(context, LayeredPhotoActivity.class).putExtra(EXTRA_SCREEN_WIDTH, width)
+            .putExtra(EXTRA_SCREEN_HEIGHT, height).putExtra(EXTRA_LEFT_OF_HOME, pageLeftOfHome);
+    }
+
+    /** The plain reason a make did not finish. */
+    @StringRes
+    static int reasonText(@Nullable LayeredMaking.Reason reason) {
+        if (reason == null) return R.string.layered_photo_failed_other;
+        switch (reason) {
+            case CONNECTION: return R.string.layered_photo_failed_connection;
+            case NO_SPACE: return R.string.layered_photo_failed_space;
+            case WAITING_FOR_WIFI: return R.string.layered_photo_failed_wifi;
+            case BUSY: return R.string.layered_photo_failed_busy;
+            case MEMORY: return R.string.layered_photo_failed_memory;
+            case PHOTO: return R.string.layered_photo_failed_photo;
+            case SAVE: return R.string.layered_photo_failed_save;
+            default: return R.string.layered_photo_failed_other;
+        }
+    }
+
+    @StringRes
+    static int stepText(@NonNull LayeredMaking.Step step) {
+        switch (step) {
+            case DOWNLOAD: return R.string.layered_photo_step_download;
+            case DEPTH: return R.string.layered_photo_step_depth;
+            case SUBJECT: return R.string.layered_photo_step_subject;
+            case FILL: return R.string.layered_photo_step_fill;
+            case SAVE: return R.string.layered_photo_step_save;
+            default: return R.string.layered_photo_step_starting;
+        }
+    }
+
+    /** The framed photo waiting to be made, with its home view record beside it. */
+    @NonNull
+    static File pendingPhoto(@NonNull Context context) {
+        return new File(context.getCacheDir(), "layered-photo-pick");
+    }
+
+    private final Handler mMain = new Handler(Looper.getMainLooper());
+    private final Runnable mRecut = this::recut;
+    private final LayeredMaker.Listener mMakerListener = this::onMakerState;
+
+    private LayeredPhotoScreen mScreen;
+    private ActivityResultLauncher<PickVisualMediaRequest> mPickLauncher;
+    private ActivityResultLauncher<WallpaperFramingActivity.Request> mFramingLauncher;
+    private int mScreenWidth;
+    private int mScreenHeight;
+    private boolean mLeftOfHome;
+
+    /** The Layered photo this screen shows (its make or its folder), or null before a make starts. */
+    @Nullable private String mId;
+    private boolean mHasPhoto;
+    private boolean mAgreed;
+    private boolean mPicking;
+    private boolean mApplying;
+    private boolean mSliderMoved;
+    /** What the first download fetches; negative until known. */
+    private long mMissing = -1L;
+    @Nullable private LayeredMaking.Make mMake;
+    @Nullable private LayeredMaking.Made mMade;
+    /** A start the maker refused, as its code. */
+    @Nullable private String mStartFailure;
+    private float mMadeLevel = Float.NaN;
+
+    // The preview's pictures, main thread.
+    @Nullable private Bitmap mPhoto;
+    @Nullable private Bitmap mDepth;
+    @Nullable private Bitmap mFront;
+    @Nullable private byte[] mDepthPlane;
+    private int mDepthWidth;
+    private int mDepthHeight;
+    /** 0 nothing, 1 the photo, 2 the depth map too, 3 the front too. */
+    private int mLoaded;
+    /** The most a load has been asked for since the make last moved on; a missing file is not read again until it does. */
+    private int mAsked;
+    @NonNull private String mLastStep = "";
+    private boolean mLoading;
+    private boolean mDestroyed;
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        mScreen = new LayeredPhotoScreen(this);
+        setContentView(mScreen.root);
+        mPickLauncher = registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), this::onPicked);
+        mFramingLauncher = registerForActivityResult(new WallpaperFramingActivity.Contract(), this::onFramed);
+        mScreen.start.setOnClickListener(v -> onStartButton());
+        mScreen.end.setOnClickListener(v -> onEndButton());
+        mScreen.slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                mSliderMoved = true;
+                mMain.removeCallbacks(mRecut);
+                mMain.postDelayed(mRecut, RECUT_DELAY_MS);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+
+        Intent intent = getIntent();
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        mScreenWidth = intent.getIntExtra(EXTRA_SCREEN_WIDTH, Math.min(dm.widthPixels, dm.heightPixels));
+        mScreenHeight = intent.getIntExtra(EXTRA_SCREEN_HEIGHT, Math.max(dm.widthPixels, dm.heightPixels));
+        mLeftOfHome = intent.getBooleanExtra(EXTRA_LEFT_OF_HOME, false);
+
+        if (savedInstanceState != null) {
+            mId = savedInstanceState.getString(STATE_ID);
+            mHasPhoto = savedInstanceState.getBoolean(STATE_HAS_PHOTO);
+            mAgreed = savedInstanceState.getBoolean(STATE_AGREED);
+            mPicking = savedInstanceState.getBoolean(STATE_PICKING);
+            mSliderMoved = savedInstanceState.getBoolean(STATE_SLIDER_MOVED);
+            if (mSliderMoved) mScreen.slider.setProgress(savedInstanceState.getInt(STATE_SLIDER));
+            if (mId != null || mHasPhoto) load();
+            if (mHasPhoto && mId == null) queryMissing();
+        } else {
+            mId = openingId(intent.getStringExtra(EXTRA_ID));
+            if (mId != null) load();
+            else pick();
+        }
+        render();
+    }
+
+    /** The make in flight, else the Layered photo on the wallpaper, when nothing is named. */
+    @Nullable
+    private String openingId(@Nullable String named) {
+        if (named != null && !named.trim().isEmpty()) return named.trim();
+        LayeredMaker.State state = LayeredMaker.get(this).state();
+        if (state.phase == LayeredMaker.Phase.RUNNING) return state.id;
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(this, false);
+        String active = prefs == null ? "" : LayeredPhotoWallpaper.activeId(prefs.getSharedPreferences());
+        return active.isEmpty() ? null : active;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        LayeredMaker.get(this).addListener(mMakerListener);
+        LayeredPhotoNotice.showing(this, mId);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        LayeredMaker.get(this).removeListener(mMakerListener);
+        LayeredPhotoNotice.showing(this, null);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString(STATE_ID, mId);
+        out.putBoolean(STATE_HAS_PHOTO, mHasPhoto);
+        out.putBoolean(STATE_AGREED, mAgreed);
+        out.putBoolean(STATE_PICKING, mPicking);
+        out.putBoolean(STATE_SLIDER_MOVED, mSliderMoved);
+        out.putInt(STATE_SLIDER, mScreen.slider.getProgress());
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mDestroyed = true;
+        mMain.removeCallbacks(mRecut);
+        mScreen.preview.setPhoto(null, null);
+        mScreen.preview.setDepth(null);
+        mScreen.preview.setFront(null);
+        recycle(mPhoto);
+        recycle(mDepth);
+        recycle(mFront);
+        mPhoto = null;
+        mDepth = null;
+        mFront = null;
+        mDepthPlane = null;
+    }
+
+    // ---- The maker ----------------------------------------------------------------------------
+
+    @MainThread
+    private void onMakerState(@NonNull LayeredMaker.State state) {
+        if (mDestroyed || mId == null || !state.id.equals(mId)) return;
+        mMake = LayeredMaking.Make.of(state);
+        String moved = state.phase + state.step;
+        if (!moved.equals(mLastStep)) {
+            // The make moved on: files it writes may be there now.
+            mLastStep = moved;
+            mAsked = mLoaded;
+        }
+        if (state.phase == LayeredMaker.Phase.CANCELLED) {
+            mMade = null;
+        } else if (state.phase == LayeredMaker.Phase.DONE) {
+            WORKER.execute(() -> {
+                File pending = pendingPhoto(getApplicationContext());
+                //noinspection ResultOfMethodCallIgnored
+                pending.delete();
+                //noinspection ResultOfMethodCallIgnored
+                WallCanvasRecord.fileFor(pending).delete();
+            });
+        }
+        load();
+        render();
+    }
+
+    private void startNew() {
+        File pending = pendingPhoto(this);
+        mStartFailure = null;
+        LayeredMaker.Started started = LayeredMaker.get(this).start(pending, null, Float.NaN, true);
+        if (!started.accepted) {
+            mStartFailure = started.code;
+            render();
+            return;
+        }
+        mId = started.id;
+        mMake = null;
+        mMade = null;
+        LayeredPhotoNotice.watch(this);
+        LayeredPhotoNotice.showing(this, mId);
+        Context app = getApplicationContext();
+        String id = started.id;
+        WORKER.execute(() -> LayeredPhotoWallpaper.keepHomeView(pending, LayeredStore.dir(app, id)));
+        render();
+    }
+
+    private void retry() {
+        mStartFailure = null;
+        LayeredMaking.Make make = mMake;
+        String id = mId;
+        if (id != null && (make == null || make.phase != LayeredMaker.Phase.CANCELLED)
+            && LayeredStore.dir(this, id).isDirectory()) {
+            LayeredMaker.Started started = LayeredMaker.get(this).start(null, id, Float.NaN, true);
+            if (!started.accepted) mStartFailure = started.code;
+            else LayeredPhotoNotice.watch(this);
+            render();
+            return;
+        }
+        if (mHasPhoto && pendingPhoto(this).isFile()) {
+            mId = null;
+            mMake = null;
+            startNew();
+        }
+    }
+
+    /** Starts the make once a framed photo waits and the download is agreed or not needed. */
+    private void maybeStart() {
+        if (!mHasPhoto || mId != null || mMissing < 0L || mStartFailure != null) return;
+        if (mMissing > 0L && !mAgreed) return;
+        startNew();
+    }
+
+    // ---- Picking and framing ------------------------------------------------------------------
+
+    private void pick() {
+        mPicking = true;
+        try {
+            mPickLauncher.launch(new PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+        } catch (RuntimeException e) {
+            mPicking = false;
+            AppNotice.show(this, R.string.error_wallpaper_set_failed, false);
+            if (nothingShown()) finish();
+        }
+    }
+
+    private void onPicked(@Nullable Uri uri) {
+        mPicking = false;
+        if (uri == null) {
+            if (nothingShown()) finish();
+            return;
+        }
+        File pending = pendingPhoto(this);
+        //noinspection ResultOfMethodCallIgnored
+        pending.delete();
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(pending).delete();
+        mFramingLauncher.launch(WallpaperFramingActivity.Request.layered(uri, mScreenWidth, mScreenHeight,
+            mLeftOfHome, pending));
+    }
+
+    private void onFramed(@Nullable Integer resultCode) {
+        int code = resultCode == null ? RESULT_CANCELED : resultCode;
+        File pending = pendingPhoto(this);
+        if (code != RESULT_OK || !pending.isFile()) {
+            if (code != RESULT_CANCELED) AppNotice.show(this, R.string.error_wallpaper_set_failed, false);
+            if (nothingShown()) finish();
+            return;
+        }
+        mHasPhoto = true;
+        mId = null;
+        mMake = null;
+        mMade = null;
+        mAgreed = false;
+        mStartFailure = null;
+        mMissing = -1L;
+        mSliderMoved = false;
+        mLoaded = 0;
+        load();
+        queryMissing();
+        render();
+    }
+
+    /** Nothing to show: no photo picked and no Layered photo open. */
+    private boolean nothingShown() {
+        return mId == null && !mHasPhoto;
+    }
+
+    private void queryMissing() {
+        Context app = getApplicationContext();
+        WORKER.execute(() -> {
+            long missing = Math.max(0L, TaiLayeredPhoto.status(app).optLong("missingBytes", 0L));
+            mMain.post(() -> {
+                if (mDestroyed) return;
+                mMissing = missing;
+                render();
+                maybeStart();
+            });
+        });
+    }
+
+    // ---- The buttons --------------------------------------------------------------------------
+
+    private void onStartButton() {
+        LayeredMaking.Kind kind = shown().kind;
+        if (kind == LayeredMaking.Kind.DOWNLOADING || kind == LayeredMaking.Kind.MAKING) {
+            // Only this screen's make: a folder still opening is no make to stop.
+            if (mId != null && LayeredMaker.get(this).isMaking(mId)) LayeredMaker.get(this).cancel();
+        } else {
+            pick();
+        }
+    }
+
+    private void onEndButton() {
+        switch (shown().kind) {
+            case ASK_DOWNLOAD:
+                mAgreed = true;
+                render();
+                maybeStart();
+                break;
+            case READY:
+                apply();
+                break;
+            case FAILED:
+            case CANCELLED:
+                retry();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void apply() {
+        String id = mId;
+        LayeredMaking.Made made = mMade;
+        if (mApplying || id == null) return;
+        mApplying = true;
+        render();
+        float level = mSliderMoved && made != null && made.depthCut
+            ? LayeredMaking.levelOf((float) mScreen.slider.getProgress() / LayeredPhotoScreen.SLIDER_MAX)
+            : Float.NaN;
+        Context app = getApplicationContext();
+        WORKER.execute(() -> {
+            boolean ok = Float.isNaN(level) || LayeredRecut.commit(app, id, level);
+            String error = ok ? LayeredPhotoWallpaper.applyNow(app, id) : "recut_failed";
+            mMain.post(() -> {
+                if (error == null) TermuxActivity.onHomeWallpaperApplied(app, true);
+                if (mDestroyed) return;
+                mApplying = false;
+                if (error == null) {
+                    finish();
+                } else {
+                    AppNotice.show(this, R.string.layered_photo_apply_failed, false);
+                    render();
+                }
+            });
+        });
+    }
+
+    // ---- Showing ------------------------------------------------------------------------------
+
+    @NonNull
+    private LayeredMaking.Shown shown() {
+        LayeredMaking.Make make = mMake;
+        if (mStartFailure != null) {
+            make = new LayeredMaking.Make(LayeredMaker.Phase.FAILED, "", 0, 0, mStartFailure, "", false);
+        }
+        // A folder opened by id holds its photo: it never asks to pick.
+        boolean hasPhoto = mHasPhoto || mId != null;
+        long missing = mId != null ? 0L : mMissing;
+        return LayeredMaking.of(make, mMade, hasPhoto, missing < 0L ? 0L : missing, mAgreed);
+    }
+
+    private void render() {
+        if (mDestroyed) return;
+        LayeredPhotoScreen screen = mScreen;
+        LayeredMaking.Shown s = shown();
+        boolean working = s.kind == LayeredMaking.Kind.DOWNLOADING || s.kind == LayeredMaking.Kind.MAKING;
+        String title;
+        String message;
+        int start;
+        int end;
+        switch (s.kind) {
+            case ASK_DOWNLOAD:
+                title = getString(R.string.layered_photo_title);
+                message = getString(R.string.layered_photo_download_text,
+                    Formatter.formatShortFileSize(this, s.downloadBytes));
+                start = R.string.layered_photo_choose;
+                end = R.string.layered_photo_download;
+                break;
+            case DOWNLOADING:
+            case MAKING:
+                title = s.step == LayeredMaking.Step.STARTING ? getString(stepText(s.step))
+                    : getString(R.string.layered_photo_step_percent, getString(stepText(s.step)), s.percent);
+                message = getString(R.string.layered_photo_leave_hint);
+                start = R.string.layered_photo_stop;
+                end = 0;
+                break;
+            case READY:
+                title = getString(R.string.layered_photo_title);
+                message = getString(s.frontEmpty ? R.string.layered_photo_ready_empty : R.string.layered_photo_ready);
+                start = R.string.layered_photo_choose;
+                end = mApplying ? 0 : R.string.action_apply;
+                break;
+            case FAILED:
+                title = getString(R.string.layered_photo_title);
+                message = getString(reasonText(s.reason));
+                start = R.string.layered_photo_choose;
+                end = R.string.layered_photo_retry;
+                break;
+            case CANCELLED:
+                title = getString(R.string.layered_photo_title);
+                message = getString(R.string.layered_photo_stopped);
+                start = R.string.layered_photo_choose;
+                end = s.canRetry ? R.string.layered_photo_retry : 0;
+                break;
+            default:
+                title = getString(R.string.layered_photo_title);
+                message = "";
+                start = R.string.layered_photo_choose;
+                end = 0;
+                break;
+        }
+        LayeredPhotoScreen.setText(screen.step, title);
+        LayeredPhotoScreen.setText(screen.message, message);
+        setVisible(screen.progress, working);
+        if (working) {
+            screen.progress.setIndeterminate(s.step == LayeredMaking.Step.STARTING);
+            if (screen.progress.getProgress() != s.percent) screen.progress.setProgress(s.percent);
+        }
+        setVisible(screen.sliderBox, s.slider && mDepthPlane != null);
+        LayeredPhotoScreen.setButton(screen.start, start);
+        LayeredPhotoScreen.setButton(screen.end, end);
+        screen.preview.setShown(s.showDepth, s.showFront);
+        if (wanted(s) > Math.max(mLoaded, mAsked)) load();
+    }
+
+    /** The pictures the preview needs: 1 the photo, 2 the depth map, 3 the front. */
+    private static int wanted(@NonNull LayeredMaking.Shown s) {
+        return s.showFront ? 3 : s.showDepth ? 2 : 1;
+    }
+
+    private static void setVisible(@NonNull View view, boolean visible) {
+        int v = visible ? View.VISIBLE : View.GONE;
+        if (view.getVisibility() != v) view.setVisibility(v);
+    }
+
+    // ---- The pictures -------------------------------------------------------------------------
+
+    /** What one load read, handed to the main thread. */
+    private static final class Loaded {
+        @Nullable Bitmap photo;
+        @Nullable RectF home;
+        @Nullable Bitmap depth;
+        @Nullable byte[] depthPlane;
+        int depthWidth;
+        int depthHeight;
+        @Nullable Bitmap front;
+        @Nullable LayeredMaking.Made made;
+        float level = Float.NaN;
+        boolean unfinished;
+    }
+
+    /** Reads what the photo's folder (or the pending photo) holds now, off the main thread. */
+    private void load() {
+        if (mLoading || mDestroyed) return;
+        mLoading = true;
+        Context app = getApplicationContext();
+        String id = mId;
+        boolean running = mMake != null && mMake.phase == LayeredMaker.Phase.RUNNING;
+        int want = Math.max(wanted(shown()), mMade != null ? 3 : 1);
+        mAsked = Math.max(mAsked, want);
+        int have = mLoaded;
+        int width = mScreenWidth;
+        int height = mScreenHeight;
+        WORKER.execute(() -> {
+            Loaded loaded = read(app, id, have, want, width, height, running);
+            mMain.post(() -> onLoaded(id, loaded));
+        });
+    }
+
+    @WorkerThread
+    @NonNull
+    private static Loaded read(@NonNull Context app, @Nullable String id, int have, int want, int width,
+                               int height, boolean running) {
+        Loaded out = new Loaded();
+        File dir = null;
+        if (id != null) {
+            try {
+                dir = LayeredStore.dir(app, id);
+            } catch (IllegalArgumentException e) {
+                dir = null;
+            }
+        }
+        File photo = dir == null ? null : LayeredStore.photoIn(dir);
+        File homeOf = photo == null ? null : new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME);
+        if (photo == null) {
+            photo = pendingPhoto(app);
+            homeOf = photo;
+        }
+        if (dir != null) {
+            LayeredStore.Choices choices = LayeredStore.readChoices(dir);
+            if (choices != null && choices.made && LayeredStore.isMade(dir)) {
+                out.made = new LayeredMaking.Made(choices.front == LayeredStore.Front.DEPTH, choices.empty);
+                out.level = choices.level;
+            } else if (!running && !LayeredMaker.get(app).isMaking(id)) {
+                out.unfinished = true;
+            }
+        }
+        if (have < 1 && photo.isFile()) {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(photo.getPath(), bounds);
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = WallFraming.sampleSize(bounds.outWidth, bounds.outHeight,
+                    (long) Math.max(1, width) * Math.max(1, height));
+                out.photo = decode(photo, options);
+                WallCanvasRecord record = WallCanvasRecord.read(homeOf, bounds.outWidth, bounds.outHeight);
+                if (out.photo != null && record != null) {
+                    float sx = (float) out.photo.getWidth() / bounds.outWidth;
+                    float sy = (float) out.photo.getHeight() / bounds.outHeight;
+                    out.home = new RectF(record.home[WallCanvas.LEFT] * sx, record.home[WallCanvas.TOP] * sy,
+                        record.home[WallCanvas.RIGHT] * sx, record.home[WallCanvas.BOTTOM] * sy);
+                }
+            }
+        }
+        if (dir != null && have < 2 && (want >= 2 || out.made != null)) {
+            File depth = new File(dir, LayeredStore.DEPTH_FILE);
+            Gray gray = depth.isFile() ? gray(depth) : null;
+            if (gray != null) {
+                out.depthPlane = gray.pixels;
+                out.depthWidth = gray.width;
+                out.depthHeight = gray.height;
+                out.depth = alpha(gray.pixels, gray.width, gray.height);
+            }
+        }
+        if (dir != null && have < 3 && (want >= 3 || out.made != null)) {
+            File subject = new File(dir, LayeredStore.SUBJECT_FILE);
+            Gray gray = subject.isFile() ? gray(subject) : null;
+            if (gray != null) out.front = alpha(gray.pixels, gray.width, gray.height);
+        }
+        return out;
+    }
+
+    @MainThread
+    private void onLoaded(@Nullable String id, @NonNull Loaded loaded) {
+        mLoading = false;
+        boolean stale = mDestroyed || !java.util.Objects.equals(id, mId);
+        if (stale) {
+            recycle(loaded.photo);
+            recycle(loaded.depth);
+            recycle(loaded.front);
+            if (!mDestroyed) {
+                mAsked = mLoaded;
+                load();
+            }
+            return;
+        }
+        if (loaded.photo != null) {
+            recycle(mPhoto);
+            mPhoto = loaded.photo;
+            mScreen.preview.setPhoto(mPhoto, loaded.home);
+            mLoaded = Math.max(mLoaded, 1);
+        }
+        if (loaded.depth != null) {
+            recycle(mDepth);
+            mDepth = loaded.depth;
+            mDepthPlane = loaded.depthPlane;
+            mDepthWidth = loaded.depthWidth;
+            mDepthHeight = loaded.depthHeight;
+            mScreen.preview.setDepth(mDepth);
+            mLoaded = Math.max(mLoaded, 2);
+        }
+        if (loaded.front != null) {
+            Bitmap old = mFront;
+            mFront = loaded.front;
+            mScreen.preview.setFront(mFront);
+            recycle(old);
+            mLoaded = 3;
+        }
+        if (loaded.made != null) {
+            // Made: everything is on disk, so the pictures read now are the last.
+            boolean first = mMade == null;
+            mMade = loaded.made;
+            mMadeLevel = loaded.level;
+            if (first && !mSliderMoved) {
+                mScreen.slider.setProgress(Math.round(LayeredMaking.sliderOf(mMadeLevel)
+                    * LayeredPhotoScreen.SLIDER_MAX));
+            }
+            if (mSliderMoved) recut();
+        } else if (loaded.unfinished && mMake == null && mStartFailure == null) {
+            // A folder whose make ended without this screen: it can be made again from what it holds.
+            mStartFailure = "unfinished";
+        }
+        render();
+    }
+
+    /** Cuts the front again at the slider's level from the held depth map, off the main thread. */
+    private void recut() {
+        byte[] plane = mDepthPlane;
+        if (plane == null || mDestroyed) return;
+        int w = mDepthWidth;
+        int h = mDepthHeight;
+        float level = LayeredMaking.levelOf((float) mScreen.slider.getProgress() / LayeredPhotoScreen.SLIDER_MAX);
+        WORKER.execute(() -> {
+            Bitmap front = alpha(LayeredRecut.cut(plane, w, h, level), w, h);
+            mMain.post(() -> {
+                if (mDestroyed) {
+                    recycle(front);
+                    return;
+                }
+                Bitmap old = mFront;
+                mFront = front;
+                mScreen.preview.setFront(front);
+                recycle(old);
+                mLoaded = Math.max(mLoaded, 3);
+            });
+        });
+    }
+
+    private static final class Gray {
+        final byte[] pixels;
+        final int width;
+        final int height;
+
+        Gray(byte[] pixels, int width, int height) {
+            this.pixels = pixels;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    /** A grey picture's levels, no more than {@link #OVERLAY_MAX_SIDE} on its longer side. */
+    @WorkerThread
+    @Nullable
+    private static Gray gray(@NonNull File file) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        int sample = 1;
+        while (Math.max(bounds.outWidth, bounds.outHeight) / sample > OVERLAY_MAX_SIDE) sample *= 2;
+        options.inSampleSize = sample;
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        Bitmap bitmap = decode(file, options);
+        if (bitmap == null) return null;
+        try {
+            int w = bitmap.getWidth();
+            int h = bitmap.getHeight();
+            int[] row = new int[w];
+            byte[] plane = new byte[w * h];
+            for (int y = 0; y < h; y++) {
+                bitmap.getPixels(row, 0, w, 0, y, w, 1);
+                for (int x = 0; x < w; x++) plane[y * w + x] = (byte) ((row[x] >> 16) & 0xFF);
+            }
+            return new Gray(plane, w, h);
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    /** An alpha-only picture of a 0..255 plane, drawn in a paint's colour. */
+    @WorkerThread
+    @Nullable
+    private static Bitmap alpha(@NonNull byte[] plane, int w, int h) {
+        try {
+            int[] argb = new int[w * h];
+            for (int i = 0; i < argb.length; i++) argb[i] = (plane[i] & 0xFF) << 24;
+            Bitmap full = Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888);
+            Bitmap alpha = full.extractAlpha();
+            full.recycle();
+            return alpha;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    @WorkerThread
+    @Nullable
+    private static Bitmap decode(@NonNull File file, @NonNull BitmapFactory.Options options) {
+        try {
+            return BitmapFactory.decodeFile(file.getPath(), options);
+        } catch (OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    private static void recycle(@Nullable Bitmap bitmap) {
+        if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+    }
+}

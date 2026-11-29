@@ -22196,6 +22196,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .photo(sourceUri, portraitWidth, portraitHeight, pageLeftOfHome, output));
     }
 
+    /**
+     * The wallpaper page's Layered photo: the making screen picks, frames and makes on its own,
+     * shaped like {@link #launchWallpaperFraming} for the portrait screen and the page left of
+     * Home page 1 now. Its Apply tells the launcher through {@link #onHomeWallpaperApplied}.
+     */
+    private void launchLayeredPhoto() {
+        Rect screenRect = getSystemWallpaperFrameRect();
+        int portraitWidth = Math.max(1, Math.min(screenRect.width(), screenRect.height()));
+        int portraitHeight = Math.max(1, Math.max(screenRect.width(), screenRect.height()));
+        boolean pageLeftOfHome = mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
+        try {
+            startActivity(com.termux.app.chrome.wallpaper.LayeredPhotoActivity.pickIntent(this,
+                portraitWidth, portraitHeight, pageLeftOfHome));
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Opening the Layered photo screen failed", e);
+            showToast(getString(R.string.error_wallpaper_set_failed), true);
+        }
+    }
+
     private void handleWallpaperFramingResult(@Nullable Integer resultCode) {
         int code = resultCode == null ? RESULT_CANCELED : resultCode;
         if (code == RESULT_CANCELED) {
@@ -26648,6 +26667,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // becomes the page's pending choice in place (returnFromWallpaperPhoto).
                 mSetupPickerPhotoTrip = true;
                 launchManagedWallpaperPicker(slot, back);
+            }
+
+            @Override public void onPickLayeredPhoto() {
+                launchLayeredPhoto();
             }
 
             @Override public void onApplied(
