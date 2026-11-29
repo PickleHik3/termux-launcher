@@ -23,6 +23,7 @@ letter: scrub across it and the matches show. One of the Layout editor's element
 put away in the tray. See `docs/en/Launcher_Usage.md`.
 _Avoid_: alphabet bar (the Layout editor's file names still say `alphabets`), fast scroller
 _Tiling desktop (decided 2026-11-27, not built): kept. On Home it may stand along the left, right or bottom edge, bare letters with no glass behind them. In every place, pressing the **control bar**'s search and sliding up raises an A–Z rail on the thumb's side; a letter fans its apps beside the thumb, and letting go on one opens it._
+_The search slide-up rail is built (#437); the rest of this note is not._
 
 **Auto** (tiling desktop, decided 2026-11-29, not built):
 The one layout of every **Workspace** (ADR 0045): windows are columns in a row that scrolls sideways, a
@@ -383,6 +384,11 @@ typing, and always under the Terminal launcher mode. In landscape it is a rail d
 _Avoid_: dock, status bar, taskbar, waybar
 _Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. There is no Docked or Floating choice._
 _Tiling desktop (decided 2026-11-27, not built): app icons carry a notification dot (no count) here, on Home, in the drawer and in search; holding an icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
+
+**Command palette**:
+The launcher's one search: apps, Linux apps, Home actions, contacts, sessions and jumps in one ranked list, where a leading `>` keeps only the actions.
+_Avoid_: command dock, search sheet, launcher search
+_Control bar refinement (decided 2026-11-29, not built): under Terl it opens inside the **control bar**, whose glass grows upward to hold it; its results are two columns of icon-and-name tiles._
 
 **App deck** (control bar refinement, decided 2026-11-29, not built):
 The inset glass plane in the **control bar** on Home that holds the pinned apps, with their reflections on it.
