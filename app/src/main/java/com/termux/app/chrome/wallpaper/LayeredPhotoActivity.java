@@ -259,13 +259,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         wireClock();
         mScreen.undo.setOnClickListener(v -> {
             LayeredTapSession session = mTapSession;
-            diag("undo", session == null ? "no session" : "taps=" + session.draft().taps().size());
             if (session != null && session.undo()) onTapsChanged();
         });
         mScreen.reset.setOnClickListener(v -> {
             LayeredTapSession session = mTapSession;
-            diag("reset", session == null ? "no session" : "taps=" + session.draft().taps().size()
-                + " running=" + session.draft().running());
             if (session != null && session.reset()) onTapsChanged();
         });
 
@@ -275,7 +272,6 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         mScreenHeight = intent.getIntExtra(EXTRA_SCREEN_HEIGHT, Math.max(dm.widthPixels, dm.heightPixels));
         mLeftOfHome = intent.getBooleanExtra(EXTRA_LEFT_OF_HOME, false);
 
-        diag("create", "restored=" + (savedInstanceState != null) + " activity=" + System.identityHashCode(this));
         if (savedInstanceState != null) {
             mId = savedInstanceState.getString(STATE_ID);
             mHasPhoto = savedInstanceState.getBoolean(STATE_HAS_PHOTO);
@@ -917,7 +913,6 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             Bitmap old = mFront;
             mFront = loaded.front;
             mScreen.preview.setFront(mFront);
-            diag("setFront", "from=subject-file bitmap=" + System.identityHashCode(mFront));
             recycle(old);
             mLoaded = 3;
         }
@@ -943,9 +938,6 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                     mRestoredNextId);
                 mTapSession = new LayeredTapSession(loaded.autoPlane, loaded.autoWidth, loaded.autoHeight,
                     loaded.objects, draft);
-                diag("session", "auto=" + sum(loaded.autoPlane) + " " + loaded.autoWidth + "x" + loaded.autoHeight
-                    + " objects=" + loaded.objects.keySet() + " taps=" + draft.taps().size()
-                    + " session=" + System.identityHashCode(mTapSession));
                 mRestoredTaps = null;
                 combine();
             }
@@ -1013,9 +1005,6 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         if (mDestroyed || session != mTapSession || !id.equals(mId)) return;
         mTapStatus = 0;
         mTapFailure = object != null ? 0 : tapFailureText(LayeredMaking.tapReasonOf(code));
-        diag("tapDone", "id=" + run.tap.id + " add=" + run.tap.add + " code=" + code
-            + " object=" + (object == null ? "none" : String.valueOf(sum(object))) + " tapsBefore="
-            + session.draft().taps().size());
         LayeredTapDraft.Point next = session.finish(run, object);
         if (object != null) combine();
         render();
@@ -1052,14 +1041,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         if (session == null || mDestroyed) return;
         LayeredTapSession.Plan plan = session.plan();
         int generation = ++mCombineGeneration;
-        diag("combine", "gen=" + generation + " taps=" + session.draft().taps().size());
         WORKER.execute(() -> {
             byte[] plane = plan.make();
             Bitmap front = alpha(plane, plan.width, plan.height);
             mMain.post(() -> {
-                diag("combineLanded", "gen=" + generation + "/" + mCombineGeneration + " plane=" + sum(plane)
-                    + " bitmap=" + (front == null ? "null" : String.valueOf(System.identityHashCode(front)))
-                    + " shown=" + shown().showDepth + "/" + shown().showFront);
                 if (mDestroyed || generation != mCombineGeneration || front == null || session != mTapSession) {
                     recycle(front);
                     return;
@@ -1185,34 +1170,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 Bitmap old = mFront;
                 mFront = front;
                 mScreen.preview.setFront(front);
-                diag("setFront", "from=depth-recut bitmap=" + System.identityHashCode(front));
                 recycle(old);
                 mLoaded = Math.max(mLoaded, 3);
             });
         });
-    }
-
-    // TEMP diag (LayeredTapDiag): the reset that did not return to the automatic subject. Revert after capture.
-    private static void diag(@NonNull String what, @NonNull String detail) {
-        StringBuilder frames = new StringBuilder();
-        StackTraceElement[] stack = new Throwable().getStackTrace();
-        for (int i = 2; i < Math.min(stack.length, 8); i++) {
-            frames.append(" <- ").append(stack[i].getMethodName()).append(':').append(stack[i].getLineNumber());
-        }
-        android.util.Log.i("LayeredTapDiag", android.os.SystemClock.uptimeMillis() + " " + what + " " + detail
-            + frames);
-    }
-
-    /** A cheap fingerprint of a plane: its byte sum and how many pixels are in front. */
-    @NonNull
-    private static String sum(@NonNull byte[] plane) {
-        long total = 0;
-        int front = 0;
-        for (byte b : plane) {
-            total += b & 0xFF;
-            if ((b & 0xFF) >= LayeredTaps.FRONT) front++;
-        }
-        return total + "/" + front + "@" + System.identityHashCode(plane);
     }
 
     private static final class Gray {
