@@ -78,6 +78,7 @@ public final class TaiManager {
     private final TaiBenchHost benchHost = new TaiBenchHost(this);
     private final TaiImages images = new TaiImages(this);
     private final TaiDepthRuns depth = new TaiDepthRuns(this);
+    private final TaiSubjectRuns subject = new TaiSubjectRuns(this);
     private final TaiSpeech speech = new TaiSpeech(this);
     /** Total device RAM, detected once; {@code -1} until first use, {@code 0} when unknown. */
     private volatile long deviceMemoryBytes = -1L;
@@ -152,6 +153,11 @@ public final class TaiManager {
     @NonNull
     public TaiDepthRuns depth() {
         return depth;
+    }
+
+    /** The Layered photo's subject mask: make one, cancel it. */
+    public TaiSubjectRuns subject() {
+        return subject;
     }
 
     @NonNull

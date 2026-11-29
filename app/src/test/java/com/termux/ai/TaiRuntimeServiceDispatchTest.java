@@ -97,4 +97,17 @@ public class TaiRuntimeServiceDispatchTest {
         assertFalse(TaiRuntimeService.isImageOperation(TaiRuntimeIpc.OP_DEPTH_MAKE));
         assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_DEPTH_MAKE));
     }
+
+    /** The subject mask rides the depth lane and foreground rules; its cancel is a control operation. */
+    @Test
+    public void subjectMake_sharesTheDepthLaneAndCancelIsAControlOperation() {
+        assertTrue(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertFalse(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_CANCEL));
+        assertFalse(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertTrue(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_CANCEL));
+        assertTrue(TaiRuntimeService.isForegroundOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertFalse(TaiRuntimeService.isForegroundOperation(TaiRuntimeIpc.OP_SUBJECT_CANCEL));
+        assertFalse(TaiRuntimeService.isImageOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+    }
 }

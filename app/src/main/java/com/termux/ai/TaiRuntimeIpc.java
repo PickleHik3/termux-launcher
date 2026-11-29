@@ -115,6 +115,9 @@ final class TaiRuntimeIpc {
      */
     static final String OP_DEPTH_MAKE = "depthMake";
     static final String OP_DEPTH_CANCEL = "depthCancel";
+    /** The Layered photo's subject mask: the same two shapes as depth, and the same lane for the make. */
+    static final String OP_SUBJECT_MAKE = "subjectMake";
+    static final String OP_SUBJECT_CANCEL = "subjectCancel";
 
     private TaiRuntimeIpc() {
     }

@@ -716,6 +716,8 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/ai/speak/stop` | Stops whatever the phone is reading aloud |
 | POST | `/v1/ai/images/generations` | Text to image with an MNN diffusion model (Stable Diffusion 1.5, Taiyi, Sana); see [`POST /v1/ai/images/generations`](#post-v1aiimagesgenerations) |
 | POST | `/v1/ai/images/cancel` | Discards the image generation in flight (the engine cannot stop mid-run) |
+| POST | `/v1/ai/subject` | `tai subject`: downloads the subject model (BiRefNet-Lite) when missing, then makes the mask of one photo; answers the run's result with its timings and memory figures |
+| POST | `/v1/ai/subject/cancel` | Stops the subject model's download or run in flight |
 
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
 
@@ -811,6 +813,20 @@ Image models never appear in `/v1/models` or the chat lists, and `tai load` answ
 
 `tai image "prompt" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N] [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]`
 calls this route (progress on stderr, the PNG saved to `--out`, default `./tai-image-<time>.png`; Ctrl-C and `tai image --stop` cancel; `tai --json image ...` prints the response).
+
+#### `POST /v1/ai/subject`
+
+`POST /v1/ai/subject` takes `{photo, output, accelerator: "cpu"|"gpu", stream}` and makes the 8-bit grey mask of the photo's
+main subject (white = subject) at the photo's aspect, downloading the model first when it is missing (mobile data
+allowed). It answers the result object with status 200 whether the run worked or not: `ok`, `cancelled`, `code`, `message`,
+`model`, `acceleratorRequested`, `acceleratorUsed` (empty when no graph was made; a GPU graph that cannot be made fails as
+`gpu_unavailable` and never falls back to the CPU), `loadMs`, `inferenceMs`, `totalMs`, `rssBeforeBytes`, `hwmAfterBytes`
+and `lowestAvailableBytes` (-1 when not measured). A run that would leave the phone under 1.5 GB of free memory is stopped
+with `insufficient_memory`. With `stream` and `X-TAI-Output: text` the answer is lines: `download N`, `stage NAME N`, then
+`done PATH` or `error TEXT` and `measure TEXT` lines.
+
+`tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]` calls this route (`tai subject --stop` and Ctrl-C
+cancel; `tai --json subject ...` prints the result object and exits non-zero unless `ok`).
 
 #### `POST /v1/tokenize`
 
@@ -932,6 +948,8 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | `POST /v1/ai/speak/stop` | 120 |
 | `POST /v1/ai/images/generations` | 12 |
 | `POST /v1/ai/images/cancel` | 60 |
+| `POST /v1/ai/subject` | 12 |
+| `POST /v1/ai/subject/cancel` | 60 |
 | `POST /v1/ai/models/import`, `/download`, `/download-catalog`, `/load`, `POST /v1/ai/runtime/load` | 20 each |
 | `POST /v1/ai/models/downloads/cancel`, `/pause`, `/resume`, `/prioritize`, `POST /v1/ai/models/delete` | 30 each |
 | `POST /v1/ai/models/unload`, `/v1/ai/runtime/unload`, `/preflight`, `/keep-warm`, `/cancel` | 60 each |

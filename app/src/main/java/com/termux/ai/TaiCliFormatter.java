@@ -104,6 +104,58 @@ public final class TaiCliFormatter {
         return "error " + message.replace('\n', ' ') + "\n";
     }
 
+    // ---- tai subject ----------------------------------------------------------------------------
+
+    /** One line of {@code tai subject}'s live text stream while the model downloads. */
+    @NonNull
+    public static String subjectDownloadLine(int percent) {
+        return "download " + Math.max(0, Math.min(100, percent)) + "\n";
+    }
+
+    /** One line of {@code tai subject}'s live text stream for a stage of the run. */
+    @NonNull
+    public static String subjectStageLine(@NonNull String stage, int percent) {
+        return "stage " + stage + " " + Math.max(0, Math.min(100, percent)) + "\n";
+    }
+
+    /**
+     * The lines that end a {@code tai subject} text stream: {@code done PATH} or {@code error TEXT},
+     * then one {@code measure} line per figure the run took, failure or not.
+     */
+    @NonNull
+    public static String subjectResultLines(@NonNull JSONObject result, @NonNull String outPath) {
+        StringBuilder out = new StringBuilder();
+        if (result.optBoolean("ok", false)) {
+            out.append("done ").append(outPath).append('\n');
+        } else {
+            String message = result.optString("message", "").replace('\n', ' ');
+            out.append("error ").append(result.optString("code", "run_failed"))
+                .append(message.isEmpty() ? "" : ": " + message).append('\n');
+        }
+        String asked = result.optString("acceleratorRequested", "");
+        String used = result.optString("acceleratorUsed", "");
+        out.append("measure model: ").append(result.optString("model", "")).append('\n');
+        out.append("measure accelerator: asked ").append(asked.isEmpty() ? "?" : asked)
+            .append(", used ").append(used.isEmpty() ? "none" : used).append('\n');
+        appendMillis(out, "load", result.optLong("loadMs", -1L));
+        appendMillis(out, "inference", result.optLong("inferenceMs", -1L));
+        appendMillis(out, "total", result.optLong("totalMs", -1L));
+        appendMegabytes(out, "memory before the load", result.optLong("rssBeforeBytes", -1L));
+        appendMegabytes(out, "memory high-water mark", result.optLong("hwmAfterBytes", -1L));
+        appendMegabytes(out, "lowest free memory", result.optLong("lowestAvailableBytes", -1L));
+        return out.toString();
+    }
+
+    private static void appendMillis(@NonNull StringBuilder out, @NonNull String label, long millis) {
+        out.append("measure ").append(label).append(": ")
+            .append(millis < 0L ? "not measured" : millis + " ms").append('\n');
+    }
+
+    private static void appendMegabytes(@NonNull StringBuilder out, @NonNull String label, long bytes) {
+        out.append("measure ").append(label).append(": ")
+            .append(bytes < 0L ? "not measured" : (bytes / (1024L * 1024L)) + " MB").append('\n');
+    }
+
     @NonNull
     private static String formatImage(@NonNull JSONObject data) {
         JSONArray items = data.optJSONArray("data");
