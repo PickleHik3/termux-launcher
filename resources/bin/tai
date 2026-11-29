@@ -32,8 +32,13 @@ Usage:
   tai image "prompt" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]
              [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]
   tai image --stop
+  tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]
+  tai subject --stop
   tai doctor
 
+tai subject makes the mask of a photo's main subject (white = subject) with the BiRefNet-Lite model, downloading
+it first when it is missing, and prints the time, the memory high-water mark and the lowest free memory the run
+saw. A run that would leave the phone with less than 1.5 GB free is stopped. With --json it prints the result object.
 TAI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.
 LiteRT-LM and MNN load in :tai_runtime after ABI/API/library/model/memory preflight.
 MNN models route through the bundled MNN backend when supported by the installed APK.
@@ -597,6 +602,56 @@ SPEAK_EOF
     else
       body="$body}"
       if curl $CURL_IMAGE -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data "$body" "$BASE/v1/ai/images/generations"; then rc=0; else rc=$?; fi
+    fi
+    trap - INT TERM
+    exit "$rc"
+    ;;
+  subject)
+    photo=""
+    out=""
+    accel="cpu"
+    usage_subject() { echo "usage: tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]  (downloads the subject model first when it is missing; tai subject --stop cancels)" >&2; exit 2; }
+    abs_path() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd)" "$1" ;; esac; }
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --image) shift; [ "$#" -gt 0 ] || usage_subject; photo=$(abs_path "$1") ;;
+        --out|-o) shift; [ "$#" -gt 0 ] || usage_subject; out=$(abs_path "$1") ;;
+        --accelerator) shift; [ "$#" -gt 0 ] || usage_subject; accel="$1" ;;
+        --cpu) accel=cpu ;;
+        --gpu) accel=gpu ;;
+        --stop) post_json /v1/ai/subject/cancel '{}'; exit $? ;;
+        *) usage_subject ;;
+      esac
+      shift
+    done
+    case "$accel" in cpu|gpu) ;; *) echo "tai subject: --accelerator is cpu or gpu" >&2; exit 2 ;; esac
+    { [ -n "$photo" ] && [ -n "$out" ]; } || usage_subject
+    [ -f "$photo" ] || { echo "tai subject: no such photo: $photo" >&2; exit 2; }
+    body="{\"photo\":\"$(json_escape "$photo")\",\"output\":\"$(json_escape "$out")\",\"accelerator\":\"$accel\""
+    # The first run downloads the model (on mobile data too); a run lasts seconds to minutes. Ctrl-C
+    # asks the runtime to stop the download or the run and this command leaves at once.
+    CURL_SUBJECT="--fail-with-body -sS --connect-timeout 2 --max-time 7200"
+    trap 'post_json /v1/ai/subject/cancel "{}" >/dev/null 2>&1; exit 130' INT TERM
+    if [ "$OUTPUT_MODE" = "text" ]; then
+      marker=$(mktemp "${TMPDIR:-$HOME}/tai-subject.XXXXXX") || exit 1
+      body="$body,\"stream\":true}"
+      curl $CURL_SUBJECT -N -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "X-TAI-Output: text" --data "$body" "$BASE/v1/ai/subject" 2>&1 | while IFS= read -r line; do
+        case "$line" in
+          "download "*) printf '\rDownloading the subject model... %s%%' "${line#download }" >&2 ;;
+          "stage "*) rest="${line#stage }"; printf '\r%s... %s%%   ' "${rest% *}" "${rest##* }" >&2 ;;
+          "done "*) printf '\n' >&2; printf 'Saved %s\n' "${line#done }"; echo ok > "$marker" ;;
+          "measure "*) echo "${line#measure }" ;;
+          "error "*) printf '\n' >&2; echo "tai subject: ${line#error }" >&2 ;;
+          *) [ -z "$line" ] || echo "tai subject: $line" >&2 ;;
+        esac
+      done
+      if [ -s "$marker" ]; then rc=0; else rc=1; fi
+      rm -f "$marker"
+    else
+      body="$body}"
+      if resp=$(curl $CURL_SUBJECT -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data "$body" "$BASE/v1/ai/subject"); then rc=0; else rc=$?; fi
+      printf '%s\n' "$resp"
+      if [ "$rc" -eq 0 ]; then case "$resp" in *'"ok":true'*) ;; *) rc=1 ;; esac; fi
     fi
     trap - INT TERM
     exit "$rc"
