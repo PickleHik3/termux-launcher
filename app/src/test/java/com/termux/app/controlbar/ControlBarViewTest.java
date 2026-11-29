@@ -87,6 +87,7 @@ public class ControlBarViewTest {
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
             @Override public void onAzCancel() { heard.add("az cancel"); }
+            @Override public boolean onQuickReplyOpen() { heard.add("reply"); return true; }
         });
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
@@ -259,6 +260,52 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 362f, 20f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, 362f, 20f, 0));
         assertEquals(Arrays.asList("az raise", "az track", "az cancel"), heard);
+    }
+
+    /** The quick reply: a slide up from a tool, the free room or the marks opens it once, and taps nothing. */
+    @Test public void aSlideUpOnTheBarOpensTheQuickReplyOnce() {
+        view.setQuickReplyEnabled(true);
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 50f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 26f, 20f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 26f, -40f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 26f, -40f, 0));
+        assertEquals(Arrays.asList("reply"), heard);
+        heard.clear();
+        swipe(markX(1), 26f, markX(1), -60f);
+        assertEquals("from a mark", Arrays.asList("reply"), heard);
+    }
+
+    @Test public void aShortSlideUpOpensNoQuickReply() {
+        view.setQuickReplyEnabled(true);
+        float travel = QuickReplyGesture.OPEN_DP * activity.getResources().getDisplayMetrics().density;
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 70f - travel + 4f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 26f, 70f - travel + 4f, 0));
+        assertEquals(Collections.emptyList(), heard);
+    }
+
+    @Test public void theMarksSidewaysSlideStaysTheirsWithTheQuickReplyOn() {
+        view.setQuickReplyEnabled(true);
+        swipe(markX(0), 26f, markX(2), 24f);
+        assertEquals(Arrays.asList("mark 1", "mark 2"), heard);
+    }
+
+    @Test public void aSlideUpFromSearchIsTheRailsEvenWhenItCannotRise() {
+        view.setQuickReplyEnabled(true);
+        view.setAzEnabled(true);
+        azRaises = false;
+        slideUpFromSearch();
+        assertEquals(Arrays.asList("az raise"), heard);
+    }
+
+    @Test public void aSlideUpOnTheFourArrowButtonIsItsFlickNotTheQuickReply() {
+        view.setQuickReplyEnabled(true);
+        android.graphics.RectF cell = view.zoneBounds(ControlBarRows.Zone.NAVIGATION);
+        swipe(cell.centerX(), cell.centerY(), cell.centerX(), cell.centerY() - 60f);
+        assertEquals(Arrays.asList("flick UP"), heard);
     }
 
     @Test public void aSlideUpDoesNothingWhileTheBarHasNoList() {
