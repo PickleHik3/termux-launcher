@@ -30,6 +30,9 @@ public class ReadingSlotTest {
     private ReadingKind remembered = ReadingKind.CPU;
     private boolean samplerWanted;
     private boolean hardware;
+    private boolean faster;
+    @Nullable private ReadingGlyphs glyphs;
+    private int glyphsTold;
     private int weatherAsks;
     private boolean slotShown;
     @Nullable private ReadingValue slotValue;
@@ -44,6 +47,7 @@ public class ReadingSlotTest {
             @Override public void samplerWanted(boolean wanted, boolean hw, boolean card) {
                 samplerWanted = wanted;
                 hardware = hw;
+                faster = card;
             }
             @Override public void weatherWanted() { weatherAsks++; }
         }, new ReadingSlot.Sink() {
@@ -52,6 +56,10 @@ public class ReadingSlotTest {
                 slotValue = value;
             }
             @Override public void onAll(@NonNull ReadingSet set) { }
+            @Override public void onGlyphs(@NonNull ReadingGlyphs told) {
+                glyphs = told;
+                glyphsTold++;
+            }
         });
     }
 
@@ -88,12 +96,12 @@ public class ReadingSlotTest {
     @Test public void aTapFromTheDefaultBatteryOnAFreshSlotReachesTheNextReadingAndStartsItsSource() {
         remembered = ReadingKind.BATTERY;
         slot.refresh();
-        assertFalse(samplerWanted);
+        assertTrue("the glyphs run the sampler", samplerWanted);
         slot.next();
         assertEquals(ReadingKind.WEATHER, remembered);
         assertEquals("loading, with its source asked", "--", slotValue.full());
         assertEquals(ReadingKind.WEATHER, slotValue.kind);
-        assertEquals(1, weatherAsks);
+        assertTrue(weatherAsks >= 1);
         slot.next();
         assertEquals("media has no session known: offered and loading", ReadingKind.MEDIA, remembered);
     }
@@ -125,16 +133,71 @@ public class ReadingSlotTest {
     @Test public void aReadingThatNeedsNoSamplerLetsItStop() {
         slot.refresh();
         assertTrue(samplerWanted);
-        remembered = ReadingKind.WEATHER;
+        remembered = ReadingKind.MEDIA;
         slot.refresh();
         assertFalse(samplerWanted);
-        assertEquals("the weather is asked for, once", 1, weatherAsks);
     }
 
-    @Test public void theBatteryNeedsNoSamplerEither() {
+    @Test public void everyGlyphReadingRunsAllFourSourcesAtTheFasterCadence() {
+        for (ReadingKind kind : new ReadingKind[] {ReadingKind.CPU, ReadingKind.RAM,
+            ReadingKind.BATTERY, ReadingKind.WEATHER}) {
+            setUp();
+            samplerWanted = false;
+            faster = false;
+            weatherAsks = 0;
+            glyphs = null;
+            remembered = kind;
+            slot.refresh();
+            assertTrue(kind + " runs the sampler for CPU and RAM", samplerWanted);
+            assertFalse(kind + " reads no GPU", hardware);
+            assertTrue(kind + " takes the 1.5 s cadence", faster);
+            assertEquals(kind + " asks the weather", 1, weatherAsks);
+            assertNotNull("the cluster is told", glyphs);
+        }
+    }
+
+    @Test public void aStandAloneReadingKeepsTheBarsCadence() {
+        remembered = ReadingKind.GPU;
+        slot.refresh();
+        assertTrue(samplerWanted);
+        assertTrue(hardware);
+        assertFalse(faster);
+    }
+
+    @Test public void theGlyphsCarryEveryNumberAndAreToldOnlyWhenADrawnStepMoves() {
         remembered = ReadingKind.BATTERY;
         slot.refresh();
-        assertFalse(samplerWanted);
+        int told = glyphsTold;
+        slot.onStats(stats(40, 1, 4), 1000L);
+        assertTrue(glyphsTold > told);
+        assertEquals(40, glyphs.cpu());
+        assertEquals(25, glyphs.ram());
+        told = glyphsTold;
+        slot.onStats(stats(40, 1, 4), 2000L);
+        assertEquals("the same numbers are not told again", told, glyphsTold);
+        slot.onWeather(weather(21.4));
+        assertEquals("21°", glyphs.weather());
+        assertEquals("the temperature is drawn, so it is told", told + 1, glyphsTold);
+    }
+
+    @Test public void aStandAloneReadingTellsNoGlyphs() {
+        remembered = ReadingKind.GPU;
+        slot.refresh();
+        assertEquals(0, glyphsTold);
+    }
+
+    private static com.termux.app.statusbar.WeatherController.Weather weather(double celsius) {
+        com.termux.app.statusbar.WeatherController.Weather weather =
+            new com.termux.app.statusbar.WeatherController.Weather();
+        weather.valid = true;
+        weather.currentC = celsius;
+        return weather;
+    }
+
+    @Test public void theBatteryAloneStillNeedsNoGpu() {
+        remembered = ReadingKind.BATTERY;
+        slot.refresh();
+        assertFalse(hardware);
     }
 
     @Test public void turnedOffNothingRunsAndNothingIsShown() {
@@ -162,7 +225,8 @@ public class ReadingSlotTest {
         assertTrue(samplerWanted);
         assertTrue("the card shows the GPU too", hardware);
         slot.setCardOpen(false);
-        assertFalse(samplerWanted);
+        assertTrue("the glyphs keep the sampler", samplerWanted);
+        assertFalse("and the GPU stops", hardware);
     }
 
     @Test public void releasingTheBarStopsEverything() {

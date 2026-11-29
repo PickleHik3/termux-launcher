@@ -216,6 +216,11 @@ public final class ControlBarView extends View {
     static final float READING_COMPACT_DP = 60f;
     static final float READING_RAIL_DP = 52f;
     static final float READING_ICON_DP = 16f;
+    /** The glyphs' empty body (the ink at 0.45) and outline, of 255. */
+    static final int READING_TRACK_ALPHA = 115;
+    static final int READING_OUTLINE_ALPHA = 230;
+    /** Where the battery's bolt is centred down its drawable, as a fraction. */
+    static final float BOLT_CENTRE = 12.9f / 24f;
     /** The reading's text against the bar's name size. */
     static final float READING_TEXT_SCALE = 0.85f;
     /** The least a rail shrinks the reading to fit its width. */
@@ -248,6 +253,28 @@ public final class ControlBarView extends View {
     /** Whether the form holds the reading slot ({@code bar.reading}); the controller sets it. */
     private boolean mReadingShown = true;
     @Nullable private ReadingValue mReadingValue;
+    /** The glyph cluster's numbers: the slot's one object, read at draw; null until it tells. */
+    @Nullable private ReadingGlyphs mGlyphs;
+    /** The temperature's width at the reading's size, measured when its text changes. */
+    private float mWeatherTextPx;
+    @NonNull private String mWeatherMeasured = "";
+    /** The glyph drawables: an outline, and the body whose fill the level clips. */
+    @Nullable private final Drawable mCpuOutline;
+    @Nullable private final Drawable mCpuBody;
+    @Nullable private final Drawable mRamOutline;
+    @Nullable private final Drawable mRamBody;
+    @Nullable private final Drawable mBatteryOutline;
+    @Nullable private final Drawable mBatteryBody;
+    @Nullable private final Drawable mBatteryBolt;
+    /** The fills' colours and what they were worked out for, so a draw does no colour maths. */
+    private int mCpuFill;
+    private int mRamFill;
+    private int mBatteryFill;
+    private int mFillAccent;
+    private boolean mFillDark;
+    private int mFillCpuStep = -2;
+    private int mFillRamStep = -2;
+    private int mFillBatteryStep = -2;
 
     @Nullable private ControlBarRows mRows;
     @NonNull private ControlBarForm mForm = ControlBarForm.TWO_ROWS;
@@ -351,6 +378,13 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_ms_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
+        mCpuOutline = icon(R.drawable.ic_reading_cpu_outline);
+        mCpuBody = icon(R.drawable.ic_reading_cpu_body);
+        mRamOutline = icon(R.drawable.ic_reading_ram_outline);
+        mRamBody = icon(R.drawable.ic_reading_ram_body);
+        mBatteryOutline = icon(R.drawable.ic_reading_battery_outline);
+        mBatteryBody = icon(R.drawable.ic_reading_battery_body);
+        mBatteryBolt = icon(R.drawable.ic_reading_battery_bolt);
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
@@ -424,11 +458,36 @@ public final class ControlBarView extends View {
         mReadingShown = shown;
         ReadingValue before = mReadingValue;
         mReadingValue = value;
+        // Between glyph readings the pill looks the same: the glyphs' own update draws what moved.
+        if (!placeAgain && before != null && value != null && before.kind.isGlyph()
+            && value.kind.isGlyph() && mGlyphs != null) return;
         // A new number changes no cell unless the pill must grow to hold it (ReadingPill: "100%"
         // after "87%"); a kind that has none, or the slot coming or going, places again too.
         if (placeAgain || (before == null) != (value == null)
             || readingRowLength(before) != readingRowLength(value)) place();
         invalidate();
+    }
+
+    /**
+     * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}). Redraws; the pill
+     * is placed again only when the temperature's text changes its length.
+     */
+    void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
+        mGlyphs = glyphs;
+        String weather = glyphs.weather();
+        float before = readingRowLength(mReadingValue);
+        if (!weather.equals(mWeatherMeasured)) {
+            mWeatherMeasured = weather;
+            mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
+        }
+        if (readingRowLength(mReadingValue) != before) place();
+        invalidate();
+    }
+
+    /** Whether the pill shows the glyph cluster now. */
+    private boolean glyphsShown() {
+        ReadingValue value = mReadingValue;
+        return mGlyphs != null && value != null && value.kind.isGlyph();
     }
 
     boolean readingShown() {
@@ -694,6 +753,12 @@ public final class ControlBarView extends View {
     private float readingRowLength(@Nullable ReadingValue value) {
         float design = dp(mForm == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
         if (value == null) return design;
+        if (mGlyphs != null && value.kind.isGlyph()) {
+            float density = dp(1f);
+            float cluster = ReadingGlyphLayout.rowWidthPx(density,
+                ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx));
+            return Math.max(design, cluster + 2f * dp(ReadingPill.END_PAD_DP));
+        }
         String text = value.full();
         return ReadingPill.rowLengthPx(design, dp(READING_ICON_DP), dp(3f),
             text.isEmpty() ? 0f : readingTextWidth(text), dp(ReadingPill.END_PAD_DP));
@@ -908,6 +973,10 @@ public final class ControlBarView extends View {
         canvas.drawRoundRect(mReading, radius, radius, mFill);
         ReadingValue value = mReadingValue;
         if (value == null) return;
+        if (glyphsShown()) {
+            drawGlyphs(canvas, mGlyphs);
+            return;
+        }
         String text = readingTextShown();
         float icon = dp(READING_ICON_DP);
         mText.setColor(mInk);
@@ -930,6 +999,110 @@ public final class ControlBarView extends View {
         drawIcon(canvas, mReadingIcons.get(value.kind), mScratch, icon, mText.getColor());
         if (!text.isEmpty()) drawReadingText(canvas, text, left + icon + gap + textWidth / 2f,
             mReading.centerY() - textHeight() / 2f, 1f);
+    }
+
+    /**
+     * The glyph cluster: CPU, RAM and battery as bodies filled from the bottom to their level, then
+     * the weather's icon and temperature. One line along a row; down the rail the glyphs stand over
+     * the weather. Draws drawables and clips, allocates nothing and asks for no layout.
+     */
+    private void drawGlyphs(@NonNull Canvas canvas, @NonNull ReadingGlyphs glyphs) {
+        resolveFills(glyphs);
+        float density = dp(1f);
+        float size = dp(ReadingGlyphLayout.GLYPH_DP);
+        String weather = glyphs.weather();
+        float weatherPx = ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx);
+        boolean rail = mForm.isRail();
+        float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
+        float lineWidth = rail ? glyphsWidth : ReadingGlyphLayout.rowWidthPx(density, weatherPx);
+        float weatherLine = size + dp(2f);
+        float block = rail && weatherPx > 0f ? weatherLine + textHeight() : size;
+        float top = rail ? mReading.centerY() - block / 2f : mReading.top;
+        float cy = rail ? top + size / 2f : mReading.centerY();
+        float x = mReading.centerX() - lineWidth / 2f;
+        float gap = dp(ReadingGlyphLayout.GAP_DP);
+        drawBodyGlyph(canvas, mCpuOutline, mCpuBody, null, x + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f, cy,
+            size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
+            glyphs.cpuStep(), mCpuFill, false);
+        x += dp(ReadingGlyphLayout.CPU_CELL_DP) + gap;
+        drawBodyGlyph(canvas, mRamOutline, mRamBody, null, x + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f, cy,
+            size, ReadingGlyphLayout.RAM_BODY_TOP, ReadingGlyphLayout.RAM_BODY_BOTTOM,
+            glyphs.ramStep(), mRamFill, false);
+        x += dp(ReadingGlyphLayout.RAM_CELL_DP) + gap;
+        drawBodyGlyph(canvas, mBatteryOutline, mBatteryBody, mBatteryBolt,
+            x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f, cy, size,
+            ReadingGlyphLayout.BATTERY_BODY_TOP, ReadingGlyphLayout.BATTERY_BODY_BOTTOM,
+            glyphs.batteryStep(), mBatteryFill, glyphs.charging());
+        if (weatherPx <= 0f) return;
+        float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
+        float left = rail ? mReading.centerX() - weatherPx / 2f : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + gap;
+        float lineCentre = rail ? top + weatherLine + textHeight() / 2f : cy;
+        mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
+        drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, weatherIcon, mInk);
+        float textLeft = left + weatherIcon + dp(ReadingGlyphLayout.WEATHER_GAP_DP);
+        drawReadingText(canvas, weather, textLeft + mWeatherTextPx / 2f, lineCentre - textHeight() / 2f, 1f);
+    }
+
+    /**
+     * One body glyph centred on {@code (cx, cy)}: its body in a dim track, the same body filled from
+     * the bottom to {@code step} in {@code fill}, then its outline, and the bolt when {@code bolt}
+     * and a drawable stand for it.
+     */
+    private void drawBodyGlyph(@NonNull Canvas canvas, @Nullable Drawable outline, @Nullable Drawable body,
+                               @Nullable Drawable bolt, float cx, float cy, float size, float bodyTop,
+                               float bodyBottom, int step, int fill, boolean charging) {
+        if (outline == null || body == null) return;
+        int s = Math.round(size);
+        int left = Math.round(cx - s / 2f);
+        int top = Math.round(cy - s / 2f);
+        mIconBounds.set(left, top, left + s, top + s);
+        int inkTop = top + Math.round(bodyTop * s);
+        int inkBottom = top + Math.round(bodyBottom * s);
+        int fillTop = ReadingGlyphLayout.fillTopRow(step, inkTop, inkBottom);
+        body.setBounds(mIconBounds);
+        body.setTint(ColorUtils.setAlphaComponent(mInk, READING_TRACK_ALPHA));
+        body.draw(canvas);
+        if (step > 0 && fillTop < inkBottom) {
+            int saved = canvas.save();
+            canvas.clipRect(left, fillTop, left + s, top + s);
+            body.setTint(fill);
+            body.draw(canvas);
+            canvas.restoreToCount(saved);
+        }
+        outline.setBounds(mIconBounds);
+        outline.setTint(ColorUtils.setAlphaComponent(mInk, READING_OUTLINE_ALPHA));
+        outline.draw(canvas);
+        if (charging && bolt != null) {
+            // On the fill the bolt wears the pill's backing, which is the opposite of the ink; over the
+            // empty track it wears the ink.
+            int boltRow = top + Math.round(BOLT_CENTRE * s);
+            bolt.setBounds(mIconBounds);
+            bolt.setTint(step > 0 && fillTop <= boltRow
+                ? ReadingPill.backingColor(mInk) | 0xFF000000 : mInk);
+            bolt.draw(canvas);
+        }
+    }
+
+    /**
+     * Works the three fills' colours out again when the accent, the polarity or a glyph's step
+     * moved; otherwise the last ones stand. The polarity is the ink's: pale ink is a dark bar.
+     */
+    private void resolveFills(@NonNull ReadingGlyphs glyphs) {
+        boolean dark = ReadingPill.paleShare(mInk) >= 0.5f;
+        if (dark == mFillDark && mAccent == mFillAccent && glyphs.cpuStep() == mFillCpuStep
+            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep) return;
+        mFillDark = dark;
+        mFillAccent = mAccent;
+        mFillCpuStep = glyphs.cpuStep();
+        mFillRamStep = glyphs.ramStep();
+        mFillBatteryStep = glyphs.batteryStep();
+        mCpuFill = ReadingGlyphColor.fill(percentOfStep(mFillCpuStep), mAccent, dark);
+        mRamFill = ReadingGlyphColor.fill(percentOfStep(mFillRamStep), mAccent, dark);
+        mBatteryFill = ReadingGlyphColor.batteryFill(percentOfStep(mFillBatteryStep), mAccent, dark);
+    }
+
+    private static float percentOfStep(int step) {
+        return Math.max(0, step) * 100f / ReadingGlyphs.STEPS;
     }
 
     /**
@@ -1479,6 +1652,7 @@ public final class ControlBarView extends View {
             if (mReading.isEmpty()) return null;
             ReadingValue value = mReadingValue;
             if (value == null) return context.getString(R.string.control_bar_reading_none);
+            if (glyphsShown()) return glyphsSpoken(context, mGlyphs);
             String name = context.getString(readingLabel(value.kind));
             return value.number.isEmpty() ? name
                 : context.getString(R.string.control_bar_reading, name, value.full());
@@ -1529,6 +1703,35 @@ public final class ControlBarView extends View {
         if (id < 0 || id >= mStrip.count()) return null;
         return new RectF(mStripLeft + mStrip.cellStart(id), mTopRowTop, mStripLeft + mStrip.cellEnd(id),
             mTopRowBottom);
+    }
+
+    /**
+     * The glyphs, spoken with the exact numbers they do not draw: "Processor 42%, Memory 61%,
+     * Battery 87%, charging, Weather 21°". A reading with no number yet is left out.
+     */
+    @NonNull
+    private static String glyphsSpoken(@NonNull Context context, @NonNull ReadingGlyphs glyphs) {
+        StringBuilder out = new StringBuilder();
+        spokenPercent(context, out, ReadingKind.CPU, glyphs.cpu());
+        spokenPercent(context, out, ReadingKind.RAM, glyphs.ram());
+        spokenPercent(context, out, ReadingKind.BATTERY, glyphs.battery());
+        if (glyphs.charging() && glyphs.battery() >= 0) {
+            out.append(", ").append(context.getString(R.string.control_bar_reading_charging));
+        }
+        if (!glyphs.weather().isEmpty()) {
+            if (out.length() > 0) out.append(", ");
+            out.append(context.getString(R.string.control_bar_reading,
+                context.getString(readingLabel(ReadingKind.WEATHER)), glyphs.weather()));
+        }
+        return out.length() == 0 ? context.getString(R.string.control_bar_reading_none) : out.toString();
+    }
+
+    private static void spokenPercent(@NonNull Context context, @NonNull StringBuilder out,
+                                      @NonNull ReadingKind kind, int percent) {
+        if (percent < 0) return;
+        if (out.length() > 0) out.append(", ");
+        out.append(context.getString(R.string.control_bar_reading,
+            context.getString(readingLabel(kind)), percent + "%"));
     }
 
     private static int readingLabel(@NonNull ReadingKind kind) {

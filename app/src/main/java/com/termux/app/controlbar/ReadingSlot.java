@@ -55,6 +55,13 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
 
         /** Every reading's value changed, for the open card. */
         void onAll(@NonNull ReadingSet set);
+
+        /**
+         * What the glyph cluster draws changed ({@link ReadingGlyphs#update}); {@code glyphs} is the
+         * one object the slot keeps current, so the view may hold it. Told only while a glyph reading
+         * is the one shown, and only when a fill step, the charging mark or the temperature changed.
+         */
+        default void onGlyphs(@NonNull ReadingGlyphs glyphs) { }
     }
 
     @NonNull private final Host mHost;
@@ -64,6 +71,13 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     @NonNull private final StatusBarStatSmoother mCpu = StatusBarStatSmoother.forCpuPercent();
     @NonNull private final StatusBarStatSmoother mGpu = StatusBarStatSmoother.forGpuPercent();
     @NonNull private final StatusBarStatSmoother mMemory = StatusBarStatSmoother.forMemoryPercent();
+
+    /** What the glyph cluster draws, kept current for the view; see {@link #changed}. */
+    @NonNull private final ReadingGlyphs mGlyphs = new ReadingGlyphs();
+    private boolean mCharging;
+    private boolean mGlyphsTold;
+    @Nullable private ReadingValue mWeatherValue;
+    @NonNull private String mWeatherText = "";
 
     @NonNull private ReadingKind mChosen = ReadingKind.DEFAULT;
     private boolean mOn;
@@ -82,6 +96,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         mSink = sink;
         mBattery = new BatteryChipController(context, state -> {
             if (!mRunning.contains(ReadingKind.BATTERY)) return;
+            mCharging = state.kind() == BatteryChipState.Kind.CHARGING;
             mSet.put(ReadingKind.BATTERY, ReadingFormat.battery(state.text()));
             changed();
         });
@@ -184,7 +199,15 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
      */
     private boolean wants(@NonNull ReadingKind kind) {
         if (!mOn || !mFront) return false;
-        return mCard || mSet.effective(mChosen) == kind;
+        if (mCard) return true;
+        ReadingKind shown = mSet.effective(mChosen);
+        // The glyph cluster shows CPU, RAM, battery and weather together: all four sources run.
+        return shown == kind || (shown.isGlyph() && kind.isGlyph());
+    }
+
+    /** Whether the cluster of glyphs is what the slot shows now. */
+    private boolean glyphsShown() {
+        return mOn && mFront && mSet.effective(mChosen).isGlyph();
     }
 
     /** The kind the slot shows now. */
@@ -219,7 +242,10 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         boolean battery = wants(ReadingKind.BATTERY);
         boolean weather = wants(ReadingKind.WEATHER);
         boolean media = wants(ReadingKind.MEDIA);
-        if (stats != mSamplerWanted || hardware != mHardwareWanted || mCard != mCardWanted) {
+        // The glyphs are a live gauge: they take the card's faster cadence (every 1.5 s), smoothed by
+        // the same steps and holds as the numbers, so they follow the load without flicker.
+        boolean fast = mCard || glyphsShown();
+        if (stats != mSamplerWanted || hardware != mHardwareWanted || fast != mCardWanted) {
             if (stats && !mSamplerWanted) {
                 // A sampler turned on shows the real value at once, not a glide out of an old one.
                 mCpu.reset();
@@ -228,11 +254,12 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
             }
             mSamplerWanted = stats;
             mHardwareWanted = hardware;
-            mCardWanted = mCard;
-            mHost.samplerWanted(stats, hardware, mCard);
+            mCardWanted = fast;
+            mHost.samplerWanted(stats, hardware, fast);
         }
         mBattery.setListening(battery);
         if (battery && mBattery.latest() != BatteryChipState.UNKNOWN) {
+            mCharging = mBattery.latest().kind() == BatteryChipState.Kind.CHARGING;
             mSet.put(ReadingKind.BATTERY, ReadingFormat.battery(mBattery.latest().text()));
         }
         if (media != mObservingMedia) {
@@ -250,6 +277,21 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     /** Hands the view and the card what changed since they were last told. */
     private void changed() {
         ReadingValue value = mOn ? mSet.shown(mChosen) : null;
+        if (value != null && value.kind.isGlyph() && mFront) {
+            ReadingValue weather = mSet.get(ReadingKind.WEATHER);
+            if (weather != mWeatherValue) {
+                mWeatherValue = weather;
+                mWeatherText = weather == null ? "" : weather.full();
+            }
+            boolean drawn = mGlyphs.update(number(ReadingKind.CPU), number(ReadingKind.RAM),
+                number(ReadingKind.BATTERY), mCharging, mWeatherText);
+            if (drawn || !mGlyphsTold) {
+                mGlyphsTold = true;
+                mSink.onGlyphs(mGlyphs);
+            }
+        } else {
+            mGlyphsTold = false;
+        }
         if (!mDrawnOnce || mOn != mDrawnShown || !java.util.Objects.equals(value, mDrawn)) {
             mDrawnOnce = true;
             mDrawnShown = mOn;
@@ -257,6 +299,17 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
             mSink.onSlot(mOn, value);
         }
         if (mCard) mSink.onAll(mSet);
+    }
+
+    /** {@code kind}'s whole-number reading, or {@link ReadingGlyphs#UNKNOWN} while it has none. */
+    private int number(@NonNull ReadingKind kind) {
+        ReadingValue value = mSet.get(kind);
+        if (value == null) return ReadingGlyphs.UNKNOWN;
+        try {
+            return Integer.parseInt(value.number);
+        } catch (NumberFormatException e) {
+            return ReadingGlyphs.UNKNOWN;
+        }
     }
 
     /** The window is going away: no source stays running for a bar that is gone. */
