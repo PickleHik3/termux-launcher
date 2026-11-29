@@ -744,6 +744,16 @@ public final class ControlBarView extends View {
     /** The leaving content's room, px: it stays on the bottom edge as it fades. */
     private int mSnapRoomPx;
     private boolean mSnapShown;
+    /**
+     * Whether the leaving state showed the glyph pill in two rows: then the pill is left out of both
+     * nodes and drawn on its own over the crossfade, its width and spread following the morph.
+     */
+    private boolean mReadingMorphOk;
+    /** The spread the morphing pill started from ({@link ReadingSpread}); its end is {@link #readingRestT()}. */
+    private float mReadingFromT = 1f;
+    /** Set while a node records: the pill is not part of it. */
+    private boolean mSkipReading;
+    @NonNull private final RectF mReadingDrawn = new RectF();
     /** Told when the bounds the morph wants change: the layout reads {@link #morphBoundsPx}. */
     @Nullable private Runnable mMorphListener;
 
@@ -928,16 +938,22 @@ public final class ControlBarView extends View {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
             || getWidth() <= 0 || getHeight() <= 0 || !isAttachedToWindow()) {
             mSnapShown = false;
+            mReadingMorphOk = false;
             return;
         }
+        mReadingFromT = readingMorphing() ? readingDrawnT() : readingRestT();
+        mReadingMorphOk = mKit.form == ControlBarForm.TWO_ROWS && !mReading.isEmpty()
+            && ReadingDrawer.glyphsShown(mReadingValue, mGlyphs);
         if (mSnapNode == null) mSnapNode = new android.graphics.RenderNode("control-bar-leaving");
         android.graphics.RenderNode node = (android.graphics.RenderNode) mSnapNode;
         int room = contentHeightPx();
         node.setPosition(0, 0, getWidth(), room);
         android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), room);
+        mSkipReading = mReadingMorphOk;
         try {
             drawContent(canvas);
         } finally {
+            mSkipReading = false;
             node.endRecording();
         }
         mSnapRoomPx = room;
@@ -1186,14 +1202,34 @@ public final class ControlBarView extends View {
         float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
         if (value == null) return design;
         if (mGlyphs != null && value.kind.isGlyph()) {
-            float density = dp(1f);
-            float cluster = ReadingGlyphLayout.rowWidthPx(density,
-                ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx));
-            return Math.max(design, cluster + 2f * dp(ReadingPill.END_PAD_DP));
+            return readingPillWidthPx(design, readingRestT(design));
         }
         String text = value.full();
         return ReadingPill.rowLengthPx(design, dp(READING_ICON_DP), dp(3f),
             text.isEmpty() ? 0f : readingTextWidth(text), dp(ReadingPill.END_PAD_DP));
+    }
+
+    /** The glyph pill's length at spread {@code t} ({@link ReadingSpread}), px. */
+    private float readingPillWidthPx(float designPx, float t) {
+        float density = dp(1f);
+        return ReadingSpread.pillWidthPx(designPx, density,
+            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP));
+    }
+
+    /**
+     * Where the readings stand at rest: spread out (0) on Home when its pill takes no more than its
+     * share of the row, compact (1) on a Workspace and in every other form.
+     */
+    private float readingRestT(float designPx) {
+        ControlBarRows rows = mRows;
+        boolean home = rows != null && rows.home && mKit.form == ControlBarForm.TWO_ROWS;
+        if (!home) return 1f;
+        return ReadingSpread.restT(true, readingPillWidthPx(designPx, 0f),
+            getWidth() - 2f * dp(SIDE_PAD_DP));
+    }
+
+    private float readingRestT() {
+        return readingRestT(dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP));
     }
 
     /** The rail's room for the reading's text across it. */
@@ -1399,16 +1435,44 @@ public final class ControlBarView extends View {
         int room = Math.max(1, contentHeightPx());
         arriving.setPosition(0, 0, getWidth(), room);
         android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
+        mSkipReading = readingMorphing();
         try {
             drawContent(fresh);
         } finally {
+            mSkipReading = false;
             arriving.endRecording();
         }
         arriving.setAlpha(shown);
         save = canvas.save();
         canvas.translate(0f, top);
         canvas.drawRenderNode(arriving);
+        if (readingMorphing()) drawMorphingReading(canvas, shown);
         canvas.restoreToCount(save);
+    }
+
+    /** Whether the glyph pill is being morphed on its own: it stands in two rows before and after. */
+    private boolean readingMorphing() {
+        return mSnapShown && mReadingMorphOk && mKit.form == ControlBarForm.TWO_ROWS
+            && !mReading.isEmpty() && ReadingDrawer.glyphsShown(mReadingValue, mGlyphs) && morphing();
+    }
+
+    /** The spread now: the morph's eased progress between where the pill started and where it rests. */
+    private float readingDrawnT() {
+        float shown = ControlBarMorph.ease(mMorph.fractionAt(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+        return ReadingSpread.tAt(mReadingFromT, readingRestT(), shown);
+    }
+
+    /**
+     * Draws the pill at the width and spread {@code t} gives, on the slot's end edge: nothing is laid
+     * out, a rect and a few numbers change per frame.
+     */
+    private void drawMorphingReading(@NonNull Canvas canvas, float progress) {
+        float t = ReadingSpread.tAt(mReadingFromT, readingRestT(), progress);
+        float design = dp(READING_WIDTH_DP);
+        mReadingDrawn.set(mReading.right - readingPillWidthPx(design, t), mReading.top,
+            mReading.right, mReading.bottom);
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReadingDrawn, t);
     }
 
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
@@ -1417,7 +1481,10 @@ public final class ControlBarView extends View {
         if (rows == null) return;
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
         mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, mTopRowTop, mTopRowBottom, mCarried);
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx);
+        if (!mSkipReading) {
+            mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
+                readingRestT());
+        }
         if (mDeckShown) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);

@@ -42,6 +42,10 @@ final class ReadingDrawer {
     @NonNull private final RectF mScratch;
     @NonNull private final Rect mIconBounds;
     @NonNull private final RectF mReading;
+    /** The pill being drawn: the slot's rect, or the morphing one. */
+    @NonNull private RectF mPill;
+    private float mSpreadT = 1f;
+    @NonNull private final float[] mSpread = new float[ReadingSpread.SIZE];
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons;
     @NonNull private final Text mReadingText;
     @NonNull private final ToolDrawer mTools;
@@ -75,6 +79,7 @@ final class ReadingDrawer {
         mScratch = kit.scratch;
         mIconBounds = kit.iconBounds;
         mReading = reading;
+        mPill = reading;
         mReadingIcons = readingIcons;
         mReadingText = readingText;
         mTools = tools;
@@ -115,12 +120,15 @@ final class ReadingDrawer {
      * reading under the icon, made smaller where the rail is narrower than it.
      */
     void drawReading(@NonNull Canvas canvas, @Nullable ReadingValue readingValue,
-                     @Nullable ReadingGlyphs glyphs, float weatherTextPx) {
-        if (mReading.isEmpty()) return;
-        float radius = Math.min(mReading.height(), mReading.width()) / 2f;
+                     @Nullable ReadingGlyphs glyphs, float weatherTextPx, @NonNull RectF pill,
+                     float spreadT) {
+        mPill = pill;
+        mSpreadT = spreadT;
+        if (mPill.isEmpty()) return;
+        float radius = Math.min(mPill.height(), mPill.width()) / 2f;
         // Its own backing, away from the ink: the reading stays legible at the bar's end, where
         // the wallpaper may be unlike the face the ink was chosen on (round 6).
-        mKit.capsule.draw(canvas, mReading, radius, ReadingPill.backingColor(mKit.ink), mKit.ink,
+        mKit.capsule.draw(canvas, mPill, radius, ReadingPill.backingColor(mKit.ink), mKit.ink,
             CapsuleLook.Role.STATUS);
         ReadingValue value = readingValue;
         if (value == null) return;
@@ -134,22 +142,22 @@ final class ReadingDrawer {
         if (mKit.form.isRail()) {
             // The icon over the number, the pair centred in the pill.
             float block = text.isEmpty() ? icon : icon + dp(2f) + textHeight();
-            float top = mReading.centerY() - block / 2f;
-            mScratch.set(mReading.left, top, mReading.right, top + icon);
+            float top = mPill.centerY() - block / 2f;
+            mScratch.set(mPill.left, top, mPill.right, top + icon);
             mTools.drawIcon(canvas, mReadingIcons.get(value.kind), mScratch, icon, mText.getColor());
             if (!text.isEmpty()) {
-                drawReadingText(canvas, text, mReading.centerX(), top + icon + dp(2f),
+                drawReadingText(canvas, text, mPill.centerX(), top + icon + dp(2f),
                     mReadingText.scale(text));
             }
             return;
         }
         float textWidth = text.isEmpty() ? 0f : mReadingText.width(text);
         float gap = text.isEmpty() ? 0f : dp(3f);
-        float left = mReading.centerX() - (icon + gap + textWidth) / 2f;
-        mScratch.set(left, mReading.top, left + icon, mReading.bottom);
+        float left = mPill.centerX() - (icon + gap + textWidth) / 2f;
+        mScratch.set(left, mPill.top, left + icon, mPill.bottom);
         mTools.drawIcon(canvas, mReadingIcons.get(value.kind), mScratch, icon, mText.getColor());
         if (!text.isEmpty()) drawReadingText(canvas, text, left + icon + gap + textWidth / 2f,
-            mReading.centerY() - textHeight() / 2f, 1f);
+            mPill.centerY() - textHeight() / 2f, 1f);
     }
 
     /**
@@ -166,28 +174,32 @@ final class ReadingDrawer {
         float weatherPx = ReadingGlyphLayout.weatherWidthPx(density, weatherTextPx);
         boolean rail = mKit.form.isRail();
         float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
-        float lineWidth = rail ? glyphsWidth : ReadingGlyphLayout.rowWidthPx(density, weatherPx);
+        ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT);
+        float lineWidth = rail ? glyphsWidth : mSpread[ReadingSpread.LINE_WIDTH];
         float weatherLine = size + dp(ReadingGlyphLayout.RAIL_LINE_GAP_DP);
         float block = rail && weatherPx > 0f ? weatherLine + textHeight() : size;
-        float top = rail ? mReading.centerY() - block / 2f : mReading.top;
-        float cy = rail ? top + size / 2f : mReading.centerY();
-        float x = mReading.centerX() - lineWidth / 2f;
-        float gap = dp(rail ? ReadingGlyphLayout.RAIL_GAP_DP : ReadingGlyphLayout.GAP_DP);
-        drawBodyGlyph(canvas, mCpuOutline, mCpuBody, x + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f, cy,
+        float top = rail ? mPill.centerY() - block / 2f : mPill.top;
+        float cy = rail ? top + size / 2f : mPill.centerY();
+        // Along a row the cells stand where ReadingSpread puts them at this frame's t; down the
+        // rail they keep their own fixed gap.
+        float x = mPill.centerX() - lineWidth / 2f;
+        float gap = dp(ReadingGlyphLayout.RAIL_GAP_DP);
+        float cpuX = rail ? x + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f : x + mSpread[ReadingSpread.CPU_CENTRE];
+        float ramX = rail ? x + dp(ReadingGlyphLayout.CPU_CELL_DP) + gap + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f
+            : x + mSpread[ReadingSpread.RAM_CENTRE];
+        float batteryX = rail ? x + dp(ReadingGlyphLayout.CPU_CELL_DP) + gap + dp(ReadingGlyphLayout.RAM_CELL_DP)
+            + gap + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f : x + mSpread[ReadingSpread.BATTERY_CENTRE];
+        drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cpuX, cy,
             size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
             glyphs.cpuStep(), mCpuFill);
-        x += dp(ReadingGlyphLayout.CPU_CELL_DP) + gap;
-        drawBodyGlyph(canvas, mRamOutline, mRamBody, x + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f, cy,
+        drawBodyGlyph(canvas, mRamOutline, mRamBody, ramX, cy,
             size, ReadingGlyphLayout.RAM_BODY_TOP, ReadingGlyphLayout.RAM_BODY_BOTTOM,
             glyphs.ramStep(), mRamFill);
-        x += dp(ReadingGlyphLayout.RAM_CELL_DP) + gap;
-        drawBatteryGlyph(canvas, x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f, cy, size,
+        drawBatteryGlyph(canvas, batteryX, cy, size,
             glyphs.batteryStep(), mBatteryFill, glyphs.charging());
         if (weatherPx <= 0f) return;
         float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
-        float dividerGap = dp(ReadingGlyphLayout.GAP_DP);
-        float left = rail ? mReading.centerX() - weatherPx / 2f
-            : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + dividerGap + dp(ReadingGlyphLayout.DIVIDER_DP) + dividerGap;
+        float left = rail ? mPill.centerX() - weatherPx / 2f : x + mSpread[ReadingSpread.WEATHER_LEFT];
         float lineCentre = rail ? top + weatherLine + textHeight() / 2f : cy;
         // The fine divider: down the capsule between the battery and the weather along a row, across
         // the cluster between the glyph line and the weather's line down the rail.
@@ -197,11 +209,11 @@ final class ReadingDrawer {
         if (rail) {
             float y = top + ReadingGlyphLayout.railDividerCentrePx(size, density) - line / 2f;
             float railInset = dp(ReadingGlyphLayout.RAIL_DIVIDER_INSET_DP);
-            mScratch.set(mReading.centerX() - glyphsWidth / 2f + railInset, y,
-                mReading.centerX() + glyphsWidth / 2f - railInset, y + line);
+            mScratch.set(mPill.centerX() - glyphsWidth / 2f + railInset, y,
+                mPill.centerX() + glyphsWidth / 2f - railInset, y + line);
         } else {
-            float dx = left - dividerGap - line;
-            mScratch.set(dx, mReading.top + inset, dx + line, mReading.bottom - inset);
+            float dx = x + mSpread[ReadingSpread.DIVIDER_LEFT];
+            mScratch.set(dx, mPill.top + inset, dx + line, mPill.bottom - inset);
         }
         canvas.drawRect(mScratch, mFill);
         mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
