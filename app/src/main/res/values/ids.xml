@@ -69,4 +69,7 @@
     <item name="layered_photo_clock_size" type="id" />
     <item name="layered_photo_clock_height" type="id" />
     <item name="layered_photo_clock_date" type="id" />
+    <item name="layered_photo_tap_hint" type="id" />
+    <item name="layered_photo_tap_undo" type="id" />
+    <item name="layered_photo_tap_reset" type="id" />
 </resources>

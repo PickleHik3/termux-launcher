@@ -49,8 +49,64 @@ public final class LayeredPhotoPreviewView extends View {
     @Nullable private Bitmap mCutPhoto;
     private final RectF mCutShown = new RectF();
 
+    // Tap-to-choose (ticket 475).
+    /** Hears a tap on the photo, at 0..1 across the photo bitmap. */
+    public interface TapListener {
+        void onTap(float x, float y);
+    }
+
+    @Nullable private TapListener mTapListener;
+    private final Matrix mInverse = new Matrix();
+    private final float[] mPoint = new float[2];
+    private float mDownX;
+    private float mDownY;
+    private final int mTouchSlop;
+
     public LayeredPhotoPreviewView(@NonNull Context context) {
         super(context);
+        mTouchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+    }
+
+    /**
+     * Taps on the photo go to {@code listener} (null: the preview takes no taps), and the front is
+     * tinted over the clock's cut too, so what is in front shows while choosing.
+     */
+    public void setTapListener(@Nullable TapListener listener) {
+        if (mTapListener == listener) return;
+        mTapListener = listener;
+        setClickable(listener != null);
+        invalidate();
+    }
+
+    @Override
+    public boolean onTouchEvent(@NonNull android.view.MotionEvent event) {
+        TapListener listener = mTapListener;
+        Bitmap photo = mPhoto;
+        if (listener == null || photo == null || mShown.isEmpty()) return super.onTouchEvent(event);
+        switch (event.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                mDownX = event.getX();
+                mDownY = event.getY();
+                return mShown.contains(mDownX, mDownY);
+            case android.view.MotionEvent.ACTION_UP:
+                if (Math.abs(event.getX() - mDownX) > mTouchSlop || Math.abs(event.getY() - mDownY) > mTouchSlop
+                    || !mShown.contains(event.getX(), event.getY()) || !mPhotoMatrix.invert(mInverse)) {
+                    return true;
+                }
+                mPoint[0] = event.getX();
+                mPoint[1] = event.getY();
+                mInverse.mapPoints(mPoint);
+                performClick();
+                listener.onTap(mPoint[0] / photo.getWidth(), mPoint[1] / photo.getHeight());
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    @Override
+    public boolean performClick() {
+        return super.performClick();
     }
 
     /** The colours of the depth overlay and of the front. */
@@ -158,7 +214,8 @@ public final class LayeredPhotoPreviewView extends View {
         canvas.drawBitmap(photo, mPhotoMatrix, mPhotoPaint);
         if (mShowDepth) drawOverlay(canvas, mDepth, photo, mDepthPaint);
         if (drawClock(canvas, photo)) {
-            // The cut is what shows the front: no tint over it.
+            // The cut is what shows the front: no tint over it, except while choosing what is in front.
+            if (mTapListener != null && mShowFront) drawOverlay(canvas, mFront, photo, mFrontPaint);
             canvas.restoreToCount(save);
             return;
         }

@@ -27,6 +27,8 @@ import com.termux.R;
 import com.termux.ai.LayeredMaker;
 import com.termux.ai.LayeredRecut;
 import com.termux.ai.LayeredStore;
+import com.termux.ai.LayeredTapping;
+import com.termux.ai.LayeredTaps;
 import com.termux.ai.TaiLayeredPhoto;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.notice.AppNotice;
@@ -77,11 +79,17 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     private static final String STATE_CLOCK_HEIGHT = "layered_clock_height";
     private static final String STATE_CLOCK_COLOUR = "layered_clock_colour";
     private static final String STATE_CLOCK_DATE = "layered_clock_date";
+    private static final String STATE_TAPS = "layered_taps";
+    private static final String STATE_TAP_NEXT = "layered_tap_next";
 
     /** The longest side the depth map and the front are held at for the preview. */
     private static final int OVERLAY_MAX_SIDE = 1024;
     /** How long the slider rests before the front is cut again. */
     private static final long RECUT_DELAY_MS = 80L;
+
+    /** Taps run here, one at a time, beside the worker so a tap never waits behind a picture load. */
+    private static final ExecutorService TAPS = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
+        new LinkedBlockingQueue<>());
 
     /** One worker for every instance; its thread ends when idle. */
     private static final ExecutorService WORKER = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
@@ -143,6 +151,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             case DOWNLOAD: return R.string.layered_photo_step_download;
             case DEPTH: return R.string.layered_photo_step_depth;
             case SUBJECT: return R.string.layered_photo_step_subject;
+            case OBJECTS: return R.string.layered_photo_step_objects;
             case FILL: return R.string.layered_photo_step_fill;
             case SAVE: return R.string.layered_photo_step_save;
             default: return R.string.layered_photo_step_starting;
@@ -202,6 +211,26 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     private boolean mLoading;
     private boolean mDestroyed;
 
+    // Tap-to-choose (ticket 475), main thread.
+    /** The taps before Apply; null until the made photo's choices are read (or restored). */
+    @Nullable private LayeredTapDraft mTapDraft;
+    @Nullable private java.util.List<LayeredTaps.Tap> mRestoredTaps;
+    private int mRestoredNextId;
+    /** The automatic subject at preview size, and the front it makes with the taps now. */
+    @Nullable private byte[] mAutoPlane;
+    @Nullable private byte[] mFrontPlane;
+    private int mPlaneWidth;
+    private int mPlaneHeight;
+    /** Each tap's object at the automatic plane's size, by tap id. */
+    private final java.util.Map<Integer, byte[]> mObjects = new java.util.HashMap<>();
+    /** Bumped per combine, so only the newest one lands. */
+    private int mCombineGeneration;
+    /** What the tap in flight is doing (a string), or 0. */
+    @StringRes private int mTapStatus;
+    /** Why the last tap did not change the front (a string), or 0. */
+    @StringRes private int mTapFailure;
+    private final LayeredPhotoPreviewView.TapListener mTapListener = this::onPreviewTap;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -224,6 +253,14 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
         wireClock();
+        mScreen.undo.setOnClickListener(v -> {
+            LayeredTapDraft draft = mTapDraft;
+            if (draft != null && draft.undo()) onTapsChanged();
+        });
+        mScreen.reset.setOnClickListener(v -> {
+            LayeredTapDraft draft = mTapDraft;
+            if (draft != null && draft.reset()) onTapsChanged();
+        });
 
         Intent intent = getIntent();
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
@@ -244,6 +281,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                     savedInstanceState.getFloat(STATE_CLOCK_SIZE), savedInstanceState.getFloat(STATE_CLOCK_HEIGHT),
                     savedInstanceState.getInt(STATE_CLOCK_COLOUR), 0,
                     savedInstanceState.getBoolean(STATE_CLOCK_DATE));
+            }
+            if (savedInstanceState.containsKey(STATE_TAPS)) {
+                mRestoredTaps = LayeredTaps.fromText(savedInstanceState.getString(STATE_TAPS));
+                mRestoredNextId = savedInstanceState.getInt(STATE_TAP_NEXT);
             }
             if (mId != null || mHasPhoto) load();
             if (mHasPhoto && mId == null) queryMissing();
@@ -298,6 +339,11 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             out.putInt(STATE_CLOCK_COLOUR, clock.colour);
             out.putBoolean(STATE_CLOCK_DATE, clock.date);
         }
+        LayeredTapDraft draft = mTapDraft;
+        if (draft != null) {
+            out.putString(STATE_TAPS, LayeredTaps.toText(draft.taps()));
+            out.putInt(STATE_TAP_NEXT, draft.nextId());
+        }
     }
 
     @Override
@@ -305,6 +351,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         super.onDestroy();
         mDestroyed = true;
         mMain.removeCallbacks(mRecut);
+        LayeredTapDraft draft = mTapDraft;
+        if (draft != null && draft.running() && isFinishing()) {
+            // Leaving: the tap in flight is for nobody; nothing of it stays in the runtime.
+            Context app = getApplicationContext();
+            WORKER.execute(() -> LayeredTapping.cancel(app));
+        }
+        mScreen.preview.setTapListener(null);
         mScreen.preview.setPhoto(null, null);
         mScreen.preview.setDepth(null);
         mScreen.preview.setFront(null);
@@ -315,6 +368,9 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         mDepth = null;
         mFront = null;
         mDepthPlane = null;
+        mAutoPlane = null;
+        mFrontPlane = null;
+        mObjects.clear();
     }
 
     // ---- The maker ----------------------------------------------------------------------------
@@ -501,8 +557,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             : Float.NaN;
         Context app = getApplicationContext();
         LayeredStore.Clock clock = clockToSave();
+        LayeredTapDraft draft = mTapDraft;
+        java.util.List<LayeredTaps.Tap> taps = draft != null && draft.changed() && made != null && !made.depthCut
+            ? draft.taps() : null;
         WORKER.execute(() -> {
             boolean ok = Float.isNaN(level) || LayeredRecut.commit(app, id, level);
+            // The front made again from the automatic subject and the taps, before the clock is saved.
+            if (ok && taps != null) ok = LayeredTapping.commit(app, id, taps);
             // The clock is saved with the wallpaper before it is set, so the set draws it.
             if (ok && clock != null) ok = LayeredStore.writeClock(LayeredStore.dir(app, id), clock);
             String error = ok ? LayeredPhotoWallpaper.applyNow(app, id) : "recut_failed";
@@ -585,6 +646,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 end = 0;
                 break;
         }
+        if (s.tapTool && mTapStatus != 0) message = getString(mTapStatus);
+        else if (s.tapTool && mTapFailure != 0) message = getString(mTapFailure);
         LayeredPhotoScreen.setText(screen.step, title);
         LayeredPhotoScreen.setText(screen.message, message);
         setVisible(screen.progress, working);
@@ -594,6 +657,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         }
         setVisible(screen.sliderBox, s.slider && mDepthPlane != null);
         setVisible(screen.extras, s.clockControls() && mClockDraft != null);
+        boolean tapping = s.tapTool && mTapDraft != null && mAutoPlane != null;
+        setVisible(screen.tapBox, tapping);
+        screen.preview.setTapListener(tapping && !mApplying ? mTapListener : null);
+        if (tapping) screen.showTapButtons(mTapDraft.canUndo(), mTapDraft.canUndo());
         LayeredPhotoScreen.setButton(screen.start, start);
         LayeredPhotoScreen.setButton(screen.end, end);
         screen.preview.setShown(s.showDepth, s.showFront);
@@ -625,6 +692,12 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         @Nullable LayeredStore.Clock clock;
         float level = Float.NaN;
         boolean unfinished;
+        // Tap-to-choose: the automatic subject at preview size, the saved taps and every tap's object.
+        @Nullable byte[] autoPlane;
+        int autoWidth;
+        int autoHeight;
+        @Nullable java.util.List<LayeredTaps.Tap> savedTaps;
+        @Nullable java.util.Map<Integer, byte[]> objects;
     }
 
     /** Reads what the photo's folder (or the pending photo) holds now, off the main thread. */
@@ -639,8 +712,9 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         int have = mLoaded;
         int width = mScreenWidth;
         int height = mScreenHeight;
+        boolean wantTaps = mTapDraft == null;
         WORKER.execute(() -> {
-            Loaded loaded = read(app, id, have, want, width, height, running);
+            Loaded loaded = read(app, id, have, want, width, height, running, wantTaps);
             mMain.post(() -> onLoaded(id, loaded));
         });
     }
@@ -648,7 +722,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     @WorkerThread
     @NonNull
     private static Loaded read(@NonNull Context app, @Nullable String id, int have, int want, int width,
-                               int height, boolean running) {
+                               int height, boolean running, boolean wantTaps) {
         Loaded out = new Loaded();
         File dir = null;
         if (id != null) {
@@ -667,9 +741,11 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         if (dir != null) {
             LayeredStore.Choices choices = LayeredStore.readChoices(dir);
             if (choices != null && choices.made && LayeredStore.isMade(dir)) {
-                out.made = new LayeredMaking.Made(choices.front == LayeredStore.Front.DEPTH, choices.empty);
+                boolean tappable = choices.front == LayeredStore.Front.SUBJECT;
+                out.made = new LayeredMaking.Made(choices.front == LayeredStore.Front.DEPTH, choices.empty, tappable);
                 out.level = choices.level;
                 out.clock = choices.clock;
+                if (tappable && wantTaps) readTaps(dir, choices, out);
             } else if (!running && !LayeredMaker.get(app).isMaking(id)) {
                 out.unfinished = true;
             }
@@ -708,6 +784,31 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             if (gray != null) out.front = alpha(gray.pixels, gray.width, gray.height);
         }
         return out;
+    }
+
+    /** The automatic subject and every tap's object the folder holds, for the tap tool. */
+    @WorkerThread
+    private static void readTaps(@NonNull File dir, @NonNull LayeredStore.Choices choices, @NonNull Loaded out) {
+        File auto = new File(dir, LayeredStore.SUBJECT_AUTO_FILE);
+        if (!auto.isFile()) auto = new File(dir, LayeredStore.SUBJECT_FILE);
+        Gray gray = auto.isFile() ? gray(auto) : null;
+        if (gray == null) return;
+        out.autoPlane = gray.pixels;
+        out.autoWidth = gray.width;
+        out.autoHeight = gray.height;
+        out.savedTaps = choices.taps;
+        out.objects = new java.util.HashMap<>();
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            int tapId = LayeredTaps.idOfFile(file.getName());
+            if (tapId <= 0 || out.objects.size() >= 2 * LayeredTaps.MAX_TAPS) continue;
+            Gray object = gray(file);
+            if (object != null) {
+                out.objects.put(tapId, LayeredTaps.fit(object.pixels, object.width, object.height, gray.width,
+                    gray.height));
+            }
+        }
     }
 
     @MainThread
@@ -757,12 +858,145 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                     * LayeredPhotoScreen.SLIDER_MAX));
             }
             if (mSliderMoved) recut();
+            if (loaded.autoPlane != null && loaded.objects != null && mTapDraft == null) {
+                mAutoPlane = loaded.autoPlane;
+                mPlaneWidth = loaded.autoWidth;
+                mPlaneHeight = loaded.autoHeight;
+                mObjects.clear();
+                mObjects.putAll(loaded.objects);
+                java.util.List<LayeredTaps.Tap> saved = loaded.savedTaps == null
+                    ? java.util.Collections.<LayeredTaps.Tap>emptyList() : loaded.savedTaps;
+                mTapDraft = new LayeredTapDraft(saved, mRestoredTaps != null ? mRestoredTaps : saved, mRestoredNextId);
+                mRestoredTaps = null;
+                combine();
+            }
         } else if (loaded.unfinished && mMake == null && mStartFailure == null) {
             // A folder whose make ended without this screen: it can be made again from what it holds.
             mStartFailure = "unfinished";
         }
         refreshClock();
         render();
+    }
+
+    // ---- Tap to choose -------------------------------------------------------------------------
+
+    /** A tap on the preview while the tap tool shows: runs now, or waits in place of any waiting tap. */
+    @MainThread
+    private void onPreviewTap(float x, float y) {
+        LayeredTapDraft draft = mTapDraft;
+        if (draft == null || mApplying || mDestroyed) return;
+        if (draft.full()) {
+            mTapFailure = R.string.layered_photo_tap_failed_too_many;
+            render();
+            return;
+        }
+        if (draft.offer(x, y)) runTap(x, y);
+    }
+
+    /**
+     * Runs one tap off the main thread: whether it adds or removes is read from the front as it is
+     * now; the object comes back at the automatic plane's size and the front is combined again.
+     */
+    @MainThread
+    private void runTap(float x, float y) {
+        LayeredTapDraft draft = mTapDraft;
+        String id = mId;
+        byte[] front = mFrontPlane != null ? mFrontPlane : mAutoPlane;
+        if (draft == null || id == null || front == null) return;
+        int w = mPlaneWidth;
+        int h = mPlaneHeight;
+        boolean add = !LayeredTaps.inFront(front, w, h, x, y);
+        int tapId = draft.takeId();
+        mTapStatus = R.string.layered_photo_tap_finding;
+        mTapFailure = 0;
+        render();
+        Context app = getApplicationContext();
+        TAPS.execute(() -> {
+            LayeredTapping.Outcome outcome = LayeredTapping.tap(app, id, tapId, x, y,
+                () -> mMain.post(() -> {
+                    if (mDestroyed) return;
+                    mTapStatus = R.string.layered_photo_tap_objects;
+                    render();
+                }));
+            byte[] object = null;
+            if (outcome.ok && outcome.object != null) {
+                Gray gray = gray(outcome.object);
+                if (gray != null) object = LayeredTaps.fit(gray.pixels, gray.width, gray.height, w, h);
+            }
+            byte[] found = object;
+            mMain.post(() -> onTapDone(id, new LayeredTaps.Tap(tapId, x, y, add), found, outcome.code));
+        });
+    }
+
+    @MainThread
+    private void onTapDone(@NonNull String id, @NonNull LayeredTaps.Tap tap, @Nullable byte[] object,
+                           @NonNull String code) {
+        LayeredTapDraft draft = mTapDraft;
+        if (mDestroyed || draft == null || !id.equals(mId)) return;
+        mTapStatus = 0;
+        if (object != null) {
+            mObjects.put(tap.id, object);
+            mTapFailure = 0;
+        } else {
+            mTapFailure = tapFailureText(LayeredMaking.tapReasonOf(code));
+        }
+        LayeredTapDraft.Point next = draft.finished(object != null ? tap : null);
+        if (object != null) combine();
+        render();
+        if (next != null) runTap(next.x, next.y);
+    }
+
+    @StringRes
+    static int tapFailureText(@NonNull LayeredMaking.TapReason reason) {
+        switch (reason) {
+            case NOTHING_FOUND: return R.string.layered_photo_tap_failed_nothing;
+            case BUSY: return R.string.layered_photo_failed_busy;
+            case MEMORY: return R.string.layered_photo_failed_memory;
+            case MISSING: return R.string.layered_photo_tap_failed_missing;
+            case TOO_MANY: return R.string.layered_photo_tap_failed_too_many;
+            default: return R.string.layered_photo_tap_failed_other;
+        }
+    }
+
+    /** Undo or reset changed the taps: the front is combined again, no model runs. */
+    @MainThread
+    private void onTapsChanged() {
+        mTapFailure = 0;
+        combine();
+        render();
+    }
+
+    /**
+     * The front from the automatic subject and the taps as they stand, made on the worker into a
+     * picture no larger than the automatic plane ({@link #OVERLAY_MAX_SIDE}); only the newest lands.
+     */
+    @MainThread
+    private void combine() {
+        LayeredTapDraft draft = mTapDraft;
+        byte[] auto = mAutoPlane;
+        if (draft == null || auto == null || mDestroyed) return;
+        int w = mPlaneWidth;
+        int h = mPlaneHeight;
+        java.util.List<LayeredTaps.Tap> taps = draft.taps();
+        java.util.List<byte[]> objects = new java.util.ArrayList<>(taps.size());
+        for (LayeredTaps.Tap tap : taps) objects.add(mObjects.get(tap.id));
+        int generation = ++mCombineGeneration;
+        WORKER.execute(() -> {
+            byte[] plane = LayeredTaps.combine(auto, w, h, taps, objects);
+            Bitmap front = alpha(plane, w, h);
+            mMain.post(() -> {
+                if (mDestroyed || generation != mCombineGeneration || front == null) {
+                    recycle(front);
+                    return;
+                }
+                mFrontPlane = plane;
+                Bitmap old = mFront;
+                mFront = front;
+                mScreen.preview.setFront(front);
+                recycle(old);
+                mLoaded = Math.max(mLoaded, 3);
+            });
+        });
     }
 
     // ---- The wallpaper clock ------------------------------------------------------------------

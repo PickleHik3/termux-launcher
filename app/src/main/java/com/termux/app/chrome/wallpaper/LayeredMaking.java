@@ -31,7 +31,7 @@ public final class LayeredMaking {
     }
 
     /** The named steps the preview shows. */
-    public enum Step { STARTING, DOWNLOAD, DEPTH, SUBJECT, FILL, SAVE }
+    public enum Step { STARTING, DOWNLOAD, DEPTH, SUBJECT, OBJECTS, FILL, SAVE }
 
     /** A failure as the user reads it. */
     public enum Reason { CONNECTION, NO_SPACE, WAITING_FOR_WIFI, BUSY, MEMORY, PHOTO, SAVE, OTHER }
@@ -70,10 +70,17 @@ public final class LayeredMaking {
         final boolean depthCut;
         /** No usable front: the clock goes on top. */
         final boolean empty;
+        /** The front is the subject model's: tap-to-choose edits it. */
+        final boolean tappable;
 
         public Made(boolean depthCut, boolean empty) {
+            this(depthCut, empty, false);
+        }
+
+        public Made(boolean depthCut, boolean empty, boolean tappable) {
             this.depthCut = depthCut;
             this.empty = empty;
+            this.tappable = tappable;
         }
     }
 
@@ -97,6 +104,8 @@ public final class LayeredMaking {
         public final boolean canApply;
         public final boolean canStop;
         public final boolean canRetry;
+        /** Tap-to-choose: tapping the preview adds or removes what is in front. */
+        public final boolean tapTool;
 
         Shown(@NonNull Kind kind, @NonNull Step step, int percent, long downloadBytes, @Nullable Reason reason,
               boolean showDepth, boolean showFront, boolean frontEmpty, boolean slider, boolean canApply,
@@ -113,6 +122,23 @@ public final class LayeredMaking {
             this.canApply = canApply;
             this.canStop = canStop;
             this.canRetry = canRetry;
+            this.tapTool = false;
+        }
+
+        Shown(@NonNull Shown base, boolean tapTool) {
+            this.kind = base.kind;
+            this.step = base.step;
+            this.percent = base.percent;
+            this.downloadBytes = base.downloadBytes;
+            this.reason = base.reason;
+            this.showDepth = base.showDepth;
+            this.showFront = base.showFront || tapTool;
+            this.frontEmpty = base.frontEmpty;
+            this.slider = base.slider;
+            this.canApply = base.canApply;
+            this.canStop = base.canStop;
+            this.canRetry = base.canRetry;
+            this.tapTool = tapTool;
         }
 
         /**
@@ -153,7 +179,7 @@ public final class LayeredMaking {
                 case DONE:
                     boolean depthCut = made != null ? made.depthCut : "depth".equals(make.front);
                     boolean empty = made != null ? made.empty : make.empty;
-                    return ready(depthCut, empty);
+                    return withTaps(ready(depthCut, empty), made);
                 case FAILED:
                     return new Shown(Kind.FAILED, stepOf(make.step), make.stepPercent, 0L, reasonOf(make.code),
                         false, false, false, false, false, false, true);
@@ -164,7 +190,7 @@ public final class LayeredMaking {
                     break;
             }
         }
-        if (made != null) return ready(made.depthCut, made.empty);
+        if (made != null) return withTaps(ready(made.depthCut, made.empty), made);
         if (!hasPhoto) {
             return new Shown(Kind.PICKING, Step.STARTING, 0, 0L, null, false, false, false, false, false, false,
                 false);
@@ -181,8 +207,8 @@ public final class LayeredMaking {
     private static Shown running(@NonNull Make make) {
         Step step = stepOf(make.step);
         // The depth map is drawn once its step is behind; the front once the subject's is.
-        boolean depth = step == Step.SUBJECT || step == Step.FILL || step == Step.SAVE;
-        boolean front = step == Step.FILL || step == Step.SAVE;
+        boolean depth = step == Step.SUBJECT || step == Step.OBJECTS || step == Step.FILL || step == Step.SAVE;
+        boolean front = step == Step.OBJECTS || step == Step.FILL || step == Step.SAVE;
         Kind kind = step == Step.DOWNLOAD ? Kind.DOWNLOADING : Kind.MAKING;
         return new Shown(kind, step, clamp(make.stepPercent), 0L, null, depth, front, false, false, false, true,
             false);
@@ -193,6 +219,42 @@ public final class LayeredMaking {
         return new Shown(Kind.READY, Step.SAVE, 100, 0L, null, true, !empty, empty, depthCut, true, false, false);
     }
 
+    /** A ready photo with the tap tool when its folder says its front is the subject model's; it then always highlights the front. */
+    @NonNull
+    private static Shown withTaps(@NonNull Shown ready, @Nullable Made made) {
+        return made != null && made.tappable && !made.depthCut ? new Shown(ready, true) : ready;
+    }
+
+    /** Why a tap did not change the front, as the user reads it. */
+    public enum TapReason { NOTHING_FOUND, BUSY, MEMORY, MISSING, TOO_MANY, OTHER }
+
+    /** The tap's failure code as a plain reason. */
+    @NonNull
+    public static TapReason tapReasonOf(@NonNull String code) {
+        switch (code) {
+            case "nothing_found":
+                return TapReason.NOTHING_FOUND;
+            case "depth_busy":
+            case "runtime_busy":
+            case "make_busy":
+                return TapReason.BUSY;
+            case "insufficient_memory":
+            case "out_of_memory":
+                return TapReason.MEMORY;
+            case "subject_model_missing":
+            case "model_unusable":
+            case "download_failed":
+            case "download_start_failed":
+            case "download_paused":
+            case "no_space":
+                return TapReason.MISSING;
+            case "too_many":
+                return TapReason.TOO_MANY;
+            default:
+                return TapReason.OTHER;
+        }
+    }
+
     /** The engine's step label as a named step; an unknown or empty one is the start. */
     @NonNull
     static Step stepOf(@NonNull String label) {
@@ -200,6 +262,7 @@ public final class LayeredMaking {
             case "download": return Step.DOWNLOAD;
             case "depth": return Step.DEPTH;
             case "subject": return Step.SUBJECT;
+            case "objects": return Step.OBJECTS;
             case "fill": return Step.FILL;
             case "save": return Step.SAVE;
             default: return Step.STARTING;

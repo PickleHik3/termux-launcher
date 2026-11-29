@@ -44,7 +44,12 @@ public final class LayeredPhotoScreen {
     @NonNull public final TextView message;
     @NonNull public final LinearLayout sliderBox;
     @NonNull public final SeekBar slider;
-    /** Room for the controls: the wallpaper clock's now, tap to choose and tilt later. */
+    /** Tap-to-choose: one line saying what a tap does, then undo and back-to-the-subject glyphs. */
+    @NonNull public final LinearLayout tapBox;
+    @NonNull public final TextView tapHint;
+    @NonNull public final android.widget.ImageView undo;
+    @NonNull public final android.widget.ImageView reset;
+    /** Room for the controls: the wallpaper clock's now, tilt later. */
     @NonNull public final LinearLayout extras;
     @NonNull public final TextView start;
     @NonNull public final TextView end;
@@ -153,6 +158,22 @@ public final class LayeredPhotoScreen {
         more.setText(R.string.layered_photo_more_in_front);
         more.setGravity(Gravity.END);
         ends.addView(more, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        tapBox = new LinearLayout(context);
+        tapBox.setOrientation(LinearLayout.HORIZONTAL);
+        tapBox.setGravity(Gravity.CENTER_VERTICAL);
+        tapBox.setVisibility(View.GONE);
+        column.addView(tapBox, wrapRow());
+        tapHint = text(context, dress.textColor, 14, false);
+        tapHint.setId(R.id.layered_photo_tap_hint);
+        tapHint.setText(R.string.layered_photo_tap_hint);
+        tapBox.addView(tapHint, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        undo = glyph(context, R.drawable.ic_rl_undo, R.string.layered_photo_tap_undo, dress.textColor, target);
+        undo.setId(R.id.layered_photo_tap_undo);
+        tapBox.addView(undo, new LinearLayout.LayoutParams(target, target));
+        reset = glyph(context, R.drawable.ic_rl_reset, R.string.layered_photo_tap_reset, dress.textColor, target);
+        reset.setId(R.id.layered_photo_tap_reset);
+        tapBox.addView(reset, new LinearLayout.LayoutParams(target, target));
 
         extras = new LinearLayout(context);
         extras.setOrientation(LinearLayout.VERTICAL);
@@ -316,6 +337,40 @@ public final class LayeredPhotoScreen {
     @NonNull
     View bar() {
         return (View) start.getParent();
+    }
+
+    /** Shows whether undo and reset can act: dimmed and refusing taps when not. Sets only what changed. */
+    public void showTapButtons(boolean canUndo, boolean canReset) {
+        enable(undo, canUndo);
+        enable(reset, canReset);
+    }
+
+    private static void enable(@NonNull View view, boolean enabled) {
+        if (view.isEnabled() == enabled) return;
+        view.setEnabled(enabled);
+        view.setAlpha(enabled ? 1f : 0.38f);
+    }
+
+    /** A glyph button: a touch target square, the glyph tinted, its action named for the screen reader. */
+    @NonNull
+    private static android.widget.ImageView glyph(@NonNull Context context, int drawable, int description,
+                                                  int tint, int target) {
+        android.widget.ImageView view = new android.widget.ImageView(context);
+        view.setImageResource(drawable);
+        view.setImageTintList(ColorStateList.valueOf(tint));
+        view.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        view.setContentDescription(context.getString(description));
+        view.setMinimumWidth(target);
+        view.setMinimumHeight(target);
+        TypedArray a = context.obtainStyledAttributes(new int[] {android.R.attr.selectableItemBackgroundBorderless});
+        try {
+            view.setBackground(a.getDrawable(0));
+        } finally {
+            a.recycle();
+        }
+        view.setClickable(true);
+        view.setFocusable(true);
+        return view;
     }
 
     /** A switch row: its title single-line, at least a touch target tall, tinted by the accent. */
