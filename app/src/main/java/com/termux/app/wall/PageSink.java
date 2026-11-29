@@ -78,6 +78,12 @@ public final class PageSink {
     public static final float REFUSED_DEPTH = 1f / 3f;
 
     /**
+     * How deep the tiling desktop's border hold sinks the window by the time it fires: the edge
+     * glow carries the signal, so the sink is the quieter half of it.
+     */
+    public static final float HOLD_DEPTH = 0.6f;
+
+    /**
      * {@link #forHold(float, float)} down to {@code depth} instead of fully down: a hold with
      * nowhere to go passes {@link #REFUSED_DEPTH}, eases in the same way, and stays there.
      */
