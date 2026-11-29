@@ -93,10 +93,36 @@ final class LinuxTextFieldPolicy {
         return phone ? Action.RAISE_PHONE : Action.RAISE;
     }
 
+    /** Why a field is left: the keyboard is the Workspace's, so only a field itself may lower it. */
+    enum Cause {
+        /** The field closed or the app dropped it while its window held the keys. */
+        FIELD_DEACTIVATED,
+        /** The window is gone. */
+        WINDOW_GONE,
+        /** Focus moved to another window (or a terminal): the keyboard stays as it is. */
+        WINDOW_LOST_FOCUS
+    }
+
     /** Window {@code id}'s field lost focus, or the window went. */
     Action left(long id) {
+        return left(id, Cause.FIELD_DEACTIVATED);
+    }
+
+    /**
+     * Window {@code id}'s field was left for {@code cause}. Moving between windows never lowers
+     * the keyboard: the field is forgotten and the keyboard stays as the user has it; a phone
+     * keyboard only hands the window's input connection back.
+     */
+    Action left(long id, Cause cause) {
         if (id == 0 || id != fieldId) return Action.NONE;
         fieldId = 0;
+        if (cause == Cause.WINDOW_LOST_FOCUS) {
+            lowerPending = false;
+            boolean wasPhone = phone;
+            phone = false;
+            raised = false;
+            return wasPhone ? Action.RELEASE_PHONE : Action.NONE;
+        }
         if (!raised && !phone) return Action.NONE;
         lowerPending = true;
         return Action.LOWER_SOON;

@@ -1009,7 +1009,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         attention.clear((int) id);
         icons.drop(id);
         idle.forget(id);
-        applyTextField(textFields.left(id));
+        applyTextField(textFields.left(id, LinuxTextFieldPolicy.Cause.WINDOW_GONE));
         if (focusedId == id) focusedId = 0;
         if (boundId == id) boundId = 0;
         if (w.inRow) host.removeWindow(id);
@@ -2175,7 +2175,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             fieldPurpose = purpose;
         }
         if (!active) {
-            applyTextField(textFields.left(id));
+            // Focus moved on (to a terminal or another window) before the app said so: the
+            // field goes with its window, not with the user's keyboard.
+            applyTextField(textFields.left(id, holdsKeys(id)
+                ? LinuxTextFieldPolicy.Cause.FIELD_DEACTIVATED
+                : LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
             return;
         }
         PageHost pages = host.pageHost();

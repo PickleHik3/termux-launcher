@@ -38,6 +38,33 @@ public class LinuxTextFieldPolicyTest {
     }
 
     @Test
+    public void focusMovingToAnotherWindowKeepsTheKeyboardUp() {
+        p.focused(3, true, true, false);
+        assertEquals(Action.NONE, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
+        assertEquals(Action.NONE, p.lowerDue(true));
+    }
+
+    @Test
+    public void focusMovingOnHandsAPhoneKeyboardsConnectionBackWithoutLoweringIt() {
+        p.focused(3, true, false, false);
+        assertEquals(Action.RELEASE_PHONE, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_LOST_FOCUS));
+        assertEquals(Action.NONE, p.lowerDue(true));
+    }
+
+    @Test
+    public void aFieldDeactivatedInItsFocusedWindowStillLowersWhatItRaised() {
+        p.focused(3, true, true, false);
+        assertEquals(Action.LOWER_SOON, p.left(3, LinuxTextFieldPolicy.Cause.FIELD_DEACTIVATED));
+        assertEquals(Action.LOWER, p.lowerDue(true));
+    }
+
+    @Test
+    public void aWindowClosedLowersWhatItsFieldRaised() {
+        p.focused(3, true, true, false);
+        assertEquals(Action.LOWER_SOON, p.left(3, LinuxTextFieldPolicy.Cause.WINDOW_GONE));
+    }
+
+    @Test
     public void aKeyboardTheUserOpenedStaysUp() {
         assertEquals(Action.NONE, p.focused(3, true, true, true));
         assertEquals(Action.NONE, p.left(3));
