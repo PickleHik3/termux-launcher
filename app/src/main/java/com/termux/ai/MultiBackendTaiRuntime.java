@@ -345,8 +345,9 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     @NonNull
     public SubjectMaker.Result makeSubject(@NonNull TaiModelSpec spec, @NonNull File photo, @NonNull File model,
                                            @NonNull File out, @NonNull String accelerator,
-                                           @NonNull SubjectMemoryGuard.Probe memory, @NonNull DepthMaker.Progress progress) {
-        SubjectMaker maker = new SubjectMaker(memory);
+                                           @NonNull SubjectMemoryGuard.Probe memory, @NonNull SubjectMemoryGuard.Killer killer,
+                                           @NonNull DepthMaker.Progress progress) {
+        SubjectMaker maker = new SubjectMaker(memory, killer);
         synchronized (subjectLock) {
             if (subjectRun != null) {
                 return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id, accelerator);

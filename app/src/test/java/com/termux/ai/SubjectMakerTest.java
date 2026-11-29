@@ -272,6 +272,33 @@ public class SubjectMakerTest {
     }
 
     @Test
+    public void memoryUnderTheHardFloorEndsTheProcessThroughTheInjectedKiller() throws Exception {
+        FakeGraph graph = new FakeGraph();
+        FakeProbe probe = new FakeProbe(4L * GB);
+        graph.waitForCancel = false;
+        java.util.concurrent.atomic.AtomicInteger kills = new java.util.concurrent.atomic.AtomicInteger();
+        graph.duringRun = () -> {
+            probe.available = 500L * MB;
+            long end = System.nanoTime() + 2_000_000_000L;
+            while (kills.get() == 0 && System.nanoTime() < end) {
+                try {
+                    Thread.sleep(2L);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        };
+        SubjectMaker maker = new SubjectMaker(accelerator -> f -> graph, photo(400, 300), PROCESS, probe,
+            SubjectMemoryGuard.FLOOR_BYTES, SubjectMemoryGuard.HARD_FLOOR_BYTES, SubjectMemoryGuard.GRACE_MS, 2L,
+            kills::incrementAndGet);
+        SubjectMaker.Result result = maker.make(MODEL_ID, folder.newFile("p.jpg"), model(), out(), "gpu", QUIET);
+        assertEquals(1, kills.get());
+        assertEquals(SubjectMaker.CODE_INSUFFICIENT_MEMORY, result.code);
+        assertFalse(out().exists());
+        assertEquals(0, guardThreads());
+    }
+
+    @Test
     public void theSystemLowMemoryFlagStopsTheRunToo() throws Exception {
         FakeProbe probe = new FakeProbe(4L * GB);
         probe.low = true;

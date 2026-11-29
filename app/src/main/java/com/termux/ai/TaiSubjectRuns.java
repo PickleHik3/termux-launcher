@@ -70,21 +70,7 @@ public final class TaiSubjectRuns {
             body.put("model", spec.id);
             body.put("accelerator", requested);
             body.put(TaiManager.INTERNAL_MODEL_SPEC, spec.toJson());
-            final JSONObject[] holder = new JSONObject[1];
-            OpenAiStreamSink sink = new OpenAiStreamSink() {
-                @Override
-                public void onEvent(@NonNull JSONObject event) {
-                    if (event.has("stage")) {
-                        if (stages != null) stages.onStage(event.optString("stage", ""), event.optInt("percent", 0));
-                    } else if (event.has("result")) {
-                        holder[0] = event.optJSONObject("result");
-                    }
-                }
-
-                @Override
-                public void onDone() {
-                }
-            };
+            StreamCollector sink = new StreamCollector(stages);
             if (!manager.shouldDelegateRuntime()) {
                 makeToEvents(body.toString(), sink);
             } else {
@@ -100,11 +86,61 @@ public final class TaiSubjectRuns {
                     throw e;
                 }
             }
-            return SubjectMaker.Result.fromJson(holder[0], spec.id, requested);
+            return resultAfterStream(sink.result, sink.runtimeDied, spec.id, requested);
         } catch (JSONException | IOException | RuntimeException e) {
             return SubjectMaker.Result.refused(CODE_RUNTIME_UNAVAILABLE,
                 e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), id, requested);
         }
+    }
+
+    /** The code of the client's error event when the runtime process died under a request. */
+    static final String RUNTIME_DIED_CODE = "tai_runtime_crashed";
+
+    /**
+     * Collects a run's stream: stage events to {@code stages}, the result object, and whether the
+     * runtime process died under the request (the client then sends one {@code error} event with
+     * code {@link #RUNTIME_DIED_CODE} and no result).
+     */
+    static final class StreamCollector implements OpenAiStreamSink {
+        @Nullable private final TaiDepthRuns.StageSink stages;
+        @Nullable JSONObject result;
+        boolean runtimeDied;
+
+        StreamCollector(@Nullable TaiDepthRuns.StageSink stages) {
+            this.stages = stages;
+        }
+
+        @Override
+        public void onEvent(@NonNull JSONObject event) {
+            if (event.has("stage")) {
+                if (stages != null) stages.onStage(event.optString("stage", ""), event.optInt("percent", 0));
+            } else if (event.has("result")) {
+                result = event.optJSONObject("result");
+            } else if (event.has("error")) {
+                JSONObject error = event.optJSONObject("error");
+                if (error != null && RUNTIME_DIED_CODE.equals(error.optString("code", ""))) runtimeDied = true;
+            }
+        }
+
+        @Override
+        public void onDone() {
+        }
+    }
+
+    /**
+     * The result of a finished stream. The runtime process dying with no result means the memory
+     * guard ended it (or Android did, for the same reason): memory, never a transport error. The
+     * figures only the runtime knew stay unknown.
+     */
+    @NonNull
+    static SubjectMaker.Result resultAfterStream(@Nullable JSONObject result, boolean runtimeDied,
+                                                 @NonNull String model, @NonNull String requested) {
+        if (result == null && runtimeDied) {
+            return SubjectMaker.Result.refused(SubjectMaker.CODE_INSUFFICIENT_MEMORY,
+                "The phone ran low on memory, so the AI runtime was stopped. Close other apps and try again.",
+                model, requested);
+        }
+        return SubjectMaker.Result.fromJson(result, model, requested);
     }
 
     private void cancelQuietly() {
@@ -160,7 +196,7 @@ public final class TaiSubjectRuns {
         }
         final IOException[] failure = new IOException[1];
         return router.makeSubject(spec, new File(photoPath), new File(spec.localPath), new File(outPath), accelerator,
-            new SystemMemoryProbe(manager.appContext), (stage, percent) -> {
+            new SystemMemoryProbe(manager.appContext), runtimeKiller(), (stage, percent) -> {
                 if (failure[0] != null) return;
                 try {
                     sink.onEvent(new JSONObject().put("stage", stage).put("percent", percent));
@@ -170,6 +206,15 @@ public final class TaiSubjectRuns {
                     router.cancelSubject();
                 }
             });
+    }
+
+    /** The guard's hard stop: ends this process only when it is the {@code :tai_runtime} process. */
+    @NonNull
+    private SubjectMemoryGuard.Killer runtimeKiller() {
+        return SubjectMemoryGuard.killerFor(manager.isRuntimeProcess(), () -> {
+            android.util.Log.w("TaiSubject", "Memory guard: ending the AI runtime process");
+            android.os.Process.killProcess(android.os.Process.myPid());
+        });
     }
 
     /** The phone's free memory as {@link TaiMemInfo} reads it, and the system's low-memory flag. */

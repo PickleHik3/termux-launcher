@@ -139,28 +139,47 @@ public final class SubjectMaker {
     private final ProcessMemory processMemory;
     private final SubjectMemoryGuard.Probe memoryProbe;
     private final long floorBytes;
+    private final long hardFloorBytes;
+    private final long graceMs;
     private final long pollMs;
+    private final SubjectMemoryGuard.Killer killer;
     private volatile boolean cancelRequested;
     @Nullable private volatile DepthMaker.Graph current;
 
-    /** A maker on the real LiteRT graphs, Android's bitmap decoder and the given free-memory probe. */
-    public SubjectMaker(@NonNull SubjectMemoryGuard.Probe memoryProbe) {
+    /**
+     * A maker on the real LiteRT graphs, Android's bitmap decoder and the given free-memory probe.
+     * {@code killer} ends the process the run is in when the guard's hard stop fires.
+     */
+    public SubjectMaker(@NonNull SubjectMemoryGuard.Probe memoryProbe, @NonNull SubjectMemoryGuard.Killer killer) {
         this(SubjectGraphs::opener, DepthMaker::decodePhoto, new ProcStatus(), memoryProbe,
-            SubjectMemoryGuard.FLOOR_BYTES, SubjectMemoryGuard.POLL_MS);
+            SubjectMemoryGuard.FLOOR_BYTES, SubjectMemoryGuard.HARD_FLOOR_BYTES, SubjectMemoryGuard.GRACE_MS,
+            SubjectMemoryGuard.POLL_MS, killer);
     }
 
     SubjectMaker(@NonNull Openers openers, @NonNull DepthMaker.PhotoDecoder decoder,
                  @NonNull ProcessMemory processMemory, @NonNull SubjectMemoryGuard.Probe memoryProbe,
                  long floorBytes, long pollMs) {
+        this(openers, decoder, processMemory, memoryProbe, floorBytes, SubjectMemoryGuard.HARD_FLOOR_BYTES,
+            SubjectMemoryGuard.GRACE_MS, pollMs, () -> { });
+    }
+
+    SubjectMaker(@NonNull Openers openers, @NonNull DepthMaker.PhotoDecoder decoder,
+                 @NonNull ProcessMemory processMemory, @NonNull SubjectMemoryGuard.Probe memoryProbe,
+                 long floorBytes, long hardFloorBytes, long graceMs, long pollMs,
+                 @NonNull SubjectMemoryGuard.Killer killer) {
         this.openers = openers;
         this.decoder = decoder;
         this.processMemory = processMemory;
         this.memoryProbe = memoryProbe;
         this.floorBytes = floorBytes;
+        this.hardFloorBytes = hardFloorBytes;
+        this.graceMs = graceMs;
         this.pollMs = pollMs;
+        this.killer = killer;
     }
 
-    /** Stops the run at its next check and inside a CPU graph that is running. Safe from any thread. */
+    /** Stops the run at its next check and inside a CPU graph that is running. Safe from any thread. A model
+     *  load and a GPU run cannot be stopped this way; the guard's hard stop ends the process for those. */
     public void cancel() {
         cancelRequested = true;
         DepthMaker.Graph graph = current;
@@ -186,7 +205,8 @@ public final class SubjectMaker {
         String code = CODE_RUN_FAILED;
         String message = "";
         boolean ok = false;
-        SubjectMemoryGuard guard = new SubjectMemoryGuard(memoryProbe, floorBytes, pollMs, this::cancel);
+        SubjectMemoryGuard guard = new SubjectMemoryGuard(memoryProbe, floorBytes, hardFloorBytes, graceMs, pollMs,
+            this::cancel, killer);
         try {
             guard.start();
             if (cancelRequested) {

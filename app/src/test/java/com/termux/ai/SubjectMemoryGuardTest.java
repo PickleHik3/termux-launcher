@@ -62,18 +62,121 @@ public class SubjectMemoryGuardTest {
     }
 
     @Test
-    public void aReadingBelowTheFloorBreachesOnceAndEndsTheThread() throws Exception {
+    public void aReadingBelowTheSoftFloorAsksForTheCancelOnceAndKeepsWatching() throws Exception {
         FakeProbe probe = new FakeProbe(GB);
         AtomicInteger breaches = new AtomicInteger();
-        try (SubjectMemoryGuard guard = new SubjectMemoryGuard(probe, FLOOR, 2L, breaches::incrementAndGet)) {
-            guard.start();
-            assertTrue(guard.breached());
-            assertEquals(GB, guard.lowestAvailableBytes());
-            assertFalse(guard.isRunning());
-            Thread.sleep(30L);
-            assertEquals(1, breaches.get());
-            assertEquals(1, probe.reads.get());
-        }
+        SubjectMemoryGuard guard = new SubjectMemoryGuard(probe, FLOOR, 2L, breaches::incrementAndGet);
+        guard.start();
+        assertTrue(guard.breached());
+        assertEquals(GB, guard.lowestAvailableBytes());
+        assertTrue(guard.isRunning());
+        Thread.sleep(30L);
+        assertEquals(1, breaches.get());
+        assertFalse(guard.killed());
+        guard.close();
+        assertFalse(guard.isRunning());
+    }
+
+    private static final long HARD = SubjectMemoryGuard.HARD_FLOOR_BYTES;
+    private static final long GRACE = SubjectMemoryGuard.GRACE_MS;
+
+    @Test
+    public void theHardStopConstantsAreOneGigabyteAndTwoSeconds() {
+        assertEquals(GB, HARD);
+        assertEquals(2000L, GRACE);
+    }
+
+    @Test
+    public void decideCancelsOnASoftBreachAndKillsUnderTheHardFloor() {
+        SubjectMemoryGuard.Action none = SubjectMemoryGuard.Action.NONE;
+        assertEquals(none, SubjectMemoryGuard.decide(2L * GB, false, -1L, false, FLOOR, HARD, GRACE));
+        assertEquals(SubjectMemoryGuard.Action.CANCEL,
+            SubjectMemoryGuard.decide(FLOOR - 1L, false, -1L, false, FLOOR, HARD, GRACE));
+        assertEquals(SubjectMemoryGuard.Action.CANCEL,
+            SubjectMemoryGuard.decide(2L * GB, true, -1L, false, FLOOR, HARD, GRACE));
+        assertEquals(SubjectMemoryGuard.Action.CANCEL,
+            SubjectMemoryGuard.decide(HARD, false, -1L, false, FLOOR, HARD, GRACE));
+        assertEquals(SubjectMemoryGuard.Action.KILL,
+            SubjectMemoryGuard.decide(HARD - 1L, false, -1L, false, FLOOR, HARD, GRACE));
+    }
+
+    @Test
+    public void decideKillsOnceASoftBreachHasStoodForTheGrace() {
+        assertEquals(SubjectMemoryGuard.Action.CANCEL,
+            SubjectMemoryGuard.decide(GB + 1L, false, GRACE - 1L, false, FLOOR, HARD, GRACE));
+        assertEquals(SubjectMemoryGuard.Action.KILL,
+            SubjectMemoryGuard.decide(GB + 1L, false, GRACE, false, FLOOR, HARD, GRACE));
+        // Memory that recovered above the floor is not killed for an old breach... but the run is
+        // still going and the cancel has not landed, so the grace decides, not the reading.
+        assertEquals(SubjectMemoryGuard.Action.KILL,
+            SubjectMemoryGuard.decide(3L * GB, false, GRACE + 500L, false, FLOOR, HARD, GRACE));
+    }
+
+    @Test
+    public void decideDoesNothingOnceTheRunHasEnded() {
+        assertEquals(SubjectMemoryGuard.Action.NONE,
+            SubjectMemoryGuard.decide(10L, true, GRACE * 5, true, FLOOR, HARD, GRACE));
+        assertEquals(SubjectMemoryGuard.Action.NONE,
+            SubjectMemoryGuard.decide(10L, false, -1L, true, FLOOR, HARD, GRACE));
+    }
+
+    @Test
+    public void anUnknownReadingIsNeverKilledForUnlessTheGraceRanOut() {
+        assertEquals(SubjectMemoryGuard.Action.NONE,
+            SubjectMemoryGuard.decide(-1L, false, -1L, false, FLOOR, HARD, GRACE));
+    }
+
+    @Test
+    public void killerIsANoOpOutsideTheRuntimeProcess() {
+        AtomicInteger ended = new AtomicInteger();
+        SubjectMemoryGuard.killerFor(false, ended::incrementAndGet).kill();
+        assertEquals(0, ended.get());
+        SubjectMemoryGuard.killerFor(true, ended::incrementAndGet).kill();
+        assertEquals(1, ended.get());
+    }
+
+    @Test
+    public void aReadingUnderTheHardFloorKillsAtOnceAndEndsTheThread() throws Exception {
+        FakeProbe probe = new FakeProbe(HARD - 1L);
+        AtomicInteger breaches = new AtomicInteger();
+        AtomicInteger kills = new AtomicInteger();
+        SubjectMemoryGuard guard = new SubjectMemoryGuard(probe, FLOOR, HARD, GRACE, 2L,
+            breaches::incrementAndGet, kills::incrementAndGet);
+        guard.start();
+        assertTrue(guard.killed());
+        assertEquals(1, kills.get());
+        assertEquals(1, breaches.get());
+        assertFalse(guard.isRunning());
+        guard.close();
+        assertEquals(1, kills.get());
+    }
+
+    @Test
+    public void aSoftBreachThatOutlivesTheGraceKillsOnce() throws Exception {
+        FakeProbe probe = new FakeProbe(GB + 1L);
+        AtomicInteger kills = new AtomicInteger();
+        SubjectMemoryGuard guard = new SubjectMemoryGuard(probe, FLOOR, HARD, 30L, 2L, () -> { },
+            kills::incrementAndGet);
+        guard.start();
+        assertTrue(guard.breached());
+        assertEquals(0, kills.get());
+        waitFor(guard::killed);
+        Thread.sleep(30L);
+        assertEquals(1, kills.get());
+        guard.close();
+    }
+
+    @Test
+    public void aRunThatEndsBeforeTheGraceIsNeverKilled() throws Exception {
+        FakeProbe probe = new FakeProbe(GB + 1L);
+        AtomicInteger kills = new AtomicInteger();
+        SubjectMemoryGuard guard = new SubjectMemoryGuard(probe, FLOOR, HARD, 100L, 2L, () -> { },
+            kills::incrementAndGet);
+        guard.start();
+        guard.close();
+        Thread.sleep(150L);
+        assertEquals(0, kills.get());
+        assertFalse(guard.killed());
     }
 
     @Test
