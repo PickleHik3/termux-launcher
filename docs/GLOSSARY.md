@@ -24,6 +24,13 @@ put away in the tray. See `docs/en/Launcher_Usage.md`.
 _Avoid_: alphabet bar (the Layout editor's file names still say `alphabets`), fast scroller
 _Tiling desktop (decided 2026-11-27, not built): kept. On Home it may stand along the left, right or bottom edge, bare letters with no glass behind them. In every place, pressing the **control bar**'s search and sliding up raises an A–Z rail on the thumb's side; a letter fans its apps beside the thumb, and letting go on one opens it._
 
+**Auto** (tiling desktop, decided 2026-11-29, not built):
+The one layout of every **Workspace** (ADR 0045): windows are columns in a row that scrolls sideways, a
+column full, half, a third or two thirds wide, two windows stackable in a column, plus **tab groups**
+that stand in the row like a column. A window dropped on another's centre joins it as a tab group; on
+its edge it goes beside it. It replaced Scrolling and Dwindle; there is no layout picker. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+_Avoid_: Scrolling, Dwindle, tiling mode, layout (as a choice)
+
 **Body swipe**:
 A clearly sideways swipe that starts on a terminal's text and moves the place the terminal stands
 in, exactly as the **border drag** does: on a terminal **window** it pages the wall's row (between
@@ -394,7 +401,7 @@ that page. A sheet: it wears **Global**'s glass at the sheets' floor over the wa
 strip, a row of session cards for each **Workspace** that holds several sessions, and a Saved row
 for saved sessions. It replaced the sessions manager and Edit pages (#360). Spec: `project-docs/active/overview-2026-11-24.md`.
 Code: `com.termux.app.overview`.
-_Avoid_: page overview, Edit pages, sessions manager, sessions drawer, sessions panel, switcher, recents
+_Avoid_: page overview, Edit pages, sessions manager, sessions drawer, sessions panel, recents, switcher (the **Switcher** is the bar's swipe-up chips)
 _Tiling desktop (decided 2026-11-27, not built): Overview shows the stack, one row each for Home and every **Workspace**, a small card per window; a card dragged to another row moves the window there, onto another card makes them tabs. Opened by holding the **control bar**._
 _Tiling desktop (decided 2026-11-27, not built): saved Workspaces are managed only here: a Workspace's menu has Save; the Saved row lists them, a tap loads one, a hold offers Rename, Delete and Open at start. Settings has nothing for them._
 
@@ -575,6 +582,21 @@ _Avoid_: panel, layer, widget (for the Widgets element say "the Widgets surface"
 _ADR 0031 (accepted, not yet built): as built every element holds every look property, per kind of page._
 _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control bar**, the keyboard, **windows** (every kind wears one card), the sheets (search, the drawer, the Workspace list, Overview, menus, notices) and the Home widgets; the status bar and the dock retire._
 
+**Switcher** (tiling desktop, decided 2026-11-29, not built):
+What a swipe up on the **control bar** opens: one rounded chip per place (Home, each **Workspace**,
+the empty one), each showing its windows as small cards with their **window pictures**, floating with
+no sheet behind them where the finger landed. The same finger picks: vertical steps pick a place,
+sideways steps (only after a vertical one) pick a window, lifting goes; each step ticks. The bar's
+navigation-mode button works it as a joystick. It replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+_Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
+
+**Tab group** (tiling desktop, decided 2026-11-29, not built):
+Several **windows** sharing one tile in **Auto**'s row, one shown at a time under a thin glass tab
+strip (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
+a tab leaves by being dragged out, by the window menu's Take out, or by leader+G. Tabs switch by a tap
+or a swipe along the strip, and by leader+Up/Down. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+_Avoid_: tabbed tile (Dwindle's word), stack (windows top over bottom in a column), tabs (for the group)
+
 **Terminal entry**:
 The launcher's own app entry, pinned to the dock at migration and listed in the drawer: a tap goes
 to the **Terminal** at the window you left, opening one if there is none; a long press opens a new
@@ -614,6 +636,22 @@ _Avoid_: pill (the dictation control), window pill, run strip entry, float chip
 One of the six named layers of the launcher's window, back to front: ground (wallpaper, live scene, the X11 surface), pages, chrome, sheets, editor and notices. The layer's number is the only Z between layers; inside a layer the order is child order, and elevation only draws shadows. Not an **open layer**, which lives in the sheets window layer.
 _Avoid_: layer (on its own), z-level, overlay
 _Built so far: every top-level view stands in a layer's host (ground, chrome, sheets inside the launcher's shell; editor and notices beside it), runtime views join their host through `WindowLayers`, and `bringToFront` is gone. The shell's body holds the pages and, until the stacks move, the chrome laid out against them; elevation orders nothing but the A-Z row and the edge stacks, which the row rebuild (#260) replaces; every other elevation draws a shadow (ADR 0028)._
+
+**Window picture** (tiling desktop, decided 2026-11-29, not built):
+A scaled-down still of a **window**, taken when the user leaves it (and for the windows on screen when
+the **Switcher** or **Overview** opens), kept in one store with a byte budget (`WindowPictureStore`) and
+shown on the window's card inside a border that glows for focus or under the finger. A window with no
+picture yet shows its schematic card. Not live. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+_Avoid_: thumbnail, screenshot, live preview, still (a page still is the wall's)
+
+**Workspace Trackpad mode** (tiling desktop, decided 2026-11-29, not built):
+A mode of the whole **Workspace**, turned on from the **control bar** or `mouse.toggle` and left the same
+way or by Esc (ADR 0046): one cursor drawn over every window, moved by a finger anywhere in the
+Workspace; the window under it gets clicks, drags and scrolls (Linux windows as pointer events,
+terminals as mouse events), and holding it on a window's top bar picks the window up. The bar, the
+keyboard, the border holds and the gaps stay direct touch; Home stays touch. Off when the launcher
+starts. Per app, Linux apps choose only Touch or Direct. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+_Avoid_: mouse mode (the retired per-window toggle), touchpad, Trackpad (as a per-app value)
 
 **Terminal**:
 The terminal half of the wall, right of Home: the current session's windows, then the display
