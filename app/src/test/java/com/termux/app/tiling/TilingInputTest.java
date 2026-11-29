@@ -443,4 +443,42 @@ public class TilingInputTest {
         assertEquals(3, TilingInput.workspaceToSendTo("window.send.3"));
         assertEquals(0, TilingInput.workspaceToSendTo("workspace.go.3"));
     }
+
+    private static final float SLOP = 8f;
+
+    @Test
+    public void aSwipeInwardFromASideEdgeStepsAndOutwardOrAlongCancels() {
+        BorderDrag.Border r = BorderDrag.Border.RIGHT;
+        BorderDrag.Border l = BorderDrag.Border.LEFT;
+        assertEquals(TilingInput.Swipe.WAIT, TilingInput.swipe(r, -3f, 2f, SLOP));
+        assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(r, -20f, 4f, SLOP));
+        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(r, 20f, 0f, SLOP));
+        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(r, -4f, 30f, SLOP));
+        assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(l, 20f, -4f, SLOP));
+        assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(l, -20f, 0f, SLOP));
+        assertEquals("the step goes toward the held edge's side", r, TilingInput.swipeSide(r, 0f));
+        assertEquals(l, TilingInput.swipeSide(l, 5f));
+    }
+
+    @Test
+    public void aSwipeFromTheTopOrBottomEdgeDragsThePageEitherWayAndSidewaysCancels() {
+        for (BorderDrag.Border held : new BorderDrag.Border[] {BorderDrag.Border.TOP, BorderDrag.Border.BOTTOM}) {
+            assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(held, 2f, 30f, SLOP));
+            assertEquals(TilingInput.Swipe.STEP, TilingInput.swipe(held, 2f, -30f, SLOP));
+            assertEquals(TilingInput.Swipe.CANCEL, TilingInput.swipe(held, 30f, 3f, SLOP));
+            assertEquals("down shows the place above", BorderDrag.Border.TOP, TilingInput.swipeSide(held, 30f));
+            assertEquals("up shows the place below", BorderDrag.Border.BOTTOM, TilingInput.swipeSide(held, -30f));
+        }
+    }
+
+    @Test
+    public void aStepZoneKeepsItsKindAndTakesTheSwipesSide() {
+        TilingInput.Zone zone = TilingInput.windowEdgeAt(500f, 5f, 1000f, 0f, 2000f, 0f, 0f, 1000f, 2000f, 40f);
+        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE, zone.kind);
+        assertTrue(TilingInput.isOuterEdge(zone));
+        TilingInput.Zone other = TilingInput.withSide(zone, BorderDrag.Border.BOTTOM);
+        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE, other.kind);
+        assertEquals(BorderDrag.Border.BOTTOM, other.side);
+        assertFalse(TilingInput.isOuterEdge(TilingInput.zoneNone()));
+    }
 }

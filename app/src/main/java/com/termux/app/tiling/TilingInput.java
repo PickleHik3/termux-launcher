@@ -203,6 +203,59 @@ public final class TilingInput {
             : new Zone(Zone.Kind.WINDOW_EDGE, border, -1, 0f, 0f);
     }
 
+    /** What a finger moving from an outer-edge hold decides ({@link #swipe}). */
+    public enum Swipe {
+        /** Still within the slop: the hold goes on. */
+        WAIT,
+        /** Outward or along the edge: the hold is given up. */
+        CANCEL,
+        /** Inward or the way the desktop drags: it steps now, toward {@link #swipeSide}. */
+        STEP
+    }
+
+    /**
+     * A finger held on the desktop's outer edge {@code held} has moved ({@code dx}, {@code dy}) px
+     * from where it went down. Left and right: inward (away from the edge) steps, outward or along
+     * cancels. Top and bottom: either vertical direction steps, sideways cancels.
+     */
+    @NonNull
+    public static Swipe swipe(@NonNull BorderDrag.Border held, float dx, float dy, float slopPx) {
+        if (dx * dx + dy * dy <= slopPx * slopPx) return Swipe.WAIT;
+        boolean sideEdge = held == BorderDrag.Border.LEFT || held == BorderDrag.Border.RIGHT;
+        boolean endEdge = held == BorderDrag.Border.TOP || held == BorderDrag.Border.BOTTOM;
+        if (sideEdge) {
+            boolean inward = held == BorderDrag.Border.LEFT ? dx > 0f : dx < 0f;
+            return inward && Math.abs(dx) > Math.abs(dy) ? Swipe.STEP : Swipe.CANCEL;
+        }
+        if (endEdge) return Math.abs(dy) > Math.abs(dx) ? Swipe.STEP : Swipe.CANCEL;
+        return Swipe.CANCEL;
+    }
+
+    /**
+     * The side a stepping swipe steps toward: the held side itself for left and right (the
+     * neighbour on that side), and for top and bottom the page's way: swiping down shows the place
+     * above (TOP), swiping up the place below (BOTTOM).
+     */
+    @NonNull
+    public static BorderDrag.Border swipeSide(@NonNull BorderDrag.Border held, float dy) {
+        if (held == BorderDrag.Border.TOP || held == BorderDrag.Border.BOTTOM) {
+            return dy > 0f ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM;
+        }
+        return held;
+    }
+
+    /** {@code zone} stepping toward {@code side} instead: the same zone for the step path. */
+    @NonNull
+    public static Zone withSide(@NonNull Zone zone, @NonNull BorderDrag.Border side) {
+        if (zone.side == side) return zone;
+        return new Zone(zone.kind, side, zone.column, zone.centreX, zone.centreY, zone.split, zone.sideBySide);
+    }
+
+    /** Whether {@code zone} is on the desktop's outer edge: the air round the windows or a full-screen window's band. */
+    public static boolean isOuterEdge(@NonNull Zone zone) {
+        return zone.kind == Zone.Kind.OUTER || zone.kind == Zone.Kind.WINDOW_EDGE;
+    }
+
     /** The zone of nothing held: CONTENT. */
     @NonNull
     public static Zone zoneNone() {
