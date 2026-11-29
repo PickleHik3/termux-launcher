@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
@@ -101,6 +102,45 @@ public final class SamEmbedding {
                 out[t] = values;
             }
             return out;
+        }
+    }
+
+    /**
+     * The three feature maps of {@code in} decoded straight into {@code targets} (one per map, in
+     * {@link #SHAPES}'s order, each with room for its map from position 0), so a warm tap holds
+     * the features once, in the decoder's own input buffers. Throws when the file is not one.
+     */
+    public static void readInto(@NonNull File in, @NonNull FloatBuffer[] targets) throws IOException {
+        readInto(in, SHAPES, targets);
+    }
+
+    static void readInto(@NonNull File in, @NonNull int[][] shapes, @NonNull FloatBuffer[] targets) throws IOException {
+        if (targets.length != shapes.length) throw new IOException("expected " + shapes.length + " targets");
+        ByteBuffer chunk = ByteBuffer.allocate(CHUNK).order(ByteOrder.LITTLE_ENDIAN);
+        try (FileChannel channel = FileChannel.open(in.toPath(), StandardOpenOption.READ)) {
+            long expected = 12L + 16L * shapes.length;
+            for (int[] shape : shapes) expected += 2L * elements(shape);
+            if (channel.size() != expected) throw new IOException("embedding file is " + channel.size() + " bytes");
+            chunk.limit(0);
+            fill(chunk, channel);
+            if (chunk.getInt() != MAGIC || chunk.getInt() != VERSION || chunk.getInt() != shapes.length) {
+                throw new IOException("not an embedding file");
+            }
+            for (int[] shape : shapes) {
+                int[] found = {chunk.getInt(), chunk.getInt(), chunk.getInt(), chunk.getInt()};
+                if (!Arrays.equals(found, shape)) throw new IOException("unexpected shape " + Arrays.toString(found));
+            }
+            for (int t = 0; t < shapes.length; t++) {
+                FloatBuffer target = targets[t];
+                int n = elements(shapes[t]);
+                if (target.capacity() < n) throw new IOException("target " + t + " holds " + target.capacity());
+                target.clear();
+                for (int i = 0; i < n; i++) {
+                    if (chunk.remaining() < 2) fill(chunk, channel);
+                    target.put(SamMath.toFloat(chunk.getShort()));
+                }
+                target.rewind();
+            }
         }
     }
 

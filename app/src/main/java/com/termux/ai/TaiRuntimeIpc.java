@@ -120,6 +120,8 @@ final class TaiRuntimeIpc {
     static final String OP_SUBJECT_CANCEL = "subjectCancel";
     /** One tap of tap-to-choose: a stream with the result, on the same lane; stopped by {@link #OP_SUBJECT_CANCEL}. */
     static final String OP_SUBJECT_TAP = "subjectTap";
+    /** The making screen is done tapping: the decoder and features kept warm between taps are let go. Control lane. */
+    static final String OP_SUBJECT_TAP_END = "subjectTapEnd";
 
     private TaiRuntimeIpc() {
     }

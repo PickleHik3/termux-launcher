@@ -426,6 +426,7 @@ public final class TaiRuntimeService extends Service {
             || TaiRuntimeIpc.OP_UNLOAD_EMBEDDER.equals(operation)
             || TaiRuntimeIpc.OP_TTS_STOP.equals(operation) || TaiRuntimeIpc.OP_IMAGE_CANCEL.equals(operation)
             || TaiRuntimeIpc.OP_DEPTH_CANCEL.equals(operation) || TaiRuntimeIpc.OP_SUBJECT_CANCEL.equals(operation)
+            || TaiRuntimeIpc.OP_SUBJECT_TAP_END.equals(operation)
             || TaiRuntimeIpc.OP_TTS_PAUSE.equals(operation) || TaiRuntimeIpc.OP_TTS_RESUME.equals(operation)
             || TaiRuntimeIpc.OP_TTS_STATE.equals(operation)
             || TaiRuntimeIpc.OP_BENCH_SKIP_WAIT.equals(operation)
@@ -616,6 +617,8 @@ public final class TaiRuntimeService extends Service {
                 return manager.depth().cancel();
             case TaiRuntimeIpc.OP_SUBJECT_CANCEL:
                 return manager.subject().cancel();
+            case TaiRuntimeIpc.OP_SUBJECT_TAP_END:
+                return manager.subject().endTaps();
             case TaiRuntimeIpc.OP_GPU_PROBE:
                 return TaiPlatformCaps.probeReply(TaiPlatformCaps.probe(this));
             default:

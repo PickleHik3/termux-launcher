@@ -120,6 +120,21 @@ public class TaiCliScriptTest {
     }
 
     @Test
+    public void layeredTapIsInBothCopiesAndPostsOneTap() throws Exception {
+        for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
+            String layered = section(script, "  layered)", "  doctor)");
+            assertTrue(layered.contains("      tap)\n"));
+            assertTrue(layered.contains("make|remove|apply|tap) ;;"));
+            assertTrue(layered.contains("--remove) tap_add=false ;;"));
+            assertTrue(layered.contains("--out) shift;"));
+            assertTrue(layered.contains("--remake) shift;"));
+            // The encoder may run first, so the tap takes the long timeout.
+            assertTrue(layered.contains("post_json_long /v1/ai/layered/tap \"$body}\""));
+            assertTrue(script.contains("  tai layered tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]\n"));
+        }
+    }
+
+    @Test
     public void bothCopiesDocumentPipingInTheirHelp() throws Exception {
         for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
             assertTrue(script.contains("  agent | tai speak [--whole|--stream]\n"));
