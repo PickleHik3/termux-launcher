@@ -818,13 +818,13 @@ calls this route (progress on stderr, the PNG saved to `--out`, default `./tai-i
 
 `POST /v1/ai/subject` takes `{photo, output, model: "birefnet-lite"|"u2net"|"ormbg"|"dis-isnet"|"sam2-encoder", accelerator:
 "cpu"|"gpu"|"auto", stream}` and makes the 8-bit grey mask of the photo's main subject (white = subject) at the photo's
-aspect, downloading the model first when it is missing (mobile data allowed). `model` defaults to `birefnet-lite`.
+aspect, downloading the model first when it is missing (mobile data allowed). `model` defaults to `birefnet-lite`. `floorMb` is a measurement option (CLI `--floor-mb N`, for measuring: lowers the free-memory floor for this run): the soft floor becomes N MB, clamped to 256..1536, the hard stop half of it, and the system low-memory flag alone no longer cancels; a value that is not a whole number is `bad_request`.
 `sam2-encoder` only times the SAM 2.1 Tiny image encoder: it needs no `output`, writes no file and answers
 `maskWritten: false`. `auto` opens the model on the GPU with the CPU beside it for the ops the GPU refuses
 (`acceleratorUsed` is `gpu+cpu`); `gpu` never falls back. It answers the result object with status 200 whether the run worked or not: `ok`, `cancelled`, `code`, `message`,
 `model`, `acceleratorRequested`, `acceleratorUsed` (empty when no graph was made; a GPU graph that cannot be made fails as
 `gpu_unavailable` and never falls back to the CPU), `loadMs`, `inferenceMs`, `totalMs`, `rssBeforeBytes`, `hwmAfterBytes`
-and `lowestAvailableBytes` (-1 when not measured). A run that would leave the phone under 1.5 GB of free memory is stopped
+and `lowestAvailableBytes` (-1 when not measured), `floorBytes` and `hardFloorBytes` (the free-memory floors the run was guarded by). A run that would leave the phone under 1.5 GB of free memory is stopped
 with `insufficient_memory`. With `stream` and `X-TAI-Output: text` the answer is lines: `download N`, `stage NAME N`, then
 `done PATH`, `timed no mask written` or `error TEXT` and `measure TEXT` lines. The result also carries `maskWritten`.
 

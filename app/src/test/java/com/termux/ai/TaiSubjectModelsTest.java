@@ -50,7 +50,7 @@ public class TaiSubjectModelsTest {
     @Test
     public void aTimingOnlyResultSaysNoMaskWasWritten() throws Exception {
         SubjectMaker.Result timed = new SubjectMaker.Result(true, false, "ok", "", "sam2.1-tiny-image-encoder", "auto",
-            "gpu+cpu", 900L, 2500L, 3500L, 120L << 20, 1500L << 20, 2500L << 20, false);
+            "gpu+cpu", 900L, 2500L, 3500L, 120L << 20, 1500L << 20, 2500L << 20, false, 1536L << 20, 1024L << 20);
         String lines = TaiCliFormatter.subjectResultLines(new JSONObject(timed.toJson().toString()), "");
         assertTrue(lines.startsWith("timed no mask written\n"));
         assertTrue(lines.contains("measure accelerator: asked auto, used gpu+cpu\n"));
@@ -68,7 +68,7 @@ public class TaiSubjectModelsTest {
     @Test
     public void theCliLinesCarryTheResultAndEveryFigureOnSuccessAndFailure() throws Exception {
         SubjectMaker.Result ok = new SubjectMaker.Result(true, false, "ok", "", "birefnet-lite", "cpu", "cpu",
-            1200L, 3400L, 4700L, 120L << 20, 2100L << 20, 1700L << 20, true);
+            1200L, 3400L, 4700L, 120L << 20, 2100L << 20, 1700L << 20, true, 1536L << 20, 1024L << 20);
         String lines = TaiCliFormatter.subjectResultLines(ok.toJson(), "/sdcard/mask.png");
         assertTrue(lines.startsWith("done /sdcard/mask.png\n"));
         assertTrue(lines.contains("measure accelerator: asked cpu, used cpu\n"));

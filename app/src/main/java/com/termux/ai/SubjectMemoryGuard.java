@@ -45,6 +45,7 @@ final class SubjectMemoryGuard implements AutoCloseable {
     private final long pollMs;
     private final Runnable onBreach;
     private final Killer killer;
+    private final boolean lowMemoryCancels;
     @Nullable private Thread thread;
     private volatile boolean stopped;
     private volatile boolean breached;
@@ -59,6 +60,12 @@ final class SubjectMemoryGuard implements AutoCloseable {
 
     SubjectMemoryGuard(@NonNull Probe probe, long floorBytes, long hardFloorBytes, long graceMs, long pollMs,
                        @NonNull Runnable onBreach, @NonNull Killer killer) {
+        this(probe, floorBytes, hardFloorBytes, graceMs, pollMs, onBreach, killer, true);
+    }
+
+    SubjectMemoryGuard(@NonNull Probe probe, long floorBytes, long hardFloorBytes, long graceMs, long pollMs,
+                       @NonNull Runnable onBreach, @NonNull Killer killer, boolean lowMemoryCancels) {
+        this.lowMemoryCancels = lowMemoryCancels;
         this.probe = probe;
         this.floorBytes = floorBytes;
         this.hardFloorBytes = hardFloorBytes;
@@ -82,10 +89,69 @@ final class SubjectMemoryGuard implements AutoCloseable {
     @NonNull
     static Action decide(long availableBytes, boolean lowMemory, long msSinceSoftBreach, boolean runEnded,
                          long floorBytes, long hardFloorBytes, long graceMs) {
+        return decide(availableBytes, lowMemory, msSinceSoftBreach, runEnded, floorBytes, hardFloorBytes, graceMs, true);
+    }
+
+    /**
+     * As above; {@code lowMemoryCancels} false ignores the system's low-memory flag (a run under a
+     * lowered floor, which the flag would stop long before): only the numeric floors and the grace
+     * period apply.
+     */
+    @NonNull
+    static Action decide(long availableBytes, boolean lowMemory, long msSinceSoftBreach, boolean runEnded,
+                         long floorBytes, long hardFloorBytes, long graceMs, boolean lowMemoryCancels) {
         if (runEnded) return Action.NONE;
         if (availableBytes >= 0L && availableBytes < hardFloorBytes) return Action.KILL;
         if (msSinceSoftBreach >= 0L && msSinceSoftBreach >= graceMs) return Action.KILL;
-        return shouldStop(availableBytes, lowMemory, floorBytes) ? Action.CANCEL : Action.NONE;
+        return shouldStop(availableBytes, lowMemory && lowMemoryCancels, floorBytes) ? Action.CANCEL : Action.NONE;
+    }
+
+    /** The lowest soft floor a measurement run may ask for, in MB. */
+    static final long MIN_FLOOR_MB = 256L;
+    /** What {@link #floorMbOf} answers for no value, and {@link #INVALID_FLOOR} for a value that is not a number. */
+    static final long NO_FLOOR = -1L;
+    static final long INVALID_FLOOR = -2L;
+
+    /** The floors one run is guarded by: soft, hard, and whether the low-memory flag alone cancels. */
+    static final class Floors {
+        final long softBytes;
+        final long hardBytes;
+        final boolean lowMemoryCancels;
+
+        Floors(long softBytes, long hardBytes, boolean lowMemoryCancels) {
+            this.softBytes = softBytes;
+            this.hardBytes = hardBytes;
+            this.lowMemoryCancels = lowMemoryCancels;
+        }
+    }
+
+    /**
+     * A measurement option's floor in MB made safe: below {@link #MIN_FLOOR_MB} is raised to it, above
+     * the default soft floor is lowered to it, so the option can only loosen the guard, and never past 256 MB.
+     */
+    static long clampFloorMb(long mb) {
+        return Math.max(MIN_FLOOR_MB, Math.min(FLOOR_BYTES / (1024L * 1024L), mb));
+    }
+
+    /** {@code value} as a floor in MB (clamped); {@link #NO_FLOOR} when blank, {@link #INVALID_FLOOR} when not a whole number. */
+    static long floorMbOf(@Nullable String value) {
+        if (value == null || value.trim().isEmpty()) return NO_FLOOR;
+        try {
+            return clampFloorMb(Long.parseLong(value.trim()));
+        } catch (NumberFormatException e) {
+            return INVALID_FLOOR;
+        }
+    }
+
+    /**
+     * The floors for a run: the given defaults when no floor was asked for ({@code floorMb} negative);
+     * otherwise the clamped floor, half of it as the hard floor, and the low-memory flag ignored.
+     */
+    @NonNull
+    static Floors floorsFor(long floorMb, long defaultSoftBytes, long defaultHardBytes) {
+        if (floorMb < 0L) return new Floors(defaultSoftBytes, defaultHardBytes, true);
+        long soft = clampFloorMb(floorMb) * 1024L * 1024L;
+        return new Floors(soft, soft / 2L, false);
     }
 
     /**
@@ -134,7 +200,8 @@ final class SubjectMemoryGuard implements AutoCloseable {
         if (available >= 0L && (lowest < 0L || available < lowest)) lowest = available;
         long now = System.nanoTime();
         long since = softSinceNs == 0L ? -1L : (now - softSinceNs) / 1_000_000L;
-        Action action = decide(available, low, since, stopped, floorBytes, hardFloorBytes, graceMs);
+        Action action = decide(available, low, since, stopped, floorBytes, hardFloorBytes, graceMs,
+            lowMemoryCancels);
         if (action == Action.NONE) return;
         if (!breached) {
             breached = true;

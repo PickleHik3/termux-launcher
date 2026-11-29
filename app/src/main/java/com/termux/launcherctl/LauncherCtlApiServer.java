@@ -2378,6 +2378,7 @@ public class LauncherCtlApiServer {
             "  tai image --stop\n" +
             "  tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]\n" +
             "  tai subject --image PHOTO --model sam2-encoder [--accelerator cpu|gpu|auto]\n" +
+            "  tai subject ... [--floor-mb N]   (for measuring: lowers the free-memory floor for this run)\n" +
             "  tai subject --stop\n" +
             "  tai doctor\n" +
             "\n" +
@@ -2975,6 +2976,7 @@ public class LauncherCtlApiServer {
             "    out=\"\"\n" +
             "    accel=\"cpu\"\n" +
             "    model=\"\"\n" +
+            "    floor=\"\"\n" +
             "    usage_subject() { echo \"usage: tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; --out is not needed for sam2-encoder; tai subject --stop cancels)\" >&2; exit 2; }\n" +
             "    abs_path() { case \"$1\" in /*) printf '%s' \"$1\" ;; *) printf '%s/%s' \"$(pwd)\" \"$1\" ;; esac; }\n" +
             "    while [ \"$#\" -gt 0 ]; do\n" +
@@ -2983,6 +2985,7 @@ public class LauncherCtlApiServer {
             "        --out|-o) shift; [ \"$#\" -gt 0 ] || usage_subject; out=$(abs_path \"$1\") ;;\n" +
             "        --accelerator) shift; [ \"$#\" -gt 0 ] || usage_subject; accel=\"$1\" ;;\n" +
             "        --model) shift; [ \"$#\" -gt 0 ] || usage_subject; model=\"$1\" ;;\n" +
+            "        --floor-mb) shift; [ \"$#\" -gt 0 ] || usage_subject; floor=\"$1\" ;;\n" +
             "        --cpu) accel=cpu ;;\n" +
             "        --gpu) accel=gpu ;;\n" +
             "        --auto) accel=auto ;;\n" +
@@ -2998,6 +3001,7 @@ public class LauncherCtlApiServer {
             "    body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\",\\\"accelerator\\\":\\\"$accel\\\"\"\n" +
             "    [ -z \"$out\" ] || body=\"$body,\\\"output\\\":\\\"$(json_escape \"$out\")\\\"\"\n" +
             "    [ -z \"$model\" ] || body=\"$body,\\\"model\\\":\\\"$model\\\"\"\n" +
+            "    [ -z \"$floor\" ] || body=\"$body,\\\"floorMb\\\":\\\"$(json_escape \"$floor\")\\\"\"\n" +
             "    # The first run downloads the model (on mobile data too); a run lasts seconds to minutes. Ctrl-C\n" +
             "    # asks the runtime to stop the download or the run and this command leaves at once.\n" +
             "    CURL_SUBJECT=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
@@ -4724,11 +4728,13 @@ public class LauncherCtlApiServer {
         }
         File outputFile = output.isEmpty() ? null : new File(output);
         String accelerator = body.optString("accelerator", "cpu");
+        // A measurement option: a lowered free-memory floor in MB for this run (the guard clamps it).
+        String floorMb = body.has("floorMb") ? body.optString("floorMb", "") : "";
         boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
         if (text) {
             return textStreamResponse(out -> {
                 com.termux.ai.SubjectMaker.Result result = TaiSubject.run(context, new File(photo), outputFile,
-                    model, accelerator, true, new TaiSubject.Listener() {
+                    model, accelerator, floorMb, true, new TaiSubject.Listener() {
                         @Override
                         public void onDownloading(int percent) {
                             writeQuietly(out, TaiCliFormatter.subjectDownloadLine(percent));
@@ -4746,7 +4752,7 @@ public class LauncherCtlApiServer {
                 }
             });
         }
-        return jsonResponse(TaiSubject.run(context, new File(photo), outputFile, model, accelerator, true,
+        return jsonResponse(TaiSubject.run(context, new File(photo), outputFile, model, accelerator, floorMb, true,
             new TaiSubject.Listener() {
                 @Override
                 public void onDownloading(int percent) {

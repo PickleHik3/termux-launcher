@@ -344,7 +344,7 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
      */
     @NonNull
     public SubjectMaker.Result makeSubject(@NonNull TaiModelSpec spec, @NonNull File photo, @NonNull File model,
-                                           @Nullable File out, @NonNull String accelerator,
+                                           @Nullable File out, @NonNull String accelerator, long floorMb,
                                            @NonNull SubjectMemoryGuard.Probe memory, @NonNull SubjectMemoryGuard.Killer killer,
                                            @NonNull DepthMaker.Progress progress) {
         SubjectMaker maker = new SubjectMaker(memory, killer);
@@ -357,7 +357,7 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         residency.register(TaiResidency.Entry.vision(spec));
         residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
         try {
-            return maker.make(spec.id, photo, model, out, accelerator, progress);
+            return maker.make(spec.id, photo, model, out, accelerator, floorMb, progress);
         } finally {
             residency.deregister(TaiResidency.Kind.VISION, spec.id);
             synchronized (subjectLock) {

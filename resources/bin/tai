@@ -34,6 +34,7 @@ Usage:
   tai image --stop
   tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]
   tai subject --image PHOTO --model sam2-encoder [--accelerator cpu|gpu|auto]
+  tai subject ... [--floor-mb N]   (for measuring: lowers the free-memory floor for this run)
   tai subject --stop
   tai doctor
 
@@ -41,7 +42,9 @@ tai subject makes the mask of a photo's main subject (white = subject) with BiRe
 downloading the model first when it is missing, and prints the time, the memory high-water mark and the lowest
 free memory the run saw. sam2-encoder only times the SAM 2.1 Tiny image encoder: it needs no --out and writes no
 file. --accelerator auto runs on the GPU with the CPU taking what the GPU refuses; gpu never falls back to the CPU.
-A run that would leave the phone with less than 1.5 GB free is stopped. With --json it prints the result object.
+A run that would leave the phone with less than 1.5 GB free is stopped; --floor-mb N (for measuring: lowers the
+free-memory floor for this run) sets that floor to N MB, between 256 and 1536, and half of it is the hard stop.
+With --json it prints the result object.
 TAI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.
 LiteRT-LM and MNN load in :tai_runtime after ABI/API/library/model/memory preflight.
 MNN models route through the bundled MNN backend when supported by the installed APK.
@@ -614,6 +617,7 @@ SPEAK_EOF
     out=""
     accel="cpu"
     model=""
+    floor=""
     usage_subject() { echo "usage: tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; --out is not needed for sam2-encoder; tai subject --stop cancels)" >&2; exit 2; }
     abs_path() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd)" "$1" ;; esac; }
     while [ "$#" -gt 0 ]; do
@@ -622,6 +626,7 @@ SPEAK_EOF
         --out|-o) shift; [ "$#" -gt 0 ] || usage_subject; out=$(abs_path "$1") ;;
         --accelerator) shift; [ "$#" -gt 0 ] || usage_subject; accel="$1" ;;
         --model) shift; [ "$#" -gt 0 ] || usage_subject; model="$1" ;;
+        --floor-mb) shift; [ "$#" -gt 0 ] || usage_subject; floor="$1" ;;
         --cpu) accel=cpu ;;
         --gpu) accel=gpu ;;
         --auto) accel=auto ;;
@@ -637,6 +642,7 @@ SPEAK_EOF
     body="{\"photo\":\"$(json_escape "$photo")\",\"accelerator\":\"$accel\""
     [ -z "$out" ] || body="$body,\"output\":\"$(json_escape "$out")\""
     [ -z "$model" ] || body="$body,\"model\":\"$model\""
+    [ -z "$floor" ] || body="$body,\"floorMb\":\"$(json_escape "$floor")\""
     # The first run downloads the model (on mobile data too); a run lasts seconds to minutes. Ctrl-C
     # asks the runtime to stop the download or the run and this command leaves at once.
     CURL_SUBJECT="--fail-with-body -sS --connect-timeout 2 --max-time 7200"

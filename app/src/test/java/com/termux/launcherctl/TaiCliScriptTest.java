@@ -63,6 +63,11 @@ public class TaiCliScriptTest {
         assertTrue(java.contains("birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder"));
         assertTrue(java.contains("\"$model\" = \"sam2-encoder\""));
         assertTrue(java.contains("\"timed \"*)"));
+        assertTrue(java.contains("--floor-mb) shift;"));
+        assertTrue(java.contains("floorMb"));
+        for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
+            assertTrue(script.contains("(for measuring: lowers the free-memory floor for this run)"));
+        }
     }
 
     @Test

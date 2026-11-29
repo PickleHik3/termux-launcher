@@ -146,6 +146,8 @@ public final class TaiCliFormatter {
         appendMegabytes(out, "memory before the load", result.optLong("rssBeforeBytes", -1L));
         appendMegabytes(out, "memory high-water mark", result.optLong("hwmAfterBytes", -1L));
         appendMegabytes(out, "lowest free memory", result.optLong("lowestAvailableBytes", -1L));
+        appendMegabytes(out, "free-memory floor", result.optLong("floorBytes", -1L));
+        appendMegabytes(out, "hard-stop floor", result.optLong("hardFloorBytes", -1L));
         return out.toString();
     }
 

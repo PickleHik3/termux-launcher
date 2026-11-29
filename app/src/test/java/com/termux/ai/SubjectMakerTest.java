@@ -310,11 +310,11 @@ public class SubjectMakerTest {
     @Test
     public void theResultSurvivesItsJsonRoundTripWithEveryMeasurement() throws Exception {
         SubjectMaker.Result result = new SubjectMaker.Result(false, false, SubjectMaker.CODE_INSUFFICIENT_MEMORY,
-            "Not enough free memory", MODEL_ID, "gpu", "gpu", 4100L, 2300L, 6600L, 120L * MB, 2100L * MB, 900L * MB, true);
+            "Not enough free memory", MODEL_ID, "gpu", "gpu", 4100L, 2300L, 6600L, 120L * MB, 2100L * MB, 900L * MB, true, 600L * MB, 300L * MB);
         JSONObject json = new JSONObject(result.toJson().toString());
         for (String key : new String[] {"ok", "cancelled", "code", "message", "model", "acceleratorRequested",
             "acceleratorUsed", "loadMs", "inferenceMs", "totalMs", "rssBeforeBytes", "hwmAfterBytes",
-            "lowestAvailableBytes", "maskWritten"}) {
+            "lowestAvailableBytes", "maskWritten", "floorBytes", "hardFloorBytes"}) {
             assertTrue(key, json.has(key));
         }
         SubjectMaker.Result back = SubjectMaker.Result.fromJson(json, "x", "cpu");
@@ -330,6 +330,9 @@ public class SubjectMakerTest {
         assertEquals(120L * MB, back.rssBeforeBytes);
         assertEquals(2100L * MB, back.hwmAfterBytes);
         assertEquals(900L * MB, back.lowestAvailableBytes);
+        assertEquals(600L * MB, back.floorBytes);
+        assertEquals(300L * MB, back.hardFloorBytes);
+        assertTrue(back.maskWritten);
     }
 
     @Test
@@ -361,6 +364,23 @@ public class SubjectMakerTest {
         assertEquals(1, graph.closed);
         assertFalse(missing.exists());
         assertEquals(0, folder.getRoot().listFiles((d, n) -> n.endsWith(".png") || n.endsWith(".tmp")).length);
+    }
+
+    @Test
+    public void theResultSaysWhichFloorsTheRunHadAndALoweredFloorLetsAnOrdinaryDipThrough() throws Exception {
+        // 1.2 GB free: under the default 1.5 GB soft floor, over a 1 GB floor (hard 512 MB).
+        FakeProbe probe = new FakeProbe(GB + 200L * MB);
+        probe.low = true;
+        SubjectMaker.Result lowered = maker(new FakeGraph(), probe, null)
+            .make(MODEL_ID, folder.newFile("p.jpg"), model(), out(), "cpu", 1024L, QUIET);
+        assertTrue(lowered.code + " " + lowered.message, lowered.ok);
+        assertEquals(1024L * MB, lowered.floorBytes);
+        assertEquals(512L * MB, lowered.hardFloorBytes);
+        SubjectMaker.Result plain = maker(new FakeGraph(), probe, null)
+            .make(MODEL_ID, folder.newFile("q.jpg"), new File(folder.getRoot(), "model.tflite"), out(), "cpu", QUIET);
+        assertEquals(SubjectMaker.CODE_INSUFFICIENT_MEMORY, plain.code);
+        assertEquals(SubjectMemoryGuard.FLOOR_BYTES, plain.floorBytes);
+        assertEquals(SubjectMemoryGuard.HARD_FLOOR_BYTES, plain.hardFloorBytes);
     }
 
     @Test

@@ -54,6 +54,13 @@ public final class TaiSubjectRuns {
     @NonNull
     public SubjectMaker.Result make(@Nullable String photoPath, @Nullable String outPath, @Nullable String modelId,
                                     @Nullable String accelerator, @Nullable TaiDepthRuns.StageSink stages) {
+        return make(photoPath, outPath, modelId, accelerator, SubjectMemoryGuard.NO_FLOOR, stages);
+    }
+
+    /** As above under a lowered memory floor in MB ({@code floorMb} negative for none; see {@link SubjectMemoryGuard#floorsFor}). */
+    @NonNull
+    public SubjectMaker.Result make(@Nullable String photoPath, @Nullable String outPath, @Nullable String modelId,
+                                    @Nullable String accelerator, long floorMb, @Nullable TaiDepthRuns.StageSink stages) {
         String id = modelId == null ? "" : modelId.trim();
         String requested = TaiSubjectModels.accelerator(accelerator);
         String shown = requested == null ? String.valueOf(accelerator) : requested;
@@ -74,6 +81,7 @@ public final class TaiSubjectRuns {
             body.put("outPath", outPath == null ? "" : outPath);
             body.put("model", spec.id);
             body.put("accelerator", requested);
+            if (floorMb >= 0L) body.put("floorMb", floorMb);
             body.put(TaiManager.INTERNAL_MODEL_SPEC, spec.toJson());
             StreamCollector sink = new StreamCollector(stages);
             if (!manager.shouldDelegateRuntime()) {
@@ -201,8 +209,9 @@ public final class TaiSubjectRuns {
             return SubjectMaker.Result.refused(CODE_RUNTIME_BUSY, "A model is busy answering.", spec.id, accelerator);
         }
         final IOException[] failure = new IOException[1];
+        long floorMb = request.has("floorMb") ? request.optLong("floorMb", SubjectMemoryGuard.NO_FLOOR) : SubjectMemoryGuard.NO_FLOOR;
         return router.makeSubject(spec, new File(photoPath), new File(spec.localPath),
-            outPath.isEmpty() ? null : new File(outPath), accelerator,
+            outPath.isEmpty() ? null : new File(outPath), accelerator, floorMb,
             new SystemMemoryProbe(manager.appContext), runtimeKiller(), (stage, percent) -> {
                 if (failure[0] != null) return;
                 try {

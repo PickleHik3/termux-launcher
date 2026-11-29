@@ -57,7 +57,8 @@ public final class TaiSubject {
      */
     @NonNull
     public static SubjectMaker.Result run(@NonNull Context context, @NonNull File photo, @Nullable File out,
-                                          @Nullable String model, @Nullable String accelerator, boolean allowMetered,
+                                          @Nullable String model, @Nullable String accelerator,
+                                          @Nullable String floorMb, boolean allowMetered,
                                           @NonNull Listener listener) {
         Context app = context.getApplicationContext() == null ? context : context.getApplicationContext();
         String modelId = TaiSubjectModels.model(model);
@@ -75,7 +76,12 @@ public final class TaiSubject {
             return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
                 "An output path is required for this model.", modelId, requested);
         }
-        Run run = new Run(app, modelId, requested, photo, out, allowMetered, listener);
+        long floor = SubjectMemoryGuard.floorMbOf(floorMb);
+        if (floor == SubjectMemoryGuard.INVALID_FLOOR) {
+            return SubjectMaker.Result.refused(TaiSubjectRuns.CODE_BAD_REQUEST,
+                "The memory floor must be a whole number of MB.", modelId, requested);
+        }
+        Run run = new Run(app, modelId, requested, photo, out, floor, allowMetered, listener);
         synchronized (LOCK) {
             if (active != null) {
                 return SubjectMaker.Result.refused(MultiBackendTaiRuntime.CODE_DEPTH_BUSY,
@@ -111,6 +117,8 @@ public final class TaiSubject {
         private final File photo;
         @Nullable private final File out;
         private final boolean allowMetered;
+        /** The measurement floor in MB, negative for none. */
+        private final long floorMb;
         private final Listener listener;
         private final TaiDepthFlow flow = new TaiDepthFlow(this);
         private volatile boolean cancelled;
@@ -118,7 +126,8 @@ public final class TaiSubject {
         @Nullable private volatile String failedCode;
 
         Run(@NonNull Context app, @NonNull String modelId, @NonNull String requested, @NonNull File photo,
-            @Nullable File out, boolean allowMetered, @NonNull Listener listener) {
+            @Nullable File out, long floorMb, boolean allowMetered, @NonNull Listener listener) {
+            this.floorMb = floorMb;
             this.app = app;
             this.modelId = modelId;
             this.requested = requested;
@@ -139,7 +148,7 @@ public final class TaiSubject {
             making = true;
             SubjectMaker.Result result;
             try {
-                result = TaiManager.getInstance(app).subject().make(photo.getPath(), out == null ? null : out.getPath(), modelId, requested,
+                result = TaiManager.getInstance(app).subject().make(photo.getPath(), out == null ? null : out.getPath(), modelId, requested, floorMb,
                     (stage, percent) -> {
                         if (cancelled) cancelRun();
                         flow.onMakeStage(percent);

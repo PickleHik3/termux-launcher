@@ -75,11 +75,17 @@ public final class SubjectMaker {
         public final long lowestAvailableBytes;
         /** True when a mask file was written; false for a timing-only model (the SAM encoder) and for any failure. */
         public final boolean maskWritten;
+        /** The soft and hard free-memory floors the run was guarded by; {@link #UNKNOWN} when it never started. */
+        public final long floorBytes;
+        public final long hardFloorBytes;
 
         Result(boolean ok, boolean cancelled, @NonNull String code, @NonNull String message, @NonNull String model,
                @NonNull String acceleratorRequested, @NonNull String acceleratorUsed, long loadMs, long inferenceMs,
-               long totalMs, long rssBeforeBytes, long hwmAfterBytes, long lowestAvailableBytes, boolean maskWritten) {
+               long totalMs, long rssBeforeBytes, long hwmAfterBytes, long lowestAvailableBytes, boolean maskWritten,
+               long floorBytes, long hardFloorBytes) {
             this.maskWritten = maskWritten;
+            this.floorBytes = floorBytes;
+            this.hardFloorBytes = hardFloorBytes;
             this.ok = ok;
             this.cancelled = cancelled;
             this.code = code;
@@ -100,7 +106,7 @@ public final class SubjectMaker {
         static Result refused(@NonNull String code, @NonNull String message, @NonNull String model,
                               @NonNull String acceleratorRequested) {
             return new Result(false, CODE_CANCELLED.equals(code), code, message, model, acceleratorRequested, "",
-                UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false);
+                UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, false, UNKNOWN, UNKNOWN);
         }
 
         @NonNull
@@ -110,7 +116,8 @@ public final class SubjectMaker {
                 .put("acceleratorRequested", acceleratorRequested).put("acceleratorUsed", acceleratorUsed)
                 .put("loadMs", loadMs).put("inferenceMs", inferenceMs).put("totalMs", totalMs)
                 .put("rssBeforeBytes", rssBeforeBytes).put("hwmAfterBytes", hwmAfterBytes)
-                .put("lowestAvailableBytes", lowestAvailableBytes).put("maskWritten", maskWritten);
+                .put("lowestAvailableBytes", lowestAvailableBytes).put("maskWritten", maskWritten)
+                .put("floorBytes", floorBytes).put("hardFloorBytes", hardFloorBytes);
         }
 
         @NonNull
@@ -125,14 +132,16 @@ public final class SubjectMaker {
                 json.optString("acceleratorRequested", requested), json.optString("acceleratorUsed", ""),
                 json.optLong("loadMs", UNKNOWN), json.optLong("inferenceMs", UNKNOWN), json.optLong("totalMs", UNKNOWN),
                 json.optLong("rssBeforeBytes", UNKNOWN), json.optLong("hwmAfterBytes", UNKNOWN),
-                json.optLong("lowestAvailableBytes", UNKNOWN), json.optBoolean("maskWritten", false));
+                json.optLong("lowestAvailableBytes", UNKNOWN), json.optBoolean("maskWritten", false),
+                json.optLong("floorBytes", UNKNOWN), json.optLong("hardFloorBytes", UNKNOWN));
         }
 
         /** The same result under another code and message (a failure the caller reached after the run). */
         @NonNull
         Result withCode(boolean newOk, boolean newCancelled, @NonNull String newCode, @NonNull String newMessage) {
             return new Result(newOk, newCancelled, newCode, newMessage, model, acceleratorRequested, acceleratorUsed,
-                loadMs, inferenceMs, totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, maskWritten);
+                loadMs, inferenceMs, totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, maskWritten,
+                floorBytes, hardFloorBytes);
         }
     }
 
@@ -203,6 +212,18 @@ public final class SubjectMaker {
     @NonNull
     public Result make(@NonNull String modelId, @NonNull File photo, @NonNull File model, @Nullable File out,
                        @NonNull String accelerator, @NonNull DepthMaker.Progress progress) {
+        return make(modelId, photo, model, out, accelerator, SubjectMemoryGuard.NO_FLOOR, progress);
+    }
+
+    /**
+     * As above, for a measurement run under a lowered floor: {@code floorMb} (negative for none) sets
+     * the guard's soft floor, half of it the hard floor, and the system's low-memory flag alone then
+     * no longer cancels ({@link SubjectMemoryGuard#floorsFor}). The result says which floors applied.
+     */
+    @NonNull
+    public Result make(@NonNull String modelId, @NonNull File photo, @NonNull File model, @Nullable File out,
+                       @NonNull String accelerator, long floorMb, @NonNull DepthMaker.Progress progress) {
+        SubjectMemoryGuard.Floors floors = SubjectMemoryGuard.floorsFor(floorMb, floorBytes, hardFloorBytes);
         SubjectModelProfile profile = SubjectModelProfile.forId(modelId);
         if (profile == null) {
             return Result.refused(CODE_MODEL_UNUSABLE, modelId + " is not a subject model.", modelId, accelerator);
@@ -221,8 +242,8 @@ public final class SubjectMaker {
         String code = CODE_RUN_FAILED;
         String message = "";
         boolean ok = false;
-        SubjectMemoryGuard guard = new SubjectMemoryGuard(memoryProbe, floorBytes, hardFloorBytes, graceMs, pollMs,
-            this::cancel, killer);
+        SubjectMemoryGuard guard = new SubjectMemoryGuard(memoryProbe, floors.softBytes, floors.hardBytes, graceMs,
+            pollMs, this::cancel, killer, floors.lowMemoryCancels);
         try {
             guard.start();
             if (cancelRequested) {
@@ -330,7 +351,8 @@ public final class SubjectMaker {
         }
         long hwm = processMemory.peakRssBytes();
         return new Result(ok, cancelled && !ok, code, message, modelId, accelerator, used, loadMs, inferenceMs,
-            millisSince(startNs), rssBefore, hwm, guard.lowestAvailableBytes(), ok && renamed);
+            millisSince(startNs), rssBefore, hwm, guard.lowestAvailableBytes(), ok && renamed,
+            floors.softBytes, floors.hardBytes);
     }
 
     private static long millisSince(long startNs) {
