@@ -33,9 +33,9 @@ public class ReadingSpreadTest {
         float[] home = new float[ReadingSpread.SIZE];
         float[] mid = new float[ReadingSpread.SIZE];
         float[] compact = new float[ReadingSpread.SIZE];
-        ReadingSpread.layout(home, DENSITY, WEATHER_PX, ReadingSpread.tAt(0f, 1f, 0f));
-        ReadingSpread.layout(mid, DENSITY, WEATHER_PX, ReadingSpread.tAt(0f, 1f, 0.5f));
-        ReadingSpread.layout(compact, DENSITY, WEATHER_PX, ReadingSpread.tAt(0f, 1f, 1f));
+        ReadingSpread.layout(home, DENSITY, WEATHER_PX, 0f);
+        ReadingSpread.layout(mid, DENSITY, WEATHER_PX, 0.5f);
+        ReadingSpread.layout(compact, DENSITY, WEATHER_PX, 1f);
         float homeGap = ReadingSpread.HOME_GAP_DP * DENSITY;
         float compactGap = ReadingGlyphLayout.GAP_DP * DENSITY;
         // CPU, then RAM: the centres are a half cell, a gap and a half cell apart.
@@ -54,7 +54,7 @@ public class ReadingSpreadTest {
     public void nothingOverlapsAndEverythingStaysInsideThePillAtAnyProgress() {
         float[] out = new float[ReadingSpread.SIZE];
         for (int step = 0; step <= 20; step++) {
-            float t = ReadingSpread.tAt(0f, 1f, step / 20f);
+            float t = step / 20f;
             for (float weather : new float[] {0f, WEATHER_PX}) {
                 ReadingSpread.layout(out, DENSITY, weather, t);
                 float cpuHalf = ReadingGlyphLayout.CPU_CELL_DP * DENSITY / 2f;
@@ -86,18 +86,10 @@ public class ReadingSpreadTest {
         float last = Float.MAX_VALUE;
         for (int step = 0; step <= 20; step++) {
             float width = ReadingSpread.pillWidthPx(DESIGN, DENSITY, WEATHER_PX,
-                ReadingSpread.tAt(0f, 1f, step / 20f), PAD);
+                step / 20f, PAD);
             assertTrue(width <= last + 1e-3);
             last = width;
         }
-    }
-
-    @Test
-    public void tFollowsProgressBothWaysAndClamps() {
-        assertEquals(0f, ReadingSpread.tAt(0f, 1f, -1f), 0f);
-        assertEquals(1f, ReadingSpread.tAt(0f, 1f, 2f), 0f);
-        assertEquals(0.75f, ReadingSpread.tAt(1f, 0f, 0.25f), 1e-6);
-        assertEquals(0.4f, ReadingSpread.tAt(0.4f, 0.4f, 0.5f), 1e-6);
     }
 
     @Test

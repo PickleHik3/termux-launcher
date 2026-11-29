@@ -5,9 +5,9 @@ import androidx.annotation.NonNull;
 /**
  * How far apart the status readings stand along a row, pure. On Home the first row has room to
  * spare, so the readings spread out (t = 0); on a Workspace the row is crowded with marks and
- * they stand in today's compact cluster (t = 1). Going Home to a Workspace the bar's own morph
- * progress drives {@code t} from 0 to 1, so the gaps and the pill close up on the same curve as
- * the outline. Nothing here allocates; the drawer reads the answer into one reused array.
+ * they stand in today's compact cluster (t = 1). Each state's pill stands at its own rest {@code t}
+ * and crossfades with its row over the morph ({@link ControlBarCrossfade}). Nothing here
+ * allocates; the drawer reads the answer into one reused array.
  */
 public final class ReadingSpread {
 
@@ -28,12 +28,6 @@ public final class ReadingSpread {
     /** The whole line's length. */
     public static final int LINE_WIDTH = 5;
     public static final int SIZE = 6;
-
-    /** {@code t} {@code fraction} of the way from {@code from} to {@code to}. */
-    public static float tAt(float from, float to, float fraction) {
-        float f = Math.max(0f, Math.min(1f, fraction));
-        return from + (to - from) * f;
-    }
 
     /** The gap between two glyphs at {@code t}, dp. */
     public static float gapDp(float t) {

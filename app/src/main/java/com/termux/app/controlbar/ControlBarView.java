@@ -782,22 +782,6 @@ public final class ControlBarView extends View {
     /** The leaving content's room, px: it stays on the bottom edge as it fades. */
     private int mSnapRoomPx;
     private boolean mSnapShown;
-    /**
-     * Whether the leaving state showed the glyph pill in two rows: then the pill is left out of both
-     * nodes and drawn on its own over the crossfade, its width and spread following the morph.
-     */
-    private boolean mReadingMorphOk;
-    /** The spread the morphing pill started from ({@link ReadingSpread}); its end is {@link #readingRestT()}. */
-    private float mReadingFromT = 1f;
-    /** Set while a node records: the pill is not part of it. */
-    private boolean mSkipReading;
-    @NonNull private final RectF mReadingDrawn = new RectF();
-    /** The morphing pill and the parts around it, as {@link ReadingMorphClamp} reads them. */
-    @NonNull private final float[] mClampPill = new float[4];
-    @NonNull private float[] mClampOthers = new float[0];
-    /** The leaving state's parts beside the pill, recorded with the snapshot, in its room's coordinates. */
-    @NonNull private float[] mLeavingParts = new float[0];
-    private int mLeavingPartCount;
     /** Told when the bounds the morph wants change: the layout reads {@link #morphBoundsPx}. */
     @Nullable private Runnable mMorphListener;
 
@@ -899,7 +883,7 @@ public final class ControlBarView extends View {
 
     /** The row's top in the view, px: the cells stand bottom-anchored in the state's room. */
     float contentTopPx() {
-        return mRoomPx > 0 ? getHeight() - mRoomPx : 0f;
+        return ControlBarCrossfade.nodeTopPx(getHeight(), mRoomPx);
     }
 
     /** The height the cells are placed in: the state's room, or the view's (a rail). */
@@ -982,23 +966,16 @@ public final class ControlBarView extends View {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
             || getWidth() <= 0 || getHeight() <= 0 || !isAttachedToWindow()) {
             mSnapShown = false;
-            mReadingMorphOk = false;
             return;
         }
-        mReadingFromT = readingMorphing() ? readingDrawnT() : readingRestT();
-        mLeavingPartCount = collectParts(mLeavingParts = partsArray(mLeavingParts), 0f);
-        mReadingMorphOk = mKit.form == ControlBarForm.TWO_ROWS && !mReading.isEmpty()
-            && ReadingDrawer.glyphsShown(mReadingValue, mGlyphs);
         if (mSnapNode == null) mSnapNode = new android.graphics.RenderNode("control-bar-leaving");
         android.graphics.RenderNode node = (android.graphics.RenderNode) mSnapNode;
         int room = contentHeightPx();
         node.setPosition(0, 0, getWidth(), room);
         android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), room);
-        mSkipReading = mReadingMorphOk;
         try {
             drawContent(canvas);
         } finally {
-            mSkipReading = false;
             node.endRecording();
         }
         mSnapRoomPx = room;
@@ -1464,15 +1441,17 @@ public final class ControlBarView extends View {
     /**
      * A morph between two states' parts: the leaving ones (recorded once as it began) fade out and
      * the arriving ones fade in, each on the bottom edge; their nodes' alphas are what changes.
+     * Every part, the reading pill among them, stands at its own state's rest place inside its
+     * node ({@link ControlBarCrossfade}): nothing travels between the two, so nothing crosses.
      */
     @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.Q)
     private void drawCrossfade(@NonNull android.graphics.RecordingCanvas canvas, float top) {
         float shown = ControlBarMorph.ease(mMorph.fractionAt(
             android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
         android.graphics.RenderNode leaving = (android.graphics.RenderNode) mSnapNode;
-        leaving.setAlpha(1f - shown);
+        leaving.setAlpha(ControlBarCrossfade.leavingAlpha(shown));
         int save = canvas.save();
-        canvas.translate(0f, getHeight() - mSnapRoomPx);
+        canvas.translate(0f, ControlBarCrossfade.nodeTopPx(getHeight(), mSnapRoomPx));
         canvas.drawRenderNode(leaving);
         canvas.restoreToCount(save);
         if (mFreshNode == null) mFreshNode = new android.graphics.RenderNode("control-bar-arriving");
@@ -1480,99 +1459,16 @@ public final class ControlBarView extends View {
         int room = Math.max(1, contentHeightPx());
         arriving.setPosition(0, 0, getWidth(), room);
         android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
-        mSkipReading = readingMorphing();
         try {
             drawContent(fresh);
         } finally {
-            mSkipReading = false;
             arriving.endRecording();
         }
-        arriving.setAlpha(shown);
+        arriving.setAlpha(ControlBarCrossfade.arrivingAlpha(shown));
         save = canvas.save();
         canvas.translate(0f, top);
         canvas.drawRenderNode(arriving);
-        if (readingMorphing()) drawMorphingReading(canvas, shown);
         canvas.restoreToCount(save);
-    }
-
-    /** {@code array}, or a longer one when the bar's parts beside the pill outgrew it. */
-    @NonNull
-    private float[] partsArray(@NonNull float[] array) {
-        int need = (mToolCells.size() + mPinnedCells.size() + 3) * 4;
-        return array.length >= need ? array : new float[need];
-    }
-
-    /**
-     * Writes the tools', pinned apps' and badge's rects and the Workspace row's two capsules (the
-     * move and search pill among them: a cell is only its icon, the capsule is what shows) into
-     * {@code out}, moved down {@code dy}; their count.
-     */
-    private int collectParts(@NonNull float[] out, float dy) {
-        int n = 0;
-        for (int i = 0; i < mToolCells.size(); i++) n = putPart(out, n, mToolCells.get(i), dy);
-        for (int i = 0; i < mPinnedCells.size(); i++) n = putPart(out, n, mPinnedCells.get(i), dy);
-        if (!mBadge.isEmpty()) n = putPart(out, n, mBadge, dy);
-        n = putPart(out, n, mWorkspaceLeft, dy);
-        n = putPart(out, n, mWorkspaceRight, dy);
-        return n;
-    }
-
-    private static int putPart(@NonNull float[] out, int n, @NonNull RectF r, float dy) {
-        if (r.isEmpty() || (n + 1) * 4 > out.length) return n;
-        int o = n * 4;
-        out[o] = r.left;
-        out[o + 1] = r.top + dy;
-        out[o + 2] = r.right;
-        out[o + 3] = r.bottom + dy;
-        return n + 1;
-    }
-
-    /** Whether the glyph pill is being morphed on its own: it stands in two rows before and after. */
-    private boolean readingMorphing() {
-        return mSnapShown && mReadingMorphOk && mKit.form == ControlBarForm.TWO_ROWS
-            && !mReading.isEmpty() && ReadingDrawer.glyphsShown(mReadingValue, mGlyphs) && morphing();
-    }
-
-    /** The spread now: the morph's eased progress between where the pill started and where it rests. */
-    private float readingDrawnT() {
-        float shown = ControlBarMorph.ease(mMorph.fractionAt(
-            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
-        return ReadingSpread.tAt(mReadingFromT, readingRestT(), shown);
-    }
-
-    /**
-     * Draws the pill at the width and spread {@code t} gives, on the slot's end edge: nothing is laid
-     * out, a rect and a few numbers change per frame.
-     */
-    private void drawMorphingReading(@NonNull Canvas canvas, float progress) {
-        float t = ReadingSpread.tAt(mReadingFromT, readingRestT(), progress);
-        float design = dp(READING_WIDTH_DP);
-        float width = readingPillWidthPx(design, t);
-        // Never over another part, in the arriving state's places or the leaving one's.
-        float[] pill = mClampPill;
-        pill[ReadingMorphClamp.L] = mReading.right - width;
-        pill[ReadingMorphClamp.T] = mReading.top;
-        pill[ReadingMorphClamp.R] = mReading.right;
-        pill[ReadingMorphClamp.B] = mReading.bottom;
-        float gap = dp(2f);
-        float[] others = mClampOthers = partsArray(mClampOthers);
-        ReadingMorphClamp.clamp(pill, others, collectParts(others, 0f), gap);
-        if (mLeavingPartCount > 0) {
-            // The leaving room sits on the bar's bottom edge; this canvas is the arriving room's.
-            float lift = getHeight() - mSnapRoomPx - contentTopPx();
-            float[] leaving = mLeavingParts;
-            float[] shifted = others.length >= leaving.length ? others : (mClampOthers = new float[leaving.length]);
-            for (int i = 0; i < mLeavingPartCount * 4; i += 4) {
-                shifted[i] = leaving[i];
-                shifted[i + 1] = leaving[i + 1] + lift;
-                shifted[i + 2] = leaving[i + 2];
-                shifted[i + 3] = leaving[i + 3] + lift;
-            }
-            ReadingMorphClamp.clamp(pill, shifted, mLeavingPartCount, gap);
-        }
-        mReadingDrawn.set(pill[ReadingMorphClamp.L], pill[ReadingMorphClamp.T],
-            pill[ReadingMorphClamp.R], pill[ReadingMorphClamp.B]);
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReadingDrawn, t);
     }
 
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
@@ -1581,10 +1477,8 @@ public final class ControlBarView extends View {
         if (rows == null) return;
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
         mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, mTopRowTop, mTopRowBottom, mCarried);
-        if (!mSkipReading) {
-            mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
-                readingRestT());
-        }
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
+            readingRestT());
         if (mDeckShown) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
@@ -1593,6 +1487,42 @@ public final class ControlBarView extends View {
         drawWorkspaceCapsule(canvas, mWorkspaceRight);
         mTools.draw(canvas, mLitTool, mPinned, mDotPackages, !mDeckShown);
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+    }
+
+    /**
+     * For tests: the room's height in {@code out[0]}, then in the room's coordinates the reading
+     * pill's rect followed by every other part drawContent draws (tools, pinned apps, badge,
+     * Workspace capsules, Home's deck and tools pill), 4 floats each; the count of rects written.
+     * Empty ones are skipped.
+     */
+    @androidx.annotation.VisibleForTesting
+    int stateRects(@NonNull float[] out) {
+        out[0] = contentHeightPx();
+        int n = putRect(out, 0, mReading);
+        for (int i = 0; i < mToolCells.size(); i++) n = putRect(out, n, mToolCells.get(i));
+        for (int i = 0; i < mPinnedCells.size(); i++) n = putRect(out, n, mPinnedCells.get(i));
+        n = putRect(out, n, mBadge);
+        n = putRect(out, n, mWorkspaceLeft);
+        n = putRect(out, n, mWorkspaceRight);
+        if (mDeckShown) {
+            n = putRect(out, n, mDeck.deckLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+            n = putRect(out, n, mDeck.pillLeft, mDeck.deckTop, mDeck.pillRight, mDeck.deckBottom);
+        }
+        return n;
+    }
+
+    private static int putRect(@NonNull float[] out, int n, @NonNull RectF r) {
+        return putRect(out, n, r.left, r.top, r.right, r.bottom);
+    }
+
+    private static int putRect(@NonNull float[] out, int n, float l, float t, float r, float b) {
+        if (r <= l || b <= t || 1 + (n + 1) * 4 > out.length) return n;
+        int o = 1 + n * 4;
+        out[o] = l;
+        out[o + 1] = t;
+        out[o + 2] = r;
+        out[o + 3] = b;
+        return n + 1;
     }
 
     private void drawWorkspaceCapsule(@NonNull Canvas canvas, @NonNull RectF capsule) {

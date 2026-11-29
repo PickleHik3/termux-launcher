@@ -961,4 +961,75 @@ public class ControlBarViewTest {
         assertTrue("the rail's text (" + drawn + ") fits its pill (" + view.readingCell().width() + ")",
             drawn <= view.readingCell().width());
     }
+
+    // ---- the readings pill over the Home -> Workspace morph (round 15) -------------------------
+
+    /**
+     * Steps the Home to Workspace morph from 0 to 1 in the view's own coordinates: each state's
+     * reading pill stands in that state's crossfade node at its rest place, and while the node shows
+     * it never meets a tool, capsule, deck, badge or pinned app of the same node. It does not travel,
+     * so it cannot jump either.
+     */
+    @Test public void theReadingPillClearsItsOwnRowsPartsAtEveryStepOfTheHomeToWorkspaceMorph() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(42, 60, 80, false, "21°");
+        view.setReadingGlyphs(glyphs);
+        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
+        ControlBarRows home = ControlBarRows.of(ControlBarFront.home(3, 0));
+        ControlBarRows workspace = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1));
+        view.setRows(workspace);
+        int workspaceBounds = view.morphBoundsPx();
+        view.setRows(home);
+        // The morph lays the bar out once at the larger of its two ends and keeps it for its run.
+        int height = Math.max(view.morphBoundsPx(), workspaceBounds);
+        view.layout(0, 0, 388, height);
+        float[] leaving = new float[1 + 4 * 64];
+        int leavingCount = view.stateRects(leaving);
+        view.setRows(workspace);
+        view.layout(0, 0, 388, height);
+        float[] arriving = new float[1 + 4 * 64];
+        int arrivingCount = view.stateRects(arriving);
+        assertTrue("Home shows the pill and its tools", leavingCount > 2);
+        assertTrue("the Workspace shows the pill and its capsules", arrivingCount > 2);
+        float leavingTop = ControlBarCrossfade.nodeTopPx(height, (int) leaving[0]);
+        float arrivingTop = ControlBarCrossfade.nodeTopPx(height, (int) arriving[0]);
+        for (int step = 0; step <= 20; step++) {
+            float shown = ControlBarMorph.ease(step / 20f);
+            if (ControlBarCrossfade.leavingAlpha(shown) > 0f) {
+                assertPillClear("Home at " + shown, leaving, leavingCount, leavingTop);
+            }
+            if (ControlBarCrossfade.arrivingAlpha(shown) > 0f) {
+                assertPillClear("Workspace at " + shown, arriving, arrivingCount, arrivingTop);
+            }
+            if (step == 10) {
+                System.out.println("morph rects at shown=" + shown + " (view px, height " + height + ")");
+                dumpRects("leaving alpha " + ControlBarCrossfade.leavingAlpha(shown), leaving, leavingCount, leavingTop);
+                dumpRects("arriving alpha " + ControlBarCrossfade.arrivingAlpha(shown), arriving, arrivingCount, arrivingTop);
+            }
+        }
+    }
+
+    /** The pill (rect 0) of one node, moved down {@code top}, meets none of its other rects. */
+    private static void assertPillClear(String label, float[] r, int count, float top) {
+        float l = r[1];
+        float t = r[2] + top;
+        float rr = r[3];
+        float b = r[4] + top;
+        for (int i = 1; i < count; i++) {
+            int o = 1 + i * 4;
+            boolean meets = l < r[o + 2] && rr > r[o] && t < r[o + 3] + top && b > r[o + 1] + top;
+            assertTrue(label + ": pill [" + l + "," + t + "," + rr + "," + b + "] meets part " + i + " ["
+                + r[o] + "," + (r[o + 1] + top) + "," + r[o + 2] + "," + (r[o + 3] + top) + "]", !meets);
+        }
+    }
+
+    private static void dumpRects(String label, float[] r, int count, float top) {
+        StringBuilder out = new StringBuilder(label).append(" room ").append(r[0]).append(" top ").append(top);
+        for (int i = 0; i < count; i++) {
+            int o = 1 + i * 4;
+            out.append(i == 0 ? "\n  pill " : "\n  part ").append(r[o]).append(',').append(r[o + 1] + top)
+                .append(',').append(r[o + 2]).append(',').append(r[o + 3] + top);
+        }
+        System.out.println(out);
+    }
 }
