@@ -2775,8 +2775,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             List<ScrollingColumns.TabStrip> headers = fullScreen != null
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
             mHeaders.put(number, headers);
-            mHeaderMaximised.put(number, maximised);
-            page.setTabStrips(headers, tabsOf(headers), maximised);
+            // Maximize shows only where it would change the window's bounds; a maximised window shows Restore.
+            Set<Long> maximisedIds = new HashSet<>();
+            Set<Long> filling = new HashSet<>();
+            for (ScrollingColumns.TabStrip header : headers) {
+                TilingWindow shownWindow = mStack.window(header.shown);
+                if (shownWindow != null && shownWindow.isMaximised()) maximisedIds.add(header.shown);
+                if (MaximisedLayout.fills(layout, header.shown, shownState.scroll, viewport.width, viewport.height)) {
+                    for (long id : header.windows) filling.add(id);
+                }
+            }
+            mHeaderMaximised.put(number, maximisedIds);
+            mHeaderFilling.put(number, filling);
+            page.setTabStrips(headers, tabsOf(headers), maximisedIds, filling);
             for (long id : live) {
                 TilingDesktopView.WindowFrame frame = mView.frameOf(id);
                 if (frame != null) liveFrames.put(id, frame);
@@ -3086,9 +3097,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             width / d - left - room.width, height / d - top - room.height);
     }
 
-    /** The headers each live page wore at the last render, and its maximised window: a label refresh re-reads them. */
+    /**
+     * The headers each live page wore at the last render, its maximised windows, and the windows
+     * that already fill its room (maximising them changes nothing): a label refresh re-reads them.
+     */
     @NonNull private final Map<Integer, List<ScrollingColumns.TabStrip>> mHeaders = new HashMap<>();
-    @NonNull private final Map<Integer, Long> mHeaderMaximised = new HashMap<>();
+    @NonNull private final Map<Integer, Set<Long>> mHeaderMaximised = new HashMap<>();
+    @NonNull private final Map<Integer, Set<Long>> mHeaderFilling = new HashMap<>();
+
+    /**
+     * Whether maximising window {@code windowId} would change its bounds: false while it already
+     * fills its Workspace's room as last laid out. The window menu offers Maximize only then.
+     */
+    public boolean wouldMaximiseChange(long windowId) {
+        for (Set<Long> filling : mHeaderFilling.values()) if (filling.contains(windowId)) return false;
+        return true;
+    }
 
     /** The header's height, in px: a tab group's strip and every single window's header. */
     private float headerPx() {
@@ -3115,9 +3139,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return;
         for (Map.Entry<Integer, List<ScrollingColumns.TabStrip>> e : mHeaders.entrySet()) {
             if (e.getValue().isEmpty() || !mView.hasPage(e.getKey())) continue;
-            Long maximised = mHeaderMaximised.get(e.getKey());
+            Set<Long> maximised = mHeaderMaximised.get(e.getKey());
+            Set<Long> filling = mHeaderFilling.get(e.getKey());
             mView.pageAt(e.getKey()).setTabStrips(e.getValue(), tabsOf(e.getValue()),
-                maximised == null ? TilingStack.NO_WINDOW : maximised);
+                maximised == null ? Collections.<Long>emptySet() : maximised,
+                filling == null ? Collections.<Long>emptySet() : filling);
         }
     }
 

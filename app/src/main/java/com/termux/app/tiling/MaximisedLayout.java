@@ -27,4 +27,18 @@ public final class MaximisedLayout {
         return new ScrollingLayoutPolicy.Layout(Collections.singletonList(new ScrollingLayoutPolicy.Placement(
             windowId, found.column, 0, scroll, 0f, scroll + width, height)), layout.stripWidth);
     }
+
+    /**
+     * Whether window {@code windowId} already stands where {@link #over} would put it (within half
+     * a pixel), so maximising it would change nothing; false when it is not in {@code layout}.
+     */
+    public static boolean fills(@NonNull ScrollingLayoutPolicy.Layout layout, long windowId,
+                                float scroll, float width, float height) {
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.windowId != windowId) continue;
+            return Math.abs(p.left - scroll) < 0.5f && Math.abs(p.top) < 0.5f
+                && Math.abs(p.right - (scroll + width)) < 0.5f && Math.abs(p.bottom - height) < 0.5f;
+        }
+        return false;
+    }
 }

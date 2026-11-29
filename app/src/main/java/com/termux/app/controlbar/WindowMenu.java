@@ -224,6 +224,18 @@ public final class WindowMenu {
     @Nullable
     public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
                                     @Nullable java.util.function.Function<TilingWindow, String> namer) {
+        return subjectOf(stack, windowId, scales, namer, true);
+    }
+
+    /**
+     * As above; {@code maximisable} false when maximising the window would not change its bounds
+     * (it already fills its room): Maximize is left out then, as on its header. A maximised window
+     * always offers Restore.
+     */
+    @Nullable
+    public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
+                                    @Nullable java.util.function.Function<TilingWindow, String> namer,
+                                    boolean maximisable) {
         TilingWindow window = stack.window(windowId);
         Place place = stack.placeOf(windowId);
         if (window == null || place == null) return null;
@@ -267,7 +279,8 @@ public final class WindowMenu {
             rows.add(Row.of(window.isFullScreen() ? Action.LEAVE_FULL_SCREEN : Action.FULL_SCREEN));
         if (kind == WindowKind.LINUX_APP && workspace != null)
             rows.add(Row.of(minimised ? Action.RESTORE : Action.MINIMISE));
-        if ((kind == WindowKind.LINUX_APP || kind == WindowKind.DISPLAY) && workspace != null && !floating && !minimised)
+        if ((kind == WindowKind.LINUX_APP || kind == WindowKind.DISPLAY) && workspace != null && !floating && !minimised
+                && (window.isMaximised() || maximisable))
             rows.add(Row.of(window.isMaximised() ? Action.UNMAXIMISE : Action.MAXIMISE));
         if (kind == WindowKind.LINUX_APP && scales && !minimised) rows.add(Row.of(Action.SCALE));
         // A tile of a Workspace splits (round 3); a Float, a minimised or a full-screen window does not.

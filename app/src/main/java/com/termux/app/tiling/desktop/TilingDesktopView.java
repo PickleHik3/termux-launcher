@@ -2198,12 +2198,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Gives each window its header: a tab group's shown window its tabs, a single window its
-         * one tab ({@code strips}, named by {@code tabs}; window {@code maximised} wears Maximize as
-         * Restore). The frame draws it inside its own glass, outline and rim, so the window is one
-         * shape. A frame no strip names (full screen) shows none. At rest nothing is rebuilt.
+         * one tab ({@code strips}, named by {@code tabs}; a window in {@code maximised} wears
+         * Maximize as Restore, and one in {@code filling}, which maximising would not change, has
+         * no Maximize). The frame draws it inside its own glass, outline and rim, so the window is
+         * one shape. A frame no strip names (full screen) shows none. At rest nothing is rebuilt.
          */
         void setTabStrips(@NonNull List<ScrollingColumns.TabStrip> strips,
-                          @NonNull Map<Long, TilingTabStrip.Tab> tabs, long maximised) {
+                          @NonNull Map<Long, TilingTabStrip.Tab> tabs, @NonNull Set<Long> maximised,
+                          @NonNull Set<Long> filling) {
             if (strips.isEmpty() && !mHasTabBars) return;
             mTabBarScratch.clear();
             for (ScrollingColumns.TabStrip strip : strips) {
@@ -2214,11 +2216,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     TilingTabStrip.Tab tab = tabs.get(id);
                     if (tab != null) line.add(tab);
                 }
-                frame.setTabBar(line, strip.shown, strip.shown == maximised, mTabListener);
+                frame.setTabBar(line, strip.shown, maximised.contains(strip.shown),
+                    !filling.contains(strip.shown), mTabListener);
                 mTabBarScratch.add(strip.shown);
             }
             for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) {
-                if (!mTabBarScratch.contains(e.getKey())) e.getValue().setTabBar(null, 0L, false, mTabListener);
+                if (!mTabBarScratch.contains(e.getKey())) e.getValue().setTabBar(null, 0L, false, true, mTabListener);
             }
             mHasTabBars = !mTabBarScratch.isEmpty();
         }
@@ -2529,7 +2532,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * hold on them goes to {@code listener}. Drawn again only when what it shows changed.
          */
         void setTabBar(@Nullable List<TilingTabStrip.Tab> tabs, long shown, boolean maximised,
-                       @NonNull TilingTabStrip.Listener listener) {
+                       boolean maximisable, @NonNull TilingTabStrip.Listener listener) {
             if (tabs == null || tabs.isEmpty()) {
                 if (!mTabBarOn) return;
                 mTabBarOn = false;
@@ -2541,11 +2544,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar == null) {
                 int ink = com.google.android.material.color.MaterialColors.getColor(this,
                     com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
-                mTabBar = new TilingTabStrip(this, listener, ink, BorderGrabber.accent(getContext()));
+                int surface = com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY);
+                mTabBar = new TilingTabStrip(this, listener, ink, BorderGrabber.accent(getContext()), surface);
                 mHeaderAccess = new WindowHeaderAccess(this, () -> hasTabBar() ? mTabBar : null);
                 androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
-            boolean changed = mTabBar.set(tabs, shown, maximised);
+            boolean changed = mTabBar.set(tabs, shown, maximised, maximisable);
             if (changed || !mTabBarOn) {
                 mTabBarOn = true;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();

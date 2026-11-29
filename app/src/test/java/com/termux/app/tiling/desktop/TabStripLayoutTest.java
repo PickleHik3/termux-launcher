@@ -8,16 +8,19 @@ import org.junit.Test;
 
 /**
  * The window header's geometry: the spec's tab algorithm at its validation widths (a pane's width
- * less the 6dp insets is the tabs' room) and counts, and the header's buttons, ⋯ and grip.
+ * less the spec's 6dp insets is the tabs' room) and counts, and the header's padding, corners,
+ * buttons, ⋯, grip and touch regions.
  */
 public class TabStripLayoutTest {
 
     private static final float D = 2f;
     private static final float EPS = 0.01f;
+    /** The spec's validation widths are panes less 6dp each side. */
+    private static final float SPEC_INSET_DP = 6f;
 
     /** The spec's tabs in a pane {@code paneDp} wide, its header holding nothing but tabs. */
     private static TabStripLayout.Tabs pane(float paneDp, int count, int shown) {
-        return TabStripLayout.tabs((paneDp - 2f * TabStripLayout.INSET_DP) * D, count, shown, D, 1f);
+        return TabStripLayout.tabs((paneDp - 2f * SPEC_INSET_DP) * D, count, shown, D, 1f);
     }
 
     private static void assertTargets(TabStripLayout.Tabs tabs) {
@@ -83,8 +86,10 @@ public class TabStripLayoutTest {
                         assertEquals(tabs.lefts[i - 1] + tabs.widths[i - 1] + TabStripLayout.GAP_DP * D,
                             tabs.lefts[i], EPS);
                     }
-                    if (n >= 3) {
-                        for (int i = 0; i < n; i++) if (i != shown) assertEquals(48f * D, tabs.widths[i], EPS);
+                    boolean allFit = (w - 2f * SPEC_INSET_DP) >= n * 88f + (n - 1) * 4f;
+                    for (int i = 0; i < n; i++) {
+                        if (allFit) assertTrue(tabs.expanded[i]);
+                        else if (n >= 3 && i != shown) assertEquals(48f * D, tabs.widths[i], EPS);
                     }
                 }
             }
@@ -112,12 +117,16 @@ public class TabStripLayoutTest {
         TabStripLayout.Header h = TabStripLayout.header(360f * D, 1, 0, D, 1f);
         assertTrue(h.buttons);
         assertEquals(3, h.controls());
-        assertEquals((360f - 6f - 144f) * D, h.controlsLeft, EPS);
-        assertEquals(172f * D, h.tabs.widths[0], EPS);
+        assertEquals((360f - 10f - 144f) * D, h.controlsLeft, EPS);
+        assertEquals(164f * D, h.tabs.widths[0], EPS);
         assertTrue(h.hasGrip());
         assertEquals(h.tabsRight + TabStripLayout.GAP_DP * D, h.gripLeft, EPS);
         assertEquals(h.controlsLeft - TabStripLayout.GAP_DP * D, h.gripRight, EPS);
-        assertTrue(TabStripLayout.header(280f * D, 1, 0, D, 1f).buttons);
+        assertTrue(TabStripLayout.header(290f * D, 1, 0, D, 1f).buttons);
+        // Without Maximize, two buttons.
+        TabStripLayout.Header two = TabStripLayout.header(360f * D, 1, 0, 2, D, 1f);
+        assertEquals(2, two.controls());
+        assertEquals((360f - 10f - 96f) * D, two.controlsLeft, EPS);
     }
 
     @Test
@@ -125,7 +134,7 @@ public class TabStripLayoutTest {
         TabStripLayout.Header h = TabStripLayout.header(270f * D, 1, 0, D, 1f);
         assertFalse(h.buttons);
         assertEquals(1, h.controls());
-        assertEquals((270f - 6f - 48f) * D, h.controlsLeft, EPS);
+        assertEquals((270f - 10f - 48f) * D, h.controlsLeft, EPS);
         // A two-tab group in half a phone: folded, its grip kept beside the expanded shown tab.
         TabStripLayout.Header half = TabStripLayout.header(192f * D, 2, 0, D, 1f);
         assertFalse(half.buttons);
@@ -145,6 +154,128 @@ public class TabStripLayoutTest {
         assertFalse(h.hasGrip());
         assertTrue(h.tabs.scrolls);
         assertTargets(h.tabs);
+    }
+
+    @Test
+    public void everyTabExpandsWhileAllKeepTheExpandedWidth() {
+        // Three tabs need 3·88 + 2·4 = 272dp to all show their labels.
+        TabStripLayout.Tabs at272 = TabStripLayout.tabs(272f * D, 3, 1, D, 1f);
+        for (int i = 0; i < 3; i++) {
+            assertTrue(at272.expanded[i]);
+            assertEquals(88f * D, at272.widths[i], EPS);
+        }
+        assertFalse(at272.scrolls);
+        TabStripLayout.Tabs at271 = TabStripLayout.tabs(271f * D, 3, 1, D, 1f);
+        assertFalse(at271.expanded[0]);
+        assertEquals(48f * D, at271.widths[0], EPS);
+        // Wider, they share the room equally up to the widest.
+        TabStripLayout.Tabs at348 = pane(360f, 3, 0);
+        assertEquals((348f - 8f) / 3f * D, at348.widths[2], EPS);
+        assertEquals(TabStripLayout.EXPANDED_MAX_DP * D, TabStripLayout.tabs(900f * D, 3, 0, D, 1f).widths[1], EPS);
+        // Four need 364dp.
+        assertTrue(TabStripLayout.tabs(364f * D, 4, 0, D, 1f).expanded[3]);
+        assertFalse(TabStripLayout.tabs(363f * D, 4, 0, D, 1f).expanded[3]);
+    }
+
+    @Test
+    public void aFullWidthThreeTabGroupWithoutMaximizeShowsEveryLabel() {
+        // A phone-wide window (411dp) that fills its Workspace: Minimize and Close only, and the
+        // three tabs take the grip's least room to all show their labels.
+        TabStripLayout.Header h = TabStripLayout.header(411f * D, 3, 1, 2, D, 1f);
+        assertTrue(h.buttons);
+        for (int i = 0; i < 3; i++) assertTrue("tab " + i, h.tabs.expanded[i]);
+        assertTrue(h.tabsRight <= h.controlsLeft - TabStripLayout.GAP_DP * D + EPS);
+        assertFalse(h.tabs.scrolls);
+    }
+
+    @Test
+    public void thePaddingIsOneInsetAboveAndBesideTheCapsules() {
+        for (float scale : new float[] {1f, 1.3f, 2f}) {
+            float h = TabStripLayout.heightPx(D, scale);
+            float capsule = TabStripLayout.capsulePx(D, scale);
+            assertEquals(TabStripLayout.INSET_DP * D, (h - capsule) / 2f, EPS);
+            assertTrue("the 48dp touch row fits", h >= TabStripLayout.TARGET_DP * D);
+        }
+        TabStripLayout.Header header = TabStripLayout.header(360f * D, 2, 0, D, 1f);
+        assertEquals(TabStripLayout.INSET_DP * D, header.tabsLeft, EPS);
+        assertEquals(360f * D - TabStripLayout.INSET_DP * D, header.controlsLeft + header.controls() * header.target, EPS);
+    }
+
+    @Test
+    public void theCapsulesCornerIsConcentricWithTheWindows() {
+        assertEquals(16f * D, TabStripLayout.capsuleRadiusPx(26f * D, D, 1f), EPS);
+        assertEquals(8f * D, TabStripLayout.capsuleRadiusPx(18f * D, D, 1f), EPS);
+        // A square window, or a small pane's clamped corner: the least corner.
+        assertEquals(TabStripLayout.CAPSULE_RADIUS_MIN_DP * D, TabStripLayout.capsuleRadiusPx(0f, D, 1f), EPS);
+        assertEquals(TabStripLayout.CAPSULE_RADIUS_MIN_DP * D, TabStripLayout.capsuleRadiusPx(12f * D, D, 1f), EPS);
+        // A very round window: never past a half capsule.
+        assertEquals(18f * D, TabStripLayout.capsuleRadiusPx(60f * D, D, 1f), EPS);
+        assertEquals(18f * 1.3f * D, TabStripLayout.capsuleRadiusPx(60f * D, D, 1.3f), EPS);
+    }
+
+    @Test
+    public void inANarrowWindowTheShownCapsuleFitsBeforeTheFold() {
+        // About 300px of a 1080px screen at 420dpi: no capsule runs under the ⋯.
+        float d = 2.625f;
+        float g = TabStripLayout.GAP_DP * d;
+        for (int n = 1; n <= 4; n++) {
+            for (int shown = 0; shown < n; shown++) {
+                TabStripLayout.Header h = TabStripLayout.header(300f, n, shown, d, 1f);
+                float room = h.tabsRight - h.tabsLeft;
+                assertFalse(h.buttons);
+                assertTrue(h.tabsRight <= h.controlsLeft - g + EPS);
+                assertTrue("n=" + n + " the shown tab fits its room",
+                    h.tabs.widths[shown] <= room + EPS);
+                float scroll = TabStripLayout.scrollToShow(h.tabs, shown, room, 0f);
+                assertTrue(h.tabs.lefts[shown] - scroll >= -EPS);
+                assertTrue(h.tabs.lefts[shown] + h.tabs.widths[shown] - scroll <= room + EPS);
+            }
+        }
+    }
+
+    @Test
+    public void everyTouchRegionIsWhatIsDrawnAndTheButtonsNeverTakeTheGrip() {
+        // A full-width header on a 1080px screen at 420dpi.
+        float d = 2.625f;
+        int[] out = new int[2];
+        for (int n : new int[] {1, 3}) {
+            for (int buttons : new int[] {2, 3}) {
+                TabStripLayout.Header h = TabStripLayout.header(1080f, n, 0, buttons, d, 1f);
+                // Three tabs beside two buttons all expand and take the grip's room.
+                if (n == 3 && buttons == 2) {
+                    assertFalse(h.hasGrip());
+                    continue;
+                }
+                assertTrue(h.hasGrip());
+                float pitch = TabStripLayout.DOT_PITCH_DP * d;
+                float dotsLeft = h.firstDot - TabStripLayout.DOT_RADIUS_DP * d;
+                float dotsRight = h.firstDot + (h.dotColumns - 1) * pitch + TabStripLayout.DOT_RADIUS_DP * d;
+                // The grip's region holds the drawn dots and stays clear of the tabs and the buttons.
+                assertTrue(h.gripTouchLeft <= dotsLeft && h.gripTouchRight >= dotsRight);
+                assertTrue(h.gripTouchLeft >= h.tabsRight);
+                assertTrue(h.gripTouchRight < h.controlsLeft);
+                assertTrue(h.gripTouchRight - h.gripTouchLeft
+                    <= Math.max(TabStripLayout.TARGET_DP * d, dotsRight - dotsLeft + 2f * TabStripLayout.GAP_DP * d) + EPS);
+                for (float x = 0f; x < 1080f; x += 1f) {
+                    TabStripLayout.hit(h, x, 0f, out);
+                    boolean onGrip = x >= h.gripTouchLeft && x < h.gripTouchRight;
+                    if (onGrip) assertEquals("x=" + x, TabStripLayout.ON_GRIP, out[0]);
+                    if (out[0] == TabStripLayout.ON_CONTROL) {
+                        assertFalse(onGrip);
+                        float left = h.controlsLeft + out[1] * h.target;
+                        assertTrue(x >= left && x < left + h.target);
+                    }
+                    if (out[0] == TabStripLayout.ON_TAB) {
+                        assertTrue(x >= h.tabsLeft + h.tabs.lefts[out[1]]
+                            && x < h.tabsLeft + h.tabs.lefts[out[1]] + h.tabs.widths[out[1]]);
+                    }
+                    if (out[0] == TabStripLayout.ON_GRIP) assertTrue(onGrip);
+                }
+                // The inset and the gaps take nothing.
+                TabStripLayout.hit(h, 1f, 0f, out);
+                assertEquals(TabStripLayout.ON_NOTHING, out[0]);
+            }
+        }
     }
 
     @Test

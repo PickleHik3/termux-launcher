@@ -111,31 +111,37 @@ final class TilingTabStrip {
     static final float UNDERLINE_LIFT_DP = 4f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
-    /** The grip's dots: their radius and the pitch between their centres, in dp, in rows of this many. */
-    static final float DOT_RADIUS_DP = 1f;
-    static final float DOT_PITCH_DP = 6f;
+    /** The grip's dots stand in rows of this many ({@link TabStripLayout} places their columns). */
     static final int DOT_ROWS = 3;
-    /** The shown capsule's fill, an alpha of the accent (spec: 16–24%). */
-    static final int SELECTED_ALPHA = 0x33;
-    /** Another capsule's fill, an alpha of the ink (spec: 5–8%). */
-    static final int INACTIVE_ALPHA = 0x10;
+    /**
+     * Every capsule's ground: the scheme's raised surface tone at this alpha, so a capsule reads on
+     * dark and bright wallpapers alike (spec section 03), in light and dark schemes.
+     */
+    static final int CAPSULE_SURFACE_ALPHA = 0xB8;
+    /** The shown capsule's accent tint over that ground. */
+    static final int SELECTED_ALPHA = 0x66;
+    /** The capsules' 1dp edge: the ink for the others, the accent for the shown one, at these alphas. */
+    static final int INACTIVE_EDGE_ALPHA = 0x40;
+    static final int SELECTED_EDGE_ALPHA = 0xCC;
+    /** The capsules' edge width, in dp. */
+    static final float EDGE_DP = 1f;
     /** The pressed overlay, an alpha of the ink. */
     static final int PRESSED_ALPHA = 0x1F;
     /** Another tab's label and the buttons' glyphs, as alphas of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;
     /** The grip's dots at rest and while a drag is on, as alphas of the ink. */
-    static final int DOTS_ALPHA = 0x38;
-    static final int DOTS_DRAG_ALPHA = 0xB3;
+    static final int DOTS_ALPHA = 0x5C;
+    static final int DOTS_DRAG_ALPHA = 0xE6;
     /** The rule under the header, an alpha of the ink. */
     static final int RULE_ALPHA = 0x1A;
     /** The settle of a swiped strip back to rest, in ms (the spec's short, non-bouncy transition). */
     static final long SETTLE_MS = 180L;
 
-    /** What a touch went down on. */
-    private static final int ON_NOTHING = 0;
-    private static final int ON_TAB = 1;
-    private static final int ON_GRIP = 2;
-    private static final int ON_BUTTON = 3;
+    /** What a touch went down on ({@link TabStripLayout#hit}). */
+    private static final int ON_NOTHING = TabStripLayout.ON_NOTHING;
+    private static final int ON_TAB = TabStripLayout.ON_TAB;
+    private static final int ON_GRIP = TabStripLayout.ON_GRIP;
+    private static final int ON_BUTTON = TabStripLayout.ON_CONTROL;
 
     @NonNull private final View mHost;
     @NonNull private final Listener mListener;
@@ -143,11 +149,13 @@ final class TilingTabStrip {
     private final float mFontScale;
     private final int mInk;
     private final int mAccent;
+    private final int mSurface;
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mCell = new RectF();
     @NonNull private final TabLabels.Measure mMeasure;
     @NonNull private final int[] mOnScreen = new int[2];
+    @NonNull private final int[] mHit = new int[2];
     private final float mBaselineOffset;
 
     @NonNull private final List<Tab> mTabs = new ArrayList<>();
@@ -156,12 +164,14 @@ final class TilingTabStrip {
     private long mShown = Long.MIN_VALUE;
     private int mShownIndex;
     private boolean mMaximised;
+    /** Whether Maximize stands among the buttons: it would change the window's bounds, or it is maximised (Restore). */
+    private boolean mMaximiseShown = true;
 
     // Laid out for one width and corner; again when either, the tabs or the shown one change.
     private int mLaidWidth = -1;
     private float mLaidRadius = -1f;
-    /** How far the header stands in from the frame's left, beyond its own inset, to clear the corner. */
-    private float mLead;
+    /** The capsules' corner, concentric with the window's ({@link TabStripLayout#capsuleRadiusPx}). */
+    private float mCapRadius;
     @Nullable private TabStripLayout.Header mFit;
     /** Each tab's text (its fitted label, or its ordinal when compact) and that text's width. */
     @NonNull private String[] mTexts = new String[0];
@@ -194,7 +204,7 @@ final class TilingTabStrip {
     @Nullable private ValueAnimator mSettle;
     private final Runnable mHold = this::onHold;
 
-    TilingTabStrip(@NonNull View host, @NonNull Listener listener, int ink, int accent) {
+    TilingTabStrip(@NonNull View host, @NonNull Listener listener, int ink, int accent, int surface) {
         mHost = host;
         mListener = listener;
         Context context = host.getContext();
@@ -203,6 +213,7 @@ final class TilingTabStrip {
         mFontScale = mDensity > 0f ? scaled / mDensity : 1f;
         mInk = ink;
         mAccent = accent;
+        mSurface = surface;
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mHoldMs = ViewConfiguration.getLongPressTimeout();
         // A monospace label (spec: paths read best in it), following the font scale with the header.
@@ -229,11 +240,18 @@ final class TilingTabStrip {
         return TabStripLayout.heightPx(mDensity, mFontScale);
     }
 
-    /** Shows {@code tabs} with {@code shown}'s marked; true when anything drawn changed. */
-    boolean set(@NonNull List<Tab> tabs, long shown, boolean maximised) {
+    /**
+     * Shows {@code tabs} with {@code shown}'s marked; {@code maximised} wears Maximize as Restore,
+     * and Maximize stands only while {@code maximisable} (it would change the window's bounds) or
+     * the window is maximised. True when anything drawn changed.
+     */
+    boolean set(@NonNull List<Tab> tabs, long shown, boolean maximised, boolean maximisable) {
         boolean tabsChanged = !tabs.equals(mTabs);
-        if (!tabsChanged && shown == mShown && maximised == mMaximised) return false;
+        boolean maximiseShown = maximised || maximisable;
+        if (!tabsChanged && shown == mShown && maximised == mMaximised && maximiseShown == mMaximiseShown)
+            return false;
         mMaximised = maximised;
+        mMaximiseShown = maximiseShown;
         if (tabsChanged) {
             mTabs.clear();
             mTabs.addAll(tabs);
@@ -266,10 +284,10 @@ final class TilingTabStrip {
         mLaidWidth = width;
         mLaidRadius = radius;
         int n = mTabs.size();
-        float inset = TabStripLayout.INSET_DP * mDensity;
-        // The capsules stand clear of the window's top corners.
-        mLead = Math.max(0f, NameStripPolicy.leadPx(radius, capsuleTop(), inset) - inset);
-        TabStripLayout.Header fit = TabStripLayout.header(width - 2f * mLead, n, mShownIndex, mDensity, mFontScale);
+        // Concentric with the window's corner, the capsules keep the inset all round it.
+        mCapRadius = TabStripLayout.capsuleRadiusPx(radius, mDensity, mFontScale);
+        TabStripLayout.Header fit = TabStripLayout.header(width, n, mShownIndex,
+            mMaximiseShown ? TabStripLayout.BUTTONS : TabStripLayout.BUTTONS - 1, mDensity, mFontScale);
         mFit = fit;
         if (mTexts.length != n) {
             mTexts = new String[n];
@@ -318,11 +336,11 @@ final class TilingTabStrip {
         float h = heightPx();
         float top = capsuleTop();
         float bottom = h - top;
-        float capRadius = TabStripLayout.CAPSULE_RADIUS_DP * mDensity;
+        float capRadius = mCapRadius;
         float room = fit.tabsRight - fit.tabsLeft;
         float from = mScroll - mSwipeDx;
+        float edge = EDGE_DP * mDensity;
         canvas.save();
-        canvas.translate(mLead, 0f);
         // The tabs, clipped to their room and moved by its scroll (and a swipe's follow).
         canvas.save();
         canvas.clipRect(fit.tabsLeft, 0f, fit.tabsRight, h);
@@ -333,9 +351,21 @@ final class TilingTabStrip {
             if (right < from || left > from + room) continue;
             boolean lit = i == mShownIndex;
             mCell.set(left, top, right, bottom);
-            mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, SELECTED_ALPHA)
-                : ColorUtils.setAlphaComponent(mInk, INACTIVE_ALPHA));
+            mFill.setColor(ColorUtils.setAlphaComponent(mSurface, CAPSULE_SURFACE_ALPHA));
             canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
+            if (lit) {
+                mFill.setColor(ColorUtils.setAlphaComponent(mAccent, SELECTED_ALPHA));
+                canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
+            }
+            // The edge, inside the capsule, so its outline is the capsule's.
+            mFill.setStyle(Paint.Style.STROKE);
+            mFill.setStrokeWidth(edge);
+            mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, SELECTED_EDGE_ALPHA)
+                : ColorUtils.setAlphaComponent(mInk, INACTIVE_EDGE_ALPHA));
+            float e2 = edge / 2f;
+            canvas.drawRoundRect(left + e2, top + e2, right - e2, bottom - e2,
+                Math.max(0f, capRadius - e2), Math.max(0f, capRadius - e2), mFill);
+            mFill.setStyle(Paint.Style.FILL);
             if (mDownOn == ON_TAB && mDownIndex == i && !mMoved && !mHeld) {
                 mFill.setColor(ColorUtils.setAlphaComponent(mInk, PRESSED_ALPHA));
                 canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
@@ -383,7 +413,7 @@ final class TilingTabStrip {
             canvas.drawText(text, x, cy + mBaselineOffset, mText);
         }
         if (lit) {
-            float half = Math.min(content, mCell.width() - 2f * TabStripLayout.CAPSULE_RADIUS_DP * mDensity) / 2f;
+            float half = Math.min(content, mCell.width() - 2f * mCapRadius) / 2f;
             if (half <= 0f) return;
             float y = mCell.bottom - UNDERLINE_LIFT_DP * mDensity;
             float u = UNDERLINE_DP * mDensity;
@@ -394,11 +424,11 @@ final class TilingTabStrip {
 
     /** The grip: a faint matrix of dots across the free space, brighter while a drag is on. */
     private void drawGrip(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h) {
-        float pitch = DOT_PITCH_DP * mDensity;
-        float r = DOT_RADIUS_DP * mDensity;
-        int cols = (int) Math.floor((fit.gripRight - fit.gripLeft) / pitch);
+        float pitch = TabStripLayout.DOT_PITCH_DP * mDensity;
+        float r = TabStripLayout.DOT_RADIUS_DP * mDensity;
+        int cols = fit.dotColumns;
         if (cols < 1) return;
-        float left = (fit.gripLeft + fit.gripRight) / 2f - (cols - 1) * pitch / 2f;
+        float left = fit.firstDot;
         float top = h / 2f - (DOT_ROWS - 1) * pitch / 2f;
         mFill.setColor(ColorUtils.setAlphaComponent(mInk, mDragging ? DOTS_DRAG_ALPHA : DOTS_ALPHA));
         for (int row = 0; row < DOT_ROWS; row++) {
@@ -442,7 +472,8 @@ final class TilingTabStrip {
     @NonNull
     private static Button buttonAt(@NonNull TabStripLayout.Header fit, int k) {
         if (!fit.buttons) return Button.MORE;
-        return k == 0 ? Button.MINIMISE : k == 1 ? Button.MAXIMISE : Button.CLOSE;
+        if (k == 0) return Button.MINIMISE;
+        return k == fit.buttonCount - 1 ? Button.CLOSE : Button.MAXIMISE;
     }
 
     // ---- a carried tab over this header ------------------------------------------------------------
@@ -452,7 +483,7 @@ final class TilingTabStrip {
         ensureLaidOut();
         TabStripLayout.Header fit = mFit;
         if (fit == null) return -1;
-        float x = frameX - mLead;
+        float x = frameX;
         if (x >= fit.controlsLeft) return -1;
         return TabStripLayout.insertionAt(fit.tabs, x - fit.tabsLeft + mScroll);
     }
@@ -474,33 +505,15 @@ final class TilingTabStrip {
 
     // ---- tap, swipe and hold ---------------------------------------------------------------------
 
-    /** What frame x lies on: sets {@link #mDownOn} and {@link #mDownIndex}. */
+    /** What frame x lies on, as it is drawn: sets {@link #mDownOn} and {@link #mDownIndex}. */
     private void hit(float frameX) {
         mDownOn = ON_NOTHING;
         mDownIndex = -1;
         TabStripLayout.Header fit = mFit;
         if (fit == null) return;
-        float x = frameX - mLead;
-        if (x >= fit.controlsLeft) {
-            int k = (int) ((x - fit.controlsLeft) / fit.target);
-            if (k >= 0 && k < fit.controls()) {
-                mDownOn = ON_BUTTON;
-                mDownIndex = k;
-            }
-            return;
-        }
-        if (x >= fit.tabsLeft && x < fit.tabsRight) {
-            float cx = x - fit.tabsLeft + mScroll;
-            for (int i = 0; i < mTabs.size(); i++) {
-                if (cx >= fit.tabs.lefts[i] && cx < fit.tabs.lefts[i] + fit.tabs.widths[i]) {
-                    mDownOn = ON_TAB;
-                    mDownIndex = i;
-                    return;
-                }
-            }
-        }
-        // The free space, the grip and the gaps between: holding any of it lifts the window.
-        mDownOn = ON_GRIP;
+        TabStripLayout.hit(fit, frameX, mScroll, mHit);
+        mDownOn = mHit[0];
+        mDownIndex = mHit[1];
     }
 
     private void onHold() {
@@ -715,7 +728,7 @@ final class TilingTabStrip {
         float right = Math.min(fit.tabsRight, fit.tabsLeft + fit.tabs.lefts[i] + fit.tabs.widths[i] - mScroll);
         if (right <= left) return;
         float top = (heightPx() - fit.target) / 2f;
-        out.set(Math.round(mLead + left), Math.round(top), Math.round(mLead + right), Math.round(top + fit.target));
+        out.set(Math.round(left), Math.round(top), Math.round(right), Math.round(top + fit.target));
     }
 
     /** Control {@code k}'s target in the frame. */
@@ -724,7 +737,7 @@ final class TilingTabStrip {
         TabStripLayout.Header fit = mFit;
         out.setEmpty();
         if (fit == null) return;
-        float left = mLead + fit.controlsLeft + k * fit.target;
+        float left = fit.controlsLeft + k * fit.target;
         float top = (heightPx() - fit.target) / 2f;
         out.set(Math.round(left), Math.round(top), Math.round(left + fit.target), Math.round(top + fit.target));
     }
