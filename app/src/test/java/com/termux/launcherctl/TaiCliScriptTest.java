@@ -54,6 +54,23 @@ public class TaiCliScriptTest {
     }
 
     @Test
+    public void subjectCommandMatchesResourceCopyAndTakesModelAndAuto() throws Exception {
+        String file = section(resourceScript(), "  subject)", "  doctor)");
+        String java = section(LauncherCtlApiServer.taiCliScript(PREFIX), "  subject)", "  doctor)");
+        assertEquals(file, java);
+        assertTrue(java.contains("--model) shift;"));
+        assertTrue(java.contains("cpu|gpu|auto"));
+        assertTrue(java.contains("birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder"));
+        assertTrue(java.contains("\"$model\" = \"sam2-encoder\""));
+        assertTrue(java.contains("\"timed \"*)"));
+        assertTrue(java.contains("--floor-mb) shift;"));
+        assertTrue(java.contains("floorMb"));
+        for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
+            assertTrue(script.contains("(for measuring: lowers the free-memory floor for this run)"));
+        }
+    }
+
+    @Test
     public void bothCopiesDocumentPipingInTheirHelp() throws Exception {
         for (String script : new String[] {resourceScript(), LauncherCtlApiServer.taiCliScript(PREFIX)}) {
             assertTrue(script.contains("  agent | tai speak [--whole|--stream]\n"));

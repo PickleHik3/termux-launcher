@@ -58,6 +58,9 @@ final class TaiVisionLeftovers {
     /** The Layered photo's models (subject and SAM 2.1 Tiny) are current, not leftovers. */
     private static boolean isLayeredPhotoModel(@NonNull TaiModelSpec spec) {
         return TaiModelCatalog.BIREFNET_LITE_ID.equals(spec.id)
+            || TaiModelCatalog.U2NET_SUBJECT_ID.equals(spec.id)
+            || TaiModelCatalog.ORMBG_ID.equals(spec.id)
+            || TaiModelCatalog.DIS_ISNET_ID.equals(spec.id)
             || TaiModelCatalog.SAM2_TINY_ENCODER_ID.equals(spec.id)
             || TaiModelCatalog.SAM2_TINY_DECODER_ID.equals(spec.id);
     }

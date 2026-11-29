@@ -87,6 +87,59 @@ public class SubjectMemoryGuardTest {
     }
 
     @Test
+    public void aMeasurementFloorIsClampedBetween256MbAndTheDefault() {
+        assertEquals(256L, SubjectMemoryGuard.clampFloorMb(0L));
+        assertEquals(256L, SubjectMemoryGuard.clampFloorMb(255L));
+        assertEquals(256L, SubjectMemoryGuard.clampFloorMb(256L));
+        assertEquals(1000L, SubjectMemoryGuard.clampFloorMb(1000L));
+        assertEquals(1536L, SubjectMemoryGuard.clampFloorMb(1536L));
+        assertEquals(1536L, SubjectMemoryGuard.clampFloorMb(8000L));
+        assertEquals(256L, SubjectMemoryGuard.clampFloorMb(-50L));
+    }
+
+    @Test
+    public void floorTextParsesToAClampedNumberOrNoneOrInvalid() {
+        assertEquals(SubjectMemoryGuard.NO_FLOOR, SubjectMemoryGuard.floorMbOf(null));
+        assertEquals(SubjectMemoryGuard.NO_FLOOR, SubjectMemoryGuard.floorMbOf("  "));
+        assertEquals(1000L, SubjectMemoryGuard.floorMbOf(" 1000 "));
+        assertEquals(256L, SubjectMemoryGuard.floorMbOf("10"));
+        assertEquals(1536L, SubjectMemoryGuard.floorMbOf("99999"));
+        assertEquals(SubjectMemoryGuard.INVALID_FLOOR, SubjectMemoryGuard.floorMbOf("lots"));
+        assertEquals(SubjectMemoryGuard.INVALID_FLOOR, SubjectMemoryGuard.floorMbOf("1.5"));
+    }
+
+    @Test
+    public void floorsAreTheDefaultsWithoutAnOptionAndHalfForTheHardFloorWithOne() {
+        SubjectMemoryGuard.Floors none = SubjectMemoryGuard.floorsFor(SubjectMemoryGuard.NO_FLOOR, FLOOR, HARD);
+        assertEquals(1536L * 1024L * 1024L, none.softBytes);
+        assertEquals(1024L * 1024L * 1024L, none.hardBytes);
+        assertEquals(true, none.lowMemoryCancels);
+        SubjectMemoryGuard.Floors custom = SubjectMemoryGuard.floorsFor(1000L, FLOOR, HARD);
+        assertEquals(1000L * 1024L * 1024L, custom.softBytes);
+        assertEquals(500L * 1024L * 1024L, custom.hardBytes);
+        assertEquals(false, custom.lowMemoryCancels);
+        assertEquals(256L * 1024L * 1024L, SubjectMemoryGuard.floorsFor(1L, FLOOR, HARD).softBytes);
+    }
+
+    @Test
+    public void theLowMemoryFlagAloneCancelsOnlyWithoutACustomFloor() {
+        long plenty = 3L * GB;
+        assertEquals(SubjectMemoryGuard.Action.CANCEL,
+            SubjectMemoryGuard.decide(plenty, true, -1L, false, FLOOR, HARD, GRACE, true));
+        assertEquals(SubjectMemoryGuard.Action.NONE,
+            SubjectMemoryGuard.decide(plenty, true, -1L, false, FLOOR, HARD, GRACE, false));
+        // The numeric floors and the grace-period hard stop stay in force at the lowered floors.
+        long soft = 1000L * 1024L * 1024L;
+        long hard = soft / 2L;
+        assertEquals(SubjectMemoryGuard.Action.CANCEL,
+            SubjectMemoryGuard.decide(soft - 1L, true, -1L, false, soft, hard, GRACE, false));
+        assertEquals(SubjectMemoryGuard.Action.KILL,
+            SubjectMemoryGuard.decide(hard - 1L, true, -1L, false, soft, hard, GRACE, false));
+        assertEquals(SubjectMemoryGuard.Action.KILL,
+            SubjectMemoryGuard.decide(soft - 1L, true, GRACE, false, soft, hard, GRACE, false));
+    }
+
+    @Test
     public void decideCancelsOnASoftBreachAndKillsUnderTheHardFloor() {
         SubjectMemoryGuard.Action none = SubjectMemoryGuard.Action.NONE;
         assertEquals(none, SubjectMemoryGuard.decide(2L * GB, false, -1L, false, FLOOR, HARD, GRACE));

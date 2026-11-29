@@ -119,13 +119,16 @@ public final class TaiCliFormatter {
     }
 
     /**
-     * The lines that end a {@code tai subject} text stream: {@code done PATH} or {@code error TEXT},
-     * then one {@code measure} line per figure the run took, failure or not.
+     * The lines that end a {@code tai subject} text stream: {@code done PATH}, {@code timed no mask
+     * written} (a timing-only model) or {@code error TEXT}, then one {@code measure} line per figure the run took, failure or not.
      */
     @NonNull
     public static String subjectResultLines(@NonNull JSONObject result, @NonNull String outPath) {
         StringBuilder out = new StringBuilder();
-        if (result.optBoolean("ok", false)) {
+        if (result.optBoolean("ok", false) && !result.optBoolean("maskWritten", false)) {
+            // A timing-only model (the SAM encoder): it ran, nothing was written.
+            out.append("timed no mask written\n");
+        } else if (result.optBoolean("ok", false)) {
             out.append("done ").append(outPath).append('\n');
         } else {
             String message = result.optString("message", "").replace('\n', ' ');
@@ -143,6 +146,8 @@ public final class TaiCliFormatter {
         appendMegabytes(out, "memory before the load", result.optLong("rssBeforeBytes", -1L));
         appendMegabytes(out, "memory high-water mark", result.optLong("hwmAfterBytes", -1L));
         appendMegabytes(out, "lowest free memory", result.optLong("lowestAvailableBytes", -1L));
+        appendMegabytes(out, "free-memory floor", result.optLong("floorBytes", -1L));
+        appendMegabytes(out, "hard-stop floor", result.optLong("hardFloorBytes", -1L));
         return out.toString();
     }
 

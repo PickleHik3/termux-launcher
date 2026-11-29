@@ -26,6 +26,18 @@ public class TaiVisionLeftoversTest {
     }
 
     @Test
+    public void theU2NetSubjectEntryIsKeptWhileTheRetiredU2NetIdIsStillDeleted() {
+        TaiModelSpec current = spec(TaiModelCatalog.U2NET_SUBJECT_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        TaiModelSpec retired = spec("u2net", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        TaiModelSpec ormbg = spec(TaiModelCatalog.ORMBG_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        TaiModelSpec dis = spec(TaiModelCatalog.DIS_ISNET_ID, TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION);
+        assertEquals(Collections.singleton("u2net"),
+            TaiVisionLeftovers.idsToDelete(Arrays.asList(current, ormbg, dis, retired),
+                Arrays.asList(TaiModelCatalog.U2NET_SUBJECT_ID, TaiModelCatalog.ORMBG_ID,
+                    TaiModelCatalog.DIS_ISNET_ID, "u2net")));
+    }
+
+    @Test
     public void sceneAndCutOutModelsAreDeletedAndDepthAndChatAreKept() {
         TaiModelSpec depth = spec("depth-anything-3-small", TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION);
         TaiModelSpec depthImport = spec("some-depth-import", TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION);

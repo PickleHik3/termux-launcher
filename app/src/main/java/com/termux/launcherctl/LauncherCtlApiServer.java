@@ -2376,7 +2376,9 @@ public class LauncherCtlApiServer {
             "  tai image \"prompt\" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]\n" +
             "             [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]\n" +
             "  tai image --stop\n" +
-            "  tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]\n" +
+            "  tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]\n" +
+            "  tai subject --image PHOTO --model sam2-encoder [--accelerator cpu|gpu|auto]\n" +
+            "  tai subject ... [--floor-mb N]   (for measuring: lowers the free-memory floor for this run)\n" +
             "  tai subject --stop\n" +
             "  tai doctor\n" +
             "\n" +
@@ -2973,24 +2975,33 @@ public class LauncherCtlApiServer {
             "    photo=\"\"\n" +
             "    out=\"\"\n" +
             "    accel=\"cpu\"\n" +
-            "    usage_subject() { echo \"usage: tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]  (downloads the subject model first when it is missing; tai subject --stop cancels)\" >&2; exit 2; }\n" +
+            "    model=\"\"\n" +
+            "    floor=\"\"\n" +
+            "    usage_subject() { echo \"usage: tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; --out is not needed for sam2-encoder; tai subject --stop cancels)\" >&2; exit 2; }\n" +
             "    abs_path() { case \"$1\" in /*) printf '%s' \"$1\" ;; *) printf '%s/%s' \"$(pwd)\" \"$1\" ;; esac; }\n" +
             "    while [ \"$#\" -gt 0 ]; do\n" +
             "      case \"$1\" in\n" +
             "        --image) shift; [ \"$#\" -gt 0 ] || usage_subject; photo=$(abs_path \"$1\") ;;\n" +
             "        --out|-o) shift; [ \"$#\" -gt 0 ] || usage_subject; out=$(abs_path \"$1\") ;;\n" +
             "        --accelerator) shift; [ \"$#\" -gt 0 ] || usage_subject; accel=\"$1\" ;;\n" +
+            "        --model) shift; [ \"$#\" -gt 0 ] || usage_subject; model=\"$1\" ;;\n" +
+            "        --floor-mb) shift; [ \"$#\" -gt 0 ] || usage_subject; floor=\"$1\" ;;\n" +
             "        --cpu) accel=cpu ;;\n" +
             "        --gpu) accel=gpu ;;\n" +
+            "        --auto) accel=auto ;;\n" +
             "        --stop) post_json /v1/ai/subject/cancel '{}'; exit $? ;;\n" +
             "        *) usage_subject ;;\n" +
             "      esac\n" +
             "      shift\n" +
             "    done\n" +
-            "    case \"$accel\" in cpu|gpu) ;; *) echo \"tai subject: --accelerator is cpu or gpu\" >&2; exit 2 ;; esac\n" +
-            "    { [ -n \"$photo\" ] && [ -n \"$out\" ]; } || usage_subject\n" +
+            "    case \"$accel\" in cpu|gpu|auto) ;; *) echo \"tai subject: --accelerator is cpu, gpu or auto\" >&2; exit 2 ;; esac\n" +
+            "    case \"$model\" in \"\"|birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder) ;; *) echo \"tai subject: --model is birefnet-lite, u2net, ormbg, dis-isnet or sam2-encoder\" >&2; exit 2 ;; esac\n" +
+            "    { [ -n \"$photo\" ] && { [ -n \"$out\" ] || [ \"$model\" = \"sam2-encoder\" ]; }; } || usage_subject\n" +
             "    [ -f \"$photo\" ] || { echo \"tai subject: no such photo: $photo\" >&2; exit 2; }\n" +
-            "    body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\",\\\"output\\\":\\\"$(json_escape \"$out\")\\\",\\\"accelerator\\\":\\\"$accel\\\"\"\n" +
+            "    body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\",\\\"accelerator\\\":\\\"$accel\\\"\"\n" +
+            "    [ -z \"$out\" ] || body=\"$body,\\\"output\\\":\\\"$(json_escape \"$out\")\\\"\"\n" +
+            "    [ -z \"$model\" ] || body=\"$body,\\\"model\\\":\\\"$model\\\"\"\n" +
+            "    [ -z \"$floor\" ] || body=\"$body,\\\"floorMb\\\":\\\"$(json_escape \"$floor\")\\\"\"\n" +
             "    # The first run downloads the model (on mobile data too); a run lasts seconds to minutes. Ctrl-C\n" +
             "    # asks the runtime to stop the download or the run and this command leaves at once.\n" +
             "    CURL_SUBJECT=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
@@ -3003,6 +3014,7 @@ public class LauncherCtlApiServer {
             "          \"download \"*) printf '\\rDownloading the subject model... %s%%' \"${line#download }\" >&2 ;;\n" +
             "          \"stage \"*) rest=\"${line#stage }\"; printf '\\r%s... %s%%   ' \"${rest% *}\" \"${rest##* }\" >&2 ;;\n" +
             "          \"done \"*) printf '\\n' >&2; printf 'Saved %s\\n' \"${line#done }\"; echo ok > \"$marker\" ;;\n" +
+            "          \"timed \"*) printf '\\n' >&2; echo \"Timing only: no mask was written\"; echo ok > \"$marker\" ;;\n" +
             "          \"measure \"*) echo \"${line#measure }\" ;;\n" +
             "          \"error \"*) printf '\\n' >&2; echo \"tai subject: ${line#error }\" >&2 ;;\n" +
             "          *) [ -z \"$line\" ] || echo \"tai subject: $line\" >&2 ;;\n" +
@@ -4690,30 +4702,39 @@ public class LauncherCtlApiServer {
     }
 
     /**
-     * POST /v1/ai/subject, {@code tai subject}: {@code {photo, output, accelerator: cpu|gpu, stream}}
-     * downloads the subject model when it is missing (on mobile data too), then makes the mask of
-     * the photo and answers the run's result object ({@link com.termux.ai.SubjectMaker.Result}):
-     * ok, cancelled, code, message, model, acceleratorRequested, acceleratorUsed, loadMs, inferenceMs,
-     * totalMs, rssBeforeBytes, hwmAfterBytes, lowestAvailableBytes, a failure included, with status 200.
+     * POST /v1/ai/subject, {@code tai subject}: {@code {photo, output, model:
+     * birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder, accelerator: cpu|gpu|auto, stream}} downloads the model when
+     * it is missing (on mobile data too), then makes the mask of the photo and answers the run's
+     * result object ({@link com.termux.ai.SubjectMaker.Result}): ok, cancelled, code, message, model,
+     * acceleratorRequested, acceleratorUsed, loadMs, inferenceMs, totalMs, rssBeforeBytes,
+     * hwmAfterBytes, lowestAvailableBytes, maskWritten, a failure included, with status 200. The SAM
+     * encoder only times its run: no {@code output} is needed and no file is written.
      * With {@code stream} and {@code X-TAI-Output: text} the answer is lines: {@code download N},
-     * {@code stage NAME N}, then {@code done PATH} or {@code error TEXT} and {@code measure TEXT}
-     * lines. {@code /v1/ai/subject/cancel} stops the download or the run.
+     * {@code stage NAME N}, then {@code done PATH}, {@code timed no mask written} or
+     * {@code error TEXT} and {@code measure TEXT} lines. {@code /v1/ai/subject/cancel} stops the download or the run.
      */
     private HttpResponse subjectMake(Context context, HttpRequest request) throws JSONException {
         JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
         String photo = body.optString("photo", "").trim();
         String output = body.optString("output", "").trim();
-        if (photo.isEmpty() || output.isEmpty()) {
+        String model = body.optString("model", "").trim();
+        String modelId = com.termux.ai.TaiSubjectModels.model(model);
+        // The SAM encoder only times its run: it writes nothing and needs no output path.
+        boolean needsOutput = modelId == null || com.termux.ai.TaiSubjectModels.writesMask(modelId);
+        if (photo.isEmpty() || (output.isEmpty() && needsOutput)) {
             JSONObject error = jsonError("bad_request", "A photo and an output path are required.");
             error.put("_statusCode", 400);
             return jsonResponse(error);
         }
+        File outputFile = output.isEmpty() ? null : new File(output);
         String accelerator = body.optString("accelerator", "cpu");
+        // A measurement option: a lowered free-memory floor in MB for this run (the guard clamps it).
+        String floorMb = body.has("floorMb") ? body.optString("floorMb", "") : "";
         boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
         if (text) {
             return textStreamResponse(out -> {
-                com.termux.ai.SubjectMaker.Result result = TaiSubject.run(context, new File(photo), new File(output),
-                    accelerator, true, new TaiSubject.Listener() {
+                com.termux.ai.SubjectMaker.Result result = TaiSubject.run(context, new File(photo), outputFile,
+                    model, accelerator, floorMb, true, new TaiSubject.Listener() {
                         @Override
                         public void onDownloading(int percent) {
                             writeQuietly(out, TaiCliFormatter.subjectDownloadLine(percent));
@@ -4731,7 +4752,7 @@ public class LauncherCtlApiServer {
                 }
             });
         }
-        return jsonResponse(TaiSubject.run(context, new File(photo), new File(output), accelerator, true,
+        return jsonResponse(TaiSubject.run(context, new File(photo), outputFile, model, accelerator, floorMb, true,
             new TaiSubject.Listener() {
                 @Override
                 public void onDownloading(int percent) {

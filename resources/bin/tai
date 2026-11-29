@@ -32,13 +32,19 @@ Usage:
   tai image "prompt" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]
              [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]
   tai image --stop
-  tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]
+  tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]
+  tai subject --image PHOTO --model sam2-encoder [--accelerator cpu|gpu|auto]
+  tai subject ... [--floor-mb N]   (for measuring: lowers the free-memory floor for this run)
   tai subject --stop
   tai doctor
 
-tai subject makes the mask of a photo's main subject (white = subject) with the BiRefNet-Lite model, downloading
-it first when it is missing, and prints the time, the memory high-water mark and the lowest free memory the run
-saw. A run that would leave the phone with less than 1.5 GB free is stopped. With --json it prints the result object.
+tai subject makes the mask of a photo's main subject (white = subject) with BiRefNet-Lite (the default), U-2-Net, ormbg or DIS-ISNet,
+downloading the model first when it is missing, and prints the time, the memory high-water mark and the lowest
+free memory the run saw. sam2-encoder only times the SAM 2.1 Tiny image encoder: it needs no --out and writes no
+file. --accelerator auto runs on the GPU with the CPU taking what the GPU refuses; gpu never falls back to the CPU.
+A run that would leave the phone with less than 1.5 GB free is stopped; --floor-mb N (for measuring: lowers the
+free-memory floor for this run) sets that floor to N MB, between 256 and 1536, and half of it is the hard stop.
+With --json it prints the result object.
 TAI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.
 LiteRT-LM and MNN load in :tai_runtime after ABI/API/library/model/memory preflight.
 MNN models route through the bundled MNN backend when supported by the installed APK.
@@ -610,24 +616,33 @@ SPEAK_EOF
     photo=""
     out=""
     accel="cpu"
-    usage_subject() { echo "usage: tai subject --image PHOTO --out MASK.png [--accelerator cpu|gpu]  (downloads the subject model first when it is missing; tai subject --stop cancels)" >&2; exit 2; }
+    model=""
+    floor=""
+    usage_subject() { echo "usage: tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; --out is not needed for sam2-encoder; tai subject --stop cancels)" >&2; exit 2; }
     abs_path() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd)" "$1" ;; esac; }
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --image) shift; [ "$#" -gt 0 ] || usage_subject; photo=$(abs_path "$1") ;;
         --out|-o) shift; [ "$#" -gt 0 ] || usage_subject; out=$(abs_path "$1") ;;
         --accelerator) shift; [ "$#" -gt 0 ] || usage_subject; accel="$1" ;;
+        --model) shift; [ "$#" -gt 0 ] || usage_subject; model="$1" ;;
+        --floor-mb) shift; [ "$#" -gt 0 ] || usage_subject; floor="$1" ;;
         --cpu) accel=cpu ;;
         --gpu) accel=gpu ;;
+        --auto) accel=auto ;;
         --stop) post_json /v1/ai/subject/cancel '{}'; exit $? ;;
         *) usage_subject ;;
       esac
       shift
     done
-    case "$accel" in cpu|gpu) ;; *) echo "tai subject: --accelerator is cpu or gpu" >&2; exit 2 ;; esac
-    { [ -n "$photo" ] && [ -n "$out" ]; } || usage_subject
+    case "$accel" in cpu|gpu|auto) ;; *) echo "tai subject: --accelerator is cpu, gpu or auto" >&2; exit 2 ;; esac
+    case "$model" in ""|birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder) ;; *) echo "tai subject: --model is birefnet-lite, u2net, ormbg, dis-isnet or sam2-encoder" >&2; exit 2 ;; esac
+    { [ -n "$photo" ] && { [ -n "$out" ] || [ "$model" = "sam2-encoder" ]; }; } || usage_subject
     [ -f "$photo" ] || { echo "tai subject: no such photo: $photo" >&2; exit 2; }
-    body="{\"photo\":\"$(json_escape "$photo")\",\"output\":\"$(json_escape "$out")\",\"accelerator\":\"$accel\""
+    body="{\"photo\":\"$(json_escape "$photo")\",\"accelerator\":\"$accel\""
+    [ -z "$out" ] || body="$body,\"output\":\"$(json_escape "$out")\""
+    [ -z "$model" ] || body="$body,\"model\":\"$model\""
+    [ -z "$floor" ] || body="$body,\"floorMb\":\"$(json_escape "$floor")\""
     # The first run downloads the model (on mobile data too); a run lasts seconds to minutes. Ctrl-C
     # asks the runtime to stop the download or the run and this command leaves at once.
     CURL_SUBJECT="--fail-with-body -sS --connect-timeout 2 --max-time 7200"
@@ -640,6 +655,7 @@ SPEAK_EOF
           "download "*) printf '\rDownloading the subject model... %s%%' "${line#download }" >&2 ;;
           "stage "*) rest="${line#stage }"; printf '\r%s... %s%%   ' "${rest% *}" "${rest##* }" >&2 ;;
           "done "*) printf '\n' >&2; printf 'Saved %s\n' "${line#done }"; echo ok > "$marker" ;;
+          "timed "*) printf '\n' >&2; echo "Timing only: no mask was written"; echo ok > "$marker" ;;
           "measure "*) echo "${line#measure }" ;;
           "error "*) printf '\n' >&2; echo "tai subject: ${line#error }" >&2 ;;
           *) [ -z "$line" ] || echo "tai subject: $line" >&2 ;;

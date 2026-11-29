@@ -18,12 +18,20 @@ photo**, with a **wallpaper clock** behind the photo's subject, **slide depth**,
    picked or edited. ADR 0024 still holds for everything else: no catalogue of scenes, and the
    Shader kind stays the user's. The alternative, leaving depth to user shaders, kept the feature
    out of reach of nearly everyone.
-2. **Wallpaper vision models return, for making only.** The subject comes from BiRefNet-Lite and
-   tap-to-choose from SAM 2.1 Hiera Tiny, downloaded on demand with the depth model (about
-   336 MB together) and loaded only while a wallpaper is being made. The models removed on
-   2026-10-06 fed a wallpaper reader and living stills that stay removed; these feed one
-   deliberate, one-off make, where a wait with visible steps is acceptable. A phone that cannot
-   run the subject model cuts the depth map instead.
+2. **Wallpaper vision models return, for making only.** The subject comes from ormbg on the
+   phone's GPU, or from U-2-Net on the CPU where the GPU cannot open ormbg, and tap-to-choose
+   from SAM 2.1 Hiera Tiny. They download on demand with the depth model (about 328 MB with
+   ormbg, about 240 MB with U-2-Net) and are loaded only while a wallpaper is being made. The
+   models removed on 2026-10-06 fed a wallpaper reader and living stills that stay removed;
+   these feed one deliberate, one-off make, where a wait with visible steps is acceptable. A
+   phone on which neither subject model runs cuts the depth map instead.
+
+   The first choice, BiRefNet-Lite, was dropped after measuring on pong (2026-11-29, #465): on
+   the CPU it passed 3.7 GB before one run finished, and on the GPU it does not compile. ormbg
+   on the GPU takes about 2.3 s per photo near 1.1 GB. A model being published for LiteRT says
+   nothing about whether a phone can hold it, so every subject run carries its own memory
+   guard: it cancels the run when free memory falls under a floor and, when a cancel cannot
+   land, ends the AI runtime process rather than let the home screen starve.
 3. **The subject is a layer, the hole behind it is filled without a model.** Pushing pixels by
    depth alone stretches the subject's edge; an inpainting model was one more large download.
    The background is filled by spreading surrounding pixels and the layers move only far enough

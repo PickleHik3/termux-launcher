@@ -111,6 +111,69 @@ public class SubjectMathTest {
     }
 
     @Test
+    public void preprocessCanDivideByThePicturesOwnMaximumInsteadOf255() {
+        // A dim picture whose largest channel value is 51: by its maximum that value is 1.0, by 255 it is 0.2.
+        int[] argb = solid(4, 4, 0xFF330000);
+        float[] byMax = SubjectMath.preprocess(argb, 4, 4, 4, 4, SubjectModelProfile.Scale.DIVIDE_MAX);
+        float[] by255 = SubjectMath.preprocess(argb, 4, 4, 4, 4, SubjectModelProfile.Scale.DIVIDE_255);
+        assertEquals((1f - 0.485f) / 0.229f, byMax[0], EPS);
+        assertEquals((0.2f - 0.485f) / 0.229f, by255[0], EPS);
+        assertEquals((0f - 0.456f) / 0.224f, byMax[16], EPS);
+        assertArrayEquals(by255, SubjectMath.preprocess(argb, 4, 4, 4, 4), EPS);
+    }
+
+    @Test
+    public void aBlackPictureIsNotDividedByZero() {
+        float[] nchw = SubjectMath.preprocess(solid(2, 2, 0xFF000000), 2, 2, 2, 2, SubjectModelProfile.Scale.DIVIDE_MAX);
+        assertEquals((0f - 0.485f) / 0.229f, nchw[0], EPS);
+    }
+
+    @Test
+    public void eachModelsNormalisationIsApplied() {
+        int[] argb = solid(2, 2, 0xFFFF0000);
+        float[] ormbg = SubjectMath.preprocess(argb, 2, 2, 2, 2, SubjectModelProfile.ORMBG);
+        assertEquals(1f, ormbg[0], EPS);
+        assertEquals(0f, ormbg[4], EPS);
+        float[] dis = SubjectMath.preprocess(argb, 2, 2, 2, 2, SubjectModelProfile.DIS_ISNET);
+        assertEquals(0.5f, dis[0], EPS);
+        assertEquals(-0.5f, dis[4], EPS);
+        float[] birefnet = SubjectMath.preprocess(argb, 2, 2, 2, 2, SubjectModelProfile.BIREFNET_LITE);
+        assertEquals((1f - 0.485f) / 0.229f, birefnet[0], EPS);
+    }
+
+    @Test
+    public void minMaxOutputRuleStretchesToZeroOneAndAFlatMapIsZero() {
+        float[] stretched = SubjectMath.applyOutput(new float[] {2f, 4f, 6f, 10f}, SubjectModelProfile.Output.MIN_MAX);
+        assertArrayEquals(new float[] {0f, 0.25f, 0.5f, 1f}, stretched, EPS);
+        float[] flat = SubjectMath.applyOutput(new float[] {3f, 3f, 3f}, SubjectModelProfile.Output.MIN_MAX);
+        assertArrayEquals(new float[] {0f, 0f, 0f}, flat, EPS);
+        float[] asIs = {-1f, 0.3f, 7f};
+        assertArrayEquals(new float[] {-1f, 0.3f, 7f}, SubjectMath.applyOutput(asIs, SubjectModelProfile.Output.AS_IS), EPS);
+        assertEquals(SubjectModelProfile.Output.MIN_MAX, SubjectModelProfile.ORMBG.output);
+        assertEquals(SubjectModelProfile.Norm.NONE, SubjectModelProfile.ORMBG.norm);
+        assertEquals(SubjectModelProfile.Norm.MINUS_HALF, SubjectModelProfile.DIS_ISNET.norm);
+        assertEquals(SubjectModelProfile.Output.AS_IS, SubjectModelProfile.DIS_ISNET.output);
+        assertEquals(1024, SubjectModelProfile.ORMBG.inputSide);
+        assertEquals(1024, SubjectModelProfile.DIS_ISNET.inputSide);
+    }
+
+    @Test
+    public void theProfilesDescribeEachModel() {
+        SubjectModelProfile u2net = SubjectModelProfile.forId(TaiModelCatalog.U2NET_SUBJECT_ID);
+        assertEquals(320, u2net.inputSide);
+        assertEquals(SubjectModelProfile.Scale.DIVIDE_MAX, u2net.scale);
+        assertEquals(true, u2net.producesMask);
+        SubjectModelProfile birefnet = SubjectModelProfile.forId(TaiModelCatalog.BIREFNET_LITE_ID);
+        assertEquals(1024, birefnet.inputSide);
+        assertEquals(SubjectModelProfile.Scale.DIVIDE_255, birefnet.scale);
+        SubjectModelProfile sam = SubjectModelProfile.forId(TaiModelCatalog.SAM2_TINY_ENCODER_ID);
+        assertEquals(1024, sam.inputSide);
+        assertEquals(SubjectModelProfile.Scale.DIVIDE_255, sam.scale);
+        assertEquals(false, sam.producesMask);
+        org.junit.Assert.assertNull(SubjectModelProfile.forId("u2net"));
+    }
+
+    @Test
     public void maskClipsValuesOutsideZeroToOne() throws Exception {
         float[] probability = {-3f, 5f, 5f, -3f};
         Grey mask = readGrey(SubjectMath.maskPng(probability, 2, 2, 2, 2));
