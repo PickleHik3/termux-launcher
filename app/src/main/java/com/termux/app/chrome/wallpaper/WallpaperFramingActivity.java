@@ -48,6 +48,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
     static final String EXTRA_SCREEN_HEIGHT = "com.termux.app.wallpaper.framing.SCREEN_HEIGHT";
     static final String EXTRA_REACH_LEFT = "com.termux.app.wallpaper.framing.REACH_LEFT";
     static final String EXTRA_REACH_RIGHT = "com.termux.app.wallpaper.framing.REACH_RIGHT";
+    static final String EXTRA_OPEN_ON_COVER = "com.termux.app.wallpaper.framing.OPEN_ON_COVER";
     static final String EXTRA_OUTPUT = "com.termux.app.wallpaper.framing.OUTPUT";
     static final String EXTRA_KEEP_WHOLE = "com.termux.app.wallpaper.framing.KEEP_WHOLE";
 
@@ -73,15 +74,22 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
          * needs no new make. Otherwise only the framed part is stored.
          */
         public final boolean keepWhole;
+        /**
+         * Opens on the centre cover with no reach until the framing is moved (a Video); a framing
+         * left alone writes nothing and ends with RESULT_OK ({@link WallFraming#reachHeld}).
+         */
+        public final boolean openOnCover;
 
         public Request(@NonNull Uri source, int screenWidth, int screenHeight, float reachLeft,
                        float reachRight, @NonNull File output) {
-            this(source, screenWidth, screenHeight, reachLeft, reachRight, output, false);
+            this(source, screenWidth, screenHeight, reachLeft, reachRight, output, false, false);
         }
 
         public Request(@NonNull Uri source, int screenWidth, int screenHeight, float reachLeft,
-                       float reachRight, @NonNull File output, boolean keepWhole) {
+                       float reachRight, @NonNull File output, boolean keepWhole,
+                       boolean openOnCover) {
             this.keepWhole = keepWhole;
+            this.openOnCover = openOnCover;
             this.source = source;
             this.screenWidth = Math.max(1, screenWidth);
             this.screenHeight = Math.max(1, screenHeight);
@@ -114,7 +122,19 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
             float[] margins = new float[4];
             LayeredPhotoLayers.marginsInto(left, right, margins);
             return new Request(source, screenWidth, screenHeight, left + margins[WallCanvas.LEFT],
-                right + margins[WallCanvas.RIGHT], output, true);
+                right + margins[WallCanvas.RIGHT], output, true, false);
+        }
+
+        /**
+         * A Video's still frame: the same standard reach as a Photo, opening on the centre cover
+         * (the fit a video has always had) with none until the user moves or zooms it.
+         */
+        @NonNull
+        public static Request video(@NonNull Uri frame, int screenWidth, int screenHeight,
+                                    boolean pageLeftOfHome, @NonNull File output) {
+            return new Request(frame, screenWidth, screenHeight,
+                pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f,
+                WallCanvas.STANDARD_REACH_RIGHT, output, false, true);
         }
 
         @NonNull
@@ -126,6 +146,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
                 .putExtra(EXTRA_SCREEN_HEIGHT, screenHeight)
                 .putExtra(EXTRA_REACH_LEFT, reachLeft)
                 .putExtra(EXTRA_REACH_RIGHT, reachRight)
+                .putExtra(EXTRA_OPEN_ON_COVER, openOnCover)
                 .putExtra(EXTRA_OUTPUT, output.getAbsolutePath())
                 .putExtra(EXTRA_KEEP_WHOLE, keepWhole);
         }
@@ -139,7 +160,8 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
                 intent.getIntExtra(EXTRA_SCREEN_HEIGHT, 0),
                 intent.getFloatExtra(EXTRA_REACH_LEFT, 0f),
                 intent.getFloatExtra(EXTRA_REACH_RIGHT, 0f), new File(output),
-                intent.getBooleanExtra(EXTRA_KEEP_WHOLE, false));
+                intent.getBooleanExtra(EXTRA_KEEP_WHOLE, false),
+                intent.getBooleanExtra(EXTRA_OPEN_ON_COVER, false));
         }
     }
 
@@ -228,7 +250,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         mFacts = facts;
         mPicture = picture;
         mFraming.reset(facts.uprightWidth(), facts.uprightHeight(), request.screenWidth,
-            request.screenHeight, request.reachLeft, request.reachRight);
+            request.screenHeight, request.reachLeft, request.reachRight, request.openOnCover);
         Bundle restore = mRestore;
         if (restore != null && restore.containsKey(STATE_UNIT)) {
             mFraming.set(restore.getFloat(STATE_HOME_LEFT), restore.getFloat(STATE_HOME_TOP),
@@ -245,6 +267,12 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         WallpaperFramingPictures.Facts facts = mFacts;
         WallpaperFramingScreen screen = mScreen;
         if (mApplying || request == null || facts == null || screen == null) return;
+        if (mFraming.reachHeld()) {
+            // A video left on the fit it opened on: nothing to store, it keeps that fit.
+            setResult(RESULT_OK);
+            finish();
+            return;
+        }
         mApplying = true;
         screen.setReady(false);
         Context app = getApplicationContext();

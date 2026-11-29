@@ -88,6 +88,16 @@ final class VideoCrop {
     static void fill(@NonNull float[] out16, @NonNull float[] surface, int displayW, int displayH,
                      int rotation, int targetW, int targetH, @NonNull float[] rect4, @NonNull float[] pt2) {
         coverRect(displayW, displayH, targetW, targetH, rect4);
+        fillFromRect(out16, surface, rotation, rect4, pt2);
+    }
+
+    /**
+     * As {@link #fill} for a part of the displayed picture the caller chose ({@code rect4}, u and
+     * v of 0..1 with the origin bottom-left, {@code {u0, v0, u1, v1}}) instead of the centre cover:
+     * a framed video's window. Allocates nothing.
+     */
+    static void fillFromRect(@NonNull float[] out16, @NonNull float[] surface, int rotation,
+                             @NonNull float[] rect4, @NonNull float[] pt2) {
         // uv -> displayed (du, dv): scale and offset by the cover rect.
         float sx = rect4[2] - rect4[0], sy = rect4[3] - rect4[1];
         // The affine map (x, y) -> (a x + c y + tx, b x + d y + ty) from target uv to frame uv, found

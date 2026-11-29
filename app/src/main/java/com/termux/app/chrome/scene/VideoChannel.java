@@ -17,6 +17,8 @@ import android.view.Surface;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.wall.WallVideo;
+
 import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -54,6 +56,14 @@ final class VideoChannel implements SceneChannel {
     @NonNull private final float[] mTransform = new float[16];
     @NonNull private final float[] mRect = new float[4];
     @NonNull private final float[] mPoint = new float[2];
+    /**
+     * A framed video's home view as fractions of its frame (ADR 0047), or null for the centre cover
+     * of the whole frame; and the pan in screens the window is moved by. The window and the sample
+     * rectangle are scratch, reused.
+     */
+    @Nullable private float[] mHome;
+    private volatile float mPan;
+    @NonNull private final float[] mWindow = new float[4];
     /** The container's rotation in degrees (video only), and the frame's own size as decoded. */
     private int mRotation;
     private int mRawW, mRawH;
@@ -314,8 +324,29 @@ final class VideoChannel implements SceneChannel {
         return true;
     }
 
+    /** The framed video's home view, or null for the whole frame's centre cover. */
+    void setHome(@Nullable float[] home) {
+        mHome = home == null ? null : home.clone();
+    }
+
+    /** The pan, in screens from Home page 1's view; takes effect at the next draw. */
+    void setPan(float screens) {
+        mPan = screens;
+    }
+
     @Override
     public boolean transform(@NonNull float[] out16, int targetW, int targetH) {
+        float[] home = mHome;
+        if (home != null && mWidth > 0 && mHeight > 0) {
+            WallVideo.windowInto(home, mPan, mWindow);
+            // A landscape layer keeps the centre cover of the whole frame: no parallax there.
+            if (WallVideo.fitsTarget(mWindow, mWidth, mHeight, targetW, targetH)) {
+                WallVideo.coverWithin(mWindow, mWidth, mHeight, targetW, targetH);
+                WallVideo.uvRectInto(mWindow, mRect);
+                VideoCrop.fillFromRect(out16, mTransform, mGif ? 0 : mRotation, mRect, mPoint);
+                return true;
+            }
+        }
         VideoCrop.fill(out16, mTransform, mWidth, mHeight, mGif ? 0 : mRotation, targetW, targetH,
             mRect, mPoint);
         return true;
