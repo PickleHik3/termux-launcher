@@ -89,17 +89,20 @@ public final class ControlBarLegibility {
     }
 
     /**
-     * The bar's ink at each end of a crossing from {@code here} to {@code there}, chosen on the
-     * faces each page kept at its rest ({here, there}); null when either end has none kept, and
-     * the ink then stands as it is until the landing. Nothing is measured.
+     * The bar's layer and ink at each end of a crossing from {@code here} to {@code there}, worked
+     * out on the faces each page kept at its rest ({here, there}); null when either end has none
+     * kept, and both then stand as they are until the landing. Nothing is measured.
      */
     @Nullable
-    public static int[] crossingInks(@NonNull LegibilityStore store, long here, long there,
-                                     @ColorInt int themeInk, double target) {
+    public static ControlBarTint.Result[] crossing(@NonNull LegibilityStore store, long here,
+                                                   long there, @ColorInt int tintColour,
+                                                   @ColorInt int themeInk, double target) {
         LegibilityCorrection from = store.peek(here, LegibilityBand.DOCK);
         LegibilityCorrection to = store.peek(there, LegibilityBand.DOCK);
         if (from == null || to == null) return null;
-        return new int[] {ink(from.face(0), themeInk, target), ink(to.face(0), themeInk, target)};
+        return new ControlBarTint.Result[] {
+            tinted(from.face(0), tintColour, themeInk, target),
+            tinted(to.face(0), tintColour, themeInk, target)};
     }
 
     /** The bar's ink {@code share} of the way across (ADR 0029 section 8: ink blends with the glass). */
@@ -116,14 +119,14 @@ public final class ControlBarLegibility {
     }
 
     /**
-     * The card's tint and the bar's ink on {@code face} ({@link ControlBarTint}): the same kept face
-     * that chooses the ink nudges the tint within its bounded range. Nothing is measured; with no
-     * face the look's tint and the theme's ink stand.
+     * The tint correction layer and the bar's ink on {@code face} ({@link ControlBarTint}): the same
+     * kept face that chooses the ink sets how far the bar's layer deepens. Nothing is measured;
+     * with no face there is no layer and the theme's ink stands.
      */
     @NonNull
-    public static ControlBarTint.Result tinted(@ColorInt int face, @ColorInt int lookTint,
+    public static ControlBarTint.Result tinted(@ColorInt int face, @ColorInt int tintColour,
                                                @ColorInt int themeInk, double target) {
-        return ControlBarTint.decide(face, lookTint, themeInk, target);
+        return ControlBarTint.decide(face, tintColour, themeInk, target);
     }
 
     /** What the bar's face depends on beyond the wallpaper and its rect: its Opacity, Blur and the tint. */

@@ -880,11 +880,27 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void reink() {
         mView.setInks(mHost.ink(), mHost.accent());
+        mView.setTint(mTintSource.getAsInt());
     }
+
+    /**
+     * Where the tint correction layer over the glass is read at rest (the page under the bar's;
+     * alpha 0 for none). Not on the Host: a source the host sets once, none until then.
+     */
+    public void setTintSource(@NonNull java.util.function.IntSupplier source) {
+        mTintSource = source;
+    }
+
+    @NonNull private java.util.function.IntSupplier mTintSource = () -> 0;
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {
         mView.setInk(ink);
+    }
+
+    /** A crossing's frame: the tint layer {@code tint} over the glass, blended on the ink's share. */
+    public void showTint(int tint) {
+        mView.setTint(tint);
     }
 
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */
@@ -892,6 +908,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
+        mView.setTint(mTintSource.getAsInt());
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
