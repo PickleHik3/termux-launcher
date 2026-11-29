@@ -52,6 +52,7 @@ import com.termux.app.wall.BorderGrabber;
 import com.termux.app.wall.BorderHold;
 import com.termux.app.wall.BorderHoldGlyph;
 import com.termux.app.wall.PageSink;
+import com.termux.app.wall.SettleSpring;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -579,11 +580,27 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return;
         }
         mMoveLevel = level;
-        ValueAnimator motion = ValueAnimator.ofFloat(mPosition, level);
-        motion.setDuration(StackMotion.MOVE_MS);
-        motion.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
-            StackMotion.EASE[2], StackMotion.EASE[3]));
-        motion.addUpdateListener(a -> setPosition((float) a.getAnimatedValue()));
+        ValueAnimator motion;
+        int height = getHeight();
+        if (!Float.isNaN(mSettlePlaceVelocity)) {
+            // A navigation pan let go: the stack carries on at the finger's speed into its place on
+            // the wall's page spring (critically damped, so it lands without a wobble).
+            final SettleSpring spring = SettleSpring.page((mPosition - level) * height,
+                mSettlePlaceVelocity * height, 1f);
+            mSettlePlaceVelocity = Float.NaN;
+            final long duration = Math.max(1L, spring.durationMs(SettleSpring.PAGE_REST_PX));
+            motion = ValueAnimator.ofFloat(0f, 1f);
+            motion.setDuration(duration);
+            motion.setInterpolator(null);
+            motion.addUpdateListener(a -> setPosition(level
+                + spring.displacementAt(Math.min(duration, a.getCurrentPlayTime()) / 1000f) / height));
+        } else {
+            motion = ValueAnimator.ofFloat(mPosition, level);
+            motion.setDuration(StackMotion.MOVE_MS);
+            motion.setInterpolator(new PathInterpolator(StackMotion.EASE[0], StackMotion.EASE[1],
+                StackMotion.EASE[2], StackMotion.EASE[3]));
+            motion.addUpdateListener(a -> setPosition((float) a.getAnimatedValue()));
+        }
         motion.addListener(new AnimatorListenerAdapter() {
             @Override public void onAnimationCancel(Animator animation) {
                 if (mMotion == animation) mMotion = null;
@@ -1334,10 +1351,47 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return page.mTiles != null ? page.mTiles.layout : page.mLayout;
     }
 
+    /** The finger's speed through a navigation pan; obtained on its down, given back at its lift. */
+    @Nullable private android.view.VelocityTracker mNavVelocity;
+    /**
+     * A settle's release speeds for the moves it starts ({@link #moveTo}, the strip's slide), so
+     * the stack carries on at the finger's speed: places per second through the stack, and px per
+     * second of the strip's translation on the place the pan slid ({@link #mSettleStripLevel}).
+     * NaN outside a settle.
+     */
+    private float mSettlePlaceVelocity = Float.NaN;
+    private float mSettleStripVelocity = Float.NaN;
+    private int mSettleStripLevel;
+
+    /** Feeds the pan's tracker; at the lift returns the finger's {x, y} speed in px/s into {@code out}. */
+    private void trackNavVelocity(@NonNull MotionEvent ev, @NonNull float[] out) {
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (mNavVelocity == null) mNavVelocity = android.view.VelocityTracker.obtain();
+            else mNavVelocity.clear();
+        }
+        android.view.VelocityTracker tracker = mNavVelocity;
+        if (tracker == null) return;
+        tracker.addMovement(ev);
+        if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) return;
+        if (action == MotionEvent.ACTION_UP) {
+            tracker.computeCurrentVelocity(1000);
+            out[0] = tracker.getXVelocity();
+            out[1] = tracker.getYVelocity();
+        }
+        tracker.recycle();
+        mNavVelocity = null;
+    }
+
+    @NonNull private final float[] mNavRelease = new float[2];
+
     private boolean onNavigationTouch(@NonNull MotionEvent ev) {
         float x = ev.getX();
         float y = ev.getY();
         long now = ev.getEventTime();
+        mNavRelease[0] = 0f;
+        mNavRelease[1] = 0f;
+        trackNavVelocity(ev, mNavRelease);
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 // A settle still sliding stops where it is drawn (a cancelled move would jump to its
@@ -1350,7 +1404,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
                 for (Map.Entry<Integer, Page> entry : mPages.entrySet()) {
                     Page page = entry.getValue();
-                    page.mStrip.animate().cancel();
+                    page.stopStrip();
                 }
                 mNav.down(x, y, now);
                 mNavDownX = x;
@@ -1397,7 +1451,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 break;
             }
             case SETTLE:
-                settle();
+                // A pan let go: where it rests, and how fast, are the finger's.
+                settle(mNavRelease[0], mNavRelease[1]);
                 break;
             case DROP: {
                 // Where the finger lifts, not where it last moved.
@@ -1457,8 +1512,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return moved;
     }
 
-    /** The slide was let go: the window nearest the view's centre, across places, is where it settles. */
+    /** A slide let go with no throw in it (a tap beside the windows, a carry put back, a cancel). */
     private void settle() {
+        settle(0f, 0f);
+    }
+
+    /**
+     * The slide was let go with the finger moving at ({@code vx}, {@code vy}) px/s: a slow lift
+     * settles on the window nearest the view's centre, across places, a flick one step the way it
+     * throws ({@link NavigationSettle#settle}); the moves it starts carry on at the finger's speed.
+     */
+    private void settle(float vx, float vy) {
+        int panned = Math.round(mPosition);
         List<NavigationSettle.Candidate> candidates = new ArrayList<>();
         int height = getHeight();
         if (mHasHome && mFirstLevel == 0) {
@@ -1484,10 +1549,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
         }
         mPanScroll.clear();
-        NavigationSettle.Target target = NavigationSettle.nearest(candidates, mRoomPx.exactCenterX(),
-            mRoomPx.exactCenterY());
-        if (target != null) mListener.onNavigationSettle(target);
-        else mListener.onNavigationReleased();
+        NavigationSettle.Target target = NavigationSettle.settle(candidates, mRoomPx.exactCenterX(),
+            mRoomPx.exactCenterY(), vx, vy, mDensity);
+        if (target == null) {
+            mListener.onNavigationReleased();
+            return;
+        }
+        // The stack follows the finger: a finger moving down moves the view toward the places above.
+        mSettlePlaceVelocity = height > 0 ? -vy / height : 0f;
+        mSettleStripVelocity = vx;
+        mSettleStripLevel = panned;
+        try {
+            mListener.onNavigationSettle(target);
+        } finally {
+            mSettlePlaceVelocity = Float.NaN;
+            mSettleStripVelocity = Float.NaN;
+        }
     }
 
     /** A window under the finger: its place's level, its id, and whether it is a Float. */
@@ -1831,13 +1908,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mStrip.setLayoutParams(strip);
             }
             // A focus that scrolls slides the strip there: only its translation moves.
-            mStrip.animate().cancel();
+            stopStrip();
             if (mStrip.getTranslationX() != -scroll) {
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
                     mStrip.setAlpha(StackMotion.FADE_FROM);
                     mStrip.animate().alpha(1f).setDuration(StackMotion.FADE_MS)
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
+                } else if (animate && isShown() && !Float.isNaN(mSettleStripVelocity)
+                    && mPages.get(mSettleStripLevel) == this) {
+                    // A navigation pan let go along this strip: it carries on at the finger's speed.
+                    float velocity = mSettleStripVelocity;
+                    mSettleStripVelocity = Float.NaN;
+                    springStrip(-scroll, velocity);
                 } else if (animate && isShown()) {
                     mStrip.animate().translationX(-scroll).setDuration(StackMotion.MOVE_MS)
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
@@ -1848,6 +1931,40 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             showNewTerminal(layout.placements.isEmpty());
             return dropped;
+        }
+
+        /** The strip's slide after a navigation pan, on the wall's page spring; null at rest. */
+        @Nullable private ValueAnimator mStripSpring;
+
+        /** Stops the strip's slide where it is drawn: the eased one and the spring alike. */
+        void stopStrip() {
+            mStrip.animate().cancel();
+            ValueAnimator spring = mStripSpring;
+            mStripSpring = null;
+            if (spring != null) spring.cancel();
+        }
+
+        /** Slides the strip to {@code target} from where it stands, starting at {@code velocity} px/s. */
+        private void springStrip(float target, float velocity) {
+            final SettleSpring spring = SettleSpring.page(mStrip.getTranslationX() - target, velocity, 1f);
+            final long duration = Math.max(1L, spring.durationMs(SettleSpring.PAGE_REST_PX));
+            ValueAnimator motion = ValueAnimator.ofFloat(0f, 1f);
+            motion.setDuration(duration);
+            motion.setInterpolator(null);
+            motion.addUpdateListener(a -> mStrip.setTranslationX(target
+                + spring.displacementAt(Math.min(duration, a.getCurrentPlayTime()) / 1000f)));
+            motion.addListener(new AnimatorListenerAdapter() {
+                private boolean mCancelled;
+                @Override public void onAnimationCancel(Animator animation) { mCancelled = true; }
+                @Override public void onAnimationEnd(Animator animation) {
+                    if (mStripSpring == animation) mStripSpring = null;
+                    if (mCancelled) return;
+                    mStrip.setTranslationX(target);
+                    notifyRest();
+                }
+            });
+            mStripSpring = motion;
+            motion.start();
         }
 
         private void showNewTerminal(boolean show) {
