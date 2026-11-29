@@ -1,0 +1,147 @@
+package com.termux.app.chrome.scene;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.app.chrome.scene.LayeredStore.Choices;
+import com.termux.app.chrome.scene.LayeredStore.Front;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
+
+/** Where a Layered photo's files live, what a folder holds and what removing it takes. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class LayeredStoreTest {
+    private final Context context = ApplicationProvider.getApplicationContext();
+
+    private File folder(String id, String... names) throws IOException {
+        File dir = LayeredStore.dir(context, id);
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        for (String name : names) Files.write(new File(dir, name).toPath(), new byte[] {1, 2, 3});
+        return dir;
+    }
+
+    @Test
+    public void aLayeredPhotoLivesBesideTheShadersInItsOwnFolder() {
+        File dir = LayeredStore.dir(context, "lab1");
+        assertEquals(new File(new File(new File(context.getFilesDir(), "wallpaper"), "layered"), "lab1"), dir);
+        assertEquals(new File(context.getFilesDir(), "wallpaper"), ShaderStore.shadersDir(context).getParentFile());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void anUnsafeIdIsRefused() {
+        LayeredStore.dir(context, "../x");
+    }
+
+    @Test
+    public void everyMakeGetsANewSafeId() {
+        String a = LayeredStore.newId();
+        assertTrue(a.startsWith("l"));
+        assertTrue(WallpaperMotion.safeName(a));
+        // Ids made in different milliseconds differ; two in one millisecond may collide only by chance.
+        boolean differ = false;
+        for (int i = 0; i < 50 && !differ; i++) differ = !a.equals(LayeredStore.newId());
+        assertTrue(differ);
+    }
+
+    @Test
+    public void choicesRoundTripAndAFutureSchemaReadsAsNotMade() {
+        Choices depthCut = new Choices(Front.DEPTH, "", 0.42f, false, true, 123L);
+        Choices back = Choices.parse(depthCut.toJson());
+        assertNotNull(back);
+        assertEquals(Front.DEPTH, back.front);
+        assertEquals(0.42f, back.level, 1e-6f);
+        assertTrue(back.made);
+        assertEquals(123L, back.createdAtMs);
+        Choices subject = Choices.parse(new Choices(Front.SUBJECT, "ormbg", Float.NaN, true, false, 1L).toJson());
+        assertEquals("ormbg", subject.model);
+        assertTrue(Float.isNaN(subject.level));
+        assertTrue(subject.empty);
+        assertFalse(subject.made);
+        assertNull(Choices.parse("{\"version\":2,\"made\":true}"));
+        assertNull(Choices.parse("not json"));
+        assertNull(Choices.parse(null));
+    }
+
+    @Test
+    public void aFolderListsWhatItAlreadyHoldsSoAMakeCanResume() throws Exception {
+        File dir = folder("lh1", "photo.jpg", "depth.png");
+        assertEquals(Arrays.asList("depth.png"), LayeredStore.held(dir));
+        Files.write(new File(dir, "subject.png").toPath(), new byte[0]);
+        assertEquals(Arrays.asList("depth.png"), LayeredStore.held(dir));
+        Files.write(new File(dir, "subject.png").toPath(), new byte[] {1});
+        assertEquals(Arrays.asList("depth.png", "subject.png"), LayeredStore.held(dir));
+        assertEquals("photo.jpg", LayeredStore.photoIn(dir).getName());
+        assertFalse(LayeredStore.isMade(dir));
+    }
+
+    @Test
+    public void aMadePhotoNeedsTheThreeLayersAndChoicesThatSaySo() throws Exception {
+        File dir = folder("lm1", "photo.png", "depth.png", "subject.png", "background.png");
+        LayeredStore.writeChoices(dir, new Choices(Front.SUBJECT, "u2net", Float.NaN, false, false, 5L));
+        assertFalse(LayeredStore.isMade(dir));
+        LayeredStore.writeChoices(dir, new Choices(Front.SUBJECT, "u2net", Float.NaN, false, true, 5L));
+        assertTrue(LayeredStore.isMade(dir));
+        assertTrue(new File(dir, "choices.json").isFile());
+        assertFalse(new File(dir, "choices.json.tmp").exists());
+        assertTrue(new File(dir, "background.png").delete());
+        assertFalse(LayeredStore.isMade(dir));
+    }
+
+    @Test
+    public void theListHoldsOnlyMadePhotosNewestFirstAndDeleteRemovesTheFolder() throws Exception {
+        File old = folder("lo", "depth.png", "subject.png", "background.png");
+        LayeredStore.writeChoices(old, new Choices(Front.DEPTH, "", 0.3f, false, true, 10L));
+        File fresh = folder("lf", "depth.png", "subject.png", "background.png");
+        LayeredStore.writeChoices(fresh, new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 20L));
+        folder("lp", "photo.png", "depth.png");
+        List<LayeredStore.Entry> list = LayeredStore.list(context);
+        assertEquals(2, list.size());
+        assertEquals("lf", list.get(0).id);
+        assertEquals("lo", list.get(1).id);
+
+        assertTrue(LayeredStore.delete(context, "lf"));
+        assertFalse(fresh.exists());
+        assertEquals(1, LayeredStore.list(context).size());
+        assertTrue(LayeredStore.delete(context, "never-made"));
+    }
+
+    @Test
+    public void unfinishedFoldersGoExceptTheOneBeingRetried() throws Exception {
+        File made = folder("lmade", "depth.png", "subject.png", "background.png");
+        LayeredStore.writeChoices(made, new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L));
+        File failedA = folder("lfa", "photo.png");
+        File failedB = folder("lfb", "photo.png", "depth.png");
+        LayeredStore.deleteUnfinishedIn(LayeredStore.root(context), "lfb");
+        assertTrue(made.isDirectory());
+        assertFalse(failedA.exists());
+        assertTrue(failedB.isDirectory());
+        LayeredStore.deleteUnfinishedIn(LayeredStore.root(context), null);
+        assertFalse(failedB.exists());
+        assertTrue(made.isDirectory());
+    }
+
+    @Test
+    public void thePlainPhotoKindsPictureIsNotInThisStore() {
+        assertNotEquals(LayeredStore.root(context), new File(context.getFilesDir(), "managed-wallpaper"));
+        assertFalse(LayeredStore.root(context).getPath().contains("managed-wallpaper"));
+    }
+}
