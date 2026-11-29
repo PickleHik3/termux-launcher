@@ -68,4 +68,33 @@ final class CommandPaletteBarRoom {
         float anchor = Math.max(top + 1f, freeBottom - stripReservePx);
         return new CommandPaletteBarRoom(left, right, anchor, top, freeLeft, freeRight, freeBottom);
     }
+
+    /** The query line's pill radius, as the design draws it. */
+    static final float QUERY_PILL_DP = 24f;
+
+    /**
+     * How far the palette's content stands inside the bar's outline on its sides and top: the bar's
+     * own padding, or more when the outline's corner is rounder than the query pill's and the pill's
+     * corner would poke out of it (a pill of radius {@code pillPx} in a corner of radius
+     * {@code cornerPx} clears it once {@code (corner - pill) * (1 - 1/sqrt 2)} in). The bottom needs
+     * none: the content ends on the bar's row, square or round.
+     */
+    static float contentInsetPx(float padPx, float cornerPx, float pillPx) {
+        float pad = Math.max(0f, padPx);
+        if (cornerPx <= pillPx) return pad;
+        return Math.max(pad, (cornerPx - pillPx) * (1f - (float) Math.sqrt(0.5)));
+    }
+
+    /**
+     * The height the palette hands the bar's morph ({@code ControlBar.setPalette}): nothing when
+     * shut, else the query line plus the results' wanted height up to {@code cap}, never past the
+     * {@code room} above the bar's row, and never less than the query line. The morph retargets to
+     * it; nothing is laid out per keystroke.
+     */
+    static float heightFor(boolean open, float chromePx, float wantedResultsPx, float capPx,
+                           float roomPx) {
+        if (!open) return 0f;
+        float wanted = chromePx + Math.max(0f, wantedResultsPx);
+        return Math.min(Math.max(0f, roomPx), Math.max(chromePx, Math.min(capPx, wanted)));
+    }
 }

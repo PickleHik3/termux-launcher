@@ -381,6 +381,7 @@ public final class CommandPaletteView extends View {
     // keeps the ledger rows. Cached per rows list, open width, font scale and density, so a draw
     // allocates nothing once the arrays have grown to the rows.
     private boolean mTiles;
+    private boolean mOverBarGlass;
     private int mTileColumns = 2;
     private boolean[] mTileEntry = new boolean[0];
     private float[] mTileTopDp = new float[0];
@@ -820,6 +821,16 @@ public final class CommandPaletteView extends View {
         invalidate();
     }
 
+    /**
+     * Draws the content only, over the control bar's own glass (its frame is the part of the bar's
+     * outline above its row). Set by the controller on each show.
+     */
+    public void setOverBarGlass(boolean over) {
+        if (mOverBarGlass == over) return;
+        mOverBarGlass = over;
+        invalidate();
+    }
+
     /** Columns the tiles stand in; 1 outside the tile grid. */
     public int tileColumns() {
         if (!mTiles) return 1;
@@ -909,10 +920,12 @@ public final class CommandPaletteView extends View {
     protected void onDraw(Canvas canvas) {
         if (mFrame.isEmpty() || mProgress <= 0.001f) return;
 
-        drawSurface(canvas);
+        // Over the control bar's glass the content is all there is: no fill, shadow or rim of its
+        // own, and under the tiles no keycap strip.
+        if (!mOverBarGlass) drawSurface(canvas);
         if (mBodyAlpha > 0.004f) drawBody(canvas);
-        drawRim(canvas);
-        if (mStripAlpha > 0.004f) drawStrip(canvas);
+        if (!mOverBarGlass) drawRim(canvas);
+        if (!mTiles && mStripAlpha > 0.004f) drawStrip(canvas);
     }
 
     // The spec's `0 18px 40px` drop shadow used to be faked with three concentric black rounded
@@ -1529,7 +1542,7 @@ public final class CommandPaletteView extends View {
      * padding, insets and gaps: a glyph or mark keeps its size.
      */
     private void layoutKeycaps() {
-        int count = mFrame.isEmpty() ? 0 : mKeycaps.size();
+        int count = mFrame.isEmpty() || mTiles ? 0 : mKeycaps.size();
         mCapCount = count;
         if (count == 0) return;
         if (mCapLeft.length < count) {

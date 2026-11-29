@@ -182,7 +182,7 @@ public class TerminalCommandPaletteControllerTest {
 
         // The keyboard rises: the bar rides it far up; the room left is shorter than the glass
         // and than its old least height.
-        bar.offsetTo(8, at[1] + 150);
+        bar.offsetTo(8, at[1] + 100);
         palette.onBarMoved();
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         float roomTop = ReflectionHelpers.<Float>getField(palette, "mBarRoomTop");
