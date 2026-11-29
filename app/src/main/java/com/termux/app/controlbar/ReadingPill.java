@@ -42,8 +42,8 @@ public final class ReadingPill {
         return fullPx * minScale <= roomPx;
     }
 
-    /** The backing's opacity under the reading, of 255. */
-    public static final int BACKING_ALPHA = 0x73;
+    /** The backing's opacity under the reading, of 255: the capsule glass's tint ({@link CapsuleLook}). */
+    public static final int BACKING_ALPHA = CapsuleLook.TINT_ALPHA;
 
     /**
      * The pill's own backing under a reading in {@code ink} (ARGB): the side away from the ink, a

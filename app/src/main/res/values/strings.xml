@@ -1188,6 +1188,10 @@
     <string name="control_bar_handle">Raise the control bar</string>
     <string name="control_bar_window">%1$s, window %2$d of %3$d</string>
     <string name="control_bar_home_page">Home page %1$d of %2$d</string>
+    <plurals name="control_bar_app_page">
+        <item quantity="one">App page %1$d of %2$d</item>
+        <item quantity="other">App page %1$d of %2$d</item>
+    </plurals>
     <string name="control_bar_kind_terminal">Terminal</string>
     <string name="control_bar_kind_linux_app">Linux app</string>
     <string name="control_bar_kind_display">Display</string>
@@ -2036,6 +2040,10 @@
         <string name="tai_centre_depth_header">Wallpaper depth</string>
         <string name="tai_centre_depth_sub">Tells a photo wallpaper which parts are near</string>
         <string name="tai_centre_kind_depth">depth</string>
+        <string name="tai_centre_layered_title">Layered photo</string>
+        <string name="tai_centre_layered_sub">Lets a photo wallpaper put your subject in front</string>
+        <string name="tai_centre_delete_layered_title">Delete Layered photo models?</string>
+        <string name="tai_centre_delete_layered_message">They download again the next time you make a Layered photo.</string>
         <string name="tai_centre_voice_output_header">Voice output</string>
         <string name="tai_centre_voice_output_sub">Hear text read aloud on the phone</string>
         <string name="tai_centre_kind_voice">voice</string>
@@ -2690,6 +2698,10 @@
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
+    </plurals>
+    <plurals name="palette_meta_actions">
+        <item quantity="one">%1$d action</item>
+        <item quantity="other">%1$d actions</item>
     </plurals>
 
     <!-- Terminal action titles, shown in the command palette -->

@@ -2199,6 +2199,14 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_WALLPAPER_MOTION = "";
 
         /**
+         * The Layered photo the wallpaper is drawn from: its id under
+         * {@code files/wallpaper/layered/<id>/}, meaningful only while {@link #KEY_WALLPAPER_MOTION}
+         * is a photo; empty is none. Written and cleared only by {@code LayeredPhotoWallpaper}.
+         */
+        public static final String KEY_WALLPAPER_LAYERED_PHOTO = "wallpaper_layered_photo";
+        public static final String DEFAULT_VALUE_WALLPAPER_LAYERED_PHOTO = "";
+
+        /**
          * Retired with the AGSL scenes: read once at start by {@code WallpaperMotion.Migration},
          * which clears it and the four keys below.
          * The live wallpaper scene the launcher drew behind everything: {@code aurora},

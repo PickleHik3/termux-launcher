@@ -1,0 +1,122 @@
+package com.termux.app.chrome.wallpaper;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.graphics.Rect;
+import android.os.Build;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+
+/**
+ * The Layered photo's pictures: the made files map into the frame through the framing, and only a
+ * patch over the subject's bounds is kept.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class LayeredPhotoPicturesTest {
+
+    private static final long BUDGET = LayeredPhotoPictureStore.BUDGET_BYTES;
+
+    /** A 3000 x 4000 photo framed as a 1800 x 2472 stored picture from its part (120,300)-(2880,4090). */
+    private static LayeredPhotoPictures.Placement framed(float[] frameSource, int frameW, int frameH) {
+        return new LayeredPhotoPictures.Placement(frameW, frameH, 1800, 2472, 3000, 4000,
+            new int[] {120, 300, 2880, 4090}, frameSource);
+    }
+
+    @Test
+    public void thePhotoMapsIntoTheFrameThroughTheRecordsRectangle() {
+        float[] m = new float[4];
+        assertTrue(LayeredPhotoPictures.photoToFrame(
+            framed(new float[] {0f, 0f, 1800f, 2472f}, 1800, 2472), 3000, 4000, m));
+        // The record's corner lands on the frame's corner, its far corner on the far corner.
+        assertEquals(0f, 120 * m[0] + m[2], 1e-2f);
+        assertEquals(0f, 300 * m[1] + m[3], 1e-2f);
+        assertEquals(1800f, 2880 * m[0] + m[2], 1e-2f);
+        assertEquals(2472f, 4090 * m[1] + m[3], 1e-2f);
+    }
+
+    @Test
+    public void framingAgainMovesTheLayersWithTheFrameWithoutMakingThemAgain() {
+        float[] whole = new float[4];
+        float[] part = new float[4];
+        LayeredPhotoPictures.photoToFrame(
+            framed(new float[] {0f, 0f, 1800f, 2472f}, 1800, 2472), 3000, 4000, whole);
+        // The home view alone, (54,36)-(1134,2436), on a 1080 x 2400 frame.
+        LayeredPhotoPictures.photoToFrame(
+            framed(new float[] {54f, 36f, 1134f, 2436f}, 1080, 2400), 3000, 4000, part);
+        float x = 1500f;
+        assertEquals((x * whole[0] + whole[2]) - 54f, x * part[0] + part[2], 1e-2f);
+    }
+
+    @Test
+    public void aPhotoStoredWholeRegistersOnlyByItsShape() {
+        float[] m = new float[4];
+        LayeredPhotoPictures.Placement plain = new LayeredPhotoPictures.Placement(1080, 2400,
+            1620, 2160, 0, 0, null, new float[] {270f, 0f, 1350f, 2160f});
+        assertTrue(LayeredPhotoPictures.photoToFrame(plain, 3000, 4000, m));
+        assertFalse("a stored picture of another shape",
+            LayeredPhotoPictures.photoToFrame(plain, 4000, 3000, m));
+        assertFalse("a record of another photo",
+            LayeredPhotoPictures.photoToFrame(framed(new float[] {0f, 0f, 1800f, 2472f}, 1800,
+                2472), 3000, 4001, m));
+    }
+
+    @Test
+    public void thePatchIsTheMaskBoundsWidenedByTheFillsGrowth() {
+        float[] m = new float[4];
+        // The photo at one frame pixel each, unframed.
+        LayeredPhotoPictures.photoToFrame(new LayeredPhotoPictures.Placement(3000, 4000, 3000,
+            4000, 0, 0, null, new float[] {0f, 0f, 3000f, 4000f}), 3000, 4000, m);
+        Rect crop = new Rect();
+        Rect frame = new Rect();
+        // A 750 x 1000 mask (a quarter of the photo), a 1500 x 2000 background.
+        LayeredPhotoPictures.patchBounds(new Rect(100, 200, 300, 600), 750, 1000, 1500, 3000, 4000,
+            m, 3000, 4000, crop, frame);
+        // The fill widens by its own rule for a 1500 x 2000 background; the patch by one more.
+        int grow = (int) Math.ceil(LayeredPhotoPictures.patchGrowPx(1500, 2000) * 750.0 / 1500);
+        assertEquals(com.termux.ai.LayeredFill.growPx(1500, 2000) + 1, LayeredPhotoPictures.patchGrowPx(1500, 2000));
+        assertEquals(new Rect(100 - grow, 200 - grow, 300 + grow, 600 + grow), crop);
+        assertEquals(new Rect(crop.left * 4, crop.top * 4, crop.right * 4, crop.bottom * 4), frame);
+        // Held inside the mask and the frame.
+        LayeredPhotoPictures.patchBounds(new Rect(0, 0, 10, 10), 750, 1000, 1500, 3000, 4000,
+            m, 3000, 4000, crop, frame);
+        assertEquals(0, crop.left);
+        assertEquals(0, frame.top);
+        LayeredPhotoPictures.patchBounds(new Rect(), 750, 1000, 1500, 3000, 4000, m, 3000, 4000,
+            crop, frame);
+        assertTrue(frame.isEmpty());
+    }
+
+    @Test
+    public void onlyThePhotosShapeRegisters() {
+        assertTrue(LayeredPhotoPictures.registers(3000, 4000, 1536, 2048));
+        assertTrue(LayeredPhotoPictures.registers(4000, 3001, 1024, 768));
+        assertFalse(LayeredPhotoPictures.registers(3000, 4000, 2048, 1536));
+        assertFalse(LayeredPhotoPictures.registers(3000, 4000, 1024, 1024));
+        assertFalse(LayeredPhotoPictures.registers(0, 4000, 1024, 1024));
+    }
+
+    @Test
+    public void theExpectedBytesFollowTheSubjectNotTheFrame() {
+        assertEquals(4L * 400 * 900 + 110L * 240,
+            LayeredPhotoPictures.expectedBytes(400, 900, 110, 240));
+    }
+
+    @Test
+    public void aFolderThatIsGoneIsMissing() {
+        LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lgone",
+            new File("/nonexistent/layered/lgone"),
+            framed(new float[] {0f, 0f, 1800f, 2472f}, 1800, 2472), BUDGET);
+        assertEquals(LayeredPhotoPictures.Status.MISSING, load.status);
+        assertNull(load.pictures);
+    }
+}

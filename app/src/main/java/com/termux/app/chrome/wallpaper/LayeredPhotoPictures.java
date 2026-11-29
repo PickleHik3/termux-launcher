@@ -1,0 +1,439 @@
+package com.termux.app.chrome.wallpaper;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
+import androidx.annotation.WorkerThread;
+
+import com.termux.ai.LayeredFill;
+import com.termux.ai.LayeredStore;
+import com.termux.app.wall.WallCanvas;
+
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+
+/**
+ * What the wallpaper's own view needs to draw a Layered photo beyond the photo frame it already
+ * has (ADR 0047 point 9): a patch of the filled background over the subject's bounds, and the
+ * subject mask over the same bounds as an alpha-only picture. The filled background differs from
+ * the photo only where the subject was, so nothing else is held, and memory follows the subject's
+ * size. The subject itself is not held either: it is the photo frame drawn through the mask.
+ *
+ * <p>The made files cover the original photo ({@link LayeredStore}); they are mapped into the
+ * wallpaper frame through the framing ({@link Placement}): the stored picture's rectangle in the
+ * photo (its home view record) and the frame's part of the stored picture. So a Layered photo can
+ * be framed again without being made again.</p>
+ *
+ * <p>Made on a worker by {@link #load}, held by {@link LayeredPhotoPictureStore}, which charges
+ * {@link #heldBytes()} against its budget.</p>
+ */
+public final class LayeredPhotoPictures {
+
+    /** Why {@link #load} made no pictures, or {@link #MADE} when it did. */
+    public enum Status {
+        /** The pictures are made. */
+        MADE,
+        /** The Layered photo's folder or one of its files is gone: there is no Layered photo. */
+        MISSING,
+        /** The layers do not register with the stored picture (another photo, a turned one). */
+        UNREGISTERED,
+        /** The mask holds no subject inside the frame: drawn plain. */
+        NO_SUBJECT,
+        /** The layers would not fit the budget: drawn plain. */
+        OVER_BUDGET,
+        /** A decode or an allocation failed: drawn plain. */
+        FAILED
+    }
+
+    /** A layer whose shape is this far (as a share) from the photo's is another picture. */
+    @VisibleForTesting
+    static final float REGISTER_TOLERANCE = 0.02f;
+    /** A mask value at or above this counts as the subject when its bounds are found. */
+    private static final int SUBJECT_THRESHOLD = 1;
+    /**
+     * How far past the mask's bounds the patch reaches, in the background's pixels: what the fill
+     * widened the hole by for a background that size ({@link LayeredFill#growPx}), and one more for
+     * the mask's own scaling. The patch must hold every filled pixel, or its edge would show.
+     */
+    @VisibleForTesting
+    static int patchGrowPx(int backgroundWidth, int backgroundHeight) {
+        return LayeredFill.growPx(backgroundWidth, backgroundHeight) + 1;
+    }
+
+    @NonNull public final String id;
+    /** The filled background over {@link #subjectBounds}, in frame pixels; HARDWARE when it could be. */
+    @NonNull public final Bitmap patch;
+    /** The subject mask over the same bounds, {@code ALPHA_8}, at the mask's own resolution. */
+    @NonNull public final Bitmap mask;
+    /** The mask's pixels to the frame's pixels. Read only; never changed after construction. */
+    @NonNull public final Matrix maskToFrame;
+    /** The patch's and the mask's rectangle in the frame's pixels; never empty. */
+    @NonNull public final Rect subjectBounds;
+    public final int frameWidth;
+    public final int frameHeight;
+
+    public LayeredPhotoPictures(@NonNull String id, @NonNull Bitmap patch, @NonNull Bitmap mask,
+                                @NonNull Matrix maskToFrame, @NonNull Rect subjectBounds,
+                                int frameWidth, int frameHeight) {
+        this.id = id;
+        this.patch = patch;
+        this.mask = mask;
+        this.maskToFrame = maskToFrame;
+        this.subjectBounds = subjectBounds;
+        this.frameWidth = frameWidth;
+        this.frameHeight = frameHeight;
+    }
+
+    /** The bytes the two pictures hold now, from the bitmaps themselves; 0 once recycled. */
+    public long heldBytes() {
+        return bytesOf(patch) + bytesOf(mask);
+    }
+
+    /** True while both pictures can still be drawn. */
+    public boolean usable() {
+        return !patch.isRecycled() && !mask.isRecycled();
+    }
+
+    /** True when these were made for a frame of this size. */
+    public boolean fitsFrame(int width, int height) {
+        return frameWidth == width && frameHeight == height;
+    }
+
+    /** Lets go of both pictures' pixels. Only after no view draws them any more. */
+    public void recycle() {
+        if (!patch.isRecycled()) patch.recycle();
+        if (!mask.isRecycled()) mask.recycle();
+    }
+
+    static long bytesOf(@Nullable Bitmap bitmap) {
+        return bitmap == null || bitmap.isRecycled() ? 0L : bitmap.getAllocationByteCount();
+    }
+
+    // ---- The framing ----------------------------------------------------------------------------
+
+    /**
+     * Where the wallpaper frame comes from: its size, the stored picture's size, the stored
+     * picture's rectangle in the original photo (null when the photo itself was stored, as before
+     * framing existed), and the frame's part of the stored picture.
+     */
+    public static final class Placement {
+        public final int frameWidth;
+        public final int frameHeight;
+        public final int pictureWidth;
+        public final int pictureHeight;
+        public final int photoWidth;
+        public final int photoHeight;
+        @Nullable public final int[] source;
+        @NonNull public final float[] frameSource;
+
+        public Placement(int frameWidth, int frameHeight, int pictureWidth, int pictureHeight,
+                         int photoWidth, int photoHeight, @Nullable int[] source,
+                         @NonNull float[] frameSource) {
+            this.frameWidth = frameWidth;
+            this.frameHeight = frameHeight;
+            this.pictureWidth = pictureWidth;
+            this.pictureHeight = pictureHeight;
+            this.photoWidth = source == null ? 0 : photoWidth;
+            this.photoHeight = source == null ? 0 : photoHeight;
+            this.source = source == null ? null : source.clone();
+            this.frameSource = frameSource.clone();
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof Placement)) return false;
+            Placement that = (Placement) o;
+            return frameWidth == that.frameWidth && frameHeight == that.frameHeight
+                && pictureWidth == that.pictureWidth && pictureHeight == that.pictureHeight
+                && photoWidth == that.photoWidth && photoHeight == that.photoHeight
+                && Arrays.equals(source, that.source)
+                && Arrays.equals(frameSource, that.frameSource);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * (31 * frameWidth + frameHeight) + Arrays.hashCode(frameSource);
+        }
+    }
+
+    /**
+     * Writes into {@code out} (scaleX, scaleY, translateX, translateY) how the photo's pixels land
+     * in the frame's: photo to stored picture through the record's rectangle (or the whole photo
+     * when there is none and the stored picture is the photo's shape), stored picture to frame
+     * through the frame's part. False when the photo does not register with the stored picture.
+     */
+    public static boolean photoToFrame(@NonNull Placement placement, int photoWidth,
+                                       int photoHeight, @NonNull float[] out) {
+        if (photoWidth <= 0 || photoHeight <= 0 || placement.pictureWidth <= 0
+            || placement.pictureHeight <= 0) {
+            return false;
+        }
+        double sx, sy, tx, ty;
+        int[] source = placement.source;
+        if (source != null) {
+            if (placement.photoWidth != photoWidth || placement.photoHeight != photoHeight) {
+                return false;
+            }
+            double width = source[WallCanvas.RIGHT] - source[WallCanvas.LEFT];
+            double height = source[WallCanvas.BOTTOM] - source[WallCanvas.TOP];
+            if (width <= 0 || height <= 0) return false;
+            sx = placement.pictureWidth / width;
+            sy = placement.pictureHeight / height;
+            tx = -source[WallCanvas.LEFT] * sx;
+            ty = -source[WallCanvas.TOP] * sy;
+        } else {
+            if (!registers(photoWidth, photoHeight, placement.pictureWidth,
+                placement.pictureHeight)) {
+                return false;
+            }
+            sx = (double) placement.pictureWidth / photoWidth;
+            sy = (double) placement.pictureHeight / photoHeight;
+            tx = 0;
+            ty = 0;
+        }
+        float[] part = placement.frameSource;
+        double partWidth = part[WallCanvas.RIGHT] - part[WallCanvas.LEFT];
+        double partHeight = part[WallCanvas.BOTTOM] - part[WallCanvas.TOP];
+        if (partWidth <= 0 || partHeight <= 0) return false;
+        double fx = placement.frameWidth / partWidth;
+        double fy = placement.frameHeight / partHeight;
+        out[0] = (float) (sx * fx);
+        out[1] = (float) (sy * fy);
+        out[2] = (float) ((tx - part[WallCanvas.LEFT]) * fx);
+        out[3] = (float) ((ty - part[WallCanvas.TOP]) * fy);
+        return true;
+    }
+
+    /**
+     * The patch's rectangle: the mask's bounds widened by {@link #patchGrowPx} of the background
+     * ({@code outMaskCrop}, in the mask's pixels, held inside the mask) and that rectangle in the
+     * frame ({@code outFrame}, rounded out and held inside the frame; empty when it misses it).
+     *
+     * @param photoToFrame {@link #photoToFrame}'s answer
+     */
+    public static void patchBounds(@NonNull Rect maskBounds, int maskWidth, int maskHeight,
+                                   int backgroundWidth, int photoWidth, int photoHeight,
+                                   @NonNull float[] photoToFrame, int frameWidth,
+                                   int frameHeight, @NonNull Rect outMaskCrop,
+                                   @NonNull Rect outFrame) {
+        // The background has the photo's shape, so its height follows from its width.
+        int backgroundHeight = Math.round(backgroundWidth * (float) photoHeight / Math.max(1, photoWidth));
+        int grow = (int) Math.ceil(patchGrowPx(backgroundWidth, backgroundHeight) * (double) maskWidth
+            / Math.max(1, backgroundWidth));
+        outMaskCrop.set(maskBounds);
+        outMaskCrop.inset(-grow, -grow);
+        if (maskBounds.isEmpty() || !outMaskCrop.intersect(0, 0, maskWidth, maskHeight)) {
+            outMaskCrop.setEmpty();
+            outFrame.setEmpty();
+            return;
+        }
+        float toPhotoX = (float) photoWidth / maskWidth;
+        float toPhotoY = (float) photoHeight / maskHeight;
+        RectF mapped = new RectF(
+            outMaskCrop.left * toPhotoX * photoToFrame[0] + photoToFrame[2],
+            outMaskCrop.top * toPhotoY * photoToFrame[1] + photoToFrame[3],
+            outMaskCrop.right * toPhotoX * photoToFrame[0] + photoToFrame[2],
+            outMaskCrop.bottom * toPhotoY * photoToFrame[1] + photoToFrame[3]);
+        mapped.roundOut(outFrame);
+        if (!outFrame.intersect(0, 0, frameWidth, frameHeight)) outFrame.setEmpty();
+    }
+
+    /** True when a layer of this size is the photo's shape, within {@link #REGISTER_TOLERANCE}. */
+    public static boolean registers(int photoWidth, int photoHeight, int layerWidth, int layerHeight) {
+        if (photoWidth <= 0 || photoHeight <= 0 || layerWidth <= 0 || layerHeight <= 0) return false;
+        float photo = (float) photoWidth / photoHeight;
+        float layer = (float) layerWidth / layerHeight;
+        return Math.abs(layer - photo) <= REGISTER_TOLERANCE * photo;
+    }
+
+    /** The bytes the patch (four a pixel) and the cropped mask (one) will hold. */
+    public static long expectedBytes(int patchWidth, int patchHeight, int maskWidth,
+                                     int maskHeight) {
+        return 4L * Math.max(0, patchWidth) * Math.max(0, patchHeight)
+            + (long) Math.max(0, maskWidth) * Math.max(0, maskHeight);
+    }
+
+    // ---- Loading, on a worker ------------------------------------------------------------------
+
+    /** {@link #load}'s answer: the pictures when {@link Status#MADE}, else null. */
+    public static final class Load {
+        @NonNull public final Status status;
+        @Nullable public final LayeredPhotoPictures pictures;
+
+        Load(@NonNull Status status, @Nullable LayeredPhotoPictures pictures) {
+            this.status = status;
+            this.pictures = pictures;
+        }
+    }
+
+    /**
+     * Makes the pictures for the Layered photo in {@code dir} for the frame {@code placement}
+     * describes. Decodes and draws; never on the main thread. The mask is read first (it is
+     * small) so the patch's size is known, and refused against the budget, before the background
+     * is decoded.
+     */
+    @WorkerThread
+    @NonNull
+    public static Load load(@NonNull String id, @NonNull File dir, @NonNull Placement placement,
+                            long budgetBytes) {
+        if (!dir.isDirectory() || !LayeredStore.isMade(dir)) return new Load(Status.MISSING, null);
+        File photoFile = LayeredStore.photoIn(dir);
+        if (photoFile == null) return new Load(Status.MISSING, null);
+        File backgroundFile = new File(dir, LayeredStore.BACKGROUND_FILE);
+        File maskFile = new File(dir, LayeredStore.SUBJECT_FILE);
+        int[] photo = bounds(photoFile);
+        int[] background = bounds(backgroundFile);
+        int[] maskSize = bounds(maskFile);
+        if (photo[0] <= 0 || background[0] <= 0 || maskSize[0] <= 0
+            || placement.frameWidth <= 0 || placement.frameHeight <= 0) {
+            return new Load(Status.FAILED, null);
+        }
+        float[] m = new float[4];
+        if (!registers(photo[0], photo[1], background[0], background[1])
+            || !registers(photo[0], photo[1], maskSize[0], maskSize[1])
+            || !photoToFrame(placement, photo[0], photo[1], m)) {
+            return new Load(Status.UNREGISTERED, null);
+        }
+        Bitmap patch = null;
+        Bitmap mask = null;
+        try {
+            Bitmap grey = decode(maskFile, 1);
+            if (grey == null) return new Load(Status.FAILED, null);
+            Rect maskBounds = new Rect();
+            Bitmap alpha = alphaOf(grey, maskBounds);
+            grey.recycle();
+            int maskWidth = alpha.getWidth();
+            int maskHeight = alpha.getHeight();
+            Rect crop = new Rect();
+            Rect subject = new Rect();
+            patchBounds(maskBounds, maskWidth, maskHeight, background[0],
+                photo[0], photo[1], m, placement.frameWidth, placement.frameHeight, crop, subject);
+            if (subject.isEmpty()) {
+                alpha.recycle();
+                return new Load(Status.NO_SUBJECT, null);
+            }
+            if (expectedBytes(subject.width(), subject.height(), crop.width(), crop.height())
+                > budgetBytes) {
+                alpha.recycle();
+                return new Load(Status.OVER_BUDGET, null);
+            }
+            mask = Bitmap.createBitmap(alpha, crop.left, crop.top, crop.width(), crop.height());
+            if (mask != alpha) alpha.recycle();
+            Matrix maskToFrame = new Matrix();
+            maskToFrame.setTranslate(crop.left, crop.top);
+            maskToFrame.postScale((float) photo[0] / maskWidth * m[0],
+                (float) photo[1] / maskHeight * m[1]);
+            maskToFrame.postTranslate(m[2], m[3]);
+            patch = patch(backgroundFile, photo[0], photo[1], background[0], m, subject);
+            if (patch == null) {
+                mask.recycle();
+                return new Load(Status.FAILED, null);
+            }
+            LayeredPhotoPictures pictures = new LayeredPhotoPictures(id, patch, mask, maskToFrame,
+                subject, placement.frameWidth, placement.frameHeight);
+            if (pictures.heldBytes() > budgetBytes) {
+                pictures.recycle();
+                return new Load(Status.OVER_BUDGET, null);
+            }
+            return new Load(Status.MADE, pictures);
+        } catch (RuntimeException | OutOfMemoryError failed) {
+            if (patch != null) patch.recycle();
+            if (mask != null) mask.recycle();
+            return new Load(Status.FAILED, null);
+        }
+    }
+
+    /**
+     * The filled background over {@code subject} (frame pixels), drawn at the frame's scale and
+     * moved to graphics memory when it can be. The background is decoded no larger than the frame
+     * needs; only the patch is kept.
+     */
+    @Nullable
+    private static Bitmap patch(@NonNull File file, int photoWidth, int photoHeight,
+                                int backgroundWidth, @NonNull float[] photoToFrame,
+                                @NonNull Rect subject) {
+        float toFrame = (float) photoWidth / Math.max(1, backgroundWidth) * photoToFrame[0];
+        int sample = 1;
+        while (toFrame * sample * 2f <= 1f) sample *= 2;
+        Bitmap decoded = decode(file, sample);
+        if (decoded == null) return null;
+        Bitmap patch = Bitmap.createBitmap(subject.width(), subject.height(),
+            Bitmap.Config.ARGB_8888);
+        Matrix matrix = new Matrix();
+        matrix.setScale((float) photoWidth / decoded.getWidth() * photoToFrame[0],
+            (float) photoHeight / decoded.getHeight() * photoToFrame[1]);
+        matrix.postTranslate(photoToFrame[2] - subject.left, photoToFrame[3] - subject.top);
+        new Canvas(patch).drawBitmap(decoded, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
+        decoded.recycle();
+        // A texture already: hwui would otherwise upload the software picture again behind
+        // every draw of a slide (see HardwareFrame). The software one is let go, not kept beside it.
+        Bitmap twin = null;
+        try {
+            twin = patch.copy(Bitmap.Config.HARDWARE, false);
+        } catch (RuntimeException ignored) {
+        }
+        if (twin == null || twin.getConfig() != Bitmap.Config.HARDWARE) return patch;
+        patch.recycle();
+        return twin;
+    }
+
+    /**
+     * The grey mask as an alpha-only picture; {@code outBounds} gets where it is not zero. The
+     * grey value is read from the red channel (a grey PNG decodes with r = g = b).
+     */
+    @NonNull
+    @VisibleForTesting
+    static Bitmap alphaOf(@NonNull Bitmap grey, @NonNull Rect outBounds) {
+        int width = grey.getWidth();
+        int height = grey.getHeight();
+        Bitmap alpha = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8);
+        int rowBytes = alpha.getRowBytes();
+        byte[] bytes = new byte[rowBytes * height];
+        int[] row = new int[width];
+        int left = width, top = height, right = 0, bottom = 0;
+        for (int y = 0; y < height; y++) {
+            grey.getPixels(row, 0, width, 0, y, width, 1);
+            int base = y * rowBytes;
+            for (int x = 0; x < width; x++) {
+                int value = (row[x] >> 16) & 0xff;
+                bytes[base + x] = (byte) value;
+                if (value >= SUBJECT_THRESHOLD) {
+                    if (x < left) left = x;
+                    if (x >= right) right = x + 1;
+                    if (y < top) top = y;
+                    if (y >= bottom) bottom = y + 1;
+                }
+            }
+        }
+        alpha.copyPixelsFromBuffer(ByteBuffer.wrap(bytes));
+        if (right > left && bottom > top) outBounds.set(left, top, right, bottom);
+        else outBounds.setEmpty();
+        return alpha;
+    }
+
+    /** {width, height} of an image file, or {0, 0} when it cannot be read. */
+    @NonNull
+    private static int[] bounds(@NonNull File file) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getPath(), options);
+        return new int[] {Math.max(0, options.outWidth), Math.max(0, options.outHeight)};
+    }
+
+    @Nullable
+    private static Bitmap decode(@NonNull File file, int sample) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = Math.max(1, sample);
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        return BitmapFactory.decodeFile(file.getPath(), options);
+    }
+}

@@ -8,13 +8,18 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.LayeredMaker;
+import com.termux.ai.LayeredStore;
 import com.termux.ai.TaiApiCompatibility;
 import com.termux.ai.TaiCliFormatter;
 import com.termux.ai.TaiEventLog;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiSpeech;
+import com.termux.ai.TaiLayeredPhoto;
 import com.termux.ai.TaiSubject;
 import com.termux.ai.TaiSettings;
+import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -803,6 +808,26 @@ public class LauncherCtlApiServer {
                 return subjectMake(context, request);
             } else if ("POST".equals(request.method) && "/v1/ai/subject/cancel".equals(request.path)) {
                 return jsonResponse(new JSONObject().put("ok", true).put("cancelled", TaiSubject.cancel()));
+            } else if ("GET".equals(request.method) && "/v1/ai/layered".equals(request.path)) {
+                return maybeTextResponse(request, "layered-status", TaiLayeredPhoto.status(context));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/download".equals(request.path)) {
+                return layeredDownload(context, request);
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/cancel".equals(request.path)) {
+                return jsonResponse(new JSONObject().put("ok", true).put("cancelled", TaiLayeredPhoto.cancel()));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/delete".equals(request.path)) {
+                return maybeTextResponse(request, "layered-delete", TaiLayeredPhoto.delete(context));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/make".equals(request.path)) {
+                return layeredMake(context, request);
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/make/cancel".equals(request.path)) {
+                return jsonResponse(new JSONObject().put("ok", true).put("cancelled", LayeredMaker.get(context).cancel()));
+            } else if ("GET".equals(request.method) && "/v1/ai/layered/photos".equals(request.path)) {
+                return maybeTextResponse(request, "layered-list", layeredPhotos(context));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/remove".equals(request.path)) {
+                return maybeTextResponse(request, "layered-remove", layeredRemove(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/apply".equals(request.path)) {
+                return maybeTextResponse(request, "layered-apply", layeredApply(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/clear".equals(request.path)) {
+                return maybeTextResponse(request, "layered-clear", layeredClear(context));
             }
 
             JSONObject notFound = jsonError("not_found", "Unknown endpoint");
@@ -2191,6 +2216,16 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/ai/images/cancel", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/ai/subject", new SimpleRateLimiter(12, 60_000));
         rateLimiters.put("POST:/v1/ai/subject/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:/v1/ai/layered", new SimpleRateLimiter(120, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/download", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/delete", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/make", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/make/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:/v1/ai/layered/photos", new SimpleRateLimiter(120, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/remove", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/apply", new SimpleRateLimiter(6, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/clear", new SimpleRateLimiter(6, 60_000));
         // Voice input sends one request per spoken phrase; a fast talker is a few per second.
         rateLimiters.put("POST:/v1/audio/transcriptions", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/api/version", new SimpleRateLimiter(120, 60_000));
@@ -2376,10 +2411,20 @@ public class LauncherCtlApiServer {
             "  tai image \"prompt\" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]\n" +
             "             [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]\n" +
             "  tai image --stop\n" +
-            "  tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]\n" +
+            "  tai subject --image PHOTO --out MASK.png [--model ormbg|u2net|sam2-encoder] [--accelerator cpu|gpu|auto]\n" +
             "  tai subject --image PHOTO --model sam2-encoder [--accelerator cpu|gpu|auto]\n" +
             "  tai subject ... [--floor-mb N]   (for measuring: lowers the free-memory floor for this run)\n" +
             "  tai subject --stop\n" +
+            "  tai layered [status]\n" +
+            "  tai layered download\n" +
+            "  tai layered cancel\n" +
+            "  tai layered delete\n" +
+            "  tai layered make --image PHOTO [--level 0-1] [--id ID]\n" +
+            "  tai layered make --stop\n" +
+            "  tai layered list\n" +
+            "  tai layered remove ID\n" +
+            "  tai layered apply ID\n" +
+            "  tai layered clear\n" +
             "  tai doctor\n" +
             "\n" +
             "On-device AI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.\n" +
@@ -2974,10 +3019,10 @@ public class LauncherCtlApiServer {
             "  subject)\n" +
             "    photo=\"\"\n" +
             "    out=\"\"\n" +
-            "    accel=\"cpu\"\n" +
+            "    accel=\"\"\n" +
             "    model=\"\"\n" +
             "    floor=\"\"\n" +
-            "    usage_subject() { echo \"usage: tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; --out is not needed for sam2-encoder; tai subject --stop cancels)\" >&2; exit 2; }\n" +
+            "    usage_subject() { echo \"usage: tai subject --image PHOTO --out MASK.png [--model ormbg|u2net|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; without --model the phone chooses; --out is not needed for sam2-encoder; tai subject --stop cancels)\" >&2; exit 2; }\n" +
             "    abs_path() { case \"$1\" in /*) printf '%s' \"$1\" ;; *) printf '%s/%s' \"$(pwd)\" \"$1\" ;; esac; }\n" +
             "    while [ \"$#\" -gt 0 ]; do\n" +
             "      case \"$1\" in\n" +
@@ -2994,11 +3039,12 @@ public class LauncherCtlApiServer {
             "      esac\n" +
             "      shift\n" +
             "    done\n" +
-            "    case \"$accel\" in cpu|gpu|auto) ;; *) echo \"tai subject: --accelerator is cpu, gpu or auto\" >&2; exit 2 ;; esac\n" +
-            "    case \"$model\" in \"\"|birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder) ;; *) echo \"tai subject: --model is birefnet-lite, u2net, ormbg, dis-isnet or sam2-encoder\" >&2; exit 2 ;; esac\n" +
+            "    case \"$accel\" in \"\"|cpu|gpu|auto) ;; *) echo \"tai subject: --accelerator is cpu, gpu or auto\" >&2; exit 2 ;; esac\n" +
+            "    case \"$model\" in \"\"|ormbg|u2net|sam2-encoder) ;; *) echo \"tai subject: --model is ormbg, u2net or sam2-encoder\" >&2; exit 2 ;; esac\n" +
             "    { [ -n \"$photo\" ] && { [ -n \"$out\" ] || [ \"$model\" = \"sam2-encoder\" ]; }; } || usage_subject\n" +
             "    [ -f \"$photo\" ] || { echo \"tai subject: no such photo: $photo\" >&2; exit 2; }\n" +
-            "    body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\",\\\"accelerator\\\":\\\"$accel\\\"\"\n" +
+            "    body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\"\"\n" +
+            "    [ -z \"$accel\" ] || body=\"$body,\\\"accelerator\\\":\\\"$accel\\\"\"\n" +
             "    [ -z \"$out\" ] || body=\"$body,\\\"output\\\":\\\"$(json_escape \"$out\")\\\"\"\n" +
             "    [ -z \"$model\" ] || body=\"$body,\\\"model\\\":\\\"$model\\\"\"\n" +
             "    [ -z \"$floor\" ] || body=\"$body,\\\"floorMb\\\":\\\"$(json_escape \"$floor\")\\\"\"\n" +
@@ -3030,6 +3076,102 @@ public class LauncherCtlApiServer {
             "    fi\n" +
             "    trap - INT TERM\n" +
             "    exit \"$rc\"\n" +
+            "    ;;\n" +
+            "  layered)\n" +
+            "    sub=\"${1:-status}\"\n" +
+            "    [ \"$#\" -eq 0 ] || shift\n" +
+            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again)\" >&2; exit 2; }\n" +
+            "    case \"$sub\" in make|remove|apply) ;; *) [ \"$#\" -eq 0 ] || usage_layered ;; esac\n" +
+            "    case \"$sub\" in\n" +
+            "      status) get_json /v1/ai/layered ;;\n" +
+            "      cancel) post_json /v1/ai/layered/cancel '{}' ;;\n" +
+            "      delete) post_json /v1/ai/layered/delete '{}' ;;\n" +
+            "      list) get_json /v1/ai/layered/photos ;;\n" +
+            "      clear) post_json /v1/ai/layered/clear '{}' ;;\n" +
+            "      apply)\n" +
+            "        [ \"$#\" -eq 1 ] || usage_layered\n" +
+            "        post_json /v1/ai/layered/apply \"{\\\"id\\\":\\\"$(json_escape \"$1\")\\\"}\"\n" +
+            "        ;;\n" +
+            "      remove)\n" +
+            "        [ \"$#\" -eq 1 ] || usage_layered\n" +
+            "        post_json /v1/ai/layered/remove \"{\\\"id\\\":\\\"$(json_escape \"$1\")\\\"}\"\n" +
+            "        ;;\n" +
+            "      make)\n" +
+            "        photo=\"\"\n" +
+            "        level=\"\"\n" +
+            "        retry=\"\"\n" +
+            "        while [ \"$#\" -gt 0 ]; do\n" +
+            "          case \"$1\" in\n" +
+            "            --image) shift; [ \"$#\" -gt 0 ] || usage_layered; case \"$1\" in /*) photo=\"$1\" ;; *) photo=\"$(pwd)/$1\" ;; esac ;;\n" +
+            "            --level) shift; [ \"$#\" -gt 0 ] || usage_layered; level=\"$1\" ;;\n" +
+            "            --id) shift; [ \"$#\" -gt 0 ] || usage_layered; retry=\"$1\" ;;\n" +
+            "            --stop) post_json /v1/ai/layered/make/cancel '{}'; exit $? ;;\n" +
+            "            *) usage_layered ;;\n" +
+            "          esac\n" +
+            "          shift\n" +
+            "        done\n" +
+            "        { [ -n \"$photo\" ] || [ -n \"$retry\" ]; } || usage_layered\n" +
+            "        [ -z \"$photo\" ] || [ -f \"$photo\" ] || { echo \"tai layered: no such photo: $photo\" >&2; exit 2; }\n" +
+            "        case \"$level\" in \"\"|[01]|0.[0-9]*|1.0*) ;; *) echo \"tai layered: --level is a number from 0 to 1\" >&2; exit 2 ;; esac\n" +
+            "        body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\"\"\n" +
+            "        [ -z \"$level\" ] || body=\"$body,\\\"level\\\":$level\"\n" +
+            "        [ -z \"$retry\" ] || body=\"$body,\\\"id\\\":\\\"$(json_escape \"$retry\")\\\"\"\n" +
+            "        # A make lasts from seconds to minutes (and the first one downloads the models, mobile data allowed).\n" +
+            "        # Ctrl-C asks the app to stop it and this command leaves at once.\n" +
+            "        CURL_MAKE=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
+            "        trap 'post_json /v1/ai/layered/make/cancel \"{}\" >/dev/null 2>&1; exit 130' INT TERM\n" +
+            "        if [ \"$OUTPUT_MODE\" = \"text\" ]; then\n" +
+            "          marker=$(mktemp \"${TMPDIR:-$HOME}/tai-layered.XXXXXX\") || exit 1\n" +
+            "          body=\"$body,\\\"stream\\\":true}\"\n" +
+            "          curl $CURL_MAKE -N -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -H \"X-TAI-Output: text\" --data \"$body\" \"$BASE/v1/ai/layered/make\" 2>&1 | while IFS= read -r line; do\n" +
+            "            case \"$line\" in\n" +
+            "              \"step \"*) rest=\"${line#step }\"; name=\"${rest%% *}\"; rest=\"${rest#* }\"; printf '\\r%s... %s%%   ' \"$name\" \"${rest%% *}\" >&2 ;;\n" +
+            "              \"done \"*) printf '\\n' >&2; rest=\"${line#done }\"; echo \"Layered photo ${rest%% *}\"; echo \"Folder ${rest#* }\"; echo ok > \"$marker\" ;;\n" +
+            "              \"measure \"*) echo \"${line#measure }\" ;;\n" +
+            "              \"cancelled\"*) printf '\\n' >&2; echo \"Cancelled.\" >&2 ;;\n" +
+            "              \"error \"*) printf '\\n' >&2; echo \"tai layered: ${line#error }\" >&2 ;;\n" +
+            "              *) [ -z \"$line\" ] || echo \"tai layered: $line\" >&2 ;;\n" +
+            "            esac\n" +
+            "          done\n" +
+            "          if [ -s \"$marker\" ]; then rc=0; else rc=1; fi\n" +
+            "          rm -f \"$marker\"\n" +
+            "        else\n" +
+            "          body=\"$body}\"\n" +
+            "          if resp=$(curl $CURL_MAKE -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"$body\" \"$BASE/v1/ai/layered/make\"); then rc=0; else rc=$?; fi\n" +
+            "          printf '%s\\n' \"$resp\"\n" +
+            "          if [ \"$rc\" -eq 0 ]; then case \"$resp\" in *'\"ok\":true'*) ;; *) rc=1 ;; esac; fi\n" +
+            "        fi\n" +
+            "        trap - INT TERM\n" +
+            "        exit \"$rc\"\n" +
+            "        ;;\n" +
+            "      download)\n" +
+            "        # A set is a few hundred MB: the run lasts minutes. Ctrl-C asks the app to stop the download.\n" +
+            "        CURL_LAYERED=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
+            "        trap 'post_json /v1/ai/layered/cancel \"{}\" >/dev/null 2>&1; exit 130' INT TERM\n" +
+            "        if [ \"$OUTPUT_MODE\" = \"text\" ]; then\n" +
+            "          marker=$(mktemp \"${TMPDIR:-$HOME}/tai-layered.XXXXXX\") || exit 1\n" +
+            "          curl $CURL_LAYERED -N -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -H \"X-TAI-Output: text\" --data '{\"allowMetered\":true,\"stream\":true}' \"$BASE/v1/ai/layered/download\" 2>&1 | while IFS= read -r line; do\n" +
+            "            case \"$line\" in\n" +
+            "              \"size \"*) printf 'Downloading %s MB...\\n' \"${line#size }\" >&2 ;;\n" +
+            "              \"download \"*) printf '\\r%s%%   ' \"${line#download }\" >&2 ;;\n" +
+            "              \"done\"*) printf '\\n' >&2; echo \"Layered photo models are on this phone.\"; echo ok > \"$marker\" ;;\n" +
+            "              \"cancelled\"*) printf '\\n' >&2; echo \"Cancelled.\" >&2 ;;\n" +
+            "              \"error \"*) printf '\\n' >&2; echo \"tai layered: ${line#error }\" >&2 ;;\n" +
+            "              *) [ -z \"$line\" ] || echo \"tai layered: $line\" >&2 ;;\n" +
+            "            esac\n" +
+            "          done\n" +
+            "          if [ -s \"$marker\" ]; then rc=0; else rc=1; fi\n" +
+            "          rm -f \"$marker\"\n" +
+            "        else\n" +
+            "          if resp=$(curl $CURL_LAYERED -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data '{\"allowMetered\":true}' \"$BASE/v1/ai/layered/download\"); then rc=0; else rc=$?; fi\n" +
+            "          printf '%s\\n' \"$resp\"\n" +
+            "          if [ \"$rc\" -eq 0 ]; then case \"$resp\" in *'\"ok\":true'*) ;; *) rc=1 ;; esac; fi\n" +
+            "        fi\n" +
+            "        trap - INT TERM\n" +
+            "        exit \"$rc\"\n" +
+            "        ;;\n" +
+            "      *) usage_layered ;;\n" +
+            "    esac\n" +
             "    ;;\n" +
             "  doctor)\n" +
             "    get_json /v1/ai/runtime\n" +
@@ -4703,7 +4845,7 @@ public class LauncherCtlApiServer {
 
     /**
      * POST /v1/ai/subject, {@code tai subject}: {@code {photo, output, model:
-     * birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder, accelerator: cpu|gpu|auto, stream}} downloads the model when
+     * ormbg|u2net|sam2-encoder, accelerator: cpu|gpu|auto, stream}} downloads the model when
      * it is missing (on mobile data too), then makes the mask of the photo and answers the run's
      * result object ({@link com.termux.ai.SubjectMaker.Result}): ok, cancelled, code, message, model,
      * acceleratorRequested, acceleratorUsed, loadMs, inferenceMs, totalMs, rssBeforeBytes,
@@ -4727,7 +4869,8 @@ public class LauncherCtlApiServer {
             return jsonResponse(error);
         }
         File outputFile = output.isEmpty() ? null : new File(output);
-        String accelerator = body.optString("accelerator", "cpu");
+        // Blank means the phone's own choice when no model is named, else the CPU.
+        String accelerator = body.optString("accelerator", "");
         // A measurement option: a lowered free-memory floor in MB for this run (the guard clamps it).
         String floorMb = body.has("floorMb") ? body.optString("floorMb", "") : "";
         boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
@@ -4762,6 +4905,213 @@ public class LauncherCtlApiServer {
                 public void onMaking(String stage, int percent) {
                 }
             }).toJson());
+    }
+
+    /**
+     * POST /v1/ai/layered/download, {@code tai layered download}: {@code {allowMetered, stream}}
+     * downloads the whole set of models a Layered photo needs on this phone as one job and answers
+     * {@code {ok, cancelled, code, message, modelId, doneBytes, bytesToFetch, setBytes}}; a failure
+     * is {@code ok:false} with status 200. {@code allowMetered} (default false) lets a transfer
+     * paused for the network go on over mobile data. With {@code stream} and {@code X-TAI-Output:
+     * text} the answer is lines: {@code size MB}, {@code download PERCENT}, then {@code done},
+     * {@code cancelled} or {@code error CODE: message}. GET /v1/ai/layered answers the set and what is
+     * on the phone; /v1/ai/layered/cancel stops the download; /v1/ai/layered/delete removes the set.
+     */
+    private HttpResponse layeredDownload(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        boolean allowMetered = body.optBoolean("allowMetered", false);
+        boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
+        if (text) {
+            return textStreamResponse(out -> {
+                JSONObject result = TaiLayeredPhoto.download(context, allowMetered, new TaiLayeredPhoto.Listener() {
+                    @Override
+                    public void onStart(long bytesToFetch, long setBytes) {
+                        writeQuietlyLayered(out, TaiCliFormatter.layeredSizeLine(bytesToFetch));
+                    }
+
+                    @Override
+                    public void onProgress(long doneBytes, long bytesToFetch) {
+                        writeQuietlyLayered(out, TaiCliFormatter.layeredProgressLine(doneBytes, bytesToFetch));
+                    }
+                });
+                writeTextLine(out, TaiCliFormatter.layeredResultLines(result));
+            });
+        }
+        return jsonResponse(TaiLayeredPhoto.download(context, allowMetered, new TaiLayeredPhoto.Listener() {
+            @Override
+            public void onStart(long bytesToFetch, long setBytes) {
+            }
+
+            @Override
+            public void onProgress(long doneBytes, long bytesToFetch) {
+            }
+        }));
+    }
+
+    /**
+     * POST /v1/ai/layered/make, {@code tai layered make}: {@code {photo, id, level, stream}} makes a
+     * Layered photo of the photo at the path {@code photo} (a new id and folder), or retries the
+     * failed make {@code id} (then {@code photo} is not needed), and answers when it ends:
+     * {@code {ok, cancelled, code, message, id, folder, front: subject|depth|none, model, empty, level,
+     * ms: {download, depth, subject, fill, save}}}; a failure is {@code ok:false} with status 200.
+     * {@code level} (0-1) is where the depth map is cut on a phone that runs no subject model.
+     * Downloads started here may use mobile data. With {@code stream} and {@code X-TAI-Output: text}
+     * the answer is lines: {@code step NAME STEPPERCENT PERCENT}, then {@code done ID FOLDER} with
+     * {@code measure} lines, {@code cancelled} or {@code error CODE: message}. The make belongs to the
+     * app, not to this request: a client that leaves cancels it, as {@code /v1/ai/layered/make/cancel} does.
+     * GET /v1/ai/layered/photos lists the made Layered photos; POST /v1/ai/layered/remove {@code {id}} deletes one.
+     */
+    private HttpResponse layeredMake(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String photo = body.optString("photo", "").trim();
+        String id = body.optString("id", "").trim();
+        float level = body.has("level") ? (float) body.optDouble("level", Double.NaN) : Float.NaN;
+        boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
+        if (text) {
+            return textStreamResponse(out -> {
+                JSONObject result = runLayeredMake(context, photo, id, level, out);
+                writeTextLine(out, TaiCliFormatter.layeredMakeResultLines(result));
+            });
+        }
+        return jsonResponse(runLayeredMake(context, photo, id, level, null));
+    }
+
+    /** Starts the make and waits for its end, writing the steps to {@code out} when there is one. */
+    private JSONObject runLayeredMake(Context context, String photo, String id, float level, OutputStream out) {
+        LayeredMaker maker = LayeredMaker.get(context);
+        LayeredMaker.Started started = maker.start(photo.isEmpty() ? null : new File(photo),
+            id.isEmpty() ? null : id, level, true);
+        if (!started.accepted) {
+            try {
+                return new JSONObject().put("ok", false).put("cancelled", false).put("code", started.code)
+                    .put("message", started.message);
+            } catch (JSONException e) {
+                return new JSONObject();
+            }
+        }
+        String lastStep = "";
+        int lastPercent = -1;
+        while (true) {
+            LayeredMaker.State state = maker.state();
+            if (!state.id.equals(started.id)) {
+                // Another make replaced this one before its end was read.
+                try {
+                    return new JSONObject().put("ok", false).put("cancelled", false).put("code", "run_failed")
+                        .put("message", "The Layered photo could not be made. Try again.");
+                } catch (JSONException e) {
+                    return new JSONObject();
+                }
+            }
+            if (state.phase != LayeredMaker.Phase.RUNNING) return state.toJson();
+            if (out != null && !state.step.isEmpty()
+                && (!state.step.equals(lastStep) || state.stepPercent != lastPercent)) {
+                lastStep = state.step;
+                lastPercent = state.stepPercent;
+                try {
+                    writeTextLine(out, TaiCliFormatter.layeredMakeStepLine(state.step, state.stepPercent, state.percent));
+                } catch (IOException e) {
+                    maker.cancel();
+                    out = null;
+                }
+            }
+            try {
+                Thread.sleep(200L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                maker.cancel();
+                return maker.state().toJson();
+            }
+        }
+    }
+
+    /** GET /v1/ai/layered/photos: {@code {ok, photos: [{id, folder, front, model, empty, level, createdAt}]}}, newest first. */
+    private JSONObject layeredPhotos(Context context) throws JSONException {
+        org.json.JSONArray photos = new org.json.JSONArray();
+        for (LayeredStore.Entry entry : LayeredStore.list(context)) {
+            LayeredStore.Choices c = entry.choices;
+            JSONObject item = new JSONObject().put("id", entry.id)
+                .put("folder", LayeredStore.dir(context, entry.id).getPath())
+                .put("front", c.empty ? LayeredStore.Front.NONE.stored : c.front.stored).put("model", c.model)
+                .put("empty", c.empty).put("createdAt", c.createdAtMs);
+            if (!Float.isNaN(c.level)) item.put("level", (double) c.level);
+            photos.put(item);
+        }
+        return new JSONObject().put("ok", true).put("photos", photos);
+    }
+
+    /** POST /v1/ai/layered/remove {@code {id}}: deletes a Layered photo's folder; {@code {ok, removed, code, message}}. */
+    private JSONObject layeredRemove(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String id = body.optString("id", "").trim();
+        boolean existed;
+        try {
+            existed = LayeredStore.dir(context, id).isDirectory();
+        } catch (IllegalArgumentException e) {
+            return new JSONObject().put("ok", false).put("removed", false).put("code", "bad_request")
+                .put("message", "A Layered photo id is required.");
+        }
+        if (LayeredMaker.get(context).isMaking(id)) {
+            return new JSONObject().put("ok", false).put("removed", false).put("code", "make_busy")
+                .put("message", "That Layered photo is being made. Stop it first.");
+        }
+        boolean gone = LayeredStore.delete(context, id);
+        if (gone && existed && id.equals(activeLayeredPhotoId(context))) {
+            // The wallpaper was this one: it stays the same photo, drawn plain.
+            LayeredPhotoWallpaper.clearNow(context);
+            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+        }
+        return new JSONObject().put("ok", gone).put("removed", gone && existed)
+            .put("code", gone ? "" : "write_failed").put("message", gone ? "" : "It could not be removed.");
+    }
+
+    /**
+     * POST /v1/ai/layered/apply {@code {id}}: makes a made Layered photo the wallpaper, as a photo
+     * set from the picker; {@code {ok, applied, code, message}}.
+     */
+    private JSONObject layeredApply(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String id = body.optString("id", "").trim();
+        if (id.isEmpty()) {
+            return new JSONObject().put("ok", false).put("applied", false).put("code", "bad_request")
+                .put("message", "A Layered photo id is required.");
+        }
+        String error = LayeredPhotoWallpaper.applyNow(context, id);
+        if (error == null) {
+            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+            return new JSONObject().put("ok", true).put("applied", true).put("code", "").put("message", "");
+        }
+        String message;
+        switch (error) {
+            case "bad_request": message = "That is not a Layered photo id."; break;
+            case "not_found": message = "There is no such Layered photo."; break;
+            case "not_made": message = "That Layered photo is not finished."; break;
+            default: message = "The wallpaper could not be set."; break;
+        }
+        return new JSONObject().put("ok", false).put("applied", false).put("code", error)
+            .put("message", message);
+    }
+
+    /** The id of the Layered photo the wallpaper is drawn from, or empty. */
+    private static String activeLayeredPhotoId(Context context) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context.getApplicationContext(), false);
+        return preferences == null ? "" : LayeredPhotoWallpaper.activeId(preferences.getSharedPreferences());
+    }
+
+    /** POST /v1/ai/layered/clear: the wallpaper stays the same photo, drawn plain; {@code {ok}}. */
+    private JSONObject layeredClear(Context context) throws JSONException {
+        LayeredPhotoWallpaper.clearNow(context);
+        DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+        return new JSONObject().put("ok", true);
+    }
+
+    /** A progress line that cannot be written (the client left) stops the download. */
+    private void writeQuietlyLayered(OutputStream output, String text) {
+        try {
+            writeTextLine(output, text);
+        } catch (IOException e) {
+            TaiLayeredPhoto.cancel();
+        }
     }
 
     /** A progress line that cannot be written (the client left) stops the request. */

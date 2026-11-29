@@ -90,8 +90,8 @@ public class ControlBarAzRowTest {
         assertFalse(bar.carriesAzRow());
         assertEquals(View.GONE, row.getVisibility());
         assertEquals(0, ((ControlBarView) bar.view()).azBandPx());
-        assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.RAIL),
-            ControlBarPlacement.thicknessDp(ControlBarForm.RAIL, true), 0f);
+        assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.RAIL, ControlBarPlacement.Place.HOME),
+            ControlBarPlacement.thicknessDp(ControlBarForm.RAIL, ControlBarPlacement.Place.HOME, true), 0f);
     }
 
     @Test public void theRowRidesWithTheBar() {
@@ -105,12 +105,13 @@ public class ControlBarAzRowTest {
     }
 
     @Test public void theBarGrowsByTheLettersRow() {
-        assertEquals(ControlBarPlacement.HEIGHT_DP + ControlBarPlacement.AZ_ROW_DP,
-            ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, true), 0f);
-        assertEquals(ControlBarPlacement.ONE_ROW_DP + ControlBarPlacement.AZ_ROW_DP,
-            ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, true), 0f);
-        assertEquals(ControlBarPlacement.HEIGHT_DP,
-            ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, false), 0f);
+        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
+            float two = ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place, false);
+            assertEquals(two + ControlBarPlacement.AZ_ROW_DP,
+                ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place, true), 0f);
+            assertEquals(ControlBarPlacement.ONE_ROW_DP + ControlBarPlacement.AZ_ROW_DP,
+                ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place, true), 0f);
+        }
     }
 
     /** On a side: a compact column at the bottom of its band, ending above the bar. */

@@ -271,6 +271,73 @@ public class ControlBarFullScreenTest {
         assertFalse(bar.raise());
     }
 
+    /**
+     * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
+     * the palette's height and the windows keep their size; they follow the bar's room once it
+     * shuts. Opening search sends the shell no size change.
+     */
+    @Test public void openingThePaletteInTheBarNeverResizesTheWorkspaces() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        // The stack stands at the host's bottom, as the accessory stack does.
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        bar.onFrontChanged();
+        lay(host);
+        // Laid out once more on the stack as it now stands.
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+        int barHeight = bar.view().getHeight();
+        View room = layout.roomAnchor();
+        assertEquals("at rest the room ends where the bar does", bar.view().getBottom(), room.getBottom());
+        assertEquals("at rest the room is the bar", bar.view().getTop(), room.getTop());
+        resized[0] = 0;
+        int pageInset = layout.pageTopInsetPx(0);
+        int topAbove = layout.topAbovePx();
+
+        bar.setPalette(600f);
+        layout.sync();
+        lay(host);
+        assertTrue("the bar holds the palette", bar.paletteOpen());
+        assertEquals("one row under it", ControlBarForm.ONE_ROW, bar.form());
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals("its bounds are its row and the palette",
+            Math.round(ControlBarPlacement.ONE_ROW_DP * density) + 600, bar.view().getHeight());
+        assertEquals("the windows keep their size", height, workspaces.getHeight());
+        assertEquals("the palette's part stands above the row",
+            bar.view().getHeight() - Math.round(ControlBarPlacement.ONE_ROW_DP * density),
+            bar.rowTopPx(), 0.5f);
+
+        bar.setPalette(420f);
+        layout.sync();
+        lay(host);
+        assertEquals("typing resizes nothing", height, workspaces.getHeight());
+        assertEquals("no resize while it is open", 0, resized[0]);
+        assertEquals("Home's pages keep their room under the palette", pageInset, layout.pageTopInsetPx(0));
+        assertEquals("and what ends at the bar's top keeps its place", topAbove, layout.topAbovePx());
+
+        bar.setPalette(0f);
+        layout.sync();
+        lay(host);
+        assertEquals("shut, the bar is its rows again", barHeight, bar.view().getHeight());
+        assertEquals("and the windows end on them as before", height, workspaces.getHeight());
+        assertEquals("Home's pages follow the bar again", pageInset, layout.pageTopInsetPx(0));
+    }
+
     @Test public void theWorkspacesReachOverTheBarsRoomInFullScreenAndBackAgain() {
         RelativeLayout host = new RelativeLayout(activity);
         View stack = new View(activity);
@@ -282,7 +349,9 @@ public class ControlBarFullScreenTest {
         host.addView(bar.view(), layout.firstParams());
         host.addView(bar.handleView(), layout.handleParams());
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) workspaces.getLayoutParams();
-        assertEquals(bar.view().getId(), params.getRules()[RelativeLayout.ABOVE]);
+        // Above a row they end on the bar's room (its rest), not its bounds (the palette's part).
+        int room = layout.roomAnchor().getId();
+        assertEquals(room, params.getRules()[RelativeLayout.ABOVE]);
 
         layout.setFullScreen(true);
         params = (RelativeLayout.LayoutParams) workspaces.getLayoutParams();
@@ -291,7 +360,7 @@ public class ControlBarFullScreenTest {
 
         layout.setFullScreen(false);
         params = (RelativeLayout.LayoutParams) workspaces.getLayoutParams();
-        assertEquals(bar.view().getId(), params.getRules()[RelativeLayout.ABOVE]);
+        assertEquals(room, params.getRules()[RelativeLayout.ABOVE]);
         assertEquals(0, params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM]);
     }
 

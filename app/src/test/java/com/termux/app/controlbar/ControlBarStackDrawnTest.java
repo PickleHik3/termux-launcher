@@ -97,6 +97,9 @@ public class ControlBarStackDrawnTest {
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        // These are the rests: the state morph lands at once (ControlBarMorphTest has the motion).
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
         host = new RelativeLayout(activity);
         activity.setContentView(host);
         stack = new LinearLayout(activity);
@@ -460,7 +463,7 @@ public class ControlBarStackDrawnTest {
                 settle();
                 String at = place + (up ? " keyboard up" : " keyboard down");
                 assertEquals(at + ": the letters' row on Home only", home, bar.carriesAzRow());
-                float thickness = ControlBarPlacement.thicknessDp(bar.form(), home) * density;
+                float thickness = ControlBarPlacement.thicknessDp(bar.form(), bar.place(), home) * density;
                 assertEquals(at + ": its thickness", thickness, bar.view().getHeight(), 0.5f);
                 float floor = up ? keyboardDrawnTop() : H;
                 assertEquals(at + ": its margin over what is drawn", floor - MARGIN,

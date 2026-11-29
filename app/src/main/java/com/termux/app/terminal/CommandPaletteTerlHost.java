@@ -40,8 +40,34 @@ public interface CommandPaletteTerlHost {
         return false;
     }
 
-    /** The control bar's bounds on screen; false when it is not shown. */
+    /**
+     * The control bar's row on screen (its bounds without the palette's part above it); false when
+     * it is not shown.
+     */
     default boolean barOnScreen(@NonNull Rect out) {
+        return false;
+    }
+
+    /** Whether the bar holds the palette in its own glass (a row does; a rail does not). */
+    default boolean barHoldsPalette() {
+        return false;
+    }
+
+    /** Asks the bar's morph for a palette {@code px} tall above its row; 0 shuts it. */
+    default void setBarPalette(float px) { }
+
+    /** The palette's part of the bar's outline drawn on this frame, px. */
+    default float barPaletteDrawnPx() {
+        return 0f;
+    }
+
+    /** The bar's corner radius, px: the outline the palette's content must sit inside. */
+    default float barCornerPx() {
+        return 0f;
+    }
+
+    /** Whether the bar's outline is morphing on this frame. */
+    default boolean barMorphing() {
         return false;
     }
 

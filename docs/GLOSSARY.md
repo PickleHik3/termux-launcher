@@ -23,6 +23,7 @@ letter: scrub across it and the matches show. One of the Layout editor's element
 put away in the tray. See `docs/en/Launcher_Usage.md`.
 _Avoid_: alphabet bar (the Layout editor's file names still say `alphabets`), fast scroller
 _Tiling desktop (decided 2026-11-27, not built): kept. On Home it may stand along the left, right or bottom edge, bare letters with no glass behind them. In every place, pressing the **control bar**'s search and sliding up raises an A–Z rail on the thumb's side; a letter fans its apps beside the thumb, and letting go on one opens it._
+_The search slide-up rail is built (#437); the rest of this note is not._
 
 **Auto** (tiling desktop, decided 2026-11-29, built in wave 1):
 The one layout of every **Workspace** (ADR 0045): windows are columns in a row that scrolls sideways, a
@@ -183,6 +184,7 @@ remembers the one it was left on, and Back never changes it. Upgrading installs 
 Code: `AppDrawerViewType.DEFAULT`, `AppDrawerSection`, `AppDrawerSectionPager` (the one position).
 _Avoid_: tab, page (Horizontal's pages), section index (the A–Z index, `AppDrawerSectionIndex`)
 _Tiling desktop (decided 2026-11-27, not built): the drawer and its categories stay, beside the **control bar**'s search. It opens by swiping up on Home's empty space or from an optional Drawer item in the bar's Home row; on a Workspace, the bar's search with nothing typed offers All apps first._
+_Control bar refinement (decided 2026-11-29, not built): superseded for the empty search: the **command palette** opened with nothing typed shows the user's most-used rows, All apps among them._
 
 **Section switch**:
 The centred capsule at the top of the **Default drawer** with the two section names; a smaller
@@ -219,6 +221,7 @@ pinned to it.
 _Avoid_: place, widgets page, desktop
 _Tiling desktop (decided 2026-11-27, not built): Home pages keep app icons, folders and widgets on one grid per page, rearranged in **edit mode**._
 _Tiling desktop (decided 2026-11-27, not built): on Home the **control bar**'s top row shows a dot per Home page in place of marks, the page in front lit; sliding along them flips pages._
+_Control bar refinement (decided 2026-11-29, not built): the dots become numbered segments beside the Home pill, the page in front filled; a tap on a number goes to that page._
 
 **Home exit**:
 What a home press does with a screen open over a page (ADR 0034). A screen holding unsaved changes
@@ -383,6 +386,19 @@ _Avoid_: dock, status bar, taskbar, waybar
 _Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. There is no Docked or Floating choice._
 _Tiling desktop (decided 2026-11-27, not built): app icons carry a notification dot (no count) here, on Home, in the drawer and in search; holding an icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
+**Command palette**:
+The launcher's one search: apps, Linux apps, Home actions, contacts, sessions and jumps in one ranked list, where a leading `>` keeps only the actions.
+_Avoid_: command dock, search sheet, launcher search
+_Control bar refinement (decided 2026-11-29, not built): under Terl it opens inside the **control bar**, whose glass grows upward to hold it; its results are two columns of icon-and-name tiles._
+
+**App deck** (control bar refinement, decided 2026-11-29, not built):
+The inset glass plane in the **control bar** on Home that holds the pinned apps, with their reflections on it.
+_Avoid_: dock, apps row, tray
+
+**App page** (control bar refinement, decided 2026-11-29, not built):
+One screenful of the **app deck**'s pinned apps; a sideways swipe on the deck flips app pages, shown by a rail under it, apart from the **Home page** in front.
+_Avoid_: dock page, Home page (a different thing)
+
 **Navigation mode** (tiling desktop, decided 2026-11-27, not built):
 A mode, entered from the **control bar**, in which windows take no input: one finger slides over the
 whole stack of Home and Workspaces as one picture, and a long press on a window picks it up to drop
@@ -462,6 +478,24 @@ _Tiling desktop (decided 2026-11-27, not built): the word retires; every shell i
 The wallpaper panning by a fraction of the distance while the pages slide sideways, with the
 glass on every surface staying aligned to the wallpaper behind it.
 _Avoid_: wallpaper scroll, wall motion
+
+**Home view**:
+The screen-sized part of a **managed wallpaper** that Home page 1 shows at rest, and that the lock
+screen shows. The user frames it in the wallpaper picker; every other page's view is measured
+from it, to its right and, for the AI page, to its left. Decided 2026-11-29 (ADR 0047), not built.
+_Avoid_: crop, safe area, focus area
+
+**Reach**:
+The picture a **managed wallpaper** keeps beyond its **home view**, on any of the four sides: the
+room **parallax** travels into, and for a **Layered photo** the little extra its layers need. A side
+with no reach does not move that way. Decided 2026-11-29 (ADR 0047), not built.
+_Avoid_: overscan, bleed, margin (margin is the layers' share of the reach)
+
+**Framing**:
+Placing a picture under the wallpaper picker's dotted overlay: the centre cell is the **home view**
+and the lines run out as far as the **reach** goes on each side. One step for Photo, Layered photo,
+Video and a photo under a Shader. Decided 2026-11-29 (ADR 0047), not built.
+_Avoid_: cropping (nothing the user sees is cut to the screen; the picture keeps its reach)
 
 **Pinned notification**:
 A notification held as a card in the status bar's widget slot, beside the clock, because it matched

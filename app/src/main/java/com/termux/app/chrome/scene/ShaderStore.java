@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import org.json.JSONException;
@@ -382,12 +383,16 @@ public final class ShaderStore {
     /**
      * Makes {@code motion} the active choice. A moving choice writes the pending marker first, so a
      * crash before it has drawn {@link ShaderSafety#PENDING_CLEAR_MS} reverts to photo at the next
-     * start; a photo clears it.
+     * start; a photo clears it. A moving choice also ends a Layered photo: it is a photo's.
      */
     public static void apply(@NonNull Context context, @NonNull SharedPreferences prefs,
                              @NonNull WallpaperMotion motion) {
-        if (motion.moves()) writePending(context);
-        else clearPending(context);
+        if (motion.moves()) {
+            writePending(context);
+            LayeredPhotoWallpaper.forget(prefs);
+        } else {
+            clearPending(context);
+        }
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_MOTION, motion.format())
             .putLong(KEY_MOTION_APPLIED_AT, System.currentTimeMillis()).apply();
     }

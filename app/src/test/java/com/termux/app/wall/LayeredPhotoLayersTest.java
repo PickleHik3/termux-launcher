@@ -18,12 +18,12 @@ public class LayeredPhotoLayersTest {
     private static final int H = 2412;
     private static final float EPS = 1e-3f;
 
-    private static LayeredPhotoLayers slide(float pan, float rest) {
-        return LayeredPhotoLayers.answer(pan, rest, PageKind.HOME, 0f, 0f, 1f, true, W, H);
+    private static LayeredPhotoLayers slide(float pan) {
+        return LayeredPhotoLayers.answer(pan, PageKind.HOME, 0f, 0f, 1f, true, W, H);
     }
 
     private static LayeredPhotoLayers home(float tiltX, float tiltY, float progress) {
-        return LayeredPhotoLayers.answer(0f, 0f, PageKind.HOME, tiltX, tiltY, progress, true, W, H);
+        return LayeredPhotoLayers.answer(0f, PageKind.HOME, tiltX, tiltY, progress, true, W, H);
     }
 
     private static void assertRest(LayeredPhotoLayers a) {
@@ -37,23 +37,24 @@ public class LayeredPhotoLayersTest {
     }
 
     @Test
-    public void atRestEveryOffsetIsZeroAndTheClockIsShown() {
-        assertRest(slide(270f, 270f));
+    public void onTheHomeViewEveryOffsetIsZeroAndTheClockIsShown() {
+        assertRest(slide(0f));
         assertRest(LayeredPhotoLayers.REST);
     }
 
     @Test
-    public void theSubjectIsAFixedSmallMultipleOfThePansDistanceFromRest() {
-        LayeredPhotoLayers a = slide(300f, 100f);
-        assertEquals(200f * LayeredPhotoLayers.SLIDE_DEPTH, a.subjectX, EPS);
+    public void theSubjectIsAFixedShareOfThePanSignedEitherSideOfTheHomeView() {
+        LayeredPhotoLayers a = slide(300f);
+        assertEquals(300f * LayeredPhotoLayers.SLIDE_DEPTH, a.subjectX, EPS);
         assertEquals(0f, a.backgroundX, 0f);
-        assertEquals(-200f * LayeredPhotoLayers.SLIDE_DEPTH, slide(-100f, 100f).subjectX, EPS);
+        assertEquals("left of the home view (the AI page)",
+            -270f * LayeredPhotoLayers.SLIDE_DEPTH, slide(-270f).subjectX, EPS);
         assertTrue(LayeredPhotoLayers.SLIDE_DEPTH > 0f && LayeredPhotoLayers.SLIDE_DEPTH < 0.25f);
     }
 
     @Test
     public void theClockMovesAtTheBackgroundsRate() {
-        LayeredPhotoLayers a = slide(540f, 0f);
+        LayeredPhotoLayers a = slide(540f);
         assertEquals(a.backgroundX, a.clockX, 0f);
         assertEquals(a.backgroundY, a.clockY, 0f);
         LayeredPhotoLayers tilted = home(1f, 1f, 1f);
@@ -62,19 +63,19 @@ public class LayeredPhotoLayersTest {
     }
 
     @Test
-    public void theMultipleHoldsAcrossAContinuousRunWithNoJump() {
-        // A run over a row of 4 pages (Home swipes, the seam, a border drag alike): the pan is
-        // continuous, so the subject's offset is too, at the one multiple.
-        int sparePx = W / 2;
+    public void aContinuousSweepHasNoJumpAndRegistersOnlyOnTheHomeView() {
+        // [AI][Home 1][Home 2][Terminal]: the anchored pan through Home swipes, the seam into the
+        // Terminal and a border drag alike. The subject is the one share of the pan throughout,
+        // so nothing jumps when a swipe commits, and only Home page 1 registers.
         int rowCount = 4;
-        float rest = WallParallax.offsetPx(1f, rowCount, sparePx);
+        int anchor = 1;
         float step = 0.01f;
         LayeredPhotoLayers previous = null;
         float previousPan = 0f;
         for (float position = 0f; position <= 3f; position += step) {
-            float pan = WallParallax.offsetPx(position, rowCount, sparePx);
-            LayeredPhotoLayers a = slide(pan, rest);
-            assertEquals((pan - rest) * LayeredPhotoLayers.SLIDE_DEPTH, a.subjectX, EPS);
+            float pan = WallCanvas.anchoredPanPx(position, rowCount, anchor, W / 4, W / 2);
+            LayeredPhotoLayers a = slide(pan);
+            assertEquals(pan * LayeredPhotoLayers.SLIDE_DEPTH, a.subjectX, EPS);
             if (previous != null) {
                 float jump = Math.abs(a.subjectX - previous.subjectX);
                 assertTrue(jump <= Math.abs(pan - previousPan) * LayeredPhotoLayers.SLIDE_DEPTH + EPS);
@@ -82,6 +83,70 @@ public class LayeredPhotoLayersTest {
             previous = a;
             previousPan = pan;
         }
+        assertRest(slide(WallCanvas.anchoredPanPx(anchor, rowCount, anchor, W / 4, W / 2)));
+        assertTrue(slide(WallCanvas.anchoredPanPx(2f, rowCount, anchor, W / 4, W / 2)).subjectX > 0f);
+        assertTrue(slide(WallCanvas.anchoredPanPx(0f, rowCount, anchor, W / 4, W / 2)).subjectX < 0f);
+    }
+
+    @Test
+    public void theMarginsAreSlideDepthsShareOfEachSidesReachPlusTilt() {
+        float[] m = new float[4];
+        LayeredPhotoLayers.marginsInto(0f, WallCanvas.STANDARD_REACH_RIGHT, m);
+        assertEquals("right: 0.04 + 0.015 + 0.01, held to 0.06", 0.06f, m[WallCanvas.RIGHT], EPS);
+        assertEquals("left: the background's tilt and parting", 0.016f, m[WallCanvas.LEFT], EPS);
+        assertEquals(0.015f, m[WallCanvas.TOP], EPS);
+        assertEquals(0.015f, m[WallCanvas.BOTTOM], EPS);
+        LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, m);
+        assertEquals("left with the AI page: 0.02 + 0.015", 0.035f, m[WallCanvas.LEFT], EPS);
+        LayeredPhotoLayers.marginsInto(0f, 0f, m);
+        assertEquals(0.025f, m[WallCanvas.RIGHT], EPS);
+    }
+
+    @Test
+    public void theMarginsCoverTheMostTheLayersMove() {
+        float[] m = new float[4];
+        float reachLeft = WallCanvas.STANDARD_REACH_LEFT;
+        float reachRight = WallCanvas.STANDARD_REACH_RIGHT;
+        LayeredPhotoLayers.marginsInto(reachLeft, reachRight, m);
+        float[] pans = {-reachLeft * W, 0f, reachRight * W};
+        float[] tilts = {-1f, 0f, 1f};
+        for (float pan : pans) {
+            for (float tx : tilts) {
+                for (float ty : tilts) {
+                    for (float p = 0f; p <= 1f; p += 0.25f) {
+                        LayeredPhotoLayers a = LayeredPhotoLayers.answer(pan, PageKind.HOME, tx, ty,
+                            p, true, W, H);
+                        for (float x : new float[] {a.backgroundX, a.subjectX}) {
+                            assertTrue(x <= m[WallCanvas.RIGHT] * W + EPS);
+                            assertTrue(-x <= m[WallCanvas.LEFT] * W + EPS);
+                        }
+                        for (float y : new float[] {a.backgroundY, a.subjectY}) {
+                            assertTrue(y <= m[WallCanvas.TOP] * H + EPS);
+                            assertTrue(-y <= m[WallCanvas.BOTTOM] * H + EPS);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void aSideWithLessRoomHoldsTheLayersToWhatItHas() {
+        float[] out = new float[LayeredPhotoLayers.OUT_SIZE];
+        LayeredPhotoLayers.answerInto(540f, PageKind.HOME, -1f, 1f, 1f, true, W, H, out);
+        float subjectX = out[LayeredPhotoLayers.OUT_SUBJECT_X];
+        assertTrue(subjectX > 10f);
+        LayeredPhotoLayers.holdInto(out, 600f, 0f, 10f, 100f);
+        assertEquals(10f, out[LayeredPhotoLayers.OUT_SUBJECT_X], 0f);
+        assertEquals("no room above: nothing moves down", 0f, out[LayeredPhotoLayers.OUT_SUBJECT_Y], 0f);
+        assertEquals(out[LayeredPhotoLayers.OUT_BACKGROUND_X], out[LayeredPhotoLayers.OUT_CLOCK_X], 0f);
+        LayeredPhotoLayers.answerInto(-270f, PageKind.HOME, 0f, 0f, 1f, true, W, H, out);
+        LayeredPhotoLayers.holdInto(out, 0f, 0f, 500f, 0f);
+        assertEquals("a side with no margin does not move that way",
+            0f, out[LayeredPhotoLayers.OUT_SUBJECT_X], 0f);
+        LayeredPhotoLayers.writeRest(out);
+        LayeredPhotoLayers.holdInto(out, 0f, 0f, 0f, 0f);
+        assertTrue(LayeredPhotoLayers.isRest(out));
     }
 
     @Test
@@ -96,8 +161,8 @@ public class LayeredPhotoLayersTest {
 
     @Test
     public void tiltGivesNothingWhenThePageInFrontIsNotHome() {
-        assertRest(LayeredPhotoLayers.answer(0f, 0f, PageKind.TERMINAL, 1f, 1f, 1f, true, W, H));
-        assertRest(LayeredPhotoLayers.answer(0f, 0f, null, 1f, 1f, 1f, true, W, H));
+        assertRest(LayeredPhotoLayers.answer(0f, PageKind.TERMINAL, 1f, 1f, 1f, true, W, H));
+        assertRest(LayeredPhotoLayers.answer(0f, null, 1f, 1f, 1f, true, W, H));
     }
 
     @Test
@@ -111,7 +176,7 @@ public class LayeredPhotoLayersTest {
                 for (float ty : tilts) {
                     for (float p = 0f; p <= 1f; p += 0.125f) {
                         LayeredPhotoLayers a = LayeredPhotoLayers.answer(
-                            pan, 0f, PageKind.HOME, tx, ty, p, true, W, H);
+                            pan, PageKind.HOME, tx, ty, p, true, W, H);
                         float[] xs = {a.backgroundX, a.clockX, a.subjectX};
                         float[] ys = {a.backgroundY, a.clockY, a.subjectY};
                         for (float x : xs) assertTrue(Math.abs(x) <= maxX);
@@ -151,18 +216,18 @@ public class LayeredPhotoLayersTest {
     @Test
     public void withAnimationsOffTheAnswerIsRestForEveryInput() {
         assertSame(LayeredPhotoLayers.REST, LayeredPhotoLayers.answer(
-            900f, 0f, PageKind.HOME, 1f, 1f, 0f, false, W, H));
+            900f, PageKind.HOME, 1f, 1f, 0f, false, W, H));
         assertSame(LayeredPhotoLayers.REST, LayeredPhotoLayers.answer(
-            -50f, 70f, PageKind.TERMINAL, -1f, 0.5f, 0.3f, false, W, H));
+            -50f, PageKind.TERMINAL, -1f, 0.5f, 0.3f, false, W, H));
     }
 
     @Test
     public void inputsThatAreNotNumbersAreTreatedAsRest() {
         float nan = Float.NaN;
-        assertRest(LayeredPhotoLayers.answer(nan, 0f, PageKind.HOME, nan, nan, nan, true, W, H));
-        assertRest(LayeredPhotoLayers.answer(Float.POSITIVE_INFINITY, 0f, PageKind.HOME,
+        assertRest(LayeredPhotoLayers.answer(nan, PageKind.HOME, nan, nan, nan, true, W, H));
+        assertRest(LayeredPhotoLayers.answer(Float.POSITIVE_INFINITY, PageKind.HOME,
             0f, 0f, 1f, true, W, H));
-        assertRest(LayeredPhotoLayers.answer(0f, nan, null, 0f, 0f, 1f, true, W, H));
-        assertRest(LayeredPhotoLayers.answer(0f, 0f, PageKind.HOME, 0f, 0f, 1f, true, 0, 0));
+        assertRest(LayeredPhotoLayers.answer(0f, null, nan, 0f, 1f, true, W, H));
+        assertRest(LayeredPhotoLayers.answer(0f, PageKind.HOME, 0f, 0f, 1f, true, 0, 0));
     }
 }

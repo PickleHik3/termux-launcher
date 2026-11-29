@@ -1687,6 +1687,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int mWallpaperParallaxSparePx;
     /**
+     * The reach left of the home view the pan may travel, in screen px; 0 for a wallpaper with no
+     * home view record, which keeps the old pan (ADR 0047).
+     */
+    private int mWallpaperPanLeftPx;
+    /** True when the wallpaper has a home view record: the pan is anchored on Home page 1. */
+    private boolean mWallpaperPanAnchored;
+    /** The managed picture's home view record, read with the source facts; null when none. */
+    @Nullable private com.termux.app.chrome.WallCanvasRecord mWallCanvasRecord;
+    /** The record's layout on this screen, rewritten by {@link #getWallpaperCaptureFrameRect()}. */
+    @NonNull private final com.termux.app.wall.WallCanvas.Layout mWallCanvasLayout =
+        new com.termux.app.wall.WallCanvas.Layout();
+    @NonNull private final float[] mWallCanvasScratch = new float[4];
+    @NonNull private final int[] mWallCanvasExtents = new int[4];
+    /** The part of the stored picture the frame is cut from, while {@link #mWallFrameSourceSet}. */
+    @NonNull private final float[] mWallFrameSource = new float[4];
+    private boolean mWallFrameSourceSet;
+    /**
      * Edit pages holds the wallpaper still while it is up: the wall jumps from card to card under
      * the overview, and the wallpaper following each jump stuttered behind the cards. See
      * {@link #holdWallpaperParallax}.
@@ -3050,6 +3067,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.chrome.GestureNavigation.isActive(this, mTermuxActivityRootView)));
             // Home floats stay on their pages; a focused one gives the keyboard back.
             if (mPaneController != null) mPaneController.releaseHomeFloatFocus();
+            // The App deck goes back to its first app page with the Home page; any other way
+            // back to Home keeps the page the user left.
+            if (mControlBar != null) mControlBar.resetAppPage();
         }
         if (mSuggestionBarView != null) {
             mSuggestionBarView.resetTransientVisualState();
@@ -5443,8 +5463,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private Rect getWallpaperCaptureFrameRect() {
         Rect frame = getManagedWallpaperFrameRect();
+        boolean panning = isWallpaperParallaxAvailable();
+        com.termux.app.chrome.WallCanvasRecord record = shouldUseManagedWallpaperBlurSource()
+            ? wallCanvasRecord() : null;
+        if (record != null) {
+            // A wallpaper with a home view record: the frame is the home view with its reach and
+            // margins around it while it pans, the home view alone while it does not (ADR 0047).
+            com.termux.app.wall.WallCanvas.layout(record.pictureWidth, record.pictureHeight,
+                record.home, frame.width(), frame.height(), wallCanvasMarginRule(),
+                mWallCanvasScratch, mWallCanvasLayout);
+            int[] extents = mWallCanvasExtents;
+            com.termux.app.wall.WallCanvas.frameExtentsInto(mWallCanvasLayout, panning, extents);
+            com.termux.app.wall.WallCanvas.frameSourceInto(record.home, frame.height(), extents,
+                mWallFrameSource);
+            mWallFrameSourceSet = true;
+            mWallpaperPanAnchored = true;
+            mWallpaperParallaxSparePx = panning
+                ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.RIGHT] : 0;
+            mWallpaperPanLeftPx = panning
+                ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.LEFT] : 0;
+            frame.left -= extents[com.termux.app.wall.WallCanvas.LEFT];
+            frame.top -= extents[com.termux.app.wall.WallCanvas.TOP];
+            frame.right += extents[com.termux.app.wall.WallCanvas.RIGHT];
+            frame.bottom += extents[com.termux.app.wall.WallCanvas.BOTTOM];
+            return frame;
+        }
+        mWallFrameSourceSet = false;
+        mWallpaperPanAnchored = false;
+        mWallpaperPanLeftPx = 0;
+        mWallCanvasLayout.clear();
         int spanPx = frame.width();
-        if (isWallpaperParallaxAvailable()) {
+        if (panning) {
             com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
             if (facts.hasManagedSize()) {
                 spanPx = com.termux.app.wall.WallParallax.spanPx(facts.managedWidth,
@@ -5452,6 +5501,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         mWallpaperParallaxSparePx = Math.max(0, spanPx - frame.width());
+        // The old frame reaches past the screen only to the right, by the spare.
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.LEFT] = 0;
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.TOP] = 0;
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.RIGHT] = mWallpaperParallaxSparePx;
+        mWallCanvasExtents[com.termux.app.wall.WallCanvas.BOTTOM] = 0;
         frame.right = frame.left + spanPx;
         return frame;
     }
@@ -5493,11 +5547,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int sparePx = mWallpaperParallaxSparePx;
         float offsetPx = liveWallpaperParallaxPx(sparePx);
         if (mWallpaperParallaxSettle != null) {
-            offsetPx = com.termux.app.wall.WallParallax.settlingOffsetPx(offsetPx,
-                mWallpaperParallaxSettleGapPx, mWallpaperParallaxSettleRemaining, sparePx);
+            offsetPx = com.termux.app.wall.WallCanvas.settlingPanPx(offsetPx,
+                mWallpaperParallaxSettleGapPx, mWallpaperParallaxSettleRemaining,
+                mWallpaperPanLeftPx, sparePx);
         }
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.invalidate();
+        placeLayeredPhoto(offsetPx);
         // Terl's glass on the stored frame samples it at the parallax offset, so it follows a
         // Home page change as the dock does; a transform alone redraws nothing.
         if (mTerlGlassWear != null) mTerlGlassWear.invalidateStored();
@@ -5523,12 +5579,49 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /**
+     * Hands the layer policy's answer for the pan {@code offsetPx} to the wallpaper's own view,
+     * held to the frame's reach past the screen; nothing while no Layered photo's pictures are
+     * held. Per frame of a slide: allocates nothing.
+     */
+    private void placeLayeredPhoto(float offsetPx) {
+        if (mLayeredPhoto == null || mLayeredPhoto.pictures() == null) return;
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
+            mPaneWallController == null ? null : mPaneWallController.currentPage(),
+            screen.widthPixels, screen.heightPixels, mWallCanvasExtents);
+    }
+
     /** The offset the wall's live position asks for; 0 while nothing pans. */
     private float liveWallpaperParallaxPx(int sparePx) {
-        if (sparePx <= 0 || mPaneWallController == null) return 0f;
-        return com.termux.app.wall.WallParallax.offsetPx(
-            mPaneWallController.rowPosition(), mPaneWallController.rowCount(), sparePx);
+        if ((sparePx <= 0 && mWallpaperPanLeftPx <= 0) || mPaneWallController == null) return 0f;
+        return com.termux.app.wall.WallCanvas.panPx(mWallpaperPanAnchored,
+            mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
+            mPaneWallController.homeRowStop(0), mWallpaperPanLeftPx, sparePx);
     }
+
+    /**
+     * The managed picture's home view record, read with the source facts so it changes exactly
+     * when the stored picture does; null for a wallpaper stored without one.
+     */
+    @Nullable
+    private com.termux.app.chrome.WallCanvasRecord wallCanvasRecord() {
+        wallpaperSourceFacts();
+        return mWallCanvasRecord;
+    }
+
+    /** The margins the wallpaper's canvas keeps for a Layered photo's layers; null for a photo. */
+    @Nullable
+    private com.termux.app.wall.WallCanvas.MarginRule wallCanvasMarginRule() {
+        if (mPreferences == null || com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper
+            .activeId(mPreferences.getSharedPreferences()).isEmpty()) {
+            return null;
+        }
+        return LAYERED_MARGINS;
+    }
+
+    private static final com.termux.app.wall.WallCanvas.MarginRule LAYERED_MARGINS =
+        com.termux.app.wall.LayeredPhotoLayers::marginsInto;
 
     /**
      * Holds the wallpaper where it stands: a settle still running stops where it is, so its
@@ -5556,7 +5649,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float gapPx = mWallpaperParallax.offsetPx() - liveWallpaperParallaxPx(sparePx);
         View decor = getWindow() == null ? null : getWindow().getDecorView();
         float travelPx = com.termux.app.wall.WallParallax.settleTravelPx(gapPx,
-            mPaneWallController == null ? 0 : mPaneWallController.rowCount(), sparePx,
+            mPaneWallController == null ? 0 : mPaneWallController.rowCount(),
+            sparePx + mWallpaperPanLeftPx,
             decor == null ? 0 : decor.getWidth());
         if (isReducedMotionEnabled()
             || Math.abs(travelPx) <= com.termux.app.wall.SettleSpring.PAGE_REST_PX) {
@@ -5631,12 +5725,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         WallpaperBackdropPolicy.Mode mode = wallpaperBackdropMode();
         syncSystemWallpaperBehindWindow(mode);
         if (wallpaperFrame == null || mode != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
+            if (mLayeredPhoto != null) mLayeredPhoto.release();
             backdrop.hide();
             return;
         }
         Bitmap frame = mChrome.blurCache().obtain(0, wallpaperFrame);
-        boolean crossfade = mChrome.blurCache().isCrossfadedRadius(0) && !ReducedMotion.isEnabled(this);
+        boolean reducedMotion = ReducedMotion.isEnabled(this);
+        boolean crossfade = mChrome.blurCache().isCrossfadedRadius(0) && !reducedMotion;
         Rect captureRect = getWallpaperCaptureFrameRect();
+        // A Layered photo draws its layers in this view; the frame stays the photo, as at rest.
+        com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
+        layeredPhoto().sync(mPreferences == null ? null : mPreferences.getSharedPreferences(),
+            shouldUseManagedWallpaperBlurSource(), layeredPlacement(captureRect, facts),
+            !reducedMotion);
+        backdrop.setLayeredPictures(layeredPhoto().pictures());
+        placeLayeredPhoto(mWallpaperParallax.offsetPx());
         // In wallpaper mode the ground strip, above this view, carries every page's dim, so a
         // crossfade's two frames are both dimmed by the same layer and never by one that lags;
         // opaque mode never gets here (SELF_DRAWN is a wallpaper mode).
@@ -9619,6 +9722,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             width = mManagedWallpaperSize[0];
             height = mManagedWallpaperSize[1];
         }
+        // The home view record moves with the picture (ADR 0047); one that does not fit it is none.
+        mWallCanvasRecord = width > 0 && height > 0
+            ? com.termux.app.chrome.WallCanvasRecord.read(exact, width, height) : null;
         com.termux.app.chrome.WallpaperSourceFacts facts = com.termux.app.chrome.WallpaperSourceFacts.of(
             storedManagedWallpaperSystemId(), getCurrentSystemWallpaperId(), present,
             exact.lastModified(), exact.length(), width, height, storedWallpaperAppOnly());
@@ -9672,6 +9778,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mManagedWallpaperPending;
 
     /**
+     * Where the wallpaper frame comes from, for a Layered photo's layers to register with it: the
+     * frame's part of the stored picture ({@link com.termux.app.wall.WallCanvas#frameSourceInto},
+     * or the whole picture cover-centred for a wallpaper with no record) and the record's place in
+     * the photo. Null while the stored picture's size is unknown. Read after
+     * {@link #getWallpaperCaptureFrameRect()} for the same {@code captureRect}.
+     */
+    @Nullable
+    private com.termux.app.chrome.wallpaper.LayeredPhotoPictures.Placement layeredPlacement(
+            @NonNull Rect captureRect, @NonNull com.termux.app.chrome.WallpaperSourceFacts facts) {
+        if (!facts.hasManagedSize()) return null;
+        com.termux.app.chrome.WallCanvasRecord record = mWallFrameSourceSet ? mWallCanvasRecord : null;
+        float[] part = mWallFrameSource;
+        if (record == null) {
+            part = new float[4];
+            com.termux.app.wall.WallCanvas.legacyFrameSourceInto(facts.managedWidth,
+                facts.managedHeight, captureRect.width(), captureRect.height(), part);
+        }
+        return new com.termux.app.chrome.wallpaper.LayeredPhotoPictures.Placement(
+            captureRect.width(), captureRect.height(), facts.managedWidth, facts.managedHeight,
+            record == null ? 0 : record.photoWidth, record == null ? 0 : record.photoHeight,
+            record == null ? null : record.source, part);
+    }
+
+    /** The active Layered photo and its pictures; made on first use, released with the activity. */
+    @Nullable private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper mLayeredPhoto;
+
+    @NonNull
+    private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper layeredPhoto() {
+        if (mLayeredPhoto == null) {
+            Handler main = new Handler(Looper.getMainLooper());
+            mLayeredPhoto = new com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper(getFilesDir(),
+                java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+                    Thread thread = new Thread(runnable, "layered-photo-decode");
+                    thread.setPriority(Thread.NORM_PRIORITY - 1);
+                    return thread;
+                }),
+                main::post,
+                () -> {
+                    if (mWallpaperBackdropView != null && mLayeredPhoto != null) {
+                        mWallpaperBackdropView.setLayeredPictures(mLayeredPhoto.pictures());
+                        // Landed on a page other than Home page 1: parted there at once.
+                        placeLayeredPhoto(mWallpaperParallax.offsetPx());
+                    }
+                });
+        }
+        return mLayeredPhoto;
+    }
+
+    /**
      * The managed wallpaper's capture for {@code targetRect}: the geometry and the decoded file
      * are read here, on the main thread, and the full-size draw is handed to the blur worker. It
      * used to allocate and draw the full-size frame right here on every miss, a software draw of
@@ -9684,7 +9839,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The capture rect, not the decor's: with parallax the frame is as wide as the picture,
         // so the cover draw below is the whole picture at 1:1; without it, the picture's centre.
         Rect frameRect = getWallpaperCaptureFrameRect();
-        Bitmap sourceBitmap = mManagedWallpaperSource.obtain(sourceFile, frameRect.width(),
+        Bitmap sourceBitmap = mManagedWallpaperSource.obtain(sourceFile,
+            mWallFrameSourceSet ? mWallFrameSource : null, frameRect.width(),
             frameRect.height(), () -> {
                 if (isFinishing() || isDestroyed()) return;
                 // The file that just landed is the one the facts must describe from here on.
@@ -12144,6 +12300,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.TerminalActionDispatcher.getInstance().detach(terminalHost());
         mTerminalFrameMetricsMonitor.stop();
         mManagedWallpaperSource.clear();
+        if (mLayeredPhoto != null) mLayeredPhoto.shutdown();
         if (mPackageQueryExecutor != null) mPackageQueryExecutor.shutdown();
         unregisterReducedMotionObserver();
         // The inspector holds this Activity strongly for the life of its overlay, so it has to go
@@ -15241,12 +15398,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The control bar's ink crosses between the two pages' kept faces on the crossing's curve
         // (ADR 0029 sections 8 and 9), never flipping at the landing.
         if (mControlBar != null) {
-            int[] inks = com.termux.app.controlbar.ControlBarLegibility.crossingInks(store, hereKey,
-                thereKey, MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface,
-                    Color.WHITE), mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
-            if (inks != null) {
-                mBarInkHere = inks[0];
-                mBarInkThere = inks[1];
+            com.termux.app.controlbar.ControlBarTint.Result[] ends =
+                com.termux.app.controlbar.ControlBarLegibility.crossing(store, hereKey, thereKey,
+                    controlBarTintColour(), MaterialColors.getColor(this,
+                        com.google.android.material.R.attr.colorOnSurface, Color.WHITE),
+                    mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+            if (ends != null) {
+                mBarInkHere = ends[0].ink;
+                mBarInkThere = ends[1].ink;
+                mBarTintHere = ends[0].layer;
+                mBarTintThere = ends[1].layer;
                 mBarInkBlendOn = true;
             }
         }
@@ -15301,6 +15462,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mBarInkBlendOn;
     @androidx.annotation.ColorInt private int mBarInkHere;
     @androidx.annotation.ColorInt private int mBarInkThere;
+    /** The control bar's tint correction layer at each end of the crossing, blended with its ink. */
+    @androidx.annotation.ColorInt private int mBarTintHere;
+    @androidx.annotation.ColorInt private int mBarTintThere;
     private boolean mTilesInkBlendOn;
     private boolean mPromptInkBlendOn;
     private boolean mKeyboardBlendOn;
@@ -15311,6 +15475,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mBarInkBlendOn && mControlBar != null) {
             mControlBar.showInk(com.termux.app.controlbar.ControlBarLegibility.blend(mBarInkHere,
                 mBarInkThere, share));
+            mControlBar.showTint(com.termux.app.controlbar.ControlBarLegibility.blend(mBarTintHere,
+                mBarTintThere, share));
         }
         if (mLegendBlendOn) {
             applyExtraKeysInk(com.termux.app.glass.LegibilityBlend.color(mLegendInkHere,
@@ -38320,6 +38486,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
             }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
+        mControlBar.setTintSource(this::controlBarTint);
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);
         if (v1DockBackdrop != null) releaseV1DockGlass(v1DockBackdrop);
@@ -38562,7 +38729,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? com.termux.app.controlbar.ControlBarForm.TWO_ROWS : mControlBar.form();
         return com.termux.app.controlbar.ControlBarPlacement.topInsetPx(mBottomKeptPx, stackPx,
             Math.round(controlBarMarginDp() * density),
-            Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form) * density));
+            Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
+                mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
+                    : mControlBar.place()) * density));
     }
 
     /**
@@ -38986,8 +39155,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return false;
             int[] at = new int[2];
             bar.getLocationOnScreen(at);
-            out.set(at[0], at[1], at[0] + bar.getWidth(), at[1] + bar.getHeight());
+            // The row, not the grown bounds: the palette stands in what the morph adds above it.
+            int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
+            out.set(at[0], at[1] + rowTop, at[0] + bar.getWidth(), at[1] + bar.getHeight());
             return true;
+        }
+
+        @Override public boolean barHoldsPalette() {
+            return mControlBar != null && mControlBar.holdsPalette();
+        }
+
+        @Override public void setBarPalette(float px) {
+            if (mControlBar != null) mControlBar.setPalette(px);
+        }
+
+        @Override public float barPaletteDrawnPx() {
+            return mControlBar == null ? 0f : mControlBar.paletteDrawnPx();
+        }
+
+        @Override public float barCornerPx() {
+            return mControlBar == null ? 0f : mControlBar.cornerRadiusPx();
+        }
+
+        @Override public boolean barMorphing() {
+            return mControlBar != null && mControlBar.morphing();
         }
 
         @Override public boolean raiseKeyboard() {
@@ -39173,8 +39364,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int theme = MaterialColors.getColor(TermuxActivity.this,
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
         if (mChrome == null) return theme;
-        return com.termux.app.controlbar.ControlBarLegibility.ink(controlBarFace(), theme,
-            mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+        return controlBarTinted(theme).ink;
+    }
+
+    /**
+     * The control bar's tint correction layer on the page under it (alpha 0 for none), drawn by the
+     * bar over its glass: worked out at rest from the kept face, never in a crossing's frames.
+     */
+    @androidx.annotation.ColorInt
+    private int controlBarTint() {
+        if (mChrome == null) return 0;
+        return controlBarTinted(MaterialColors.getColor(TermuxActivity.this,
+            com.google.android.material.R.attr.colorOnSurface, Color.WHITE)).layer;
+    }
+
+    @NonNull
+    private com.termux.app.controlbar.ControlBarTint.Result controlBarTinted(
+            @androidx.annotation.ColorInt int themeInk) {
+        return com.termux.app.controlbar.ControlBarLegibility.tinted(controlBarFace(),
+            controlBarTintColour(), themeInk, mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+    }
+
+    /** The look's tint colour on the control bar's glass: the layer's colour, as Terl's glass mixes it. */
+    @androidx.annotation.ColorInt
+    private int controlBarTintColour() {
+        if (mChrome == null) return 0;
+        com.termux.app.look.TerlLookStore looks = terlLooks();
+        return terlTintedGlass(looks.tint()).tintBase(looks.tintAmountPercent()) & 0x00FFFFFF;
     }
 
     /** The face under the bar's glass on the page under it, kept per page; transparent for none. */
@@ -39230,8 +39446,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                        @NonNull java.util.List<Integer> homeIds) {
         int index = page.kind == com.termux.app.page.PageKind.HOME ? homeIds.indexOf(page.id) : -1;
         if (index < 0 || mPaneWallController == null) return mWallpaperParallax.offsetPx();
-        return com.termux.app.wall.WallParallax.offsetPx(mPaneWallController.homeRowStop(index),
-            mPaneWallController.rowCount(), mWallpaperParallaxSparePx);
+        return com.termux.app.wall.WallCanvas.panPx(mWallpaperPanAnchored,
+            mPaneWallController.homeRowStop(index), mPaneWallController.rowCount(),
+            mPaneWallController.homeRowStop(0), mWallpaperPanLeftPx, mWallpaperParallaxSparePx);
     }
 
     /** Whether a stored pinned app does not resolve yet: the catalogue it needs is not loaded. */
@@ -39275,7 +39492,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBarPinned.add(entry);
                 apps.add(new com.termux.app.controlbar.ControlBarView.PinnedApp(
                     provider.icons().artwork(entry), entry.label != null ? entry.label : "",
-                    entry.appRef.packageName));
+                    entry.appRef.packageName, entry));
             }
             return apps;
         }

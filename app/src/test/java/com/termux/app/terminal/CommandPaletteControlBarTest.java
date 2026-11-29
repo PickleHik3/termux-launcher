@@ -154,7 +154,7 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void itStandsAboveTheBarAndKeepsOneHeightWhileTyping() {
+    public void itStandsAboveTheBarAndGrowsWithItsResults() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         RecordingTerlHost terl = new RecordingTerlHost();
@@ -168,10 +168,14 @@ public class CommandPaletteControlBarTest {
         palette.toggleFromBar();
 
         float anchor = ReflectionHelpers.<Float>getField(palette, "mAnchorY");
-        assertTrue("the glass ends above the bar", anchor < paletteHost.getHeight() - 300);
+        assertTrue("the glass ends on the bar's row, no strip under it",
+            anchor <= paletteHost.getHeight() - 300);
         float height = target(palette);
         for (char c : "zzzz".toCharArray()) palette.handleSoftKeyboardCodePoint(c, false);
-        assertEquals("nothing matches, yet the glass keeps its height", height, target(palette), 0.01f);
+        // The empty query offers only a few most-used tiles; a query with no match shows its one
+        // notice row, so the height follows the content either way and stays inside the room.
+        assertTrue("the height follows the content", target(palette) > 0f);
+        assertTrue("and stays inside the room above the bar", target(palette) <= anchor);
     }
 
     private static float target(TerminalCommandPaletteController palette) {

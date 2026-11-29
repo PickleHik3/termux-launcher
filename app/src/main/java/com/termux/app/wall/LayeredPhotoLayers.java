@@ -1,14 +1,22 @@
 package com.termux.app.wall;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.app.page.PageKind;
 
 /**
  * Where each layer of a Layered photo sits on top of the wallpaper's pan: the layer policy, pure
  * and tested. A Layered photo has three layers, the background, the wallpaper clock and the
- * subject. {@link WallParallax} keeps owning the pan; the answer here is added to it, in the
- * pan's own direction, and is zero at rest. Slide depth, Wallpaper tilt and the unlock entrance
- * all read this one policy, and views and the renderer only apply its answer.
+ * subject. {@link WallCanvas} keeps owning the pan; the answer here is added to it, in the pan's
+ * own direction, and is zero on the home view. Slide depth, Wallpaper tilt and the unlock
+ * entrance all read this one policy, and views and the renderer only apply its answer.
+ *
+ * <p>Slide depth is true layered parallax measured from the home view (ADR 0047): the subject
+ * moves a fixed share further than its background, so the layers register exactly on Home page 1
+ * and sit slightly parted elsewhere, continuous across the whole row with no jump when a swipe
+ * commits. The policy also states the margin a canvas needs on each side for the most its layers
+ * can move ({@link #marginsInto}), and where a canvas has less, holds the layers to the room it
+ * has ({@link #holdInto}).
  *
  * <p>The three motions are summed per layer and each sum is held to its stated maximum
  * ({@link #MAX_X_FRACTION} of the width, {@link #MAX_Y_FRACTION} of the height), so only a thin
@@ -21,8 +29,9 @@ public final class LayeredPhotoLayers {
     public static final LayeredPhotoLayers REST = new LayeredPhotoLayers(0f, 0f, 0f, 0f, 0f, 0f, 1f);
 
     /**
-     * Slide depth: the subject's extra offset as a share of the pan's distance from rest. The
-     * background and the clock get none, so the clock moves at the background's rate.
+     * Slide depth: the subject's extra offset as a share of the pan, which is zero on the home
+     * view and negative left of it. The background and the clock get none, so the clock moves at
+     * the background's rate.
      */
     static final float SLIDE_DEPTH = 0.08f;
 
@@ -64,9 +73,8 @@ public final class LayeredPhotoLayers {
     /**
      * The answer for one frame.
      *
-     * @param panPx            the wallpaper's current pan ({@link WallParallax#offsetPx})
-     * @param restPanPx        its pan at rest on the page in front; the distance between the two
-     *                         is how far the row is from rest, whatever moved it
+     * @param panPx            the wallpaper's current pan ({@link WallCanvas#panPx}), signed,
+     *                         zero on the home view
      * @param kind             the kind of page in front; tilt runs only on {@link PageKind#HOME}
      * @param tiltX            the tilt, -1..1, already smoothed by the caller
      * @param tiltY            likewise
@@ -75,15 +83,49 @@ public final class LayeredPhotoLayers {
      * @param screenWidthPx    the screen's size, for the maxima and the motions' scale
      * @param screenHeightPx   likewise
      */
-    public static LayeredPhotoLayers answer(float panPx, float restPanPx, @Nullable PageKind kind,
+    public static LayeredPhotoLayers answer(float panPx, @Nullable PageKind kind,
                                             float tiltX, float tiltY, float entranceProgress,
                                             boolean animationsOn, int screenWidthPx,
                                             int screenHeightPx) {
         if (!animationsOn || screenWidthPx <= 0 || screenHeightPx <= 0) return REST;
+        float[] out = new float[OUT_SIZE];
+        answerInto(panPx, kind, tiltX, tiltY, entranceProgress, animationsOn,
+            screenWidthPx, screenHeightPx, out);
+        return new LayeredPhotoLayers(out[OUT_BACKGROUND_X], out[OUT_BACKGROUND_Y],
+            out[OUT_CLOCK_X], out[OUT_CLOCK_Y], out[OUT_SUBJECT_X], out[OUT_SUBJECT_Y],
+            out[OUT_CLOCK_ALPHA]);
+    }
+
+    /** {@link #answerInto}'s slots: the background's offset... */
+    public static final int OUT_BACKGROUND_X = 0;
+    public static final int OUT_BACKGROUND_Y = 1;
+    /** ...the clock's... */
+    public static final int OUT_CLOCK_X = 2;
+    public static final int OUT_CLOCK_Y = 3;
+    /** ...the subject's... */
+    public static final int OUT_SUBJECT_X = 4;
+    public static final int OUT_SUBJECT_Y = 5;
+    /** ...and the clock's alpha. */
+    public static final int OUT_CLOCK_ALPHA = 6;
+    /** The length of the array {@link #answerInto} writes. */
+    public static final int OUT_SIZE = 7;
+
+    /**
+     * {@link #answer} written into {@code out} (at least {@link #OUT_SIZE} long) instead of a new
+     * object, for the caller that asks on every frame of a slide; the same numbers either way.
+     */
+    public static void answerInto(float panPx, @Nullable PageKind kind,
+                                  float tiltX, float tiltY, float entranceProgress,
+                                  boolean animationsOn, int screenWidthPx, int screenHeightPx,
+                                  @NonNull float[] out) {
+        if (!animationsOn || screenWidthPx <= 0 || screenHeightPx <= 0) {
+            writeRest(out);
+            return;
+        }
         float width = screenWidthPx;
         float height = screenHeightPx;
 
-        float slide = finiteOrZero(panPx - restPanPx) * SLIDE_DEPTH;
+        float slide = finiteOrZero(panPx) * SLIDE_DEPTH;
 
         boolean tilting = kind == PageKind.HOME;
         float tx = tilting ? clampUnit(tiltX) : 0f;
@@ -103,8 +145,92 @@ public final class LayeredPhotoLayers {
         float subjectY = hold(ty * TILT_SUBJECT_FRACTION * height, maxY);
         float clockY = hold(backgroundY + ENTRANCE_CLOCK_DROP_FRACTION * height * left, maxY);
 
-        return new LayeredPhotoLayers(backgroundX, backgroundY, backgroundX, clockY,
-            subjectX, subjectY, eased);
+        out[OUT_BACKGROUND_X] = backgroundX;
+        out[OUT_BACKGROUND_Y] = backgroundY;
+        out[OUT_CLOCK_X] = backgroundX;
+        out[OUT_CLOCK_Y] = clockY;
+        out[OUT_SUBJECT_X] = subjectX;
+        out[OUT_SUBJECT_Y] = subjectY;
+        out[OUT_CLOCK_ALPHA] = eased;
+    }
+
+    /**
+     * The margin a canvas needs on each side for the most the layers can move, as shares of the
+     * screen's width (left, right) and height (top, bottom), in {@link WallCanvas#LEFT} order: per
+     * side, slide depth's share of that side's reach, the tilt and the entrance's parting that
+     * move a layer toward it, held to the policy's maxima. A {@link WallCanvas.MarginRule}.
+     *
+     * @param reachLeftScreens  the sideways reach left of the home view, in screens
+     * @param reachRightScreens likewise to the right
+     */
+    public static void marginsInto(float reachLeftScreens, float reachRightScreens,
+                                   @NonNull float[] out) {
+        float left = Math.max(0f, finiteOrZero(reachLeftScreens));
+        float right = Math.max(0f, finiteOrZero(reachRightScreens));
+        // Right of the screen shows when a layer moves left: the subject with a positive pan,
+        // tilt and the entrance's parting; the background only by its tilt.
+        out[WallCanvas.RIGHT] = Math.min(MAX_X_FRACTION, Math.max(
+            SLIDE_DEPTH * right + TILT_SUBJECT_FRACTION + ENTRANCE_PART_FRACTION,
+            TILT_BACKGROUND_FRACTION));
+        // Left of it when a layer moves right: the subject with a negative pan and tilt; the
+        // background by its tilt and the entrance's parting.
+        out[WallCanvas.LEFT] = Math.min(MAX_X_FRACTION, Math.max(
+            SLIDE_DEPTH * left + TILT_SUBJECT_FRACTION,
+            TILT_BACKGROUND_FRACTION + ENTRANCE_PART_FRACTION));
+        // Up and down only tilt moves a picture; the clock's entrance drop moves no picture.
+        float vertical = Math.min(MAX_Y_FRACTION,
+            Math.max(TILT_SUBJECT_FRACTION, TILT_BACKGROUND_FRACTION));
+        out[WallCanvas.TOP] = vertical;
+        out[WallCanvas.BOTTOM] = vertical;
+    }
+
+    /**
+     * Holds the background and the subject in {@code out} ({@link #answerInto}'s slots) to the
+     * room the canvas has past the screen on each side now, in px, so no layer's edge enters the
+     * screen: an x offset moves a layer left (it needs room on the right), a y offset moves it down
+     * (it needs room above). A side with no room does not move that way. The clock is no picture:
+     * it keeps its own height and moves across with the background.
+     *
+     * @param roomLeftPx   the canvas left of the screen at this pan (its left extent plus the pan)
+     * @param roomTopPx    above it
+     * @param roomRightPx  right of it (its right extent less the pan)
+     * @param roomBottomPx below it
+     */
+    public static void holdInto(@NonNull float[] out, float roomLeftPx, float roomTopPx,
+                                float roomRightPx, float roomBottomPx) {
+        float left = Math.max(0f, finiteOrZero(roomLeftPx));
+        float top = Math.max(0f, finiteOrZero(roomTopPx));
+        float right = Math.max(0f, finiteOrZero(roomRightPx));
+        float bottom = Math.max(0f, finiteOrZero(roomBottomPx));
+        out[OUT_BACKGROUND_X] = within(out[OUT_BACKGROUND_X], left, right);
+        out[OUT_BACKGROUND_Y] = within(out[OUT_BACKGROUND_Y], bottom, top);
+        out[OUT_SUBJECT_X] = within(out[OUT_SUBJECT_X], left, right);
+        out[OUT_SUBJECT_Y] = within(out[OUT_SUBJECT_Y], bottom, top);
+        out[OUT_CLOCK_X] = out[OUT_BACKGROUND_X];
+    }
+
+    /** {@code value} held to {@code -below..above}; negative zero comes out as zero. */
+    private static float within(float value, float below, float above) {
+        return Math.max(-below, Math.min(above, value)) + 0f;
+    }
+
+    /** Writes {@link #REST}'s numbers into {@code out}. */
+    public static void writeRest(@NonNull float[] out) {
+        out[OUT_BACKGROUND_X] = 0f;
+        out[OUT_BACKGROUND_Y] = 0f;
+        out[OUT_CLOCK_X] = 0f;
+        out[OUT_CLOCK_Y] = 0f;
+        out[OUT_SUBJECT_X] = 0f;
+        out[OUT_SUBJECT_Y] = 0f;
+        out[OUT_CLOCK_ALPHA] = 1f;
+    }
+
+    /** True when {@code out} holds {@link #REST}'s numbers: nothing is off its rest. */
+    public static boolean isRest(@NonNull float[] out) {
+        return out[OUT_BACKGROUND_X] == 0f && out[OUT_BACKGROUND_Y] == 0f
+            && out[OUT_CLOCK_X] == 0f && out[OUT_CLOCK_Y] == 0f
+            && out[OUT_SUBJECT_X] == 0f && out[OUT_SUBJECT_Y] == 0f
+            && out[OUT_CLOCK_ALPHA] == 1f;
     }
 
     /** Smoothstep: 0 at 0 and exactly 1 at 1, rising throughout. */

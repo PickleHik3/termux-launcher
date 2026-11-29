@@ -33,7 +33,7 @@ import java.util.List;
  * raises the Workspace list ({@link WorkspaceList}) and a release over a row moves the window there.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
- * nothing until then; search opens the drawer's search. A Linux app has no touchpad yet, so its
+ * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
  * Mouse mode changes nothing.
  */
 public final class ControlBar implements TilingDesktop.FrontListener, ControlBarView.Listener {
@@ -345,6 +345,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return rows != null && rows.home;
     }
 
+    /** The place whose thickness the bar stands in: Home's, or a Workspace's. */
+    @NonNull
+    public ControlBarPlacement.Place place() {
+        return ControlBarPlacement.Place.of(homeInFront());
+    }
+
     /** How long the raising bar takes to come up, in ms (no repainting beyond it). */
     static final long RAISE_MS = 160L;
 
@@ -445,6 +451,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mAzRowWanted;
     /** {@link #azRowAsked} as last told, so the layout hears only a change. */
     private boolean mAzRowAskedSeen;
+    /** The place as last told: a change of place is a change of thickness, which the layout hears. */
+    private ControlBarPlacement.Place mPlaceSeen = ControlBarPlacement.Place.HOME;
     @Nullable private Runnable mAzRowListener;
 
     /**
@@ -467,6 +475,65 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Who lays the bar out again when it takes the letters' row or gives it back. */
     void setAzRowListener(@Nullable Runnable listener) {
         mAzRowListener = listener;
+    }
+
+    // ---- the command palette in the bar's glass (control bar refinement, wave 3) ---------------
+
+    /** Who lays the bar out again when the morph's bounds change (once per morph). */
+    void setMorphListener(@Nullable Runnable listener) {
+        mView.setMorphListener(listener);
+    }
+
+    /**
+     * The control bar's search opened the palette in the bar's glass, {@code heightPx} tall above
+     * its row, or shut it (0): the outline morphs to it, the bar stands in its one row while it is
+     * open, and the search tool is lit. A rail holds no palette: the palette stands beside it in
+     * its own glass ({@link #holdsPalette}).
+     */
+    public void setPalette(float heightPx) {
+        boolean wasOpen = mView.paletteOpen();
+        mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
+        if (wasOpen != mView.paletteOpen()) {
+            mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
+                : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+            // The form follows: one row while the palette is open.
+            if (mAzRowListener != null) mAzRowListener.run();
+        }
+    }
+
+    /** The bar's corner radius, px. */
+    public float cornerRadiusPx() {
+        return mHost.cornerRadiusPx();
+    }
+
+    /** Whether the bar can hold the palette in its glass: a row can, a rail cannot. */
+    public boolean holdsPalette() {
+        return !mView.form().isRail();
+    }
+
+    /** Whether the palette stands in the bar's glass. */
+    public boolean paletteOpen() {
+        return mView.paletteOpen();
+    }
+
+    /** The palette's part of the bar's outline drawn on this frame, px. */
+    public float paletteDrawnPx() {
+        return mView.paletteDrawnPx();
+    }
+
+    /** The bounds the morph asks the layout for, px; -1 for a rail. */
+    int morphBoundsPx() {
+        return mView.morphBoundsPx();
+    }
+
+    /** Whether the bar's outline is morphing on this frame. */
+    public boolean morphing() {
+        return mView.morphing();
+    }
+
+    /** The bar's row (its room, without the palette's part) in the view, px from its top. */
+    public float rowTopPx() {
+        return mView.contentTopPx();
     }
 
     /**
@@ -498,8 +565,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (row.getTranslationY() != ty) row.setTranslationY(ty);
         }
         boolean asked = azRowAsked();
-        if (asked != mAzRowAskedSeen) {
+        // Before the first front is read there is no place to be thick for.
+        ControlBarPlacement.Place place = mRows == null ? mPlaceSeen : place();
+        if (asked != mAzRowAskedSeen || place != mPlaceSeen) {
             mAzRowAskedSeen = asked;
+            mPlaceSeen = place;
             if (mAzRowListener != null) mAzRowListener.run();
         }
     }
@@ -632,7 +702,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void startRaise() {
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
-            : ControlBarPlacement.HEIGHT_DP * mView.getResources().getDisplayMetrics().density;
+            : ControlBarPlacement.thicknessDp(mView.form(), place()) * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.
         if (reduced || mView.form().isRail() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
@@ -740,7 +810,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasNavigating = mNavigatingSeen;
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
-        mView.setLitTool(mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+        mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
+            : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
         ControlBarRows rows = ControlBarRows.of(front(), mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
@@ -788,7 +859,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
-                app.packageName));
+                app.packageName, app.entry));
         }
         mView.setPinnedApps(apps);
     }
@@ -799,11 +870,27 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void reink() {
         mView.setInks(mHost.ink(), mHost.accent());
+        mView.setTint(mTintSource.getAsInt());
     }
+
+    /**
+     * Where the tint correction layer over the glass is read at rest (the page under the bar's;
+     * alpha 0 for none). Not on the Host: a source the host sets once, none until then.
+     */
+    public void setTintSource(@NonNull java.util.function.IntSupplier source) {
+        mTintSource = source;
+    }
+
+    @NonNull private java.util.function.IntSupplier mTintSource = () -> 0;
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {
         mView.setInk(ink);
+    }
+
+    /** A crossing's frame: the tint layer {@code tint} over the glass, blended on the ink's share. */
+    public void showTint(int tint) {
+        mView.setTint(tint);
     }
 
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */
@@ -811,6 +898,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
+        mView.setTint(mTintSource.getAsInt());
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
@@ -1102,6 +1190,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onListHeldOpen() {
         if (mWorkspaceList != null) mWorkspaceList.openHeld(mView, mView.form().isRail());
+    }
+
+    /** A home press: Home's App deck goes back to its first app page, as the wall to its Home page. */
+    public void resetAppPage() {
+        mView.resetAppPage();
     }
 
     /** The packages whose pinned icons carry a notification dot (none while dots are off). */

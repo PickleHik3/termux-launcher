@@ -164,6 +164,10 @@ public final class TerminalCommandPaletteController
     private static final float MAX_HEIGHT = 296f;
     /** From the control bar: the tallest and widest the glass grows (the Terl sheets' measure). */
     private static final float BAR_MAX_HEIGHT = 440f;
+    /** Tiles the empty query offers: the most-used rows, All apps among them. */
+    private static final int BAR_TILE_COUNT = 8;
+    /** A close the bar's morph does not land within this collapses anyway. */
+    private static final long BAR_CLOSE_BACKSTOP_MS = 700L;
     private static final float BAR_MAX_WIDTH = 480f;
     private static final float SEED_WIDTH = 161f;
     private static final float SEED_HEIGHT = 52f;
@@ -254,6 +258,21 @@ public final class TerminalCommandPaletteController
     /** The springs' share of their own time at the chosen animation speed; see {@link #kick}. */
     private float mSpringTime = 1f;
     private final Spring mHeight = new Spring(0f, 820f, 55f);
+    /**
+     * Whether this show stands in the control bar's own glass: the bar's morph owns the height, the
+     * palette draws content only, and the spring above does not run. Latched per show.
+     */
+    private boolean mBarGlass;
+    /** Whether this show's room has been read; before it no height goes to the bar. */
+    private boolean mBarPlaced;
+    /** The bar's row in host coordinates, read when the glass is placed; the frame's base. */
+    private float mBarRowLeft, mBarRowTop, mBarRowRight;
+    /** How far the content stands inside the bar's outline (sides and top), px. */
+    private float mBarInsetPx;
+    /** The last height handed to the bar's morph while open, the divisor of the content's fade. */
+    private float mBarFullPx;
+    /** Uptime after which a close the bar's morph has not landed collapses anyway. */
+    private long mBarCloseDeadlineMs;
 
     private final Rect mScratchRect = new Rect();
     private final int[] mLocation = new int[2];
@@ -604,6 +623,11 @@ public final class TerminalCommandPaletteController
         // one surface summonable over anything, so the modal sheets are the ones that yield.
         mPaletteHost.dismissTerminalSheets();
         mContext = where;
+        mBarGlass = where == CommandPaletteContext.CONTROL_BAR && mTerlHost.barHoldsPalette();
+        mBarPlaced = false;
+        mBarInsetPx = 0f;
+        mBarFullPx = 0f;
+        mBrowse.edited();
         // Read once per show: Global's look, worn whole (tint, blur, Corners) from the bar.
         mTerlMaterial = where == CommandPaletteContext.CONTROL_BAR ? mTerlHost.material() : null;
         mEntries.clear();
@@ -660,13 +684,16 @@ public final class TerminalCommandPaletteController
         }
 
         applyGlassSource();
+        // Tiles, the sans query line and the count chip are the control bar's alone.
+        mView.setTiles(where == CommandPaletteContext.CONTROL_BAR);
         mView.refreshPalette();
         mOpenRadiusPx = mTerlMaterial != null ? mTerlMaterial.cornerRadiusPx
             : dp(CommandPaletteShape.openRadiusDp(mPaletteHost.commandPaletteCornersDp(),
                 mPaletteHost.isFloatingStyle()));
         mView.setArgumentMode(false, "", "");
         mView.setQuery("", mUiContext.getString(R.string.palette_search_hint));
-        rebuildKeycaps(false);
+        // Under the control bar the strip is gone: the empty query fills the tiles instead.
+        if (where != CommandPaletteContext.CONTROL_BAR) rebuildKeycaps(false);
         rebuildRows();
         // A cold app list arrives later; the palette opens now and grows its Apps section when
         // the load lands.
@@ -677,7 +704,7 @@ public final class TerminalCommandPaletteController
                 mAppUsage = mAppUsageStats.decayedScores(mAppProvider.getAllApps(),
                     System.currentTimeMillis());
                 // App chips could not resolve either; the strip fills in what it skipped.
-                if (mOpen) rebuildKeycaps(true);
+                if (mOpen && mContext != CommandPaletteContext.CONTROL_BAR) rebuildKeycaps(true);
                 if (mOpen && mMode == Mode.LIST) rebuildRows();
             });
         // A Linux app installed from a pane leaves no broadcast and no resume behind; its desktop
@@ -690,6 +717,13 @@ public final class TerminalCommandPaletteController
         });
 
         resolveAnchor();
+        // A bar that is not shown has no glass to stand in: the palette keeps its own, spring and all.
+        if (mBarGlass && Float.isNaN(mBarRowTop)) {
+            mBarGlass = false;
+            resolveAnchor();
+        }
+        mBarPlaced = true;
+        mView.setOverBarGlass(mBarGlass);
         resolveSeed();
         mView.setModalBounds(mModalBounds);
         mView.setOpenFrameWidth(openFrameWidth());
@@ -698,8 +732,9 @@ public final class TerminalCommandPaletteController
         mHeight.reset(targetHeight());
         mProgress.target = 1f;
         applyBackdropMaterial();
-        mGlass.setVisibility(View.VISIBLE);
+        mGlass.setVisibility(mBarGlass ? View.INVISIBLE : View.VISIBLE);
         mHost.setVisibility(View.VISIBLE);
+        aimHeight();
         applyFrame();
         mPaletteHost.setCommandPaletteInterceptorActive(true);
         // The query line takes every key from here on, and a line with nothing blinking in it does
@@ -723,6 +758,9 @@ public final class TerminalCommandPaletteController
         // Nothing of the palette's may keep ticking behind a closed palette.
         if (mView != null) mView.setCaretBlinking(false);
         mProgress.target = 0f;
+        // Closing is the bar's morph back to its row: the same motion as opening.
+        mBarCloseDeadlineMs = android.os.SystemClock.uptimeMillis() + BAR_CLOSE_BACKSTOP_MS;
+        aimHeight();
         kick();
         endHomeOverlay();
         endTerlOverlay();
@@ -743,6 +781,7 @@ public final class TerminalCommandPaletteController
         mPaletteHost.setCommandPaletteInterceptorActive(false);
         if (mView != null) mView.setCaretBlinking(false);
         mProgress.reset(0f);
+        if (mBarGlass) mTerlHost.setBarPalette(0f);
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
         endHomeOverlay();
@@ -846,6 +885,10 @@ public final class TerminalCommandPaletteController
         mLastFrameTimeNanos = frameTimeNanos;
         // The springs run on a clock stretched or squeezed by the animation speed.
         dt = Spring.clampDelta(dt) / mSpringTime;
+        if (mBarGlass) {
+            doBarFrame();
+            return;
+        }
         boolean reduced = isReducedMotion();
         boolean moving = mProgress.tick(reduced, dt);
         moving |= mHeight.tick(reduced, dt);
@@ -867,6 +910,43 @@ public final class TerminalCommandPaletteController
             return;
         }
         if (moving) kick();
+    }
+
+    /**
+     * One frame under the bar's glass: the content follows the bar's outline as the morph moves it
+     * (nothing here is a spring), and shuts once the outline is back on its row.
+     */
+    private void doBarFrame() {
+        applyFrame();
+        boolean morphing = mTerlHost.barMorphing();
+        if (!mOpen && (mTerlHost.barPaletteDrawnPx() < 0.5f
+            || android.os.SystemClock.uptimeMillis() > mBarCloseDeadlineMs)) {
+            mProgress.reset(0f);
+            mTerlHost.setBarPalette(0f);
+            onCollapsed();
+            return;
+        }
+        if (morphing || !mOpen) kick();
+    }
+
+    /**
+     * Hands the height this content wants to whoever owns it: the bar's morph under its glass (it
+     * retargets, nothing is laid out), else the palette's own spring.
+     */
+    private void aimHeight() {
+        // Nothing to measure before the view is made (a Back can collapse a palette marked open
+        // whose view never came up): the height stays where it is.
+        if (mView == null) return;
+        if (!mBarGlass) {
+            mHeight.target = targetHeight();
+            return;
+        }
+        if (mOpen && !mBarPlaced) return;
+        // The outline is the content's height plus the inset above it.
+        float px = CommandPaletteBarRoom.heightFor(mOpen, mView.chromeHeight() + mBarInsetPx,
+            mView.wantedResultsHeight(), mMaxHeightPx, barRoomHeight());
+        if (px > 0f) mBarFullPx = px;
+        mTerlHost.setBarPalette(px);
     }
 
     /**
@@ -895,6 +975,16 @@ public final class TerminalCommandPaletteController
         ImageView frost = mPaletteHost.findView(R.id.command_palette_wallpaper_backdrop);
         View blur = mPaletteHost.findView(R.id.command_palette_blur);
         CommandPaletteTerlHost.Material terl = terlMaterial();
+        if (mBarGlass) {
+            // The bar's glass is the only glass: no blur, no frost, no picture of its own.
+            if (mBackdrop != null) mBackdrop.close();
+            if (blur != null) blur.setVisibility(View.GONE);
+            if (frost != null) {
+                frost.setImageDrawable(null);
+                frost.setVisibility(View.GONE);
+            }
+            return;
+        }
         if (terl != null) {
             applyTerlBackdrop(terl, frost, blur);
             return;
@@ -957,6 +1047,10 @@ public final class TerminalCommandPaletteController
 
     private void applyFrame() {
         if (mView == null) return;
+        if (mBarGlass) {
+            applyBarFrame();
+            return;
+        }
         float p = clamp01(mProgress.value);
         float hostWidth = mHost.getWidth();
         float openLeft = Float.isNaN(mOpenLeft) ? dp(SIDE_INSET) : mOpenLeft;
@@ -987,6 +1081,19 @@ public final class TerminalCommandPaletteController
         mView.setFrame(mFrame, mCurrentRadius, bodyAlpha, stripAlpha,
             (1f - stripAlpha) * dp(STRIP_RISE), p);
         mGlass.invalidateOutline();
+    }
+
+    /**
+     * Under the bar's glass the frame is the part of its outline above its row: the row's width,
+     * ending at the row's top and as tall as the morph has drawn it. Arithmetic only.
+     */
+    private void applyBarFrame() {
+        float drawn = mTerlHost.barPaletteDrawnPx();
+        float p = mBarFullPx > 0f ? clamp01(drawn / mBarFullPx) : 0f;
+        mFrame.set(mBarRowLeft + mBarInsetPx, Math.min(mBarRowTop, mBarRowTop - drawn + mBarInsetPx),
+            mBarRowRight - mBarInsetPx, mBarRowTop);
+        mCurrentRadius = 0f;
+        mView.setFrame(mFrame, 0f, ramp(p, BODY_FADE_START, BODY_FADE_END), 0f, 0f, p);
     }
 
     /**
@@ -1096,11 +1203,22 @@ public final class TerminalCommandPaletteController
         float[] read = mBarRoomRead;
         readBarRoom(read, top, bottom);
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(mHost.getWidth(), read[0], read[1],
-            read[2], read[3], read[4], read[5], dp(SIDE_INSET), dp(STRIP_RESERVE),
-            dp(BAR_MAX_WIDTH));
+            read[2], read[3], read[4], read[5], dp(SIDE_INSET), 0f, dp(BAR_MAX_WIDTH));
         mOpenLeft = room.left;
         mOpenRight = room.right;
         mAnchorY = room.anchor;
+        mBarRowLeft = read[2];
+        mBarRowTop = read[3];
+        mBarRowRight = read[4];
+        // In the bar's glass the content is the bar's row wide, as its outline is, and ends on it.
+        if (mBarGlass && !Float.isNaN(read[3])) {
+            mBarInsetPx = CommandPaletteBarRoom.contentInsetPx(
+                dp(com.termux.app.controlbar.ControlBarPlacement.PAD_DP), mTerlHost.barCornerPx(),
+                dp(CommandPaletteBarRoom.QUERY_PILL_DP));
+            mOpenLeft = read[2] + mBarInsetPx;
+            mOpenRight = read[4] - mBarInsetPx;
+            mAnchorY = Math.min(room.anchor, read[3]);
+        }
         mHomeCenterY = Float.NaN;
         mHomeHighestTop = Float.NaN;
         // No least height: a room shorter than it shrinks the glass to fit rather than clip it.
@@ -1225,7 +1343,7 @@ public final class TerminalCommandPaletteController
         // The height lands with the anchor: a room the keyboard shrank takes the glass down to it
         // on this frame, and it grows back on its spring.
         mHeight.value = Math.min(mHeight.value, barRoomHeight());
-        mHeight.target = targetHeight();
+        aimHeight();
         applyFrame();
         kick();
     }
@@ -1317,10 +1435,13 @@ public final class TerminalCommandPaletteController
     }
 
     private float targetHeight() {
-        // From the control bar the glass keeps one height while open, so its search line at the
-        // top never moves as typing changes how many rows there are (round 5 review P2-2).
-        if (mContext == CommandPaletteContext.CONTROL_BAR && mMaxHeightPx < Float.MAX_VALUE)
-            return Math.min(barRoomHeight(), Math.max(mView.chromeHeight(), mMaxHeightPx));
+        // From the control bar the results grow with their count up to the tiles' cap, then
+        // scroll inside; the room above the bar still bounds it.
+        if (mContext == CommandPaletteContext.CONTROL_BAR) {
+            float wanted = mView.chromeHeight() + mView.wantedResultsHeight();
+            return Math.min(barRoomHeight(), Math.max(mView.chromeHeight(),
+                Math.min(mMaxHeightPx, wanted)));
+        }
         float content = mView.measuredContentHeight();
         return Math.max(mView.chromeHeight(),
             Math.min(Math.min(dp(MAX_HEIGHT), mMaxHeightPx), content));
@@ -1361,7 +1482,7 @@ public final class TerminalCommandPaletteController
         mView.setHeader(headerMeta(), mCrumb);
         mView.setQuery(mQuery, mUiContext.getString(R.string.palette_search_hint));
         mView.setQueryCursor(clampedQueryCursor());
-        mHeight.target = targetHeight();
+        aimHeight();
         kick();
     }
 
@@ -1449,6 +1570,10 @@ public final class TerminalCommandPaletteController
     private void buildBarRows(@NonNull List<CommandPaletteView.Row> rows,
                               @NonNull CommandPaletteRanking.Query query) {
         boolean searching = !query.text.isEmpty();
+        if (!searching) {
+            buildMostUsedTiles(rows);
+            return;
+        }
         List<com.termux.app.launcher.model.LauncherAppEntry> apps = mAppProvider.getAllApps();
         // Each section keeps the palette's own order: what a query was picked for comes first.
         List<CommandPaletteTerlSet.Row> lead = CommandPaletteTerlSet.arrangeInOrder(
@@ -1498,6 +1623,21 @@ public final class TerminalCommandPaletteController
             rows.add(0, CommandPaletteView.Row.notice(
                 mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
             mRowEntries.add(0, null);
+        }
+    }
+
+    /**
+     * The empty query under the control bar: the rows the user runs most (actions, apps, contacts,
+     * by decayed use, {@link CommandPaletteStrip#pickTileKeys} ranking them), All apps as one tile
+     * among them. Typing replaces them with the results.
+     */
+    private void buildMostUsedTiles(@NonNull List<CommandPaletteView.Row> rows) {
+        StripResolver resolver = new StripResolver();
+        List<String> keys = CommandPaletteStrip.pickTileKeys(mRowUsage, resolver::canResolve,
+            DEFAULT_KEYCAP_TOOLS, BAR_TILE_COUNT, CommandPaletteTerlSet.TOOL_ALL_APPS);
+        for (String key : keys) {
+            StripCap cap = resolver.resolved.get(key);
+            if (cap != null) addEntryRow(rows, cap.entry);
         }
     }
 
@@ -1609,12 +1749,16 @@ public final class TerminalCommandPaletteController
             return mUiContext.getString(R.string.palette_meta_awaiting_value);
         // Nothing typed and nothing revealed: a "0 results" count would read as a failed search
         // rather than as a search box waiting for one.
-        if (mMode == Mode.LIST && !mListRevealed && mQuery.trim().isEmpty())
+        if (mMode == Mode.LIST && mQuery.trim().isEmpty()
+            && (!mListRevealed || mContext == CommandPaletteContext.CONTROL_BAR))
             return mUiContext.getString(R.string.palette_meta_idle);
         int count = 0;
         for (CommandPaletteFilter.Entry entry : mRowEntries)
             if (entry != null && !isContactsAllow(entry)) count++;
-        return mUiContext.getResources().getQuantityString(R.plurals.palette_meta_results,
+        boolean actions = mContext == CommandPaletteContext.CONTROL_BAR
+            && CommandPaletteTiles.countsActions(mQuery);
+        return mUiContext.getResources().getQuantityString(
+            actions ? R.plurals.palette_meta_actions : R.plurals.palette_meta_results,
             count, count);
     }
 
@@ -1643,7 +1787,36 @@ public final class TerminalCommandPaletteController
         return TerminalCommandPalette.TOOL_CONTACTS_ALLOW.equals(entry.toolName);
     }
 
+    /**
+     * Arrow keys in the control bar's two-column tiles: up and down a line, left and right one
+     * tile ({@link CommandPaletteTiles#step}). False when the keys keep their one-column jobs.
+     */
+    private final CommandPaletteTiles.Browse mBrowse = new CommandPaletteTiles.Browse();
+
+    private boolean moveFocusInTiles(int dir, boolean vertical) {
+        if (mContext != CommandPaletteContext.CONTROL_BAR || mMode != Mode.LIST || mView == null)
+            return false;
+        int columns = mView.tileColumns();
+        if (columns < 2 || mRowEntries.isEmpty()) return false;
+        if (!mListRevealed && mQuery.trim().isEmpty()) return false;
+        if (vertical) mBrowse.verticalStep();
+        else if (!mBrowse.horizontalMovesTiles(columns)) return false;
+        int count = mRowEntries.size();
+        boolean[] selectable = new boolean[count];
+        for (int i = 0; i < count; i++) selectable[i] = mRowEntries.get(i) != null;
+        int next = CommandPaletteTiles.step(mFocus, dir, vertical, columns, selectable, count);
+        if (next != mFocus) {
+            mFocus = next;
+            mView.setRows(mRows, mFocus);
+            aimHeight();
+            playTick();
+            kick();
+        }
+        return true;
+    }
+
     private void moveFocus(int delta) {
+        if (moveFocusInTiles(delta, true)) return;
         // An arrow on the bare search box is a request to browse, not to move a focus there is
         // nothing to move.
         if (mMode == Mode.LIST && !mListRevealed && mQuery.trim().isEmpty()) {
@@ -1662,7 +1835,7 @@ public final class TerminalCommandPaletteController
                 mFocus = index;
                 mView.setRows(mRows, mFocus);
                 // The focused row is the taller one, so moving focus re-targets the height.
-                mHeight.target = targetHeight();
+                aimHeight();
                 playTick();
                 kick();
                 return;
@@ -1767,6 +1940,7 @@ public final class TerminalCommandPaletteController
             String tool = CommandPaletteStrip.toolOf(key);
             if (LauncherToolRegistry.TOOL_APP_LAUNCH.equals(tool)) return resolveApp(key);
             if (LauncherToolRegistry.TOOL_CONTACT_OPEN.equals(tool)) return resolveContact(key);
+            if (CommandPaletteTerlSet.TOOL_ALL_APPS.equals(tool)) return resolveAllApps();
             if (mActions == null) {
                 mActions = new HashMap<>();
                 for (CommandPaletteFilter.Entry entry : mEntries) {
@@ -1780,6 +1954,18 @@ public final class TerminalCommandPaletteController
             if (entry == null) return null;
             return new StripCap(entry, new CommandPaletteView.Keycap(glyphFor(entry.toolName),
                 CommandPaletteStrip.actionLabel(entry, bareLabel(entry.toolName))), null);
+        }
+
+        /** The bar's All apps row, a tile among the most used. */
+        @NonNull
+        private StripCap resolveAllApps() {
+            CommandPaletteTerlSet.Row row =
+                new CommandPaletteTerlSet.Row(CommandPaletteTerlSet.Section.ALL_APPS, null);
+            CommandPaletteFilter.Entry entry = CommandPaletteTerlSet.entryFor(mUiContext, row,
+                CommandPaletteTerlSet.hintText(mUiContext,
+                    CommandPaletteTerlSet.hintOf(row, mTerlHost::windowOpen)),
+                java.util.Collections.<String, String>emptyMap());
+            return new StripCap(entry, new CommandPaletteView.Keycap("▦", entry.title), null);
         }
 
         @Nullable
@@ -1796,10 +1982,20 @@ public final class TerminalCommandPaletteController
             }
             com.termux.app.launcher.model.LauncherAppEntry app = mApps.get(stableId);
             if (app == null) return null;
-            CommandPaletteFilter.Entry entry =
-                TerminalCommandPalette.appEntry(mUiContext, app, mAppShortcuts);
-            return new StripCap(entry, CommandPaletteView.Keycap.app(app.label,
-                LauncherAppDataProvider.artworkFor(mUiContext, app)), null);
+            Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
+            CommandPaletteFilter.Entry entry;
+            if (mContext == CommandPaletteContext.CONTROL_BAR) {
+                // A tile opens an app as the bar's own app rows do, ending in the same hint.
+                CommandPaletteTerlSet.Row row =
+                    new CommandPaletteTerlSet.Row(CommandPaletteTerlSet.sectionOf(app), app);
+                entry = CommandPaletteTerlSet.entryFor(mUiContext, row,
+                    CommandPaletteTerlSet.hintText(mUiContext,
+                        CommandPaletteTerlSet.hintOf(row, mTerlHost::windowOpen)), mAppShortcuts);
+                if (artwork != null && entry.iconKey != null) mRowIcons.put(entry.iconKey, artwork);
+            } else {
+                entry = TerminalCommandPalette.appEntry(mUiContext, app, mAppShortcuts);
+            }
+            return new StripCap(entry, CommandPaletteView.Keycap.app(app.label, artwork), null);
         }
 
         @Nullable
@@ -1974,8 +2170,12 @@ public final class TerminalCommandPaletteController
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_UP: moveFocus(-1); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(1); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: moveQueryCursor(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: moveQueryCursor(1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (!moveFocusInTiles(-1, false)) moveQueryCursor(-1);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (!moveFocusInTiles(1, false)) moveQueryCursor(1);
+                return true;
             case KeyEvent.KEYCODE_DEL: backspace(); return true;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: commit(); return true;
@@ -2015,6 +2215,7 @@ public final class TerminalCommandPaletteController
 
     private void moveQueryCursor(int delta) {
         if (mQuery.isEmpty()) return;
+        mBrowse.edited();
         int moved = Math.max(0, Math.min(clampedQueryCursor() + delta, mQuery.length()));
         if (moved == mQueryCursor) return;
         mQueryCursor = moved;
@@ -2022,6 +2223,7 @@ public final class TerminalCommandPaletteController
     }
 
     private void onQueryChanged() {
+        mBrowse.edited();
         if (mMode == Mode.ARGUMENT) {
             // Nothing is focusable in argument mode; the buffer itself is the target.
             mFocus = -1;
@@ -2049,8 +2251,11 @@ public final class TerminalCommandPaletteController
     private void onContactsLoaded(@NonNull List<CommandPaletteContacts.Contact> contacts) {
         mContacts = contacts;
         mContactsLoaded = true;
-        if (mOpen) rebuildKeycaps(true);
-        if (mOpen && mMode == Mode.LIST && !mQuery.trim().isEmpty()) rebuildRows();
+        if (mOpen && mContext != CommandPaletteContext.CONTROL_BAR) rebuildKeycaps(true);
+        // The tiles the empty query offers can hold a contact.
+        if (mOpen && mMode == Mode.LIST
+            && (!mQuery.trim().isEmpty() || mContext == CommandPaletteContext.CONTROL_BAR))
+            rebuildRows();
     }
 
     /** The phone inside a contact row's call chip; white, so it reads on the glass. */

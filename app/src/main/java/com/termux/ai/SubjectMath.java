@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 
 /**
  * The pure half of the subject maker ({@link SubjectMaker}): the Layered photo's subject model
- * (BiRefNet-Lite) takes the photo resized to its input with the ImageNet normalisation, and
+ * takes the photo resized to its input with the ImageNet normalisation, and
  * answers a 0..1 foreground probability that becomes an 8-bit grey mask (white = subject) at the
  * photo's aspect. The resize, the normalisation, the resample and the PNG are {@link DepthMath}'s.
  */
@@ -57,7 +57,6 @@ final class SubjectMath {
             for (int c = 0; c < 3; c++) {
                 float v = hwc[i * 3 + c] * inv;
                 if (norm == SubjectModelProfile.Norm.IMAGENET) v = (v - DepthMath.MEAN[c]) / DepthMath.STD[c];
-                else if (norm == SubjectModelProfile.Norm.MINUS_HALF) v -= 0.5f;
                 out[c * plane + i] = v;
             }
         }

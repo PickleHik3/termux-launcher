@@ -32,19 +32,42 @@ Usage:
   tai image "prompt" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]
              [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]
   tai image --stop
-  tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]
+  tai subject --image PHOTO --out MASK.png [--model ormbg|u2net|sam2-encoder] [--accelerator cpu|gpu|auto]
   tai subject --image PHOTO --model sam2-encoder [--accelerator cpu|gpu|auto]
   tai subject ... [--floor-mb N]   (for measuring: lowers the free-memory floor for this run)
   tai subject --stop
+  tai layered [status]
+  tai layered download
+  tai layered cancel
+  tai layered delete
+  tai layered make --image PHOTO [--level 0-1] [--id ID]
+  tai layered make --stop
+  tai layered list
+  tai layered remove ID
+  tai layered apply ID
+  tai layered clear
   tai doctor
 
-tai subject makes the mask of a photo's main subject (white = subject) with BiRefNet-Lite (the default), U-2-Net, ormbg or DIS-ISNet,
-downloading the model first when it is missing, and prints the time, the memory high-water mark and the lowest
-free memory the run saw. sam2-encoder only times the SAM 2.1 Tiny image encoder: it needs no --out and writes no
-file. --accelerator auto runs on the GPU with the CPU taking what the GPU refuses; gpu never falls back to the CPU.
+tai subject makes the mask of a photo's main subject (white = subject), downloading the model first when it is
+missing, and prints which model ran, the time, the memory high-water mark and the lowest free memory the run saw.
+With no --model and no --accelerator the phone's own choice is used: ormbg on the GPU, U-2-Net on the CPU where
+the GPU cannot open ormbg or ormbg runs out of memory, and the answer is remembered. --model forces a model (on the
+CPU unless --accelerator says otherwise); --accelerator alone forces the path for the phone's model. sam2-encoder only
+times the SAM 2.1 Tiny image encoder: it needs no --out and writes no file. --accelerator auto runs on the GPU with
+the CPU taking what the GPU refuses; gpu never falls back to the CPU.
 A run that would leave the phone with less than 1.5 GB free is stopped; --floor-mb N (for measuring: lowers the
 free-memory floor for this run) sets that floor to N MB, between 256 and 1536, and half of it is the hard stop.
 With --json it prints the result object.
+tai layered manages the models a Layered photo needs: status lists them and what is on this phone, download fetches
+the whole set (about 328 MB, with one progress figure; mobile data allowed) and continues where an interrupted
+download stopped, cancel stops it, and delete removes the Layered photo models from this phone (the depth model stays).
+tai layered make turns a photo into a Layered photo: it downloads the models when missing (mobile data allowed), makes the
+depth map, finds the subject (the depth map cut at --level, 0 to 1, where no subject model runs on this phone), fills
+the background behind it and saves them in a folder of their own; it prints each step and then the id and the folder.
+--stop cancels (nothing is left behind); --id retries a failed make and skips the steps already done. With --json it prints
+the result object: ok, code, message, id, folder, front (subject, depth or none), model and the milliseconds of each step.
+tai layered list shows the Layered photos made on this phone and tai layered remove ID deletes one.
+tai layered apply ID makes one the wallpaper; tai layered clear keeps the same photo, drawn plain.
 TAI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.
 LiteRT-LM and MNN load in :tai_runtime after ABI/API/library/model/memory preflight.
 MNN models route through the bundled MNN backend when supported by the installed APK.
@@ -615,10 +638,10 @@ SPEAK_EOF
   subject)
     photo=""
     out=""
-    accel="cpu"
+    accel=""
     model=""
     floor=""
-    usage_subject() { echo "usage: tai subject --image PHOTO --out MASK.png [--model birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; --out is not needed for sam2-encoder; tai subject --stop cancels)" >&2; exit 2; }
+    usage_subject() { echo "usage: tai subject --image PHOTO --out MASK.png [--model ormbg|u2net|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; without --model the phone chooses; --out is not needed for sam2-encoder; tai subject --stop cancels)" >&2; exit 2; }
     abs_path() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd)" "$1" ;; esac; }
     while [ "$#" -gt 0 ]; do
       case "$1" in
@@ -635,11 +658,12 @@ SPEAK_EOF
       esac
       shift
     done
-    case "$accel" in cpu|gpu|auto) ;; *) echo "tai subject: --accelerator is cpu, gpu or auto" >&2; exit 2 ;; esac
-    case "$model" in ""|birefnet-lite|u2net|ormbg|dis-isnet|sam2-encoder) ;; *) echo "tai subject: --model is birefnet-lite, u2net, ormbg, dis-isnet or sam2-encoder" >&2; exit 2 ;; esac
+    case "$accel" in ""|cpu|gpu|auto) ;; *) echo "tai subject: --accelerator is cpu, gpu or auto" >&2; exit 2 ;; esac
+    case "$model" in ""|ormbg|u2net|sam2-encoder) ;; *) echo "tai subject: --model is ormbg, u2net or sam2-encoder" >&2; exit 2 ;; esac
     { [ -n "$photo" ] && { [ -n "$out" ] || [ "$model" = "sam2-encoder" ]; }; } || usage_subject
     [ -f "$photo" ] || { echo "tai subject: no such photo: $photo" >&2; exit 2; }
-    body="{\"photo\":\"$(json_escape "$photo")\",\"accelerator\":\"$accel\""
+    body="{\"photo\":\"$(json_escape "$photo")\""
+    [ -z "$accel" ] || body="$body,\"accelerator\":\"$accel\""
     [ -z "$out" ] || body="$body,\"output\":\"$(json_escape "$out")\""
     [ -z "$model" ] || body="$body,\"model\":\"$model\""
     [ -z "$floor" ] || body="$body,\"floorMb\":\"$(json_escape "$floor")\""
@@ -671,6 +695,102 @@ SPEAK_EOF
     fi
     trap - INT TERM
     exit "$rc"
+    ;;
+  layered)
+    sub="${1:-status}"
+    [ "$#" -eq 0 ] || shift
+    usage_layered() { echo "usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again)" >&2; exit 2; }
+    case "$sub" in make|remove|apply) ;; *) [ "$#" -eq 0 ] || usage_layered ;; esac
+    case "$sub" in
+      status) get_json /v1/ai/layered ;;
+      cancel) post_json /v1/ai/layered/cancel '{}' ;;
+      delete) post_json /v1/ai/layered/delete '{}' ;;
+      list) get_json /v1/ai/layered/photos ;;
+      clear) post_json /v1/ai/layered/clear '{}' ;;
+      apply)
+        [ "$#" -eq 1 ] || usage_layered
+        post_json /v1/ai/layered/apply "{\"id\":\"$(json_escape "$1")\"}"
+        ;;
+      remove)
+        [ "$#" -eq 1 ] || usage_layered
+        post_json /v1/ai/layered/remove "{\"id\":\"$(json_escape "$1")\"}"
+        ;;
+      make)
+        photo=""
+        level=""
+        retry=""
+        while [ "$#" -gt 0 ]; do
+          case "$1" in
+            --image) shift; [ "$#" -gt 0 ] || usage_layered; case "$1" in /*) photo="$1" ;; *) photo="$(pwd)/$1" ;; esac ;;
+            --level) shift; [ "$#" -gt 0 ] || usage_layered; level="$1" ;;
+            --id) shift; [ "$#" -gt 0 ] || usage_layered; retry="$1" ;;
+            --stop) post_json /v1/ai/layered/make/cancel '{}'; exit $? ;;
+            *) usage_layered ;;
+          esac
+          shift
+        done
+        { [ -n "$photo" ] || [ -n "$retry" ]; } || usage_layered
+        [ -z "$photo" ] || [ -f "$photo" ] || { echo "tai layered: no such photo: $photo" >&2; exit 2; }
+        case "$level" in ""|[01]|0.[0-9]*|1.0*) ;; *) echo "tai layered: --level is a number from 0 to 1" >&2; exit 2 ;; esac
+        body="{\"photo\":\"$(json_escape "$photo")\""
+        [ -z "$level" ] || body="$body,\"level\":$level"
+        [ -z "$retry" ] || body="$body,\"id\":\"$(json_escape "$retry")\""
+        # A make lasts from seconds to minutes (and the first one downloads the models, mobile data allowed).
+        # Ctrl-C asks the app to stop it and this command leaves at once.
+        CURL_MAKE="--fail-with-body -sS --connect-timeout 2 --max-time 7200"
+        trap 'post_json /v1/ai/layered/make/cancel "{}" >/dev/null 2>&1; exit 130' INT TERM
+        if [ "$OUTPUT_MODE" = "text" ]; then
+          marker=$(mktemp "${TMPDIR:-$HOME}/tai-layered.XXXXXX") || exit 1
+          body="$body,\"stream\":true}"
+          curl $CURL_MAKE -N -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "X-TAI-Output: text" --data "$body" "$BASE/v1/ai/layered/make" 2>&1 | while IFS= read -r line; do
+            case "$line" in
+              "step "*) rest="${line#step }"; name="${rest%% *}"; rest="${rest#* }"; printf '\r%s... %s%%   ' "$name" "${rest%% *}" >&2 ;;
+              "done "*) printf '\n' >&2; rest="${line#done }"; echo "Layered photo ${rest%% *}"; echo "Folder ${rest#* }"; echo ok > "$marker" ;;
+              "measure "*) echo "${line#measure }" ;;
+              "cancelled"*) printf '\n' >&2; echo "Cancelled." >&2 ;;
+              "error "*) printf '\n' >&2; echo "tai layered: ${line#error }" >&2 ;;
+              *) [ -z "$line" ] || echo "tai layered: $line" >&2 ;;
+            esac
+          done
+          if [ -s "$marker" ]; then rc=0; else rc=1; fi
+          rm -f "$marker"
+        else
+          body="$body}"
+          if resp=$(curl $CURL_MAKE -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data "$body" "$BASE/v1/ai/layered/make"); then rc=0; else rc=$?; fi
+          printf '%s\n' "$resp"
+          if [ "$rc" -eq 0 ]; then case "$resp" in *'"ok":true'*) ;; *) rc=1 ;; esac; fi
+        fi
+        trap - INT TERM
+        exit "$rc"
+        ;;
+      download)
+        # A set is a few hundred MB: the run lasts minutes. Ctrl-C asks the app to stop the download.
+        CURL_LAYERED="--fail-with-body -sS --connect-timeout 2 --max-time 7200"
+        trap 'post_json /v1/ai/layered/cancel "{}" >/dev/null 2>&1; exit 130' INT TERM
+        if [ "$OUTPUT_MODE" = "text" ]; then
+          marker=$(mktemp "${TMPDIR:-$HOME}/tai-layered.XXXXXX") || exit 1
+          curl $CURL_LAYERED -N -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "X-TAI-Output: text" --data '{"allowMetered":true,"stream":true}' "$BASE/v1/ai/layered/download" 2>&1 | while IFS= read -r line; do
+            case "$line" in
+              "size "*) printf 'Downloading %s MB...\n' "${line#size }" >&2 ;;
+              "download "*) printf '\r%s%%   ' "${line#download }" >&2 ;;
+              "done"*) printf '\n' >&2; echo "Layered photo models are on this phone."; echo ok > "$marker" ;;
+              "cancelled"*) printf '\n' >&2; echo "Cancelled." >&2 ;;
+              "error "*) printf '\n' >&2; echo "tai layered: ${line#error }" >&2 ;;
+              *) [ -z "$line" ] || echo "tai layered: $line" >&2 ;;
+            esac
+          done
+          if [ -s "$marker" ]; then rc=0; else rc=1; fi
+          rm -f "$marker"
+        else
+          if resp=$(curl $CURL_LAYERED -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data '{"allowMetered":true}' "$BASE/v1/ai/layered/download"); then rc=0; else rc=$?; fi
+          printf '%s\n' "$resp"
+          if [ "$rc" -eq 0 ]; then case "$resp" in *'"ok":true'*) ;; *) rc=1 ;; esac; fi
+        fi
+        trap - INT TERM
+        exit "$rc"
+        ;;
+      *) usage_layered ;;
+    esac
     ;;
   doctor)
     get_json /v1/ai/runtime
