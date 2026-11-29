@@ -292,4 +292,20 @@ public class AppMenuGeometryTest {
         assertEquals(800 - 16, AppMenuGeometry.sideWindowHeight(900, 800, 4, 8, scrolls));
         assertTrue(scrolls[0]);
     }
+
+    @Test
+    public void aBlockSlabKeepsItsContentCornerInsideTheArc() {
+        float radius = AppMenuGeometry.OUTER_RADIUS_DP;
+        float side = AppMenuGeometry.ROW_PADDING_DP;
+        float inset = AppMenuGeometry.blockCornerInsetPx(radius, side);
+        // The content's corner (side, inset) is on or inside the arc around (radius, radius).
+        float dx = radius - side;
+        float dy = radius - inset;
+        assertTrue(dx * dx + dy * dy <= radius * radius + 1e-3);
+        assertTrue("one pixel less would poke out", inset > 0f);
+        // Flush against the side, the whole radius is needed; once the side clears the arc, none.
+        assertEquals(radius, AppMenuGeometry.blockCornerInsetPx(radius, 0f), 1e-4);
+        assertEquals(0f, AppMenuGeometry.blockCornerInsetPx(radius, radius), 0f);
+        assertEquals(0f, AppMenuGeometry.blockCornerInsetPx(0f, 4f), 0f);
+    }
 }
