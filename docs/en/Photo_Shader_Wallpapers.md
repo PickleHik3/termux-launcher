@@ -53,6 +53,12 @@ Tap **Choose depth image** under the **Photo** row and pick any greyscale image 
 with the same framing, white near. If you change the photo afterwards the depth line says **May not
 match the new photo**: tap **Generate** for a new one, or **Remove** it.
 
+## Moving between pages
+
+A shader is told how far along your pages you are, from 0 at the first page to 1 at the last. With
+the tiling desktop on, the AI page counts as the first page, to the left of Home page 1, so Home page
+1 sits a step in from 0.
+
 ## Without depth
 
 **Remove** takes the depth image away. The shader then works from the photo alone, and the wallpaper
