@@ -115,6 +115,17 @@ public final class ControlBarLegibility {
         return GlassInk.faceInk(face, themeInk, target);
     }
 
+    /**
+     * The card's tint and the bar's ink on {@code face} ({@link ControlBarTint}): the same kept face
+     * that chooses the ink nudges the tint within its bounded range. Nothing is measured; with no
+     * face the look's tint and the theme's ink stand.
+     */
+    @NonNull
+    public static ControlBarTint.Result tinted(@ColorInt int face, @ColorInt int lookTint,
+                                               @ColorInt int themeInk, double target) {
+        return ControlBarTint.decide(face, lookTint, themeInk, target);
+    }
+
     /** What the bar's face depends on beyond the wallpaper and its rect: its Opacity, Blur and the tint. */
     public static int look(int opacityPercent, int blurDp, int tintPercent) {
         return (opacityPercent * 131 + blurDp) * 31 + tintPercent;
