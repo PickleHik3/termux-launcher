@@ -11,8 +11,7 @@ import androidx.annotation.NonNull;
 import com.termux.ai.LayeredMakeJob.Result;
 import com.termux.ai.LayeredMakeJob.Step;
 import com.termux.ai.LayeredMakeJob.SubjectResult;
-import com.termux.app.chrome.scene.LayeredStore;
-import com.termux.app.chrome.scene.LayeredStore.Front;
+import com.termux.ai.LayeredStore.Front;
 
 import org.junit.Before;
 import org.junit.Rule;

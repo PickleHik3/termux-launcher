@@ -1,4 +1,4 @@
-package com.termux.app.chrome.scene;
+package com.termux.ai;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -12,8 +12,8 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 
-import com.termux.app.chrome.scene.LayeredStore.Choices;
-import com.termux.app.chrome.scene.LayeredStore.Front;
+import com.termux.ai.LayeredStore.Choices;
+import com.termux.ai.LayeredStore.Front;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -43,7 +43,6 @@ public class LayeredStoreTest {
     public void aLayeredPhotoLivesBesideTheShadersInItsOwnFolder() {
         File dir = LayeredStore.dir(context, "lab1");
         assertEquals(new File(new File(new File(context.getFilesDir(), "wallpaper"), "layered"), "lab1"), dir);
-        assertEquals(new File(context.getFilesDir(), "wallpaper"), ShaderStore.shadersDir(context).getParentFile());
     }
 
     @Test(expected = IllegalArgumentException.class)
@@ -55,7 +54,7 @@ public class LayeredStoreTest {
     public void everyMakeGetsANewSafeId() {
         String a = LayeredStore.newId();
         assertTrue(a.startsWith("l"));
-        assertTrue(WallpaperMotion.safeName(a));
+        assertTrue(LayeredStore.safeName(a));
         // Ids made in different milliseconds differ; two in one millisecond may collide only by chance.
         boolean differ = false;
         for (int i = 0; i < 50 && !differ; i++) differ = !a.equals(LayeredStore.newId());

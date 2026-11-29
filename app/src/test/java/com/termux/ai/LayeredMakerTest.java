@@ -9,7 +9,6 @@ import androidx.annotation.NonNull;
 
 import com.termux.ai.LayeredMaker.Phase;
 import com.termux.ai.LayeredMaker.State;
-import com.termux.app.chrome.scene.LayeredStore;
 
 import org.json.JSONObject;
 import org.junit.Before;

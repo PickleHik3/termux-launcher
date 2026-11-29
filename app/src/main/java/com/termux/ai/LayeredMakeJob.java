@@ -3,9 +3,8 @@ package com.termux.ai;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.chrome.scene.LayeredStore;
-import com.termux.app.chrome.scene.LayeredStore.Choices;
-import com.termux.app.chrome.scene.LayeredStore.Front;
+import com.termux.ai.LayeredStore.Choices;
+import com.termux.ai.LayeredStore.Front;
 
 import java.io.File;
 import java.io.IOException;

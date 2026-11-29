@@ -1,4 +1,4 @@
-package com.termux.app.chrome.scene;
+package com.termux.ai;
 
 import android.content.Context;
 
@@ -18,7 +18,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Where a Layered photo's files live, beside {@link ShaderStore}'s shaders: one folder per Layered
+ * Where a Layered photo's files live, beside the shaders: one folder per Layered
  * photo, new id per make.
  *
  * <pre>
@@ -130,6 +130,17 @@ public final class LayeredStore {
 
     private LayeredStore() {}
 
+    /** One path segment: not empty, no separators, not {@code .} or {@code ..}, at most 128 chars. */
+    static boolean safeName(@Nullable String name) {
+        if (name == null || name.isEmpty() || name.length() > 128) return false;
+        if (".".equals(name) || "..".equals(name)) return false;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '/' || c == '\\' || c == '\0' || c == '\n' || c == ':') return false;
+        }
+        return true;
+    }
+
     // ---- Context-based ----------------------------------------------------------------------
 
     @NonNull
@@ -164,11 +175,11 @@ public final class LayeredStore {
 
     @NonNull
     public static File dirIn(@NonNull File root, @NonNull String id) {
-        if (!WallpaperMotion.safeName(id)) throw new IllegalArgumentException("bad layered id");
+        if (!safeName(id)) throw new IllegalArgumentException("bad layered id");
         return new File(root, id);
     }
 
-    /** A new id: safe as a folder name, unique in practice, as {@link ShaderStore#newId} makes them. */
+    /** A new id: safe as a folder name, unique in practice, as the shader store makes them. */
     @NonNull
     public static String newId() {
         return "l" + Long.toString(System.currentTimeMillis(), 36)
@@ -193,7 +204,7 @@ public final class LayeredStore {
         if (dirs == null) return out;
         for (File dir : dirs) {
             String id = dir.getName();
-            if (!dir.isDirectory() || !WallpaperMotion.safeName(id)) continue;
+            if (!dir.isDirectory() || !safeName(id)) continue;
             Choices choices = readChoices(dir);
             if (choices != null && choices.made) out.add(new Entry(id, choices));
         }

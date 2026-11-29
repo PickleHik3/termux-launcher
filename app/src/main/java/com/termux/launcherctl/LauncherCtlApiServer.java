@@ -9,7 +9,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.LayeredMaker;
-import com.termux.app.chrome.scene.LayeredStore;
+import com.termux.ai.LayeredStore;
 import com.termux.ai.TaiApiCompatibility;
 import com.termux.ai.TaiCliFormatter;
 import com.termux.ai.TaiEventLog;

@@ -7,7 +7,6 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.chrome.scene.LayeredStore;
 
 import org.json.JSONException;
 import org.json.JSONObject;
