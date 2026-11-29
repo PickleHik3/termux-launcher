@@ -32,6 +32,8 @@ final class MarkDrawer {
     @Nullable private Typeface mWidestFace;
     @NonNull private final Map<WindowKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
+    /** Scratch for the segments' track and fill, reused every frame. */
+    @NonNull private final float[] mEdges = new float[4];
 
     MarkDrawer(@NonNull BarDrawKit kit, @NonNull Map<WindowKind, Drawable> kindIcons,
                @NonNull ToolDrawer tools) {
@@ -82,6 +84,7 @@ final class MarkDrawer {
                    float stripLeft, float topRowTop, float topRowBottom, long carried) {
         float centre = (topRowTop + topRowBottom) / 2f;
         float markHeight = Math.min(dp(MARK_HEIGHT_DP), topRowBottom - topRowTop);
+        drawTrack(canvas, rows, strip, stripLeft, centre, topRowBottom - topRowTop);
         for (int i = 0; i < strip.count(); i++) {
             ControlBarRows.Mark mark = rows.marks.get(i);
             float l = stripLeft + strip.cellStart(i);
@@ -110,18 +113,44 @@ final class MarkDrawer {
     }
 
     /**
-     * A Home page's number in its cell: the page in front in a capsule-glass segment, the others'
-     * numbers at {@link PageSegments#IDLE_INK} of the ink. Single line; shrunk only when the strip
-     * narrows the cell below the number.
+     * The Home pages' track: one long capsule of the capsule glass behind every page number, drawn
+     * once under the segments (Home's marks are its page numbers, so they stand together).
+     */
+    private void drawTrack(@NonNull Canvas canvas, @NonNull ControlBarRows rows,
+                           @NonNull MarkStrip strip, float stripLeft, float centre, float rowHeight) {
+        int first = -1;
+        int last = -1;
+        for (int i = 0; i < strip.count(); i++) {
+            if (rows.marks.get(i).kind != null) continue;
+            if (first < 0) first = i;
+            last = i;
+        }
+        if (first < 0) return;
+        float height = PageSegments.heightPx(rowHeight, mKit.density);
+        PageSegments.track(stripLeft + strip.cellStart(first), stripLeft + strip.cellEnd(last),
+            PageSegments.top(centre, height), height, mEdges);
+        mScratch.set(mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
+        mKit.capsule.draw(canvas, mScratch, height / 2f, mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
+    }
+
+    /**
+     * A Home page's number in its cell on the track: the page in front over a filled pill
+     * ({@link PageSegments#LIT_FILL} of the ink) inside the track, the others' numbers at
+     * {@link PageSegments#IDLE_INK} of the ink. Single line; shrunk only when the strip narrows
+     * the cell below the number.
      */
     private void drawSegment(@NonNull Canvas canvas, int index, float l, float r, float centre,
                              float rowHeight, boolean lit) {
         float height = PageSegments.heightPx(rowHeight, mKit.density);
         float top = PageSegments.top(centre, height);
         if (lit) {
-            mScratch.set(l, top, r, top + height);
-            mKit.capsule.draw(canvas, mScratch, height / 2f, mKit.capsuleBacking, mKit.ink,
-                CapsuleLook.Role.TOOLS);
+            PageSegments.litFill(l, r, top, height, mKit.density, mEdges);
+            mScratch.set(mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
+            float radius = mScratch.height() / 2f;
+            mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink,
+                Math.round(255f * PageSegments.LIT_FILL)));
+            canvas.drawRoundRect(mScratch, radius, radius, mFill);
         }
         String text = label(index);
         float size = mKit.sp(BarType.SEGMENT_SP);

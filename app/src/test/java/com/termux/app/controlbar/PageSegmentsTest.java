@@ -19,6 +19,30 @@ public class PageSegmentsTest {
         return digits * DIGIT_EM * BarType.px(BarType.SEGMENT_SP, fontScale, DENSITY);
     }
 
+    @Test public void oneTrackRunsFromTheFirstNumberToTheLast() {
+        float cell = PageSegments.cellPx(widestPx(3, 1f), DENSITY);
+        MarkStrip strip = new MarkStrip(3, cell, 2f * DENSITY, 1000f);
+        float[] out = new float[4];
+        PageSegments.track(strip.cellStart(0), strip.cellEnd(2), 10f, 28f * DENSITY, out);
+        assertEquals(strip.cellStart(0), out[0], DELTA);
+        assertEquals(strip.cellEnd(2), out[2], DELTA);
+        assertEquals(10f, out[1], DELTA);
+        assertEquals(10f + 28f * DENSITY, out[3], DELTA);
+    }
+
+    @Test public void thePageInFrontIsFilledInsideTheTrack() {
+        float cell = PageSegments.cellPx(widestPx(3, 1f), DENSITY);
+        float height = 28f * DENSITY;
+        float[] out = new float[4];
+        PageSegments.litFill(100f, 100f + cell, 10f, height, DENSITY, out);
+        float pad = PageSegments.TRACK_PAD_DP * DENSITY;
+        assertEquals(100f + pad, out[0], DELTA);
+        assertEquals(100f + cell - pad, out[2], DELTA);
+        assertEquals(10f + pad, out[1], DELTA);
+        assertEquals(10f + height - pad, out[3], DELTA);
+        assertTrue("the fill stays a pill a number fits in", out[2] - out[0] > 0f);
+    }
+
     @Test public void theyAreHiddenWithOneHomePage() {
         assertFalse(PageSegments.shown(1));
         assertFalse(PageSegments.shown(0));

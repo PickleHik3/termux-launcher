@@ -22,6 +22,10 @@ public final class PageSegments {
     public static final float EDGE_DP = 1f;
     /** The least a number is shrunk to. */
     public static final float MIN_SCALE = 0.6f;
+    /** How far the page in front's fill stands inside the track, in dp. */
+    public static final float TRACK_PAD_DP = 3f;
+    /** The fill under the page in front, of the ink. */
+    public static final float LIT_FILL = 0.3f;
 
     /** Whether the segments show: not with a single Home page. */
     public static boolean shown(int pages) {
@@ -41,6 +45,31 @@ public final class PageSegments {
     /** The segment's top when it is {@code heightPx} tall and centred on {@code centreY}. */
     public static float top(float centreY, float heightPx) {
         return centreY - heightPx / 2f;
+    }
+
+    /**
+     * The track: one long capsule behind every number, from the first cell's start to the last
+     * cell's end, written into {@code out} as {left, top, right, bottom}.
+     */
+    public static void track(float firstStart, float lastEnd, float top, float heightPx,
+                             float[] out) {
+        out[0] = firstStart;
+        out[1] = top;
+        out[2] = Math.max(firstStart, lastEnd);
+        out[3] = top + heightPx;
+    }
+
+    /**
+     * The fill under the page in front: its cell inside the track, {@link #TRACK_PAD_DP} in from
+     * every side, written into {@code out} as {left, top, right, bottom}.
+     */
+    public static void litFill(float cellStart, float cellEnd, float top, float heightPx,
+                               float density, float[] out) {
+        float pad = Math.min(TRACK_PAD_DP * density, Math.min(cellEnd - cellStart, heightPx) / 4f);
+        out[0] = cellStart + pad;
+        out[1] = top + pad;
+        out[2] = Math.max(out[0], cellEnd - pad);
+        out[3] = Math.max(out[1], top + heightPx - pad);
     }
 
     /** The scale a number {@code labelPx} wide is drawn at in a cell {@code cellPx} wide: 1 when it fits. */
