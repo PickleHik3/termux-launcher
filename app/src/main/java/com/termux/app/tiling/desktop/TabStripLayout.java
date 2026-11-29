@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
  * decisions of 2026-11-29): a tab group's header holds its tabs, a single window's its title (icon
  * and name, left-aligned, no capsule), then the drag handle (in the middle of a single window's
  * header, of the free space in a group's), and the window buttons (Minimize, Maximize when it
- * would change anything, Close) in one pill or, where those do not fit, one ⋯ in it that opens the
+ * would change anything, Close), each in its own circle, or, where those do not fit, one ⋯ in it that opens the
  * window menu. Pure: the header applies the answer and asks again whenever the width, the tabs or
  * the shown one change.
  *
@@ -128,7 +128,12 @@ final class TabStripLayout {
             return gripRight > gripLeft;
         }
 
-        /** Where the controls' pill ends: the right inset. */
+        /** Where control {@code k}'s circle and icon are centred: the middle of its 48dp target. */
+        float controlCenterX(int k) {
+            return controlsLeft + target * (k + 0.5f);
+        }
+
+        /** Where the controls end: the right inset. */
         float controlsRight() {
             return controlsLeft + controls() * target;
         }
@@ -155,6 +160,14 @@ final class TabStripLayout {
     /** The capsule's height in px: {@link #CAPSULE_DP}, grown with the text. */
     static float capsulePx(float density, float fontScale) {
         return CAPSULE_DP * textScale(fontScale) * density;
+    }
+
+    /**
+     * A window button's glass circle diameter in px: the capsule's height, so the header's
+     * {@link #INSET_DP} padding stays above and below it, centred on the icon.
+     */
+    static float buttonCirclePx(float density, float fontScale) {
+        return capsulePx(density, fontScale);
     }
 
     /**
