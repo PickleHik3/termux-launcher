@@ -23,6 +23,15 @@ public enum ReadingKind {
         mKey = key;
     }
 
+    /**
+     * Whether the pill shows this reading as part of the glyph cluster (CPU, RAM and battery as
+     * fills, the weather's temperature) rather than on its own: choosing any of the four shows all
+     * four, so every stored choice still reaches its reading.
+     */
+    public boolean isGlyph() {
+        return this == CPU || this == RAM || this == BATTERY || this == WEATHER;
+    }
+
     /** The stored word. */
     @NonNull
     public String key() {

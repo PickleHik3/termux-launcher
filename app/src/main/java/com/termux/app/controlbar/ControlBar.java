@@ -945,6 +945,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public void onAll(@NonNull ReadingSet set) {
                 if (mReadingCard != null) mReadingCard.bind(set);
             }
+
+            @Override public void onGlyphs(@NonNull ReadingGlyphs glyphs) {
+                mView.setReadingGlyphs(glyphs);
+            }
         });
         mReadings.refresh();
     }
@@ -1001,7 +1005,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onReading() {
-        if (mReadings != null) mReadings.next();
+        if (mReadings == null) return;
+        // The glyphs carry no numbers, so a tap on them opens the card of every reading, which has
+        // the exact ones; a reading that stands alone (GPU, media) still steps to the next.
+        if (mReadings.shownKind().isGlyph()) onReadingHeld(mView.readingCell());
+        else mReadings.next();
     }
 
     @Override
