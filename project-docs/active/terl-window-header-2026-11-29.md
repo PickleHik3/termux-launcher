@@ -20,3 +20,17 @@ terminal tabs", v1.0). Build it as written, with these decisions:
 - **Narrow:** below the width where tabs, dots and three buttons fit, the buttons fold into one ⋯ that opens
   the window menu (Minimize, Maximize, Close and the existing items).
 - **Overflow:** the spec's scrolling strip replaces the "+N" chip.
+
+After the first pong round (2026-11-29):
+
+- **Padding and corners:** one 10dp padding above the capsules, before the first and after the last
+  control (the 56dp header keeps its 36dp capsule and 48dp touch row). Every capsule's corner is the
+  window's resolved corner less that padding (concentric), at least 4dp, at most half the capsule.
+- **Tabs:** while every tab keeps the expanded width (n·88 + (n−1)·4 dp) they all expand equally; the
+  grip's least room yields to them. The shown tab is never wider than its room.
+- **Maximize** stands on the header and in the window menu only where maximising would change the
+  window's bounds; a maximised window always shows Restore.
+- **Minimize** on a tab group minimises the whole group; any of its marks brings back the same tabs,
+  order, shown tab and width.
+- **Touch:** each control presses only on its own 48dp square, the grip on its drawn dots padded towards
+  48dp, a tab on its capsule; the inset and the gaps take nothing.
