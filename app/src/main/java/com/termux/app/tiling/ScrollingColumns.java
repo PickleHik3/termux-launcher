@@ -126,7 +126,10 @@ public final class ScrollingColumns {
         }
     }
 
-    /** A tab group's strip along the top of its column: its windows in order, the shown one, in strip coordinates. */
+    /**
+     * A tab group's strip: its windows in order, the shown one, and the band along the top of the
+     * shown window's frame the window draws its tabs in, in strip coordinates.
+     */
     public static final class TabStrip {
         @NonNull public final long[] windows;
         public final long shown;
@@ -145,7 +148,7 @@ public final class ScrollingColumns {
         }
     }
 
-    /** A layout with each tab group's shown window under its strip, and the strips. */
+    /** A layout with each tab group's strip over the top of its shown window, and the strips. */
     public static final class Tabbed {
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
         @NonNull public final List<TabStrip> strips;
@@ -164,35 +167,28 @@ public final class ScrollingColumns {
 
     /**
      * {@code layout} with a tab strip {@code stripPx} tall over each tab group of {@code workspace}
-     * (two windows or more): the strip takes the top of the group's column and the shown window
-     * stands below it (ADR 0045, Auto keeps tab groups in the row). {@code layout} itself, with no
-     * strips, when the Workspace has no tab group.
+     * (two windows or more): the shown window keeps its whole place in the row (ADR 0045, Auto
+     * keeps tab groups in the row) and the strip is the top of its frame, which draws the tabs as
+     * its own top bar, so the group is one shape. The layout's placements are {@code layout}'s.
      */
     @NonNull
     public static Tabbed withTabStrips(@NonNull TilingWorkspace workspace, @NonNull ScrollingLayoutPolicy.Layout layout,
                                        float stripPx) {
         List<TabStrip> strips = null;
-        List<ScrollingLayoutPolicy.Placement> placements = null;
         for (TileGroup group : workspace.groups()) {
             if (group.mode() != TileGroup.Mode.TABS || group.windows().size() < 2 || group.active().isMinimised()) continue;
             long shown = group.active().id();
-            for (int i = 0; i < layout.placements.size(); i++) {
-                ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 if (p.windowId != shown) continue;
-                if (strips == null) {
-                    strips = new ArrayList<>();
-                    placements = new ArrayList<>(layout.placements);
-                }
+                if (strips == null) strips = new ArrayList<>();
                 float stripBottom = Math.min(p.bottom, p.top + Math.max(0f, stripPx));
                 long[] ids = new long[group.windows().size()];
                 for (int w = 0; w < ids.length; w++) ids[w] = group.windows().get(w).id();
                 strips.add(new TabStrip(ids, shown, p.left, p.top, p.right, stripBottom));
-                placements.set(i, new ScrollingLayoutPolicy.Placement(p.windowId, p.column, p.row,
-                    p.left, stripBottom, p.right, p.bottom));
             }
         }
         if (strips == null) return Tabbed.none(layout);
-        return new Tabbed(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth), strips);
+        return new Tabbed(layout, strips);
     }
 
     @NonNull

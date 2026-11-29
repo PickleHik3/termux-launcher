@@ -2,4 +2,6 @@
 <resources>
     <!-- The tiling desktop (#418): the button an empty Workspace shows. -->
     <string name="tiling_new_terminal">New terminal</string>
+    <!-- A tab group's bar, too narrow for every tab: the tab that lists the rest (+3). -->
+    <string name="tiling_tab_more">+%1$d</string>
 </resources>
