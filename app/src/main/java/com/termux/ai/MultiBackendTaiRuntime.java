@@ -305,6 +305,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
             }
             depthRun = maker;
         }
+        // A depth run needs the memory a warm tap decoder holds.
+        tapper.release();
         residency.register(TaiResidency.Entry.vision(spec));
         residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
         try {
@@ -354,6 +356,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
             }
             subjectRun = maker;
         }
+        // A subject or encoder run needs the memory a warm tap decoder holds.
+        tapper.release();
         residency.register(TaiResidency.Entry.vision(spec));
         residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
         try {
@@ -368,17 +372,19 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
 
     /** The tap-to-choose tap in flight, if any; it holds the same slot as a subject run. */
     @Nullable private SubjectTapper tapRun;
+    /** The one tapper of this process: it keeps the decoder and a photo's features warm between taps. */
+    private final SubjectTapper tapper = new SubjectTapper();
 
     /**
      * One tap of tap-to-choose ({@link SubjectTapper}): the decoder on the CPU, registered busy for
      * the tap only. Refused as {@link #CODE_DEPTH_BUSY} while a subject run or another tap holds the slot.
+     * The decoder and the photo's features stay loaded for the next tap until {@link #endTaps}.
      */
     @NonNull
     public SubjectMaker.Result tapSubject(@NonNull TaiModelSpec spec, @NonNull File decoder, @NonNull File constants,
                                           @NonNull File features, float x, float y, @NonNull File out,
                                           @NonNull SubjectMemoryGuard.Probe memory,
                                           @NonNull SubjectMemoryGuard.Killer killer) {
-        SubjectTapper tapper = new SubjectTapper(memory, killer);
         synchronized (subjectLock) {
             if (subjectRun != null || tapRun != null) {
                 return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id,
@@ -389,13 +395,20 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         residency.register(TaiResidency.Entry.vision(spec));
         residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
         try {
-            return tapper.tap(spec.id, decoder, constants, features, x, y, out);
+            return tapper.tap(spec.id, decoder, constants, features, x, y, out, memory, killer);
         } finally {
             residency.deregister(TaiResidency.Kind.VISION, spec.id);
             synchronized (subjectLock) {
                 tapRun = null;
             }
         }
+    }
+
+    /** Lets go of the decoder and features kept warm between taps (after a tap in flight); true when any were held. */
+    public boolean endTaps() {
+        boolean held = tapper.isWarm();
+        tapper.release();
+        return held;
     }
 
     /** Stops the subject run or the tap in flight; false when none is running. */

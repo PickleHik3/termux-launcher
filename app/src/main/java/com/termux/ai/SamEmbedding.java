@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
@@ -26,7 +27,21 @@ public final class SamEmbedding {
     /** The file in a Layered photo's folder. */
     public static final String FILE = "objects.bin";
     static final int MAGIC = 0x454D4153; // "SAME" read little endian
-    static final int VERSION = 1;
+    /** 2: made on the CPU only; a version 1 file may hold a GPU run's unusable features. */
+    static final int VERSION = 2;
+
+    /** True when {@code file} is a whole features file of this version; anything else is made again. */
+    static boolean isCurrent(@androidx.annotation.NonNull java.io.File file) {
+        if (!file.isFile() || file.length() != BYTES) return false;
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(file))) {
+            byte[] head = new byte[8];
+            in.readFully(head);
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            return buffer.getInt() == MAGIC && buffer.getInt() == VERSION;
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
     /** The three feature maps' shapes, in the decoder's input order. */
     static final int[][] SHAPES = {{1, 256, 64, 64}, {1, 64, 128, 128}, {1, 32, 256, 256}};
     /** Values in all three. */
@@ -101,6 +116,45 @@ public final class SamEmbedding {
                 out[t] = values;
             }
             return out;
+        }
+    }
+
+    /**
+     * The three feature maps of {@code in} decoded straight into {@code targets} (one per map, in
+     * {@link #SHAPES}'s order, each with room for its map from position 0), so a warm tap holds
+     * the features once, in the decoder's own input buffers. Throws when the file is not one.
+     */
+    public static void readInto(@NonNull File in, @NonNull FloatBuffer[] targets) throws IOException {
+        readInto(in, SHAPES, targets);
+    }
+
+    static void readInto(@NonNull File in, @NonNull int[][] shapes, @NonNull FloatBuffer[] targets) throws IOException {
+        if (targets.length != shapes.length) throw new IOException("expected " + shapes.length + " targets");
+        ByteBuffer chunk = ByteBuffer.allocate(CHUNK).order(ByteOrder.LITTLE_ENDIAN);
+        try (FileChannel channel = FileChannel.open(in.toPath(), StandardOpenOption.READ)) {
+            long expected = 12L + 16L * shapes.length;
+            for (int[] shape : shapes) expected += 2L * elements(shape);
+            if (channel.size() != expected) throw new IOException("embedding file is " + channel.size() + " bytes");
+            chunk.limit(0);
+            fill(chunk, channel);
+            if (chunk.getInt() != MAGIC || chunk.getInt() != VERSION || chunk.getInt() != shapes.length) {
+                throw new IOException("not an embedding file");
+            }
+            for (int[] shape : shapes) {
+                int[] found = {chunk.getInt(), chunk.getInt(), chunk.getInt(), chunk.getInt()};
+                if (!Arrays.equals(found, shape)) throw new IOException("unexpected shape " + Arrays.toString(found));
+            }
+            for (int t = 0; t < shapes.length; t++) {
+                FloatBuffer target = targets[t];
+                int n = elements(shapes[t]);
+                if (target.capacity() < n) throw new IOException("target " + t + " holds " + target.capacity());
+                target.clear();
+                for (int i = 0; i < n; i++) {
+                    if (chunk.remaining() < 2) fill(chunk, channel);
+                    target.put(SamMath.toFloat(chunk.getShort()));
+                }
+                target.rewind();
+            }
         }
     }
 

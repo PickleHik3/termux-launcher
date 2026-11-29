@@ -371,6 +371,11 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             Context app = getApplicationContext();
             WORKER.execute(() -> LayeredTapping.cancel(app));
         }
+        if (draft != null && isFinishing()) {
+            // Done tapping: the decoder and the photo's features kept warm between taps are let go.
+            Context app = getApplicationContext();
+            WORKER.execute(() -> LayeredTapping.endTaps(app));
+        }
         mScreen.preview.setTapListener(null);
         mScreen.preview.setPhoto(null, null);
         mScreen.preview.setDepth(null);
@@ -1049,6 +1054,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 if (d == null) return;
                 setClockDraft(new LayeredStore.Clock(d.on, (String) v.getTag(), d.size, d.height, d.colour, 0,
                     d.date));
+                mScreen.preview.showClockHint();
             });
         }
         for (int i = 0; i < screen.colours.getChildCount(); i++) {
@@ -1058,6 +1064,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 if (d == null) return;
                 int colour = photo ? 0 : (Integer) v.getTag();
                 setClockDraft(new LayeredStore.Clock(d.on, d.face, d.size, d.height, colour, 0, d.date));
+                mScreen.preview.showClockHint();
             });
         }
         SeekBar.OnSeekBarChangeListener drag = new SeekBar.OnSeekBarChangeListener() {
@@ -1070,9 +1077,14 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                     size ? d.height : share, d.colour, 0, d.date));
             }
 
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            // While the clock is dragged its whole outline shows over the subject, then fades to the true cut.
+            @Override public void onStartTrackingTouch(SeekBar bar) {
+                mScreen.preview.setClockDragging(true);
+            }
 
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                mScreen.preview.setClockDragging(false);
+            }
         };
         screen.clockSize.setOnSeekBarChangeListener(drag);
         screen.clockHeight.setOnSeekBarChangeListener(drag);

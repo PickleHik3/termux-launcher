@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.text.Layout;
+import android.view.Gravity;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -825,6 +826,55 @@ public abstract class WallpaperPickerPageTestBase {
         // Switched off, only the switch stays.
         screen.showClock(com.termux.ai.LayeredStore.Clock.OFF, 0);
         assertEquals(View.GONE, screen.clockControls.getVisibility());
+    }
+
+    @Test
+    public void theMakingScreensPreviewTakesMostOfTheRoomAtEveryFontScale() {
+        for (float scale : new float[] {1f, 2f}) {
+            android.content.res.Configuration config = new android.content.res.Configuration(
+                mThemed.getResources().getConfiguration());
+            config.fontScale = scale;
+            android.content.Context scaled = new ContextThemeWrapper(
+                mActivity.createConfigurationContext(config), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+            LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+            screen.step.setText(R.string.layered_photo_title);
+            screen.message.setText(R.string.layered_photo_ready);
+            screen.tapBox.setVisibility(View.VISIBLE);
+            screen.extras.setVisibility(View.VISIBLE);
+            screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+            LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+            LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
+            layOut(screen.root);
+            View body = (View) screen.preview.getParent();
+            View controls = ((ViewGroup) body).getChildAt(1);
+            if (body.getWidth() > body.getHeight()) {
+                assertEquals("beside: the preview is the full height", body.getHeight(), screen.preview.getHeight());
+                assertTrue("beside: the preview takes most of the width",
+                    screen.preview.getWidth() >= body.getWidth() / 2);
+                assertTrue(screen.preview.getRight() <= controls.getLeft() || controls.getRight() <= screen.preview.getLeft());
+            } else {
+                assertTrue("under: the preview takes most of the height at " + scale,
+                    screen.preview.getHeight() >= Math.round(body.getHeight() * (1f - LayeredPreviewRoom.SHARE)) - 1);
+                assertEquals(screen.preview.getBottom(), controls.getTop());
+                assertTrue(controls.getBottom() <= body.getHeight());
+            }
+            assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        }
+    }
+
+    @Test
+    public void theColourRowsLabelSitsOnTheSwatchesLine() {
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(mThemed);
+        screen.extras.setVisibility(View.VISIBLE);
+        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        layOut(screen.root);
+        TextView label = screen.fromPhoto;
+        View swatch = screen.colours.getChildAt(1);
+        float swatchMiddle = swatch.getTop() + swatch.getHeight() / 2f;
+        float labelMiddle = label.getTop() + label.getHeight() / 2f;
+        assertEquals("the label's box is centred on the swatches", swatchMiddle, labelMiddle, dp(1));
+        assertEquals("its text is centred in its box", Gravity.CENTER_VERTICAL,
+            label.getGravity() & Gravity.VERTICAL_GRAVITY_MASK);
     }
 
     @Test

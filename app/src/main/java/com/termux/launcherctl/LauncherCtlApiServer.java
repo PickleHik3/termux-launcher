@@ -10,6 +10,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.LayeredMaker;
 import com.termux.ai.LayeredStore;
+import com.termux.ai.LayeredTapping;
 import com.termux.ai.TaiApiCompatibility;
 import com.termux.ai.TaiCliFormatter;
 import com.termux.ai.TaiEventLog;
@@ -826,6 +827,8 @@ public class LauncherCtlApiServer {
                 return maybeTextResponse(request, "layered-remove", layeredRemove(context, request));
             } else if ("POST".equals(request.method) && "/v1/ai/layered/apply".equals(request.path)) {
                 return maybeTextResponse(request, "layered-apply", layeredApply(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/tap".equals(request.path)) {
+                return maybeTextResponse(request, "layered-tap", layeredTap(context, request));
             } else if ("POST".equals(request.method) && "/v1/ai/layered/clear".equals(request.path)) {
                 return maybeTextResponse(request, "layered-clear", layeredClear(context));
             }
@@ -2226,6 +2229,7 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/ai/layered/remove", new SimpleRateLimiter(12, 60_000));
         rateLimiters.put("POST:/v1/ai/layered/apply", new SimpleRateLimiter(6, 60_000));
         rateLimiters.put("POST:/v1/ai/layered/clear", new SimpleRateLimiter(6, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/tap", new SimpleRateLimiter(30, 60_000));
         // Voice input sends one request per spoken phrase; a fast talker is a few per second.
         rateLimiters.put("POST:/v1/audio/transcriptions", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/api/version", new SimpleRateLimiter(120, 60_000));
@@ -2423,6 +2427,7 @@ public class LauncherCtlApiServer {
             "  tai layered make --stop\n" +
             "  tai layered list\n" +
             "  tai layered remove ID\n" +
+            "  tai layered tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]\n" +
             "  tai layered apply ID\n" +
             "  tai layered clear\n" +
             "  tai doctor\n" +
@@ -3080,8 +3085,8 @@ public class LauncherCtlApiServer {
             "  layered)\n" +
             "    sub=\"${1:-status}\"\n" +
             "    [ \"$#\" -eq 0 ] || shift\n" +
-            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again)\" >&2; exit 2; }\n" +
-            "    case \"$sub\" in make|remove|apply) ;; *) [ \"$#\" -eq 0 ] || usage_layered ;; esac\n" +
+            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again; tap runs one tap of choosing what is in front, X and Y from 0 to 1, and prints its scores and times without saving it, --out writes its mask)\" >&2; exit 2; }\n" +
+            "    case \"$sub\" in make|remove|apply|tap) ;; *) [ \"$#\" -eq 0 ] || usage_layered ;; esac\n" +
             "    case \"$sub\" in\n" +
             "      status) get_json /v1/ai/layered ;;\n" +
             "      cancel) post_json /v1/ai/layered/cancel '{}' ;;\n" +
@@ -3091,6 +3096,30 @@ public class LauncherCtlApiServer {
             "      apply)\n" +
             "        [ \"$#\" -eq 1 ] || usage_layered\n" +
             "        post_json /v1/ai/layered/apply \"{\\\"id\\\":\\\"$(json_escape \"$1\")\\\"}\"\n" +
+            "        ;;\n" +
+            "      tap)\n" +
+            "        [ \"$#\" -ge 3 ] || usage_layered\n" +
+            "        tap_id=\"$1\"; tap_x=\"$2\"; tap_y=\"$3\"; shift 3\n" +
+            "        tap_add=true\n" +
+            "        tap_out=\"\"\n" +
+            "        tap_remake=\"\"\n" +
+            "        while [ \"$#\" -gt 0 ]; do\n" +
+            "          case \"$1\" in\n" +
+            "            --remove) tap_add=false ;;\n" +
+            "            --out) shift; [ \"$#\" -gt 0 ] || usage_layered; case \"$1\" in /*) tap_out=\"$1\" ;; *) tap_out=\"$(pwd)/$1\" ;; esac ;;\n" +
+            "            --remake) shift; [ \"$#\" -gt 0 ] || usage_layered; case \"$1\" in cpu|gpu) tap_remake=\"$1\" ;; *) usage_layered ;; esac ;;\n" +
+            "            *) usage_layered ;;\n" +
+            "          esac\n" +
+            "          shift\n" +
+            "        done\n" +
+            "        for tap_v in \"$tap_x\" \"$tap_y\"; do\n" +
+            "          case \"$tap_v\" in *[!0-9.]*|\"\") echo \"tai layered: X and Y are numbers from 0 to 1 across the photo\" >&2; exit 2 ;; esac\n" +
+            "          case \"$tap_v\" in [01]|0.[0-9]*|1.0*) ;; *) echo \"tai layered: X and Y are numbers from 0 to 1 across the photo\" >&2; exit 2 ;; esac\n" +
+            "        done\n" +
+            "        body=\"{\\\"id\\\":\\\"$(json_escape \"$tap_id\")\\\",\\\"x\\\":$tap_x,\\\"y\\\":$tap_y,\\\"add\\\":$tap_add\"\n" +
+            "        [ -z \"$tap_out\" ] || body=\"$body,\\\"out\\\":\\\"$(json_escape \"$tap_out\")\\\"\"\n" +
+            "        [ -z \"$tap_remake\" ] || body=\"$body,\\\"remake\\\":\\\"$tap_remake\\\"\"\n" +
+            "        post_json_long /v1/ai/layered/tap \"$body}\"\n" +
             "        ;;\n" +
             "      remove)\n" +
             "        [ \"$#\" -eq 1 ] || usage_layered\n" +
@@ -5062,6 +5091,61 @@ public class LauncherCtlApiServer {
         }
         return new JSONObject().put("ok", gone).put("removed", gone && existed)
             .put("code", gone ? "" : "write_failed").put("message", gone ? "" : "It could not be removed.");
+    }
+
+    /**
+     * POST /v1/ai/layered/tap {@code {id, x, y, add, out?, remake?}}: one tap of tap-to-choose on a
+     * made Layered photo, as the making screen runs it, without saving it into the photo: the
+     * object's mask goes to {@code out} (a 256 x 256 grey PNG over the whole photo) when given.
+     * {@code remake} ({@code cpu} or {@code gpu}) makes the photo's features again on that
+     * accelerator first. Answers {@code {ok, code, message, id, x, y, add, out, tap, encoded,
+     * frontPercentBefore, frontPercentAfter}}; {@code tap.detail} holds the decoder's three scores,
+     * the mask's coverage, the features' figures and whether the decoder was warm.
+     */
+    private JSONObject layeredTap(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String id = body.optString("id", "").trim();
+        double x = body.optDouble("x", Double.NaN);
+        double y = body.optDouble("y", Double.NaN);
+        boolean add = body.optBoolean("add", true);
+        String outPath = body.optString("out", "").trim();
+        String remake = body.optString("remake", "").trim();
+        JSONObject reply = new JSONObject().put("id", id).put("x", x).put("y", y).put("add", add);
+        if (id.isEmpty() || !(x >= 0.0 && x <= 1.0) || !(y >= 0.0 && y <= 1.0)
+            || !(remake.isEmpty() || "cpu".equals(remake) || "gpu".equals(remake))
+            || !(outPath.isEmpty() || outPath.startsWith("/"))) {
+            return reply.put("ok", false).put("code", "bad_request")
+                .put("message", "An id, x and y from 0 to 1, an absolute --out path and --remake cpu or gpu are what it takes.");
+        }
+        try {
+            LayeredStore.dir(context, id);
+        } catch (IllegalArgumentException e) {
+            return reply.put("ok", false).put("code", "bad_request").put("message", "That is not a Layered photo id.");
+        }
+        if (LayeredMaker.get(context).isMaking(id)) {
+            return reply.put("ok", false).put("code", "make_busy")
+                .put("message", "That Layered photo is being made. Wait for it, or stop it first.");
+        }
+        File out = outPath.isEmpty() ? new File(context.getCacheDir(), "layered-tap-probe.png") : new File(outPath);
+        LayeredTapping.Outcome outcome = LayeredTapping.tapTo(context, id, (float) x, (float) y, out,
+            remake.isEmpty() ? null : remake, () -> { });
+        if (outcome.encoded != null) reply.put("encoded", outcome.encoded.toJson());
+        if (outcome.result != null) {
+            reply.put("tap", outcome.result.toJson());
+            reply.put("message", outcome.result.message);
+        }
+        if (outcome.ok) {
+            double[] front = LayeredTapping.frontWith(context, id, out, (float) x, (float) y, add);
+            if (front != null) reply.put("frontPercentBefore", front[0]).put("frontPercentAfter", front[1]);
+        } else if (!reply.has("message") || reply.optString("message").isEmpty()) {
+            reply.put("message", LayeredTapping.CODE_NOT_TAPPABLE.equals(outcome.code)
+                ? "That Layered photo is not made, or its front is not a subject." : "The tap did not work.");
+        }
+        if (outPath.isEmpty()) {
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+        }
+        return reply.put("ok", outcome.ok).put("code", outcome.code).put("out", outcome.ok ? outPath : "");
     }
 
     /**

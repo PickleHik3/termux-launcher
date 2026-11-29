@@ -49,6 +49,11 @@ public final class LayeredPhotoPreviewView extends View {
     @Nullable private Bitmap mCutPhoto;
     private final RectF mCutShown = new RectF();
 
+    /** The clock's outline over the subject while it is being placed ({@link ClockHint}). */
+    private boolean mClockDragging;
+    private long mClockChangedMs = ClockHint.NEVER;
+    private final Runnable mHintStep = this::invalidate;
+
     // Tap-to-choose (ticket 475).
     /** Hears a tap on the photo, at 0..1 across the photo bitmap. */
     public interface TapListener {
@@ -102,6 +107,12 @@ public final class LayeredPhotoPreviewView extends View {
             default:
                 return true;
         }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(mHintStep);
     }
 
     @Override
@@ -190,6 +201,24 @@ public final class LayeredPhotoPreviewView extends View {
         return true;
     }
 
+    /**
+     * The user is dragging the clock's size or height (true) or let go (false): while dragging the
+     * clock's whole outline shows over the subject, and for a moment after, then fades back to the
+     * true cut. Main thread.
+     */
+    public void setClockDragging(boolean dragging) {
+        if (mClockDragging == dragging) return;
+        mClockDragging = dragging;
+        if (!dragging) mClockChangedMs = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    /** The clock's face or colour just changed: its whole outline shows for a moment. Main thread. */
+    public void showClockHint() {
+        mClockChangedMs = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
     /** The clock this preview shows, or null. */
     @Nullable
     com.termux.ai.LayeredStore.Clock clock() {
@@ -242,6 +271,30 @@ public final class LayeredPhotoPreviewView extends View {
         art.draw(canvas);
         Bitmap front = mFront;
         if (front == null || front.isRecycled() || !mShowFront) return true;
+        drawCut(canvas, photo, front);
+        drawHint(canvas, art);
+        return true;
+    }
+
+    /**
+     * The clock's whole outline over the front, faint, while it is being placed; schedules the next
+     * draw only while the outline is held or fading, so nothing repaints at rest.
+     */
+    private void drawHint(@NonNull Canvas canvas, @NonNull WallpaperClockArt art) {
+        long now = android.os.SystemClock.uptimeMillis();
+        float strength = ClockHint.strength(now, mClockChangedMs, mClockDragging);
+        if (strength > 0f) {
+            int save = canvas.saveLayerAlpha(mShown, Math.round(strength * 255f));
+            art.draw(canvas);
+            canvas.restoreToCount(save);
+        }
+        long next = ClockHint.nextDrawInMs(now, mClockChangedMs, mClockDragging);
+        removeCallbacks(mHintStep);
+        if (next == 0L) postInvalidateOnAnimation();
+        else if (next > 0L) postDelayed(mHintStep, next);
+    }
+
+    private void drawCut(@NonNull Canvas canvas, @NonNull Bitmap photo, @NonNull Bitmap front) {
         if (mCutFor != front || mCutPhoto != photo || !mShown.equals(mCutShown)) {
             mCutFor = front;
             mCutPhoto = photo;
@@ -259,7 +312,6 @@ public final class LayeredPhotoPreviewView extends View {
                 android.graphics.PorterDuff.Mode.DST_IN));
         }
         canvas.drawRect(mShown, mCutPaint);
-        return true;
     }
 
     private void drawOverlay(@NonNull Canvas canvas, @Nullable Bitmap overlay, @NonNull Bitmap photo,
