@@ -168,6 +168,11 @@ public final class AppDeckLayout {
             radiusPx = other.radiusPx;
         }
 
+        /** The tools pill's vertical centre: its capsule spans the deck's top to bottom, rail band included. */
+        public float pillCentreY() {
+            return (deckTop + deckBottom) / 2f;
+        }
+
         public float deckWidth() {
             return deckRight - deckLeft;
         }

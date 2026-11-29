@@ -172,7 +172,7 @@ final class ReadingDrawer {
         float top = rail ? mReading.centerY() - block / 2f : mReading.top;
         float cy = rail ? top + size / 2f : mReading.centerY();
         float x = mReading.centerX() - lineWidth / 2f;
-        float gap = dp(ReadingGlyphLayout.GAP_DP);
+        float gap = dp(rail ? ReadingGlyphLayout.RAIL_GAP_DP : ReadingGlyphLayout.GAP_DP);
         drawBodyGlyph(canvas, mCpuOutline, mCpuBody, x + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f, cy,
             size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
             glyphs.cpuStep(), mCpuFill);
@@ -185,7 +185,7 @@ final class ReadingDrawer {
             glyphs.batteryStep(), mBatteryFill, glyphs.charging());
         if (weatherPx <= 0f) return;
         float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
-        float dividerGap = dp(ReadingGlyphLayout.DIVIDER_GAP_DP);
+        float dividerGap = dp(ReadingGlyphLayout.GAP_DP);
         float left = rail ? mReading.centerX() - weatherPx / 2f
             : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + dividerGap + dp(ReadingGlyphLayout.DIVIDER_DP) + dividerGap;
         float lineCentre = rail ? top + weatherLine + textHeight() / 2f : cy;
