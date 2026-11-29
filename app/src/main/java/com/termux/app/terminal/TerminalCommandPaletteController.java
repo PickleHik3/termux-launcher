@@ -934,6 +934,9 @@ public final class TerminalCommandPaletteController
      * retargets, nothing is laid out), else the palette's own spring.
      */
     private void aimHeight() {
+        // Nothing to measure before the view is made (a Back can collapse a palette marked open
+        // whose view never came up): the height stays where it is.
+        if (mView == null) return;
         if (!mBarGlass) {
             mHeight.target = targetHeight();
             return;
