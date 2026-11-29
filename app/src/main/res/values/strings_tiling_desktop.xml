@@ -16,4 +16,6 @@
     <string name="tiling_header_move_left">Move tab left</string>
     <string name="tiling_header_move_right">Move tab right</string>
     <string name="tiling_header_detach">Move to its own window</string>
+    <!-- The pill shown when Workspace Trackpad mode goes on. -->
+    <string name="tiling_trackpad_on">Trackpad on</string>
 </resources>

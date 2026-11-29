@@ -89,6 +89,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** Whether Workspace Trackpad mode is on: the Mouse tool is lit while it is. */
+        default boolean isTrackpadOn() {
+            return false;
+        }
+
         /** The four-arrow button: navigation mode on, or off again. */
         default void toggleNavigation() {
         }
@@ -246,6 +251,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
             @Override public void saveFront() { saveFront.run(); }
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
+            @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
             @Override public void toggleNavigation() { desktop.toggleNavigation(); }
 
             @NonNull private final WindowActions mActions = windowActionsOf(desktop, editLook);
@@ -328,6 +334,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private GestureWatch mWatch;
     /** Navigation mode as the bar last saw it, so its hint hears when it comes or goes. */
     private boolean mNavigatingSeen;
+    private boolean mTrackpadSeen;
 
     /** Whoever learns the bar's gestures for the hints; null for none. */
     public void setGestureWatch(@Nullable GestureWatch watch) {
@@ -497,8 +504,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
-            mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
-                : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+            mView.setLitTool(litTool());
             // The form follows: one row while the palette is open.
             if (mAzRowListener != null) mAzRowListener.run();
         }
@@ -806,6 +812,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
+    /** The tool drawn lit: the palette's search, else navigation mode's, else Trackpad mode's Mouse. */
+    @Nullable private ControlBarTool litTool() {
+        if (mView.paletteOpen()) return ControlBarTool.SEARCH;
+        if (mNavigatingSeen) return ControlBarTool.NAVIGATION;
+        return mTrackpadSeen ? ControlBarTool.MOUSE_MODE : null;
+    }
+
     /** The place in front, its windows or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {
@@ -813,8 +826,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasNavigating = mNavigatingSeen;
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
-        mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
-            : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+        mTrackpadSeen = mDesktop.isTrackpadOn();
+        mView.setLitTool(litTool());
         ControlBarRows rows = ControlBarRows.of(front(), mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
@@ -1122,6 +1135,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSwitcher != null) return;
         mSwitcher = new Switcher(activity, host);
         mView.setListEnabled(true);
+    }
+
+    /** Runs when the Switcher goes up or comes down; call after {@link #attachSwitcher}. */
+    public void setOnSwitcherChanged(@Nullable Runnable onChanged) {
+        if (mSwitcher != null) mSwitcher.setOnOpenChanged(onChanged);
     }
 
     /** A window picture arrived: an open Switcher shows it. */
