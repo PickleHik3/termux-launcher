@@ -48,6 +48,20 @@
     <string name="layered_photo_more_in_front">More in front</string>
     <string name="layered_photo_front_amount">How much stays in front</string>
 
+    <!-- The wallpaper clock's controls, once the photo is made. -->
+    <string name="layered_photo_clock">Clock behind the subject</string>
+    <string name="layered_photo_clock_face">Clock face</string>
+    <string name="layered_photo_clock_size">Size</string>
+    <string name="layered_photo_clock_height">Height</string>
+    <string name="layered_photo_clock_colour_photo">From the photo</string>
+    <string name="layered_photo_clock_colour_white">White</string>
+    <string name="layered_photo_clock_colour_black">Black</string>
+    <string name="layered_photo_clock_colour_yellow">Yellow</string>
+    <string name="layered_photo_clock_colour_pink">Pink</string>
+    <string name="layered_photo_clock_colour_blue">Blue</string>
+    <string name="layered_photo_clock_colour_green">Green</string>
+    <string name="layered_photo_clock_date">Date under the time</string>
+
     <!-- The notice for a make the user left running. -->
     <string name="layered_photo_notice_channel">Layered photo</string>
     <string name="layered_photo_notice_channel_description">Says when a Layered photo is ready</string>
