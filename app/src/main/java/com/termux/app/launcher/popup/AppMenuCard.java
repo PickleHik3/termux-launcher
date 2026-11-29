@@ -202,9 +202,14 @@ public final class AppMenuCard {
                     continue;
                 }
                 if (item.header || item.custom != null) {
+                    // A block is tall, so a lone one must not take the pill radius (half its height):
+                    // it keeps the card's outer radius, and its content stands clear of the arcs.
+                    if (item.block) radii[0] = radii[1] = outer;
+                    int vertical = item.block ? (int) Math.ceil(
+                        AppMenuGeometry.blockCornerInsetPx(outer, padding)) : 0;
                     View slab = item.header
                         ? headerView(context, item.label, glyphInk, padding)
-                        : customSlab(context, item.custom, padding);
+                        : customSlab(context, item.custom, padding, vertical);
                     slab.setBackground(new AppMenuRowDrawable(shade, 0, radii[0], radii[1]));
                     slab.setElevation(elevation);
                     LinearLayout.LayoutParams slabLp = new LinearLayout.LayoutParams(width,
@@ -285,9 +290,10 @@ public final class AppMenuCard {
 
     /** The host's own row, centred in a row-sized slab with the rows' side padding. */
     @NonNull
-    private static View customSlab(@NonNull Context context, @NonNull View custom, int padding) {
+    private static View customSlab(@NonNull Context context, @NonNull View custom, int padding,
+                                   int vertical) {
         FrameLayout slab = new FrameLayout(context);
-        slab.setPaddingRelative(padding, 0, padding, 0);
+        slab.setPaddingRelative(padding, vertical, padding, vertical);
         if (custom.getParent() instanceof android.view.ViewGroup)
             ((android.view.ViewGroup) custom.getParent()).removeView(custom);
         slab.addView(custom, new FrameLayout.LayoutParams(

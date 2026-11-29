@@ -23,7 +23,9 @@ import com.termux.app.page.PageKind;
 import com.termux.app.statusbar.StatusBarLensView;
 
 /**
- * The Layered photo making screen's views: the preview, under it the step with its progress and
+ * The Layered photo making screen's views: the preview, as large as the room allows
+ * ({@link LayeredPreviewRoom}: the controls scroll under it, or beside it when the screen is wider
+ * than tall), and in the controls the step with its progress and
  * one line of text, the "more / less in front" slider, a column left empty for the wallpaper
  * clock and other controls to come, and a bar with a start button and an end button whose
  * labels follow the state. Dressed like the framing step ({@link TerminalDress} and the Home
@@ -107,14 +109,12 @@ public final class LayeredPhotoScreen {
         preview.setId(R.id.layered_photo_preview);
         preview.setContentDescription(context.getString(R.string.layered_photo_preview));
         preview.setColors(dress.textColor, accent);
-        preview.setPadding(pad, pad, pad, 0);
-        root.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        // The column scrolls, held to a share of the room, so the preview always keeps the rest.
-        CappedScroll scroll = new CappedScroll(context);
+        preview.setPadding(pad / 2, pad / 2, pad / 2, 0);
+        // The preview takes the room the controls leave it; the controls scroll.
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
         scroll.setFillViewport(false);
-        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT));
+        Body body = new Body(context, preview, scroll);
+        root.addView(body, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(pad, pad / 2, pad, 0);
@@ -460,24 +460,62 @@ public final class LayeredPhotoScreen {
     }
 
     /**
-     * The controls' scroll, held to {@link #SHARE} of the room it is offered, so the preview above
-     * keeps the rest however many controls show and however large the text.
+     * The preview and the controls' scroll, measured by {@link LayeredPreviewRoom}: under the
+     * preview the controls take what they need up to their cap and the preview the rest; wider than
+     * tall, the controls take a column on the end side and the preview the full height.
      */
-    static final class CappedScroll extends android.widget.ScrollView {
-        static final float SHARE = 0.55f;
+    static final class Body extends android.view.ViewGroup {
+        private final View mPreview;
+        private final View mControls;
 
-        CappedScroll(@NonNull Context context) {
+        Body(@NonNull Context context, @NonNull View preview, @NonNull View controls) {
             super(context);
+            mPreview = preview;
+            mControls = controls;
+            addView(preview);
+            addView(controls);
+        }
+
+        boolean beside() {
+            return LayeredPreviewRoom.beside(getWidth(), getHeight());
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int mode = MeasureSpec.getMode(heightMeasureSpec);
-            if (mode != MeasureSpec.UNSPECIFIED) {
-                int cap = Math.round(MeasureSpec.getSize(heightMeasureSpec) * SHARE);
-                heightMeasureSpec = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST);
+            int w = MeasureSpec.getSize(widthMeasureSpec);
+            int h = MeasureSpec.getSize(heightMeasureSpec);
+            float density = getResources().getDisplayMetrics().density;
+            if (LayeredPreviewRoom.beside(w, h)) {
+                int side = LayeredPreviewRoom.sideWidth(w, density);
+                mControls.measure(MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+                mPreview.measure(MeasureSpec.makeMeasureSpec(w - side, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            } else {
+                mControls.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(LayeredPreviewRoom.controlsCap(h, density), MeasureSpec.AT_MOST));
+                mPreview.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(Math.max(0, h - mControls.getMeasuredHeight()), MeasureSpec.EXACTLY));
             }
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            setMeasuredDimension(w, h);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int w = r - l;
+            int h = b - t;
+            if (LayeredPreviewRoom.beside(w, h)) {
+                int pw = mPreview.getMeasuredWidth();
+                boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+                int previewLeft = rtl ? w - pw : 0;
+                int controlsLeft = rtl ? 0 : pw;
+                mPreview.layout(previewLeft, 0, previewLeft + pw, h);
+                mControls.layout(controlsLeft, 0, controlsLeft + mControls.getMeasuredWidth(), h);
+            } else {
+                int ph = mPreview.getMeasuredHeight();
+                mPreview.layout(0, 0, w, ph);
+                mControls.layout(0, ph, w, ph + mControls.getMeasuredHeight());
+            }
         }
     }
 
@@ -500,6 +538,8 @@ public final class LayeredPhotoScreen {
     @NonNull
     private static TextView label(@NonNull Context context, int color, int minHeight) {
         TextView view = text(context, color, 16, true);
+        // Centred in its row, so a label sits on the line of the swatches and chips beside it.
+        view.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         view.setMaxLines(1);
         view.setEllipsize(TextUtils.TruncateAt.END);
         view.setMinHeight(minHeight);

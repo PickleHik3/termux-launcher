@@ -23241,6 +23241,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The list is a sheet that goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
+        // terl-back: QUICK_REPLY
+        // The control bar's quick reply card: Back closes it with no change.
+        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+            @Override public boolean onBack() {
+                return mControlBar != null && mControlBar.closeQuickReply();
+            }
+            @Override public boolean isOpen() {
+                return mControlBar != null && mControlBar.isQuickReplyOpen();
+            }
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                if (mControlBar != null) mControlBar.closeQuickReply();
+            }
+            // The card goes at once: nothing exits on a motion.
+            @Override public void exitViews(@NonNull java.util.List<View> out) { }
+        });
         // terl-back: SHEET
         // The control bar's sheets: the card of every reading (#428) and a held mark's window menu
         // (#425), and the Home hold menu. Back puts the open one away, before edit mode's own.
@@ -24910,6 +24925,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) {
         if (mInAppKeyboard == null) return;
+        // The quick reply's card stands over everything else that types: its field takes the keys.
+        android.widget.EditText quickReply = mControlBar == null ? null : mControlBar.quickReplyField();
+        if (quickReply != null) {
+            mInAppKeyboard.setTextFieldHoldsFocus(true);
+            mInAppKeyboard.setKeyValueInterceptor(quickReplyKeys());
+            return;
+        }
         boolean folderRename = mSheets.isFolderRenameActive();
         mInAppKeyboard.setTextFieldHoldsFocus(isFrontPageFieldTyping());
         switch (com.termux.app.terminal.inappkeyboard.TypingClaim.owner(palette, sheet,
@@ -35363,6 +35385,100 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void pictureVisible() { mDesktop.pictureVisible(); }
     }
 
+    /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
+    @Nullable private com.termux.app.assistant.AssistantFieldKeys mQuickReplyKeys;
+    @Nullable private Runnable mQuickReplySend;
+    /** Whether the quick reply raised the in-app keyboard, which then goes down with it. */
+    private boolean mQuickReplyRaisedKeyboard;
+
+    @NonNull
+    private com.termux.app.assistant.AssistantFieldKeys quickReplyKeys() {
+        if (mQuickReplyKeys == null) {
+            mQuickReplyKeys = new com.termux.app.assistant.AssistantFieldKeys(
+                () -> mControlBar == null ? null : mControlBar.quickReplyField(),
+                field -> { if (mQuickReplySend != null) mQuickReplySend.run(); },
+                com.termux.app.terminal.ClipboardText.forContext(this));
+        }
+        return mQuickReplyKeys;
+    }
+
+    /** The bar's quick reply (a slide up on the bar): the shade's notifications, the keys and the sheets' glass. */
+    private final class QuickReplyHost implements com.termux.app.controlbar.QuickReply.Host {
+        @Override public boolean hasAccess() {
+            return com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(TermuxActivity.this);
+        }
+        @Nullable @Override public android.service.notification.StatusBarNotification[] active() {
+            return com.termux.launcherctl.LauncherCtlNotificationListener.activeNotifications();
+        }
+        @Nullable @Override public android.service.notification.StatusBarNotification find(@NonNull String key) {
+            return com.termux.launcherctl.LauncherCtlNotificationListener.findActive(key);
+        }
+        @Override public void openAccess() {
+            for (android.content.Intent intent : new android.content.Intent[] {
+                    com.termux.app.launcher.notifications.LauncherNotificationAccess.detailSettingsIntent(TermuxActivity.this),
+                    com.termux.app.launcher.notifications.LauncherNotificationAccess.listSettingsIntent()}) {
+                try {
+                    startActivity(intent);
+                    return;
+                } catch (Exception ignored) {
+                    // The next way to the grant.
+                }
+            }
+        }
+        @Nullable @Override public Drawable appIcon(@NonNull String packageName) {
+            try {
+                return getPackageManager().getApplicationIcon(packageName);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        @Nullable @Override public CharSequence appLabel(@NonNull String packageName) {
+            try {
+                android.content.pm.PackageManager pm = getPackageManager();
+                return pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0));
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
+            return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+        }
+        @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
+        @Override public int ink() { return new ControlBarHost().ink(); }
+        @Override public int accent() { return resolveAzGestureAccentColor(); }
+        @Override public void claimKeys(@NonNull EditText field, @NonNull Runnable send) {
+            mQuickReplySend = send;
+            boolean inApp = isInAppKeyboardEnabled() && mInAppKeyboard != null;
+            field.setShowSoftInputOnFocus(!inApp);
+            if (!inApp) {
+                // The launcher's keyboard is off: the phone's is the only one, through the ride.
+                onSystemImeRequested();
+                KeyboardUtils.showSoftKeyboard(TermuxActivity.this, field);
+                return;
+            }
+            mQuickReplyRaisedKeyboard = !mInAppKeyboard.isVisible();
+            restoreInAppKeyboardTypingClaim();
+            if (mQuickReplyRaisedKeyboard) ensureInAppTypingKeyboard();
+        }
+        @Override public void releaseKeys() {
+            mQuickReplySend = null;
+            if (!(isInAppKeyboardEnabled() && mInAppKeyboard != null)) {
+                View root = mTermuxActivityRootView;
+                if (root != null) KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, root);
+                return;
+            }
+            restoreInAppKeyboardTypingClaim();
+            if (mQuickReplyRaisedKeyboard && mInAppKeyboard.isVisible()) {
+                mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            }
+            mQuickReplyRaisedKeyboard = false;
+        }
+        @Override public boolean onKeyboard(float rawX, float rawY) {
+            return isPointOnInAppKeyboard(rawX, rawY);
+        }
+    }
+
     /** The A–Z rail from the bar's search (#437): the search's catalogue, icons and open path. */
     private final class AzRailHost implements com.termux.app.azrail.AzRail.Host {
         @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> catalogue() {
@@ -38582,6 +38698,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.attachReadings(new ControlBarReadingHost());
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
+        mControlBar.attachQuickReply(this, new QuickReplyHost());
         mTilingDesktop.setPictureArrival(id -> { if (mControlBar != null) mControlBar.onPictureArrived(id); });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.

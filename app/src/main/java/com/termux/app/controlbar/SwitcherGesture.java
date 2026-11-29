@@ -89,7 +89,7 @@ public final class SwitcherGesture {
     /** The joystick's up ({@code -1}) or down ({@code +1}): true when the pick changed. */
     public boolean stepPlace(int delta) {
         if (mWindows.length == 0) return false;
-        int place = clamp(mPlace + delta, 0, mWindows.length - 1);
+        int place = ThumbSteps.place(mPlace, mWindows.length, delta);
         if (place == mPlace) return false;
         mPlace = place;
         mWindow = focusedOf(place);
@@ -100,7 +100,7 @@ public final class SwitcherGesture {
     /** The joystick's left ({@code -1}) or right ({@code +1}): true when the pick changed. */
     public boolean stepWindow(int delta) {
         if (mWindows.length == 0 || mWindows[mPlace] <= 0) return false;
-        int window = clamp(Math.max(0, mWindow) + delta, 0, mWindows[mPlace] - 1);
+        int window = ThumbSteps.window(mWindow, mWindows[mPlace], delta);
         if (window == mWindow) return false;
         mWindow = window;
         mMoved = true;

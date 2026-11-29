@@ -31,7 +31,7 @@ import java.util.List;
  * <p>A held mark opens that window's menu ({@link WindowMenu}, {@link WindowMenuView}, #425), as
  * the Window menu tool does for the focused window; the window is focused first, so the menu is
  * about the window in front. Dragging a held mark sideways reorders the windows; dragging it up
- * opens the Switcher in carry mode ({@link Switcher}) and a lift over a chip moves the window there.
+ * opens the Switcher in carry mode ({@link Switcher}) and a lift on a place's pill moves the window there.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
  * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
@@ -394,6 +394,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private ReadingSlot mReadings;
     @Nullable private ReadingCardView mReadingCard;
     @Nullable private Switcher mSwitcher;
+    @Nullable private QuickReply mQuickReply;
     /** The mark last held, whose window a carry up moves; -1 for none. */
     private int mHeldMark = -1;
     @Nullable private WindowMenuView mWindowMenu;
@@ -1126,10 +1127,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     // ---- the Switcher (Terl spec B; it replaced the Workspace list) ----------------------------------
 
     /**
-     * Gives the bar its Switcher: a swipe up on the bar opens it where the finger landed
-     * ({@link Switcher}), steps pick a place and a window and lifting goes there; the navigation
-     * button works it as a joystick; a tap on the Workspace chip opens it for a tap. Until this, a
-     * swipe up does nothing.
+     * Gives the bar its Switcher ({@link Switcher}), on the four-arrow button: a flick steps at
+     * once, a hold brings up the joystick and its pills and lifting goes to the pick; a tap on the
+     * place badge opens the pills for a tap.
      */
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
@@ -1188,33 +1188,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public boolean onListRaise(float rawX, float rawY, boolean unlocked) {
-        if (mSwitcher == null) return false;
-        mSwitcher.raise(mView, mView.form().isRail(), rawX, rawY, unlocked);
-        return mSwitcher.isOpen();
-    }
-
-    @Override
-    public void onListTrack(float rawX, float rawY) {
-        if (mSwitcher != null) mSwitcher.track(rawX, rawY);
-    }
-
-    @Override
-    public void onListRelease(float rawX, float rawY) {
-        if (mSwitcher != null) mSwitcher.release(rawX, rawY);
-    }
-
-    @Override
-    public void onListCancel() {
-        if (mSwitcher != null) mSwitcher.cancel();
-    }
-
-    @Override
-    public void onListSettleOpen() {
-        if (mSwitcher != null) mSwitcher.settleOpen();
-    }
-
-    @Override
     public void onListHeldOpen() {
         if (mSwitcher != null) mSwitcher.openHeld(mView, mView.form().isRail());
     }
@@ -1227,18 +1200,58 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+        if (mSwitcher != null) mSwitcher.flick(mView, mView.form().isRail(), dir, centerRawX, centerRawY);
+    }
+
+    @Override
     public void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
         if (mSwitcher != null) mSwitcher.joystick(dir);
     }
 
     @Override
     public void onJoystickRelease() {
-        if (mSwitcher != null) mSwitcher.release(0f, 0f);
+        if (mSwitcher != null) mSwitcher.release();
     }
 
     @Override
     public void onJoystickCancel() {
         if (mSwitcher != null) mSwitcher.cancel();
+    }
+
+    // ---- the quick reply ------------------------------------------------------------------------
+
+    /**
+     * Gives the bar its quick reply ({@link QuickReply}): a slide up on the bar, not from Search or
+     * the four-arrow button, opens a card to answer the newest conversation.
+     */
+    public void attachQuickReply(@NonNull android.app.Activity activity, @NonNull QuickReply.Host host) {
+        if (mQuickReply != null) return;
+        mQuickReply = new QuickReply(activity, host);
+        mView.setQuickReplyEnabled(true);
+    }
+
+    @Override
+    public boolean onQuickReplyOpen() {
+        if (mQuickReply == null) return false;
+        if (mSwitcher != null) mSwitcher.close();
+        return mQuickReply.open(mView);
+    }
+
+    /** Whether the quick reply's card is up. */
+    public boolean isQuickReplyOpen() {
+        return mQuickReply != null && mQuickReply.isOpen();
+    }
+
+    /** Back or Esc closes the quick reply; false when it was not up. */
+    public boolean closeQuickReply() {
+        return mQuickReply != null && mQuickReply.onBack();
+    }
+
+    /** The open quick reply's field, which the launcher keyboard types into; null when none. */
+    @Nullable
+    public android.widget.EditText quickReplyField() {
+        return mQuickReply == null ? null : mQuickReply.field();
     }
 
     /** A home press: Home's App deck goes back to its first app page, as the wall to its Home page. */

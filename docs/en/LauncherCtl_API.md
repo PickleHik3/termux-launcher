@@ -728,6 +728,7 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 | POST | `/v1/ai/layered/remove` | `tai layered remove ID`: deletes a Layered photo's folder |
 | POST | `/v1/ai/layered/apply` | `tai layered apply ID`: makes a made Layered photo the wallpaper, as a photo set from the picker |
 | POST | `/v1/ai/layered/clear` | `tai layered clear`: keeps the same photo as the wallpaper, drawn without its layers |
+| POST | `/v1/ai/layered/tap` | `tai layered tap ID X Y`: one tap-to-choose tap on a made Layered photo, its mask written to a file, not saved into the photo |
 
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
 
@@ -880,8 +881,14 @@ plain `message`. The files are `photo.*`, `depth.png`, `subject.png`, `backgroun
 then `done ID FOLDER` and `measure` lines, `cancelled` or `error CODE: message`; a client that leaves cancels the make.
 `POST /v1/ai/layered/make/cancel` stops it and removes its folder. `GET /v1/ai/layered/photos` answers `{ok, photos: [{id,
 folder, front, model, empty, level, createdAt}]}` and `POST /v1/ai/layered/remove` with `{id}` answers `{ok, removed, code, message}`.
+`POST /v1/ai/layered/tap` takes `{id, x, y, add, out, remake}` (x and y 0 to 1 across the whole photo, `out` an absolute
+path for the object's 256 x 256 grey mask, `remake` `cpu` or `gpu` to make the photo's features again first) and runs one
+tap as the making screen does, without saving it into the photo. It answers `{ok, code, message, id, x, y, add, out, tap,
+encoded, frontPercentBefore, frontPercentAfter}`: `tap` is the decoder's result with `detail` (its three `scores`, `best`,
+`covered` and `coveredPercent`, `logitMin` and `logitMax`, `warm`, `readMs`, `heldBytes` and each feature map's
+`min`, `max`, `meanAbs` and `nonFinite`), `encoded` the encoder's result when it ran. Rate limit: 30 a minute.
 
-`tai layered [status|download|cancel|delete|list|remove ID|make --image PHOTO [--level 0-1] [--id ID]|make --stop]` calls these
+`tai layered [status|download|cancel|delete|list|remove ID|tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]|make --image PHOTO [--level 0-1] [--id ID]|make --stop]` calls these
 routes (`tai layered download` and `make` allow mobile data, show their progress; Ctrl-C cancels; `tai --json layered ...`
 prints the response).
 

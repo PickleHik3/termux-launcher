@@ -44,11 +44,22 @@ public final class LayeredTapping {
         public final boolean ok;
         @NonNull public final String code;
         @Nullable public final File object;
+        /** The tap's own result (timings, scores, coverage), or null when no tap ran. */
+        @Nullable public final SubjectMaker.Result result;
+        /** The encoder's result when it ran first for this tap, else null. */
+        @Nullable public final SubjectMaker.Result encoded;
 
         Outcome(boolean ok, @NonNull String code, @Nullable File object) {
+            this(ok, code, object, null, null);
+        }
+
+        Outcome(boolean ok, @NonNull String code, @Nullable File object, @Nullable SubjectMaker.Result result,
+                @Nullable SubjectMaker.Result encoded) {
             this.ok = ok;
             this.code = code;
             this.object = object;
+            this.result = result;
+            this.encoded = encoded;
         }
     }
 
@@ -59,13 +70,22 @@ public final class LayeredTapping {
     }
 
     /**
-     * Runs the encoder over {@code photo} and saves its features at {@code out}: on the GPU on a
-     * phone whose subject model runs there, else (or when the GPU cannot open it) on the CPU.
+     * Runs the encoder over {@code photo} and saves its features at {@code out}, on the CPU:
+     * features made on pong's GPU gave the decoder nothing to find at any point, while the same
+     * photo's CPU features matched a desktop run, so the GPU is not used for them.
      */
     @WorkerThread
     @NonNull
     static SubjectMaker.Result encode(@NonNull Context app, @NonNull File photo, @NonNull File out,
                                       boolean allowMetered, @NonNull IntConsumer percent) {
+        return encode(app, photo, out, SubjectMaker.ACCELERATOR_CPU, allowMetered, percent);
+    }
+
+    /** As above on {@code accelerator}; a GPU run that cannot open or run the encoder retries on the CPU. */
+    @WorkerThread
+    @NonNull
+    static SubjectMaker.Result encode(@NonNull Context app, @NonNull File photo, @NonNull File out,
+                                      @NonNull String accelerator, boolean allowMetered, @NonNull IntConsumer percent) {
         TaiSubject.Listener listener = new TaiSubject.Listener() {
             @Override
             public void onDownloading(int p) {
@@ -77,7 +97,7 @@ public final class LayeredTapping {
             }
         };
         String model = TaiModelCatalog.SAM2_TINY_ENCODER_ID;
-        boolean gpu = TaiLayeredPhoto.recall(app) == TaiSubjectChoice.Outcome.ORMBG;
+        boolean gpu = SubjectMaker.ACCELERATOR_GPU.equals(accelerator);
         SubjectMaker.Result r = TaiSubject.run(app, photo, out, model,
             gpu ? SubjectMaker.ACCELERATOR_GPU : SubjectMaker.ACCELERATOR_CPU, "", allowMetered, listener);
         if (gpu && !r.ok && !r.cancelled && (SubjectMaker.CODE_GPU_UNAVAILABLE.equals(r.code)
@@ -102,22 +122,43 @@ public final class LayeredTapping {
         } catch (IllegalArgumentException e) {
             return new Outcome(false, CODE_NOT_TAPPABLE, null);
         }
+        return tapTo(app, id, x, y, new File(dir, LayeredTaps.fileName(tapId)), null, listener);
+    }
+
+    /**
+     * The object at {@code (x, y)} (0..1 across the photo) of the made Layered photo {@code id},
+     * written to {@code object}. Runs the encoder first when the photo has no features yet, or
+     * always on {@code remakeOn} ({@code cpu} or {@code gpu}) when that is given (for measuring:
+     * the features made on one accelerator against the other).
+     */
+    @WorkerThread
+    @NonNull
+    public static Outcome tapTo(@NonNull Context context, @NonNull String id, float x, float y, @NonNull File object,
+                                @Nullable String remakeOn, @NonNull Listener listener) {
+        Context app = context.getApplicationContext() == null ? context : context.getApplicationContext();
+        File dir;
+        try {
+            dir = LayeredStore.dir(app, id);
+        } catch (IllegalArgumentException e) {
+            return new Outcome(false, CODE_NOT_TAPPABLE, null);
+        }
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
         File photo = LayeredStore.photoIn(dir);
         if (choices == null || choices.front != LayeredStore.Front.SUBJECT || photo == null) {
             return new Outcome(false, CODE_NOT_TAPPABLE, null);
         }
         File features = featuresIn(dir);
-        if (!(features.isFile() && features.length() == SamEmbedding.BYTES)) {
+        SubjectMaker.Result encoded = null;
+        if (remakeOn != null || !SamEmbedding.isCurrent(features)) {
             listener.onFindingObjects();
-            SubjectMaker.Result encoded = encode(app, photo, features, false, p -> { });
+            encoded = remakeOn == null ? encode(app, photo, features, false, p -> { })
+                : encode(app, photo, features, remakeOn, false, p -> { });
             if (!encoded.ok) {
                 //noinspection ResultOfMethodCallIgnored
                 features.delete();
-                return new Outcome(false, encoded.code, null);
+                return new Outcome(false, encoded.code, null, null, encoded);
             }
         }
-        File object = new File(dir, LayeredTaps.fileName(tapId));
         SubjectMaker.Result r = TaiManager.getInstance(app).subject().tap(features.getPath(), x, y, object.getPath());
         if (!r.ok) {
             //noinspection ResultOfMethodCallIgnored
@@ -127,9 +168,23 @@ public final class LayeredTapping {
                 //noinspection ResultOfMethodCallIgnored
                 features.delete();
             }
-            return new Outcome(false, r.code, null);
+            return new Outcome(false, r.code, null, r, encoded);
         }
-        return new Outcome(true, SubjectMaker.CODE_OK, object);
+        return new Outcome(true, SubjectMaker.CODE_OK, object, r, encoded);
+    }
+
+    /**
+     * The making screen is done tapping: the decoder and the photo's features kept warm in the
+     * runtime process are let go. Blocking (a request to the runtime); off the main thread.
+     */
+    @WorkerThread
+    public static void endTaps(@NonNull Context context) {
+        try {
+            TaiManager.getInstance(context.getApplicationContext() == null ? context
+                : context.getApplicationContext()).subject().endTaps();
+        } catch (org.json.JSONException | RuntimeException ignored) {
+            // The runtime is gone: nothing of the taps stays.
+        }
     }
 
     /** Stops the encoder or the tap in flight, if any. Blocking (a request to the runtime); off the main thread. */
@@ -142,6 +197,36 @@ public final class LayeredTapping {
         } catch (org.json.JSONException | RuntimeException ignored) {
             // Nothing to stop, or the runtime is gone: either way nothing of the tap stays.
         }
+    }
+
+    /**
+     * The share of the photo (percent) in front now and with {@code object} added or taken out as
+     * one tap: what {@code tai layered tap} reports. Null when a mask cannot be read.
+     */
+    @Nullable
+    public static double[] frontWith(@NonNull Context context, @NonNull String id, @NonNull File object, float x,
+                                     float y, boolean add) {
+        try {
+            File dir = LayeredStore.dir(context.getApplicationContext() == null ? context
+                : context.getApplicationContext(), id);
+            LayeredImages.Gray front = LayeredImages.decodeGray(new File(dir, LayeredStore.SUBJECT_FILE));
+            LayeredImages.Gray obj = LayeredImages.decodeGray(object);
+            byte[] fitted = LayeredTaps.fit(obj.pixels, obj.width, obj.height, front.width, front.height);
+            List<LayeredTaps.Tap> taps = new ArrayList<>();
+            taps.add(new LayeredTaps.Tap(1, x, y, add));
+            List<byte[]> objects = new ArrayList<>();
+            objects.add(fitted);
+            byte[] after = LayeredTaps.combine(front.pixels, front.width, front.height, taps, objects);
+            return new double[] {percentInFront(front.pixels), percentInFront(after)};
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static double percentInFront(@NonNull byte[] mask) {
+        int n = 0;
+        for (byte b : mask) if ((b & 0xFF) >= LayeredTaps.FRONT) n++;
+        return mask.length == 0 ? 0.0 : Math.round(n * 1000.0 / mask.length) / 10.0;
     }
 
     // ---- Apply --------------------------------------------------------------------------------

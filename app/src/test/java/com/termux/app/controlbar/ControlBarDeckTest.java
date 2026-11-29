@@ -49,7 +49,6 @@ public class ControlBarDeckTest {
                 heard.add("held " + index);
             }
             @Override public void onBarHeld() { heard.add("bar held"); }
-            @Override public boolean onListRaise() { heard.add("list raise"); return true; }
         });
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
@@ -122,11 +121,12 @@ public class ControlBarDeckTest {
         assertTrue(heard.isEmpty());
     }
 
-    @Test public void aSlideUpFromTheDeckStillRaisesTheList() {
+    /** Developer decision 11-29: a slide up raises nothing (the Switcher lives on the four-arrow button), nor flips pages. */
+    @Test public void aSlideUpFromTheDeckRaisesNothing() {
         float y = deck().iconCentreY;
         touch(MotionEvent.ACTION_DOWN, iconX(1), y, 0);
         touch(MotionEvent.ACTION_MOVE, iconX(1), y - 40f, 40L);
-        assertEquals("list raise", heard.get(0));
+        assertTrue(heard.isEmpty());
         assertEquals(0, view.appPage());
     }
 

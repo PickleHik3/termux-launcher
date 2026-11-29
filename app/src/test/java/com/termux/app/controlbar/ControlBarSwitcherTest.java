@@ -177,8 +177,6 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_MOVE, x, toY);
     }
 
-    /** The screen point of the list row for {@code place}, from the card as it stands. */
-
     @Nullable
     private SwitcherView switcherView() {
         ViewGroup content = (ViewGroup) root.getParent();
@@ -191,37 +189,90 @@ public class ControlBarSwitcherTest {
         return null;
     }
 
-    @Test public void aSlideUpOnTheBarOpensTheSwitcherInTheWindow() {
-        slideUpTo(BAR_TOP - 10f);
-
-        assertTrue(bar.isSwitcherOpen());
-        assertTrue("the chips are on screen", switcherView() != null && switcherView().isShown());
+    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher. */
+    @Test public void aSlideUpOnTheBarOpensNothing() {
+        slideUpTo(BAR_TOP - 60f);
+        assertFalse(bar.isSwitcherOpen());
+        touch(MotionEvent.ACTION_UP, 200f, BAR_TOP - 60f);
+        assertTrue(went.isEmpty());
     }
 
-    @Test public void liftingWithoutAStepGoesNowhereAndCloses() {
-        slideUpTo(BAR_TOP - 10f);
-        touch(MotionEvent.ACTION_UP, 200f, BAR_TOP - 10f);
+    /** The four-arrow button's centre in the window. */
+    private float[] nav() {
+        android.graphics.RectF cell = ((ControlBarView) bar.view()).zoneBounds(ControlBarRows.Zone.NAVIGATION);
+        assertFalse("the bar shows the four-arrow button", cell.isEmpty());
+        return new float[] {cell.centerX(), BAR_TOP + cell.centerY()};
+    }
 
+    private void holdNav(float[] at) {
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ThumbGesture.HOLD_MS + 20));
+    }
+
+    @Test public void holdingTheFourArrowButtonBringsUpThePillsAndLiftingWithoutAStepGoesNowhere() {
+        float[] at = nav();
+        holdNav(at);
+        assertTrue(bar.isSwitcherOpen());
+        assertTrue("the pills are on screen", switcherView() != null && switcherView().isShown());
+        touch(MotionEvent.ACTION_UP, at[0], at[1]);
+
+        assertFalse(bar.isSwitcherOpen());
         assertTrue(went.isEmpty());
         assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
-        assertFalse(bar.isSwitcherOpen());
     }
 
-    @Test public void slidingBackOntoTheBarAndLiftingCancels() {
-        slideUpTo(BAR_TOP - 120f);
-        touch(MotionEvent.ACTION_MOVE, 200f, BAR_TOP + 30f);
-        touch(MotionEvent.ACTION_UP, 200f, BAR_TOP + 30f);
+    /** Home is picked (the stack starts there); a nudge down picks Workspace 1, and lifting goes to its window. */
+    @Test public void aNudgeDownThenLiftGoesToThePlaceBelow() {
+        float[] at = nav();
+        holdNav(at);
+        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
+        assertEquals("place 1 picked", 1, switcherView().pick()[0]);
+        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
 
-        assertTrue(went.isEmpty());
         assertFalse(bar.isSwitcherOpen());
+        assertTrue(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
+    }
+
+    @Test public void backCancelsWithNoChange() {
+        float[] at = nav();
+        holdNav(at);
+        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
+        assertTrue(bar.closeSwitcher());
+        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
+
+        assertFalse(bar.isSwitcherOpen());
+        assertTrue(went.isEmpty());
+        assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
     }
 
     @Test public void aCancelledFingerClosesIt() {
-        slideUpTo(BAR_TOP - 60f);
-        touch(MotionEvent.ACTION_CANCEL, 200f, BAR_TOP - 60f);
+        float[] at = nav();
+        holdNav(at);
+        touch(MotionEvent.ACTION_CANCEL, at[0], at[1]);
 
         assertFalse(bar.isSwitcherOpen());
         assertTrue(went.isEmpty());
+    }
+
+    /** A quick flick down goes to the place below at once: no pills, only a passing hint. */
+    @Test public void aQuickFlickDownGoesToThePlaceBelowAtOnce() {
+        float[] at = nav();
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 20f);
+        touch(MotionEvent.ACTION_UP, at[0], at[1] + 40f);
+
+        assertFalse(bar.isSwitcherOpen());
+        assertEquals(Collections.singletonList(Place.workspace(1)), went);
+    }
+
+    /** A flick up from Home, the top place, stops at the edge: nothing changes. */
+    @Test public void aFlickPastTheTopChangesNothing() {
+        float[] at = nav();
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        touch(MotionEvent.ACTION_UP, at[0], at[1] - 40f);
+
+        assertTrue(went.isEmpty());
+        assertFalse(bar.isSwitcherOpen());
     }
 
     /** The Workspace chip's centre in the window. */
@@ -243,15 +294,15 @@ public class ControlBarSwitcherTest {
         assertFalse("nothing to close twice", bar.closeSwitcher());
     }
 
-    /** Round 3: a fast swipe up from the chip switched Workspace; it only opens the Switcher. */
-    @Test public void aQuickSwipeUpFromTheChipOpensItAndGoesNowhere() {
+    /** A swipe up from the chip opens nothing now: only its tap opens the Switcher. */
+    @Test public void aSwipeUpFromTheChipOpensNothing() {
         float[] at = chip();
         touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
         touch(MotionEvent.ACTION_MOVE, at[0], at[1] - 30f);
         touch(MotionEvent.ACTION_MOVE, at[0], at[1] - 120f);
         touch(MotionEvent.ACTION_UP, at[0], at[1] - 120f);
 
-        assertTrue("it stays up for a tap", bar.isSwitcherOpen());
+        assertFalse(bar.isSwitcherOpen());
         assertTrue(went.isEmpty());
     }
 

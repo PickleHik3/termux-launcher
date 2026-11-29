@@ -100,29 +100,19 @@ public final class ControlBarView extends View {
         }
 
         /**
-         * A finger slid up from the bar (#429): raise the Workspace list for it. False when it
-         * cannot be raised, and the touch carries on as the bar's own.
-         */
-        default boolean onListRaise() {
-            return false;
-        }
-
-        /**
-         * A finger slid up from the bar and passed the slop at ({@code rawX}, {@code rawY}): the
-         * Switcher opens where it landed. {@code unlocked}: the swipe already went a step past the
-         * slop, so sideways picks at once ({@link SwitcherGesture#opensUnlocked}).
-         */
-        default boolean onListRaise(float rawX, float rawY, boolean unlocked) {
-            return onListRaise();
-        }
-
-        /**
-         * The navigation button was pressed and dragged (Terl spec B): the Switcher opens as a
-         * joystick anchored on the button's centre ({@code centerRawX}, {@code centerRawY}). False
-         * when it cannot, and the touch carries on as the bar's own.
+         * The four-arrow button was held ({@link ThumbGesture#HOLD_MS}, Terl spec B): the joystick
+         * and its pills come up at the button's centre ({@code centerRawX}, {@code centerRawY}).
+         * False when they cannot, and the press is spent.
          */
         default boolean onJoystickOpen(float centerRawX, float centerRawY) {
             return false;
+        }
+
+        /**
+         * A quick flick on the four-arrow button, whose centre is at ({@code centerRawX},
+         * {@code centerRawY}): one step {@code dir} at once, no UI but a passing hint.
+         */
+        default void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
         }
 
         /** The joystick took a step {@code dir} (a deflection or a repeat). */
@@ -137,29 +127,10 @@ public final class ControlBarView extends View {
         default void onJoystickCancel() {
         }
 
-        /** The sliding finger is at ({@code rawX}, {@code rawY}) on screen. */
-        default void onListTrack(float rawX, float rawY) {
-        }
-
-        /** The sliding finger lifted at ({@code rawX}, {@code rawY}): go to the row it is on. */
-        default void onListRelease(float rawX, float rawY) {
-        }
-
-        /** The sliding finger was cancelled. */
-        default void onListCancel() {
-        }
-
-        /**
-         * The sliding finger lifted after a quick swipe that began on the place badge: the list
-         * stays up for a tap and nothing is gone to ({@link BarGesture#releaseChooses}).
-         */
-        default void onListSettleOpen() {
-        }
-
         /**
          * A finger that pressed on the Search tool slid up (#437): raise the A–Z rail for it.
          * {@code downRawX} is where it pressed. False when it cannot be raised, and the slide
-         * falls back to the Workspace list.
+         * raises nothing.
          */
         default boolean onAzRaise(float downRawX) {
             return false;
@@ -177,7 +148,15 @@ public final class ControlBarView extends View {
         default void onAzCancel() {
         }
 
-        /** The Workspace list as an accessibility action: it opens and stays. */
+        /**
+         * A finger slid up on the bar ({@link QuickReplyGesture#OPEN_DP}), not from Search or the
+         * four-arrow button: the quick reply's card opens. False when it could not.
+         */
+        default boolean onQuickReplyOpen() {
+            return false;
+        }
+
+        /** A tap on the place badge, or the bar's Switcher action: the Switcher opens and stays. */
         default void onListHeldOpen() {
         }
 
@@ -284,12 +263,16 @@ public final class ControlBarView extends View {
     private final int mTouchSlop;
     @NonNull private final MarkSlide mSlide;
     @NonNull private final BarGesture mGesture;
-    /** Whether a slide up raises the Workspace list (the bar has one to raise). */
+    /** Whether the bar has a Switcher: the badge's tap and the bar's action open it. */
     private boolean mListEnabled;
-    /** A slide up has raised the list, and the finger now belongs to it. */
-    private boolean mListUp;
-    /** The press began on the navigation button; whether the joystick opened for it (Terl spec B). */
+    /** The press began on the four-arrow button: tap, flick or hold ({@link ThumbGesture}); whether the joystick is up. */
     private boolean mDownOnNav;
+    private float mNavDownRawX;
+    private float mNavDownRawY;
+    private float mNavRawX;
+    private float mNavRawY;
+    /** The four-arrow button held long enough: the joystick and its pills come up. */
+    @NonNull private final Runnable mThumbHold = this::thumbHold;
     private boolean mJoyUp;
     private float mJoyCenterRawX;
     private float mJoyCenterRawY;
@@ -305,6 +288,10 @@ public final class ControlBarView extends View {
     };
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
+    /** Whether a slide up on the bar opens the quick reply ({@link #setQuickReplyEnabled}). */
+    private boolean mReplyEnabled;
+    /** A slide up past the slop that may still open the quick reply once it travels far enough. */
+    private boolean mReplyArmed;
     /** A slide up from Search has raised the A–Z rail, and the finger now belongs to it. */
     private boolean mAzUp;
     /** Whether the press landed on the Search tool. */
@@ -422,9 +409,8 @@ public final class ControlBarView extends View {
     private static final int TOUCH_PINNED = 3;
     private static final int TOUCH_READING = 4;
     private static final int TOUCH_BADGE = 5;
-    /** The press began on the place badge; when the list rose for its slide ({@link BarGesture#releaseChooses}). */
+    /** The press began on the place badge. */
     private boolean mDownOnBadge;
-    private long mListRaisedAt;
     /** The bar's free room: a tap does nothing, a hold opens Overview. */
     private static final int TOUCH_BAR = 6;
     /**
@@ -627,6 +613,11 @@ public final class ControlBarView extends View {
     }
 
     /** Whether a slide up from the Search tool raises the A–Z rail (#437). */
+    /** Lets a slide up on the bar (not from Search or the four-arrow button) open the quick reply. */
+    public void setQuickReplyEnabled(boolean enabled) {
+        mReplyEnabled = enabled;
+    }
+
     public void setAzEnabled(boolean enabled) {
         mAzEnabled = enabled;
     }
@@ -716,7 +707,7 @@ public final class ControlBarView extends View {
         invalidateOutline();
     }
 
-    /** Whether a slide up raises the Workspace list (#429); also the bar's "Workspace list" action. */
+    /** Whether the bar has a Switcher: the badge's tap and the bar's "Workspace list" action open it. */
     public void setListEnabled(boolean enabled) {
         if (mListEnabled == enabled) return;
         mListEnabled = enabled;
@@ -791,6 +782,16 @@ public final class ControlBarView extends View {
     /** The leaving content's room, px: it stays on the bottom edge as it fades. */
     private int mSnapRoomPx;
     private boolean mSnapShown;
+    /**
+     * Whether the leaving state showed the glyph pill in two rows: then the pill is left out of both
+     * nodes and drawn on its own over the crossfade, its width and spread following the morph.
+     */
+    private boolean mReadingMorphOk;
+    /** The spread the morphing pill started from ({@link ReadingSpread}); its end is {@link #readingRestT()}. */
+    private float mReadingFromT = 1f;
+    /** Set while a node records: the pill is not part of it. */
+    private boolean mSkipReading;
+    @NonNull private final RectF mReadingDrawn = new RectF();
     /** Told when the bounds the morph wants change: the layout reads {@link #morphBoundsPx}. */
     @Nullable private Runnable mMorphListener;
 
@@ -975,16 +976,22 @@ public final class ControlBarView extends View {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
             || getWidth() <= 0 || getHeight() <= 0 || !isAttachedToWindow()) {
             mSnapShown = false;
+            mReadingMorphOk = false;
             return;
         }
+        mReadingFromT = readingMorphing() ? readingDrawnT() : readingRestT();
+        mReadingMorphOk = mKit.form == ControlBarForm.TWO_ROWS && !mReading.isEmpty()
+            && ReadingDrawer.glyphsShown(mReadingValue, mGlyphs);
         if (mSnapNode == null) mSnapNode = new android.graphics.RenderNode("control-bar-leaving");
         android.graphics.RenderNode node = (android.graphics.RenderNode) mSnapNode;
         int room = contentHeightPx();
         node.setPosition(0, 0, getWidth(), room);
         android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), room);
+        mSkipReading = mReadingMorphOk;
         try {
             drawContent(canvas);
         } finally {
+            mSkipReading = false;
             node.endRecording();
         }
         mSnapRoomPx = room;
@@ -1233,14 +1240,34 @@ public final class ControlBarView extends View {
         float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
         if (value == null) return design;
         if (mGlyphs != null && value.kind.isGlyph()) {
-            float density = dp(1f);
-            float cluster = ReadingGlyphLayout.rowWidthPx(density,
-                ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx));
-            return Math.max(design, cluster + 2f * dp(ReadingPill.END_PAD_DP));
+            return readingPillWidthPx(design, readingRestT(design));
         }
         String text = value.full();
         return ReadingPill.rowLengthPx(design, dp(READING_ICON_DP), dp(3f),
             text.isEmpty() ? 0f : readingTextWidth(text), dp(ReadingPill.END_PAD_DP));
+    }
+
+    /** The glyph pill's length at spread {@code t} ({@link ReadingSpread}), px. */
+    private float readingPillWidthPx(float designPx, float t) {
+        float density = dp(1f);
+        return ReadingSpread.pillWidthPx(designPx, density,
+            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP));
+    }
+
+    /**
+     * Where the readings stand at rest: spread out (0) on Home when its pill takes no more than its
+     * share of the row, compact (1) on a Workspace and in every other form.
+     */
+    private float readingRestT(float designPx) {
+        ControlBarRows rows = mRows;
+        boolean home = rows != null && rows.home && mKit.form == ControlBarForm.TWO_ROWS;
+        if (!home) return 1f;
+        return ReadingSpread.restT(true, readingPillWidthPx(designPx, 0f),
+            getWidth() - 2f * dp(SIDE_PAD_DP));
+    }
+
+    private float readingRestT() {
+        return readingRestT(dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP));
     }
 
     /** The rail's room for the reading's text across it. */
@@ -1446,16 +1473,44 @@ public final class ControlBarView extends View {
         int room = Math.max(1, contentHeightPx());
         arriving.setPosition(0, 0, getWidth(), room);
         android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
+        mSkipReading = readingMorphing();
         try {
             drawContent(fresh);
         } finally {
+            mSkipReading = false;
             arriving.endRecording();
         }
         arriving.setAlpha(shown);
         save = canvas.save();
         canvas.translate(0f, top);
         canvas.drawRenderNode(arriving);
+        if (readingMorphing()) drawMorphingReading(canvas, shown);
         canvas.restoreToCount(save);
+    }
+
+    /** Whether the glyph pill is being morphed on its own: it stands in two rows before and after. */
+    private boolean readingMorphing() {
+        return mSnapShown && mReadingMorphOk && mKit.form == ControlBarForm.TWO_ROWS
+            && !mReading.isEmpty() && ReadingDrawer.glyphsShown(mReadingValue, mGlyphs) && morphing();
+    }
+
+    /** The spread now: the morph's eased progress between where the pill started and where it rests. */
+    private float readingDrawnT() {
+        float shown = ControlBarMorph.ease(mMorph.fractionAt(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+        return ReadingSpread.tAt(mReadingFromT, readingRestT(), shown);
+    }
+
+    /**
+     * Draws the pill at the width and spread {@code t} gives, on the slot's end edge: nothing is laid
+     * out, a rect and a few numbers change per frame.
+     */
+    private void drawMorphingReading(@NonNull Canvas canvas, float progress) {
+        float t = ReadingSpread.tAt(mReadingFromT, readingRestT(), progress);
+        float design = dp(READING_WIDTH_DP);
+        mReadingDrawn.set(mReading.right - readingPillWidthPx(design, t), mReading.top,
+            mReading.right, mReading.bottom);
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReadingDrawn, t);
     }
 
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
@@ -1464,7 +1519,10 @@ public final class ControlBarView extends View {
         if (rows == null) return;
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
         mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, mTopRowTop, mTopRowBottom, mCarried);
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx);
+        if (!mSkipReading) {
+            mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
+                readingRestT());
+        }
         if (mDeckShown) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
@@ -1532,10 +1590,10 @@ public final class ControlBarView extends View {
                 mTouch = TOUCH_NONE;
                 mTouchIndex = -1;
                 mGesture.down(x, y);
-                mListUp = false;
                 mMarkHeld = false;
                 endCarry();
                 mAzUp = false;
+                mReplyArmed = false;
                 mDownRawX = event.getRawX();
                 mDownOnSearch = false;
                 mDownOnBadge = false;
@@ -1562,11 +1620,16 @@ public final class ControlBarView extends View {
                     mDownOnNav = mTouchIndex < mToolOrder.size()
                         && mToolOrder.get(mTouchIndex) == ControlBarTool.NAVIGATION;
                     if (mDownOnNav) {
+                        // The four-arrow button: its hold is the joystick's, not Overview's.
                         RectF cell = mToolCells.get(mTouchIndex);
                         mJoyCenterRawX = event.getRawX() - x + cell.centerX();
                         mJoyCenterRawY = event.getRawY() - y + cell.centerY();
+                        mNavDownRawX = mNavRawX = event.getRawX();
+                        mNavDownRawY = mNavRawY = event.getRawY();
+                        postDelayed(mThumbHold, ThumbGesture.HOLD_MS);
+                    } else {
+                        postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                     }
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
                     mTouch = TOUCH_PINNED;
                     if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
@@ -1590,20 +1653,10 @@ public final class ControlBarView extends View {
                     joystickMove(event);
                     return true;
                 }
-                // A press on the navigation button that moves is the joystick (a tap still toggles).
-                if (mDownOnNav && mTouch == TOUCH_TOOL && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop
-                        && mListener.onJoystickOpen(mJoyCenterRawX, mJoyCenterRawY)) {
-                    removeCallbacks(mHold);
-                    mSlide.cancel();
-                    mTouch = TOUCH_NONE;
-                    pressOut();
-                    mJoyUp = true;
-                    mJoystick.down(mJoyCenterRawX, mJoyCenterRawY);
-                    joystickMove(event);
-                    return true;
-                }
-                if (mListUp) {
-                    mListener.onListTrack(event.getRawX(), event.getRawY());
+                // The four-arrow button keeps its finger until it lifts (tap or flick) or holds.
+                if (mDownOnNav && mTouch == TOUCH_TOOL) {
+                    mNavRawX = event.getRawX();
+                    mNavRawY = event.getRawY();
                     return true;
                 }
                 // A held mark's finger carries the mark (#425): up is toward the list as a drop.
@@ -1619,12 +1672,12 @@ public final class ControlBarView extends View {
                     trackPages(x);
                     return true;
                 }
-                // The first movement past the slop says which it is: up raises the Workspace list,
-                // sideways is the marks' slide, so a finger is never both.
+                // The first movement past the slop says which it is: up from Search raises the A–Z
+                // rail, sideways is the marks' slide, so a finger is never both.
                 BarGesture.Kind kind = mGesture.move(x, y);
                 // A slide up that started on Search raises the A–Z rail, and only it: when the rail
-                // cannot rise the slide raises nothing (review of round 2). Everywhere else, the
-                // Workspace list.
+                // cannot rise the slide raises nothing (review of round 2). Elsewhere a slide up
+                // raises nothing: the Switcher lives on the four-arrow button (Terl spec B).
                 if (mAzEnabled && kind == BarGesture.Kind.SLIDE_UP && mTouch != TOUCH_NONE
                         && BarGesture.targetFor(mDownOnSearch) == BarGesture.Target.AZ_RAIL
                         && mListener.onAzRaise(mDownRawX)) {
@@ -1637,19 +1690,25 @@ public final class ControlBarView extends View {
                     mListener.onAzTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
-                if (mListEnabled && kind == BarGesture.Kind.SLIDE_UP && !mListUp
-                        && mTouch != TOUCH_NONE && !(mAzEnabled && mDownOnSearch)
-                        && mListener.onListRaise(event.getRawX(), event.getRawY(),
-                            SwitcherGesture.opensUnlocked(mDownY - y, mTouchSlop,
-                                SwitcherGesture.STEP_DP * getResources().getDisplayMetrics().density))) {
+                // A slide up anywhere else on the bar (the four-arrow button kept its finger
+                // above) is the quick reply's: armed past the slop, it opens once it has travelled
+                // far enough up. Search's slide is the A-Z rail's alone, even when the rail cannot rise.
+                if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
+                        && mTouch != TOUCH_NONE && !mDownOnSearch) {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
                     pressOut();
-                    mListUp = true;
-                    mListRaisedAt = event.getEventTime();
-                    com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
-                    mListener.onListTrack(event.getRawX(), event.getRawY());
+                    mReplyArmed = true;
+                }
+                if (mReplyArmed) {
+                    if (QuickReplyGesture.opens(x - mDownX, y - mDownY,
+                            getResources().getDisplayMetrics().density)) {
+                        mReplyArmed = false;
+                        if (mListener.onQuickReplyOpen()) {
+                            com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                        }
+                    }
                     return true;
                 }
                 // A sideways swipe that began on the deck flips app pages; off it, the bar's own.
@@ -1687,7 +1746,9 @@ public final class ControlBarView extends View {
                 return true;
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(mHold);
+                removeCallbacks(mThumbHold);
                 pressOut();
+                mReplyArmed = false;
                 if (mJoyUp) {
                     stopJoystick();
                     mTouch = TOUCH_NONE;
@@ -1701,13 +1762,19 @@ public final class ControlBarView extends View {
                         event.getEventTime() - mDownTime, mTouchSlop, mDeck.pages), true);
                     return true;
                 }
-                if (mListUp) {
-                    mListUp = false;
+                if (mDownOnNav && mTouch == TOUCH_TOOL) {
+                    // Lifted before the hold: a tap toggles navigation mode, a flick steps.
                     mTouch = TOUCH_NONE;
-                    if (BarGesture.releaseChooses(mDownOnBadge, event.getEventTime() - mListRaisedAt)) {
-                        mListener.onListRelease(event.getRawX(), event.getRawY());
-                    } else {
-                        mListener.onListSettleOpen();
+                    float density = getResources().getDisplayMetrics().density;
+                    float dx = event.getRawX() - mNavDownRawX;
+                    float dy = event.getRawY() - mNavDownRawY;
+                    ThumbGesture.Kind press = ThumbGesture.onLift(dx, dy,
+                        ThumbGesture.TAP_SLOP_DP * density, ThumbGesture.FLICK_DP * density);
+                    if (press == ThumbGesture.Kind.TAP) {
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        mListener.onTool(ControlBarTool.NAVIGATION);
+                    } else if (press == ThumbGesture.Kind.FLICK) {
+                        mListener.onThumbFlick(ThumbGesture.direction(dx, dy), mJoyCenterRawX, mJoyCenterRawY);
                     }
                     return true;
                 }
@@ -1752,6 +1819,8 @@ public final class ControlBarView extends View {
             }
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(mHold);
+                removeCallbacks(mThumbHold);
+                mReplyArmed = false;
                 if (mJoyUp) {
                     stopJoystick();
                     mListener.onJoystickCancel();
@@ -1764,10 +1833,6 @@ public final class ControlBarView extends View {
                     mPaging = false;
                     setAppPage(mAppPage, true);
                 }
-                if (mListUp) {
-                    mListUp = false;
-                    mListener.onListCancel();
-                }
                 if (mCarried >= 0) mListener.onMarkDragCancelled();
                 mMarkHeld = false;
                 endCarry();
@@ -1779,6 +1844,23 @@ public final class ControlBarView extends View {
             default:
                 return true;
         }
+    }
+
+    /**
+     * The four-arrow button held {@link ThumbGesture#HOLD_MS}: the joystick and its pills come up at
+     * the button, and a finger already pushed past the deflection steps at once.
+     */
+    private void thumbHold() {
+        if (!mDownOnNav || mTouch != TOUCH_TOOL || mJoyUp) return;
+        removeCallbacks(mHold);
+        mTouch = TOUCH_NONE;
+        pressOut();
+        if (!mListener.onJoystickOpen(mJoyCenterRawX, mJoyCenterRawY)) return;
+        mJoyUp = true;
+        mJoystick.down(mJoyCenterRawX, mJoyCenterRawY);
+        JoystickSteps.Dir dir = mJoystick.move(mNavRawX, mNavRawY, android.os.SystemClock.uptimeMillis());
+        if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
+        scheduleJoyRepeat();
     }
 
     /** The joystick's finger moved: a step when it deflected far enough, then the repeat's beat. */
