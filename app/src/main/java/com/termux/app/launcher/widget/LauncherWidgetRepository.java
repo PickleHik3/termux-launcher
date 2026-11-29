@@ -1244,6 +1244,50 @@ public final class LauncherWidgetRepository {
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
+    /**
+     * Takes every app on Home that {@code gone} accepts off it, in one commit: app icons and
+     * pinned shortcuts (read as an app ref of their owner and profile) leave their cells, and a
+     * folder loses the member and follows the folder rules ({@link HomeFolderPolicy#remove}), so
+     * a folder left with one app becomes that app's icon in place. Widgets are not touched. Pages
+     * left empty stay for the caller to trim, as after a manual Remove. Returns how many items or
+     * members went, or -1 when the write failed with nothing changed.
+     */
+    public synchronized int removeApps(
+            @NonNull java.util.function.Predicate<com.termux.app.launcher.model.AppRef> gone) {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        int removed = 0;
+        for (LauncherWidgetRecord record : records.values()) {
+            if (record.isApp() || record.isShortcut()) {
+                com.termux.app.launcher.model.AppRef ref = record.appRef();
+                if (ref == null && record.isShortcut()) {
+                    ref = new com.termux.app.launcher.model.AppRef(
+                        record.provider.getPackageName(), "", -1, record.profileSerial, false, "");
+                }
+                if (ref != null && gone.test(ref)) {
+                    next.remove(record.appWidgetId);
+                    removed++;
+                }
+            } else if (record.isFolder()) {
+                List<LauncherWidgetRecord.FolderApp> apps = record.folderApps();
+                List<LauncherWidgetRecord.FolderApp> kept = new ArrayList<>(apps.size());
+                for (LauncherWidgetRecord.FolderApp member : apps) {
+                    if (gone.test(member.app())) removed++; else kept.add(member);
+                }
+                if (kept.size() == apps.size()) continue;
+                if (kept.isEmpty()) {
+                    next.remove(record.appWidgetId);
+                } else if (kept.size() == 1) {
+                    next.put(record.appWidgetId,
+                        appRecord(record.appWidgetId, kept.get(0), record.cell, record.page));
+                } else {
+                    next.put(record.appWidgetId, record.withFolder(record.folderName(), kept));
+                }
+            }
+        }
+        if (removed == 0) return 0;
+        return commitValidated(next, pending, grid, pageCount, revision + 1) ? removed : -1;
+    }
+
     /** Compatibility/stage-update API. Initial A-3 reservations use reservePending(). */
     public synchronized boolean setPending(@NonNull WidgetAddTransaction transaction) {
         if (pending != null && !pending.token.equals(transaction.token)) {

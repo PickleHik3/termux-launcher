@@ -224,6 +224,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public void onFolderTapped(int id, @NonNull View anchor) {
                 openFolder(id, anchor);
             }
+            @Override public void onPackageRemoved(@NonNull String packageName,
+                                                   @NonNull android.os.UserHandle user) {
+                WidgetPaneController.this.onPackageRemoved(packageName, user);
+            }
         });
         pane.grid().setAppIconFactory(appIcons);
         widgets.setAddObserver(pinAddObserver);
@@ -503,6 +507,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * controller only hears about on a refresh, not on the pane's re-render.
      */
     public void onStart() {
+        sweepUninstalled();
         render();
         builtins.services().onHostStart();
     }
@@ -2585,6 +2590,76 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         currentPage = result.record.page;
+        render();
+    }
+
+    // ---- Apps that were uninstalled --------------------------------------------------------
+
+    private boolean sweptUninstalled;
+
+    /**
+     * An app uninstalled for good takes its icons, folder places and shortcuts off Home, as
+     * Remove from Home does but without the Undo ({@link HomeUninstallPolicy}). An update, an
+     * archived app, a disabled or suspended one and a paused profile keep theirs.
+     */
+    private void onPackageRemoved(@NonNull String packageName, @NonNull android.os.UserHandle user) {
+        if (destroyed) return;
+        android.content.Context context = pane.getContext();
+        boolean installed = false;
+        boolean archived = false;
+        if (user.equals(android.os.Process.myUserHandle())) {
+            HomePackageProbe.State state = HomePackageProbe.stateOfOwn(context, packageName);
+            installed = state == HomePackageProbe.State.INSTALLED
+                || state == HomePackageProbe.State.UNKNOWN;
+            archived = state == HomePackageProbe.State.ARCHIVED;
+        }
+        if (HomeUninstallPolicy.decide(HomeUninstallPolicy.Event.REMOVED, false, true, archived,
+            installed, false) != HomeUninstallPolicy.Decision.REMOVE) return;
+        dropApps(ref -> packageName.equals(ref.packageName)
+            && HomePackageProbe.isInProfile(context, ref, user));
+    }
+
+    /**
+     * Once per launch: Home items whose package is no longer installed in this profile, stranded
+     * while the launcher was not running, go. A package the package manager cannot answer for
+     * stays.
+     */
+    private void sweepUninstalled() {
+        if (sweptUninstalled || destroyed) return;
+        sweptUninstalled = true;
+        android.content.Context context = pane.getContext();
+        java.util.Set<String> gone = new java.util.HashSet<>();
+        java.util.Set<String> checked = new java.util.HashSet<>();
+        java.util.List<com.termux.app.launcher.model.AppRef> refs = new ArrayList<>();
+        for (LauncherWidgetRecord record : widgets.repository().records()) {
+            com.termux.app.launcher.model.AppRef ref = record.appRef();
+            if (ref != null) refs.add(ref);
+            for (LauncherWidgetRecord.FolderApp member : record.folderApps()) refs.add(member.app());
+            if (record.isShortcut()) {
+                refs.add(new com.termux.app.launcher.model.AppRef(
+                    record.provider.getPackageName(), "", -1, record.profileSerial, false, ""));
+            }
+        }
+        for (com.termux.app.launcher.model.AppRef ref : refs) {
+            if (!checked.add(ref.packageName)
+                || !HomePackageProbe.isOwnProfile(context, ref)) continue;
+            HomePackageProbe.State state = HomePackageProbe.stateOfOwn(context, ref.packageName);
+            boolean absent = state == HomePackageProbe.State.ABSENT;
+            if (HomeUninstallPolicy.decide(HomeUninstallPolicy.Event.STARTUP, false, true,
+                state == HomePackageProbe.State.ARCHIVED, !absent
+                    && state != HomePackageProbe.State.ARCHIVED, false)
+                == HomeUninstallPolicy.Decision.REMOVE) gone.add(ref.packageName);
+        }
+        if (gone.isEmpty()) return;
+        dropApps(ref -> gone.contains(ref.packageName)
+            && HomePackageProbe.isOwnProfile(context, ref));
+    }
+
+    private void dropApps(@NonNull java.util.function.Predicate<com.termux.app.launcher.model.AppRef> gone) {
+        if (widgets.repository().removeApps(gone) <= 0) return;
+        if ((carry == null || carry.turn.createdPage < 0)
+            && (appDrop == null || appDrop.turn.createdPage < 0)) trimPages();
+        clampCurrentPage();
         render();
     }
 
