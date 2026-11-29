@@ -147,7 +147,8 @@ final class SwitcherView extends FrameLayout {
     /** All the chips' height together, px: what the panel would be with room for every chip. */
     static float contentHeight(int chips, float density) {
         if (chips <= 0) return 0f;
-        return chips * CHIP_HEIGHT_DP * density + (chips - 1) * CHIP_GAP_DP * density;
+        return chips * CHIP_HEIGHT_DP * density + (chips - 1) * CHIP_GAP_DP * density
+            + 2f * SwitcherAnchor.PAD_DP * density;
     }
 
     /** The card area's size in a chip {@code chipW} wide: {width, height}, px. */
@@ -158,7 +159,9 @@ final class SwitcherView extends FrameLayout {
     }
 
     /** Stands the panel at {@code box} and builds the chips for {@code chips}; once per opening. */
-    void bind(@NonNull SwitcherAnchor.Box box, @NonNull List<SwitcherChips.Chip> chips) {
+    void bind(@NonNull SwitcherAnchor.Layout layout, @NonNull List<SwitcherChips.Chip> chips) {
+        SwitcherAnchor.Box box = layout.card;
+        float pad = SwitcherAnchor.PAD_DP * mDensity;
         mModel = chips;
         LayoutParams params = (LayoutParams) mPanel.getLayoutParams();
         params.width = Math.round(box.width);
@@ -176,9 +179,10 @@ final class SwitcherView extends FrameLayout {
         Context context = getContext();
         for (int i = 0; i < chips.size(); i++) {
             ChipViews views = buildChip(context, chips.get(i), i, radius);
-            views.top = i * (chipH + gap);
-            LayoutParams chipParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.round(chipH));
+            views.top = pad + i * (chipH + gap);
+            LayoutParams chipParams = new LayoutParams(Math.round(layout.chipWidth), Math.round(chipH));
             chipParams.topMargin = Math.round(views.top);
+            chipParams.leftMargin = Math.round(pad);
             mContent.addView(views.chip, chipParams);
             mChips.add(views);
         }
@@ -363,13 +367,14 @@ final class SwitcherView extends FrameLayout {
         Path outline = mPanel.outline;
         outline.reset();
         float radius = chipRadius();
-        float width = mPanel.getLayoutParams().width;
+        float pad = SwitcherAnchor.PAD_DP * mDensity;
+        float width = mPanel.getLayoutParams().width - 2f * pad;
         float chipH = CHIP_HEIGHT_DP * mDensity;
         for (int i = 0; i < mChips.size(); i++) {
             float top = mChips.get(i).top - mScroll;
             if (top > mViewH || top + chipH < 0f) continue;
             float grow = i == picked ? PICKED_GROW / 2f : 0f;
-            mRect.set(-width * grow, top - chipH * grow, width * (1f + grow), top + chipH * (1f + grow));
+            mRect.set(pad - width * grow, top - chipH * grow, pad + width * (1f + grow), top + chipH * (1f + grow));
             outline.addRoundRect(mRect, radius, radius, Path.Direction.CW);
         }
         mPanel.invalidate();
@@ -439,7 +444,7 @@ final class SwitcherView extends FrameLayout {
         float px = x - params.leftMargin;
         float py = y - params.topMargin + mScroll;
         int[] out = {-1, -1};
-        if (px < 0f || px > params.width || y < params.topMargin || y > params.topMargin + params.height) return out;
+        if (px < SwitcherAnchor.PAD_DP * mDensity || px > params.width - SwitcherAnchor.PAD_DP * mDensity || y < params.topMargin || y > params.topMargin + params.height) return out;
         float chipH = CHIP_HEIGHT_DP * mDensity;
         float inset = CARDS_INSET_DP * mDensity;
         float side = CARDS_LEFT_DP * mDensity;
@@ -450,7 +455,7 @@ final class SwitcherView extends FrameLayout {
             List<SwitcherChips.Slot> slots = mModel.get(i).slots;
             for (int s = 0; s < slots.size(); s++) {
                 SwitcherChips.Slot slot = slots.get(s);
-                float cx = px - side;
+                float cx = px - SwitcherAnchor.PAD_DP * mDensity - side;
                 float cy = py - top - inset;
                 if (cx >= slot.left && cx <= slot.right && cy >= slot.top && cy <= slot.bottom) out[1] = s;
             }
