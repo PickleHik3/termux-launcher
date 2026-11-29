@@ -104,6 +104,9 @@ public final class TerminalCommandPaletteController
         /** Claims (or releases) the in-app keyboard's single interceptor slot for the palette. */
         void setCommandPaletteInterceptorActive(boolean active);
 
+        /** The palette settled shut and its host is hidden: what counts the open layers counts again. */
+        default void onPaletteSettledShut() {}
+
         // ---------------------------------------------------------- other sheets
 
         /** Shuts the app drawer without animating, building it if it was never built. */
@@ -784,6 +787,7 @@ public final class TerminalCommandPaletteController
         if (mBarGlass) mTerlHost.setBarPalette(0f);
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
+        mPaletteHost.onPaletteSettledShut();
         endHomeOverlay();
         endTerlOverlay();
     }
@@ -963,6 +967,7 @@ public final class TerminalCommandPaletteController
             frost.setVisibility(View.GONE);
         }
         mHost.setVisibility(View.INVISIBLE);
+        mPaletteHost.onPaletteSettledShut();
     }
 
     /**
