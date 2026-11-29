@@ -21,13 +21,11 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.R;
-import com.termux.app.launcher.notifications.NotificationDots;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -200,25 +198,15 @@ public final class ControlBarView extends View {
     static final float BADGE_HEIGHT_DP = 32f;
     static final float BADGE_ICON_DP = 17f;
     static final float MARK_WIDTH_DP = 32f;
-    static final float MARK_HEIGHT_DP = 36f;
     static final float DOT_CELL_DP = 18f;
-    static final float DOT_DP = 7f;
     static final float MARK_GAP_DP = 2f;
-    static final float MARK_ICON_DP = 17f;
-    static final float MARK_CORNER_DP = 12f;
     static final float TOOL_DP = 40f;
-    static final float TOOL_ICON_DP = 21f;
-    static final float TOOL_CORNER_DP = 14f;
-    static final float PINNED_ICON_DP = 30f;
     /** The reading slot's width in the two rows (an icon and a number with its unit). */
     static final float READING_WIDTH_DP = 72f;
     /** Its width in the one row (an icon and a number), and its length down the rail. */
     static final float READING_COMPACT_DP = 60f;
     static final float READING_RAIL_DP = 52f;
     static final float READING_ICON_DP = 16f;
-    /** The glyphs' empty body (the ink at 0.45) and outline, of 255. */
-    static final int READING_TRACK_ALPHA = 115;
-    static final int READING_OUTLINE_ALPHA = 230;
     /** The reading's text against the bar's name size. */
     static final float READING_TEXT_SCALE = 0.85f;
     /** The least a rail shrinks the reading to fit its width. */
@@ -227,7 +215,25 @@ public final class ControlBarView extends View {
     public static final float SIDE_PAD_DP = 6f;
 
     @NonNull private final Listener mListener;
-    private final float mDensity;
+    @NonNull private final BarDrawKit mKit;
+    @NonNull private final ToolDrawer mTools;
+    @NonNull private final MarkDrawer mMarks;
+    @NonNull private final PlaceDrawer mPlace;
+    @NonNull private final ReadingDrawer mReadingDrawer;
+    /** The reading pill's text for the form and width, which the drawer draws and layout measures. */
+    @NonNull private final ReadingDrawer.Text mReadingText = new ReadingDrawer.Text() {
+        @NonNull @Override public String shown() {
+            return readingTextShown();
+        }
+
+        @Override public float scale(@NonNull String text) {
+            return readingTextScale(text);
+        }
+
+        @Override public float width(@NonNull String text) {
+            return readingTextWidth(text);
+        }
+    };
     private final int mTouchSlop;
     @NonNull private final MarkSlide mSlide;
     @NonNull private final BarGesture mGesture;
@@ -242,11 +248,8 @@ public final class ControlBarView extends View {
     /** Whether the press landed on the Search tool. */
     private boolean mDownOnSearch;
     private float mDownRawX;
-    @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    @NonNull private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Map<ControlBarTool, Drawable> mToolIcons = new EnumMap<>(ControlBarTool.class);
     @NonNull private final Map<WindowKind, Drawable> mKindIcons = new EnumMap<>(WindowKind.class);
-    @Nullable private final Drawable mHomeIcon;
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
     /** Whether the form holds the reading slot ({@code bar.reading}); the controller sets it. */
     private boolean mReadingShown = true;
@@ -256,34 +259,13 @@ public final class ControlBarView extends View {
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
     @NonNull private String mWeatherMeasured = "";
-    /** The glyph drawables: an outline, and the body whose fill the level clips. */
-    @Nullable private final Drawable mCpuOutline;
-    @Nullable private final Drawable mCpuBody;
-    @Nullable private final Drawable mRamOutline;
-    @Nullable private final Drawable mRamBody;
-    @Nullable private final Drawable mBatteryOutline;
-    @Nullable private final Drawable mBatteryBody;
-    @Nullable private final Drawable mBatteryBolt;
-    /** The fills' colours and what they were worked out for, so a draw does no colour maths. */
-    private int mCpuFill;
-    private int mRamFill;
-    private int mBatteryFill;
-    private int mFillAccent;
-    private boolean mFillDark;
-    private int mFillCpuStep = -2;
-    private int mFillRamStep = -2;
-    private int mFillBatteryStep = -2;
-
     @Nullable private ControlBarRows mRows;
-    @NonNull private ControlBarForm mForm = ControlBarForm.TWO_ROWS;
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
     @NonNull private final Access mAccess;
-    private int mInk = 0xFFE6E1E5;
-    /** The place badge's backing for {@link #mInk} ({@link PlacePill}), worked out as the ink changes. */
+    /** The place badge's backing for the ink ({@link PlacePill}), worked out as the ink changes. */
     private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, PLACE_TARGET);
     /** The contrast the badge's words hold over any ground: body text's (OnGlass.TARGET_BODY_TEXT). */
     static final double PLACE_TARGET = 4.5d;
-    private int mAccent = 0xFFA8C7FA;
     /** The tool drawn lit (navigation mode's while it is on, #433), or null. */
     @Nullable private ControlBarTool mLitTool;
     private float mCornerPx;
@@ -305,11 +287,7 @@ public final class ControlBarView extends View {
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
     @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
     @NonNull private Set<String> mDotPackages = Collections.emptySet();
-    @NonNull private final float[] mDotXY = new float[2];
-    @NonNull private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Runnable mHold = this::fireHold;
-    @NonNull private final Rect mIconBounds = new Rect();
-    @NonNull private final RectF mScratch = new RectF();
 
     // The finger.
     private static final int TOUCH_NONE = 0;
@@ -349,13 +327,13 @@ public final class ControlBarView extends View {
     public ControlBarView(@NonNull Context context, @NonNull Listener listener) {
         super(context);
         mListener = listener;
-        mDensity = getResources().getDisplayMetrics().density;
+        mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
         mGesture = new BarGesture(mTouchSlop);
-        mText.setTextAlign(Paint.Align.LEFT);
-        mText.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        mText.setTextSize(15f * getResources().getConfiguration().fontScale * mDensity);
+        mKit.text.setTextAlign(Paint.Align.LEFT);
+        mKit.text.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        mKit.text.setTextSize(15f * getResources().getConfiguration().fontScale * mKit.density);
         mToolIcons.put(ControlBarTool.DRAWER, icon(R.drawable.ic_ms_apps));
         mToolIcons.put(ControlBarTool.KEYBOARD, icon(R.drawable.ic_ms_keyboard));
         mToolIcons.put(ControlBarTool.SPLIT, icon(R.drawable.ic_ms_splitscreen));
@@ -369,20 +347,20 @@ public final class ControlBarView extends View {
         mKindIcons.put(WindowKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
         mKindIcons.put(WindowKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
         mKindIcons.put(WindowKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
-        mHomeIcon = icon(R.drawable.ic_ms_home);
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
         mReadingIcons.put(ReadingKind.GPU, icon(R.drawable.ic_ms_developer_board));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_ms_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
-        mCpuOutline = icon(R.drawable.ic_reading_cpu_outline);
-        mCpuBody = icon(R.drawable.ic_reading_cpu_body);
-        mRamOutline = icon(R.drawable.ic_reading_ram_outline);
-        mRamBody = icon(R.drawable.ic_reading_ram_body);
-        mBatteryOutline = icon(R.drawable.ic_reading_battery_outline);
-        mBatteryBody = icon(R.drawable.ic_reading_battery_body);
-        mBatteryBolt = icon(R.drawable.ic_reading_battery_bolt);
+        mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
+        mMarks = new MarkDrawer(mKit, mKindIcons, mTools);
+        mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
+        mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
+            icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
+            icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
+            icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
+            icon(R.drawable.ic_reading_battery_bolt));
         setContentDescription(context.getString(R.string.control_bar_description));
         mAccess = new Access();
         ViewCompat.setAccessibilityDelegate(this, mAccess);
@@ -434,15 +412,15 @@ public final class ControlBarView extends View {
 
     /** The bar's shape; nothing happens when it is the one shown. */
     public void setForm(@NonNull ControlBarForm form) {
-        if (form == mForm) return;
-        mForm = form;
+        if (form == mKit.form) return;
+        mKit.form = form;
         place();
         invalidate();
     }
 
     @NonNull
     ControlBarForm form() {
-        return mForm;
+        return mKit.form;
     }
 
     /**
@@ -484,8 +462,7 @@ public final class ControlBarView extends View {
 
     /** Whether the pill shows the glyph cluster now. */
     private boolean glyphsShown() {
-        ReadingValue value = mReadingValue;
-        return mGlyphs != null && value != null && value.kind.isGlyph();
+        return ReadingDrawer.glyphsShown(mReadingValue, mGlyphs);
     }
 
     boolean readingShown() {
@@ -524,17 +501,17 @@ public final class ControlBarView extends View {
     /** The bar's inks: {@code ink} for marks and tools, {@code accent} for what is lit. */
     /** The ink alone, the accent kept: a crossing's blend, set on its frames, allocating nothing. */
     public void setInk(int ink) {
-        if (mInk == ink) return;
-        mInk = ink;
-        mPlaceBacking = PlacePill.backingColor(mInk, mAccent, PLACE_TARGET);
+        if (mKit.ink == ink) return;
+        mKit.ink = ink;
+        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
         invalidate();
     }
 
     public void setInks(int ink, int accent) {
-        if (mInk == ink && mAccent == accent) return;
-        mInk = ink;
-        mAccent = accent;
-        mPlaceBacking = PlacePill.backingColor(mInk, mAccent, PLACE_TARGET);
+        if (mKit.ink == ink && mKit.accent == accent) return;
+        mKit.ink = ink;
+        mKit.accent = accent;
+        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
         invalidate();
     }
 
@@ -620,7 +597,7 @@ public final class ControlBarView extends View {
     }
 
     private float dp(float value) {
-        return value * mDensity;
+        return mKit.dp(value);
     }
 
     /** Places every cell for the rows, the pinned apps and the size. */
@@ -643,8 +620,8 @@ public final class ControlBarView extends View {
         mTopRowBottom = 0f;
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
-        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mForm, mReadingShown);
-        if (mForm.isRail()) {
+        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown);
+        if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);
             float tool = Math.min(dp(TOOL_DP), Math.max(0f, width - 2 * dp(ControlBarPlacement.PAD_DP)));
@@ -706,42 +683,20 @@ public final class ControlBarView extends View {
     private float badgeRowWidth(@NonNull ControlBarRows rows) {
         float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
         if (!rows.home) {
-            badgeWidth += dp(6f) + mText.measureText(String.valueOf(rows.workspaceNumber));
+            badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.workspaceNumber));
             if (rows.badgeKind == null) badgeWidth -= dp(BADGE_ICON_DP) + dp(6f);
         }
         String label = badgeLabel(rows);
-        if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mText.measureText(label) + dp(4f);
+        if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mKit.text.measureText(label) + dp(4f);
         return badgeWidth;
     }
 
-    /** The longest a badge's label runs, in dp, before it is cut with an ellipsis. */
-    static final float BADGE_LABEL_MAX_DP = 112f;
-    private static final float BADGE_LABEL_GAP_DP = 8f;
-    /** The rows {@link #mBadgeLabel} was cut for, so a draw allocates nothing. */
-    @Nullable private ControlBarRows mBadgeLabelRows;
-    @Nullable private String mBadgeLabel;
+    static final float BADGE_LABEL_GAP_DP = 8f;
 
-    /**
-     * What the badge reads after its icon in two rows: "Home" on Home, the Workspace's own name on
-     * a named Workspace, cut to {@link #BADGE_LABEL_MAX_DP}; null in the other forms (no room) and
-     * on an unnamed Workspace, whose number and icon say it.
-     */
+    /** What the badge reads after its icon in two rows ({@link PlaceDrawer#badgeLabel}). */
     @Nullable
     String badgeLabel(@NonNull ControlBarRows rows) {
-        if (mForm != ControlBarForm.TWO_ROWS) return null;
-        if (rows == mBadgeLabelRows) return mBadgeLabel;
-        String label = rows.home ? getContext().getString(R.string.page_switch_home) : rows.placeName;
-        if (label != null) {
-            float max = dp(BADGE_LABEL_MAX_DP);
-            if (mText.measureText(label) > max) {
-                int keep = label.length();
-                while (keep > 1 && mText.measureText(label, 0, keep) + mText.measureText("…") > max) keep--;
-                label = label.substring(0, keep).trim() + "…";
-            }
-        }
-        mBadgeLabelRows = rows;
-        mBadgeLabel = label;
-        return label;
+        return mPlace.badgeLabel(rows);
     }
 
     /** The badge's length along the rail: on a Workspace its number above its icon. */
@@ -755,7 +710,7 @@ public final class ControlBarView extends View {
      * reading ({@code value}'s number and unit) needs it (ReadingPill, round 5).
      */
     private float readingRowLength(@Nullable ReadingValue value) {
-        float design = dp(mForm == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
+        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
         if (value == null) return design;
         if (mGlyphs != null && value.kind.isGlyph()) {
             float density = dp(1f);
@@ -782,23 +737,23 @@ public final class ControlBarView extends View {
         ReadingValue value = mReadingValue;
         if (value == null) return "";
         String full = value.full();
-        if (!mForm.isRail() || full.isEmpty()) return full;
+        if (!mKit.form.isRail() || full.isEmpty()) return full;
         return ReadingPill.wholeFits(readingTextWidth(full), railTextRoom(), READING_MIN_SCALE)
             ? full : value.compact();
     }
 
     /** The scale {@code text} is drawn at in the pill: below 1 only down a rail too narrow for it. */
     float readingTextScale(@NonNull String text) {
-        if (!mForm.isRail() || text.isEmpty()) return 1f;
+        if (!mKit.form.isRail() || text.isEmpty()) return 1f;
         return ReadingPill.fitScale(readingTextWidth(text), railTextRoom(), READING_MIN_SCALE);
     }
 
     /** {@code text}'s width at the reading's own size (a little under the bar's name size). */
     float readingTextWidth(@NonNull String text) {
-        float size = mText.getTextSize();
-        mText.setTextSize(size * READING_TEXT_SCALE);
-        float width = mText.measureText(text);
-        mText.setTextSize(size);
+        float size = mKit.text.getTextSize();
+        mKit.text.setTextSize(size * READING_TEXT_SCALE);
+        float width = mKit.text.measureText(text);
+        mKit.text.setTextSize(size);
         return width;
     }
 
@@ -920,8 +875,7 @@ public final class ControlBarView extends View {
     }
 
     private float textHeight() {
-        Paint.FontMetrics metrics = mText.getFontMetrics();
-        return metrics.descent - metrics.ascent;
+        return mKit.textHeight();
     }
 
     // ---- drawing ---------------------------------------------------------------------------------
@@ -931,366 +885,10 @@ public final class ControlBarView extends View {
         super.onDraw(canvas);
         ControlBarRows rows = mRows;
         if (rows == null) return;
-        drawBadge(canvas, rows);
-        drawMarks(canvas, rows);
-        drawReading(canvas);
-        for (int i = 0; i < mToolCells.size(); i++) {
-            boolean lit = mToolOrder.get(i) == mLitTool;
-            if (lit) {
-                RectF cell = mToolCells.get(i);
-                float r = Math.min(cell.width(), cell.height()) / 2f;
-                mFill.setColor(ColorUtils.setAlphaComponent(mAccent, 51));
-                canvas.drawRoundRect(cell, r, r, mFill);
-            }
-            drawIcon(canvas, mToolIcons.get(mToolOrder.get(i)), mToolCells.get(i), dp(TOOL_ICON_DP),
-                lit ? mAccent : ColorUtils.setAlphaComponent(mInk, 220));
-        }
-        for (int i = 0; i < mPinnedCells.size(); i++) {
-            Drawable icon = mPinned.get(i).icon;
-            if (icon == null) continue;
-            RectF cell = mPinnedCells.get(i);
-            int size = Math.round(dp(PINNED_ICON_DP));
-            int l = Math.round(cell.centerX() - size / 2f);
-            int t = Math.round(cell.centerY() - size / 2f);
-            icon.setBounds(l, t, l + size, t + size);
-            icon.draw(canvas);
-            if (NotificationDots.shows(true, mPinned.get(i).packageName, mDotPackages)) {
-                float r = NotificationDots.radiusPx(size, mDensity);
-                NotificationDots.centre(l, t, l + size, t + size, mDotXY);
-                mDotPaint.setColor(mAccent);
-                canvas.drawCircle(mDotXY[0], mDotXY[1], r, mDotPaint);
-            }
-        }
-    }
-
-    /**
-     * The reading slot: a pill with the reading's icon and the reading whole, its number and unit,
-     * in every form (round 5: the one row and the rail cut "100%" to "100"). The rail stacks the
-     * reading under the icon, made smaller where the rail is narrower than it.
-     */
-    private void drawReading(@NonNull Canvas canvas) {
-        if (mReading.isEmpty()) return;
-        float radius = Math.min(mReading.height(), mReading.width()) / 2f;
-        // Its own backing, away from the ink: the reading stays legible at the bar's end, where
-        // the wallpaper may be unlike the face the ink was chosen on (round 6).
-        mFill.setColor(ReadingPill.backingColor(mInk));
-        canvas.drawRoundRect(mReading, radius, radius, mFill);
-        ReadingValue value = mReadingValue;
-        if (value == null) return;
-        if (glyphsShown()) {
-            drawGlyphs(canvas, mGlyphs);
-            return;
-        }
-        String text = readingTextShown();
-        float icon = dp(READING_ICON_DP);
-        mText.setColor(mInk);
-        if (mForm.isRail()) {
-            // The icon over the number, the pair centred in the pill.
-            float block = text.isEmpty() ? icon : icon + dp(2f) + textHeight();
-            float top = mReading.centerY() - block / 2f;
-            mScratch.set(mReading.left, top, mReading.right, top + icon);
-            drawIcon(canvas, mReadingIcons.get(value.kind), mScratch, icon, mText.getColor());
-            if (!text.isEmpty()) {
-                drawReadingText(canvas, text, mReading.centerX(), top + icon + dp(2f),
-                    readingTextScale(text));
-            }
-            return;
-        }
-        float textWidth = text.isEmpty() ? 0f : readingTextWidth(text);
-        float gap = text.isEmpty() ? 0f : dp(3f);
-        float left = mReading.centerX() - (icon + gap + textWidth) / 2f;
-        mScratch.set(left, mReading.top, left + icon, mReading.bottom);
-        drawIcon(canvas, mReadingIcons.get(value.kind), mScratch, icon, mText.getColor());
-        if (!text.isEmpty()) drawReadingText(canvas, text, left + icon + gap + textWidth / 2f,
-            mReading.centerY() - textHeight() / 2f, 1f);
-    }
-
-    /**
-     * The glyph cluster: CPU, RAM and battery as bodies filled from the bottom to their level, then
-     * the weather's icon and temperature. One line along a row; down the rail the glyphs stand over
-     * the weather. Draws drawables and clips, allocates nothing and asks for no layout.
-     */
-    private void drawGlyphs(@NonNull Canvas canvas, @NonNull ReadingGlyphs glyphs) {
-        resolveFills(glyphs);
-        float density = dp(1f);
-        float size = dp(ReadingGlyphLayout.GLYPH_DP);
-        String weather = glyphs.weather();
-        float weatherPx = ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx);
-        boolean rail = mForm.isRail();
-        float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
-        float lineWidth = rail ? glyphsWidth : ReadingGlyphLayout.rowWidthPx(density, weatherPx);
-        float weatherLine = size + dp(ReadingGlyphLayout.RAIL_LINE_GAP_DP);
-        float block = rail && weatherPx > 0f ? weatherLine + textHeight() : size;
-        float top = rail ? mReading.centerY() - block / 2f : mReading.top;
-        float cy = rail ? top + size / 2f : mReading.centerY();
-        float x = mReading.centerX() - lineWidth / 2f;
-        float gap = dp(ReadingGlyphLayout.GAP_DP);
-        drawBodyGlyph(canvas, mCpuOutline, mCpuBody, x + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f, cy,
-            size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
-            glyphs.cpuStep(), mCpuFill);
-        x += dp(ReadingGlyphLayout.CPU_CELL_DP) + gap;
-        drawBodyGlyph(canvas, mRamOutline, mRamBody, x + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f, cy,
-            size, ReadingGlyphLayout.RAM_BODY_TOP, ReadingGlyphLayout.RAM_BODY_BOTTOM,
-            glyphs.ramStep(), mRamFill);
-        x += dp(ReadingGlyphLayout.RAM_CELL_DP) + gap;
-        drawBatteryGlyph(canvas, x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f, cy, size,
-            glyphs.batteryStep(), mBatteryFill, glyphs.charging());
-        if (weatherPx <= 0f) return;
-        float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
-        float dividerGap = dp(ReadingGlyphLayout.DIVIDER_GAP_DP);
-        float left = rail ? mReading.centerX() - weatherPx / 2f
-            : x + dp(ReadingGlyphLayout.BATTERY_CELL_DP) + dividerGap + dp(ReadingGlyphLayout.DIVIDER_DP) + dividerGap;
-        float lineCentre = rail ? top + weatherLine + textHeight() / 2f : cy;
-        // The fine divider: down the capsule between the battery and the weather along a row, across
-        // the cluster between the glyph line and the weather's line down the rail.
-        float line = dp(ReadingGlyphLayout.DIVIDER_DP);
-        float inset = dp(ReadingGlyphLayout.DIVIDER_INSET_DP);
-        mFill.setColor(ColorUtils.setAlphaComponent(mInk, ReadingGlyphLayout.DIVIDER_ALPHA));
-        if (rail) {
-            float y = top + ReadingGlyphLayout.railDividerCentrePx(size, density) - line / 2f;
-            float railInset = dp(ReadingGlyphLayout.RAIL_DIVIDER_INSET_DP);
-            mScratch.set(mReading.centerX() - glyphsWidth / 2f + railInset, y,
-                mReading.centerX() + glyphsWidth / 2f - railInset, y + line);
-        } else {
-            float dx = left - dividerGap - line;
-            mScratch.set(dx, mReading.top + inset, dx + line, mReading.bottom - inset);
-        }
-        canvas.drawRect(mScratch, mFill);
-        mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
-        drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, weatherIcon, mInk);
-        float textLeft = left + weatherIcon + dp(ReadingGlyphLayout.WEATHER_GAP_DP);
-        drawReadingText(canvas, weather, textLeft + mWeatherTextPx / 2f, lineCentre - textHeight() / 2f, 1f);
-    }
-
-    /**
-     * One body glyph centred on {@code (cx, cy)}: its body in a dim track, the same body filled from
-     * the bottom to {@code step} in {@code fill}, then its outline.
-     */
-    private void drawBodyGlyph(@NonNull Canvas canvas, @Nullable Drawable outline, @Nullable Drawable body,
-                               float cx, float cy, float size, float bodyTop, float bodyBottom, int step,
-                               int fill) {
-        if (outline == null || body == null) return;
-        int s = Math.round(size);
-        int left = Math.round(cx - s / 2f);
-        int top = Math.round(cy - s / 2f);
-        mIconBounds.set(left, top, left + s, top + s);
-        int inkTop = top + Math.round(bodyTop * s);
-        int inkBottom = top + Math.round(bodyBottom * s);
-        int fillTop = ReadingGlyphLayout.fillTopRow(step, inkTop, inkBottom);
-        body.setBounds(mIconBounds);
-        body.setTint(ColorUtils.setAlphaComponent(mInk, READING_TRACK_ALPHA));
-        body.draw(canvas);
-        if (step > 0 && fillTop < inkBottom) {
-            int saved = canvas.save();
-            canvas.clipRect(left, fillTop, left + s, top + s);
-            body.setTint(fill);
-            body.draw(canvas);
-            canvas.restoreToCount(saved);
-        }
-        outline.setBounds(mIconBounds);
-        outline.setTint(ColorUtils.setAlphaComponent(mInk, READING_OUTLINE_ALPHA));
-        outline.draw(canvas);
-    }
-
-    /**
-     * The horizontal battery centred on {@code (cx, cy)}: its body in a dim track, the same body
-     * filled from the left to {@code step} in {@code fill}, its outline and nub, and the bolt while
-     * charging. Draws drawables and clips only.
-     */
-    private void drawBatteryGlyph(@NonNull Canvas canvas, float cx, float cy, float size, int step,
-                                  int fill, boolean charging) {
-        Drawable outline = mBatteryOutline;
-        Drawable body = mBatteryBody;
-        if (outline == null || body == null) return;
-        int s = Math.round(size);
-        int left = Math.round(cx - s / 2f);
-        int top = Math.round(cy - s / 2f);
-        mIconBounds.set(left, top, left + s, top + s);
-        int inkLeft = left + Math.round(ReadingGlyphLayout.BATTERY_BODY_LEFT * s);
-        int inkRight = left + Math.round(ReadingGlyphLayout.BATTERY_BODY_RIGHT * s);
-        int fillRight = ReadingGlyphLayout.fillRightCol(step, inkLeft, inkRight);
-        body.setBounds(mIconBounds);
-        body.setTint(ColorUtils.setAlphaComponent(mInk, READING_TRACK_ALPHA));
-        body.draw(canvas);
-        if (step > 0 && fillRight > inkLeft) {
-            int saved = canvas.save();
-            canvas.clipRect(left, top, fillRight, top + s);
-            body.setTint(fill);
-            body.draw(canvas);
-            canvas.restoreToCount(saved);
-        }
-        outline.setBounds(mIconBounds);
-        outline.setTint(ColorUtils.setAlphaComponent(mInk, READING_OUTLINE_ALPHA));
-        outline.draw(canvas);
-        if (charging && mBatteryBolt != null) {
-            // On the fill the bolt wears the pill's backing, the ink's opposite; over the track the ink.
-            int boltCol = left + Math.round(ReadingGlyphLayout.BATTERY_BOLT_CENTRE * s);
-            mBatteryBolt.setBounds(mIconBounds);
-            mBatteryBolt.setTint(step > 0 && fillRight >= boltCol ? boltOn(fill) : mInk);
-            mBatteryBolt.draw(canvas);
-        }
-    }
-
-    /**
-     * The bolt's colour over {@code fill}: whichever of the ink and the pill's backing (the ink's
-     * opposite) stands out more against it, so a pale yellow fill takes the dark one.
-     */
-    private int boltOn(int fill) {
-        int backing = ReadingPill.backingColor(mInk) | 0xFF000000;
-        return ColorUtils.calculateContrast(backing, fill) >= ColorUtils.calculateContrast(mInk | 0xFF000000, fill)
-            ? backing : mInk;
-    }
-
-    /**
-     * Works the three fills' colours out again when the accent, the polarity or a glyph's step
-     * moved; otherwise the last ones stand. The polarity is the ink's: pale ink is a dark bar.
-     */
-    private void resolveFills(@NonNull ReadingGlyphs glyphs) {
-        boolean dark = ReadingPill.paleShare(mInk) >= 0.5f;
-        if (dark == mFillDark && mAccent == mFillAccent && glyphs.cpuStep() == mFillCpuStep
-            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep) return;
-        mFillDark = dark;
-        mFillAccent = mAccent;
-        mFillCpuStep = glyphs.cpuStep();
-        mFillRamStep = glyphs.ramStep();
-        mFillBatteryStep = glyphs.batteryStep();
-        mCpuFill = ReadingGlyphColor.fill(percentOfStep(mFillCpuStep), mAccent, dark);
-        mRamFill = ReadingGlyphColor.fill(percentOfStep(mFillRamStep), mAccent, dark);
-        mBatteryFill = ReadingGlyphColor.batteryFill(percentOfStep(mFillBatteryStep), mAccent, dark);
-    }
-
-    private static float percentOfStep(int step) {
-        return Math.max(0, step) * 100f / ReadingGlyphs.STEPS;
-    }
-
-    /**
-     * {@code text} centred on {@code centreX} with its line's top at {@code top}, at {@code fit}
-     * of the reading's size (below 1 only down a rail too narrow for it).
-     */
-    private void drawReadingText(@NonNull Canvas canvas, @NonNull String text, float centreX, float top,
-                                 float fit) {
-        Paint.Align was = mText.getTextAlign();
-        float size = mText.getTextSize();
-        mText.setTextAlign(Paint.Align.CENTER);
-        // A little under the bar's name size, so "100%" stays inside its pill.
-        mText.setTextSize(size * READING_TEXT_SCALE * fit);
-        Paint.FontMetrics metrics = mText.getFontMetrics();
-        canvas.drawText(text, centreX, top - metrics.ascent, mText);
-        mText.setTextSize(size);
-        mText.setTextAlign(was);
-    }
-
-    /**
-     * The place badge: its number, icon and name in the bar's ink, on a backing away from the ink
-     * ({@link PlacePill}) under the accent's tint, so they read whatever the pill stands on (pong
-     * round 4: the bar's ink, chosen on the shared measurement, was 1.45:1 on Home 2's pale end).
-     */
-    private void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
-        if (mBadge.isEmpty()) return;
-        float corner = Math.min(mBadge.width(), mBadge.height()) / 2f;
-        mFill.setColor(mPlaceBacking);
-        canvas.drawRoundRect(mBadge, corner, corner, mFill);
-        mFill.setColor(ColorUtils.setAlphaComponent(mAccent, PlacePill.TINT_ALPHA));
-        canvas.drawRoundRect(mBadge, corner, corner, mFill);
-        float iconSize = dp(BADGE_ICON_DP);
-        float x = mBadge.left + dp(8f);
-        Drawable icon = rows.home ? mHomeIcon : rows.badgeKind == null ? null : mKindIcons.get(rows.badgeKind);
-        if (mForm.isRail()) {
-            drawRailBadge(canvas, rows, icon, iconSize);
-            return;
-        }
-        if (!rows.home) {
-            String number = String.valueOf(rows.workspaceNumber);
-            mText.setColor(mInk);
-            Paint.FontMetrics metrics = mText.getFontMetrics();
-            float baseline = mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f;
-            canvas.drawText(number, x, baseline, mText);
-            x += mText.measureText(number) + dp(6f);
-        }
-        if (icon != null) {
-            mScratch.set(x, mBadge.centerY() - iconSize / 2f, x + iconSize, mBadge.centerY() + iconSize / 2f);
-            drawIcon(canvas, icon, mScratch, iconSize, mInk);
-            x += iconSize;
-        }
-        String label = badgeLabel(rows);
-        if (label != null) {
-            mText.setColor(mInk);
-            Paint.FontMetrics metrics = mText.getFontMetrics();
-            canvas.drawText(label, x + dp(BADGE_LABEL_GAP_DP),
-                mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f, mText);
-        }
-    }
-
-    /** The rail's badge: the Workspace's number above its icon, each centred. */
-    private void drawRailBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows,
-                               @Nullable Drawable icon, float iconSize) {
-        float cx = mBadge.centerX();
-        if (rows.home || rows.badgeKind == null) {
-            if (!rows.home) {
-                String number = String.valueOf(rows.workspaceNumber);
-                mText.setColor(mInk);
-                Paint.FontMetrics metrics = mText.getFontMetrics();
-                canvas.drawText(number, cx - mText.measureText(number) / 2f,
-                    mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f, mText);
-            } else if (icon != null) {
-                mScratch.set(cx - iconSize / 2f, mBadge.centerY() - iconSize / 2f, cx + iconSize / 2f,
-                    mBadge.centerY() + iconSize / 2f);
-                drawIcon(canvas, icon, mScratch, iconSize, mInk);
-            }
-            return;
-        }
-        String number = String.valueOf(rows.workspaceNumber);
-        mText.setColor(mInk);
-        Paint.FontMetrics metrics = mText.getFontMetrics();
-        float top = mBadge.top + dp(6f);
-        canvas.drawText(number, cx - mText.measureText(number) / 2f, top - metrics.ascent, mText);
-        float iconTop = top + textHeight() + dp(4f);
-        mScratch.set(cx - iconSize / 2f, iconTop, cx + iconSize / 2f, iconTop + iconSize);
-        if (icon != null) drawIcon(canvas, icon, mScratch, iconSize, mInk);
-    }
-
-    private void drawMarks(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
-        float centre = (mTopRowTop + mTopRowBottom) / 2f;
-        float markHeight = Math.min(dp(MARK_HEIGHT_DP), mTopRowBottom - mTopRowTop);
-        for (int i = 0; i < mStrip.count(); i++) {
-            ControlBarRows.Mark mark = rows.marks.get(i);
-            float l = mStripLeft + mStrip.cellStart(i);
-            float r = mStripLeft + mStrip.cellEnd(i);
-            if (mark.kind == null) {
-                // A Home page's dot.
-                mFill.setColor(mark.lit ? mAccent : ColorUtils.setAlphaComponent(mInk, 110));
-                canvas.drawCircle((l + r) / 2f, centre, dp(DOT_DP) / 2f, mFill);
-                continue;
-            }
-            mScratch.set(l, centre - markHeight / 2f, r, centre + markHeight / 2f);
-            if (mark.lit || mark.target == mCarried) {
-                // The carried mark wears the accent as the lit one does, a little stronger.
-                mFill.setColor(ColorUtils.setAlphaComponent(mAccent, mark.target == mCarried ? 110 : 61));
-                canvas.drawRoundRect(mScratch, dp(MARK_CORNER_DP), dp(MARK_CORNER_DP), mFill);
-            }
-            // The mark's foot: a short bar, the accent when lit.
-            float footInset = Math.min(dp(10f), mScratch.width() / 3f);
-            mFill.setColor(mark.lit ? mAccent : ColorUtils.setAlphaComponent(mInk, 51));
-            canvas.drawRoundRect(mScratch.left + footInset, mScratch.bottom - dp(6f),
-                mScratch.right - footInset, mScratch.bottom - dp(3f), dp(2f), dp(2f), mFill);
-            // A minimised window's mark is dimmed; a tap on it shows the window again.
-            int ink = mark.lit ? mAccent : ColorUtils.setAlphaComponent(mInk, 170);
-            if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, 80);
-            drawIcon(canvas, mKindIcons.get(mark.kind), mScratch,
-                Math.min(dp(MARK_ICON_DP), mScratch.width() - dp(4f)), ink);
-        }
-    }
-
-    private void drawIcon(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell,
-                          float size, int color) {
-        if (icon == null || size <= 0f) return;
-        int s = Math.round(size);
-        int l = Math.round(cell.centerX() - s / 2f);
-        int t = Math.round(cell.centerY() - s / 2f);
-        mIconBounds.set(l, t, l + s, t + s);
-        icon.setBounds(mIconBounds);
-        icon.setTint(color);
-        icon.draw(canvas);
+        mPlace.drawBadge(canvas, rows, mPlaceBacking);
+        mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, mTopRowTop, mTopRowBottom, mCarried);
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx);
+        mTools.draw(canvas, mLitTool, mPinned, mDotPackages);
     }
 
     // ---- touch -----------------------------------------------------------------------------------
