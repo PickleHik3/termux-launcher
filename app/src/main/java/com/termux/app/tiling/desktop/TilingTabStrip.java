@@ -5,17 +5,16 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
-import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.widget.ArrayAdapter;
-import android.widget.ListPopupWindow;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -24,7 +23,6 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.app.chrome.MarkStyle;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -32,37 +30,57 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A tab group's tabs, drawn as its window's top bar (the frame's name strip, grown to hold tabs):
- * inside the window's glass, outline and rim, so the group is one shape. A tab per window with its
- * glyph (a Linux app's own icon where it has one, else its kind's) and its title, the shown one
- * marked as the control bar's lit mark is ({@link MarkStyle}). How the tabs share the width is
- * {@link TabStripLayout}'s, asked again when the width, the corner or the tabs change; the "+N" tab
- * opens the group's tab list. A tap shows a tab, a sideways swipe steps one tab
- * ({@link TabSwipe}), a hold picks the tab's window up. Nothing here draws per frame: the frame
- * draws it with itself, and it is laid out again only on a change.
+ * Every tiled window's header (spec "Adaptive glass terminal tabs", decisions 2026-11-29): its
+ * tabs as capsules (one for a single window), the dot grip in the free space, and the window
+ * buttons or the ⋯ that folds them, drawn by the frame inside its own glass, outline and rim, so
+ * the window is one shape. The geometry is {@link TabStripLayout}'s, the labels
+ * {@link TabLabels}'; both are asked again only when the width, the corner, the tabs or the shown
+ * one change. A tap shows a tab or presses a button; a sideways swipe scrolls an overflowing strip
+ * or steps one tab ({@link TabSwipe}); a hold on a tab lifts that tab, a hold on the grip the
+ * whole window. Nothing draws per frame: the frame draws it with itself.
  */
 final class TilingTabStrip {
 
-    /** What a tap, a swipe or a hold on a tab asks for. */
+    /** A window button in the header. */
+    enum Button { MINIMISE, MAXIMISE, CLOSE, MORE }
+
+    /** What a tap, a swipe or a hold on the header asks for. */
     interface Listener {
         /** A tap on a tab, or a swipe that landed on it: its window shows. */
         void onTabPressed(long windowId);
 
-        /** A hold on a tab: its window is picked up, the finger at ({@code rawX}, {@code rawY}) on screen. */
+        /** A hold on a tab: that window alone is lifted, the finger at ({@code rawX}, {@code rawY}) on screen. */
         void onTabHeld(long windowId, float rawX, float rawY);
+
+        /** A hold on the grip: the whole window ({@code shownId}'s group, every tab) is lifted. */
+        void onGripHeld(long shownId, float rawX, float rawY);
+
+        /** A tap on a window button of {@code shownId}'s header; {@code anchor} is the button on screen. */
+        void onButton(long shownId, @NonNull Button button, @NonNull Rect anchor);
+
+        /** A screen reader asked to move {@code windowId} one tab {@code step} (-1 left, 1 right) in its group. */
+        void onTabMove(long windowId, int step);
+
+        /** A screen reader asked to take {@code windowId} out of its group into a window of its own. */
+        void onTabDetach(long windowId);
     }
 
-    /** One tab: its window, the kind it is, the name it shows and its own icon, if it has one. */
+    /** One tab: its window, kind, label, full path (a terminal's folder; null otherwise) and own icon. */
     static final class Tab {
         final long windowId;
         @NonNull final WindowKind kind;
+        /** What the tab says: a program's title, a folder ({@code ~/src}) or an app's name. */
         @NonNull final String name;
+        /** The full folder, for a screen reader; null when unknown or not a terminal. */
+        @Nullable final String path;
         @Nullable final Bitmap icon;
 
-        Tab(long windowId, @NonNull WindowKind kind, @NonNull String name, @Nullable Bitmap icon) {
+        Tab(long windowId, @NonNull WindowKind kind, @NonNull String name, @Nullable String path,
+            @Nullable Bitmap icon) {
             this.windowId = windowId;
             this.kind = kind;
             this.name = name;
+            this.path = path;
             this.icon = icon;
         }
 
@@ -71,30 +89,53 @@ final class TilingTabStrip {
             if (!(o instanceof Tab)) return false;
             Tab other = (Tab) o;
             return windowId == other.windowId && kind == other.kind && name.equals(other.name)
-                && icon == other.icon;
+                && Objects.equals(path, other.path) && icon == other.icon;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(windowId, kind, name, System.identityHashCode(icon));
+            return Objects.hash(windowId, kind, name, path, System.identityHashCode(icon));
         }
     }
 
     /** A tab's glyph, in dp. */
-    static final float ICON_DP = 14f;
-    /** The room between a glyph and its title, in dp. */
-    static final float TITLE_GAP_DP = 4f;
-    /** The room a title keeps from its cell's sides, in dp. */
-    static final float TITLE_PAD_DP = 6f;
-    /** A tab's cell inside the bar: inset this much from the bar's top and from its neighbours, in dp. */
-    static final float CELL_INSET_DP = 2f;
-    /** The group's tab list, at most this wide, in dp. */
-    static final float LIST_WIDTH_DP = 220f;
-    /** The settle of a swiped bar back to rest, in ms. */
-    static final long SETTLE_MS = 140L;
-    /** What a touch went down on: the "+N" tab, or nothing. */
-    private static final long MORE = Long.MIN_VALUE + 1;
-    private static final long NONE = Long.MIN_VALUE;
+    static final float ICON_DP = 16f;
+    /** A button's glyph inside its 48dp target, in dp. */
+    static final float BUTTON_ICON_DP = 18f;
+    /** The room between a glyph and its label, in dp. */
+    static final float LABEL_GAP_DP = 6f;
+    /** The room a label keeps from its capsule's sides, in dp. */
+    static final float LABEL_PAD_DP = 10f;
+    /** The shown tab's underline, in dp, and how far above the capsule's foot it stands. */
+    static final float UNDERLINE_DP = 2f;
+    static final float UNDERLINE_LIFT_DP = 4f;
+    /** The insertion marker's width, in dp. */
+    static final float MARKER_DP = 2f;
+    /** The grip's dots: their radius and the pitch between their centres, in dp, in rows of this many. */
+    static final float DOT_RADIUS_DP = 1f;
+    static final float DOT_PITCH_DP = 6f;
+    static final int DOT_ROWS = 3;
+    /** The shown capsule's fill, an alpha of the accent (spec: 16–24%). */
+    static final int SELECTED_ALPHA = 0x33;
+    /** Another capsule's fill, an alpha of the ink (spec: 5–8%). */
+    static final int INACTIVE_ALPHA = 0x10;
+    /** The pressed overlay, an alpha of the ink. */
+    static final int PRESSED_ALPHA = 0x1F;
+    /** Another tab's label and the buttons' glyphs, as alphas of the ink. */
+    static final int QUIET_INK_ALPHA = 0xB3;
+    /** The grip's dots at rest and while a drag is on, as alphas of the ink. */
+    static final int DOTS_ALPHA = 0x38;
+    static final int DOTS_DRAG_ALPHA = 0xB3;
+    /** The rule under the header, an alpha of the ink. */
+    static final int RULE_ALPHA = 0x1A;
+    /** The settle of a swiped strip back to rest, in ms (the spec's short, non-bouncy transition). */
+    static final long SETTLE_MS = 180L;
+
+    /** What a touch went down on. */
+    private static final int ON_NOTHING = 0;
+    private static final int ON_TAB = 1;
+    private static final int ON_GRIP = 2;
+    private static final int ON_BUTTON = 3;
 
     @NonNull private final View mHost;
     @NonNull private final Listener mListener;
@@ -105,23 +146,34 @@ final class TilingTabStrip {
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mCell = new RectF();
+    @NonNull private final TabLabels.Measure mMeasure;
+    @NonNull private final int[] mOnScreen = new int[2];
     private final float mBaselineOffset;
 
     @NonNull private final List<Tab> mTabs = new ArrayList<>();
     @NonNull private final List<Drawable> mIcons = new ArrayList<>();
-    private long mShown = NONE;
+    @NonNull private final Drawable[] mButtonIcons = new Drawable[Button.values().length];
+    private long mShown = Long.MIN_VALUE;
     private int mShownIndex;
+    private boolean mMaximised;
 
     // Laid out for one width and corner; again when either, the tabs or the shown one change.
     private int mLaidWidth = -1;
     private float mLaidRadius = -1f;
-    @Nullable private TabStripLayout.Fit mFit;
-    @NonNull private float[] mLefts = new float[0];
-    @NonNull private CharSequence[] mTitles = new CharSequence[0];
-    @NonNull private float[] mTitleWidths = new float[0];
-    @NonNull private String mMoreText = "";
-    private float mMoreTextWidth;
-    private float mMoreLeft;
+    /** How far the header stands in from the frame's left, beyond its own inset, to clear the corner. */
+    private float mLead;
+    @Nullable private TabStripLayout.Header mFit;
+    /** Each tab's text (its fitted label, or its ordinal when compact) and that text's width. */
+    @NonNull private String[] mTexts = new String[0];
+    @NonNull private float[] mTextWidths = new float[0];
+    /** The tabs' scroll in their room, px; kept so the shown tab stays whole. */
+    private float mScroll;
+    private boolean mScrollToShown = true;
+
+    // A carried tab over this header: where it would go, and what letting go does.
+    private int mDropSlot = -1;
+    @Nullable private String mDropText;
+    private boolean mDragging;
 
     // The touch.
     private final int mSlop;
@@ -130,14 +182,16 @@ final class TilingTabStrip {
     private float mDownY;
     private float mDownRawX;
     private float mDownRawY;
-    private long mDownTab = NONE;
+    private float mDownScroll;
+    private int mDownOn = ON_NOTHING;
+    private int mDownIndex = -1;
     private boolean mSwiping;
+    private boolean mScrolling;
     private boolean mHeld;
     private boolean mMoved;
     private float mSwipeDx;
     @Nullable private VelocityTracker mVelocity;
     @Nullable private ValueAnimator mSettle;
-    @Nullable private ListPopupWindow mList;
     private final Runnable mHold = this::onHold;
 
     TilingTabStrip(@NonNull View host, @NonNull Listener listener, int ink, int accent) {
@@ -151,121 +205,171 @@ final class TilingTabStrip {
         mAccent = accent;
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mHoldMs = ViewConfiguration.getLongPressTimeout();
-        // The title follows the font scale up to what the bar's height holds (TabStripLayout.textScale).
+        // A monospace label (spec: paths read best in it), following the font scale with the header.
+        mText.setTypeface(Typeface.MONOSPACE);
         mText.setTextSize(TabStripLayout.TEXT_SP * TabStripLayout.textScale(mFontScale) * mDensity);
+        mMeasure = mText::measureText;
         Paint.FontMetrics fm = mText.getFontMetrics();
         mBaselineOffset = -(fm.ascent + fm.descent) / 2f;
+        int[] glyphs = {R.drawable.ic_titlebar_minimise, R.drawable.ic_titlebar_maximise,
+            R.drawable.ic_titlebar_close, R.drawable.ic_ms_more_horiz};
+        int quiet = ColorUtils.setAlphaComponent(mInk, QUIET_INK_ALPHA);
+        for (int i = 0; i < glyphs.length; i++) {
+            Drawable d = ContextCompat.getDrawable(context, glyphs[i]);
+            if (d != null) {
+                d = d.mutate();
+                d.setTint(quiet);
+            }
+            mButtonIcons[i] = d;
+        }
     }
 
-    /** The bar's height, in px. */
+    /** The header's height, in px: the same for every window at one font scale. */
     float heightPx() {
-        return TilingDesktopView.TAB_STRIP_DP * mDensity;
+        return TabStripLayout.heightPx(mDensity, mFontScale);
     }
 
     /** Shows {@code tabs} with {@code shown}'s marked; true when anything drawn changed. */
-    boolean set(@NonNull List<Tab> tabs, long shown) {
+    boolean set(@NonNull List<Tab> tabs, long shown, boolean maximised) {
         boolean tabsChanged = !tabs.equals(mTabs);
-        if (!tabsChanged && shown == mShown) return false;
+        if (!tabsChanged && shown == mShown && maximised == mMaximised) return false;
+        mMaximised = maximised;
         if (tabsChanged) {
             mTabs.clear();
             mTabs.addAll(tabs);
             mIcons.clear();
             for (Tab tab : tabs) mIcons.add(iconOf(tab));
         }
+        if (shown != mShown) mScrollToShown = true;
         mShown = shown;
         mShownIndex = 0;
         for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).windowId == shown) mShownIndex = i;
-        // The glyphs' inks follow the mark: tinted here, once, never as they are drawn.
+        // The glyphs' inks follow the selection: tinted here, once, never as they are drawn.
         for (int i = 0; i < mTabs.size(); i++) {
             Drawable icon = mIcons.get(i);
-            if (icon != null && mTabs.get(i).icon == null) icon.setTint(MarkStyle.ink(i == mShownIndex, mInk, mAccent));
+            if (icon != null && mTabs.get(i).icon == null) icon.setTint(inkOf(i == mShownIndex));
         }
-        // The shown tab may keep its title where the others are glyphs: lay out again.
         mLaidWidth = -1;
-        dismissList();
         return true;
+    }
+
+    private int inkOf(boolean lit) {
+        return lit ? mInk : ColorUtils.setAlphaComponent(mInk, QUIET_INK_ALPHA);
+    }
+
+    /** The capsules' top, in px from the frame's top. */
+    private float capsuleTop() {
+        return (heightPx() - TabStripLayout.capsulePx(mDensity, mFontScale)) / 2f;
     }
 
     private void layOut(int width, float radius) {
         mLaidWidth = width;
         mLaidRadius = radius;
         int n = mTabs.size();
-        float inset = CELL_INSET_DP * mDensity;
-        // The cells stand clear of the window's top corners.
-        float lead = NameStripPolicy.leadPx(radius, inset, inset);
-        TabStripLayout.Fit fit = TabStripLayout.of(width - 2f * lead, n, mShownIndex, mDensity, mFontScale);
+        float inset = TabStripLayout.INSET_DP * mDensity;
+        // The capsules stand clear of the window's top corners.
+        mLead = Math.max(0f, NameStripPolicy.leadPx(radius, capsuleTop(), inset) - inset);
+        TabStripLayout.Header fit = TabStripLayout.header(width - 2f * mLead, n, mShownIndex, mDensity, mFontScale);
         mFit = fit;
-        if (mLefts.length != n) {
-            mLefts = new float[n];
-            mTitles = new CharSequence[n];
-            mTitleWidths = new float[n];
+        if (mTexts.length != n) {
+            mTexts = new String[n];
+            mTextWidths = new float[n];
         }
-        float x = lead;
+        List<String> names = new ArrayList<>(n);
+        for (Tab tab : mTabs) names.add(tab.name);
+        int[] keeps = TabLabels.keeps(names);
         float icon = ICON_DP * mDensity;
+        float gap = LABEL_GAP_DP * mDensity;
         for (int i = 0; i < n; i++) {
-            mLefts[i] = x;
-            x += fit.widths[i];
-            mTitles[i] = null;
-            mTitleWidths[i] = 0f;
-            if (fit.modes[i] != TabStripLayout.Mode.FULL) continue;
-            float room = fit.widths[i] - 2f * (inset + TITLE_PAD_DP * mDensity) - icon - TITLE_GAP_DP * mDensity;
-            CharSequence title = TextUtils.ellipsize(mTabs.get(i).name, mText, Math.max(0f, room),
-                TextUtils.TruncateAt.END);
-            if (title.length() == 0) continue;
-            mTitles[i] = title;
-            mTitleWidths[i] = mText.measureText(title, 0, title.length());
+            String text = Integer.toString(i + 1);
+            if (fit.tabs.expanded[i]) {
+                float room = fit.tabs.widths[i] - 2f * LABEL_PAD_DP * mDensity - icon - gap;
+                text = room <= 0f ? "" : TabLabels.fit(mTabs.get(i).name, keeps[i], room, mMeasure);
+            }
+            float w = mText.measureText(text);
+            // A compact tab too narrow for its ordinal beside the glyph shows the glyph alone.
+            if (text.isEmpty() || icon + gap + w > fit.tabs.widths[i]) {
+                text = null;
+                w = 0f;
+            }
+            mTexts[i] = text;
+            mTextWidths[i] = w;
         }
-        mMoreLeft = x;
-        mMoreText = fit.more > 0 ? mHost.getResources().getString(R.string.tiling_tab_more, fit.more) : "";
-        mMoreTextWidth = mText.measureText(mMoreText);
+        float viewport = fit.tabsRight - fit.tabsLeft;
+        mScroll = mScrollToShown ? TabStripLayout.scrollToShow(fit.tabs, mShownIndex, viewport, mScroll)
+            : TabStripLayout.clampScroll(fit.tabs, viewport, mScroll);
+        mScrollToShown = false;
+    }
+
+    private void ensureLaidOut() {
+        int width = mHost.getWidth();
+        if (mFit == null || width != mLaidWidth) layOut(width, mLaidRadius < 0f ? 0f : mLaidRadius);
     }
 
     /**
-     * Draws the bar along the top of a frame {@code width} wide whose corner is {@code radius}, its
-     * rule under it across {@code ruleWidth} (the frame as shown: a gap drag's box carries it).
+     * Draws the header along the top of a frame {@code width} wide whose corner is {@code radius},
+     * its rule under it across {@code ruleWidth} (the frame as shown: a gap drag's box carries it).
      */
     void draw(@NonNull Canvas canvas, int width, float ruleWidth, float radius) {
         if (mTabs.isEmpty()) return;
         if (width != mLaidWidth || radius != mLaidRadius || mFit == null) layOut(width, radius);
-        TabStripLayout.Fit fit = mFit;
+        TabStripLayout.Header fit = mFit;
         if (fit == null) return;
         float h = heightPx();
-        float inset = CELL_INSET_DP * mDensity;
+        float top = capsuleTop();
+        float bottom = h - top;
+        float capRadius = TabStripLayout.CAPSULE_RADIUS_DP * mDensity;
+        float room = fit.tabsRight - fit.tabsLeft;
+        float from = mScroll - mSwipeDx;
         canvas.save();
-        canvas.translate(mSwipeDx, 0f);
-        for (int i = fit.first; i <= fit.last; i++) {
+        canvas.translate(mLead, 0f);
+        // The tabs, clipped to their room and moved by its scroll (and a swipe's follow).
+        canvas.save();
+        canvas.clipRect(fit.tabsLeft, 0f, fit.tabsRight, h);
+        canvas.translate(fit.tabsLeft - from, 0f);
+        for (int i = 0; i < mTabs.size(); i++) {
+            float left = fit.tabs.lefts[i];
+            float right = left + fit.tabs.widths[i];
+            if (right < from || left > from + room) continue;
             boolean lit = i == mShownIndex;
-            mCell.set(mLefts[i] + inset, inset, mLefts[i] + fit.widths[i] - inset, h);
-            if (mCell.width() <= 0f) continue;
-            if (lit) MarkStyle.drawCell(canvas, mCell, mAccent, MarkStyle.LIT_FILL_ALPHA, mDensity, mFill);
-            MarkStyle.drawFoot(canvas, mCell, lit, mInk, mAccent, mDensity, mFill);
+            mCell.set(left, top, right, bottom);
+            mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, SELECTED_ALPHA)
+                : ColorUtils.setAlphaComponent(mInk, INACTIVE_ALPHA));
+            canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
+            if (mDownOn == ON_TAB && mDownIndex == i && !mMoved && !mHeld) {
+                mFill.setColor(ColorUtils.setAlphaComponent(mInk, PRESSED_ALPHA));
+                canvas.drawRoundRect(mCell, capRadius, capRadius, mFill);
+            }
             drawTab(canvas, i, lit);
         }
-        if (fit.more > 0) {
-            mCell.set(mMoreLeft + inset, inset, mMoreLeft + fit.moreWidth - inset, h);
-            if (mCell.width() > 0f) {
-                MarkStyle.drawFoot(canvas, mCell, false, mInk, mAccent, mDensity, mFill);
-                mText.setColor(MarkStyle.ink(false, mInk, mAccent));
-                canvas.drawText(mMoreText, mCell.centerX() - mMoreTextWidth / 2f,
-                    MarkStyle.contentCentreY(mCell, mDensity) + mBaselineOffset, mText);
-            }
+        if (mDropSlot >= 0) {
+            float half = TabStripLayout.GAP_DP * mDensity / 2f;
+            float x = mDropSlot >= mTabs.size() ? fit.tabs.content + half : fit.tabs.lefts[mDropSlot] - half;
+            x = Math.max(from + half, Math.min(from + room - half, x));
+            float w = MARKER_DP * mDensity;
+            mFill.setColor(mAccent);
+            canvas.drawRoundRect(x - w / 2f, top, x + w / 2f, bottom, w / 2f, w / 2f, mFill);
         }
         canvas.restore();
-        // The rule under the bar, as under a window's name strip.
-        mFill.setColor(ColorUtils.setAlphaComponent(mInk, TilingDesktopView.NAME_RULE_ALPHA));
+        if (mDropText != null) drawDropText(canvas, fit, top, bottom);
+        else if (fit.hasGrip()) drawGrip(canvas, fit, h);
+        drawControls(canvas, fit, h);
+        canvas.restore();
+        // The rule under the header, as under every window's top bar.
+        mFill.setColor(ColorUtils.setAlphaComponent(mInk, RULE_ALPHA));
         canvas.drawRect(0f, h - 1f, ruleWidth, h, mFill);
     }
 
-    /** Tab {@code i}'s glyph and title, centred in {@link #mCell}. */
+    /** Tab {@code i}'s glyph and label (or ordinal), centred in {@link #mCell}; the shown one underlined. */
     private void drawTab(@NonNull Canvas canvas, int i, boolean lit) {
         Drawable icon = mIcons.get(i);
-        CharSequence title = mTitles[i];
-        float size = Math.min(ICON_DP * mDensity, mCell.width());
-        float gap = TITLE_GAP_DP * mDensity;
+        String text = mTexts[i];
+        float size = ICON_DP * mDensity;
+        float gap = LABEL_GAP_DP * mDensity;
         float content = (icon == null ? 0f : size)
-            + (title == null ? 0f : mTitleWidths[i] + (icon == null ? 0f : gap));
+            + (text == null ? 0f : mTextWidths[i] + (icon == null ? 0f : gap));
         float x = mCell.centerX() - content / 2f;
-        float cy = MarkStyle.contentCentreY(mCell, mDensity);
+        float cy = mCell.centerY();
         if (icon != null) {
             int s = Math.round(size);
             int l = Math.round(x);
@@ -274,69 +378,192 @@ final class TilingTabStrip {
             icon.draw(canvas);
             x += size + gap;
         }
-        if (title != null) {
-            mText.setColor(MarkStyle.ink(lit, mInk, mAccent));
-            canvas.drawText(title, 0, title.length(), x, cy + mBaselineOffset, mText);
+        if (text != null) {
+            mText.setColor(inkOf(lit));
+            canvas.drawText(text, x, cy + mBaselineOffset, mText);
         }
+        if (lit) {
+            float half = Math.min(content, mCell.width() - 2f * TabStripLayout.CAPSULE_RADIUS_DP * mDensity) / 2f;
+            if (half <= 0f) return;
+            float y = mCell.bottom - UNDERLINE_LIFT_DP * mDensity;
+            float u = UNDERLINE_DP * mDensity;
+            mFill.setColor(mAccent);
+            canvas.drawRoundRect(mCell.centerX() - half, y - u, mCell.centerX() + half, y, u / 2f, u / 2f, mFill);
+        }
+    }
+
+    /** The grip: a faint matrix of dots across the free space, brighter while a drag is on. */
+    private void drawGrip(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h) {
+        float pitch = DOT_PITCH_DP * mDensity;
+        float r = DOT_RADIUS_DP * mDensity;
+        int cols = (int) Math.floor((fit.gripRight - fit.gripLeft) / pitch);
+        if (cols < 1) return;
+        float left = (fit.gripLeft + fit.gripRight) / 2f - (cols - 1) * pitch / 2f;
+        float top = h / 2f - (DOT_ROWS - 1) * pitch / 2f;
+        mFill.setColor(ColorUtils.setAlphaComponent(mInk, mDragging ? DOTS_DRAG_ALPHA : DOTS_ALPHA));
+        for (int row = 0; row < DOT_ROWS; row++) {
+            for (int col = 0; col < cols; col++) canvas.drawCircle(left + col * pitch, top + row * pitch, r, mFill);
+        }
+    }
+
+    /** "Release to group" or "Release to reorder" in the free space, while a carried tab is over this header. */
+    private void drawDropText(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float top, float bottom) {
+        String text = mDropText;
+        float g = TabStripLayout.GAP_DP * mDensity;
+        float room = fit.controlsLeft - fit.tabsRight - 2f * g;
+        if (text == null || room <= 0f) return;
+        String shown = mText.measureText(text) <= room ? text : TabLabels.end(text, room, mMeasure);
+        if (shown.equals(TabLabels.ELLIPSIS)) return;
+        mText.setColor(mAccent);
+        canvas.drawText(shown, fit.tabsRight + g, (top + bottom) / 2f + mBaselineOffset, mText);
+    }
+
+    /** The buttons (Minimize, Maximize, Close) or the ⋯, right-aligned 48dp targets. */
+    private void drawControls(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h) {
+        int count = fit.controls();
+        float size = BUTTON_ICON_DP * mDensity;
+        for (int k = 0; k < count; k++) {
+            Button button = buttonAt(fit, k);
+            float cx = fit.controlsLeft + fit.target * (k + 0.5f);
+            if (mDownOn == ON_BUTTON && mDownIndex == k && !mMoved) {
+                mFill.setColor(ColorUtils.setAlphaComponent(mInk, PRESSED_ALPHA));
+                canvas.drawCircle(cx, h / 2f, fit.target / 2f - TabStripLayout.GAP_DP * mDensity, mFill);
+            }
+            Drawable icon = mButtonIcons[button.ordinal()];
+            if (icon == null) continue;
+            int s = Math.round(size);
+            int l = Math.round(cx - s / 2f);
+            int t = Math.round(h / 2f - s / 2f);
+            icon.setBounds(l, t, l + s, t + s);
+            icon.draw(canvas);
+        }
+    }
+
+    @NonNull
+    private static Button buttonAt(@NonNull TabStripLayout.Header fit, int k) {
+        if (!fit.buttons) return Button.MORE;
+        return k == 0 ? Button.MINIMISE : k == 1 ? Button.MAXIMISE : Button.CLOSE;
+    }
+
+    // ---- a carried tab over this header ------------------------------------------------------------
+
+    /** The insertion slot (0..tabs) for frame x, or -1 when x is over the controls. */
+    int insertionAt(float frameX) {
+        ensureLaidOut();
+        TabStripLayout.Header fit = mFit;
+        if (fit == null) return -1;
+        float x = frameX - mLead;
+        if (x >= fit.controlsLeft) return -1;
+        return TabStripLayout.insertionAt(fit.tabs, x - fit.tabsLeft + mScroll);
+    }
+
+    /** Shows the insertion marker before {@code slot} and {@code text} (-1 and null clear them); true when it changed. */
+    boolean setDropHint(int slot, @Nullable String text) {
+        if (slot == mDropSlot && Objects.equals(text, mDropText)) return false;
+        mDropSlot = slot;
+        mDropText = text;
+        return true;
+    }
+
+    /** A drag is on somewhere on the desktop: the grip's dots brighten. True when it changed. */
+    boolean setDragging(boolean dragging) {
+        if (dragging == mDragging) return false;
+        mDragging = dragging;
+        return true;
     }
 
     // ---- tap, swipe and hold ---------------------------------------------------------------------
 
-    /** The tab under bar x, {@link #MORE} for the "+N" tab, else {@link #NONE}. */
-    private long tabAt(float x) {
-        TabStripLayout.Fit fit = mFit;
-        if (fit == null) return NONE;
-        for (int i = fit.first; i <= fit.last; i++) {
-            if (x >= mLefts[i] && x < mLefts[i] + fit.widths[i]) return mTabs.get(i).windowId;
+    /** What frame x lies on: sets {@link #mDownOn} and {@link #mDownIndex}. */
+    private void hit(float frameX) {
+        mDownOn = ON_NOTHING;
+        mDownIndex = -1;
+        TabStripLayout.Header fit = mFit;
+        if (fit == null) return;
+        float x = frameX - mLead;
+        if (x >= fit.controlsLeft) {
+            int k = (int) ((x - fit.controlsLeft) / fit.target);
+            if (k >= 0 && k < fit.controls()) {
+                mDownOn = ON_BUTTON;
+                mDownIndex = k;
+            }
+            return;
         }
-        if (fit.more > 0 && x >= mMoreLeft && x < mMoreLeft + fit.moreWidth) return MORE;
-        return NONE;
+        if (x >= fit.tabsLeft && x < fit.tabsRight) {
+            float cx = x - fit.tabsLeft + mScroll;
+            for (int i = 0; i < mTabs.size(); i++) {
+                if (cx >= fit.tabs.lefts[i] && cx < fit.tabs.lefts[i] + fit.tabs.widths[i]) {
+                    mDownOn = ON_TAB;
+                    mDownIndex = i;
+                    return;
+                }
+            }
+        }
+        // The free space, the grip and the gaps between: holding any of it lifts the window.
+        mDownOn = ON_GRIP;
     }
 
     private void onHold() {
-        if (mSwiping || mHeld || mDownTab == NONE || mDownTab == MORE) return;
-        mHeld = true;
-        mListener.onTabHeld(mDownTab, mDownRawX, mDownRawY);
+        if (mSwiping || mScrolling || mHeld || mMoved) return;
+        if (mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()) {
+            mHeld = true;
+            mHost.invalidate();
+            mListener.onTabHeld(mTabs.get(mDownIndex).windowId, mDownRawX, mDownRawY);
+        } else if (mDownOn == ON_GRIP) {
+            mHeld = true;
+            mHost.invalidate();
+            mListener.onGripHeld(mShown, mDownRawX, mDownRawY);
+        }
     }
 
-    /** A touch that went down on the bar, in the frame's coordinates; the bar takes the whole touch. */
+    /** A touch that went down on the header, in the frame's coordinates; the header takes the whole touch. */
     boolean onTouch(@NonNull MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                ensureLaidOut();
                 mDownX = ev.getX();
                 mDownY = ev.getY();
                 mDownRawX = ev.getRawX();
                 mDownRawY = ev.getRawY();
+                mDownScroll = mScroll;
                 mSwiping = false;
+                mScrolling = false;
                 mHeld = false;
                 mMoved = false;
                 stopSettle();
-                if (mSwipeDx != 0f) {
-                    mSwipeDx = 0f;
-                    mHost.invalidate();
-                }
-                mDownTab = tabAt(mDownX);
+                mSwipeDx = 0f;
+                hit(mDownX);
                 mHost.removeCallbacks(mHold);
-                if (mDownTab != NONE && mDownTab != MORE) mHost.postDelayed(mHold, mHoldMs);
+                if (mDownOn == ON_TAB || mDownOn == ON_GRIP) mHost.postDelayed(mHold, mHoldMs);
                 if (mVelocity == null) mVelocity = VelocityTracker.obtain();
                 else mVelocity.clear();
                 mVelocity.addMovement(ev);
+                mHost.invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE: {
-                // Picked up: the desktop carries it now.
+                // Lifted: the desktop carries it now.
                 if (mHeld) return true;
                 if (mVelocity != null) mVelocity.addMovement(ev);
                 float dx = ev.getX() - mDownX;
                 float dy = ev.getY() - mDownY;
-                if (!mSwiping && Math.abs(dx) <= mSlop && Math.abs(dy) <= mSlop) return true;
-                mMoved = true;
-                mHost.removeCallbacks(mHold);
-                if (!mSwiping && mTabs.size() > 1 && Math.abs(dx) > Math.abs(dy)) {
-                    mSwiping = true;
-                    if (mHost.getParent() != null) mHost.getParent().requestDisallowInterceptTouchEvent(true);
+                if (!mSwiping && !mScrolling && Math.abs(dx) <= mSlop && Math.abs(dy) <= mSlop) return true;
+                if (!mMoved) {
+                    mMoved = true;
+                    mHost.removeCallbacks(mHold);
+                    mHost.invalidate();
                 }
-                if (mSwiping) {
-                    // The tabs follow the finger by an offset alone; nothing is laid out.
+                TabStripLayout.Header fit = mFit;
+                if (!mSwiping && !mScrolling && Math.abs(dx) > Math.abs(dy) && mDownOn != ON_BUTTON && fit != null) {
+                    if (fit.tabs.scrolls) mScrolling = true;
+                    else if (mTabs.size() > 1) mSwiping = true;
+                    if ((mScrolling || mSwiping) && mHost.getParent() != null)
+                        mHost.getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (mScrolling && fit != null) {
+                    // The strip follows the finger by its scroll alone; nothing is laid out.
+                    mScroll = TabStripLayout.clampScroll(fit.tabs, fit.tabsRight - fit.tabsLeft, mDownScroll - dx);
+                    mHost.invalidate();
+                } else if (mSwiping) {
                     mSwipeDx = TabSwipe.follow(dx, mShownIndex, mTabs.size());
                     mHost.invalidate();
                 }
@@ -346,7 +573,16 @@ final class TilingTabStrip {
             case MotionEvent.ACTION_CANCEL: {
                 mHost.removeCallbacks(mHold);
                 boolean up = ev.getActionMasked() == MotionEvent.ACTION_UP;
+                int on = mDownOn;
+                int index = mDownIndex;
+                mDownOn = ON_NOTHING;
+                mDownIndex = -1;
+                mHost.invalidate();
                 if (mHeld) return true;
+                if (mScrolling) {
+                    mScrolling = false;
+                    return true;
+                }
                 if (mSwiping) {
                     float vx = 0f;
                     if (mVelocity != null) {
@@ -364,9 +600,13 @@ final class TilingTabStrip {
                     }
                     return true;
                 }
-                if (up && !mMoved) {
-                    if (mDownTab == MORE) showList();
-                    else if (mDownTab != NONE) mListener.onTabPressed(mDownTab);
+                if (!up || mMoved) return true;
+                if (on == ON_TAB && index >= 0 && index < mTabs.size()) {
+                    mListener.onTabPressed(mTabs.get(index).windowId);
+                } else if (on == ON_GRIP) {
+                    mListener.onTabPressed(mShown);
+                } else if (on == ON_BUTTON && mFit != null) {
+                    press(buttonAt(mFit, index), index);
                 }
                 return true;
             }
@@ -375,7 +615,16 @@ final class TilingTabStrip {
         }
     }
 
-    /** A small, quick settle back to rest; the tab commits at once. */
+    /** Presses control {@code k}, which is {@code button}. */
+    void press(@NonNull Button button, int k) {
+        Rect anchor = new Rect();
+        controlBounds(k, anchor);
+        mHost.getLocationOnScreen(mOnScreen);
+        anchor.offset(mOnScreen[0], mOnScreen[1]);
+        mListener.onButton(mShown, button, anchor);
+    }
+
+    /** A small, quick settle back to rest, at the animation scale; the tab commits at once. */
     private void settle() {
         stopSettle();
         if (mSwipeDx == 0f) return;
@@ -396,50 +645,100 @@ final class TilingTabStrip {
         }
     }
 
-    /** The group's tab list, under the bar beside the "+N" tab: a tap shows that tab. */
-    private void showList() {
-        dismissList();
-        if (mTabs.isEmpty()) return;
-        Context context = mHost.getContext();
-        List<String> names = new ArrayList<>(mTabs.size());
-        for (Tab tab : mTabs) names.add(tab.name);
-        ListPopupWindow list = new ListPopupWindow(context);
-        list.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_list_item_1, names));
-        list.setAnchorView(mHost);
-        list.setModal(true);
-        int width = Math.min(mHost.getWidth(), Math.round(LIST_WIDTH_DP * mDensity));
-        list.setWidth(width);
-        // Its right edge under the "+N" tab's, its top on the bar's foot.
-        float right = mFit == null ? mHost.getWidth() : mMoreLeft + mFit.moreWidth;
-        list.setHorizontalOffset(Math.max(0, Math.round(right) - width));
-        list.setVerticalOffset(Math.round(heightPx()) - mHost.getHeight());
-        list.setOnItemClickListener((parent, view, position, id) -> {
-            list.dismiss();
-            if (position >= 0 && position < mTabs.size()) mListener.onTabPressed(mTabs.get(position).windowId);
-        });
-        list.setOnDismissListener(() -> {
-            if (mList == list) mList = null;
-        });
-        mList = list;
-        list.show();
-    }
-
-    private void dismissList() {
-        ListPopupWindow list = mList;
-        mList = null;
-        if (list != null && list.isShowing()) list.dismiss();
-    }
-
-    /** The bar leaves its frame: no hold, settle or list outlives it. */
+    /** The header leaves its frame: no hold or settle outlives it. */
     void release() {
         mHost.removeCallbacks(mHold);
         stopSettle();
         mSwipeDx = 0f;
-        dismissList();
+        mDownOn = ON_NOTHING;
+        mDropSlot = -1;
+        mDropText = null;
         if (mVelocity != null) {
             mVelocity.recycle();
             mVelocity = null;
         }
+    }
+
+    // ---- what a screen reader reads (the frame's header accessibility) ---------------------------
+
+    int tabCount() {
+        return mTabs.size();
+    }
+
+    /** Whether window {@code windowId} is one of this header's tabs. */
+    boolean holds(long windowId) {
+        for (Tab tab : mTabs) if (tab.windowId == windowId) return true;
+        return false;
+    }
+
+    int shownIndex() {
+        return mShownIndex;
+    }
+
+    @NonNull
+    Tab tab(int i) {
+        return mTabs.get(i);
+    }
+
+    boolean maximised() {
+        return mMaximised;
+    }
+
+    long shownId() {
+        return mShown;
+    }
+
+    @NonNull
+    Listener listener() {
+        return mListener;
+    }
+
+    /** How many controls stand at the right now: the three buttons, or the ⋯. */
+    int controlCount() {
+        ensureLaidOut();
+        return mFit == null ? 0 : mFit.controls();
+    }
+
+    @NonNull
+    Button control(int k) {
+        ensureLaidOut();
+        return mFit == null ? Button.MORE : buttonAt(mFit, k);
+    }
+
+    /** Tab {@code i}'s target in the frame, clipped to the tabs' room; empty when scrolled out. */
+    void tabBounds(int i, @NonNull Rect out) {
+        ensureLaidOut();
+        TabStripLayout.Header fit = mFit;
+        out.setEmpty();
+        if (fit == null || i < 0 || i >= mTabs.size()) return;
+        float left = Math.max(fit.tabsLeft, fit.tabsLeft + fit.tabs.lefts[i] - mScroll);
+        float right = Math.min(fit.tabsRight, fit.tabsLeft + fit.tabs.lefts[i] + fit.tabs.widths[i] - mScroll);
+        if (right <= left) return;
+        float top = (heightPx() - fit.target) / 2f;
+        out.set(Math.round(mLead + left), Math.round(top), Math.round(mLead + right), Math.round(top + fit.target));
+    }
+
+    /** Control {@code k}'s target in the frame. */
+    void controlBounds(int k, @NonNull Rect out) {
+        ensureLaidOut();
+        TabStripLayout.Header fit = mFit;
+        out.setEmpty();
+        if (fit == null) return;
+        float left = mLead + fit.controlsLeft + k * fit.target;
+        float top = (heightPx() - fit.target) / 2f;
+        out.set(Math.round(left), Math.round(top), Math.round(left + fit.target), Math.round(top + fit.target));
+    }
+
+    /** Shows tab {@code i} whole in the strip (a screen reader's focus moved to it); true when it scrolled. */
+    boolean scrollToTab(int i) {
+        ensureLaidOut();
+        TabStripLayout.Header fit = mFit;
+        if (fit == null || i < 0 || i >= mTabs.size()) return false;
+        float s = TabStripLayout.scrollToShow(fit.tabs, i, fit.tabsRight - fit.tabsLeft, mScroll);
+        if (s == mScroll) return false;
+        mScroll = s;
+        mHost.invalidate();
+        return true;
     }
 
     @Nullable

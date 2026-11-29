@@ -165,6 +165,12 @@ public final class NavigationDrop {
         }
     }
 
+    /** A drop that joins window {@code targetId} as a tab, the window ({@code left}..{@code bottom}) lit: a header under the finger. */
+    @NonNull
+    public static Drop tabOn(long targetId, float left, float top, float right, float bottom) {
+        return new Drop(Type.TAB, targetId, Side.LEFT, left, top, right, bottom);
+    }
+
     /** What a drop on {@code target} does: its centre a tab, else the half the finger is in, its edge band lit. */
     @NonNull
     private static Drop onWindow(@NonNull Tile target, float x, float y) {

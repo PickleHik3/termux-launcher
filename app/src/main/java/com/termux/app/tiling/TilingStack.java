@@ -432,6 +432,15 @@ public final class TilingStack {
         return join(id, targetId, TileGroup.Mode.TABS, false);
     }
 
+    /**
+     * Window {@code id} joins {@code targetId}'s tile as a tab just before it ({@code before}) or
+     * just after it: a tab dropped at a header's insertion marker, or moved one place by a screen
+     * reader within its own group.
+     */
+    public boolean joinTab(long id, long targetId, boolean before) {
+        return join(id, targetId, TileGroup.Mode.TABS, before);
+    }
+
     /** Stacks window {@code id} into {@code targetId}'s column, just below it. */
     public boolean stack(long id, long targetId) {
         return join(id, targetId, TileGroup.Mode.STACK, false);

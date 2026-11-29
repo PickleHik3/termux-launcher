@@ -1153,6 +1153,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         openWindowMenu(window, cell);
     }
 
+    /** Opens window {@code window}'s menu by {@code screen}, a rect on screen (a window header's ⋯). */
+    public void openWindowMenuOnScreen(long window, @NonNull android.graphics.Rect screen) {
+        int[] at = new int[2];
+        mView.getLocationOnScreen(at);
+        android.graphics.Rect cell = new android.graphics.Rect(screen);
+        cell.offset(-at[0], -at[1]);
+        openWindowMenu(window, cell);
+    }
+
     /** Opens window {@code window}'s menu over {@code cell} (bar coordinates). */
     void openWindowMenu(long window, @NonNull android.graphics.Rect cell) {
         WindowActions actions = mDesktop.windowActions();

@@ -137,6 +137,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A window picked up from a tab was let go or cancelled: navigation mode goes off again. */
         void onTabCarryEnded();
 
+        /** A window button in window {@code windowId}'s header was tapped; {@code anchor} is the button on screen. */
+        default void onWindowButton(long windowId, @NonNull TilingTabStrip.Button button, @NonNull Rect anchor) {}
+
+        /** A screen reader moved tab {@code windowId} one place {@code step} (-1 left, 1 right) in its group. */
+        default void onTabMove(long windowId, int step) {}
+
+        /** A screen reader took tab {@code windowId} out of its group into a window of its own. */
+        default void onTabDetach(long windowId) {}
+
+        /**
+         * Window {@code windowId} lifted from a header (its tab, or with {@code wholeGroup} its
+         * group by the grip) was let go on the place at {@code level} as {@code drop} says; a tab
+         * drop with {@code slot} 0 or more goes in before that tab of the target's group (its count
+         * appends), -1 appends.
+         */
+        default void onHeaderDrop(long windowId, boolean wholeGroup, int level, @NonNull NavigationDrop.Drop drop,
+                                  int slot) {
+            onNavigationDrop(windowId, level, drop);
+        }
+
         /** A drag on Float {@code windowId}'s name strip, edge or corner ended: it stands at {@code box} now. */
         void onFloatBoxChanged(long windowId, @NonNull FloatGeometry.Box box);
 
@@ -193,17 +213,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     public static final float GAP_DP = 8f;
     /** A window frame's corner radius, in dp. */
     public static final float CORNER_DP = 14f;
-    /** A tabbed Dwindle tile's tab strip, in dp. */
-    public static final float TAB_STRIP_DP = 26f;
-
-    /** The name strip along a tiled window's top edge (#422), in dp: drawn over the content, answering no touch. */
-    public static final float TILE_NAME_STRIP_DP = 16f;
-    /** The name strip's text size, in sp, and the room before its icon, in dp (the prototype's 10 px). */
-    static final float NAME_TEXT_SP = 10f;
+    /** The room before a Float's title, in dp (the prototype's 10 px). */
     static final float NAME_PAD_DP = 10f;
-    /** The strip's ink and the hairline under it, as alphas of the window's on-surface colour. */
-    static final int NAME_INK_ALPHA = 0xA6;
-    static final int NAME_RULE_ALPHA = 0x1A;
     /** A Float's name strip along its top, which moves it, in dp. */
     public static final float NAME_STRIP_DP = 22f;
     /** The square at a Float's bottom-right corner that sizes it, in dp. */
@@ -406,6 +417,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The page for the Workspace at {@code level}, made if it is not there. */
     @NonNull
+    /** Whether the page of {@code level} is made already; {@link #pageAt} makes it. */
+    boolean hasPage(int level) {
+        return mPages.containsKey(level);
+    }
+
     Page pageAt(int level) {
         Page page = mPages.get(level);
         if (page == null) {
@@ -1585,10 +1601,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 NavigationDrop.Drop drop = mDropAt;
                 int level = mDropLevel;
                 boolean fromTab = mCarryFromTab;
+                boolean whole = mCarryWhole;
+                int slot = mDropSlot;
                 endCarry();
                 if (drop != null && drop.type != NavigationDrop.Type.NONE) {
                     mPanScroll.clear();
-                    mListener.onNavigationDrop(carried, level, drop);
+                    if (fromTab) mListener.onHeaderDrop(carried, whole, level, drop, slot);
+                    else mListener.onNavigationDrop(carried, level, drop);
                 } else {
                     settle();
                 }
@@ -1750,22 +1769,31 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /**
-     * A hold on a tab of a tab group (navigation mode goes on first) picks that window up as the
-     * mode's own long press does; the finger is at ({@code rawX}, {@code rawY}) on screen.
+     * A hold in a window's header picks up that tab's window ({@code wholeGroup} false) or, held
+     * on the grip, the whole window with every tab ({@code wholeGroup} true), as the mode's own long
+     * press does. The user needs no navigation mode: it goes on for the carry alone and off again at
+     * its end. The finger is at ({@code rawX}, {@code rawY}) on screen.
      */
-    private void carryFromTab(long windowId, float rawX, float rawY) {
+    private void carryFromTab(long windowId, float rawX, float rawY, boolean wholeGroup) {
         if (mCarried != NavigationDrop.NO_WINDOW || !mListener.onTabHeld(windowId) || !mNavigating) return;
         getLocationOnScreen(mOnScreen);
         mNavDownX = rawX - mOnScreen[0];
         mNavDownY = rawY - mOnScreen[1];
         mNav.pickUp(mNavDownX, mNavDownY, SystemClock.uptimeMillis());
         mCarryFromTab = true;
+        mCarryWhole = wholeGroup;
         beginCarry(windowId);
     }
 
     @NonNull private final int[] mOnScreen = new int[2];
-    /** The carry began on a tab's hold: its end takes navigation mode off again. */
+    /** The carry began on a header's hold: its end takes navigation mode off again. */
     private boolean mCarryFromTab;
+    /** The carry is a whole window (a group with all its tabs), lifted by its grip. */
+    private boolean mCarryWhole;
+    /** Where a carried tab goes in its target's tabs ({@link TilingTabStrip#insertionAt}); -1 appends. */
+    private int mDropSlot = -1;
+    /** The header showing the carried tab's insertion marker, if any. */
+    @Nullable private WindowFrame mHintFrame;
 
     private void beginCarry(long windowId) {
         mCarried = windowId;
@@ -1776,6 +1804,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarriedWidth = Math.max(min, (frame == null ? getWidth() : frame.getWidth()) * CARRIED_SCALE);
         mCarriedHeight = Math.max(min, (frame == null ? getHeight() : frame.getHeight()) * CARRIED_SCALE);
         if (frame != null) frame.setAlpha(CARRIED_ALPHA);
+        setHeadersDragging(true);
         mEdgePan.reset();
         Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
         updateDrop();
@@ -1793,6 +1822,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarried = NavigationDrop.NO_WINDOW;
         mDropAt = null;
         mCarryFromTab = false;
+        mCarryWhole = false;
+        mDropSlot = -1;
+        showDropHint(null, -1, null);
+        setHeadersDragging(false);
         mEdgePan.reset();
         mHandler.removeCallbacks(mEdgeFrame);
         mEdgeFrameQueued = false;
@@ -1818,10 +1851,72 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             }
             float[] span = {scroll, 0f, scroll + room.width(), room.height()};
-            mDropAt = NavigationDrop.at(tiles, mCarried, mCarryX - room.left + scroll,
-                py - room.top, NAVIGATION_GAP_CATCH_DP * mDensity, span);
+            float sx = mCarryX - room.left + scroll;
+            float sy = py - room.top;
+            mDropAt = NavigationDrop.at(tiles, mCarried, sx, sy, NAVIGATION_GAP_CATCH_DP * mDensity, span);
             mDropLevel = level;
+            headerDrop(page, layout, sx, sy);
             return;
+        }
+        showDropHint(null, -1, null);
+    }
+
+    /**
+     * A carried tab over a window's header (strip coordinates {@code sx}, {@code sy}) goes in
+     * among its tabs at the insertion marker (spec section 05: a header outranks the body); over a
+     * window's centre it is appended, the marker after the last tab. Either way the target's header
+     * says what letting go does. A whole window carried by its grip joins as tabs the same way.
+     */
+    private void headerDrop(@NonNull Page page, @Nullable ScrollingLayoutPolicy.Layout layout, float sx, float sy) {
+        mDropSlot = -1;
+        WindowFrame target = null;
+        int slot = -1;
+        if (layout != null) {
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+                WindowFrame frame = page.mFrames.get(p.windowId);
+                if (frame == null || !frame.hasTabBar() || sx < p.left || sx >= p.right) continue;
+                if (sy < p.top || sy >= p.top + frame.mTabBar.heightPx()) continue;
+                // The carried tab's own group: a reorder, unless the whole group is carried.
+                if (mCarryWhole && frame.mTabBar.holds(mCarried)) break;
+                slot = frame.mTabBar.insertionAt(sx - p.left);
+                if (slot < 0) break;
+                target = frame;
+                mDropAt = NavigationDrop.tabOn(p.windowId, p.left, p.top, p.right, p.bottom);
+                break;
+            }
+        }
+        NavigationDrop.Drop drop = mDropAt;
+        if (target == null && drop != null && drop.type == NavigationDrop.Type.TAB) {
+            WindowFrame frame = page.mFrames.get(drop.targetId);
+            if (frame != null && frame.hasTabBar()) {
+                target = frame;
+                slot = frame.mTabBar.tabCount();
+            }
+        }
+        if (target == null) {
+            showDropHint(null, -1, null);
+            return;
+        }
+        mDropSlot = slot;
+        boolean reorder = !mCarryWhole && target.mTabBar.holds(mCarried);
+        showDropHint(target, slot, getResources().getString(reorder
+            ? R.string.tiling_header_release_reorder : R.string.tiling_header_release_group));
+    }
+
+    /** Shows the insertion marker before {@code slot} and {@code text} in {@code frame}'s header alone; null clears it. */
+    private void showDropHint(@Nullable WindowFrame frame, int slot, @Nullable String text) {
+        if (mHintFrame != null && mHintFrame != frame && mHintFrame.mTabBar != null
+            && mHintFrame.mTabBar.setDropHint(-1, null)) mHintFrame.invalidate();
+        mHintFrame = frame;
+        if (frame != null && frame.mTabBar != null && frame.mTabBar.setDropHint(slot, text)) frame.invalidate();
+    }
+
+    /** Every header's grip brightens while a window or tab is carried. */
+    private void setHeadersDragging(boolean dragging) {
+        for (Page page : mPages.values()) {
+            for (WindowFrame frame : page.mFrames.values()) {
+                if (frame.mTabBar != null && frame.mTabBar.setDragging(dragging)) frame.invalidate();
+            }
         }
     }
 
@@ -2002,7 +2097,27 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
             @Override
             public void onTabHeld(long windowId, float rawX, float rawY) {
-                carryFromTab(windowId, rawX, rawY);
+                carryFromTab(windowId, rawX, rawY, false);
+            }
+
+            @Override
+            public void onGripHeld(long shownId, float rawX, float rawY) {
+                carryFromTab(shownId, rawX, rawY, true);
+            }
+
+            @Override
+            public void onButton(long shownId, @NonNull TilingTabStrip.Button button, @NonNull Rect anchor) {
+                mListener.onWindowButton(shownId, button, anchor);
+            }
+
+            @Override
+            public void onTabMove(long windowId, int step) {
+                mListener.onTabMove(windowId, step);
+            }
+
+            @Override
+            public void onTabDetach(long windowId) {
+                mListener.onTabDetach(windowId);
             }
         };
         /** Whether a window of this page is full screen: the page stands in the full room. */
@@ -2082,20 +2197,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * Gives each frame the name strip of {@code names} (#422); a frame with no entry shows none
-         * (tabbed tiles, and everything while a window is full screen).
-         */
-        void setNameStrips(@NonNull Map<Long, TilingTabStrip.Tab> names) {
-            for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) e.getValue().setNameStrip(names.get(e.getKey()));
-        }
-
-        /**
-         * Gives each tab group's shown window its tabs ({@code strips}, named by {@code tabs}) as
-         * its top bar: the frame draws them inside its own glass, outline and rim, so the group is
-         * one shape. Every other frame shows none. At rest nothing is rebuilt.
+         * Gives each window its header: a tab group's shown window its tabs, a single window its
+         * one tab ({@code strips}, named by {@code tabs}; window {@code maximised} wears Maximize as
+         * Restore). The frame draws it inside its own glass, outline and rim, so the window is one
+         * shape. A frame no strip names (full screen) shows none. At rest nothing is rebuilt.
          */
         void setTabStrips(@NonNull List<ScrollingColumns.TabStrip> strips,
-                          @NonNull Map<Long, TilingTabStrip.Tab> tabs) {
+                          @NonNull Map<Long, TilingTabStrip.Tab> tabs, long maximised) {
             if (strips.isEmpty() && !mHasTabBars) return;
             mTabBarScratch.clear();
             for (ScrollingColumns.TabStrip strip : strips) {
@@ -2106,11 +2214,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     TilingTabStrip.Tab tab = tabs.get(id);
                     if (tab != null) line.add(tab);
                 }
-                frame.setTabBar(line, strip.shown, mTabListener);
+                frame.setTabBar(line, strip.shown, strip.shown == maximised, mTabListener);
                 mTabBarScratch.add(strip.shown);
             }
             for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) {
-                if (!mTabBarScratch.contains(e.getKey())) e.getValue().setTabBar(null, 0L, mTabListener);
+                if (!mTabBarScratch.contains(e.getKey())) e.getValue().setTabBar(null, 0L, false, mTabListener);
             }
             mHasTabBars = !mTabBarScratch.isEmpty();
         }
@@ -2379,8 +2487,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Takes the look again: corners, rim, dim, and the ground. */
         void restyle() {
             mRadiusPx = -1f;
-            // The name's icon keeps clear of the corner, which the look may have changed.
-            mNameLaidWidth = -1;
             onSizeChanged(getWidth(), getHeight(), getWidth(), getHeight());
             mRimLaid = false;
             applyRim();
@@ -2409,31 +2515,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRimLaid = true;
         }
 
-        // The name strip (#422): drawn over the content in dispatchDraw, never a view, so every touch
-        // reaches the content. Laid out again only when the name, icon or width changes.
-        @Nullable private TilingTabStrip.Tab mNameTab;
-        @Nullable private Drawable mNameIcon;
-        @Nullable private CharSequence mNameText;
-        private int mNameLaidWidth = -1;
-        @Nullable private Paint mNamePaint;
-        @Nullable private Paint mNameFill;
-        private int mNameInk = Color.WHITE;
-
-        /** Where the icon starts: clear of the window's corner ({@link NameStripPolicy#leadPx}). */
-        private float mNameLead;
-
-        void setNameStrip(@Nullable TilingTabStrip.Tab tab) {
-            if (java.util.Objects.equals(mNameTab, tab)) return;
-            mNameTab = tab;
-            mNameLaidWidth = -1;
-            mNameIcon = null;
-            mNameText = null;
-            invalidate();
-        }
-
-        // A tab group's tabs (TilingTabStrip): this window's top bar while it is its group's shown
-        // window, drawn as the name strip is, inside the frame's glass, outline and rim.
-        @Nullable private TilingTabStrip mTabBar;
+        // The window's header (TilingTabStrip): its tabs (one for a single window), grip and buttons,
+        // drawn inside the frame's glass, outline and rim, never a view.
+        @Nullable TilingTabStrip mTabBar;
+        /** What a screen reader finds in the header (it is drawn, so its parts are virtual views). */
+        @Nullable private WindowHeaderAccess mHeaderAccess;
         private boolean mTabBarOn;
         /** The touch went down on the tab bar: the bar takes all of it. */
         private boolean mTabTouch;
@@ -2442,12 +2528,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Shows {@code tabs} along the top, {@code shown}'s marked (null for none): a tap, swipe or
          * hold on them goes to {@code listener}. Drawn again only when what it shows changed.
          */
-        void setTabBar(@Nullable List<TilingTabStrip.Tab> tabs, long shown,
+        void setTabBar(@Nullable List<TilingTabStrip.Tab> tabs, long shown, boolean maximised,
                        @NonNull TilingTabStrip.Listener listener) {
             if (tabs == null || tabs.isEmpty()) {
                 if (!mTabBarOn) return;
                 mTabBarOn = false;
                 if (mTabBar != null) mTabBar.release();
+                if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
                 invalidate();
                 return;
             }
@@ -2455,12 +2542,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 int ink = com.google.android.material.color.MaterialColors.getColor(this,
                     com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
                 mTabBar = new TilingTabStrip(this, listener, ink, BorderGrabber.accent(getContext()));
+                mHeaderAccess = new WindowHeaderAccess(this, () -> hasTabBar() ? mTabBar : null);
+                androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
-            boolean changed = mTabBar.set(tabs, shown);
+            boolean changed = mTabBar.set(tabs, shown, maximised);
             if (changed || !mTabBarOn) {
                 mTabBarOn = true;
+                if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
                 invalidate();
             }
+        }
+
+        @Override
+        protected boolean dispatchHoverEvent(MotionEvent event) {
+            if (mHeaderAccess != null && hasTabBar() && mHeaderAccess.dispatchHoverEvent(event)) return true;
+            return super.dispatchHoverEvent(event);
         }
 
         /** Whether this frame wears a tab group's tabs as its top bar. */
@@ -2474,43 +2570,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mTabTouch = false;
             super.onDetachedFromWindow();
         }
-
-        private void layOutName(int width) {
-            TilingTabStrip.Tab tab = mNameTab;
-            if (tab == null) return;
-            if (mNamePaint == null) {
-                mNamePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                // A quiet line in the window's own glass (the prototype's): muted ink, no band.
-                mNameInk = androidx.core.graphics.ColorUtils.setAlphaComponent(
-                    com.google.android.material.color.MaterialColors.getColor(this,
-                        com.google.android.material.R.attr.colorOnSurface, Color.WHITE), NAME_INK_ALPHA);
-                mNamePaint.setColor(mNameInk);
-                mNamePaint.setTextSize(NAME_TEXT_SP * getResources().getDisplayMetrics().scaledDensity);
-                mNameFill = new Paint();
-            }
-            Drawable icon = tab.icon != null ? new android.graphics.drawable.BitmapDrawable(getResources(), tab.icon)
-                : androidx.core.content.ContextCompat.getDrawable(getContext(), TilingTabStrip.kindIcon(tab.kind));
-            int size = Math.round(10f * mDensity);
-            if (icon != null) {
-                icon = icon.mutate();
-                icon.setBounds(0, 0, size, size);
-                if (tab.icon == null) icon.setTint(mNameInk);
-            }
-            mNameIcon = icon;
-            float pad = NAME_PAD_DP * mDensity;
-            float lead = NameStripPolicy.leadPx(radiusPx(), (TILE_NAME_STRIP_DP * mDensity - size) / 2f, pad);
-            mNameLead = lead;
-            float room = width - lead - pad - (icon == null ? 0f : size + 4f * mDensity);
-            mNameText = TextUtils.ellipsize(tab.name, new android.text.TextPaint(mNamePaint), Math.max(0f, room),
-                TextUtils.TruncateAt.END);
-            mNameLaidWidth = width;
-            // Read once per name and width, never per draw (a drag redraws the frame every move).
-            Paint.FontMetrics fm = mNamePaint.getFontMetrics();
-            mNameBaseline = (TILE_NAME_STRIP_DP * mDensity - fm.ascent - fm.descent) / 2f;
-        }
-
-        /** The name's baseline in the strip, worked out as the name is laid out. */
-        private float mNameBaseline;
 
         /** Navigation mode's look: every window dimmed but the focused one, and a white rim on each. */
         private boolean mNavigationLook;
@@ -2600,52 +2659,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
             }
-            if (hasTabBar()) {
-                mTabBar.draw(canvas, getWidth(), shownWidth(), radiusPx());
-                return;
-            }
-            if (mNameTab == null || mInFloat) return;
-            int width = getWidth();
-            if (mNameLaidWidth != width) layOutName(width);
-            if (mNamePaint == null || mNameText == null) return;
-            float h = TILE_NAME_STRIP_DP * mDensity;
-            float x = mNameLead;
-            if (mNameIcon != null) {
-                int size = mNameIcon.getBounds().height();
-                canvas.save();
-                canvas.translate(x, (h - size) / 2f);
-                mNameIcon.draw(canvas);
-                canvas.restore();
-                x += size + 4f * mDensity;
-            }
-            canvas.drawText(mNameText, 0, mNameText.length(), x, mNameBaseline, mNamePaint);
-            mNameFill.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mNameInk, NAME_RULE_ALPHA));
-            // The rule spans the window as shown: a gap drag's box carries it with the finger.
-            canvas.drawRect(0, h - 1f, shownWidth(), h, mNameFill);
+            if (hasTabBar()) mTabBar.draw(canvas, getWidth(), shownWidth(), radiusPx());
         }
 
         /**
-         * A terminal in this frame keeps its text below the top bar (the name strip, or a tab
-         * group's tabs): its own top inset, so the bar stands on the terminal's own ground (one
-         * material, the window's) and no row is covered; touches on a name strip still reach the
-         * terminal. Under tabs, other kinds stand below the bar (the frame's top padding, the bar on
-         * the frame's glass); under a name strip they stay under the overlay. Only an inset this
-         * frame set is changed.
+         * A terminal in this frame keeps its text below the header: its own top inset, so the header
+         * stands on the terminal's own ground (one material, the window's) and no row is covered.
+         * Other kinds (a Linux app, the Display) stand below it (the frame's top padding, the header
+         * on the frame's glass). Only an inset this frame set is changed.
          */
         void syncTerminalInset() {
-            boolean tabs = hasTabBar();
-            int bar = tabs ? NameStripPolicy.insetPx(TAB_STRIP_DP, mDensity, true)
-                : NameStripPolicy.insetPx(TILE_NAME_STRIP_DP, mDensity, mNameTab != null && !mInFloat);
+            boolean header = hasTabBar();
+            int bar = header ? Math.round(mTabBar.heightPx()) : 0;
             com.termux.view.TerminalView terminal = terminalIn(this, 0);
-            int padTop = terminal == null && tabs ? bar : 0;
+            int padTop = terminal == null ? bar : 0;
             if (getPaddingTop() != padTop) setPadding(getPaddingLeft(), padTop, getPaddingRight(), getPaddingBottom());
             if (terminal == null) return;
             int now = terminal.getTextTopInsetPx();
-            boolean ours = now == NameStripPolicy.insetPx(TILE_NAME_STRIP_DP, mDensity, true)
-                || now == NameStripPolicy.insetPx(TAB_STRIP_DP, mDensity, true);
             if (bar > 0 && now != bar) terminal.setTextTopInsetPx(bar);
-            else if (bar == 0 && ours) terminal.setTextTopInsetPx(0);
+            else if (bar == 0 && now == mHeaderInsetSet) terminal.setTextTopInsetPx(0);
+            if (bar > 0) mHeaderInsetSet = bar;
         }
+
+        /** The text inset this frame last gave its terminal for the header; 0 before any. */
+        private int mHeaderInsetSet;
 
         @Nullable
         private com.termux.view.TerminalView terminalIn(@NonNull View view, int depth) {

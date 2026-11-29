@@ -34837,6 +34837,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void refreshShellActivityIndication() {
         mShellActivityRefreshPending = false;
+        // A shell's title or folder changed: the window headers say it (Terl).
+        if (mTilingDesktop != null) mTilingDesktop.refreshHeaders();
         boolean labelPollOwed = mWindowLabelPollOwed;
         mWindowLabelPollOwed = false;
         com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
@@ -38386,6 +38388,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
             terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor));
+        // A window header's ⋯ opens the same menu a held mark does.
+        mTilingDesktop.setWindowMenuOpener(mControlBar::openWindowMenuOnScreen);
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
         if (mSuggestionBarView != null) {
