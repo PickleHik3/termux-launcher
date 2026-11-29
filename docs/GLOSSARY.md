@@ -479,6 +479,24 @@ The wallpaper panning by a fraction of the distance while the pages slide sidewa
 glass on every surface staying aligned to the wallpaper behind it.
 _Avoid_: wallpaper scroll, wall motion
 
+**Home view**:
+The screen-sized part of a **managed wallpaper** that Home page 1 shows at rest, and that the lock
+screen shows. The user frames it in the wallpaper picker; every other page's view is measured
+from it, to its right and, for the AI page, to its left. Decided 2026-11-29 (ADR 0047), not built.
+_Avoid_: crop, safe area, focus area
+
+**Reach**:
+The picture a **managed wallpaper** keeps beyond its **home view**, on any of the four sides: the
+room **parallax** travels into, and for a **Layered photo** the little extra its layers need. A side
+with no reach does not move that way. Decided 2026-11-29 (ADR 0047), not built.
+_Avoid_: overscan, bleed, margin (margin is the layers' share of the reach)
+
+**Framing**:
+Placing a picture under the wallpaper picker's dotted overlay: the centre cell is the **home view**
+and the lines run out as far as the **reach** goes on each side. One step for Photo, Layered photo,
+Video and a photo under a Shader. Decided 2026-11-29 (ADR 0047), not built.
+_Avoid_: cropping (nothing the user sees is cut to the screen; the picture keeps its reach)
+
 **Pinned notification**:
 A notification held as a card in the status bar's widget slot, beside the clock, because it matched
 one of the user's rules. Settings calls the rules "Essential notifications"; in code a rule is an
