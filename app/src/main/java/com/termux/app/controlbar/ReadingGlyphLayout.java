@@ -17,8 +17,10 @@ public final class ReadingGlyphLayout {
     public static final float CPU_CELL_DP = 15.5f;
     public static final float RAM_CELL_DP = 17.5f;
     public static final float BATTERY_CELL_DP = 13.5f;
-    /** The air between two glyphs, dp. */
-    public static final float GAP_DP = 2.5f;
+    /** The air between two glyphs along a row, and on each side of the divider, dp. */
+    public static final float GAP_DP = 5f;
+    /** The air between two glyphs down the rail: its fixed 52 dp width holds the three cells and no more. */
+    public static final float RAIL_GAP_DP = 2.5f;
     /** The weather's icon and its distance from the temperature, dp. */
     public static final float WEATHER_ICON_DP = 14f;
     public static final float WEATHER_GAP_DP = 2f;
@@ -44,8 +46,6 @@ public final class ReadingGlyphLayout {
     public static final float RAIL_DIVIDER_INSET_DP = 4f;
     /** The lowest ink in a glyph box (the chip's pins), as a fraction of its side. */
     public static final float GLYPH_INK_BOTTOM = 20.4f / 24f;
-    /** The air on each side of the divider, dp. */
-    public static final float DIVIDER_GAP_DP = 2.5f;
 
     /** The weather's cell along a row: icon, gap and the temperature, or nothing when there is none. */
     public static float weatherWidthPx(float density, float textPx) {
@@ -58,18 +58,23 @@ public final class ReadingGlyphLayout {
      * one, a gap between each pair.
      */
     public static float rowWidthPx(float density, float weatherPx) {
-        float glyphs = (CPU_CELL_DP + RAM_CELL_DP + BATTERY_CELL_DP + 2f * GAP_DP) * density;
+        float glyphs = cellsPx(density, GAP_DP);
         return weatherPx > 0f ? glyphs + dividerSpanPx(density) + weatherPx : glyphs;
     }
 
     /** What the divider takes along a row between the battery and the weather: the gap, the line, the gap. */
     public static float dividerSpanPx(float density) {
-        return (2f * DIVIDER_GAP_DP + DIVIDER_DP) * density;
+        return (2f * GAP_DP + DIVIDER_DP) * density;
     }
 
-    /** The cluster's length across the glyph row alone (the rail's first line). */
+    /** The three cells and the two gaps between them, px. */
+    private static float cellsPx(float density, float gapDp) {
+        return (CPU_CELL_DP + RAM_CELL_DP + BATTERY_CELL_DP + 2f * gapDp) * density;
+    }
+
+    /** The cluster's length across the glyph row alone (the rail's first line), at the rail's gap. */
     public static float glyphsWidthPx(float density) {
-        return rowWidthPx(density, 0f);
+        return cellsPx(density, RAIL_GAP_DP);
     }
 
     /**

@@ -102,4 +102,20 @@ public class AppDeckLayoutTest {
         assertEquals("never past the last", 2, AppDeckLayout.settlePage(2, -100f, 200f, 100L, 8f, 3));
         assertEquals("never before the first", 0, AppDeckLayout.settlePage(0, 100f, 200f, 100L, 8f, 3));
     }
+
+    @Test
+    public void theToolsPillGlyphsStandOnTheCapsulesCentreNotTheIconLine() {
+        for (float density : new float[] {1f, 2.625f, 3.5f}) {
+            AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+            float row = 68f * density;
+            g.place(0f, 400f * density, 0f, row, 40f * density, 6f * density, 2, 4, density);
+            float capsuleCentre = (g.deckTop + g.deckBottom) / 2f;
+            assertEquals(capsuleCentre, g.pillCentreY(), EPS);
+            // The icons' line sits above the rail band; the pill's glyphs must not follow it.
+            assertEquals(AppDeckLayout.RAIL_BAND_DP * density / 2f, capsuleCentre - g.iconCentreY, EPS);
+            // A glyph cell centred on the pill: left and right of the capsule are equal around the cells.
+            float cells = 2 * 40f * density;
+            assertEquals(g.pillRight - g.pillLeft, cells + 2f * AppDeckLayout.PILL_PAD_DP * density, EPS);
+        }
+    }
 }

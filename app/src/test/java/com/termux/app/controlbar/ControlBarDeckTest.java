@@ -105,9 +105,11 @@ public class ControlBarDeckTest {
         assertEquals(0, view.appPage());
     }
 
-    @Test public void theToolsPillsGlyphsStandOnTheIconsCentreLine() {
+    @Test public void theToolsPillsGlyphsStandOnTheCapsulesCentre() {
         android.graphics.RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
-        assertEquals(deck().iconCentreY, search.centerY(), 1e-3f);
+        assertEquals(deck().pillCentreY(), search.centerY(), 1e-3f);
+        assertEquals(deck().pillCentreY(),
+            view.zoneBounds(ControlBarRows.Zone.NAVIGATION).centerY(), 1e-3f);
         assertTrue(search.left >= deck().pillLeft && search.right <= deck().pillRight);
         assertEquals(WIDTH - ControlBarView.SIDE_PAD_DP, deck().pillRight, 1e-3f);
     }
