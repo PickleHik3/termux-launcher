@@ -255,6 +255,8 @@ final class LayeredMakeJob {
         File subjectFile = new File(dir, LayeredStore.SUBJECT_FILE);
         File backgroundFile = new File(dir, LayeredStore.BACKGROUND_FILE);
         Choices choices = LayeredStore.readChoices(dir);
+        // A new make starts with the wallpaper clock on; a re-make keeps the clock it had.
+        LayeredStore.Clock keptClock = choices == null ? LayeredStore.Clock.NEW_MAKE : choices.clock;
         if (choices != null && !choices.hard) {
             // Made before the mask was hardened: its soft mask draws half-transparent. Re-make the
             // front and the background from the saved photo; the depth map is kept.
@@ -294,7 +296,7 @@ final class LayeredMakeJob {
             long t = begin(step);
             Choices found = findFront(step, photo, depthFile, subjectFile);
             if (found == null) return;
-            choices = found;
+            choices = found.withClock(keptClock);
             try {
                 LayeredStore.writeChoices(dir, choices);
             } catch (IOException e) {

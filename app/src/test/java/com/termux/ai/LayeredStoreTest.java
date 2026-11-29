@@ -142,6 +142,47 @@ public class LayeredStoreTest {
     }
 
     @Test
+    public void anOldChoicesFileReadsAsClockOff() {
+        // The schema-1 file a build before the wallpaper clock wrote.
+        Choices old = Choices.parse("{\"version\":1,\"front\":\"subject\",\"model\":\"ormbg\",\"empty\":false,"
+            + "\"made\":true,\"createdAt\":5,\"hard\":true}");
+        assertNotNull(old);
+        assertFalse(old.clock.on);
+        assertEquals(LayeredStore.Clock.OFF, old.clock);
+    }
+
+    @Test
+    public void theClockRoundTripsWithTheChoices() {
+        LayeredStore.Clock clock = new LayeredStore.Clock(true, "slab", 0.5f, 0.3f, 0xFFFFE082, 0xFF101010, true);
+        Choices made = new Choices(Front.DEPTH, "", 0.4f, false, true, 9L, true).withClock(clock);
+        Choices back = Choices.parse(made.toJson());
+        assertNotNull(back);
+        assertEquals(clock, back.clock);
+        assertEquals(clock, back.madeNow().clock);
+        // A colour from the photo stores no colour.
+        LayeredStore.Clock auto = new LayeredStore.Clock(true, "lcd", 2f, Float.NaN, 0, 0, false);
+        assertTrue(auto.fromPhoto());
+        assertEquals(1f, auto.size, 0f);
+        assertEquals(LayeredStore.Clock.DEFAULT_HEIGHT, auto.height, 0f);
+        assertEquals(auto, Choices.parse(made.withClock(auto).toJson()).clock);
+    }
+
+    @Test
+    public void writingTheClockKeepsTheRestOfTheChoices() throws Exception {
+        File dir = folder("clk1");
+        Choices made = new Choices(Front.SUBJECT, "u2net", Float.NaN, false, true, 7L, true);
+        LayeredStore.writeChoices(dir, made);
+        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.NEW_MAKE));
+        Choices back = LayeredStore.readChoices(dir);
+        assertNotNull(back);
+        assertEquals(LayeredStore.Clock.NEW_MAKE, back.clock);
+        assertEquals("u2net", back.model);
+        assertTrue(back.made);
+        assertEquals(7L, back.createdAtMs);
+        assertFalse(LayeredStore.writeClock(folder("clk2"), LayeredStore.Clock.NEW_MAKE));
+    }
+
+    @Test
     public void thePlainPhotoKindsPictureIsNotInThisStore() {
         assertNotEquals(LayeredStore.root(context), new File(context.getFilesDir(), "managed-wallpaper"));
         assertFalse(LayeredStore.root(context).getPath().contains("managed-wallpaper"));
