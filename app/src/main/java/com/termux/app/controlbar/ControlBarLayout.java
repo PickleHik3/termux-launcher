@@ -286,7 +286,7 @@ public final class ControlBarLayout {
         syncHandle();
         int inset = 0;
         if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + px(
-            ControlBarPlacement.thicknessDp(form));
+            ControlBarPlacement.thicknessDp(form, mBar.place()));
         boolean left = form.isRail() && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
         mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset);
@@ -560,7 +560,7 @@ public final class ControlBarLayout {
      * Home's A–Z joins it at the bottom ({@link ControlBar#azRowAsked}); a rail's width.
      */
     private int thicknessPx(@NonNull ControlBarForm form) {
-        return px(ControlBarPlacement.thicknessDp(form, mBar.azRowAsked()));
+        return px(ControlBarPlacement.thicknessDp(form, mBar.place(), mBar.azRowAsked()));
     }
 
     /** The bar's margin: its air on the sides and below it. */

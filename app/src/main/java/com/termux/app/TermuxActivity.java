@@ -38558,7 +38558,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? com.termux.app.controlbar.ControlBarForm.TWO_ROWS : mControlBar.form();
         return com.termux.app.controlbar.ControlBarPlacement.topInsetPx(mBottomKeptPx, stackPx,
             Math.round(controlBarMarginDp() * density),
-            Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form) * density));
+            Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
+                mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
+                    : mControlBar.place()) * density));
     }
 
     /**

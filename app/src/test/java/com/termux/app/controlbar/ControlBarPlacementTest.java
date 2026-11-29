@@ -138,4 +138,27 @@ public class ControlBarPlacementTest {
         assertEquals("standing on the stack: its settled bottom", 60,
             ControlBarPlacement.workspacesBottomPx(true, 60, 140));
     }
+
+    @Test
+    public void thicknessDependsOnThePlaceOnlyInTwoRows() {
+        ControlBarPlacement.Place home = ControlBarPlacement.Place.HOME;
+        ControlBarPlacement.Place workspace = ControlBarPlacement.Place.WORKSPACE;
+        assertEquals(120f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, home), 0f);
+        assertEquals(104f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, workspace), 0f);
+        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
+            assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place), 0f);
+            assertEquals(52f, ControlBarPlacement.thicknessDp(ControlBarForm.RAIL, place), 0f);
+        }
+    }
+
+    /** The view lays its rows from the row heights; they must sum to the size the layout asks for. */
+    @Test
+    public void theRowsAndPaddingSumToTheTwoRowThickness() {
+        for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
+            assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place),
+                2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()
+                    + ControlBarPlacement.bottomRowDp(place), 0f);
+        }
+        assertEquals(44f, ControlBarPlacement.topRowDp(), 0f);
+    }
 }

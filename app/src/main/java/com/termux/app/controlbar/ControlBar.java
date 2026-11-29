@@ -355,6 +355,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return rows != null && rows.home;
     }
 
+    /** The place whose thickness the bar stands in: Home's, or a Workspace's. */
+    @NonNull
+    public ControlBarPlacement.Place place() {
+        return ControlBarPlacement.Place.of(homeInFront());
+    }
+
     /** How long the raising bar takes to come up, in ms (no repainting beyond it). */
     static final long RAISE_MS = 160L;
 
@@ -455,6 +461,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mAzRowWanted;
     /** {@link #azRowAsked} as last told, so the layout hears only a change. */
     private boolean mAzRowAskedSeen;
+    /** The place as last told: a change of place is a change of thickness, which the layout hears. */
+    private ControlBarPlacement.Place mPlaceSeen = ControlBarPlacement.Place.HOME;
     @Nullable private Runnable mAzRowListener;
 
     /**
@@ -508,8 +516,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (row.getTranslationY() != ty) row.setTranslationY(ty);
         }
         boolean asked = azRowAsked();
-        if (asked != mAzRowAskedSeen) {
+        ControlBarPlacement.Place place = place();
+        if (asked != mAzRowAskedSeen || place != mPlaceSeen) {
             mAzRowAskedSeen = asked;
+            mPlaceSeen = place;
             if (mAzRowListener != null) mAzRowListener.run();
         }
     }
@@ -642,7 +652,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void startRaise() {
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
-            : ControlBarPlacement.HEIGHT_DP * mView.getResources().getDisplayMetrics().density;
+            : ControlBarPlacement.thicknessDp(mView.form(), place()) * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.
         if (reduced || mView.form().isRail() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {

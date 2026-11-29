@@ -23,8 +23,14 @@ public final class ControlBarPlacement {
     public static final float ROW_DP = 44f;
     /** The card's padding above the top row and below the bottom one, in dp. */
     public static final float PAD_DP = 4f;
-    /** The bar's height: two rows and its padding, in dp. */
-    public static final float HEIGHT_DP = 2 * ROW_DP + 2 * PAD_DP;
+    /** The bottom row's height on Home, in dp: the tools' row, with room for the app deck. */
+    public static final float HOME_BOTTOM_ROW_DP = 68f;
+    /** The bottom row's height on a Workspace, in dp. */
+    public static final float WORKSPACE_BOTTOM_ROW_DP = 52f;
+    /** Home's two-row bar: its padding and both rows, in dp (120). */
+    public static final float HOME_HEIGHT_DP = 2 * PAD_DP + ROW_DP + HOME_BOTTOM_ROW_DP;
+    /** A Workspace's two-row bar: its padding and both rows, in dp (104). */
+    public static final float WORKSPACE_HEIGHT_DP = 2 * PAD_DP + ROW_DP + WORKSPACE_BOTTOM_ROW_DP;
     /** The margin's default, in dp: the air between the bar and the screen's sides and what it stands on. */
     public static final int DEFAULT_MARGIN_DP = 6;
     /** The margin's range, in dp ({@code bar.margin}). */
@@ -35,6 +41,26 @@ public final class ControlBarPlacement {
     public static final float ONE_ROW_DP = ROW_DP + 2 * PAD_DP;
 
     private ControlBarPlacement() {}
+
+    /** The place the bar stands for: its two rows are taller on Home than on a Workspace. */
+    public enum Place {
+        HOME,
+        WORKSPACE;
+
+        public static Place of(boolean home) {
+            return home ? HOME : WORKSPACE;
+        }
+    }
+
+    /** The top row's height, in dp: where you are and the marks; the same in every place. */
+    public static float topRowDp() {
+        return ROW_DP;
+    }
+
+    /** The bottom row's height of a two-row bar in {@code place}, in dp. */
+    public static float bottomRowDp(@NonNull Place place) {
+        return place == Place.HOME ? HOME_BOTTOM_ROW_DP : WORKSPACE_BOTTOM_ROW_DP;
+    }
 
     /** The side the rail stands down in landscape ({@code bar.rail_side}). */
     public enum RailSide {
@@ -61,9 +87,13 @@ public final class ControlBarPlacement {
         return clampMarginDp(marginDp) == 0;
     }
 
-    /** How thick {@code form} stands: the rows' height, or the rail's width, in dp. */
-    public static float thicknessDp(@NonNull ControlBarForm form) {
-        return form == ControlBarForm.TWO_ROWS ? HEIGHT_DP : ONE_ROW_DP;
+    /**
+     * How thick {@code form} stands in {@code place}: the rows' height, or the rail's width, in dp.
+     * Only two rows depend on the place; one row and the rail are one row and its padding.
+     */
+    public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place) {
+        if (form != ControlBarForm.TWO_ROWS) return ONE_ROW_DP;
+        return place == Place.HOME ? HOME_HEIGHT_DP : WORKSPACE_HEIGHT_DP;
     }
 
     /**
@@ -76,8 +106,9 @@ public final class ControlBarPlacement {
      * How thick {@code form} stands when it carries Home's A–Z as a row of its card
      * ({@code azRow}): a row's form grows by the letters' row; a rail never carries it.
      */
-    public static float thicknessDp(@NonNull ControlBarForm form, boolean azRow) {
-        return thicknessDp(form) + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
+    public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
+                                    boolean azRow) {
+        return thicknessDp(form, place) + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
     }
 
     /** Whether {@code form} carries the letters' row it is asked to: a rail stands on a side, never. */
