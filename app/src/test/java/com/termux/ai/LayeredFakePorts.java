@@ -109,8 +109,8 @@ class LayeredFakePorts implements LayeredMakeJob.Ports {
 
     @NonNull
     @Override
-    public MaskResult inspect(@NonNull File mask) {
-        enter("inspect");
+    public MaskResult harden(@NonNull File mask) {
+        enter("harden");
         return inspectResult;
     }
 

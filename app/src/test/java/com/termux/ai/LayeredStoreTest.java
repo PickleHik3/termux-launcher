@@ -75,6 +75,9 @@ public class LayeredStoreTest {
         assertTrue(Float.isNaN(subject.level));
         assertTrue(subject.empty);
         assertFalse(subject.made);
+        assertFalse(back.hard);
+        assertTrue(Choices.parse(new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L, true).toJson()).hard);
+        assertFalse(Choices.parse("{\"version\":1,\"made\":true}").hard);
         assertNull(Choices.parse("{\"version\":2,\"made\":true}"));
         assertNull(Choices.parse("not json"));
         assertNull(Choices.parse(null));

@@ -84,27 +84,41 @@ public final class LayeredStore {
         /** Every layer is saved: the Layered photo can be opened without running a model. */
         public final boolean made;
         public final long createdAtMs;
+        /**
+         * The saved mask is decisive ({@link LayeredMath#harden}): solid or nothing, a short soft edge.
+         * False for a photo made before that, whose soft mask draws half-transparent; the making job
+         * re-makes such a photo from its saved photo.
+         */
+        public final boolean hard;
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
-                       long createdAtMs) {
+                       long createdAtMs, boolean hard) {
             this.front = front;
             this.model = model;
             this.level = level;
             this.empty = empty;
             this.made = made;
             this.createdAtMs = createdAtMs;
+            this.hard = hard;
+        }
+
+        /** Choices whose mask is not hardened (the schema before {@link #hard}). */
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs) {
+            this(front, model, level, empty, made, createdAtMs, false);
         }
 
         @NonNull
         public Choices madeNow() {
-            return new Choices(front, model, level, empty, true, createdAtMs);
+            return new Choices(front, model, level, empty, true, createdAtMs, hard);
         }
 
         @NonNull
         public String toJson() {
             try {
                 JSONObject json = new JSONObject().put("version", SCHEMA_VERSION).put("front", front.stored)
-                    .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs);
+                    .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs)
+                    .put("hard", hard);
                 if (!Float.isNaN(level)) json.put("level", (double) level);
                 return json.toString();
             } catch (JSONException e) {
@@ -121,7 +135,8 @@ public final class LayeredStore {
                 if (json.optInt("version", 0) != SCHEMA_VERSION) return null;
                 float level = json.has("level") ? (float) json.optDouble("level", Double.NaN) : Float.NaN;
                 return new Choices(Front.parse(json.optString("front", "")), json.optString("model", ""), level,
-                    json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L));
+                    json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L),
+                    json.optBoolean("hard", false));
             } catch (JSONException e) {
                 return null;
             }

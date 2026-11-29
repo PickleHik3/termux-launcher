@@ -141,10 +141,12 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
 
     @NonNull
     @Override
-    public MaskResult inspect(@NonNull File mask) {
+    public MaskResult harden(@NonNull File mask) {
         try {
             LayeredImages.Gray gray = LayeredImages.decodeGray(mask);
-            return new MaskResult(true, "", "", LayeredMath.isEmpty(gray.pixels), Float.NaN);
+            byte[] hard = LayeredMath.harden(gray.pixels, gray.width, gray.height);
+            LayeredImages.writeGray(mask, hard, gray.width, gray.height);
+            return new MaskResult(true, "", "", LayeredMath.isEmpty(hard), Float.NaN);
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             return new MaskResult(false, SubjectMaker.CODE_RUN_FAILED, "", false, Float.NaN);
         }
@@ -156,7 +158,7 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
         try {
             LayeredImages.Gray gray = LayeredImages.decodeGray(depth);
             float used = Float.isNaN(level) ? LayeredMath.defaultLevel(gray.pixels) : level;
-            byte[] mask = LayeredMath.depthCut(gray.pixels, used);
+            byte[] mask = LayeredMath.harden(LayeredMath.depthCut(gray.pixels, used), gray.width, gray.height);
             LayeredImages.writeGray(out, mask, gray.width, gray.height);
             return new MaskResult(true, "", "", LayeredMath.isEmpty(mask), Math.max(0f, Math.min(1f, used)));
         } catch (IOException e) {
