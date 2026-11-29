@@ -516,7 +516,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (row.getTranslationY() != ty) row.setTranslationY(ty);
         }
         boolean asked = azRowAsked();
-        ControlBarPlacement.Place place = place();
+        // Before the first front is read there is no place to be thick for.
+        ControlBarPlacement.Place place = mRows == null ? mPlaceSeen : place();
         if (asked != mAzRowAskedSeen || place != mPlaceSeen) {
             mAzRowAskedSeen = asked;
             mPlaceSeen = place;

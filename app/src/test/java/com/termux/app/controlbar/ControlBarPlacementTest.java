@@ -51,18 +51,6 @@ public class ControlBarPlacementTest {
     }
 
     @Test
-    public void theBarIsTwoRowsAndItsPadding() {
-        assertEquals(2 * 44 + 2 * 4, ControlBarPlacement.HEIGHT_DP, 0.001f);
-    }
-
-    @Test
-    public void oneRowAndTheRailAreOneRowThick() {
-        assertEquals(96f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS), 0.001f);
-        assertEquals(44f + 8f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW), 0.001f);
-        assertEquals(44f + 8f, ControlBarPlacement.thicknessDp(ControlBarForm.RAIL), 0.001f);
-    }
-
-    @Test
     public void theStackDrawnIsItsLayoutLessItsTranslation() {
         assertEquals(700f, ControlBarPlacement.drawnStackPx(700, 0f), 0f);
         // The keyboard laid out but down: the stack is drawn its keys lower.

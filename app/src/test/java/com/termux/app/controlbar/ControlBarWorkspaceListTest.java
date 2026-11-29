@@ -68,7 +68,7 @@ public class ControlBarWorkspaceListTest {
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
         float density = activity.getResources().getDisplayMetrics().density;
         int screen = activity.getResources().getDisplayMetrics().heightPixels;
-        BAR_HEIGHT = Math.round(ControlBarPlacement.HEIGHT_DP * density);
+        BAR_HEIGHT = Math.round(ControlBarPlacement.WORKSPACE_HEIGHT_DP * density);
         // On Android's navigation and the bar's own margin, as ControlBarPlacement stands it.
         BAR_TOP = screen - Math.round((24 + ControlBarPlacement.DEFAULT_MARGIN_DP) * density) - BAR_HEIGHT;
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, BAR_HEIGHT);

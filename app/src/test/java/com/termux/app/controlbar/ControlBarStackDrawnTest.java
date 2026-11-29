@@ -463,7 +463,7 @@ public class ControlBarStackDrawnTest {
                 settle();
                 String at = place + (up ? " keyboard up" : " keyboard down");
                 assertEquals(at + ": the letters' row on Home only", home, bar.carriesAzRow());
-                float thickness = ControlBarPlacement.thicknessDp(bar.form(), home) * density;
+                float thickness = ControlBarPlacement.thicknessDp(bar.form(), bar.place(), home) * density;
                 assertEquals(at + ": its thickness", thickness, bar.view().getHeight(), 0.5f);
                 float floor = up ? keyboardDrawnTop() : H;
                 assertEquals(at + ": its margin over what is drawn", floor - MARGIN,
