@@ -432,7 +432,27 @@ final class StackOverviewView extends FrameLayout {
         // Home's row is pinned in sight: nothing to scroll to.
         if (block.getParent() != mColumn) return;
         int y = block.getBottom() + mColumn.getPaddingBottom() - mScroll.getHeight();
-        mScroll.scrollTo(0, Math.max(0, y));
+        int[] tops = new int[mRows.size()];
+        for (int i = 0; i < tops.length; i++) {
+            View other = mRows.get(i).block;
+            tops[i] = other.getParent() == mColumn ? other.getTop() : Integer.MAX_VALUE;
+        }
+        int max = Math.max(0, mColumn.getHeight() - mScroll.getHeight());
+        mScroll.scrollTo(0, snapToRow(Math.max(0, y), tops, max));
+    }
+
+    /**
+     * {@code y} moved down to the next row's top when that is within {@code max}, so the room's top
+     * edge never cuts a row in half when a row boundary is as good; unchanged at {@code max} (the
+     * rows end there) or when {@code y} already stands on a boundary. Showing less above only shows
+     * more below, so the row {@code y} was chosen for stays in sight.
+     */
+    static int snapToRow(int y, @NonNull int[] rowTops, int max) {
+        int best = Integer.MAX_VALUE;
+        for (int top : rowTops) {
+            if (top >= y && top < best) best = top;
+        }
+        return best != Integer.MAX_VALUE && best <= max ? best : y;
     }
 
     @NonNull

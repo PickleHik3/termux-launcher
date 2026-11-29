@@ -101,7 +101,7 @@ final class TabStripLayout {
         final boolean buttons;
         /** How many window buttons stand there when they show (2 or 3). */
         final int buttonCount;
-        /** Where the controls (the buttons, or the ⋯) start; they end at the right inset. */
+        /** Where the controls' targets (the buttons, or the ⋯) start; their drawn circles end at the right inset. */
         final float controlsLeft;
         /** One control's square target, in px. */
         final float target;
@@ -133,7 +133,7 @@ final class TabStripLayout {
             return controlsLeft + target * (k + 0.5f);
         }
 
-        /** Where the controls end: the right inset. */
+        /** Where the controls' targets end: the last circle's edge is at the right inset. */
         float controlsRight() {
             return controlsLeft + controls() * target;
         }
@@ -269,8 +269,10 @@ final class TabStripLayout {
         float tabsMin = n == 1 ? e : e + (n - 1) * (c + g);
         boolean buttons = usable >= tabsMin + g + gripMin + g + bc * target;
         float controls = (buttons ? bc : 1) * target;
-        float controlsLeft = width - inset - controls;
-        float tabRoom = Math.max(0f, usable - controls - g);
+        // The drawn circles end at the right inset, as the left content starts at it; the 48dp
+        // targets overhang into the padding (or pull in when the circle outgrows them).
+        float controlsLeft = width - inset - controls + (target - buttonCirclePx(density, fontScale)) / 2f;
+        float tabRoom = Math.max(0f, controlsLeft - g - inset);
         float half = target / 2f;
         float room;
         // A single window's handle stands in the header's middle, moved only to stay clear of the

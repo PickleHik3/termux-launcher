@@ -2781,7 +2781,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private void noteFocusForPictures() {
         long now = frontFocusedWindowId();
         if (mPictureLast != TilingStack.NO_WINDOW && mPictureLast != now) {
-            mPictures.left(mPictureLast, mPictureLastPlace);
+            // Leaving its place, the window is taken at once, before it is parked; moving focus
+            // within a place leaves it on screen, so it waits for a rest.
+            if (mPictureLastPlace != pictureOrdinal(mStack.current())) {
+                mPictures.leaving(mPictureLast, mPictureLastPlace);
+            } else {
+                mPictures.left(mPictureLast, mPictureLastPlace);
+            }
         }
         mPictureLast = now;
         mPictureLastPlace = pictureOrdinal(mStack.current());

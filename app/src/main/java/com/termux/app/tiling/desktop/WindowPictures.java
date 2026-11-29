@@ -106,6 +106,18 @@ public final class WindowPictures {
         post(REST_DELAY_MS);
     }
 
+    /**
+     * Window {@code windowId} of place {@code place} goes off screen with the place change itself:
+     * taken now, while its frame is still laid out and its content still drawn. Waiting for a rest
+     * finds the page parked and its frame empty, a blank card; if it cannot be taken now it is
+     * queued as {@link #left} does.
+     */
+    public void leaving(long windowId, int place) {
+        if (windowId < 0L) return;
+        mQueue.removeIf(q -> q[0] == windowId);
+        if (!take(windowId, place)) left(windowId, place);
+    }
+
     /** Window {@code windowId} of place {@code place} is on screen as the Switcher or Overview opens: taken next frame. */
     public void visible(long windowId, int place) {
         if (!queue(windowId, place)) return;
@@ -146,9 +158,9 @@ public final class WindowPictures {
         mStore.clear();
     }
 
-    private void take(long windowId, int place) {
+    private boolean take(long windowId, int place) {
         View frame = mFrames.frameOf(windowId);
-        if (frame == null || !frame.isAttachedToWindow() || frame.getWidth() <= 0 || frame.getHeight() <= 0) return;
+        if (frame == null || !frame.isAttachedToWindow() || frame.getWidth() <= 0 || frame.getHeight() <= 0) return false;
         int w = Math.max(1, frame.getWidth() / mDivisor);
         int h = Math.max(1, frame.getHeight() / mDivisor);
         Bitmap old = mStore.get(windowId);
@@ -170,11 +182,12 @@ public final class WindowPictures {
             }
         } catch (RuntimeException | OutOfMemoryError e) {
             mCanvas.setBitmap(null);
-            return;
+            return false;
         }
         mStore.put(windowId, place, bitmap, mFront.getAsInt());
         LongConsumer arrival = mArrival;
         if (arrival != null && mStore.get(windowId) == bitmap) arrival.accept(windowId);
+        return true;
     }
 
     /** The first texture in {@code view}'s tree: a Linux window's surface. */

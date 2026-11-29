@@ -24902,7 +24902,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Called wherever a layer opens or closes: the typing claim's restore and the Switcher.
      */
     private void syncTrackpadSheet() {
-        if (mTilingDesktop != null) mTilingDesktop.setSheetOpen(mOverlays.anyOpen());
+        if (mTilingDesktop == null) return;
+        int visible = 0;
+        android.view.ViewGroup sheets = com.termux.app.window.WindowLayers.host(this,
+            com.termux.app.window.WindowLayer.SHEETS);
+        if (sheets != null) {
+            for (int i = 0; i < sheets.getChildCount(); i++) {
+                if (sheets.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
+            }
+        }
+        mTilingDesktop.setSheetOpen(com.termux.app.tiling.desktop.TrackpadMode.sheetUp(
+            mOverlays.anyOpen(), visible));
+    }
+
+    /** The sheets layer gaining or losing a view (a window menu, quick reply) syncs the cursor. */
+    private void watchSheetsForTrackpad() {
+        android.view.ViewGroup sheets = com.termux.app.window.WindowLayers.host(this,
+            com.termux.app.window.WindowLayer.SHEETS);
+        if (sheets == null) return;
+        sheets.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) { syncTrackpadSheet(); }
+            @Override public void onChildViewRemoved(View parent, View child) { syncTrackpadSheet(); }
+        });
     }
 
     /**
@@ -38698,6 +38719,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.attachReadings(new ControlBarReadingHost());
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
+        watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mTilingDesktop.setPictureArrival(id -> { if (mControlBar != null) mControlBar.onPictureArrived(id); });
         mControlBar.attachAzRail(this, new AzRailHost());

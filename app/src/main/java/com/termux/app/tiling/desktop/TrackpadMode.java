@@ -6,7 +6,7 @@ package com.termux.app.tiling.desktop;
  * touch is direct while the bar's tool stays lit; the mode resumes when the reason goes. Off at
  * start: nothing of it is saved.
  */
-final class TrackpadMode {
+public final class TrackpadMode {
 
     private boolean mOn;
     private boolean mHome;
@@ -28,6 +28,14 @@ final class TrackpadMode {
 
     void setHome(boolean home) {
         mHome = home;
+    }
+
+    /**
+     * Whether a layer is up over the desktop: a registered overlay is open, or the sheets layer
+     * holds a visible view (a window menu, quick reply, the Switcher: none is an overlay).
+     */
+    public static boolean sheetUp(boolean overlayOpen, int visibleSheetChildren) {
+        return overlayOpen || visibleSheetChildren > 0;
     }
 
     void setSheet(boolean open) {

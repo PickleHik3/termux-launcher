@@ -117,12 +117,12 @@ public class TabStripLayoutTest {
         TabStripLayout.Header h = TabStripLayout.header(360f * D, 1, 0, D, 1f);
         assertTrue(h.buttons);
         assertEquals(3, h.controls());
-        assertEquals((360f - 10f - 144f) * D, h.controlsLeft, EPS);
+        assertEquals((360f - 10f - 144f + 6f) * D, h.controlsLeft, EPS);
         assertTrue(h.titled);
         // The handle moves left of the middle only to keep its target clear of the controls; the
         // title takes the room before it.
-        assertEquals((360f - 10f - 144f - 4f - 24f) * D, h.handleCentre, EPS);
-        assertEquals(140f * D, h.tabs.widths[0], EPS);
+        assertEquals((360f - 10f - 144f + 6f - 4f - 24f) * D, h.handleCentre, EPS);
+        assertEquals(146f * D, h.tabs.widths[0], EPS);
         assertTrue(h.hasGrip());
         assertEquals(h.tabsRight + TabStripLayout.GAP_DP * D, h.gripLeft, EPS);
         assertEquals(h.controlsLeft - TabStripLayout.GAP_DP * D, h.gripRight, EPS);
@@ -130,7 +130,7 @@ public class TabStripLayoutTest {
         // Without Maximize, two buttons.
         TabStripLayout.Header two = TabStripLayout.header(360f * D, 1, 0, 2, D, 1f);
         assertEquals(2, two.controls());
-        assertEquals((360f - 10f - 96f) * D, two.controlsLeft, EPS);
+        assertEquals((360f - 10f - 96f + 6f) * D, two.controlsLeft, EPS);
     }
 
     @Test
@@ -138,7 +138,7 @@ public class TabStripLayoutTest {
         TabStripLayout.Header h = TabStripLayout.header(270f * D, 1, 0, D, 1f);
         assertFalse(h.buttons);
         assertEquals(1, h.controls());
-        assertEquals((270f - 10f - 48f) * D, h.controlsLeft, EPS);
+        assertEquals((270f - 10f - 48f + 6f) * D, h.controlsLeft, EPS);
         // A two-tab group in half a phone: folded, its grip kept beside the expanded shown tab.
         TabStripLayout.Header half = TabStripLayout.header(192f * D, 2, 0, D, 1f);
         assertFalse(half.buttons);
@@ -202,7 +202,23 @@ public class TabStripLayoutTest {
         }
         TabStripLayout.Header header = TabStripLayout.header(360f * D, 2, 0, D, 1f);
         assertEquals(TabStripLayout.INSET_DP * D, header.tabsLeft, EPS);
-        assertEquals(360f * D - TabStripLayout.INSET_DP * D, header.controlsLeft + header.controls() * header.target, EPS);
+        
+    }
+
+    @Test
+    public void theLeftInsetEqualsTheRightInsetOfTheDrawnCircle() {
+        for (float scale : new float[] {1f, 1.3f, 2f}) {
+            for (int count = 1; count <= 3; count++) {
+                for (float w : new float[] {360f, 270f, 411f}) {
+                    TabStripLayout.Header h = TabStripLayout.header(w * D, count, 0, D, scale);
+                    float circle = TabStripLayout.buttonCirclePx(D, scale);
+                    float right = w * D - (h.controlCenterX(h.controls() - 1) + circle / 2f);
+                    assertEquals("count " + count + " w " + w + " scale " + scale,
+                        h.tabsLeft, right, EPS);
+                    assertEquals(TabStripLayout.INSET_DP * D, right, EPS);
+                }
+            }
+        }
     }
 
     @Test

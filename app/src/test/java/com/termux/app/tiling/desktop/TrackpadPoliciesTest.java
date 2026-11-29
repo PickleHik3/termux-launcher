@@ -197,4 +197,11 @@ public class TrackpadPoliciesTest {
         assertNull(CursorShape.fromClientName("zoom-in"));
         assertNull(CursorShape.fromClientName(null));
     }
+
+    @Test
+    public void aVisibleSheetsLayerChildOrAnOpenOverlayHidesTheCursor() {
+        assertFalse(TrackpadMode.sheetUp(false, 0));
+        assertTrue(TrackpadMode.sheetUp(true, 0));
+        assertTrue(TrackpadMode.sheetUp(false, 1));
+    }
 }
