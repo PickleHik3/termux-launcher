@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Trackpad touch mode's pointer over a Linux window; its tip is the top-left corner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="14dp"
+    android:height="20dp"
+    android:viewportWidth="14"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round"
+        android:pathData="M0.8,0.8 L0.8,16.6 L4.6,13 L7.2,18.8 L9.8,17.6 L7.3,12 L12.6,12 Z" />
+</vector>
