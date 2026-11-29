@@ -1153,17 +1153,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         openWindowMenu(window, cell);
     }
 
-    /** Opens window {@code window}'s menu by {@code screen}, a rect on screen (a window header's ⋯). */
+    /** Opens window {@code window}'s menu just below {@code screen}, a rect on screen (a window header's ⋯). */
     public void openWindowMenuOnScreen(long window, @NonNull android.graphics.Rect screen) {
-        int[] at = new int[2];
-        mView.getLocationOnScreen(at);
-        android.graphics.Rect cell = new android.graphics.Rect(screen);
-        cell.offset(-at[0], -at[1]);
-        openWindowMenu(window, cell);
+        openWindowMenu(window, screen, true);
     }
 
     /** Opens window {@code window}'s menu over {@code cell} (bar coordinates). */
     void openWindowMenu(long window, @NonNull android.graphics.Rect cell) {
+        openWindowMenu(window, cell, false);
+    }
+
+    /** Opens window {@code window}'s menu over {@code rect}: a held mark's cell, or with {@code below} a rect on screen it hangs under. */
+    private void openWindowMenu(long window, @NonNull android.graphics.Rect rect, boolean below) {
         WindowActions actions = mDesktop.windowActions();
         WindowMenu.Subject subject = actions == null ? null : actions.menuOf(window);
         if (subject == null) return;
@@ -1182,7 +1183,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         closeReadingCard();
         mMenuWindow = window;
-        if (!mWindowMenu.show(mView, cell, mView.form().isRail(), subject, nameOf(window))) mMenuWindow = -1L;
+        boolean shown = below ? mWindowMenu.showBelow(mView, rect, subject, nameOf(window))
+            : mWindowMenu.show(mView, rect, mView.form().isRail(), subject, nameOf(window));
+        if (!shown) mMenuWindow = -1L;
     }
 
     @NonNull
