@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.WallCanvas;
 import com.termux.app.wall.WallFraming;
 
@@ -48,6 +49,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
     static final String EXTRA_REACH_LEFT = "com.termux.app.wallpaper.framing.REACH_LEFT";
     static final String EXTRA_REACH_RIGHT = "com.termux.app.wallpaper.framing.REACH_RIGHT";
     static final String EXTRA_OUTPUT = "com.termux.app.wallpaper.framing.OUTPUT";
+    static final String EXTRA_KEEP_WHOLE = "com.termux.app.wallpaper.framing.KEEP_WHOLE";
 
     private static final String STATE_HOME_LEFT = "framing_home_left";
     private static final String STATE_HOME_TOP = "framing_home_top";
@@ -65,9 +67,21 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         public final float reachRight;
         /** Where Apply writes the picture; its record goes beside it. */
         @NonNull public final File output;
+        /**
+         * A Layered photo: Apply writes the whole photo, upright, with a record whose home view is
+         * the framed one in its pixels, so the make runs on the whole photo and framing again later
+         * needs no new make. Otherwise only the framed part is stored.
+         */
+        public final boolean keepWhole;
 
         public Request(@NonNull Uri source, int screenWidth, int screenHeight, float reachLeft,
                        float reachRight, @NonNull File output) {
+            this(source, screenWidth, screenHeight, reachLeft, reachRight, output, false);
+        }
+
+        public Request(@NonNull Uri source, int screenWidth, int screenHeight, float reachLeft,
+                       float reachRight, @NonNull File output, boolean keepWhole) {
+            this.keepWhole = keepWhole;
             this.source = source;
             this.screenWidth = Math.max(1, screenWidth);
             this.screenHeight = Math.max(1, screenHeight);
@@ -88,6 +102,21 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
                 WallCanvas.STANDARD_REACH_RIGHT, output);
         }
 
+        /**
+         * A Layered photo: a Photo's reach with the layers' margin added on each side
+         * ({@link LayeredPhotoLayers#marginsInto}), the photo kept whole.
+         */
+        @NonNull
+        public static Request layered(@NonNull Uri source, int screenWidth, int screenHeight,
+                                      boolean pageLeftOfHome, @NonNull File output) {
+            float left = pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f;
+            float right = WallCanvas.STANDARD_REACH_RIGHT;
+            float[] margins = new float[4];
+            LayeredPhotoLayers.marginsInto(left, right, margins);
+            return new Request(source, screenWidth, screenHeight, left + margins[WallCanvas.LEFT],
+                right + margins[WallCanvas.RIGHT], output, true);
+        }
+
         @NonNull
         Intent toIntent(@NonNull Context context) {
             return new Intent(context, WallpaperFramingActivity.class)
@@ -97,7 +126,8 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
                 .putExtra(EXTRA_SCREEN_HEIGHT, screenHeight)
                 .putExtra(EXTRA_REACH_LEFT, reachLeft)
                 .putExtra(EXTRA_REACH_RIGHT, reachRight)
-                .putExtra(EXTRA_OUTPUT, output.getAbsolutePath());
+                .putExtra(EXTRA_OUTPUT, output.getAbsolutePath())
+                .putExtra(EXTRA_KEEP_WHOLE, keepWhole);
         }
 
         @Nullable
@@ -108,7 +138,8 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
             return new Request(intent.getData(), intent.getIntExtra(EXTRA_SCREEN_WIDTH, 0),
                 intent.getIntExtra(EXTRA_SCREEN_HEIGHT, 0),
                 intent.getFloatExtra(EXTRA_REACH_LEFT, 0f),
-                intent.getFloatExtra(EXTRA_REACH_RIGHT, 0f), new File(output));
+                intent.getFloatExtra(EXTRA_REACH_RIGHT, 0f), new File(output),
+                intent.getBooleanExtra(EXTRA_KEEP_WHOLE, false));
         }
     }
 
@@ -222,8 +253,10 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
             request.screenHeight, request.reachLeft, request.reachRight);
         framing.set(mFraming.homeLeft(), mFraming.homeTop(), mFraming.unit());
         WORKER.execute(() -> {
-            boolean ok = WallpaperFramingPictures.render(WallpaperFramingPictures.sourceCopy(app),
-                facts, framing, request.output);
+            File copy = WallpaperFramingPictures.sourceCopy(app);
+            boolean ok = request.keepWhole
+                ? WallpaperFramingPictures.renderWhole(copy, facts, framing, request.output)
+                : WallpaperFramingPictures.render(copy, facts, framing, request.output);
             mMain.post(() -> {
                 if (isDestroyed()) return;
                 setResult(ok ? RESULT_OK : RESULT_FAILED);

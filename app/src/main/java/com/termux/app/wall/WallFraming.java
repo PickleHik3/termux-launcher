@@ -236,6 +236,46 @@ public final class WallFraming {
         out[WallCanvas.BOTTOM] = mHomeTop + mScreenHeight * mUnit;
     }
 
+    /**
+     * The home view in the photo's pixels: what a Layered photo keeps of the framing, since its
+     * photo is stored whole and framed again from this rectangle without a new make.
+     */
+    public void homeRectInto(@NonNull float[] out) {
+        out[WallCanvas.LEFT] = mHomeLeft;
+        out[WallCanvas.TOP] = mHomeTop;
+        out[WallCanvas.RIGHT] = mHomeLeft + mScreenWidth * mUnit;
+        out[WallCanvas.BOTTOM] = mHomeTop + mScreenHeight * mUnit;
+    }
+
+    /**
+     * The canvas a stored home view is cut with, in the photo's pixels: the home view {@code home}
+     * grown by the standard reach on each side plus {@code marginsFraction} (shares of the screen,
+     * {@link WallCanvas.MarginRule}; null for none), at the home view's own scale (its height is
+     * one screen), and held inside the photo. A side the photo runs out on gets what is there.
+     */
+    public static void canvasAroundHomeInto(@NonNull int[] home, int photoWidth, int photoHeight,
+                                            int screenWidth, int screenHeight,
+                                            float reachLeftScreens, float reachRightScreens,
+                                            @androidx.annotation.Nullable float[] marginsFraction,
+                                            @NonNull int[] outCanvas) {
+        double unit = (double) Math.max(1, home[WallCanvas.BOTTOM] - home[WallCanvas.TOP])
+            / Math.max(1, screenHeight);
+        double sw = Math.max(1, screenWidth) * unit;
+        double sh = Math.max(1, screenHeight) * unit;
+        double mL = marginsFraction == null ? 0 : marginsFraction[WallCanvas.LEFT];
+        double mT = marginsFraction == null ? 0 : marginsFraction[WallCanvas.TOP];
+        double mR = marginsFraction == null ? 0 : marginsFraction[WallCanvas.RIGHT];
+        double mB = marginsFraction == null ? 0 : marginsFraction[WallCanvas.BOTTOM];
+        double left = home[WallCanvas.LEFT] - (Math.max(0f, reachLeftScreens) + mL) * sw;
+        double right = home[WallCanvas.RIGHT] + (Math.max(0f, reachRightScreens) + mR) * sw;
+        double top = home[WallCanvas.TOP] - mT * sh;
+        double bottom = home[WallCanvas.BOTTOM] + mB * sh;
+        outCanvas[WallCanvas.LEFT] = (int) Math.max(0, Math.round(left));
+        outCanvas[WallCanvas.TOP] = (int) Math.max(0, Math.round(top));
+        outCanvas[WallCanvas.RIGHT] = (int) Math.min(photoWidth, Math.round(right));
+        outCanvas[WallCanvas.BOTTOM] = (int) Math.min(photoHeight, Math.round(bottom));
+    }
+
     // ---- Decoding -----------------------------------------------------------------------------
 
     /**
