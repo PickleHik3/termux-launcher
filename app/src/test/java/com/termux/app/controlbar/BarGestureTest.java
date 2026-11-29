@@ -75,4 +75,44 @@ public class BarGestureTest {
         org.junit.Assert.assertTrue("from the bar's free room a quick slide still chooses",
             BarGesture.releaseChooses(false, 10));
     }
+
+    // ---- the App deck's pages against the bar's own gestures ---------------------------------
+
+    @Test
+    public void nothingIsClaimedBeforeTheSlopSoATapOrAHoldOnADeckIconStillLands() {
+        assertEquals(BarGesture.Owner.UNDECIDED,
+            BarGesture.ownerFor(BarGesture.Kind.UNDECIDED, 3f, 0f, true, 3));
+    }
+
+    @Test
+    public void aSidewaysSwipeOnTheDeckFlipsAppPages() {
+        assertEquals(BarGesture.Owner.APP_PAGES,
+            BarGesture.ownerFor(BarGesture.Kind.OTHER, -40f, 6f, true, 3));
+        assertEquals(BarGesture.Owner.APP_PAGES,
+            BarGesture.ownerFor(BarGesture.Kind.OTHER, 40f, -6f, true, 2));
+    }
+
+    @Test
+    public void aSlideUpFromTheDeckStillRaisesTheList() {
+        assertEquals(BarGesture.Owner.SLIDE_UP,
+            BarGesture.ownerFor(BarGesture.Kind.SLIDE_UP, 5f, -40f, true, 3));
+    }
+
+    @Test
+    public void aSwipeOffTheDeckStaysTheBarsOwn() {
+        assertEquals(BarGesture.Owner.BAR,
+            BarGesture.ownerFor(BarGesture.Kind.OTHER, -40f, 0f, false, 3));
+    }
+
+    @Test
+    public void oneAppPageHasNothingToFlip() {
+        assertEquals(BarGesture.Owner.BAR,
+            BarGesture.ownerFor(BarGesture.Kind.OTHER, -40f, 0f, true, 1));
+    }
+
+    @Test
+    public void aMostlyDownwardMoveOnTheDeckIsNoPageFlip() {
+        assertEquals(BarGesture.Owner.BAR,
+            BarGesture.ownerFor(BarGesture.Kind.OTHER, 5f, 30f, true, 3));
+    }
 }

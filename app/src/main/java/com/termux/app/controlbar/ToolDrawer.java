@@ -50,9 +50,13 @@ final class ToolDrawer {
         return mKit.dp(value);
     }
 
-    /** The tools (the lit one in the accent) and then the pinned apps, as the view placed them. */
+    /**
+     * The tools (the lit one in the accent) and then the pinned apps, as the view placed them;
+     * {@code pinnedToo} false leaves the pinned apps to Home's App deck ({@link DeckDrawer}).
+     */
     void draw(@NonNull Canvas canvas, @Nullable ControlBarTool litTool,
-              @NonNull List<ControlBarView.PinnedApp> pinned, @NonNull Set<String> dotPackages) {
+              @NonNull List<ControlBarView.PinnedApp> pinned, @NonNull Set<String> dotPackages,
+              boolean pinnedToo) {
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = mToolOrder.get(i) == litTool;
             if (lit) {
@@ -64,6 +68,7 @@ final class ToolDrawer {
             drawIcon(canvas, mToolIcons.get(mToolOrder.get(i)), mToolCells.get(i), dp(TOOL_ICON_DP),
                 lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
+        if (!pinnedToo) return;
         for (int i = 0; i < mPinnedCells.size(); i++) {
             Drawable icon = pinned.get(i).icon;
             if (icon == null) continue;

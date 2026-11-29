@@ -809,7 +809,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
-                app.packageName));
+                app.packageName, app.entry));
         }
         mView.setPinnedApps(apps);
     }
@@ -1123,6 +1123,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onListHeldOpen() {
         if (mWorkspaceList != null) mWorkspaceList.openHeld(mView, mView.form().isRail());
+    }
+
+    /** A home press: Home's App deck goes back to its first app page, as the wall to its Home page. */
+    public void resetAppPage() {
+        mView.resetAppPage();
     }
 
     /** The packages whose pinned icons carry a notification dot (none while dots are off). */
