@@ -339,6 +339,13 @@ public class TextSelectionCursorController implements CursorController {
         }, ActionMode.TYPE_FLOATING);
     }
 
+    /** Moves the selection's end to view point ({@code x}, {@code y}), as dragging its end handle does (a cursor drag). */
+    public void extendTo(int x, int y) {
+        if (!isActive()) return;
+        updatePosition(mEndHandle, x, y);
+        mEndHandle.positionAtCursor(mSelX2 + 1, mSelY2, false);
+    }
+
     @Override
     public void updatePosition(TextSelectionHandleView handle, int x, int y) {
         TerminalContent screen = terminalView.mEmulator.getContent();

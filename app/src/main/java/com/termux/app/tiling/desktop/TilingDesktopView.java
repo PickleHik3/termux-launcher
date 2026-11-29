@@ -41,6 +41,7 @@ import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.GapPreview;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 import com.termux.app.tiling.TilingInput;
+import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingLivePolicy;
 import com.termux.app.tiling.WallpaperTap;
 import com.termux.app.tiling.navigation.NavigationDrop;
@@ -382,6 +383,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     void setRoom(@NonNull RectF room, @NonNull RectF fullRoom, int top, int bottom) {
         mInsetTop = Math.max(0, top);
         mInsetBottom = Math.max(0, bottom);
+        trackpadAreaChanged();
         roomBounds(room, mRoomPx);
         roomBounds(fullRoom, mFullRoomPx);
     }
@@ -720,12 +722,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         // windows resized from inside the layout pass that resized the desktop kept their old size
         // (round 2, full screen's grey gap). Their new layout params lay out in the next pass.
         post(mListener::onRoomChanged);
+        post(this::trackpadAreaChanged);
     }
 
     // ---- touch: the border hold ------------------------------------------------------------------
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        // Workspace Trackpad mode: a finger on a window moves the cursor, to the gesture's end.
+        if (mTrackpadTouch) return true;
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && mTrackpad != null && mTrackpad.isActive()
+            && mMotion == null) {
+            boolean overFloat = floatAt(ev.getX(), ev.getY());
+            TilingInput.Zone.Kind kind = overFloat ? TilingInput.Zone.Kind.CONTENT : zoneAt(ev.getX(), ev.getY()).kind;
+            if (TrackpadRouting.owner(true, overFloat, kind) == TrackpadRouting.Owner.TRACKPAD) {
+                mTrackpadTouch = true;
+                return true;
+            }
+        }
         // Navigation mode: windows take no input, every touch is the mode's.
         if (mNavigating) return true;
         if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return mTracking;
@@ -804,6 +818,198 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mTap.cancel();
     }
 
+    // ---- Workspace Trackpad mode (Terl spec C, ADR 0046) -----------------------------------------
+
+    /** The mode's cursor and hands, made when the mode first goes on. */
+    @Nullable private WorkspaceTrackpad mTrackpad;
+    @Nullable private WorkspaceCursor mCursor;
+    /** Whether the mode is on and not set aside by the desktop (Home, a sheet). */
+    private boolean mTrackpadOn;
+    /** The finger down now is the trackpad's, to its end. */
+    private boolean mTrackpadTouch;
+    /** A carry is being started by the cursor: navigation going on for it does not set the mode aside. */
+    private boolean mTrackpadPicking;
+    @NonNull private final int[] mTrackpadAt = new int[2];
+
+    /** The mode is on and not set aside (the desktop decides); navigation mode sets it aside here. */
+    void setTrackpad(boolean on) {
+        mTrackpadOn = on;
+        applyTrackpad();
+    }
+
+    /** Whether no finger is on the trackpad (a double Esc counts only then). */
+    boolean trackpadIdle() {
+        return mTrackpad == null || mTrackpad.idle();
+    }
+
+    /** Whether the cursor is starting or running a carry, which navigation mode serves. */
+    boolean trackpadCarrying() {
+        return mTrackpadPicking || (mTrackpad != null && mTrackpad.carrying());
+    }
+
+    private void applyTrackpad() {
+        boolean active = mTrackpadOn && (!mNavigating || trackpadCarrying());
+        if (active && mTrackpad == null) {
+            mCursor = new WorkspaceCursor(getContext());
+            getOverlay().add(mCursor);
+            mCursor.layoutOnce();
+            mTrackpad = new WorkspaceTrackpad(new TrackpadDesk(), mCursor);
+        }
+        if (mCursor != null) mCursor.setAccent(BorderGrabber.accent(getContext()));
+        if (mTrackpad != null) mTrackpad.setActive(active);
+        if (!active) mTrackpadTouch = false;
+    }
+
+    /** The room changed (the keyboard, the screen): the cursor stays inside the Workspace's area. */
+    private void trackpadAreaChanged() {
+        if (mTrackpad != null && mTrackpad.isActive()) mTrackpad.areaChanged();
+    }
+
+    /** What the trackpad asks of this view. */
+    private final class TrackpadDesk implements WorkspaceTrackpad.Desk {
+        @Override
+        public void fillScene(@NonNull CursorTarget.Scene scene) {
+            scene.clear();
+            getLocationInWindow(mTrackpadAt);
+            int dx = mTrackpadAt[0];
+            int dy = mTrackpadAt[1];
+            Page front = mPages.get(Math.round(mPosition));
+            int firstTile = scene.windows;
+            if (front != null) {
+                for (WindowFrame frame : front.mFrames.values()) addFrame(scene, frame, dx, dy, false);
+            }
+            int tiles = scene.windows;
+            // The gaps between neighbouring tiles: a cursor over one shows it resizes.
+            float reach = 3f * GAP_DP * mDensity;
+            for (int i = firstTile; i < tiles; i++) {
+                for (int j = firstTile; j < tiles; j++) {
+                    if (i == j) continue;
+                    float top = Math.max(scene.tops[i], scene.tops[j]);
+                    float bottom = Math.min(scene.bottoms[i], scene.bottoms[j]);
+                    float gapX = scene.lefts[j] - scene.rights[i];
+                    if (gapX >= 0f && gapX <= reach && bottom > top) {
+                        scene.addGap(scene.rights[i], top, scene.lefts[j], bottom, true);
+                    }
+                    float left = Math.max(scene.lefts[i], scene.lefts[j]);
+                    float right = Math.min(scene.rights[i], scene.rights[j]);
+                    float gapY = scene.tops[j] - scene.bottoms[i];
+                    if (gapY >= 0f && gapY <= reach && right > left) {
+                        scene.addGap(left, scene.bottoms[i], right, scene.tops[j], false);
+                    }
+                }
+            }
+            if (front != null) {
+                for (FloatFrame floating : front.mFloats.mFrames.values()) addFrame(scene, floating.mContent, dx, dy, true);
+            }
+            for (FloatFrame floating : mPinned.mFrames.values()) addFrame(scene, floating.mContent, dx, dy, true);
+        }
+
+        private void addFrame(@NonNull CursorTarget.Scene scene, @NonNull WindowFrame frame, int dx, int dy,
+                              boolean isFloat) {
+            if (!frame.isShown() || frame.getWidth() <= 0) return;
+            frame.getLocationInWindow(mTrackpadAt);
+            float l = mTrackpadAt[0] - dx;
+            float t = mTrackpadAt[1] - dy;
+            float header = frame.hasTabBar() ? frame.mTabBar.heightPx() : isFloat ? NAME_STRIP_DP * mDensity : 0f;
+            scene.addWindow(frame.mWindowId, l, t, l + frame.getWidth(), t + frame.getHeight(), header, isFloat);
+        }
+
+        @Override
+        public void cursorArea(@NonNull float[] out) {
+            out[0] = 0f;
+            out[1] = mInsetTop;
+            out[2] = getWidth();
+            out[3] = Math.max(mInsetTop + 1, getHeight() - mInsetBottom);
+        }
+
+        @Nullable
+        @Override
+        public View contentOf(long windowId) {
+            WindowFrame frame = frameOf(windowId);
+            if (frame == null) return null;
+            com.termux.view.TerminalView terminal = frame.terminalIn(frame, 0);
+            if (terminal != null) return terminal;
+            return frame.getChildCount() > 0 ? frame.getChildAt(0) : null;
+        }
+
+        @Override
+        public int headerPartAt(long windowId, float localX) {
+            WindowFrame frame = frameOf(windowId);
+            return frame == null || !frame.hasTabBar() ? TabStripLayout.ON_NOTHING : frame.mTabBar.partAt(localX);
+        }
+
+        @Override
+        public void clickHeader(long windowId, float x, float y, long time) {
+            WindowFrame frame = frameOf(windowId);
+            if (frame == null || !frame.hasTabBar()) return;
+            MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);
+            MotionEvent up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, y, 0);
+            try {
+                frame.dispatchTouchEvent(down);
+                frame.dispatchTouchEvent(up);
+            } finally {
+                down.recycle();
+                up.recycle();
+            }
+        }
+
+        @Override
+        public boolean pickUp(long windowId, float localX, float x, float y) {
+            WindowFrame frame = frameOf(windowId);
+            if (frame == null || !frame.hasTabBar()) return false;
+            long lifted = frame.mTabBar.holdTargetAt(localX);
+            if (lifted == TilingStack.NO_WINDOW) return false;
+            boolean whole = frame.mTabBar.partAt(localX) == TabStripLayout.ON_GRIP;
+            getLocationOnScreen(mTrackpadAt);
+            mTrackpadPicking = true;
+            try {
+                carryFromTab(lifted, x + mTrackpadAt[0], y + mTrackpadAt[1], whole);
+            } finally {
+                mTrackpadPicking = false;
+            }
+            return mCarried != NavigationDrop.NO_WINDOW;
+        }
+
+        @Override
+        public void carryMoved(float x, float y) {
+            if (mCarried == NavigationDrop.NO_WINDOW) return;
+            mCarryX = x;
+            mCarryY = y;
+            updateDrop();
+            scheduleEdgeFrame();
+            invalidate();
+        }
+
+        @Override
+        public void carryEnded(boolean drop, float x, float y) {
+            if (mCarried == NavigationDrop.NO_WINDOW) return;
+            long now = SystemClock.uptimeMillis();
+            finishNavigation(drop ? mNav.up(x, y, now) : mNav.cancel(), x, y);
+        }
+
+        @Override
+        public void pressWindow(long windowId) {
+            mListener.onWindowPressed(windowId);
+        }
+
+        @Override
+        public void locationInWindow(@NonNull int[] out) {
+            getLocationInWindow(out);
+        }
+
+        @Override
+        public boolean isTerminal(long windowId) {
+            WindowFrame frame = frameOf(windowId);
+            return frame != null && frame.terminalIn(frame, 0) != null;
+        }
+
+        @Override
+        public boolean isLinux(long windowId) {
+            View content = contentOf(windowId);
+            return content instanceof com.termux.app.wayland.LinuxWindowPageView;
+        }
+    }
+
     private void watchForWallpaperTap(@NonNull MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -832,6 +1038,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
+        if (mTrackpadTouch && mTrackpad != null) {
+            int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mTrackpadTouch = false;
+            mTrackpad.onTouch(ev);
+            return true;
+        }
         if (mNavigating) return onNavigationTouch(ev);
         if (mWallpaperTap != null) watchForWallpaperTap(ev);
         switch (ev.getActionMasked()) {
@@ -1442,6 +1654,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     void setNavigating(boolean on) {
         if (mNavigating == on) return;
         mNavigating = on;
+        applyTrackpad();
         mHandler.removeCallbacks(mLongPress);
         // Every window wears the mode's look (dimmed, a white rim): one redraw each, nothing per frame.
         for (Page page : mPages.values()) {

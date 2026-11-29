@@ -31239,6 +31239,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 event.getRepeatCount())) return true;
             if (step.fire && fireUnderSuper(event)) return true;
         }
+        // Workspace Trackpad mode: Esc twice leaves it; a single Esc goes on to the app.
+        if (mTilingDesktop != null && mTilingDesktop.onTrackpadKey(event)) return true;
         if (offerLeaderGate(event)) return true;
         // Navigation mode (#433): no window takes a key; Back and a layer over the page go on.
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
