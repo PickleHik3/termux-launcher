@@ -126,6 +126,7 @@ public class StackOverviewTest {
             }
         });
         mController.setStack(overview);
+        mStackOverview = overview;
         // The control bar and its handle stand in the pages layer, at the bottom, beside the desktop.
         mDesktop = new View(activity);
         mPages.addView(mDesktop, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -351,6 +352,100 @@ public class StackOverviewTest {
 
         assertEquals(Collections.singletonList("focus " + mThird), mAsked);
         assertAtRest();
+    }
+
+    // ---- keys and the backdrop ------------------------------------------------------------------
+
+    private void key(int keyCode) {
+        View screen = mSheets.getChildAt(0);
+        long now = SystemClock.uptimeMillis();
+        android.view.KeyEvent down = new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, keyCode, 0);
+        assertTrue("the sheet spends " + keyCode, screen.onKeyDown(keyCode, down));
+        idle();
+    }
+
+    @Test public void escapeClosesOverviewAndHandsTheKeyboardClaimBack() {
+        final int[] claims = {0};
+        StackOverview stack = stackOf(mController);
+        stack.setOnClaimChanged(() -> claims[0]++);
+        mController.open();
+        idle();
+        assertEquals("the claim is asked when it opens", 1, claims[0]);
+
+        key(android.view.KeyEvent.KEYCODE_ESCAPE);
+
+        assertAtRest();
+        assertEquals("and again when it closes", 2, claims[0]);
+    }
+
+    @Test public void enterOpensTheCardInFrontAndTabStepsToTheNext() {
+        mController.open();
+        idle();
+
+        // The first key selects the card in front (the second terminal of Workspace 1).
+        key(android.view.KeyEvent.KEYCODE_TAB);
+        key(android.view.KeyEvent.KEYCODE_ENTER);
+        assertEquals(Collections.singletonList("focus " + mSecond), mAsked);
+        assertAtRest();
+
+        mAsked.clear();
+        mController.open();
+        idle();
+        key(android.view.KeyEvent.KEYCODE_TAB);
+        key(android.view.KeyEvent.KEYCODE_DPAD_LEFT);
+        key(android.view.KeyEvent.KEYCODE_ENTER);
+        assertEquals("left of the front card is the first terminal",
+            Collections.singletonList("focus " + mFirst), mAsked);
+    }
+
+    @Test public void theDownArrowGoesToTheNextRowsCard() {
+        mController.open();
+        idle();
+        key(android.view.KeyEvent.KEYCODE_TAB);
+        key(android.view.KeyEvent.KEYCODE_DPAD_DOWN);
+        key(android.view.KeyEvent.KEYCODE_ENTER);
+        assertEquals(Collections.singletonList("focus " + mThird), mAsked);
+    }
+
+    @Test public void backAndModifierKeysAreLeftForTheirOwnRoutes() {
+        mController.open();
+        idle();
+        View screen = mSheets.getChildAt(0);
+        long now = SystemClock.uptimeMillis();
+        assertFalse(screen.onKeyDown(android.view.KeyEvent.KEYCODE_BACK,
+            new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN,
+                android.view.KeyEvent.KEYCODE_BACK, 0)));
+        assertTrue(mController.isOpen());
+        assertTrue(mController.onBack());
+        assertAtRest();
+    }
+
+    @Test public void aTapOnTheRoomAroundTheSheetClosesOverview() {
+        mController.open();
+        idle();
+        View screen = mSheets.getChildAt(0);
+        long now = SystemClock.uptimeMillis();
+        screen.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 2f, 2f, 0));
+        screen.dispatchTouchEvent(MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, 2f, 2f, 0));
+        idle();
+        assertAtRest();
+        assertTrue("a tap outside moves nowhere", mAsked.isEmpty());
+    }
+
+    @Test public void aTapOnTheSheetsOwnEmptyRoomKeepsItOpen() {
+        mController.open();
+        idle();
+        View screen = mSheets.getChildAt(0);
+        View sheet = ((ViewGroup) screen).getChildAt(0);
+        int[] at = new int[2];
+        sheet.getLocationOnScreen(at);
+        float x = at[0] + 4f;
+        float y = at[1] + 4f;
+        long now = SystemClock.uptimeMillis();
+        screen.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0));
+        screen.dispatchTouchEvent(MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, x, y, 0));
+        idle();
+        assertTrue(mController.isOpen());
     }
 
     /**
@@ -631,6 +726,12 @@ public class StackOverviewTest {
         android.view.MenuItem item = menu.getMenu().getItem(index);
         assertTrue(menu.getMenu().performIdentifierAction(item.getItemId(), 0));
         idle();
+    }
+
+    private StackOverview mStackOverview;
+
+    private StackOverview stackOf(@NonNull OverviewController controller) {
+        return mStackOverview;
     }
 
     private TextView text(@NonNull String text) {

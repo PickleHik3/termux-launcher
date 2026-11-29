@@ -79,6 +79,64 @@ public final class StackOverview {
         mOnClosed = onClosed;
     }
 
+    /**
+     * Who is told when Overview has opened and when it has closed, whichever way: the keyboard's
+     * typing claim is asked again then ({@link #keyInterceptor} owns it while it is up).
+     */
+    public void setOnClaimChanged(@Nullable Runnable onClaimChanged) {
+        mOnClaimChanged = onClaimChanged;
+    }
+
+    @Nullable private Runnable mOnClaimChanged;
+
+    /**
+     * What closes Overview from a tap on its backdrop or Esc: the controller's Back, which also
+     * runs a Settings return. Null closes it plainly.
+     */
+    public void setBackHandler(@Nullable Runnable backHandler) {
+        mBackHandler = backHandler;
+    }
+
+    @Nullable private Runnable mBackHandler;
+
+    /**
+     * A key aimed at Overview while it is up (a hardware keyboard with another view holding the
+     * focus; the sheet's own focus takes its keys itself). True when Overview spent it.
+     */
+    public boolean handleKey(int keyCode, @NonNull android.view.KeyEvent event) {
+        StackOverviewView view = mView;
+        return view != null && view.handleKey(keyCode, event.isShiftPressed(), event.isCtrlPressed(),
+            event.isAltPressed(), event.isMetaPressed());
+    }
+
+    /**
+     * The on-screen keyboard's keys while Overview is up, claimed through the typing claim: Esc,
+     * Enter, the arrows and Tab act on Overview; any other value is spent, never typed into the
+     * terminal behind the sheet.
+     */
+    @NonNull
+    public com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler.KeyValueInterceptor keyInterceptor() {
+        return mInterceptor;
+    }
+
+    @NonNull private final com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler.KeyValueInterceptor
+        mInterceptor = (value, ctrl, alt, shift) -> {
+            StackOverviewView view = mView;
+            if (view == null) return false;
+            int keyCode;
+            switch (value.getKind()) {
+                case Keyevent: keyCode = value.getKeyevent(); break;
+                case Event:
+                    keyCode = value.getEvent() == juloo.keyboard2.KeyValue.Event.ACTION
+                        ? android.view.KeyEvent.KEYCODE_ENTER : android.view.KeyEvent.KEYCODE_UNKNOWN;
+                    break;
+                default: keyCode = android.view.KeyEvent.KEYCODE_UNKNOWN; break;
+            }
+            // A chord no binding took is spent here too: it must not reach the terminal.
+            view.handleKey(keyCode, shift, ctrl, alt, false);
+            return true;
+        };
+
     /** The control bar the sheet stands clear of; null for none. */
     @Nullable private View mBar;
 
@@ -145,6 +203,7 @@ public final class StackOverview {
         mUnder.hide(null, WindowLayers.host(mActivity, WindowLayer.CHROME));
         view.requestFocus();
         readSaved();
+        if (mOnClaimChanged != null) mOnClaimChanged.run();
     }
 
     /** The Saved row is read again from the files. */
@@ -208,6 +267,7 @@ public final class StackOverview {
         view.release();
         if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
         if (mOnClosed != null) mOnClosed.run();
+        if (mOnClaimChanged != null) mOnClaimChanged.run();
     }
 
     /** The view the Home exit fades with the others; none when closed. */
@@ -247,6 +307,12 @@ public final class StackOverview {
         @Override public void onPlace(@NonNull Place place) {
             close();
             mHost.goTo(place);
+        }
+
+        @Override public void onDismiss() {
+            Runnable back = mBackHandler;
+            if (back != null) back.run();
+            else close();
         }
 
         @Override public void onEdit() {

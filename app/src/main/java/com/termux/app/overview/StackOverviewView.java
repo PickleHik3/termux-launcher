@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -57,6 +58,8 @@ final class StackOverviewView extends FrameLayout {
         void onPlace(@NonNull Place place);
         /** A finger came down on {@code place}'s row (null: it lifted or left): a predicted landing. */
         default void onPlaceTouched(@Nullable Place place) {}
+        /** A tap on the empty room around the sheet, or Esc: Overview closes as Back closes it. */
+        default void onDismiss() {}
         /** The Edit button was tapped (#442). */
         void onEdit();
         /** A saved Workspace's card was tapped. */
@@ -83,6 +86,10 @@ final class StackOverviewView extends FrameLayout {
     private static final class RowViews {
         @NonNull final View block;
         @NonNull final List<View> cards = new ArrayList<>();
+        /** The row's cards a key can select, in order: Home's pages, then its windows. */
+        @NonNull final List<View> nav = new ArrayList<>();
+        /** The index in {@link #nav} of the card in front; -1 for none. */
+        int frontNav = -1;
         @NonNull final List<GradientDrawable> faces = new ArrayList<>();
         @NonNull final List<StackOverviewModel.Card> models = new ArrayList<>();
         /** The row's cards' scroller; null for a row with no cards. */
@@ -108,6 +115,11 @@ final class StackOverviewView extends FrameLayout {
     @NonNull private List<SavedCard> mSaved = new ArrayList<>();
     private final int mGutter;
     private boolean mScrolledToFront;
+    // The card a key has selected: its row and place in the row's nav list; -1 for none yet.
+    private int mSelRow = -1;
+    private int mSelCol = -1;
+    @NonNull private int[] mSizes = new int[0];
+    @NonNull private final int[] mStepped = new int[2];
 
     // The held card.
     @Nullable private View mHeld;
@@ -144,6 +156,8 @@ final class StackOverviewView extends FrameLayout {
         mEdgeBand = EDGE_BAND_DP * density;
         mEdgeStep = EDGE_STEP_DP * density;
         setClickable(true);
+        // A tap on the room around the sheet (the sheet itself is clickable and spends its own) closes.
+        setOnClickListener(v -> mListener.onDismiss());
         setFocusable(true);
         setFocusableInTouchMode(true);
         setContentDescription(context.getString(R.string.overview_title));
@@ -295,6 +309,8 @@ final class StackOverviewView extends FrameLayout {
         mColumn.removeAllViews();
         mPinned.removeAllViews();
         mRows.clear();
+        mSelRow = -1;
+        mSelCol = -1;
         int gap = res(R.dimen.overview_row_gap);
         for (int r = 0; r < model.rows().size(); r++) {
             RowViews row = buildRow(model, r);
@@ -306,11 +322,105 @@ final class StackOverviewView extends FrameLayout {
         }
         mColumn.addView(buildSavedRow(), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mSizes = new int[mRows.size()];
+        for (int r = 0; r < mSizes.length; r++) mSizes[r] = mRows.get(r).nav.size();
         if (!mScrolledToFront) {
             mScrolledToFront = true;
             int front = model.frontRow();
             if (front >= 0) post(() -> showRow(front));
         }
+    }
+
+    /**
+     * A key while Overview is up: Esc closes it, Enter opens the selected card, the arrows and Tab
+     * move the selection (the first key selects the card in front). False for a key that is not
+     * Overview's (Back, a modifier, a chord for the key bindings), which goes on.
+     */
+    boolean handleKey(int keyCode, boolean shift, boolean ctrl, boolean alt, boolean meta) {
+        OverviewKeys.Action action = OverviewKeys.decide(keyCode, shift, ctrl, alt, meta);
+        switch (action) {
+            case PASS: return false;
+            case SWALLOW: return true;
+            case CLOSE: mListener.onDismiss(); return true;
+            case OPEN:
+                if (mSelRow < 0) selectFront();
+                activateSelected();
+                return true;
+            default:
+                if (mSelRow < 0) {
+                    selectFront();
+                } else if (OverviewKeys.step(mSizes, mSelRow, mSelCol, action, mStepped)) {
+                    select(mStepped[0], mStepped[1]);
+                }
+                return true;
+        }
+    }
+
+    /** Selects the card in front, else the first card there is. */
+    private void selectFront() {
+        for (int r = 0; r < mRows.size(); r++) {
+            if (mRows.get(r).frontNav >= 0) {
+                select(r, mRows.get(r).frontNav);
+                return;
+            }
+        }
+        for (int r = 0; r < mRows.size(); r++) {
+            if (!mRows.get(r).nav.isEmpty()) {
+                select(r, 0);
+                return;
+            }
+        }
+    }
+
+    /** Rings the card at ({@code row}, {@code col}) and brings it into sight; the old one is put out. */
+    private void select(int row, int col) {
+        if (row == mSelRow && col == mSelCol) return;
+        ringSelected(false);
+        mSelRow = row;
+        mSelCol = col;
+        ringSelected(true);
+        View card = selected();
+        if (card != null) {
+            android.graphics.Rect rect = new android.graphics.Rect(0, 0, card.getWidth(), card.getHeight());
+            card.requestRectangleOnScreen(rect, false);
+        }
+    }
+
+    @Nullable
+    private View selected() {
+        if (mSelRow < 0 || mSelRow >= mRows.size()) return null;
+        List<View> nav = mRows.get(mSelRow).nav;
+        return mSelCol >= 0 && mSelCol < nav.size() ? nav.get(mSelCol) : null;
+    }
+
+    /** The selection's ring: the accent stroke the card in front wears, laid over the card as a foreground. */
+    private void ringSelected(boolean on) {
+        View card = selected();
+        if (card == null) return;
+        if (!on) {
+            card.setForeground(null);
+            return;
+        }
+        GradientDrawable ring = new GradientDrawable();
+        ring.setCornerRadius(resF(R.dimen.overview_card_corner));
+        ring.setStroke(res(R.dimen.overview_ring), mLook.accent);
+        card.setForeground(ring);
+    }
+
+    /** Opens the selected card as its tap does. */
+    private void activateSelected() {
+        View card = selected();
+        if (card == null) return;
+        if (!card.performClick() && card instanceof ViewGroup && ((ViewGroup) card).getChildCount() > 0) {
+            ((ViewGroup) card).getChildAt(0).performClick();
+        }
+    }
+
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // The sheet holds the focus, so a hardware keyboard's keys reach it, not the terminal behind.
+        if (handleKey(keyCode, event.isShiftPressed(), event.isCtrlPressed(), event.isAltPressed(),
+                event.isMetaPressed())) return true;
+        return super.onKeyDown(keyCode, event);
     }
 
     /** Scrolls so row {@code index} stands at the bottom of the room, when the rows overflow it. */
@@ -356,7 +466,10 @@ final class StackOverviewView extends FrameLayout {
         int gap = res(R.dimen.overview_card_gap);
         // Home's row: a card per Home page (a tap goes to it), then Home's Floats.
         for (int page = 0; page < row.homePages; page++) {
-            View item = buildPageCard(page, row.front && row.place.homePage() == page);
+            boolean pageFront = row.front && row.place.homePage() == page;
+            View item = buildPageCard(page, pageFront);
+            if (pageFront) views.frontNav = views.nav.size();
+            views.nav.add(item);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 res(R.dimen.overview_stack_card_width), ViewGroup.LayoutParams.WRAP_CONTENT);
             params.setMarginEnd(gap);
@@ -364,6 +477,8 @@ final class StackOverviewView extends FrameLayout {
         }
         for (StackOverviewModel.Card card : row.cards) {
             View item = buildCard(model, row, label, card, views);
+            if (card.front) views.frontNav = views.nav.size();
+            views.nav.add(item);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 res(R.dimen.overview_stack_card_width), ViewGroup.LayoutParams.WRAP_CONTENT);
             params.setMarginEnd(gap);

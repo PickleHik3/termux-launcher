@@ -17,6 +17,14 @@ public class TypingClaimTest {
         assertEquals(Owner.DISPLAY, TypingClaim.owner(false, false, false, false, true, false));
     }
 
+    @Test public void theTerlOverviewTypesAboveTheDrawerAndTheDisplayAndBelowTheSheetsAndTheRename() {
+        assertEquals(Owner.OVERVIEW, TypingClaim.owner(false, false, false, true, true, true, false));
+        assertEquals(Owner.RENAME, TypingClaim.owner(false, false, true, true, true, true, false));
+        assertEquals(Owner.COMMAND_PALETTE, TypingClaim.owner(true, false, false, true, false, false, false));
+        assertEquals("closed: the terminal types again",
+            Owner.NONE, TypingClaim.owner(false, false, false, false, false, false, false));
+    }
+
     /** The close that used to leave the keyboard typing into the terminal behind the display. */
     @Test public void aLayerClosingOverTheDisplayWindowHandsTheKeysBackToX() {
         assertEquals(Owner.DISPLAY, TypingClaim.owner(false, false, false, false, true, false));

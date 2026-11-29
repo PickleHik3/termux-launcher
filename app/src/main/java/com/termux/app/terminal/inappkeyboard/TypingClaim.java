@@ -12,7 +12,7 @@ import androidx.annotation.NonNull;
  * here who owns it now, and the answer is the same whichever of them asks.
  *
  * <p>The order is the z order of the surfaces: the command palette, then a terminal sheet, then a
- * rename, then the app drawer's search, then the display window under all of them, and nobody
+ * rename, then the Terl Overview, then the app drawer's search, then the display window under all of them, and nobody
  * (the terminal itself) when none of those is up. The Assistant page sits at the display
  * window's level: they are never the settled place together, so one owner at that level is
  * whichever place the wall rests on, and the Assistant's is claimed only while one of its text
@@ -22,7 +22,10 @@ public final class TypingClaim {
 
     /** The owner of the keyboard's keys. */
     public enum Owner {
-        COMMAND_PALETTE, TERMINAL_SHEET, RENAME, APP_DRAWER,
+        COMMAND_PALETTE, TERMINAL_SHEET, RENAME,
+        /** The Terl Overview's sheet: Esc, Enter, the arrows and Tab act on it. */
+        OVERVIEW,
+        APP_DRAWER,
         /** The display window's X bridge: the keys are X's. */
         DISPLAY,
         /** The Assistant page's focused text field (the composer, or the Chats search). */
@@ -44,9 +47,19 @@ public final class TypingClaim {
     public static Owner owner(boolean commandPalette, boolean terminalSheet, boolean rename,
                               boolean appDrawer, boolean displayWindow,
                               boolean assistantField) {
+        return owner(commandPalette, terminalSheet, rename, false, appDrawer, displayWindow,
+            assistantField);
+    }
+
+    /** {@link #owner(boolean, boolean, boolean, boolean, boolean, boolean)} with the Terl Overview in its place. */
+    @NonNull
+    public static Owner owner(boolean commandPalette, boolean terminalSheet, boolean rename,
+                              boolean overview, boolean appDrawer, boolean displayWindow,
+                              boolean assistantField) {
         if (commandPalette) return Owner.COMMAND_PALETTE;
         if (terminalSheet) return Owner.TERMINAL_SHEET;
         if (rename) return Owner.RENAME;
+        if (overview) return Owner.OVERVIEW;
         if (appDrawer) return Owner.APP_DRAWER;
         if (displayWindow) return Owner.DISPLAY;
         return assistantField ? Owner.ASSISTANT : Owner.NONE;
