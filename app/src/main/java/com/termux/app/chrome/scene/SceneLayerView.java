@@ -108,6 +108,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
          * shader is told the centre cover.
          */
         @Nullable public final float[] photoHome;
+        /** The subject mask of the photo in channel 0 (iChannel2), or null: the channel then reads zero. */
+        @Nullable public final File channel2;
+        /** The Layered photo the photo came from, whose clock and front the launcher draws over the shader; or null. */
+        @Nullable public final String layeredId;
 
         /** A video layer: Full quality, the file is its own source. */
         public Spec(@NonNull String key, @NonNull File videoFile, boolean debugFile) {
@@ -123,6 +127,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             this.source = videoFile;
             this.channel0 = null;
             this.channel1 = null;
+            this.channel2 = null;
+            this.layeredId = null;
             this.quality = ShaderSafety.Quality.FULL;
             this.debugFile = debugFile;
             this.video = videoFile;
@@ -136,6 +142,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         /** A shader layer whose photo was framed: {@code photoHome} is its home view as fractions of the photo. */
         public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
                     @NonNull ShaderSafety.Quality quality, boolean debugFile, @Nullable float[] photoHome) {
+            this(key, source, channel0, channel1, null, null, quality, debugFile, photoHome);
+        }
+
+        /** A shader on a Layered photo: {@code channel2} is its subject mask and {@code layeredId} its source. */
+        public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
+                    @Nullable File channel2, @Nullable String layeredId,
+                    @NonNull ShaderSafety.Quality quality, boolean debugFile, @Nullable float[] photoHome) {
+            this.channel2 = channel2;
+            this.layeredId = layeredId;
             this.photoHome = photoHome == null ? null : photoHome.clone();
             this.key = key;
             this.source = source;
@@ -197,6 +212,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
     private volatile boolean mWantsPan;
     private volatile int mWallPanGen;
+
+    /** True once the built shader declares tlViewOffset: it follows the pan, and so does whatever is drawn over it. */
+    public boolean followsPan() {
+        return mWantsPan;
+    }
+
     /** The look's dark flag and colours (accent, surface, on-surface); applied when {@link #mLookGen} moves. */
     private volatile boolean mDark;
     private volatile int mAccent, mSurface, mOnSurface;
@@ -800,6 +821,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                     loadShader();
                     if (mSpec.channel0 != null) mGl.setChannel(0, ImageChannel.photo(mSpec.channel0));
                     if (mSpec.channel1 != null) mGl.setChannel(1, ImageChannel.depth(mSpec.channel1));
+                    if (mSpec.channel2 != null) mGl.setChannel(2, ImageChannel.depth(mSpec.channel2));
                 }
                 mChannelsPaused = false;
             }

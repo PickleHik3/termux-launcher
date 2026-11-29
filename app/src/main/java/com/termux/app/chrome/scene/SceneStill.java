@@ -90,6 +90,15 @@ public final class SceneStill {
     public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1,
                                 @Nullable float[] photoHome, int widthPx, int heightPx,
                                 @Nullable ShaderLook look) {
+        return render(source, channel0, channel1, null, photoHome, widthPx, heightPx, look);
+    }
+
+    /** As above, with the photo's subject mask for {@code iChannel2}; null leaves the channel zero. */
+    @WorkerThread
+    @Nullable
+    public static Bitmap render(@NonNull String source, @Nullable File channel0, @Nullable File channel1,
+                                @Nullable File channel2, @Nullable float[] photoHome, int widthPx,
+                                int heightPx, @Nullable ShaderLook look) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null;
         int[] size = fitSize(widthPx, heightPx);
         int width = size[0], height = size[1];
@@ -108,6 +117,7 @@ public final class SceneStill {
             }
             if (channel0 != null) gl.setChannel(0, ImageChannel.photo(channel0));
             if (channel1 != null) gl.setChannel(1, ImageChannel.depth(channel1));
+            if (channel2 != null) gl.setChannel(2, ImageChannel.depth(channel2));
             ShaderInputs in = new ShaderInputs();
             in.setDate(System.currentTimeMillis());
             in.pageOffset = 0f;

@@ -24,6 +24,7 @@ final class SceneSource {
     @NonNull private final File mFile;
     @Nullable private final File mChannel0;
     @Nullable private final File mChannel1;
+    @Nullable private final File mChannel2;
     @NonNull private final SceneLayerView.Spec mSpec;
     private final boolean mVideo;
     /** The video's framing (ADR 0047), or null for a shader and for a video set before it existed. */
@@ -40,6 +41,7 @@ final class SceneSource {
         mFile = file;
         mChannel0 = channel0;
         mChannel1 = channel1;
+        mChannel2 = spec.channel2;
         mSpec = spec;
         mVideo = video;
     }
@@ -73,10 +75,15 @@ final class SceneSource {
             File channel1 = ShaderStore.depthFile(context, motion.id, meta);
             // A framed photo's home view is part of the layer's identity, as a video's framing is.
             float[] photoHome = ShaderStore.photoHome(channel0);
+            // A photo taken from a Layered photo gives the shader its subject mask (ADR 0044).
+            ShaderLayeredLink link = ShaderLayeredLink.read(context, motion.id, meta.texture);
+            File mask = ShaderLayeredLink.maskFile(context, link);
             String key = motion.format()
-                + (photoHome == null ? "" : "#" + java.util.Arrays.hashCode(photoHome));
+                + (photoHome == null ? "" : "#" + java.util.Arrays.hashCode(photoHome))
+                + (link == null ? "" : "@" + link.layeredId + (mask == null ? "" : "+mask"));
             return new SceneSource(key, meta.rateHz, source, channel0, channel1,
-                new SceneLayerView.Spec(key, source, channel0, channel1, meta.quality, false, photoHome), false,
+                new SceneLayerView.Spec(key, source, channel0, channel1, mask,
+                    link == null ? null : link.layeredId, meta.quality, false, photoHome), false,
                 null, null);
         }
         return null;
@@ -124,6 +131,6 @@ final class SceneSource {
                 ? VideoStill.render(mFile, widthPx, heightPx) : null;
         }
         String text = ShaderStore.readText(mFile);
-        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, mSpec.photoHome, widthPx, heightPx, look);
+        return text == null ? null : SceneStill.render(text, mChannel0, mChannel1, mChannel2, mSpec.photoHome, widthPx, heightPx, look);
     }
 }

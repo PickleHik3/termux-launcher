@@ -435,7 +435,7 @@ public final class ShaderStore {
         String n = b.toString();
         if (n.length() > 64) n = n.substring(n.length() - 64);
         if (n.isEmpty() || n.startsWith(".") || n.equals(SOURCE_FILE) || n.equals(META_FILE) || n.equals(MADE_DEPTH_FILE)
-            || n.equals(PREVIOUS_SOURCE_FILE)
+            || n.equals(PREVIOUS_SOURCE_FILE) || n.equals(ShaderLayeredLink.FILE)
             || n.endsWith(".tmp")) {
             return "texture";
         }
