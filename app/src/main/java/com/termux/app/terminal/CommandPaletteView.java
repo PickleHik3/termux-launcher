@@ -820,6 +820,13 @@ public final class CommandPaletteView extends View {
         invalidate();
     }
 
+    /** Columns the tiles stand in; 1 outside the tile grid. */
+    public int tileColumns() {
+        if (!mTiles) return 1;
+        ensureTiles();
+        return mTileColumns;
+    }
+
     /** What the tile grid wants of the results, capped where they scroll inside; 0 for the ledger. */
     public float wantedResultsHeight() {
         if (!mTiles) return 0f;
@@ -1265,7 +1272,7 @@ public final class CommandPaletteView extends View {
     /**
      * One result as a tile: its icon and its name on a single line, ellipsized, over a faint wash
      * and hairline; the selected tile wears the accent's tint and outline. The contact's call
-     * chip sits at the end of a tile only in one column, where there is room for it.
+     * glyph sits at the end of its tile, the name giving way first.
      */
     private void drawTile(@NonNull Canvas canvas, @NonNull Row row, int index, float top,
                           int alpha) {
@@ -1300,7 +1307,7 @@ public final class CommandPaletteView extends View {
             textLeft += size + dp(CommandPaletteTiles.ICON_GAP_DP);
         }
         float textRight = right - pad;
-        if (row.action != null && mTileColumns == 1) {
+        if (row.action != null) {
             float chip = dp(ACTION_CHIP_DP);
             float chipTop = tileTop + (tileBottom - tileTop - chip) / 2f;
             mActionRects.put(index, new RectF(textRight - chip, chipTop, textRight, chipTop + chip));
@@ -1311,7 +1318,7 @@ public final class CommandPaletteView extends View {
         float baseline = baseline(tileTop, tileBottom - tileTop, mSans);
         canvas.drawText(ellipsize(mSans, row.primary, textRight - textLeft), textLeft, baseline,
             mSans);
-        if (row.action != null && mTileColumns == 1)
+        if (row.action != null)
             drawActionChip(canvas, row.action, mActionRects.get(index), alpha);
     }
 
@@ -1952,9 +1959,9 @@ public final class CommandPaletteView extends View {
         return listTop() - mScrollOffset + contentTop(index);
     }
 
-    /** Whether row {@code index} draws a call chip: the tile grid has room for it in one column only. */
+    /** Whether row {@code index} draws a call chip. */
     private boolean hasChip(int index) {
-        return mRows.get(index).action != null && (!mTiles || mTileColumns == 1);
+        return mRows.get(index).action != null && true;
     }
 
     /** Row {@code index}'s call chip as drawn, for hit-testing and the screen reader. */

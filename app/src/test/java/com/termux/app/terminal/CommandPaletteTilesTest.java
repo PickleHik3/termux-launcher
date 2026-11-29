@@ -102,4 +102,46 @@ public class CommandPaletteTilesTest {
         assertFalse(CommandPaletteTiles.countsActions("split"));
         assertFalse(CommandPaletteTiles.countsActions(""));
     }
+
+    private static boolean[] all(int n) {
+        boolean[] b = new boolean[n];
+        java.util.Arrays.fill(b, true);
+        return b;
+    }
+
+    @Test
+    public void downAndUpMoveOneLineAndClamp() {
+        boolean[] s = all(5);
+        assertEquals(2, CommandPaletteTiles.step(0, 1, true, 2, s, 5));
+        assertEquals(0, CommandPaletteTiles.step(2, -1, true, 2, s, 5));
+        // Last line is short: Down from 3 clamps onto 4; from 4 stays.
+        assertEquals(4, CommandPaletteTiles.step(3, 1, true, 2, s, 5));
+        assertEquals(4, CommandPaletteTiles.step(4, 1, true, 2, s, 5));
+        assertEquals(0, CommandPaletteTiles.step(1, -1, true, 2, s, 5));
+    }
+
+    @Test
+    public void leftAndRightMoveOneAndClamp() {
+        boolean[] s = all(3);
+        assertEquals(1, CommandPaletteTiles.step(0, 1, false, 2, s, 3));
+        assertEquals(0, CommandPaletteTiles.step(1, -1, false, 2, s, 3));
+        assertEquals(0, CommandPaletteTiles.step(0, -1, false, 2, s, 3));
+        assertEquals(2, CommandPaletteTiles.step(2, 1, false, 2, s, 3));
+    }
+
+    @Test
+    public void noSelectionLandsOnTheFirstSelectable() {
+        assertEquals(1, CommandPaletteTiles.step(-1, 1, true, 2,
+            new boolean[] {false, true, true}, 3));
+    }
+
+    @Test
+    public void aDividerIsSkippedInTheDirectionOfTravel() {
+        // 0 tile, 1 divider, 2 tile, 3 tile.
+        boolean[] s = {true, false, true, true};
+        assertEquals(2, CommandPaletteTiles.step(0, 1, true, 2, s, 4));
+        assertEquals(0, CommandPaletteTiles.step(2, -1, false, 2, s, 4));
+        // Nothing selectable beyond: stay.
+        assertEquals(0, CommandPaletteTiles.step(0, 1, false, 2, new boolean[] {true, false}, 2));
+    }
 }

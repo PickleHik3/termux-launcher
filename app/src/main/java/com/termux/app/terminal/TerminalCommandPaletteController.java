@@ -1651,7 +1651,32 @@ public final class TerminalCommandPaletteController
         return TerminalCommandPalette.TOOL_CONTACTS_ALLOW.equals(entry.toolName);
     }
 
+    /**
+     * Arrow keys in the control bar's two-column tiles: up and down a line, left and right one
+     * tile ({@link CommandPaletteTiles#step}). False when the keys keep their one-column jobs.
+     */
+    private boolean moveFocusInTiles(int dir, boolean vertical) {
+        if (mContext != CommandPaletteContext.CONTROL_BAR || mMode != Mode.LIST || mView == null)
+            return false;
+        int columns = mView.tileColumns();
+        if (columns < 2 || mRowEntries.isEmpty()) return false;
+        if (!mListRevealed && mQuery.trim().isEmpty()) return false;
+        int count = mRowEntries.size();
+        boolean[] selectable = new boolean[count];
+        for (int i = 0; i < count; i++) selectable[i] = mRowEntries.get(i) != null;
+        int next = CommandPaletteTiles.step(mFocus, dir, vertical, columns, selectable, count);
+        if (next != mFocus) {
+            mFocus = next;
+            mView.setRows(mRows, mFocus);
+            mHeight.target = targetHeight();
+            playTick();
+            kick();
+        }
+        return true;
+    }
+
     private void moveFocus(int delta) {
+        if (moveFocusInTiles(delta, true)) return;
         // An arrow on the bare search box is a request to browse, not to move a focus there is
         // nothing to move.
         if (mMode == Mode.LIST && !mListRevealed && mQuery.trim().isEmpty()) {
@@ -1982,8 +2007,12 @@ public final class TerminalCommandPaletteController
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_UP: moveFocus(-1); return true;
             case KeyEvent.KEYCODE_DPAD_DOWN: moveFocus(1); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: moveQueryCursor(-1); return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: moveQueryCursor(1); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (!moveFocusInTiles(-1, false)) moveQueryCursor(-1);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (!moveFocusInTiles(1, false)) moveQueryCursor(1);
+                return true;
             case KeyEvent.KEYCODE_DEL: backspace(); return true;
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER: commit(); return true;

@@ -25,19 +25,21 @@ final class CommandPaletteTiles {
     static final float ICON_GAP_DP = 8f;
     /** The shortest name worth a column, at font scale 1. */
     static final float MIN_NAME_DP = 56f;
+    /** A contact tile's trailing call glyph and the gap before it (the chip's 20 dp plus 5). */
+    static final float TRAIL_DP = 25f;
 
     private CommandPaletteTiles() {}
 
     /**
-     * Two columns when a half-width tile still holds its icon and a useful name at this font
-     * scale, otherwise one. An unknown width (0) takes the common two.
+     * Two columns when a half-width tile still holds its icon, a useful name at this font
+     * scale and a contact's call glyph, otherwise one, so no tile ever drops its call. An unknown width (0) takes the common two.
      */
     static int columnsFor(float widthPx, float fontScale, float density) {
         if (widthPx <= 0f || density <= 0f) return 2;
         float widthDp = widthPx / density;
         float tileDp = (widthDp - 2f * SIDE_PAD_DP - TILE_GAP_DP) / 2f;
         float scale = Math.max(1f, fontScale);
-        float neededDp = 2f * TILE_PAD_DP + ICON_DP + ICON_GAP_DP + MIN_NAME_DP * scale;
+        float neededDp = 2f * TILE_PAD_DP + ICON_DP + ICON_GAP_DP + MIN_NAME_DP * scale + TRAIL_DP;
         return tileDp >= neededDp ? 2 : 1;
     }
 
@@ -90,6 +92,28 @@ final class CommandPaletteTiles {
     /** {@code contentDp} held to {@code capDp}; the view's own content, dividers included. */
     static float capped(float contentDp, float capDp) {
         return Math.max(0f, Math.min(contentDp, capDp));
+    }
+
+    /**
+     * Where arrow keys move the focus among {@code count} rows, {@code selectable} marking the
+     * tiles. Vertical moves one line ({@code columns} rows), horizontal one row; {@code dir} is
+     * -1 or +1. The target clamps to the list, then slides on in {@code dir} to a selectable
+     * row, and back toward {@code current} if none lies that way; no selection (-1) lands on
+     * the first selectable. Returns {@code current} when nothing can move.
+     */
+    static int step(int current, int dir, boolean vertical, int columns,
+                    @NonNull boolean[] selectable, int count) {
+        if (count <= 0) return current;
+        if (current < 0) {
+            for (int i = 0; i < count; i++) if (selectable[i]) return i;
+            return current;
+        }
+        int d = dir < 0 ? -1 : 1;
+        int target = current + d * (vertical ? Math.max(1, columns) : 1);
+        target = Math.max(0, Math.min(count - 1, target));
+        for (int i = target; i >= 0 && i < count; i += d) if (selectable[i]) return i == current ? current : i;
+        for (int i = target; i != current; i -= d) if (i >= 0 && i < count && selectable[i]) return i;
+        return current;
     }
 
     /** Whether the count chip reads actions: the query starts with {@code >}. */
