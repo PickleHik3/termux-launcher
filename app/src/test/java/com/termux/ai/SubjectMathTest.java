@@ -134,11 +134,8 @@ public class SubjectMathTest {
         float[] ormbg = SubjectMath.preprocess(argb, 2, 2, 2, 2, SubjectModelProfile.ORMBG);
         assertEquals(1f, ormbg[0], EPS);
         assertEquals(0f, ormbg[4], EPS);
-        float[] dis = SubjectMath.preprocess(argb, 2, 2, 2, 2, SubjectModelProfile.DIS_ISNET);
-        assertEquals(0.5f, dis[0], EPS);
-        assertEquals(-0.5f, dis[4], EPS);
-        float[] birefnet = SubjectMath.preprocess(argb, 2, 2, 2, 2, SubjectModelProfile.BIREFNET_LITE);
-        assertEquals((1f - 0.485f) / 0.229f, birefnet[0], EPS);
+        float[] u2net = SubjectMath.preprocess(argb, 2, 2, 2, 2, SubjectModelProfile.U2NET);
+        assertEquals((1f - 0.485f) / 0.229f, u2net[0], EPS);
     }
 
     @Test
@@ -151,10 +148,7 @@ public class SubjectMathTest {
         assertArrayEquals(new float[] {-1f, 0.3f, 7f}, SubjectMath.applyOutput(asIs, SubjectModelProfile.Output.AS_IS), EPS);
         assertEquals(SubjectModelProfile.Output.MIN_MAX, SubjectModelProfile.ORMBG.output);
         assertEquals(SubjectModelProfile.Norm.NONE, SubjectModelProfile.ORMBG.norm);
-        assertEquals(SubjectModelProfile.Norm.MINUS_HALF, SubjectModelProfile.DIS_ISNET.norm);
-        assertEquals(SubjectModelProfile.Output.AS_IS, SubjectModelProfile.DIS_ISNET.output);
         assertEquals(1024, SubjectModelProfile.ORMBG.inputSide);
-        assertEquals(1024, SubjectModelProfile.DIS_ISNET.inputSide);
     }
 
     @Test
@@ -163,9 +157,8 @@ public class SubjectMathTest {
         assertEquals(320, u2net.inputSide);
         assertEquals(SubjectModelProfile.Scale.DIVIDE_MAX, u2net.scale);
         assertEquals(true, u2net.producesMask);
-        SubjectModelProfile birefnet = SubjectModelProfile.forId(TaiModelCatalog.BIREFNET_LITE_ID);
-        assertEquals(1024, birefnet.inputSide);
-        assertEquals(SubjectModelProfile.Scale.DIVIDE_255, birefnet.scale);
+        org.junit.Assert.assertNull(SubjectModelProfile.forId("birefnet-lite"));
+        org.junit.Assert.assertNull(SubjectModelProfile.forId("dis-isnet"));
         SubjectModelProfile sam = SubjectModelProfile.forId(TaiModelCatalog.SAM2_TINY_ENCODER_ID);
         assertEquals(1024, sam.inputSide);
         assertEquals(SubjectModelProfile.Scale.DIVIDE_255, sam.scale);

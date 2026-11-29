@@ -22,8 +22,6 @@ final class SubjectModelProfile {
     enum Norm {
         /** Subtract the ImageNet mean and divide by its standard deviation, per channel. */
         IMAGENET,
-        /** Subtract 0.5. */
-        MINUS_HALF,
         /** Nothing. */
         NONE
     }
@@ -36,19 +34,15 @@ final class SubjectModelProfile {
         MIN_MAX
     }
 
-    static final SubjectModelProfile BIREFNET_LITE = new SubjectModelProfile(
-        TaiModelCatalog.BIREFNET_LITE_ID, 1024, Scale.DIVIDE_255, Norm.IMAGENET, Output.AS_IS, true);
     static final SubjectModelProfile U2NET = new SubjectModelProfile(
         TaiModelCatalog.U2NET_SUBJECT_ID, 320, Scale.DIVIDE_MAX, Norm.IMAGENET, Output.AS_IS, true);
     static final SubjectModelProfile ORMBG = new SubjectModelProfile(
         TaiModelCatalog.ORMBG_ID, 1024, Scale.DIVIDE_255, Norm.NONE, Output.MIN_MAX, true);
-    static final SubjectModelProfile DIS_ISNET = new SubjectModelProfile(
-        TaiModelCatalog.DIS_ISNET_ID, 1024, Scale.DIVIDE_255, Norm.MINUS_HALF, Output.AS_IS, true);
     /** The SAM 2.1 Tiny image encoder: three feature maps, discarded this round, so a timing-only run. */
     static final SubjectModelProfile SAM2_ENCODER = new SubjectModelProfile(
         TaiModelCatalog.SAM2_TINY_ENCODER_ID, 1024, Scale.DIVIDE_255, Norm.IMAGENET, Output.AS_IS, false);
 
-    private static final SubjectModelProfile[] ALL = {BIREFNET_LITE, U2NET, ORMBG, DIS_ISNET, SAM2_ENCODER};
+    private static final SubjectModelProfile[] ALL = {U2NET, ORMBG, SAM2_ENCODER};
 
     @NonNull final String id;
     /** The input's width and height. */

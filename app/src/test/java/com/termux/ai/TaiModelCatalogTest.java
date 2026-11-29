@@ -96,16 +96,35 @@ public class TaiModelCatalogTest {
     }
 
     @Test
+    public void layeredPhotoModels_retiredSubjectModelsAreGone() {
+        assertNull(TaiModelCatalog.get("birefnet-lite"));
+        assertNull(TaiModelCatalog.get("dis-isnet"));
+    }
+
+    @Test
+    public void layeredPhotoModels_licencesAreApacheAndTheDecoderCarriesItsPromptSidecar() {
+        String[] ids = {TaiModelCatalog.ORMBG_ID, TaiModelCatalog.U2NET_SUBJECT_ID,
+            TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiModelCatalog.SAM2_TINY_DECODER_ID};
+        for (String id : ids) {
+            assertEquals(id, "Apache-2.0", TaiModelCatalog.get(id).license);
+            if (!TaiModelCatalog.SAM2_TINY_DECODER_ID.equals(id)) assertTrue(id, TaiModelCatalog.get(id).sidecars.isEmpty());
+        }
+        TaiModelCatalog.CatalogEntry decoder = TaiModelCatalog.get(TaiModelCatalog.SAM2_TINY_DECODER_ID);
+        assertEquals(1, decoder.sidecars.size());
+        TaiModelCatalog.CatalogEntry.Sidecar sidecar = decoder.sidecars.get(0);
+        assertEquals("prompt_encode_const.bin", sidecar.localName);
+        assertEquals("https://huggingface.co/litert-community/SAM2.1-Hiera-Tiny-Mask-Decoder/resolve/"
+            + "8378b56235cbf6e4d74b487c1536e528b0d8c017/prompt_encode_const.bin", sidecar.url);
+        assertEquals("c1ac798f0cc0bd5e4b0dc94efe26f2f9dfe4d1d4cec141ab0350580ce7a48588", sidecar.sha256);
+    }
+
+    @Test
     public void layeredPhotoModels_areVerifiedToolEntriesOutsideTheListedCatalogue() {
         String[][] expected = {
-            {TaiModelCatalog.BIREFNET_LITE_ID, "184001424", "ddfafe4f881ea08dca4bef19391136989a21a53aea12fc639d275fd4c643677d",
-                TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "01e47453c1bba1a2655106c2efb7d35222c4e464"},
             {TaiModelCatalog.U2NET_SUBJECT_ID, "88230272", "dd338f190a538ca3de9792b20b7617038cd56f8e440f38ff25da5554f32b9df2",
                 TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "defc203955a46f3cc760deb8c76d96f10331a46c"},
             {TaiModelCatalog.ORMBG_ID, "176240148", "f6e359cf35c55e7bf216eb3141f6d76828667a5e8e67a929f53e9f7f38fae030",
                 TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "8dfdacc4ebceafd4d55195fdbd3baf8470610518"},
-            {TaiModelCatalog.DIS_ISNET_ID, "176223448", "0c3c93b6a2a65e7c69137ec82596944e6bfb97d982c75bab03acb0738dbaa087",
-                TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "1b966dbe2f33bd5ca1299cf94fbab59265210b6b"},
             {TaiModelCatalog.SAM2_TINY_ENCODER_ID, "80278528", "9f87693052c7c9bee2271f86d947420d7409ef0c2bec36c1885335afab90f6be",
                 TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "d701df10082ef6bc9d5c47484070813578539df1"},
             {TaiModelCatalog.SAM2_TINY_DECODER_ID, "16968160", "80d668b19156c548f31a8c8eb3cc1da2127de36e24e96ef923467a1e54c99e76",

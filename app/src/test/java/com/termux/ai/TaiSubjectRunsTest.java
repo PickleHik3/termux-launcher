@@ -26,12 +26,12 @@ public class TaiSubjectRunsTest {
         collector.onDone();
         assertTrue(collector.runtimeDied);
         SubjectMaker.Result result = TaiSubjectRuns.resultAfterStream(collector.result, collector.runtimeDied,
-            "birefnet-lite", "gpu");
+            "ormbg", "gpu");
         assertFalse(result.ok);
         assertFalse(result.cancelled);
         assertEquals(SubjectMaker.CODE_INSUFFICIENT_MEMORY, result.code);
         assertTrue(result.message.toLowerCase().contains("memory"));
-        assertEquals("birefnet-lite", result.model);
+        assertEquals("ormbg", result.model);
         assertEquals("gpu", result.acceleratorRequested);
         assertEquals(SubjectMaker.UNKNOWN, result.totalMs);
         assertEquals(SubjectMaker.UNKNOWN, result.hwmAfterBytes);
@@ -41,14 +41,14 @@ public class TaiSubjectRunsTest {
     @Test
     public void aResultThatArrivedBeforeTheDeathKeepsItsOwnCode() throws Exception {
         JSONObject json = new JSONObject().put("ok", true).put("code", "ok").put("totalMs", 900L);
-        SubjectMaker.Result result = TaiSubjectRuns.resultAfterStream(json, true, "birefnet-lite", "cpu");
+        SubjectMaker.Result result = TaiSubjectRuns.resultAfterStream(json, true, "ormbg", "cpu");
         assertTrue(result.ok);
         assertEquals(900L, result.totalMs);
     }
 
     @Test
     public void aStreamThatEndsWithNeitherResultNorDeathIsIncomplete() {
-        SubjectMaker.Result result = TaiSubjectRuns.resultAfterStream(null, false, "birefnet-lite", "cpu");
+        SubjectMaker.Result result = TaiSubjectRuns.resultAfterStream(null, false, "ormbg", "cpu");
         assertEquals(TaiSubjectRuns.CODE_INCOMPLETE, result.code);
     }
 
