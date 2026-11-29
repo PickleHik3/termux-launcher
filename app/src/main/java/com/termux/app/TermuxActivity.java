@@ -17858,8 +17858,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void onKeyboardModifiersChanged(com.termux.app.terminal.inappkeyboard.TerminalModifiers modifiers) {
             // Over the display the modifiers are X's; the terminal's hint strip stays down.
             if (isDisplayWindowInFront()) return;
-            // Under Terl the hint card answers the held leader alone; v1's strip is retired.
-            if (terlHintCard() != null) return;
+            // Under Terl the hint card answers the held leader or Ctrl+Alt; v1's strip is retired.
+            com.termux.app.terminal.keybind.TerlHintCardPresenter terlCard = terlHintCard();
+            if (terlCard != null) {
+                terlCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
+                return;
+            }
             mKeybindHintPresenter.onInAppModifiersChanged(modifiers);
         }
 

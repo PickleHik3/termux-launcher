@@ -268,6 +268,65 @@ public class TerlHintCardTest {
     }
 
     @Test
+    public void onScreenCtrlAltShowsAfterTheDelayAndEndsWhenEitherIsLetGo() {
+        FakeSurface surface = new FakeSurface();
+        FakeClock clock = new FakeClock();
+        TerlHintCardPresenter presenter = new TerlHintCardPresenter(surface, clock, terl(null), LABELS);
+        presenter.setOnScreenCtrlAltHeld(true);
+        assertFalse(surface.showing);
+        clock.elapse();
+        assertTrue(surface.showing);
+        assertEquals("Ctrl+Alt", surface.header);
+        presenter.setOnScreenCtrlAltHeld(false);
+        assertFalse(surface.showing);
+    }
+
+    @Test
+    public void onScreenCtrlAltLetGoBeforeTheDelayNeverShowsIt() {
+        FakeSurface surface = new FakeSurface();
+        FakeClock clock = new FakeClock();
+        TerlHintCardPresenter presenter = new TerlHintCardPresenter(surface, clock, terl(null), LABELS);
+        presenter.setOnScreenCtrlAltHeld(true);
+        presenter.setOnScreenCtrlAltHeld(false);
+        clock.elapse();
+        assertFalse(surface.showing);
+        assertTrue(clock.pending.isEmpty());
+    }
+
+    @Test
+    public void onScreenCtrlAltChordClosesItAndTheLatchClearingReArmsIt() {
+        FakeSurface surface = new FakeSurface();
+        FakeClock clock = new FakeClock();
+        TerlHintCardPresenter presenter = new TerlHintCardPresenter(surface, clock, terl(null), LABELS);
+        presenter.setOnScreenCtrlAltHeld(true);
+        clock.elapse();
+        presenter.onConsumed();
+        assertFalse(surface.showing);
+        presenter.setOnScreenCtrlAltHeld(true);
+        clock.elapse();
+        assertFalse("spent while held", surface.showing);
+        presenter.setOnScreenCtrlAltHeld(false);
+        presenter.setOnScreenCtrlAltHeld(true);
+        clock.elapse();
+        assertTrue(surface.showing);
+    }
+
+    @Test
+    public void onScreenAndHardwareCtrlAltStayUpUntilBothAreLetGo() {
+        FakeSurface surface = new FakeSurface();
+        FakeClock clock = new FakeClock();
+        TerlHintCardPresenter presenter = new TerlHintCardPresenter(surface, clock, terl(null), LABELS);
+        presenter.setHardwareLeaderHeld(true);
+        presenter.setOnScreenCtrlAltHeld(true);
+        clock.elapse();
+        assertTrue(surface.showing);
+        presenter.setOnScreenCtrlAltHeld(false);
+        assertTrue(surface.showing);
+        presenter.setHardwareLeaderHeld(false);
+        assertFalse(surface.showing);
+    }
+
+    @Test
     public void aQuickChordBeforeTheHoldNeverShowsIt() {
         FakeSurface surface = new FakeSurface();
         FakeClock clock = new FakeClock();
