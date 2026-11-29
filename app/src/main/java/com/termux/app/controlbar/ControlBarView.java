@@ -205,7 +205,6 @@ public final class ControlBarView extends View {
     static final float DOT_DP = 7f;
     static final float MARK_GAP_DP = 2f;
     static final float MARK_ICON_DP = 17f;
-    static final float MARK_CORNER_DP = 12f;
     static final float TOOL_DP = 40f;
     static final float TOOL_ICON_DP = 21f;
     static final float TOOL_CORNER_DP = 14f;
@@ -1216,16 +1215,13 @@ public final class ControlBarView extends View {
             mScratch.set(l, centre - markHeight / 2f, r, centre + markHeight / 2f);
             if (mark.lit || mark.target == mCarried) {
                 // The carried mark wears the accent as the lit one does, a little stronger.
-                mFill.setColor(ColorUtils.setAlphaComponent(mAccent, mark.target == mCarried ? 110 : 61));
-                canvas.drawRoundRect(mScratch, dp(MARK_CORNER_DP), dp(MARK_CORNER_DP), mFill);
+                MarkStyle.drawCell(canvas, mScratch, mAccent,
+                    mark.target == mCarried ? 110 : MarkStyle.LIT_FILL_ALPHA, mDensity, mFill);
             }
             // The mark's foot: a short bar, the accent when lit.
-            float footInset = Math.min(dp(10f), mScratch.width() / 3f);
-            mFill.setColor(mark.lit ? mAccent : ColorUtils.setAlphaComponent(mInk, 51));
-            canvas.drawRoundRect(mScratch.left + footInset, mScratch.bottom - dp(6f),
-                mScratch.right - footInset, mScratch.bottom - dp(3f), dp(2f), dp(2f), mFill);
+            MarkStyle.drawFoot(canvas, mScratch, mark.lit, mInk, mAccent, mDensity, mFill);
             // A minimised window's mark is dimmed; a tap on it shows the window again.
-            int ink = mark.lit ? mAccent : ColorUtils.setAlphaComponent(mInk, 170);
+            int ink = MarkStyle.ink(mark.lit, mInk, mAccent);
             if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, 80);
             drawIcon(canvas, mKindIcons.get(mark.kind), mScratch,
                 Math.min(dp(MARK_ICON_DP), mScratch.width() - dp(4f)), ink);
