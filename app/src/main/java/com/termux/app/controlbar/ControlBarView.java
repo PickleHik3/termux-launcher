@@ -728,8 +728,6 @@ public final class ControlBarView extends View {
     /** The leaving content's room, px: it stays on the bottom edge as it fades. */
     private int mSnapRoomPx;
     private boolean mSnapShown;
-    private boolean mMorphPosted;
-    @NonNull private final Runnable mMorphFrame = this::morphFrame;
     /** Told when the bounds the morph wants change: the layout reads {@link #morphBoundsPx}. */
     @Nullable private Runnable mMorphListener;
 
@@ -843,35 +841,57 @@ public final class ControlBarView extends View {
         if (mMorphListener != null) mMorphListener.run();
     }
 
+    /**
+     * Runs the morph's frames on one animator made once, restarted from the Run's own clock on
+     * every retarget: each frame re-aims the outline and redraws; its end lands the morph.
+     */
     private void postMorphFrame() {
-        if (mMorphPosted) return;
-        mMorphPosted = true;
-        postOnAnimation(mMorphFrame);
+        ValueAnimator animator = mMorphAnimator;
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.addUpdateListener(a -> {
+                invalidateOutline();
+                invalidate();
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                private boolean mCancelled;
+
+                @Override public void onAnimationStart(Animator a) {
+                    mCancelled = false;
+                }
+
+                @Override public void onAnimationCancel(Animator a) {
+                    mCancelled = true;
+                }
+
+                @Override public void onAnimationEnd(Animator a) {
+                    if (!mCancelled) morphEnded();
+                }
+            });
+            mMorphAnimator = animator;
+        }
+        animator.cancel();
+        animator.setDuration(ControlBarMorph.DURATION_MS);
+        animator.start();
     }
 
-    /** One frame of a morph: the outline is re-aimed and the parts redrawn; nothing is laid out. */
-    private void morphFrame() {
-        mMorphPosted = false;
+    @Nullable private ValueAnimator mMorphAnimator;
+
+    /** The morph's time is up: it lands, and a shrinking bar's bounds follow now, once. */
+    private void morphEnded() {
         ControlBarMorph.Run morph = mMorph;
         if (morph == null) return;
-        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        boolean shrinks = getHeight() != (int) Math.ceil(morph.targetPx());
+        morph.land();
+        endMorphDrawing();
         invalidateOutline();
         invalidate();
-        if (morph.doneAt(now)) {
-            boolean shrinks = getHeight() != (int) Math.ceil(morph.targetPx());
-            morph.land();
-            endMorphDrawing();
-            // Shrinking: the bounds follow only now, once.
-            if (shrinks) notifyMorphBounds();
-            return;
-        }
-        postMorphFrame();
+        if (shrinks) notifyMorphBounds();
     }
 
     /** Lands any morph at once: the fail-safe when frames stop (detached). */
     private void landMorph() {
-        removeCallbacks(mMorphFrame);
-        mMorphPosted = false;
+        if (mMorphAnimator != null) mMorphAnimator.cancel();
         if (mMorph == null) return;
         boolean was = !mMorph.doneAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
         mMorph.land();
