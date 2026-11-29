@@ -26,7 +26,7 @@ public final class TerlHintCardPresenter implements com.termux.app.leader.SuperK
     public static final long HOLD_DELAY_MS = 400L;
 
     /** What is holding the card up; the header names it. */
-    public enum Source { TERL_KEY, HARDWARE, SUPER }
+    public enum Source { TERL_KEY, HARDWARE, ONSCREEN, SUPER }
 
     /** The card on screen. */
     public interface Surface {
@@ -87,6 +87,21 @@ public final class TerlHintCardPresenter implements com.termux.app.leader.SuperK
     }
 
     /**
+     * The launcher keyboard's Ctrl and Alt are both down or latched (any order, Shift alongside
+     * is fine), or no longer. Like hardware Ctrl+Alt it waits {@link #HOLD_DELAY_MS}, so a quick
+     * chord never flashes the card.
+     */
+    public void setOnScreenCtrlAltHeld(boolean held) {
+        if (held == mHeld.contains(Source.ONSCREEN)) return;
+        if (held) {
+            mHeld.add(Source.ONSCREEN);
+            showAfterHold(Source.ONSCREEN);
+        } else {
+            release(Source.ONSCREEN);
+        }
+    }
+
+    /**
      * Super pressed ({@code true}) or let go. On the release, answers whether the card showed
      * while it was held: then the release is no tap and the bar's search stays shut.
      */
@@ -135,7 +150,8 @@ public final class TerlHintCardPresenter implements com.termux.app.leader.SuperK
         }
         mSpent = false;
         show(mHeld.contains(Source.SUPER) ? Source.SUPER
-            : mHeld.contains(Source.HARDWARE) ? Source.HARDWARE : Source.TERL_KEY);
+            : mHeld.contains(Source.HARDWARE) ? Source.HARDWARE
+            : mHeld.contains(Source.ONSCREEN) ? Source.ONSCREEN : Source.TERL_KEY);
     }
 
     @Override
@@ -192,6 +208,7 @@ public final class TerlHintCardPresenter implements com.termux.app.leader.SuperK
         switch (source) {
             case TERL_KEY: return "Terl";
             case SUPER: return "Super";
+            case ONSCREEN: return "Ctrl+Alt";
             default:
                 if (leader.chord == null) return "Ctrl+Alt";
                 return KeybindHintModel.prefixLabel(leader.chord.isPrefix()
