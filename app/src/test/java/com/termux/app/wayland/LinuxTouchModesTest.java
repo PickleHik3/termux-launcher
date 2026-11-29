@@ -54,19 +54,29 @@ public class LinuxTouchModesTest {
     @Test
     public void resolveTakesAValidOverrideThenAValidDisplayModeThenTouch() {
         assertEquals(DIRECT, LinuxTouchModes.resolve(TRACKPAD, DIRECT));
-        assertEquals(TRACKPAD, LinuxTouchModes.resolve(TRACKPAD, null));
-        assertEquals(TRACKPAD, LinuxTouchModes.resolve(TRACKPAD, "9"));
+        assertEquals(DIRECT, LinuxTouchModes.resolve(TRACKPAD, null));
+        assertEquals(DIRECT, LinuxTouchModes.resolve(TRACKPAD, "9"));
         assertEquals(TOUCH, LinuxTouchModes.resolve(null, null));
         assertEquals(TOUCH, LinuxTouchModes.resolve("bogus", ""));
         assertEquals(DIRECT, LinuxTouchModes.resolve(null, DIRECT));
     }
 
     @Test
+    public void aStoredTrackpadReadsAsDirectAndIsNotRewritten() {
+        assertEquals(DIRECT, LinuxTouchModes.resolve(TOUCH, TRACKPAD));
+        assertEquals(DIRECT, LinuxTouchModes.resolve(TRACKPAD, null));
+        global = TOUCH;
+        overrides.put("app", TRACKPAD);
+        assertEquals(DIRECT, modes.modeFor("app", ""));
+        assertEquals(TRACKPAD, overrides.get("app"));
+    }
+
+    @Test
     public void aStartedAppsOverrideAppliesAtOnce() {
-        global = TRACKPAD;
+        global = TOUCH;
         overrides.put("herdr", DIRECT);
         assertEquals(DIRECT, modes.modeFor("herdr", "dev.herdr"));
-        assertEquals(TRACKPAD, modes.modeFor("other", ""));
+        assertEquals(TOUCH, modes.modeFor("other", ""));
     }
 
     @Test
@@ -81,10 +91,10 @@ public class LinuxTouchModesTest {
     public void aClassFollowsTheDisplayUntilItsAppIsFound() {
         global = TOUCH;
         classes.put("firefox", "firefox-app");
-        overrides.put("firefox-app", TRACKPAD);
+        overrides.put("firefox-app", DIRECT);
         assertEquals(TOUCH, modes.modeFor(null, "firefox"));
         runQueued();
-        assertEquals(TRACKPAD, modes.modeFor(null, "firefox"));
+        assertEquals(DIRECT, modes.modeFor(null, "firefox"));
     }
 
     @Test
@@ -92,10 +102,10 @@ public class LinuxTouchModesTest {
         global = TOUCH;
         overrides.put("app", DIRECT);
         assertEquals(DIRECT, modes.modeFor("app", ""));
-        overrides.put("app", TRACKPAD);
+        overrides.put("app", TOUCH);
         assertEquals(DIRECT, modes.modeFor("app", ""));
         modes.invalidate();
-        assertEquals(TRACKPAD, modes.modeFor("app", ""));
+        assertEquals(TOUCH, modes.modeFor("app", ""));
     }
 
     @Test

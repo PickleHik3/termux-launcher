@@ -48,6 +48,16 @@ public final class X11AppSettings {
         return TOUCH_TRACKPAD.equals(value) || TOUCH_TOUCH.equals(value) || TOUCH_DIRECT.equals(value);
     }
 
+    /**
+     * A stored per-app (or Linux apps default) touch mode as a Linux window takes it: Touch or
+     * Direct. Trackpad is a Workspace mode now (ADR 0046), so a stored Trackpad reads as Direct;
+     * the stored value is not rewritten. Anything else comes back as given.
+     */
+    @Nullable
+    public static String appTouchMode(@Nullable String stored) {
+        return TOUCH_TRACKPAD.equals(stored) ? TOUCH_DIRECT : stored;
+    }
+
     public static boolean isPasteShortcut(@Nullable String value) {
         return PASTE_CTRL_V.equals(value) || PASTE_CTRL_SHIFT_V.equals(value);
     }

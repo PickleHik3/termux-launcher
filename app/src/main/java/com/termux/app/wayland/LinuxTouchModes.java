@@ -88,11 +88,17 @@ final class LinuxTouchModes {
         this.executor = executor;
     }
 
-    /** The decision: a valid app override wins, then a valid display mode, else Touch. */
+    /**
+     * The decision: a valid app override wins, then a valid display mode, else Touch. A stored
+     * Trackpad reads as Direct ({@link X11AppSettings#appTouchMode}): the trackpad is the
+     * Workspace's mode now, never a window's.
+     */
     @NonNull
     static String resolve(@Nullable String global, @Nullable String override) {
         String display = X11AppSettings.isTouchMode(global) ? global : X11AppSettings.TOUCH_TOUCH;
-        return X11AppSettingsResolver.effectiveTouchMode(display, override);
+        String mode = X11AppSettingsResolver.effectiveTouchMode(display, override);
+        String read = X11AppSettings.appTouchMode(mode);
+        return read != null ? read : X11AppSettings.TOUCH_TOUCH;
     }
 
     /**
