@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingInput;
+import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
@@ -1493,7 +1494,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         Switcher.Drop drop = switcher.drop(rawX, rawY);
         long window = windowOfMark(index);
         WindowActions actions = mDesktop.windowActions();
-        if (drop != null && window >= 0 && actions != null) actions.moveTo(window, drop.place);
+        if (drop == null || window < 0 || actions == null) return;
+        actions.moveTo(window, drop.place);
+        // After the picked window: the window takes the slot that followed it.
+        if (drop.before != TilingStack.NO_WINDOW && drop.before != window) actions.reorder(window, drop.before);
     }
 
     @Override

@@ -262,4 +262,14 @@ public final class ChromePolicy {
     public static boolean trimReleasesBlurFrames(int trimLevel) {
         return trimLevel >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE;
     }
+
+    /**
+     * Whether a trim level reaches the window pictures (Terl spec B): real pressure, RUNNING_LOW
+     * and above, but not UI_HIDDEN, which arrives on every ordinary departure from the home
+     * screen, with the pictures still wanted on the way back.
+     */
+    public static boolean trimTouchesWindowPictures(int trimLevel) {
+        return trimLevel >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+            && trimLevel != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN;
+    }
 }
