@@ -37,6 +37,18 @@ public final class LayeredPhotoPreviewView extends View {
     private boolean mShowDepth;
     private boolean mShowFront;
 
+    // The wallpaper clock (ticket 471).
+    @Nullable private com.termux.ai.LayeredStore.Clock mClock;
+    @Nullable private WallpaperClockArt mClockArt;
+    @Nullable private com.termux.ai.LayeredStore.Clock mLaidOutFor;
+    private final RectF mLaidOutShown = new RectF();
+    private final float[] mBoxes = new float[com.termux.app.wall.WallpaperClockPolicy.OUT_SIZE];
+    /** The front drawn through its mask over the clock; rebuilt when its pictures or place change. */
+    private final Paint mCutPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    @Nullable private Bitmap mCutFor;
+    @Nullable private Bitmap mCutPhoto;
+    private final RectF mCutShown = new RectF();
+
     public LayeredPhotoPreviewView(@NonNull Context context) {
         super(context);
     }
@@ -88,6 +100,46 @@ public final class LayeredPhotoPreviewView extends View {
         return mFront;
     }
 
+    /**
+     * The wallpaper clock to show between the photo and its front, or null for none. Placed by
+     * {@link com.termux.app.wall.WallpaperClockPolicy} in the home view as shown, the same answer
+     * the wallpaper places it by; the front, drawn again through its mask, cuts it live while the
+     * user drags. Main thread.
+     */
+    public void setClock(@Nullable com.termux.ai.LayeredStore.Clock clock, int ink, boolean is24,
+                         long wallMs) {
+        if (clock == null || !clock.on) {
+            if (mClock == null) return;
+            mClock = null;
+            invalidate();
+            return;
+        }
+        mClock = clock;
+        if (mClockArt == null) mClockArt = new WallpaperClockArt(getResources());
+        mClockArt.configure(clock, ink, is24);
+        mClockArt.setTime(wallMs);
+        mLaidOutFor = null;
+        invalidate();
+    }
+
+    /**
+     * The clock's box in the photo bitmap's pixels, for measuring its colour there; false when there
+     * is no photo.
+     */
+    public boolean clockBoxInPhoto(@NonNull com.termux.ai.LayeredStore.Clock clock,
+                                   @NonNull float[] out) {
+        if (mPhoto == null || mSource.isEmpty()) return false;
+        com.termux.app.wall.WallpaperClockPolicy.boxesInto(mSource.left, mSource.top, mSource.right,
+            mSource.bottom, clock.size, clock.height, clock.date, out);
+        return true;
+    }
+
+    /** The clock this preview shows, or null. */
+    @Nullable
+    com.termux.ai.LayeredStore.Clock clock() {
+        return mClock;
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         Bitmap photo = mPhoto;
@@ -105,8 +157,52 @@ public final class LayeredPhotoPreviewView extends View {
         canvas.clipRect(mShown);
         canvas.drawBitmap(photo, mPhotoMatrix, mPhotoPaint);
         if (mShowDepth) drawOverlay(canvas, mDepth, photo, mDepthPaint);
+        if (drawClock(canvas, photo)) {
+            // The cut is what shows the front: no tint over it.
+            canvas.restoreToCount(save);
+            return;
+        }
         if (mShowFront) drawOverlay(canvas, mFront, photo, mFrontPaint);
         canvas.restoreToCount(save);
+    }
+
+    /**
+     * The clock over the photo, then the front (the photo through the front's mask) over the clock.
+     * The boxes and the front's paint are made again only when the clock, the size or the pictures
+     * change, never per draw. False when no clock is shown.
+     */
+    private boolean drawClock(@NonNull Canvas canvas, @NonNull Bitmap photo) {
+        com.termux.ai.LayeredStore.Clock clock = mClock;
+        WallpaperClockArt art = mClockArt;
+        if (clock == null || art == null) return false;
+        if (clock != mLaidOutFor || !mShown.equals(mLaidOutShown)) {
+            mLaidOutFor = clock;
+            mLaidOutShown.set(mShown);
+            com.termux.app.wall.WallpaperClockPolicy.boxesInto(mShown.left, mShown.top, mShown.right,
+                mShown.bottom, clock.size, clock.height, clock.date, mBoxes);
+            art.setBoxes(mBoxes);
+        }
+        art.draw(canvas);
+        Bitmap front = mFront;
+        if (front == null || front.isRecycled() || !mShowFront) return true;
+        if (mCutFor != front || mCutPhoto != photo || !mShown.equals(mCutShown)) {
+            mCutFor = front;
+            mCutPhoto = photo;
+            mCutShown.set(mShown);
+            android.graphics.BitmapShader photoShader = new android.graphics.BitmapShader(photo,
+                android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+            photoShader.setLocalMatrix(mPhotoMatrix);
+            mOverlayMatrix.setScale((float) photo.getWidth() / front.getWidth(),
+                (float) photo.getHeight() / front.getHeight());
+            mOverlayMatrix.postConcat(mPhotoMatrix);
+            android.graphics.BitmapShader maskShader = new android.graphics.BitmapShader(front,
+                android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+            maskShader.setLocalMatrix(mOverlayMatrix);
+            mCutPaint.setShader(new android.graphics.ComposeShader(photoShader, maskShader,
+                android.graphics.PorterDuff.Mode.DST_IN));
+        }
+        canvas.drawRect(mShown, mCutPaint);
+        return true;
     }
 
     private void drawOverlay(@NonNull Canvas canvas, @Nullable Bitmap overlay, @NonNull Bitmap photo,

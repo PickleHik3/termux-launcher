@@ -7,6 +7,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -43,10 +44,44 @@ public final class LayeredPhotoScreen {
     @NonNull public final TextView message;
     @NonNull public final LinearLayout sliderBox;
     @NonNull public final SeekBar slider;
-    /** Room for the controls later tickets add (the wallpaper clock, tap to choose, tilt). */
+    /** Room for the controls: the wallpaper clock's now, tap to choose and tilt later. */
     @NonNull public final LinearLayout extras;
     @NonNull public final TextView start;
     @NonNull public final TextView end;
+
+    /** Wallpaper tilt's switch and its sentence; gone on a phone without the sensor. */
+    @NonNull public final LinearLayout tiltBox;
+    @NonNull public final CompoundButton tiltSwitch;
+
+    // ---- The wallpaper clock's controls ----
+    @NonNull public final CompoundButton clockSwitch;
+    /** Everything under the switch; shown while the clock is on. */
+    @NonNull public final LinearLayout clockControls;
+    /** One chip per face ({@link WallpaperClockArt#FACES}), each tagged with its face's key. */
+    @NonNull public final LinearLayout faces;
+    @NonNull public final SeekBar clockSize;
+    @NonNull public final SeekBar clockHeight;
+    /** "From the photo" (tagged 0), then a swatch per colour, each tagged with its colour. */
+    @NonNull public final LinearLayout colours;
+    @NonNull public final TextView fromPhoto;
+    @NonNull public final CompoundButton dateSwitch;
+    /** The size and height sliders' steps. */
+    public static final int CLOCK_SLIDER_MAX = 1000;
+
+    /** The colours offered beside the one from the photo, and their names for the screen reader. */
+    static final int[] COLOURS = {0xFFFFFFFF, 0xFF111111, 0xFFFFE082, 0xFFF8BBD0, 0xFFB3E5FC,
+        0xFFC5E1A5};
+    private static final int[] COLOUR_NAMES = {R.string.layered_photo_clock_colour_white,
+        R.string.layered_photo_clock_colour_black, R.string.layered_photo_clock_colour_yellow,
+        R.string.layered_photo_clock_colour_pink, R.string.layered_photo_clock_colour_blue,
+        R.string.layered_photo_clock_colour_green};
+    private static final int SWATCH_DP = 30;
+    private final int mFaceInk;
+    private final int mFaceChosenInk;
+    private final int mRingColor;
+    private final int mStrokePx;
+    /** The colour from the photo its chip shows now; 1 (never an opaque colour) before the first. */
+    private int mShownMeasured = 1;
 
     public LayeredPhotoScreen(@NonNull Context context) {
         TerminalDress dress = TerminalDress.stored(context);
@@ -68,11 +103,17 @@ public final class LayeredPhotoScreen {
         preview.setPadding(pad, pad, pad, 0);
         root.addView(preview, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        // The column scrolls, held to a share of the room, so the preview always keeps the rest.
+        CappedScroll scroll = new CappedScroll(context);
+        scroll.setFillViewport(false);
+        root.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(pad, pad / 2, pad, 0);
-        root.addView(column, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT));
+        scroll.addView(column, new android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
 
         step = text(context, dress.textColor, 16, true);
         step.setId(R.id.layered_photo_step);
@@ -122,6 +163,85 @@ public final class LayeredPhotoScreen {
         extras.setVisibility(View.GONE);
         column.addView(extras, wrapRow());
 
+        // The wallpaper clock: on or off, then its face, size, height, colour and date line.
+        clockSwitch = toggle(context, R.string.layered_photo_clock, dress.textColor, accent, target);
+        clockSwitch.setId(R.id.layered_photo_clock);
+        extras.addView(clockSwitch, wrapRow());
+        clockControls = new LinearLayout(context);
+        clockControls.setOrientation(LinearLayout.VERTICAL);
+        extras.addView(clockControls, wrapRow());
+
+        faces = new LinearLayout(context);
+        faces.setOrientation(LinearLayout.HORIZONTAL);
+        faces.setGravity(Gravity.CENTER_VERTICAL);
+        faces.setContentDescription(context.getString(R.string.layered_photo_clock_face));
+        android.widget.HorizontalScrollView faceScroll = new android.widget.HorizontalScrollView(context);
+        faceScroll.setHorizontalScrollBarEnabled(false);
+        faceScroll.addView(faces, new android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, target));
+        clockControls.addView(faceScroll, wrapRow());
+        for (int i = 0; i < WallpaperClockArt.FACES.length; i++) {
+            TextView chip = label(context, dress.subTextColor, target);
+            chip.setText(WallpaperClockArt.FACES[i].label);
+            chip.setTag(WallpaperClockArt.FACES[i].key);
+            faces.addView(chip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        mFaceInk = dress.subTextColor;
+        mFaceChosenInk = accent;
+
+        clockSize = slider(context, accent, target, R.string.layered_photo_clock_size);
+        clockSize.setId(R.id.layered_photo_clock_size);
+        clockControls.addView(labelled(context, dress.textColor, R.string.layered_photo_clock_size, clockSize),
+            wrapRow());
+        clockHeight = slider(context, accent, target, R.string.layered_photo_clock_height);
+        clockHeight.setId(R.id.layered_photo_clock_height);
+        clockControls.addView(labelled(context, dress.textColor, R.string.layered_photo_clock_height,
+            clockHeight), wrapRow());
+
+        colours = new LinearLayout(context);
+        colours.setOrientation(LinearLayout.HORIZONTAL);
+        colours.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.HorizontalScrollView colourScroll = new android.widget.HorizontalScrollView(context);
+        colourScroll.setHorizontalScrollBarEnabled(false);
+        colourScroll.addView(colours, new android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, target));
+        clockControls.addView(colourScroll, wrapRow());
+        fromPhoto = label(context, dress.subTextColor, target);
+        fromPhoto.setText(R.string.layered_photo_clock_colour_photo);
+        colours.addView(fromPhoto, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        int swatch = Math.round(SWATCH_DP * density);
+        for (int i = 0; i < COLOURS.length; i++) {
+            View dot = new View(context);
+            dot.setTag(COLOURS[i]);
+            dot.setContentDescription(context.getString(COLOUR_NAMES[i]));
+            dot.setClickable(true);
+            dot.setFocusable(true);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(swatch, swatch);
+            params.leftMargin = (target - swatch) / 2;
+            params.rightMargin = (target - swatch) / 2;
+            colours.addView(dot, params);
+        }
+        mRingColor = dress.textColor;
+        mStrokePx = Math.max(1, Math.round(2 * density));
+
+        dateSwitch = toggle(context, R.string.layered_photo_clock_date, dress.textColor, accent, target);
+        dateSwitch.setId(R.id.layered_photo_clock_date);
+        clockControls.addView(dateSwitch, wrapRow());
+
+        // Wallpaper tilt: one switch and a sentence, not there on a phone without the sensor.
+        tiltBox = new LinearLayout(context);
+        tiltBox.setOrientation(LinearLayout.VERTICAL);
+        tiltBox.setVisibility(WallpaperTilt.isAvailable(context) ? View.VISIBLE : View.GONE);
+        extras.addView(tiltBox, wrapRow());
+        tiltSwitch = toggle(context, R.string.layered_photo_tilt, dress.textColor, accent, target);
+        tiltSwitch.setId(R.id.layered_photo_tilt);
+        tiltBox.addView(tiltSwitch, wrapRow());
+        TextView tiltHint = text(context, dress.subTextColor, 12, false);
+        tiltHint.setText(R.string.layered_photo_tilt_hint);
+        tiltBox.addView(tiltHint, wrapRow());
+
         LinearLayout bar = new LinearLayout(context);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -156,10 +276,136 @@ public final class LayeredPhotoScreen {
         view.setText(next);
     }
 
+    /** Shows Wallpaper tilt's choice on its switch. Sets only what changed. */
+    public void showTilt(boolean on) {
+        if (tiltSwitch.isChecked() != on) tiltSwitch.setChecked(on);
+    }
+
+    /**
+     * Shows the clock's choice on its controls: the switch, the face chosen, the sliders, the
+     * colour (a ring on the chosen swatch, the accent on "From the photo") and the date switch.
+     * {@code measured} is the colour from the photo, shown on its chip. Sets only what changed.
+     */
+    public void showClock(@NonNull com.termux.ai.LayeredStore.Clock clock, int measured) {
+        if (clockSwitch.isChecked() != clock.on) clockSwitch.setChecked(clock.on);
+        int shown = clock.on ? View.VISIBLE : View.GONE;
+        if (clockControls.getVisibility() != shown) clockControls.setVisibility(shown);
+        String face = WallpaperClockArt.faceOf(clock.face).key;
+        for (int i = 0; i < faces.getChildCount(); i++) {
+            TextView chip = (TextView) faces.getChildAt(i);
+            boolean chosen = face.equals(chip.getTag());
+            int ink = chosen ? mFaceChosenInk : mFaceInk;
+            if (chip.getCurrentTextColor() != ink) chip.setTextColor(ink);
+            if (chip.isSelected() != chosen) chip.setSelected(chosen);
+        }
+        int size = Math.round(clock.size * CLOCK_SLIDER_MAX);
+        if (clockSize.getProgress() != size) clockSize.setProgress(size);
+        int height = Math.round(clock.height * CLOCK_SLIDER_MAX);
+        if (clockHeight.getProgress() != height) clockHeight.setProgress(height);
+        int photoInk = clock.fromPhoto() ? mFaceChosenInk : mFaceInk;
+        if (fromPhoto.getCurrentTextColor() != photoInk) fromPhoto.setTextColor(photoInk);
+        if (fromPhoto.isSelected() != clock.fromPhoto()) fromPhoto.setSelected(clock.fromPhoto());
+        for (int i = 1; i < colours.getChildCount(); i++) {
+            View dot = colours.getChildAt(i);
+            int colour = (Integer) dot.getTag();
+            boolean chosen = !clock.fromPhoto() && colour == clock.colour;
+            if (dot.getBackground() == null || dot.isSelected() != chosen) {
+                android.graphics.drawable.GradientDrawable round = new android.graphics.drawable.GradientDrawable();
+                round.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                round.setColor(colour);
+                round.setStroke(chosen ? mStrokePx * 2 : mStrokePx / 2 + 1,
+                    chosen ? mRingColor : ColorUtils.setAlphaComponent(mRingColor, 90));
+                dot.setBackground(round);
+                dot.setSelected(chosen);
+            }
+        }
+        if (mShownMeasured != measured) {
+            mShownMeasured = measured;
+            android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
+            mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            mark.setColor(measured == 0 ? com.termux.app.wall.WallpaperClockPolicy.FALLBACK_INK : measured);
+            mark.setStroke(mStrokePx / 2 + 1, ColorUtils.setAlphaComponent(mRingColor, 90));
+            int side = Math.round(fromPhoto.getTextSize() * 0.8f);
+            mark.setSize(side, side);
+            fromPhoto.setCompoundDrawablesRelativeWithIntrinsicBounds(mark, null, null, null);
+            fromPhoto.setCompoundDrawablePadding(mStrokePx * 3);
+        }
+        if (dateSwitch.isChecked() != clock.date) dateSwitch.setChecked(clock.date);
+    }
+
     /** The bar, for tests. */
     @NonNull
     View bar() {
         return (View) start.getParent();
+    }
+
+    /** A switch row: its title single-line, at least a touch target tall, tinted by the accent. */
+    @NonNull
+    private static CompoundButton toggle(@NonNull Context context, int title, int textColor, int accent,
+                                         int minHeight) {
+        android.widget.Switch toggle = new android.widget.Switch(context);
+        toggle.setText(title);
+        toggle.setTextColor(textColor);
+        toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        toggle.setMinHeight(minHeight);
+        toggle.setMinWidth(0);
+        toggle.setMaxLines(1);
+        toggle.setEllipsize(TextUtils.TruncateAt.END);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        toggle.setThumbTintList(new ColorStateList(states, new int[] {accent,
+            ColorUtils.setAlphaComponent(textColor, 255)}));
+        toggle.setTrackTintList(new ColorStateList(states, new int[] {
+            ColorUtils.setAlphaComponent(accent, 120), ColorUtils.setAlphaComponent(textColor, 70)}));
+        return toggle;
+    }
+
+    @NonNull
+    private static SeekBar slider(@NonNull Context context, int accent, int minHeight, int description) {
+        SeekBar bar = new SeekBar(context);
+        bar.setMax(CLOCK_SLIDER_MAX);
+        bar.setContentDescription(context.getString(description));
+        bar.setProgressTintList(ColorStateList.valueOf(accent));
+        bar.setThumbTintList(ColorStateList.valueOf(accent));
+        bar.setMinimumHeight(minHeight);
+        return bar;
+    }
+
+    /** A slider with its name before it: the name a third of the row, single-line. */
+    @NonNull
+    private static LinearLayout labelled(@NonNull Context context, int textColor, int name,
+                                         @NonNull SeekBar bar) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label = text(context, textColor, 16, false);
+        label.setText(name);
+        label.setMaxLines(1);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(bar, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2f));
+        return row;
+    }
+
+    /**
+     * The controls' scroll, held to {@link #SHARE} of the room it is offered, so the preview above
+     * keeps the rest however many controls show and however large the text.
+     */
+    static final class CappedScroll extends android.widget.ScrollView {
+        static final float SHARE = 0.55f;
+
+        CappedScroll(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int mode = MeasureSpec.getMode(heightMeasureSpec);
+            if (mode != MeasureSpec.UNSPECIFIED) {
+                int cap = Math.round(MeasureSpec.getSize(heightMeasureSpec) * SHARE);
+                heightMeasureSpec = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST);
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
     }
 
     @NonNull

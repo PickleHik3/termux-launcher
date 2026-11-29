@@ -114,6 +114,23 @@ public final class LayeredMaking {
             this.canStop = canStop;
             this.canRetry = canRetry;
         }
+
+        /**
+         * The wallpaper clock's controls show: only once the photo is made, where its front can
+         * cut the clock in the preview and Apply saves the choice with it.
+         */
+        public boolean clockControls() {
+            return kind == Kind.READY;
+        }
+    }
+
+    /**
+     * The wallpaper clock the screen opens with for a made photo: the one saved with it, or, for
+     * a photo whose choices could not be read, a clock that is off.
+     */
+    @NonNull
+    public static com.termux.ai.LayeredStore.Clock openingClock(@Nullable com.termux.ai.LayeredStore.Clock saved) {
+        return saved == null ? com.termux.ai.LayeredStore.Clock.OFF : saved;
     }
 
     private LayeredMaking() {}

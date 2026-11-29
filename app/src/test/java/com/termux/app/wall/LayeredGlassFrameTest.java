@@ -118,6 +118,51 @@ public class LayeredGlassFrameTest {
     }
 
     @Test
+    public void withTheClockOnHomePageOneWantsAComposedFrameForTheMinute() {
+        int stamp = WallpaperClockPolicy.stamp(true, 120_000L);
+        long key = LayeredGlassFrame.keyFor(restAt(0f, true), true, stamp);
+        assertNotEquals(FLAT, key);
+        assertTrue(LayeredGlassFrame.hasClock(key));
+        assertEquals(stamp, LayeredGlassFrame.clockStamp(key));
+        assertEquals(0, LayeredGlassFrame.subjectX(key));
+        // Animations off: no layer moves, but the clock is still drawn into the frame.
+        assertEquals(key, LayeredGlassFrame.keyFor(restAt(540f, true), false, stamp));
+        // The clock off is exactly the key without it.
+        assertEquals(LayeredGlassFrame.keyFor(restAt(540f, true), true),
+            LayeredGlassFrame.keyFor(restAt(540f, true), true, 0));
+        assertFalse(LayeredGlassFrame.hasClock(LayeredGlassFrame.keyFor(restAt(540f, true), true)));
+    }
+
+    @Test
+    public void theClockAndTheOffsetsShareTheKeyWithoutTouching() {
+        float[] offsets = new float[LayeredPhotoLayers.OUT_SIZE];
+        LayeredPhotoLayers.writeRest(offsets);
+        offsets[LayeredPhotoLayers.OUT_BACKGROUND_X] = -2047f;
+        offsets[LayeredPhotoLayers.OUT_BACKGROUND_Y] = 2047f;
+        offsets[LayeredPhotoLayers.OUT_SUBJECT_X] = -5000f;
+        offsets[LayeredPhotoLayers.OUT_SUBJECT_Y] = -1f;
+        int stamp = 0xFFFF;
+        long key = LayeredGlassFrame.keyFor(offsets, true, stamp);
+        assertEquals(-2047, LayeredGlassFrame.backgroundX(key));
+        assertEquals(2047, LayeredGlassFrame.backgroundY(key));
+        assertEquals(-2047, LayeredGlassFrame.subjectX(key));
+        assertEquals(-1, LayeredGlassFrame.subjectY(key));
+        assertEquals(stamp, LayeredGlassFrame.clockStamp(key));
+    }
+
+    @Test
+    public void aNewMinuteIsARecutWhileTheOldMinuteIsServedAndNothingIsCutWhileTheRowMoves() {
+        long nine = LayeredGlassFrame.keyFor(restAt(0f, true), true,
+            WallpaperClockPolicy.stamp(true, 9 * 60_000L));
+        long ten = LayeredGlassFrame.keyFor(restAt(0f, true), true,
+            WallpaperClockPolicy.stamp(true, 10 * 60_000L));
+        assertTrue(LayeredGlassFrame.isStale(nine, ten));
+        assertEquals(SERVE_COMPOSED | RECUT, LayeredGlassFrame.decide(ten, false, true, nine, true, false));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, true, true, nine, true, false));
+        assertEquals(SERVE_COMPOSED, LayeredGlassFrame.decide(ten, false, true, ten, true, false));
+    }
+
+    @Test
     public void backOnHomePageOneTheComposedFrameGoesOnceThePhotosIsInHand() {
         assertEquals(DROP_COMPOSED, LayeredGlassFrame.decide(FLAT, false, true, 42L, true, false));
         assertEquals(SERVE_COMPOSED,

@@ -72,6 +72,91 @@ public final class LayeredStore {
         }
     }
 
+    /**
+     * The wallpaper clock as the user set it on the making screen, saved inside {@link Choices}
+     * under {@code "clock"}; immutable. A choices file without one (made before the clock existed)
+     * reads as {@link #OFF}; a new make starts at {@link #NEW_MAKE}. Size and height are shares of
+     * the home view ({@code com.termux.app.wall.WallpaperClockPolicy} owns their meaning and
+     * range); the face is a Clock face key; colour 0 means "from the photo".
+     */
+    public static final class Clock {
+        /** The face a new clock starts on: Minimal, the thin large digits. */
+        public static final String DEFAULT_FACE = "minimal";
+        public static final float DEFAULT_SIZE = 0.72f;
+        public static final float DEFAULT_HEIGHT = 0.2f;
+
+        /** No clock: what a Layered photo made before the clock reads as. */
+        public static final Clock OFF = new Clock(false, DEFAULT_FACE, DEFAULT_SIZE, DEFAULT_HEIGHT, 0, 0, false);
+        /** What a new make starts with: on, coloured from the photo, no date. */
+        public static final Clock NEW_MAKE = new Clock(true, DEFAULT_FACE, DEFAULT_SIZE, DEFAULT_HEIGHT, 0, 0,
+            false);
+
+        public final boolean on;
+        @NonNull public final String face;
+        /** The clock's width as a share of the home view's, 0..1. */
+        public final float size;
+        /** Where the clock's centre stands, as a share of the home view's height from its top, 0..1. */
+        public final float height;
+        /** The colour the user picked (opaque ARGB), or 0 for the colour measured from the photo. */
+        public final int colour;
+        /** The colour last measured from the photo for this size and height; 0 when not measured yet. */
+        public final int measured;
+        /** A date line under the time. */
+        public final boolean date;
+
+        public Clock(boolean on, @NonNull String face, float size, float height, int colour, int measured,
+                     boolean date) {
+            this.on = on;
+            this.face = face.isEmpty() ? DEFAULT_FACE : face;
+            this.size = unit(size, DEFAULT_SIZE);
+            this.height = unit(height, DEFAULT_HEIGHT);
+            this.colour = colour == 0 ? 0 : colour | 0xFF000000;
+            this.measured = measured == 0 ? 0 : measured | 0xFF000000;
+            this.date = date;
+        }
+
+        /** True when the colour is measured from the photo. */
+        public boolean fromPhoto() {
+            return colour == 0;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof Clock)) return false;
+            Clock that = (Clock) o;
+            return on == that.on && face.equals(that.face) && size == that.size && height == that.height
+                && colour == that.colour && measured == that.measured && date == that.date;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Arrays.hashCode(new Object[] {on, face, size, height, colour, measured, date});
+        }
+
+        @NonNull
+        JSONObject toJson() throws JSONException {
+            JSONObject json = new JSONObject().put("on", on).put("face", face).put("size", (double) size)
+                .put("height", (double) height).put("date", date);
+            if (colour != 0) json.put("colour", colour);
+            if (measured != 0) json.put("measured", measured);
+            return json;
+        }
+
+        /** The clock {@code json} holds; {@link #OFF} for none. */
+        @NonNull
+        static Clock parse(@Nullable JSONObject json) {
+            if (json == null) return OFF;
+            return new Clock(json.optBoolean("on", false), json.optString("face", DEFAULT_FACE),
+                (float) json.optDouble("size", DEFAULT_SIZE), (float) json.optDouble("height", DEFAULT_HEIGHT),
+                json.optInt("colour", 0), json.optInt("measured", 0), json.optBoolean("date", false));
+        }
+
+        private static float unit(float value, float fallback) {
+            if (Float.isNaN(value) || Float.isInfinite(value)) return fallback;
+            return Math.max(0f, Math.min(1f, value));
+        }
+    }
+
     /** What the make and the user chose, saved as {@link #CHOICES_FILE}; immutable. */
     public static final class Choices {
         @NonNull public final Front front;
@@ -90,9 +175,19 @@ public final class LayeredStore {
          * re-makes such a photo from its saved photo.
          */
         public final boolean hard;
+        /** The wallpaper clock; {@link Clock#OFF} for a file without one. */
+        @NonNull public final Clock clock;
+        /** Wallpaper tilt: the layers move as the phone is tilted; false for a file without it. */
+        public final boolean tilt;
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
-                       long createdAtMs, boolean hard) {
+                       long createdAtMs, boolean hard, @NonNull Clock clock) {
+            this(front, model, level, empty, made, createdAtMs, hard, clock, false);
+        }
+
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs, boolean hard, @NonNull Clock clock, boolean tilt) {
+            this.tilt = tilt;
             this.front = front;
             this.model = model;
             this.level = level;
@@ -100,6 +195,25 @@ public final class LayeredStore {
             this.made = made;
             this.createdAtMs = createdAtMs;
             this.hard = hard;
+            this.clock = clock;
+        }
+
+        /** Choices with no wallpaper clock. */
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs, boolean hard) {
+            this(front, model, level, empty, made, createdAtMs, hard, Clock.OFF);
+        }
+
+        /** These choices with {@code next} as the wallpaper clock. */
+        @NonNull
+        public Choices withClock(@NonNull Clock next) {
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, next, tilt);
+        }
+
+        /** These choices with Wallpaper tilt {@code on} or off. */
+        @NonNull
+        public Choices withTilt(boolean on) {
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, on);
         }
 
         /** Choices whose mask is not hardened (the schema before {@link #hard}). */
@@ -110,7 +224,7 @@ public final class LayeredStore {
 
         @NonNull
         public Choices madeNow() {
-            return new Choices(front, model, level, empty, true, createdAtMs, hard);
+            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock, tilt);
         }
 
         @NonNull
@@ -118,7 +232,7 @@ public final class LayeredStore {
             try {
                 JSONObject json = new JSONObject().put("version", SCHEMA_VERSION).put("front", front.stored)
                     .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs)
-                    .put("hard", hard);
+                    .put("hard", hard).put("clock", clock.toJson()).put("tilt", tilt);
                 if (!Float.isNaN(level)) json.put("level", (double) level);
                 return json.toString();
             } catch (JSONException e) {
@@ -136,7 +250,8 @@ public final class LayeredStore {
                 float level = json.has("level") ? (float) json.optDouble("level", Double.NaN) : Float.NaN;
                 return new Choices(Front.parse(json.optString("front", "")), json.optString("model", ""), level,
                     json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L),
-                    json.optBoolean("hard", false));
+                    json.optBoolean("hard", false), Clock.parse(json.optJSONObject("clock")),
+                    json.optBoolean("tilt", false));
             } catch (JSONException e) {
                 return null;
             }
@@ -304,6 +419,34 @@ public final class LayeredStore {
         File tmp = new File(dir, CHOICES_FILE + ".tmp");
         Files.write(tmp.toPath(), choices.toJson().getBytes(StandardCharsets.UTF_8));
         Files.move(tmp.toPath(), new File(dir, CHOICES_FILE).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Saves {@code clock} into {@code dir}'s choices, the rest kept; false when there are none to keep. */
+    @WorkerThread
+    public static boolean writeClock(@NonNull File dir, @NonNull Clock clock) {
+        Choices choices = readChoices(dir);
+        if (choices == null) return false;
+        if (choices.clock.equals(clock)) return true;
+        try {
+            writeChoices(dir, choices.withClock(clock));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Saves Wallpaper tilt {@code on} into {@code dir}'s choices, the rest kept; false when there are none to keep. */
+    @WorkerThread
+    public static boolean writeTilt(@NonNull File dir, boolean on) {
+        Choices choices = readChoices(dir);
+        if (choices == null) return false;
+        if (choices.tilt == on) return true;
+        try {
+            writeChoices(dir, choices.withTilt(on));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** True when {@code dir} holds a made Layered photo: the three layers and choices that say so. */

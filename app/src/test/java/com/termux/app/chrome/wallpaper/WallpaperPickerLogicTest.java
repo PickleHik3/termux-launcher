@@ -241,6 +241,19 @@ public class WallpaperPickerLogicTest {
     }
 
     @Test
+    public void theClockControlsShowOnlyOnceThePhotoIsMade() {
+        assertTrue(LayeredMaking.of(null, new LayeredMaking.Made(false, false), false, 0L, false).clockControls());
+        assertTrue("an empty front keeps the clock, on top",
+            LayeredMaking.of(null, new LayeredMaking.Made(false, true), false, 0L, false).clockControls());
+        assertFalse(LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.RUNNING, "fill", 50, "", ""), null,
+            true, 0L, false).clockControls());
+        assertFalse(LayeredMaking.of(null, null, false, 0L, false).clockControls());
+        // A photo whose choices could not be read opens with the clock off; a saved one as saved.
+        assertFalse(LayeredMaking.openingClock(null).on);
+        assertTrue(LayeredMaking.openingClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE).on);
+    }
+
+    @Test
     public void failedStatesAPlainReasonAndRetries() {
         LayeredMaking.Shown s = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.FAILED, "download", 30,
             "no_space", ""), null, true, 0L, true);

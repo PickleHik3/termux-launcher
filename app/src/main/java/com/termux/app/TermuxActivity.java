@@ -3186,6 +3186,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // them over to it (Start in = Display).
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 mStartOnDisplayPending = false;
+                if (mLayeredPhoto != null) mLayeredPhoto.noteTouch();
                 // A raised control bar (full screen, #426) drops back on a touch outside it.
                 if (mControlBar != null) mControlBar.onWindowTouchDown(ev.getRawX(), ev.getRawY());
             }
@@ -3352,6 +3353,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Live window residency: the rings are rebuilt around the place in front.
         if (mTilingDesktop != null) mTilingDesktop.onResume();
         mHomePress.onResume();
+        // The wallpaper clock ticks only while the launcher is in front.
+        if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
         if (mFirstRunTips != null && mControlBar != null) {
             mControlBar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
         }
@@ -3797,6 +3800,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onPause() {
         LauncherSettings.onLauncherPaused();
+        if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
         // The AI page's tip waits for a launcher in front: one not shown yet is taken back.
         if (mControlBar != null) mControlBar.view().removeCallbacks(mAiPageNudge);
         if (mTilingDesktop != null) mTilingDesktop.onPause();
@@ -5582,7 +5586,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * held. Per frame of a slide: allocates nothing.
      */
     private void placeLayeredPhoto(float offsetPx) {
-        if (mLayeredPhoto == null || mLayeredPhoto.pictures() == null) return;
+        if (mLayeredPhoto == null || !mLayeredPhoto.drawsLayers()) return;
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
             mPaneWallController == null ? null : mPaneWallController.currentPage(),
@@ -5735,7 +5739,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         layeredPhoto().sync(mPreferences == null ? null : mPreferences.getSharedPreferences(),
             shouldUseManagedWallpaperBlurSource(), layeredPlacement(captureRect, facts),
             !reducedMotion);
-        backdrop.setLayeredPictures(layeredPhoto().pictures());
+        layeredPhoto().dress(backdrop);
         placeLayeredPhoto(mWallpaperParallax.offsetPx());
         // In wallpaper mode the ground strip, above this view, carries every page's dim, so a
         // crossfade's two frames are both dimmed by the same layer and never by one that lags;
@@ -9792,10 +9796,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.wall.WallCanvas.legacyFrameSourceInto(facts.managedWidth,
                 facts.managedHeight, captureRect.width(), captureRect.height(), part);
         }
+        // The home view in the frame: the frame less its reach and margins (the wallpaper clock's place).
+        int[] extents = mWallCanvasExtents;
+        int[] home = record == null ? null : new int[] {
+            extents[com.termux.app.wall.WallCanvas.LEFT], extents[com.termux.app.wall.WallCanvas.TOP],
+            captureRect.width() - extents[com.termux.app.wall.WallCanvas.RIGHT],
+            captureRect.height() - extents[com.termux.app.wall.WallCanvas.BOTTOM]};
         return new com.termux.app.chrome.wallpaper.LayeredPhotoPictures.Placement(
             captureRect.width(), captureRect.height(), facts.managedWidth, facts.managedHeight,
             record == null ? 0 : record.photoWidth, record == null ? 0 : record.photoHeight,
-            record == null ? null : record.source, part);
+            record == null ? null : record.source, part, home);
     }
 
     /** The active Layered photo and its pictures; made on first use, released with the activity. */
@@ -9805,7 +9815,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper layeredPhoto() {
         if (mLayeredPhoto == null) {
             Handler main = new Handler(Looper.getMainLooper());
-            mLayeredPhoto = new com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper(getFilesDir(),
+            mLayeredPhoto = new com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper(this,
                 java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
                     Thread thread = new Thread(runnable, "layered-photo-decode");
                     thread.setPriority(Thread.NORM_PRIORITY - 1);
@@ -9814,7 +9824,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 main::post,
                 () -> {
                     if (mWallpaperBackdropView != null && mLayeredPhoto != null) {
-                        mWallpaperBackdropView.setLayeredPictures(mLayeredPhoto.pictures());
+                        mLayeredPhoto.dress(mWallpaperBackdropView);
                         // Landed on a page other than Home page 1: parted there at once.
                         placeLayeredPhoto(mWallpaperParallax.offsetPx());
                     }
@@ -9823,6 +9833,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLayeredPhoto.setGlassHost(com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper
                 .glassHost(main, () -> mChrome == null ? null : mChrome.blurCache(),
                     this::wallpaperRowAtRest));
+            mLayeredPhoto.setInFront(getLifecycle().getCurrentState()
+                .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED));
         }
         return mLayeredPhoto;
     }
@@ -33810,6 +33822,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int boundPlace = bound == 0L || ws == null ? -1 : ws.row.indexOfLinux(ws.windows, bound);
         boolean terminalPage = mPaneWallController.currentPage() == com.termux.app.page.PageKind.TERMINAL;
         mPaneWallController.setLinuxInFront(front != 0L);
+        // Wallpaper tilt runs on a Home page only.
+        if (mLayeredPhoto != null) mLayeredPhoto.setPageKind(mPaneWallController.currentPage());
         mLinuxWindows.bind(bound);
         mLinuxWindows.setTerminalShown(terminalPage);
         mLinuxWindows.setNearFront(terminalPage
