@@ -305,4 +305,16 @@ public class TabStripLayoutTest {
         assertEquals(1, TabStripLayout.insertionAt(tabs, tabs.lefts[1] + 1f));
         assertEquals(3, TabStripLayout.insertionAt(tabs, tabs.content + 10f));
     }
+
+    @Test
+    public void eachButtonCircleFitsTheHeaderPaddingAndCentresOnItsTarget() {
+        TabStripLayout.Header fit = TabStripLayout.header(400f * D, 1, 0, D, 1f);
+        float circle = TabStripLayout.buttonCirclePx(D, 1f);
+        assertEquals(TabStripLayout.heightPx(D, 1f) - 2f * TabStripLayout.INSET_DP * D, circle, EPS);
+        assertTrue(circle <= fit.target - TabStripLayout.GAP_DP * D);
+        for (int k = 0; k < fit.controls(); k++) {
+            assertEquals(fit.controlsLeft + fit.target * k + fit.target / 2f, fit.controlCenterX(k), EPS);
+        }
+        assertEquals(fit.controlsRight() - fit.target / 2f, fit.controlCenterX(fit.controls() - 1), EPS);
+    }
 }

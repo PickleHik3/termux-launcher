@@ -32,7 +32,7 @@ import java.util.Objects;
 /**
  * Every tiled window's header (spec "Adaptive glass terminal tabs", decisions 2026-11-29): a tab
  * group's tabs as capsules, the shown one tinted, or a single window's icon and name as a title
- * (no capsule); the drag handle; and the window buttons or the ⋯ that folds them in one pill,
+ * (no capsule); the drag handle; and the window buttons or the ⋯ that folds them, each in its own circle,
  * drawn by the frame inside its own glass, outline and rim, so
  * the window is one shape. The geometry is {@link TabStripLayout}'s, the labels
  * {@link TabLabels}'; both are asked again only when the width, the corner, the tabs or the shown
@@ -110,7 +110,7 @@ final class TilingTabStrip {
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
     /**
-     * Every capsule's ground (a group's tabs and the buttons' pill): the scheme's raised surface
+     * Every capsule's ground (a group's tabs and each button's circle): the scheme's raised surface
      * tone at this alpha, so a capsule reads on dark and bright wallpapers alike (spec section 03),
      * in light and dark schemes.
      */
@@ -486,23 +486,24 @@ final class TilingTabStrip {
     }
 
     /**
-     * The buttons (Minimize, Maximize, Close) or the ⋯: right-aligned 48dp targets in one pill of
-     * the capsules' material, spanning them at the capsules' height. A pressed one glows in the
-     * accent, fading once let go.
+     * The buttons (Minimize, Maximize, Close) or the ⋯: right-aligned 48dp targets, each icon in
+     * its own circle of the capsules' material, as tall as the capsules. A pressed one glows in
+     * the accent on its circle, fading once let go.
      */
     private void drawControls(@NonNull Canvas canvas, @NonNull TabStripLayout.Header fit, float h,
                               float top, float bottom, float capRadius, float edge) {
         int count = fit.controls();
-        drawCapsule(canvas, fit.controlsLeft, top, fit.controlsRight(), bottom, capRadius, edge);
+        float circle = TabStripLayout.buttonCirclePx(mDensity, mFontScale);
+        float r = circle / 2f;
         float size = BUTTON_ICON_DP * mDensity;
-        float glowRadius = Math.max(0f, (bottom - top) / 2f - TabStripLayout.GAP_DP * mDensity / 2f);
         for (int k = 0; k < count; k++) {
             Button button = buttonAt(fit, k);
-            float cx = fit.controlsLeft + fit.target * (k + 0.5f);
+            float cx = fit.controlCenterX(k);
+            drawCapsule(canvas, cx - r, h / 2f - r, cx + r, h / 2f + r, r, edge);
             float glow = mDownOn == ON_BUTTON && mDownIndex == k && !mMoved ? 1f : mGlowIndex == k ? mGlow : 0f;
             if (glow > 0f) {
                 mFill.setColor(ColorUtils.setAlphaComponent(mAccent, Math.round(GLOW_ALPHA * glow)));
-                canvas.drawCircle(cx, h / 2f, glowRadius, mFill);
+                canvas.drawCircle(cx, h / 2f, Math.max(0f, r - edge), mFill);
             }
             Drawable icon = mButtonIcons[button.ordinal()];
             if (icon == null) continue;

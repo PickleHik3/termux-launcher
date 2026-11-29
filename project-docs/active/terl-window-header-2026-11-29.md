@@ -43,8 +43,9 @@ After round 9 on pong (2026-11-29; these override the spec and the decisions abo
   hairline.
 - **A tab group** keeps its capsules with no underline: the shown tab is marked by its accent tint and its
   label's contrast only, every capsule wearing the same faint ink edge.
-- **Window buttons** sit together in one pill (a capsule of the same material round the whole right-hand
-  group, its corner the capsules' concentric one); the ⋯ fold of a narrow window lives in the same pill.
+- **Window buttons** each sit in their own glass circle (the capsules' material and edge, as tall as the
+  capsules so the header's 10dp padding stays round it, centred on the icon; no pill behind the group); the
+  ⋯ fold of a narrow window is one such circle. Touch targets stay 48dp.
   A pressed button glows in the accent while held and fades over 160 ms once let go; nothing repeats.
 - **Drag handle:** Material's `drag_indicator` laid flat, a short compact glyph (16×10dp) in place of the
   dot matrix, brighter while a drag is on. Its touch target stays 48dp (in a group whose free space is
