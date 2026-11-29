@@ -241,7 +241,9 @@ public class SubjectMemoryGuardTest {
             assertFalse(guard.breached());
             probe.available = 2L * GB;
             probe.available = GB;
-            waitFor(guard::breached);
+            // The guard raises its flag just before it calls back: wait for the call itself.
+            waitFor(() -> breaches.get() == 1);
+            assertTrue(guard.breached());
             assertEquals(1, breaches.get());
             assertEquals(GB, guard.lowestAvailableBytes());
         }
