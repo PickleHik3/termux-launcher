@@ -49,13 +49,20 @@ public final class JoystickSteps {
             mNextAt = -1L;
             return Dir.NONE;
         }
-        Dir way = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? Dir.LEFT : Dir.RIGHT)
-            : (dy < 0 ? Dir.UP : Dir.DOWN);
+        Dir way = dirOf(dx, dy);
         float along = Math.max(Math.abs(dx), Math.abs(dy));
         if (along < mDeflect || way == mHeld) return Dir.NONE;
         mHeld = way;
         mNextAt = nowMs + REPEAT_DELAY_MS;
         return way;
+    }
+
+    /** The way a travel of ({@code dx}, {@code dy}) points: its longer axis; NONE for no travel. */
+    @NonNull
+    public static Dir dirOf(float dx, float dy) {
+        if (dx == 0f && dy == 0f) return Dir.NONE;
+        return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? Dir.LEFT : Dir.RIGHT)
+            : (dy < 0 ? Dir.UP : Dir.DOWN);
     }
 
     /** The held step repeating at {@code nowMs}: the way when it is due, else NONE. */
