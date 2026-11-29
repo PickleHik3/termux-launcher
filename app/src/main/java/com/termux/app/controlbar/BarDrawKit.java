@@ -1,0 +1,63 @@
+package com.termux.app.controlbar;
+
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.os.Build;
+
+import androidx.annotation.NonNull;
+
+/**
+ * What the control bar's drawers share: the density, the two paints and scratch objects (allocated
+ * once, never per frame), and the ink, accent and form the view sets. The view owns the values; a
+ * drawer only reads them.
+ */
+final class BarDrawKit {
+    final float density;
+    /** The user's font scale, as the bar's type was sized with. */
+    float fontScale = 1f;
+    @NonNull final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull final Rect iconBounds = new Rect();
+    @NonNull final RectF scratch = new RectF();
+    /** The capsule glass every capsule is drawn with. */
+    @NonNull final CapsuleGlass capsule;
+    /** The faces of the bar's type ({@link BarType}), made once. */
+    @NonNull final Typeface labelFace = face(BarType.LABEL_WEIGHT);
+    @NonNull final Typeface readingFace = face(BarType.READING_WEIGHT);
+    @NonNull final Typeface segmentFace = face(BarType.SEGMENT_WEIGHT);
+    int ink = 0xFFE6E1E5;
+    int accent = 0xFFA8C7FA;
+    /** The capsules' backing for the ink ({@link ReadingPill#backingColor}), worked out as the ink changes. */
+    int capsuleBacking = ReadingPill.backingColor(0xFFE6E1E5);
+    @NonNull ControlBarForm form = ControlBarForm.TWO_ROWS;
+
+    BarDrawKit(float density) {
+        this.density = density;
+        capsule = new CapsuleGlass(density);
+    }
+
+    float dp(float value) {
+        return value * density;
+    }
+
+    /** {@code sp} in pixels at the bar's density and font scale. */
+    float sp(float sp) {
+        return BarType.px(sp, fontScale, density);
+    }
+
+    float textHeight() {
+        Paint.FontMetrics metrics = text.getFontMetrics();
+        return metrics.descent - metrics.ascent;
+    }
+
+    /** The system face at {@code weight}; before Android 9 the nearest of regular and bold. */
+    @NonNull
+    private static Typeface face(int weight) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return Typeface.create(Typeface.DEFAULT, weight, false);
+        }
+        return Typeface.create(Typeface.DEFAULT, weight >= 600 ? Typeface.BOLD : Typeface.NORMAL);
+    }
+}

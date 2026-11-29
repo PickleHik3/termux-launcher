@@ -6,8 +6,8 @@
     <path
         android:strokeColor="#FF000000"
         android:strokeWidth="1.6"
-        android:pathData="M 9,4.5 H 15 A 2,2 0 0 1 17,6.5 V 19.5 A 2,2 0 0 1 15,21.5 H 9 A 2,2 0 0 1 7,19.5 V 6.5 A 2,2 0 0 1 9,4.5 Z" />
+        android:pathData="M 7.8,8 H 15.2 A 1.8,1.8 0 0 1 17,9.8 V 14.2 A 1.8,1.8 0 0 1 15.2,16 H 7.8 A 1.8,1.8 0 0 1 6,14.2 V 9.8 A 1.8,1.8 0 0 1 7.8,8 Z" />
     <path
         android:fillColor="#FF000000"
-        android:pathData="M 10.7,1.7 H 13.3 A 0.7,0.7 0 0 1 14,2.4 V 4.5 H 10 V 2.4 A 0.7,0.7 0 0 1 10.7,1.7 Z" />
+        android:pathData="M 17.8,10.4 H 18.7 A 0.7,0.7 0 0 1 19.4,11.1 V 12.9 A 0.7,0.7 0 0 1 18.7,13.6 H 17.8 Z" />
 </vector>

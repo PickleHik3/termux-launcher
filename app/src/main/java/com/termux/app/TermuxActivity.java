@@ -3067,6 +3067,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.chrome.GestureNavigation.isActive(this, mTermuxActivityRootView)));
             // Home floats stay on their pages; a focused one gives the keyboard back.
             if (mPaneController != null) mPaneController.releaseHomeFloatFocus();
+            // The App deck goes back to its first app page with the Home page; any other way
+            // back to Home keeps the page the user left.
+            if (mControlBar != null) mControlBar.resetAppPage();
         }
         if (mSuggestionBarView != null) {
             mSuggestionBarView.resetTransientVisualState();
@@ -15395,12 +15398,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The control bar's ink crosses between the two pages' kept faces on the crossing's curve
         // (ADR 0029 sections 8 and 9), never flipping at the landing.
         if (mControlBar != null) {
-            int[] inks = com.termux.app.controlbar.ControlBarLegibility.crossingInks(store, hereKey,
-                thereKey, MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface,
-                    Color.WHITE), mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
-            if (inks != null) {
-                mBarInkHere = inks[0];
-                mBarInkThere = inks[1];
+            com.termux.app.controlbar.ControlBarTint.Result[] ends =
+                com.termux.app.controlbar.ControlBarLegibility.crossing(store, hereKey, thereKey,
+                    controlBarTintColour(), MaterialColors.getColor(this,
+                        com.google.android.material.R.attr.colorOnSurface, Color.WHITE),
+                    mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+            if (ends != null) {
+                mBarInkHere = ends[0].ink;
+                mBarInkThere = ends[1].ink;
+                mBarTintHere = ends[0].layer;
+                mBarTintThere = ends[1].layer;
                 mBarInkBlendOn = true;
             }
         }
@@ -15455,6 +15462,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mBarInkBlendOn;
     @androidx.annotation.ColorInt private int mBarInkHere;
     @androidx.annotation.ColorInt private int mBarInkThere;
+    /** The control bar's tint correction layer at each end of the crossing, blended with its ink. */
+    @androidx.annotation.ColorInt private int mBarTintHere;
+    @androidx.annotation.ColorInt private int mBarTintThere;
     private boolean mTilesInkBlendOn;
     private boolean mPromptInkBlendOn;
     private boolean mKeyboardBlendOn;
@@ -15465,6 +15475,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mBarInkBlendOn && mControlBar != null) {
             mControlBar.showInk(com.termux.app.controlbar.ControlBarLegibility.blend(mBarInkHere,
                 mBarInkThere, share));
+            mControlBar.showTint(com.termux.app.controlbar.ControlBarLegibility.blend(mBarTintHere,
+                mBarTintThere, share));
         }
         if (mLegendBlendOn) {
             applyExtraKeysInk(com.termux.app.glass.LegibilityBlend.color(mLegendInkHere,
@@ -38472,6 +38484,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
             }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
+        mControlBar.setTintSource(this::controlBarTint);
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);
         if (v1DockBackdrop != null) releaseV1DockGlass(v1DockBackdrop);
@@ -38712,7 +38725,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? com.termux.app.controlbar.ControlBarForm.TWO_ROWS : mControlBar.form();
         return com.termux.app.controlbar.ControlBarPlacement.topInsetPx(mBottomKeptPx, stackPx,
             Math.round(controlBarMarginDp() * density),
-            Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form) * density));
+            Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
+                mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
+                    : mControlBar.place()) * density));
     }
 
     /**
@@ -39136,8 +39151,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return false;
             int[] at = new int[2];
             bar.getLocationOnScreen(at);
-            out.set(at[0], at[1], at[0] + bar.getWidth(), at[1] + bar.getHeight());
+            // The row, not the grown bounds: the palette stands in what the morph adds above it.
+            int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
+            out.set(at[0], at[1] + rowTop, at[0] + bar.getWidth(), at[1] + bar.getHeight());
             return true;
+        }
+
+        @Override public boolean barHoldsPalette() {
+            return mControlBar != null && mControlBar.holdsPalette();
+        }
+
+        @Override public void setBarPalette(float px) {
+            if (mControlBar != null) mControlBar.setPalette(px);
+        }
+
+        @Override public float barPaletteDrawnPx() {
+            return mControlBar == null ? 0f : mControlBar.paletteDrawnPx();
+        }
+
+        @Override public float barCornerPx() {
+            return mControlBar == null ? 0f : mControlBar.cornerRadiusPx();
+        }
+
+        @Override public boolean barMorphing() {
+            return mControlBar != null && mControlBar.morphing();
         }
 
         @Override public boolean raiseKeyboard() {
@@ -39323,8 +39360,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int theme = MaterialColors.getColor(TermuxActivity.this,
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
         if (mChrome == null) return theme;
-        return com.termux.app.controlbar.ControlBarLegibility.ink(controlBarFace(), theme,
-            mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+        return controlBarTinted(theme).ink;
+    }
+
+    /**
+     * The control bar's tint correction layer on the page under it (alpha 0 for none), drawn by the
+     * bar over its glass: worked out at rest from the kept face, never in a crossing's frames.
+     */
+    @androidx.annotation.ColorInt
+    private int controlBarTint() {
+        if (mChrome == null) return 0;
+        return controlBarTinted(MaterialColors.getColor(TermuxActivity.this,
+            com.google.android.material.R.attr.colorOnSurface, Color.WHITE)).layer;
+    }
+
+    @NonNull
+    private com.termux.app.controlbar.ControlBarTint.Result controlBarTinted(
+            @androidx.annotation.ColorInt int themeInk) {
+        return com.termux.app.controlbar.ControlBarLegibility.tinted(controlBarFace(),
+            controlBarTintColour(), themeInk, mChrome.ink().target(OnGlass.TARGET_BODY_TEXT));
+    }
+
+    /** The look's tint colour on the control bar's glass: the layer's colour, as Terl's glass mixes it. */
+    @androidx.annotation.ColorInt
+    private int controlBarTintColour() {
+        if (mChrome == null) return 0;
+        com.termux.app.look.TerlLookStore looks = terlLooks();
+        return terlTintedGlass(looks.tint()).tintBase(looks.tintAmountPercent()) & 0x00FFFFFF;
     }
 
     /** The face under the bar's glass on the page under it, kept per page; transparent for none. */
@@ -39426,7 +39488,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBarPinned.add(entry);
                 apps.add(new com.termux.app.controlbar.ControlBarView.PinnedApp(
                     provider.icons().artwork(entry), entry.label != null ? entry.label : "",
-                    entry.appRef.packageName));
+                    entry.appRef.packageName, entry));
             }
             return apps;
         }

@@ -1188,6 +1188,10 @@
     <string name="control_bar_handle">Raise the control bar</string>
     <string name="control_bar_window">%1$s, window %2$d of %3$d</string>
     <string name="control_bar_home_page">Home page %1$d of %2$d</string>
+    <plurals name="control_bar_app_page">
+        <item quantity="one">App page %1$d of %2$d</item>
+        <item quantity="other">App page %1$d of %2$d</item>
+    </plurals>
     <string name="control_bar_kind_terminal">Terminal</string>
     <string name="control_bar_kind_linux_app">Linux app</string>
     <string name="control_bar_kind_display">Display</string>
@@ -2693,6 +2697,10 @@
     <plurals name="palette_meta_results">
         <item quantity="one">%1$d result</item>
         <item quantity="other">%1$d results</item>
+    </plurals>
+    <plurals name="palette_meta_actions">
+        <item quantity="one">%1$d action</item>
+        <item quantity="other">%1$d actions</item>
     </plurals>
 
     <!-- Terminal action titles, shown in the command palette -->

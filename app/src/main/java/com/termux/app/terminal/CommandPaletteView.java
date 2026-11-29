@@ -374,6 +374,29 @@ public final class CommandPaletteView extends View {
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint mMono = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    /** The system sans: the control bar's query line, count chip and tile names. */
+    private final TextPaint mSans = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+    // The tile grid, worn only in the control bar's context (see setTiles); every other context
+    // keeps the ledger rows. Cached per rows list, open width, font scale and density, so a draw
+    // allocates nothing once the arrays have grown to the rows.
+    private boolean mTiles;
+    private boolean mOverBarGlass;
+    private int mTileColumns = 2;
+    private boolean[] mTileEntry = new boolean[0];
+    private float[] mTileTopDp = new float[0];
+    private float[] mTileHeightDp = new float[0];
+    private int[] mTileCol = new int[0];
+    private float mTileContentDp;
+    @Nullable private List<Row> mTileRows;
+    private float mTileWidthKey = -1f;
+    private float mTileScaleKey = -1f;
+    private int mTileFill;
+    private int mTileBorder;
+    private int mTileFocusFill;
+    private int mTileFocusBorder;
+    private int mChipTint;
+    private final RectF mTileRect = new RectF();
     /** A contact's initial: the mono face, bold, in the primary. */
     private final TextPaint mMonogram = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     /** The 1 px round on an app icon's bounds. */
@@ -499,6 +522,7 @@ public final class CommandPaletteView extends View {
         mDensity = context.getResources().getDisplayMetrics().density;
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mMono.setTypeface(Typeface.MONOSPACE);
+        mSans.setTypeface(Typeface.DEFAULT);
         mMonogram.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
         mStroke.setStyle(Paint.Style.STROKE);
         mStroke.setStrokeWidth(HAIRLINE * mDensity);
@@ -579,6 +603,13 @@ public final class CommandPaletteView extends View {
         mMarkOutlineColor = ColorUtils.setAlphaComponent(
             ColorUtils.calculateLuminance(capOverGlass) < 0.5 ? Color.WHITE : Color.BLACK,
             MARK_OUTLINE_ALPHA);
+        // Tiles are a faint wash of the ink with its own hairline; the selected one takes the
+        // scheme accent's tint and outline.
+        mTileFill = ColorUtils.setAlphaComponent(mOnSurface, 15);
+        mTileBorder = ColorUtils.setAlphaComponent(mOnSurface, 26);
+        mTileFocusFill = ColorUtils.setAlphaComponent(mPrimary, 46);
+        mTileFocusBorder = ColorUtils.setAlphaComponent(mPrimary, 200);
+        mChipTint = ColorUtils.setAlphaComponent(mOnSurface, 20);
         // A configuration change can move the font scale under the measured caps.
         measureKeycaps();
         invalidate();
@@ -766,12 +797,111 @@ public final class CommandPaletteView extends View {
     }
 
     private float listContentHeight() {
+        if (mTiles) {
+            ensureTiles();
+            return dp(mTileContentDp);
+        }
         float total = 0f;
         for (int i = 0; i < mRows.size(); i++) total += rowHeight(i);
         return total;
     }
 
+    /**
+     * Wears the tile grid and the sans query line (the control bar's context) or the ledger rows
+     * (every other). Set by the controller on each show, before the rows.
+     */
+    public void setTiles(boolean tiles) {
+        if (mTiles == tiles) return;
+        mTiles = tiles;
+        mTileRows = null;
+        mPlaceholderFitText = null;
+        resetScroll();
+        mActionRects.clear();
+        mAccessibility.invalidateRoot();
+        invalidate();
+    }
+
+    /**
+     * Draws the content only, over the control bar's own glass (its frame is the part of the bar's
+     * outline above its row). Set by the controller on each show.
+     */
+    public void setOverBarGlass(boolean over) {
+        if (mOverBarGlass == over) return;
+        mOverBarGlass = over;
+        invalidate();
+    }
+
+    /** Columns the tiles stand in; 1 outside the tile grid. */
+    public int tileColumns() {
+        if (!mTiles) return 1;
+        ensureTiles();
+        return mTileColumns;
+    }
+
+    /** What the tile grid wants of the results, capped where they scroll inside; 0 for the ledger. */
+    public float wantedResultsHeight() {
+        if (!mTiles) return 0f;
+        ensureTiles();
+        return dp(CommandPaletteTiles.capped(mTileContentDp, CommandPaletteTiles.RESULTS_CAP_DP));
+    }
+
+    /** The width the tiles are laid against: the settled frame's, so they hold still as it sprouts. */
+    private float tileLayoutWidth() {
+        return mOpenFrameWidth > 0f ? mOpenFrameWidth : mFrame.width();
+    }
+
+    /** Re-places the tiles when the rows, the width or the font scale moved; else a compare. */
+    private void ensureTiles() {
+        float width = tileLayoutWidth();
+        float scale = getResources().getConfiguration().fontScale;
+        if (mTileRows == mRows && width == mTileWidthKey && scale == mTileScaleKey) return;
+        int count = mRows.size();
+        if (mTileEntry.length < count) {
+            mTileEntry = new boolean[count];
+            mTileTopDp = new float[count];
+            mTileHeightDp = new float[count];
+            mTileCol = new int[count];
+        }
+        for (int i = 0; i < count; i++) mTileEntry[i] = mRows.get(i).kind == KIND_ENTRY;
+        mTileColumns = CommandPaletteTiles.columnsFor(width, scale, mDensity);
+        mTileContentDp = CommandPaletteTiles.layout(mTileEntry, count, mTileColumns, mTileTopDp,
+            mTileHeightDp, mTileCol);
+        mTileRows = mRows;
+        mTileWidthKey = width;
+        mTileScaleKey = scale;
+    }
+
+    /** Top of row {@code index} from the list's top, unscrolled. */
+    private float contentTop(int index) {
+        if (mTiles) {
+            ensureTiles();
+            return index >= mRows.size() ? dp(mTileContentDp) : dp(mTileTopDp[index]);
+        }
+        float y = 0f;
+        for (int i = 0; i < index; i++) y += rowHeight(i);
+        return y;
+    }
+
+    /** The tile of row {@code index} in view coordinates, scrolled, into {@link #mTileRect}. */
+    private RectF tileRect(int index, float top) {
+        float width = tileLayoutWidth();
+        float gap = dp(CommandPaletteTiles.TILE_GAP_DP);
+        float side = dp(CommandPaletteTiles.SIDE_PAD_DP);
+        if (mTileEntry[index]) {
+            float tileW = (width - 2f * side - (mTileColumns - 1) * gap) / mTileColumns;
+            float left = mFrame.left + side + mTileCol[index] * (tileW + gap);
+            mTileRect.set(left, top, left + tileW, top + dp(mTileHeightDp[index]));
+        } else {
+            mTileRect.set(mFrame.left, top, mFrame.right, top + dp(mTileHeightDp[index]));
+        }
+        return mTileRect;
+    }
+
     private float rowHeight(int index) {
+        if (mTiles) {
+            ensureTiles();
+            return dp(mTileHeightDp[index]);
+        }
         Row row = mRows.get(index);
         if (row.kind != KIND_ENTRY) return dp(CATEGORY_H);
         float height = dp(ROW_PAD_V) * 2f + lineHeight(SIZE_ROW);
@@ -790,10 +920,12 @@ public final class CommandPaletteView extends View {
     protected void onDraw(Canvas canvas) {
         if (mFrame.isEmpty() || mProgress <= 0.001f) return;
 
-        drawSurface(canvas);
+        // Over the control bar's glass the content is all there is: no fill, shadow or rim of its
+        // own, and under the tiles no keycap strip.
+        if (!mOverBarGlass) drawSurface(canvas);
         if (mBodyAlpha > 0.004f) drawBody(canvas);
-        drawRim(canvas);
-        if (mStripAlpha > 0.004f) drawStrip(canvas);
+        if (!mOverBarGlass) drawRim(canvas);
+        if (!mTiles && mStripAlpha > 0.004f) drawStrip(canvas);
     }
 
     // The spec's `0 18px 40px` drop shadow used to be faked with three concentric black rounded
@@ -894,32 +1026,49 @@ public final class CommandPaletteView extends View {
         int save = canvas.save();
         clipToFrame(canvas);
         int alpha = Math.round(255f * mBodyAlpha);
+        // The control bar's query line is the system sans; the other contexts keep the mono.
+        TextPaint t = mTiles ? mSans : mMono;
 
         // One surface, no title bar: the filter row is the top edge, with the crumb and result
         // meta right-aligned inside it instead of on a row of their own.
         float filterBottom = mFrame.top + dp(FILTER_ROW_H);
         drawHairline(canvas, filterBottom, ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26), alpha);
-        mMono.setTextSize(sp(SIZE_FILTER));
-        mMono.setLetterSpacing(0f);
-        mMono.setColor(withBodyAlpha(mPrimary, alpha));
-        float promptBaseline = baseline(mFrame.top, dp(FILTER_ROW_H), mMono);
-        canvas.drawText("❯", mFrame.left + dp(ROW_PAD_LEFT), promptBaseline, mMono);
-        float queryStart = mFrame.left + dp(ROW_PAD_LEFT) + mMono.measureText("❯ ");
+        t.setTextSize(sp(SIZE_FILTER));
+        t.setLetterSpacing(0f);
+        t.setColor(withBodyAlpha(mPrimary, alpha));
+        float promptBaseline = baseline(mFrame.top, dp(FILTER_ROW_H), t);
+        canvas.drawText("❯", mFrame.left + dp(ROW_PAD_LEFT), promptBaseline, t);
+        float queryStart = mFrame.left + dp(ROW_PAD_LEFT) + t.measureText("❯ ");
 
-        mMono.setTextSize(sp(SIZE_META));
-        mMono.setColor(withBodyAlpha(mMeta, alpha));
-        float metaWidth = mMono.measureText(mMetaText);
-        canvas.drawText(mMetaText, mFrame.right - dp(ROW_PAD_RIGHT) - metaWidth,
-            promptBaseline, mMono);
+        t.setTextSize(sp(SIZE_META));
+        t.setColor(withBodyAlpha(mMeta, alpha));
+        float metaWidth = t.measureText(mMetaText);
+        if (mTiles && metaWidth > 0f) {
+            // The count reads as a small chip at the line's end.
+            float chipPad = dp(8f);
+            float chipH = lineHeightOf(t) + dp(6f);
+            float chipRight = mFrame.right - dp(ROW_PAD_RIGHT);
+            float chipMid = mFrame.top + dp(FILTER_ROW_H) / 2f;
+            mRect.set(chipRight - metaWidth - 2f * chipPad, chipMid - chipH / 2f, chipRight,
+                chipMid + chipH / 2f);
+            mFill.setShader(null);
+            mFill.setColor(withBodyAlpha(mChipTint, alpha));
+            canvas.drawRoundRect(mRect, chipH / 2f, chipH / 2f, mFill);
+            canvas.drawText(mMetaText, mRect.left + chipPad, promptBaseline, t);
+            metaWidth += 2f * chipPad;
+        } else {
+            canvas.drawText(mMetaText, mFrame.right - dp(ROW_PAD_RIGHT) - metaWidth,
+                promptBaseline, t);
+        }
         float queryEnd = mFrame.right - dp(ROW_PAD_RIGHT)
             - (metaWidth > 0f ? metaWidth + dp(8f) : 0f);
 
         if (!mCrumb.isEmpty()) {
-            mMono.setTextSize(sp(SIZE_CRUMB));
-            mMono.setColor(withBodyAlpha(mOnSurfaceVariant, alpha));
-            String crumb = ellipsize(mMono, "/ " + mCrumb, (queryEnd - queryStart) * 0.5f);
-            float crumbWidth = mMono.measureText(crumb);
-            canvas.drawText(crumb, queryEnd - crumbWidth, promptBaseline, mMono);
+            t.setTextSize(sp(SIZE_CRUMB));
+            t.setColor(withBodyAlpha(mOnSurfaceVariant, alpha));
+            String crumb = ellipsize(t, "/ " + mCrumb, (queryEnd - queryStart) * 0.5f);
+            float crumbWidth = t.measureText(crumb);
+            canvas.drawText(crumb, queryEnd - crumbWidth, promptBaseline, t);
             queryEnd -= crumbWidth + dp(8f);
         }
 
@@ -929,20 +1078,20 @@ public final class CommandPaletteView extends View {
         float textStart = showPlaceholder ? queryStart + dp(CARET_W) + dp(5f) : queryStart;
         if (showPlaceholder) {
             // The hint reads from its start, so it shortens at its end; typed text keeps its end.
-            mMono.setTextSize(placeholderTextSize(textStart - mFrame.left,
+            t.setTextSize(placeholderTextSize(t, textStart - mFrame.left,
                 metaWidth > 0f ? metaWidth + dp(8f) : 0f));
-            mMono.setColor(withBodyAlpha(mMeta, alpha));
-            canvas.drawText(ellipsize(mMono, mQueryPlaceholder, queryEnd - textStart),
-                textStart, promptBaseline, mMono);
-            mMono.setTextSize(sp(SIZE_FILTER));
+            t.setColor(withBodyAlpha(mMeta, alpha));
+            canvas.drawText(ellipsize(t, mQueryPlaceholder, queryEnd - textStart),
+                textStart, promptBaseline, t);
+            t.setTextSize(sp(SIZE_FILTER));
         } else {
-            mMono.setTextSize(sp(SIZE_FILTER));
-            mMono.setColor(withBodyAlpha(mOnSurface, alpha));
-            canvas.drawText(ellipsizeStart(mMono, mQuery, queryEnd - textStart),
-                textStart, promptBaseline, mMono);
+            t.setTextSize(sp(SIZE_FILTER));
+            t.setColor(withBodyAlpha(mOnSurface, alpha));
+            canvas.drawText(ellipsizeStart(t, mQuery, queryEnd - textStart),
+                textStart, promptBaseline, t);
         }
         drawCaret(canvas, showPlaceholder ? queryStart
-            : queryStart + Math.min(measureToCursor(mMono, mQuery), queryEnd - queryStart),
+            : queryStart + Math.min(measureToCursor(t, mQuery), queryEnd - queryStart),
             promptBaseline, alpha);
 
         float listBottom = listBottom();
@@ -961,14 +1110,14 @@ public final class CommandPaletteView extends View {
      * @param lead     frame edge to where the hint starts
      * @param trailing room the meta text takes at the right, gap included
      */
-    private float placeholderTextSize(float lead, float trailing) {
+    private float placeholderTextSize(@NonNull TextPaint paint, float lead, float trailing) {
         float frameWidth = mOpenFrameWidth > 0f ? mOpenFrameWidth : mFrame.width();
         if (frameWidth == mPlaceholderFitWidth && mQueryPlaceholder.equals(mPlaceholderFitText))
             return mPlaceholderSize;
         float available = frameWidth - lead - dp(ROW_PAD_RIGHT) - trailing;
         float full = sp(SIZE_FILTER);
-        mMono.setTextSize(full);
-        float natural = mMono.measureText(mQueryPlaceholder);
+        paint.setTextSize(full);
+        float natural = paint.measureText(mQueryPlaceholder);
         mPlaceholderSize = natural <= available || available <= 0f ? full
             : Math.max(sp(SIZE_PLACEHOLDER_MIN), full * available / natural);
         mPlaceholderFitWidth = frameWidth;
@@ -1029,6 +1178,18 @@ public final class CommandPaletteView extends View {
             canvas.drawRect(mFrame.left, bottom - dp(BOTTOM_FADE_H), mFrame.right, bottom, mFill);
             mFill.setShader(null);
         }
+        if (mTiles) {
+            ensureTiles();
+            for (int i = 0; i < mRows.size(); i++) {
+                float y = top - mScrollOffset + dp(mTileTopDp[i]);
+                float height = dp(mTileHeightDp[i]);
+                if (y + height < top || y > bottom) continue;
+                if (mTileEntry[i]) drawTile(canvas, mRows.get(i), i, y, alpha);
+                else drawRow(canvas, mRows.get(i), i, y, height, alpha);
+            }
+            canvas.restoreToCount(save);
+            return;
+        }
         float y = top - mScrollOffset;
         for (int i = 0; i < mRows.size(); i++) {
             float height = rowHeight(i);
@@ -1050,8 +1211,7 @@ public final class CommandPaletteView extends View {
             mScrollOffset = 0f;
             return;
         }
-        float focusTop = 0f;
-        for (int i = 0; i < mFocusIndex && i < mRows.size(); i++) focusTop += rowHeight(i);
+        float focusTop = contentTop(Math.min(mFocusIndex, mRows.size()));
         float focusBottom = focusTop
             + (mFocusIndex < mRows.size() ? rowHeight(mFocusIndex) : 0f) + dp(VIEWPORT_BOTTOM_SLACK);
         float offset = mScrollOffset;
@@ -1120,6 +1280,59 @@ public final class CommandPaletteView extends View {
         if (row.action != null) {
             drawActionChip(canvas, row.action, mActionRects.get(index), alpha);
         }
+    }
+
+    /**
+     * One result as a tile: its icon and its name on a single line, ellipsized, over a faint wash
+     * and hairline; the selected tile wears the accent's tint and outline. The contact's call
+     * glyph sits at the end of its tile, the name giving way first.
+     */
+    private void drawTile(@NonNull Canvas canvas, @NonNull Row row, int index, float top,
+                          int alpha) {
+        RectF tile = tileRect(index, top);
+        boolean focused = index == mFocusIndex;
+        int rowAlpha = row.enabled ? alpha : alpha / 2;
+        float radius = dp(CommandPaletteTiles.TILE_RADIUS_DP);
+        mFill.setShader(null);
+        mFill.setColor(withBodyAlpha(focused ? mTileFocusFill : mTileFill, alpha));
+        canvas.drawRoundRect(tile, radius, radius, mFill);
+        mStroke.setColor(withBodyAlpha(focused ? mTileFocusBorder : mTileBorder, alpha));
+        float inset = mStroke.getStrokeWidth() / 2f;
+        float left = tile.left;
+        float right = tile.right;
+        float tileTop = tile.top;
+        float tileBottom = tile.bottom;
+        mRect.set(left + inset, tileTop + inset, right - inset, tileBottom - inset);
+        canvas.drawRoundRect(mRect, radius - inset, radius - inset, mStroke);
+
+        float pad = dp(CommandPaletteTiles.TILE_PAD_DP);
+        float textLeft = left + pad;
+        if (row.icon != null) {
+            float size = dp(CommandPaletteTiles.ICON_DP);
+            float iconTop = tileTop + (tileBottom - tileTop - size) / 2f;
+            Drawable icon = row.icon;
+            int previous = icon.getAlpha();
+            icon.setBounds(Math.round(textLeft), Math.round(iconTop),
+                Math.round(textLeft + size), Math.round(iconTop + size));
+            icon.setAlpha(rowAlpha);
+            icon.draw(canvas);
+            icon.setAlpha(previous);
+            textLeft += size + dp(CommandPaletteTiles.ICON_GAP_DP);
+        }
+        float textRight = right - pad;
+        if (row.action != null) {
+            float chip = dp(ACTION_CHIP_DP);
+            float chipTop = tileTop + (tileBottom - tileTop - chip) / 2f;
+            mActionRects.put(index, new RectF(textRight - chip, chipTop, textRight, chipTop + chip));
+            textRight -= chip + dp(CAP_GAP);
+        }
+        mSans.setTextSize(sp(SIZE_ROW));
+        mSans.setColor(withBodyAlpha(row.enabled ? mOnSurface : mMeta, rowAlpha));
+        float baseline = baseline(tileTop, tileBottom - tileTop, mSans);
+        canvas.drawText(ellipsize(mSans, row.primary, textRight - textLeft), textLeft, baseline,
+            mSans);
+        if (row.action != null)
+            drawActionChip(canvas, row.action, mActionRects.get(index), alpha);
     }
 
     /**
@@ -1329,7 +1542,7 @@ public final class CommandPaletteView extends View {
      * padding, insets and gaps: a glyph or mark keeps its size.
      */
     private void layoutKeycaps() {
-        int count = mFrame.isEmpty() ? 0 : mKeycaps.size();
+        int count = mFrame.isEmpty() || mTiles ? 0 : mKeycaps.size();
         mCapCount = count;
         if (count == 0) return;
         if (mCapLeft.length < count) {
@@ -1483,7 +1696,7 @@ public final class CommandPaletteView extends View {
     private void scheduleLongPress(float x, float y) {
         cancelPendingLongPress();
         if (!inList(x, y)) return;
-        final int index = rowIndexAt(y);
+        final int index = rowIndexAt(x, y);
         if (index < 0 || !mRows.get(index).isSelectable()) return;
         mLongPress = () -> {
             mLongPress = null;
@@ -1542,7 +1755,7 @@ public final class CommandPaletteView extends View {
             mCallbacks.onOutsideTapped();
             return;
         }
-        int index = rowIndexAt(y);
+        int index = rowIndexAt(x, y);
         if (index >= 0 && mRows.get(index).isSelectable()) mCallbacks.onRowTapped(index);
     }
 
@@ -1578,9 +1791,20 @@ public final class CommandPaletteView extends View {
         return nearest;
     }
 
-    /** Row under {@code y} in the scrolled list, or -1 when the point is outside it. */
-    private int rowIndexAt(float y) {
+    /** Row under the point in the scrolled list, or -1 when it is outside the list or between tiles. */
+    private int rowIndexAt(float x, float y) {
         if (y < listTop() || y > listBottom()) return -1;
+        if (mTiles) {
+            ensureTiles();
+            float base = listTop() - mScrollOffset;
+            for (int i = 0; i < mRows.size(); i++) {
+                float top = base + dp(mTileTopDp[i]);
+                if (y < top || y >= top + dp(mTileHeightDp[i])) continue;
+                RectF tile = tileRect(i, top);
+                return x >= tile.left && x <= tile.right ? i : -1;
+            }
+            return -1;
+        }
         float rowY = listTop() - mScrollOffset;
         for (int i = 0; i < mRows.size(); i++) {
             float height = rowHeight(i);
@@ -1745,9 +1969,23 @@ public final class CommandPaletteView extends View {
 
     /** Top of row {@code index} in view coordinates, scrolled. */
     private float rowTop(int index) {
-        float y = listTop() - mScrollOffset;
-        for (int i = 0; i < index; i++) y += rowHeight(i);
-        return y;
+        return listTop() - mScrollOffset + contentTop(index);
+    }
+
+    /** Whether row {@code index} draws a call chip. */
+    private boolean hasChip(int index) {
+        return mRows.get(index).action != null && true;
+    }
+
+    /** Row {@code index}'s call chip as drawn, for hit-testing and the screen reader. */
+    @NonNull
+    private RectF a11yChipRect(int index) {
+        if (!mTiles) return chipRect(rowTop(index), mFrame.right - dp(ROW_PAD_RIGHT));
+        RectF tile = tileRect(index, rowTop(index));
+        float chip = dp(ACTION_CHIP_DP);
+        float chipTop = tile.top + (tile.height() - chip) / 2f;
+        float right = tile.right - dp(CommandPaletteTiles.TILE_PAD_DP);
+        return new RectF(right - chip, chipTop, right, chipTop + chip);
     }
 
     private static void roundOut(@NonNull RectF in, @NonNull Rect out) {
@@ -1778,10 +2016,10 @@ public final class CommandPaletteView extends View {
             if (!mFrame.contains(x, y)) return HOST_ID;
             if (y < listTop()) return A11Y_FIELD;
             if (mArgumentMode && y > listBottom()) return A11Y_ARGUMENT;
-            int row = rowIndexAt(y);
+            int row = rowIndexAt(x, y);
             if (row < 0) return HOST_ID;
-            if (mRows.get(row).action != null) {
-                RectF chip = chipRect(rowTop(row), mFrame.right - dp(ROW_PAD_RIGHT));
+            if (hasChip(row)) {
+                RectF chip = a11yChipRect(row);
                 if (chip.contains(x, y)) return A11Y_CHIP_BASE + row;
             }
             return A11Y_ROW_BASE + row;
@@ -1794,7 +2032,7 @@ public final class CommandPaletteView extends View {
             if (mArgumentMode) ids.add(A11Y_ARGUMENT);
             for (int i = 0; i < mRows.size(); i++) {
                 ids.add(A11Y_ROW_BASE + i);
-                if (mRows.get(i).action != null) ids.add(A11Y_CHIP_BASE + i);
+                if (hasChip(i)) ids.add(A11Y_CHIP_BASE + i);
             }
             layoutKeycaps();
             for (int i = 0; i < mCapCount; i++) ids.add(A11Y_CAP_BASE + i);
@@ -1824,7 +2062,7 @@ public final class CommandPaletteView extends View {
                 node.setFocusable(true);
             } else if (id >= A11Y_CHIP_BASE) {
                 int row = id - A11Y_CHIP_BASE;
-                RectF chip = chipRect(rowTop(row), mFrame.right - dp(ROW_PAD_RIGHT));
+                RectF chip = a11yChipRect(row);
                 roundOut(chip, bounds);
                 node.setClassName("android.widget.Button");
                 node.setText(getContext().getString(R.string.palette_a11y_call));
@@ -1836,7 +2074,8 @@ public final class CommandPaletteView extends View {
                 int index = id - A11Y_ROW_BASE;
                 Row row = mRows.get(index);
                 float top = rowTop(index);
-                mTemp.set(mFrame.left, top, mFrame.right, top + rowHeight(index));
+                if (mTiles && mTileEntry[index]) mTemp.set(tileRect(index, top));
+                else mTemp.set(mFrame.left, top, mFrame.right, top + rowHeight(index));
                 RectF viewport = new RectF(mFrame.left, listTop(), mFrame.right, listBottom());
                 // A row scrolled out of the list keeps its own bounds; the helper marks it hidden.
                 if (!mTemp.intersect(viewport)) mTemp.set(mFrame.left, top, mFrame.right,

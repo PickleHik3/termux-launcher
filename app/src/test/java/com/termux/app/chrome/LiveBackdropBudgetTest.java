@@ -53,7 +53,7 @@ public class LiveBackdropBudgetTest {
     public void theBarsRefractionPassFitsInsideItsPicturesShare() {
         int width = LiveBackdrop.BUDGET_SCREEN_WIDTH;
         float density = 3.5f;
-        int height = Math.round((com.termux.app.controlbar.ControlBarPlacement.HEIGHT_DP + 48f + 1f)
+        int height = Math.round((com.termux.app.controlbar.ControlBarPlacement.HOME_HEIGHT_DP + 48f + 1f)
             * density);
         long blur = LiveBackdrop.layerBytes(width, height);
         long pass = TerlGlassWear.refractionBytes(width, height);

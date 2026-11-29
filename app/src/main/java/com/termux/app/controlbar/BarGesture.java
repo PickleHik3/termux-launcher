@@ -37,6 +37,33 @@ public final class BarGesture {
         return startedOnSearch ? Target.AZ_RAIL : Target.WORKSPACE_LIST;
     }
 
+    /** Who a decided movement belongs to, given where it started ({@link #ownerFor}). */
+    public enum Owner {
+        /** It has not moved past the slop yet: a tap or a hold may still follow. */
+        UNDECIDED,
+        /** A slide up: the Workspace list, or the A–Z rail from Search ({@link #targetFor}). */
+        SLIDE_UP,
+        /** A sideways swipe that started on Home's App deck with more than one app page: it flips them. */
+        APP_PAGES,
+        /** Anything else: the bar's own touch (the marks' slide, or a tap spent by moving). */
+        BAR
+    }
+
+    /**
+     * Who a movement of {@code kind}, {@code dx} and {@code dy} from the press, belongs to. Up wins
+     * first, as it always has; a mostly sideways one that started on the App deck flips app pages
+     * when there is more than one; everything else stays the bar's own, so the marks' slide, a
+     * tap, a hold and a swipe off the deck behave as before. Pure.
+     */
+    @NonNull
+    public static Owner ownerFor(@NonNull Kind kind, float dx, float dy, boolean startedOnDeck,
+                                 int appPages) {
+        if (kind == Kind.UNDECIDED) return Owner.UNDECIDED;
+        if (kind == Kind.SLIDE_UP) return Owner.SLIDE_UP;
+        if (startedOnDeck && appPages > 1 && Math.abs(dx) >= Math.abs(dy)) return Owner.APP_PAGES;
+        return Owner.BAR;
+    }
+
     /**
      * A slide up that let go within this long of raising the Workspace list was a quick swipe, not
      * a slide to a row, in ms.

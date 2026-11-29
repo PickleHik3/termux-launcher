@@ -1,0 +1,111 @@
+package com.termux.app.controlbar;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
+
+import com.termux.app.launcher.notifications.NotificationDots;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Draws the control bar's tool glyphs and the pinned apps' icons, and the one icon routine the
+ * other drawers share ({@link #drawIcon}). It draws what the view placed; it never lays out.
+ */
+final class ToolDrawer {
+    static final float TOOL_ICON_DP = 20f;
+    static final float TOOL_CORNER_DP = 14f;
+    static final float PINNED_ICON_DP = 30f;
+    @NonNull private final BarDrawKit mKit;
+    @NonNull private final Paint mFill;
+    @NonNull private final Rect mIconBounds;
+    @NonNull private final Map<ControlBarTool, Drawable> mToolIcons;
+    @NonNull private final List<RectF> mToolCells;
+    @NonNull private final List<ControlBarTool> mToolOrder;
+    @NonNull private final List<RectF> mPinnedCells;
+    @NonNull private final float[] mDotXY = new float[2];
+    @NonNull private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final RectF mLit = new RectF();
+    /** How far the lit tool's disc stands in from its cell: a capsule's cells fill its height. */
+    private float mLitInsetPx;
+
+    ToolDrawer(@NonNull BarDrawKit kit, @NonNull Map<ControlBarTool, Drawable> toolIcons,
+               @NonNull List<RectF> toolCells, @NonNull List<ControlBarTool> toolOrder,
+               @NonNull List<RectF> pinnedCells) {
+        mKit = kit;
+        mFill = kit.fill;
+        mIconBounds = kit.iconBounds;
+        mToolIcons = toolIcons;
+        mToolCells = toolCells;
+        mToolOrder = toolOrder;
+        mPinnedCells = pinnedCells;
+    }
+
+    private float dp(float value) {
+        return mKit.dp(value);
+    }
+
+    /** The lit disc's inset from its cell; the Workspace's capsules set it, every other form 0. */
+    void setLitInset(float px) {
+        mLitInsetPx = Math.max(0f, px);
+    }
+
+    /**
+     * The tools (the lit one in the accent) and then the pinned apps, as the view placed them;
+     * {@code pinnedToo} false leaves the pinned apps to Home's App deck ({@link DeckDrawer}).
+     */
+    void draw(@NonNull Canvas canvas, @Nullable ControlBarTool litTool,
+              @NonNull List<ControlBarView.PinnedApp> pinned, @NonNull Set<String> dotPackages,
+              boolean pinnedToo) {
+        for (int i = 0; i < mToolCells.size(); i++) {
+            boolean lit = mToolOrder.get(i) == litTool;
+            if (lit) {
+                RectF cell = mToolCells.get(i);
+                mLit.set(cell.left + mLitInsetPx, cell.top + mLitInsetPx, cell.right - mLitInsetPx,
+                    cell.bottom - mLitInsetPx);
+                float r = Math.min(mLit.width(), mLit.height()) / 2f;
+                mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, 51));
+                canvas.drawRoundRect(mLit, r, r, mFill);
+            }
+            drawIcon(canvas, mToolIcons.get(mToolOrder.get(i)), mToolCells.get(i), dp(TOOL_ICON_DP),
+                lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220));
+        }
+        if (!pinnedToo) return;
+        for (int i = 0; i < mPinnedCells.size(); i++) {
+            Drawable icon = pinned.get(i).icon;
+            if (icon == null) continue;
+            RectF cell = mPinnedCells.get(i);
+            int size = Math.round(dp(PINNED_ICON_DP));
+            int l = Math.round(cell.centerX() - size / 2f);
+            int t = Math.round(cell.centerY() - size / 2f);
+            icon.setBounds(l, t, l + size, t + size);
+            icon.draw(canvas);
+            if (NotificationDots.shows(true, pinned.get(i).packageName, dotPackages)) {
+                float r = NotificationDots.radiusPx(size, mKit.density);
+                NotificationDots.centre(l, t, l + size, t + size, mDotXY);
+                mDotPaint.setColor(mKit.accent);
+                canvas.drawCircle(mDotXY[0], mDotXY[1], r, mDotPaint);
+            }
+        }
+    }
+
+    void drawIcon(@NonNull Canvas canvas, @Nullable Drawable icon, @NonNull RectF cell,
+                          float size, int color) {
+        if (icon == null || size <= 0f) return;
+        int s = Math.round(size);
+        int l = Math.round(cell.centerX() - s / 2f);
+        int t = Math.round(cell.centerY() - s / 2f);
+        mIconBounds.set(l, t, l + s, t + s);
+        icon.setBounds(mIconBounds);
+        icon.setTint(color);
+        icon.draw(canvas);
+    }
+}

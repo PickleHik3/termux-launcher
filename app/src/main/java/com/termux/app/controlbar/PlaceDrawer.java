@@ -1,0 +1,145 @@
+package com.termux.app.controlbar;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
+
+import com.termux.R;
+import com.termux.app.tiling.WindowKind;
+
+import java.util.Map;
+
+import static com.termux.app.controlbar.ControlBarView.BADGE_ICON_DP;
+import static com.termux.app.controlbar.ControlBarView.BADGE_LABEL_GAP_DP;
+
+/** Draws the place badge: Home's pill or a Workspace's chip, on a row or down the rail. */
+final class PlaceDrawer {
+    /** The longest a badge's label runs, in dp, before it is cut with an ellipsis. */
+    static final float BADGE_LABEL_MAX_DP = 112f;
+    /** The rows {@link #mBadgeLabel} was cut for, so a draw allocates nothing. */
+    @Nullable private ControlBarRows mBadgeLabelRows;
+    @Nullable private String mBadgeLabel;
+    @NonNull private final Context mContext;
+    @NonNull private final BarDrawKit mKit;
+    @NonNull private final Paint mFill;
+    @NonNull private final Paint mText;
+    @NonNull private final RectF mScratch;
+    @NonNull private final RectF mBadge;
+    @Nullable private final Drawable mHomeIcon;
+    @NonNull private final Map<WindowKind, Drawable> mKindIcons;
+    @NonNull private final ToolDrawer mTools;
+
+    PlaceDrawer(@NonNull Context context, @NonNull BarDrawKit kit, @NonNull RectF badge,
+                @Nullable Drawable homeIcon, @NonNull Map<WindowKind, Drawable> kindIcons,
+                @NonNull ToolDrawer tools) {
+        mContext = context;
+        mKit = kit;
+        mFill = kit.fill;
+        mText = kit.text;
+        mScratch = kit.scratch;
+        mBadge = badge;
+        mHomeIcon = homeIcon;
+        mKindIcons = kindIcons;
+        mTools = tools;
+    }
+
+    private float dp(float value) {
+        return mKit.dp(value);
+    }
+
+    private float textHeight() {
+        return mKit.textHeight();
+    }
+
+    String badgeLabel(@NonNull ControlBarRows rows) {
+        if (mKit.form != ControlBarForm.TWO_ROWS) return null;
+        if (rows == mBadgeLabelRows) return mBadgeLabel;
+        String label = rows.home ? mContext.getString(R.string.page_switch_home) : rows.placeName;
+        if (label != null) {
+            float max = dp(BADGE_LABEL_MAX_DP);
+            if (mText.measureText(label) > max) {
+                int keep = label.length();
+                while (keep > 1 && mText.measureText(label, 0, keep) + mText.measureText("…") > max) keep--;
+                label = label.substring(0, keep).trim() + "…";
+            }
+        }
+        mBadgeLabelRows = rows;
+        mBadgeLabel = label;
+        return label;
+    }
+
+    /**
+     * The place badge: its number, icon and name in the bar's ink, on a backing away from the ink
+     * ({@link PlacePill}) under the accent's tint, so they read whatever the pill stands on (pong
+     * round 4: the bar's ink, chosen on the shared measurement, was 1.45:1 on Home 2's pale end).
+     */
+    void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows, int placeBacking) {
+        if (mBadge.isEmpty()) return;
+        float corner = Math.min(mBadge.width(), mBadge.height()) / 2f;
+        mKit.capsule.drawFill(canvas, mBadge, corner, placeBacking);
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
+        canvas.drawRoundRect(mBadge, corner, corner, mFill);
+        mKit.capsule.drawFinish(canvas, mBadge, corner, mKit.ink, CapsuleLook.Role.PLACE);
+        float iconSize = dp(BADGE_ICON_DP);
+        float x = mBadge.left + dp(8f);
+        Drawable icon = rows.home ? mHomeIcon : rows.badgeKind == null ? null : mKindIcons.get(rows.badgeKind);
+        if (mKit.form.isRail()) {
+            drawRailBadge(canvas, rows, icon, iconSize);
+            return;
+        }
+        if (!rows.home) {
+            String number = String.valueOf(rows.workspaceNumber);
+            mText.setColor(mKit.ink);
+            Paint.FontMetrics metrics = mText.getFontMetrics();
+            float baseline = mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f;
+            canvas.drawText(number, x, baseline, mText);
+            x += mText.measureText(number) + dp(6f);
+        }
+        if (icon != null) {
+            mScratch.set(x, mBadge.centerY() - iconSize / 2f, x + iconSize, mBadge.centerY() + iconSize / 2f);
+            mTools.drawIcon(canvas, icon, mScratch, iconSize, mKit.ink);
+            x += iconSize;
+        }
+        String label = badgeLabel(rows);
+        if (label != null) {
+            mText.setColor(mKit.ink);
+            Paint.FontMetrics metrics = mText.getFontMetrics();
+            canvas.drawText(label, x + dp(BADGE_LABEL_GAP_DP),
+                mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f, mText);
+        }
+    }
+
+    /** The rail's badge: the Workspace's number above its icon, each centred. */
+    private void drawRailBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows,
+                               @Nullable Drawable icon, float iconSize) {
+        float cx = mBadge.centerX();
+        if (rows.home || rows.badgeKind == null) {
+            if (!rows.home) {
+                String number = String.valueOf(rows.workspaceNumber);
+                mText.setColor(mKit.ink);
+                Paint.FontMetrics metrics = mText.getFontMetrics();
+                canvas.drawText(number, cx - mText.measureText(number) / 2f,
+                    mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f, mText);
+            } else if (icon != null) {
+                mScratch.set(cx - iconSize / 2f, mBadge.centerY() - iconSize / 2f, cx + iconSize / 2f,
+                    mBadge.centerY() + iconSize / 2f);
+                mTools.drawIcon(canvas, icon, mScratch, iconSize, mKit.ink);
+            }
+            return;
+        }
+        String number = String.valueOf(rows.workspaceNumber);
+        mText.setColor(mKit.ink);
+        Paint.FontMetrics metrics = mText.getFontMetrics();
+        float top = mBadge.top + dp(6f);
+        canvas.drawText(number, cx - mText.measureText(number) / 2f, top - metrics.ascent, mText);
+        float iconTop = top + textHeight() + dp(4f);
+        mScratch.set(cx - iconSize / 2f, iconTop, cx + iconSize / 2f, iconTop + iconSize);
+        if (icon != null) mTools.drawIcon(canvas, icon, mScratch, iconSize, mKit.ink);
+    }
+}
