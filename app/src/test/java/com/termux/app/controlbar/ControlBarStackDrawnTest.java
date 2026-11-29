@@ -98,6 +98,9 @@ public class ControlBarStackDrawnTest {
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        // These are the rests: the state morph lands at once (ControlBarMorphTest has the motion).
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
         host = new RelativeLayout(activity);
         activity.setContentView(host);
         stack = new LinearLayout(activity);

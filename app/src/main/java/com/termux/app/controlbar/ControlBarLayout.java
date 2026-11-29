@@ -180,6 +180,8 @@ public final class ControlBarLayout {
         stack.addOnLayoutChangeListener(relaid);
         // Home's A–Z joining the bar (or leaving it) changes its thickness: laid out again.
         bar.setAzRowListener(this::post);
+        // The morph's bounds grow at its start and shrink at its end: laid out once each.
+        bar.setMorphListener(this::post);
         host.addOnLayoutChangeListener(relaid);
     }
 
@@ -194,6 +196,8 @@ public final class ControlBarLayout {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         mBar.setForm(formNow());
         apply(params, mBar.form());
+        addRoomAnchor();
+        syncRoomAnchor(mBar.form());
         mBar.setFlush(!mBar.form().isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
         syncWorkspaces(mBar.form());
         return params;
@@ -205,8 +209,9 @@ public final class ControlBarLayout {
         boolean landscape = mHost.getResources().getConfiguration().orientation
             == Configuration.ORIENTATION_LANDSCAPE;
         mTypingSeen = mLauncher.launcherKeyboardShown();
-        return ControlBarForm.of(landscape, mTypingSeen || mLauncher.phoneKeyboardShown(),
-            mLauncher.terminalMode());
+        // The palette in the bar's glass stands on the one row, with the keyboard up or down.
+        return ControlBarForm.of(landscape, mTypingSeen || mLauncher.phoneKeyboardShown()
+            || mBar.paletteOpen(), mLauncher.terminalMode());
     }
 
     /**
@@ -281,6 +286,7 @@ public final class ControlBarLayout {
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) bar.getLayoutParams();
         boolean moved = apply(params, form);
         if (moved) bar.setLayoutParams(params);
+        syncRoomAnchor(form);
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
         syncWorkspaces(form);
         syncHandle();
@@ -472,7 +478,10 @@ public final class ControlBarLayout {
         boolean rail = form.isRail();
         boolean onLeft = rail && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         int width = rail ? thickness : ViewGroup.LayoutParams.MATCH_PARENT;
-        int height = rail ? ViewGroup.LayoutParams.MATCH_PARENT : thickness;
+        // A row's bounds are the morph's (ControlBarMorph.Run#boundsPx): its room at rest, the
+        // larger end while it morphs, its room and the palette's part while the palette is open.
+        int height = rail ? ViewGroup.LayoutParams.MATCH_PARENT
+            : Math.max(thickness, mBar.morphBoundsPx());
         int edge = rail ? railEdgeMarginPx(onLeft, side) : side;
         int left = rail && !onLeft ? 0 : edge;
         int right = rail && onLeft ? 0 : edge;
@@ -511,7 +520,11 @@ public final class ControlBarLayout {
         // Full screen: nothing of the bar's room is kept; the stack's own still is.
         boolean over = mFullScreen;
         boolean standOnStack = rail || over;
-        int above = standOnStack ? 0 : bar;
+        // Above a row they end on its room (ControlBarMorph.roomDp, the room anchor laid out as the
+        // bar's rest), not its bounds: the palette's part of the outline floats over their foot,
+        // and a morph's bounds never resize them.
+        View room = roomAnchor();
+        int above = standOnStack ? 0 : room != null ? room.getId() : bar;
         int leftOf = rail && !onLeft && !over ? bar : 0;
         int rightOf = onLeft && !over ? bar : 0;
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
@@ -527,6 +540,55 @@ public final class ControlBarLayout {
         rule(params, RelativeLayout.ALIGN_PARENT_BOTTOM, standOnStack ? RelativeLayout.TRUE : 0);
         params.bottomMargin = bottom;
         mWorkspaces.setLayoutParams(params);
+    }
+
+    /**
+     * The bar's room in the host: an empty view laid out where the bar stands at rest, its room
+     * tall ({@link #thicknessPx}, {@code ControlBarMorph.roomDp}), which the Workspaces end on.
+     * The bar's own bounds may be taller (a morph's larger end, the palette's part of its
+     * outline); the room is not. Made with the Workspaces' first layout; null without them or
+     * outside a RelativeLayout host.
+     */
+    @Nullable private View mRoom;
+
+    @Nullable
+    View roomAnchor() {
+        return mRoom;
+    }
+
+    /** Makes the room anchor and adds it under everything in the host, once. */
+    private void addRoomAnchor() {
+        if (mRoom != null || mWorkspaces == null || !(mHost instanceof RelativeLayout)) return;
+        View room = new View(mHost.getContext());
+        room.setId(View.generateViewId());
+        // It draws nothing and takes no touch: only its place counts.
+        room.setVisibility(View.INVISIBLE);
+        room.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0);
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        ((RelativeLayout) mHost).addView(room, 0, params);
+        mRoom = room;
+    }
+
+    /** Lays the room anchor out as the bar at rest in {@code form}; only what changed. */
+    private void syncRoomAnchor(@NonNull ControlBarForm form) {
+        View room = mRoom;
+        if (room == null || !(room.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) room.getLayoutParams();
+        // The palette in the bar's glass floats over the windows: opening it, typing in it and
+        // the keyboard going down under it resize nothing. The room follows once it shuts.
+        if (mBar.paletteOpen() && params.height > 0) return;
+        int height = form.isRail() ? 0 : thicknessPx(form);
+        int side = marginPx();
+        int bottom = settledBottomPx(side);
+        if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
+            && params.rightMargin == side) return;
+        params.height = height;
+        params.bottomMargin = bottom;
+        params.leftMargin = side;
+        params.rightMargin = side;
+        room.setLayoutParams(params);
     }
 
     /**
@@ -560,7 +622,11 @@ public final class ControlBarLayout {
      * Home's A–Z joins it at the bottom ({@link ControlBar#azRowAsked}); a rail's width.
      */
     private int thicknessPx(@NonNull ControlBarForm form) {
-        return px(ControlBarPlacement.thicknessDp(form, mBar.place(), mBar.azRowAsked()));
+        ControlBarPlacement.Place place = mBar.place();
+        // A row's room is the morph's (one owner with the outline the bar draws); a rail's its width.
+        ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
+        if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked()));
+        return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked()));
     }
 
     /** The bar's margin: its air on the sides and below it. */
