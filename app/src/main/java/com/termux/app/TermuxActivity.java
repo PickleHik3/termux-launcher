@@ -3801,13 +3801,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onPause() {
-        // A keyboard the control bar palette raised goes before focus leaves, or Android restores it
-        // on return.
-        if (mBarPaletteRaisedIme) {
-            mBarPaletteRaisedIme = false;
-            View imeTarget = getCurrentFocus() != null ? getCurrentFocus() : getTerminalView();
-            if (imeTarget != null) KeyboardUtils.hideSoftKeyboard(this, imeTarget);
-        }
+        lowerTransientImeOnLeave();
         LauncherSettings.onLauncherPaused();
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
         // The AI page's tip waits for a launcher in front: one not shown yet is taken back.
@@ -12028,15 +12022,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mImeRestoreUntilMs == 0L) return;
         if (android.os.SystemClock.uptimeMillis() > mImeRestoreUntilMs) {
             mImeRestoreUntilMs = 0L;
+            mFocusAtLeave = null;
             return;
         }
         View focus = getCurrentFocus();
-        boolean field = focus instanceof android.widget.EditText;
+        // A field still focused from before the leave asks nothing: only one focused since does.
+        boolean field = focus instanceof EditText && focus != mFocusAtLeave;
         if (!com.termux.app.place.ImeRestorePolicy.shouldHide(true, imeVisible, mImeRide.state(), field))
             return;
         mImeRestoreUntilMs = 0L;
+        mFocusAtLeave = null;
         View target = focus != null ? focus : getTerminalView();
         if (target != null) KeyboardUtils.hideSoftKeyboard(this, target);
+    }
+
+    /** The system keyboard showed when the activity last paused. */
+    private boolean mSystemImeUpAtLeave;
+    /** The last leave lowered a transient entry's keyboard. */
+    private boolean mSystemImeLoweredAtLeave;
+    /** What held the focus when the activity last paused; never counts as asking on the return. */
+    @Nullable private View mFocusAtLeave;
+
+    /**
+     * On a leave, a keyboard a transient entry raised goes down and its field gives up the focus
+     * (ImeRestorePolicy): the control bar's search (its palette types through the terminal view),
+     * a sheet's field, quick reply's. Lowered before the window loses focus, nothing is left for
+     * Android to restore, and the terminal's resume does not show it again.
+     */
+    private void lowerTransientImeOnLeave() {
+        View focus = getCurrentFocus();
+        boolean imeUp = isImeVisible();
+        boolean transientField = focus instanceof EditText
+            && focus.getId() != R.id.terminal_toolbar_text_input;
+        boolean lower = com.termux.app.place.ImeRestorePolicy.lowersOnLeave(mBarPaletteRaisedIme,
+            transientField);
+        mBarPaletteRaisedIme = false;
+        mSystemImeUpAtLeave = imeUp;
+        mSystemImeLoweredAtLeave = lower;
+        mFocusAtLeave = focus;
+        if (!lower) return;
+        View target = focus != null ? focus : getTerminalView();
+        if (target != null) KeyboardUtils.hideSoftKeyboard(this, target);
+        mImeRide.release();
+        if (transientField) {
+            focus.clearFocus();
+            // The terminal view may take the focus the field gave up: its focus listener's posted
+            // show must not run while the activity is away.
+            if (mTermuxTerminalViewClient != null)
+                mTermuxTerminalViewClient.cancelPendingSoftKeyboardShow();
+        }
     }
 
     private void resetInheritedImeLayoutState() {
@@ -22644,6 +22678,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void setCommandPaletteInterceptorActive(boolean active) {
             mSheets.setCommandPaletteInterceptorActive(active);
+            // Without the launcher's keyboard no claim is made: the cursor is told here.
+            syncTrackpadSheet();
+        }
+
+        @Override public void onPaletteSettledShut() {
+            // The palette's host stays visible through its close: the cursor comes back once it hides.
+            syncTrackpadSheet();
         }
 
         @Override public void closeAppDrawerImmediate() {
@@ -22737,6 +22778,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void setSheetInterceptorActive(boolean active) {
             mSheets.setTerminalSheetInterceptorActive(active);
+            // After the plane's visibility, which the emptied sheet changes right after this call.
+            View root = mTermuxActivityRootView;
+            if (root != null) root.post(mTrackpadSheetSync);
         }
 
         @Override public boolean isPointOnInAppKeyboard(float rawX, float rawY) {
@@ -22985,6 +23029,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void restoreSystemKeyboard() {
+            // The drawer's close has landed and its views are hidden: the cursor counts again.
+            syncTrackpadSheet();
             mSheets.lowerDrawerSearchKeyboard();
             if (!mSystemImeHiddenForDrawer) return;
             mSystemImeHiddenForDrawer = false;
@@ -24930,9 +24976,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** {@link #syncTrackpadSheet}, posted where a layer hides its views after telling us. */
+    private final Runnable mTrackpadSheetSync = this::syncTrackpadSheet;
+
     /**
-     * Workspace Trackpad's cursor hides while any layer is up (a sheet, the Switcher, Overview).
-     * Called wherever a layer opens or closes: the typing claim's restore and the Switcher.
+     * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
+     * the Switcher, Overview, the Appearance editor). Called wherever a layer opens or closes: the
+     * typing claim and the palette's and terminal sheet's doors, the palette's and the drawer's
+     * close landings, the editor's open and close, the sheets layer's children and the Switcher.
      */
     private void syncTrackpadSheet() {
         if (mTilingDesktop == null) return;
@@ -24966,7 +25017,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * hidden behind it.
      */
     private void restoreInAppKeyboardTypingClaim() {
-        syncTrackpadSheet();
         applyInAppKeyboardTypingClaim(mSheets.isCommandPaletteOpen(), mSheets.isTerminalSheetOpen(),
             isAppDrawerOpen());
     }
@@ -24978,6 +25028,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@code isOpen} says.
      */
     private void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) {
+        // The palette, the terminal sheet and the drawer open and close through here: the Trackpad
+        // cursor follows (without the launcher's keyboard their own doors tell it).
+        syncTrackpadSheet();
         if (mInAppKeyboard == null) return;
         // The quick reply's card stands over everything else that types: its field takes the keys.
         android.widget.EditText quickReply = mControlBar == null ? null : mControlBar.quickReplyField();
@@ -26545,6 +26598,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The setup cards and the editor's card sheet never stand over each other.
             if (mSetupWizard != null) mSetupWizard.stepAsideForEditor();
             mAppearance.open(com.termux.app.surfaces.EditorCard.forKey(section), place);
+            // The editor stands in its own layer, which the cursor's count does not watch.
+            syncTrackpadSheet();
         };
         if (root != null) root.post(open);
         else open.run();
@@ -26720,6 +26775,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onClosed() {
             mOverviewRestore = null;
+            syncTrackpadSheet();
             resumeSetupWizardAfterPicker();
             // Always on turned on in the editor: the keyboard Home wants is up now, whatever the
             // editor did with the one it raised, and the notice the editor held back follows on
@@ -40333,6 +40389,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.shouldDelaySoftKeyboardShowOnResume();
         }
 
+        @Override public boolean showsSystemImeOnResume() {
+            return com.termux.app.place.ImeRestorePolicy.showsOnReturn(mSystemImeUpAtLeave,
+                mSystemImeLoweredAtLeave);
+        }
+
         @Override public boolean areSoftKeyboardFlagsDisabled() {
             return KeyboardUtils.areDisableSoftKeyboardFlagsSet(TermuxActivity.this);
         }
@@ -41259,6 +41320,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // resume stays (it releases on the first frame with focus); only a hold with no wait
         // yet arms one here.
         if (hasFocus && mReturnWait == null) armReturnWait();
+        // Android restores a keyboard after the focus returns, not at the resume: the watch for it
+        // runs from here.
+        if (hasFocus && mImeRestoreUntilMs != 0L) armImeRestoreGuard();
         if (hasFocus) {
             applyFullscreenMode();
         }
