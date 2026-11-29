@@ -171,6 +171,44 @@ public class LayeredPhotoWallpaperTest {
         assertTrue(layout.margin[WallCanvas.RIGHT] >= 5);
     }
 
+    @Test
+    public void framingFollowsTheHomeViewTheUserFramed() throws IOException {
+        File photo = new File(filesDir, "wide.png");
+        writePng(photo, 4000, 2000);
+        // The framing step's whole photo and its record: a home view zoomed in at the left.
+        int[] home = {800, 400, 1300, 1400};
+        assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(4000, 2000, home, 4000, 2000,
+            new int[] {0, 0, 4000, 2000})));
+        File dir = new File(filesDir, "made");
+        assertTrue(LayeredPhotoWallpaper.keepHomeView(photo, dir));
+        File to = new File(filesDir, "framed.png");
+        assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true,
+            new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(to.getPath(), o);
+        WallCanvasRecord record = WallCanvasRecord.read(to, o.outWidth, o.outHeight);
+        assertNotNull(record);
+        assertNotNull(record.source);
+        // The home view sits where it was framed: 1000 photo px tall, five per screen pixel.
+        int[] canvas = record.source;
+        float scale = (float) record.pictureWidth / (canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT]);
+        assertEquals(800, canvas[WallCanvas.LEFT] + record.home[WallCanvas.LEFT] / scale, 6f);
+        assertEquals(400, canvas[WallCanvas.TOP] + record.home[WallCanvas.TOP] / scale, 6f);
+        assertEquals(200f, record.home[WallCanvas.BOTTOM] - record.home[WallCanvas.TOP], 1f);
+        // Reach and margins around it, inside the photo.
+        assertTrue(canvas[WallCanvas.LEFT] < 800 && canvas[WallCanvas.RIGHT] > 1300);
+        assertTrue(canvas[WallCanvas.TOP] < 400 && canvas[WallCanvas.BOTTOM] > 1400);
+        // Without the record the default framing is used.
+        File other = new File(filesDir, "framed2.png");
+        assertTrue(LayeredPhotoWallpaper.frame(photo, other, 100, 200, true,
+            new File(filesDir, "missing")));
+        android.graphics.BitmapFactory.decodeFile(other.getPath(), o);
+        WallCanvasRecord plain = WallCanvasRecord.read(other, o.outWidth, o.outHeight);
+        assertNotNull(plain);
+        assertEquals(0, plain.source[WallCanvas.TOP]);
+    }
+
     private static void writePng(File file, int width, int height) throws IOException {
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(file, false)) {
