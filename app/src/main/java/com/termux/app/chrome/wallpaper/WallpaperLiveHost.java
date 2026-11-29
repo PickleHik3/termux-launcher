@@ -197,6 +197,10 @@ public final class WallpaperLiveHost {
     /** The framing step for a picked video, and the pick it is framing. */
     @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mFramingLauncher;
     @Nullable private Uri mFramingVideo;
+    /** The framing step for a shader's photo, and the pick and shader it is framing. */
+    @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mPhotoFramingLauncher;
+    @Nullable private Uri mFramingPhoto;
+    @Nullable private String mFramingPhotoId;
     /** Whether a page sits left of Home page 1 now (the framing's left reach); false until the activity says. */
     @NonNull private BooleanSupplier mPageLeftOfHome = () -> false;
     @Nullable private String mTextureTarget;
@@ -472,6 +476,8 @@ public final class WallpaperLiveHost {
         if (mVideoLauncher != null) mVideoLauncher.unregister();
         if (mFramingLauncher != null) mFramingLauncher.unregister();
         mFramingLauncher = null;
+        if (mPhotoFramingLauncher != null) mPhotoFramingLauncher.unregister();
+        mPhotoFramingLauncher = null;
         mImportLauncher = null;
         mTextureLauncher = null;
         mDepthLauncher = null;
@@ -1151,6 +1157,8 @@ public final class WallpaperLiveHost {
             new ActivityResultContracts.PickVisualMedia(), this::onVideoPicked);
         mFramingLauncher = activity.getActivityResultRegistry().register(prefix + "video_framing",
             new WallpaperFramingActivity.Contract(), this::onVideoFramed);
+        mPhotoFramingLauncher = activity.getActivityResultRegistry().register(prefix + "photo_framing",
+            new WallpaperFramingActivity.Contract(), this::onPhotoFramed);
     }
 
     @Nullable
@@ -1194,10 +1202,74 @@ public final class WallpaperLiveHost {
         }
     }
 
+    /**
+     * A shader's photo was picked: it goes to the framing step, which keeps it whole and records
+     * where the home view is (ADR 0047); then it becomes the texture. With no way to open the step
+     * the photo is copied as it always was.
+     */
     private void onTexturePicked(@Nullable Uri uri) {
         final String id = mTextureTarget;
         mTextureTarget = null;
         if (uri == null || id == null || mReleased || mEditor == null) return;
+        final ActivityResultLauncher<WallpaperFramingActivity.Request> framing = mPhotoFramingLauncher;
+        if (framing == null) {
+            importTexture(uri, id);
+            return;
+        }
+        final Context app = mContext.getApplicationContext();
+        IO.execute(() -> {
+            ShaderStore.discardPendingPhoto(app, id);
+            //noinspection ResultOfMethodCallIgnored
+            ShaderStore.shaderDir(app, id).mkdirs();
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                int[] size = ManagedWallpaper.portraitSize(app);
+                mFramingPhoto = uri;
+                mFramingPhotoId = id;
+                framing.launch(WallpaperFramingActivity.Request.shaderPhoto(uri, size[0], size[1],
+                    mPageLeftOfHome.getAsBoolean(), ShaderStore.pendingPhoto(app, id)));
+            });
+        });
+    }
+
+    /** The framing step ended: Apply adopts the framed photo; Cancel leaves the photo as it was; a failed step copies the photo unframed. */
+    private void onPhotoFramed(@Nullable Integer resultCode) {
+        final Uri uri = mFramingPhoto;
+        final String id = mFramingPhotoId;
+        mFramingPhoto = null;
+        mFramingPhotoId = null;
+        final Context app = mContext.getApplicationContext();
+        if (uri == null || id == null) return;
+        if (mReleased || mEditor == null || !id.equals(mEditor.id())
+            || (resultCode != null && resultCode == Activity.RESULT_CANCELED)) {
+            IO.execute(() -> ShaderStore.discardPendingPhoto(app, id));
+            return;
+        }
+        final String depthName = mEditor.draft().depth;
+        IO.execute(() -> {
+            String stored = null;
+            if (resultCode != null && resultCode == Activity.RESULT_OK) {
+                try {
+                    stored = ShaderStore.adoptPendingPhoto(app, id, displayName(app, uri), depthName);
+                } catch (IOException | RuntimeException e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Adopting the framed photo failed", e);
+                }
+            }
+            if (stored == null) {
+                ShaderStore.discardPendingPhoto(app, id);
+                mRoot.post(() -> importTexture(uri, id));
+                return;
+            }
+            final String name = stored;
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                mEditor.setTexture(name);
+            });
+        });
+    }
+
+    private void importTexture(@NonNull Uri uri, @NonNull String id) {
+        if (mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         final String depthName = mEditor.draft().depth;
         IO.execute(() -> {

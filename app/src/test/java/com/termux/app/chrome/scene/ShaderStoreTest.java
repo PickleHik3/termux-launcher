@@ -138,6 +138,49 @@ public class ShaderStoreTest {
         assertNotEquals(ShaderStore.PREVIOUS_SOURCE_FILE, ShaderStore.textureName(ShaderStore.PREVIOUS_SOURCE_FILE));
     }
 
+    @Test
+    public void aFramedPhotoTakesItsRecordAndAPlainOneLosesIt() throws IOException {
+        String id = "framed1";
+        File pending = ShaderStore.pendingPhoto(mContext, id);
+        assertTrue(pending.getParentFile().mkdirs() || pending.getParentFile().isDirectory());
+        Files.write(pending.toPath(), new byte[] {7, 7});
+        com.termux.app.chrome.WallCanvasRecord.write(pending,
+            new com.termux.app.chrome.WallCanvasRecord(100, 200, new int[] {10, 20, 60, 120}, 0, 0, null));
+        String name = ShaderStore.adoptPendingPhoto(mContext, id, "sky.png", null);
+        File texture = new File(ShaderStore.shaderDir(mContext, id), name);
+        assertTrue(texture.isFile());
+        assertFalse("the pending photo is gone", pending.exists());
+        assertTrue(com.termux.app.chrome.WallCanvasRecord.fileFor(texture).isFile());
+        assertFalse(com.termux.app.chrome.WallCanvasRecord.fileFor(pending).exists());
+
+        // The same name picked again without framing drops the old record.
+        ShaderStore.importTexture(mContext, id, picked("sky.png"), "sky.png", null, null);
+        assertFalse(com.termux.app.chrome.WallCanvasRecord.fileFor(texture).exists());
+        ShaderStore.delete(mContext, id);
+    }
+
+    @Test
+    public void removingAPhotoRemovesItsRecord() throws IOException {
+        String id = "framed2";
+        File pending = ShaderStore.pendingPhoto(mContext, id);
+        assertTrue(pending.getParentFile().mkdirs() || pending.getParentFile().isDirectory());
+        Files.write(pending.toPath(), new byte[] {7, 7});
+        com.termux.app.chrome.WallCanvasRecord.write(pending,
+            new com.termux.app.chrome.WallCanvasRecord(100, 200, new int[] {10, 20, 60, 120}, 0, 0, null));
+        String name = ShaderStore.adoptPendingPhoto(mContext, id, "a.png", null);
+        File texture = new File(ShaderStore.shaderDir(mContext, id), name);
+        ShaderStore.removeTexture(mContext, id, name);
+        assertFalse(texture.exists());
+        assertFalse(com.termux.app.chrome.WallCanvasRecord.fileFor(texture).exists());
+        ShaderStore.delete(mContext, id);
+    }
+
+    @Test
+    public void aPhotoWithNoRecordHasNoFramedHome() {
+        assertNull(ShaderStore.photoHome(null));
+        assertNull(ShaderStore.photoHome(new File(mContext.getCacheDir(), "nothing.png")));
+    }
+
     private static int countId(java.util.List<ShaderStore.Entry> entries, String id) {
         int n = 0;
         for (ShaderStore.Entry e : entries) if (e.id.equals(id)) n++;

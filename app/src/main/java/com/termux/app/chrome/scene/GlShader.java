@@ -221,6 +221,8 @@ final class GlShader {
         if (l[ShaderPrelude.TL_BATTERY] >= 0) GLES20.glUniform1f(l[ShaderPrelude.TL_BATTERY], in.battery);
         if (l[ShaderPrelude.TL_KEYBOARD] >= 0) GLES20.glUniform1f(l[ShaderPrelude.TL_KEYBOARD], in.keyboard);
         if (l[ShaderPrelude.TL_DARK] >= 0) GLES20.glUniform1f(l[ShaderPrelude.TL_DARK], in.dark);
+        if (l[ShaderPrelude.TL_VIEW_OFFSET] >= 0) GLES20.glUniform2fv(l[ShaderPrelude.TL_VIEW_OFFSET], 1, in.viewOffset, 0);
+        if (l[ShaderPrelude.TL_PHOTO_HOME] >= 0) GLES20.glUniform4fv(l[ShaderPrelude.TL_PHOTO_HOME], 1, in.photoHome, 0);
         for (int c = 0; c < 3; c++) {
             int loc = l[ShaderPrelude.TL_COLOR0 + c];
             if (loc >= 0) GLES20.glUniform3fv(loc, 1, in.colors, c * 3);

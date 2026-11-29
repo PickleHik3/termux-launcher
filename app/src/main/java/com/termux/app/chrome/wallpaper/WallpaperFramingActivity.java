@@ -126,6 +126,18 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         }
 
         /**
+         * A shader's photo: a Photo's reach, the photo kept whole (the shader samples all of it and
+         * is told where the home view is, ADR 0047).
+         */
+        @NonNull
+        public static Request shaderPhoto(@NonNull Uri source, int screenWidth, int screenHeight,
+                                          boolean pageLeftOfHome, @NonNull File output) {
+            return new Request(source, screenWidth, screenHeight,
+                pageLeftOfHome ? WallCanvas.STANDARD_REACH_LEFT : 0f,
+                WallCanvas.STANDARD_REACH_RIGHT, output, true, false);
+        }
+
+        /**
          * A Video's still frame: the same standard reach as a Photo, opening on the centre cover
          * (the fit a video has always had) with none until the user moves or zooms it.
          */
