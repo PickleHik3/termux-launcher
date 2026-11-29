@@ -326,12 +326,12 @@ public class ControlBarViewTest {
         assertEquals("Terminal, window 2 of 3", view.labelOf(1).toString());
         assertEquals(1, view.virtualViewAt(markX(1), 26f));
         assertEquals("Keyboard", view.labelOf(ControlBarView.TOOL_BASE).toString());
-        assertEquals("Search", view.labelOf(ControlBarView.TOOL_BASE + 5).toString());
-        assertEquals(ControlBarView.TOOL_BASE + 5, view.virtualViewAt(388f - 6f - 20f, 70f));
+        assertEquals("Search", view.labelOf(ControlBarView.TOOL_BASE + 6).toString());
+        assertEquals(ControlBarView.TOOL_BASE + 6, view.virtualViewAt(388f - 6f - 20f, 70f));
         assertTrue(view.clickVirtualView(2));
-        assertTrue(view.clickVirtualView(ControlBarView.TOOL_BASE + 4));
+        assertTrue(view.clickVirtualView(ControlBarView.TOOL_BASE + 5));
         assertEquals(Arrays.asList("mark 2", "tool NAVIGATION"), heard);
-        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 6));
+        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 7));
     }
 
     @Test public void homesDotsAndPinnedAppsAreSpokenByName() {

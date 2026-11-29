@@ -121,9 +121,9 @@ public class LinuxTouchModesTest {
 
     @Test
     public void theRunningDesktopFollowsTheDisplay() {
-        global = TRACKPAD;
+        global = TOUCH;
         desktop = "xfce";
         overrides.put("xfce", DIRECT);
-        assertEquals(TRACKPAD, modes.modeFor("xfce", ""));
+        assertEquals(TOUCH, modes.modeFor("xfce", ""));
     }
 }

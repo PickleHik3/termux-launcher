@@ -47,8 +47,8 @@ public final class ControlBarToolOrder {
 
     private static final List<ControlBarTool> HOME = list(ControlBarTool.DRAWER,
         ControlBarTool.PINNED_APPS);
-    private static final List<ControlBarTool> TERMINAL = list(ControlBarTool.MOUSE_MODE, ControlBarTool.KEYBOARD,
-        ControlBarTool.SPLIT, ControlBarTool.NEW_TERMINAL, ControlBarTool.WINDOW_MENU);
+    private static final List<ControlBarTool> TERMINAL = list(ControlBarTool.KEYBOARD,
+        ControlBarTool.SPLIT, ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE, ControlBarTool.WINDOW_MENU);
     private static final List<ControlBarTool> LINUX_APP = list(ControlBarTool.MOUSE_MODE,
         ControlBarTool.KEYBOARD, ControlBarTool.WINDOW_MENU);
 
