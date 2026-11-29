@@ -3050,6 +3050,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.chrome.GestureNavigation.isActive(this, mTermuxActivityRootView)));
             // Home floats stay on their pages; a focused one gives the keyboard back.
             if (mPaneController != null) mPaneController.releaseHomeFloatFocus();
+            // The App deck goes back to its first app page with the Home page; any other way
+            // back to Home keeps the page the user left.
+            if (mControlBar != null) mControlBar.resetAppPage();
         }
         if (mSuggestionBarView != null) {
             mSuggestionBarView.resetTransientVisualState();

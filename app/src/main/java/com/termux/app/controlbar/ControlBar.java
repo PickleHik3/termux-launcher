@@ -1125,6 +1125,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mWorkspaceList != null) mWorkspaceList.openHeld(mView, mView.form().isRail());
     }
 
+    /** A home press: Home's App deck goes back to its first app page, as the wall to its Home page. */
+    public void resetAppPage() {
+        mView.resetAppPage();
+    }
+
     /** The packages whose pinned icons carry a notification dot (none while dots are off). */
     public void setDotPackages(@NonNull java.util.Set<String> packages) {
         mView.setDotPackages(packages);
