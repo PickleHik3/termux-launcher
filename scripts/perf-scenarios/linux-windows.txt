@@ -1,0 +1,112 @@
+# Scenario for scripts/perf-linux-windows.sh (Linux GUI windows on the Wayland Display).
+#
+#   var NAME VALUE                  a scenario variable; the environment variable NAME overrides it
+#                                   (GL_SCENE=terrain scripts/perf-linux-windows.sh ...). Used as
+#                                   @NAME@ in any command below
+#   phase NAME                      starts a phase. Phases do NOT accumulate: each one starts from no
+#                                   runner-opened Linux client, opens its own, waits SETTLE, then
+#                                   records PHASE_SECONDS
+#   settle SECONDS                  this phase waits at least that long before recording (a slow
+#                                   starter); SETTLE is the floor
+#   client NAME ROUTE PROFILE -- CMD...
+#                                   hand-launches a Linux client. ROUTE x11 goes through Xwayland
+#                                   (GDK_BACKEND=x11, MOZ_ENABLE_WAYLAND=0, @OZONE@=x11), wl is
+#                                   native Wayland (GDK_BACKEND=wayland, MOZ_ENABLE_WAYLAND=1,
+#                                   @OZONE@=wayland). PROFILE gpu evals `launcherctl x11 gpu --env`
+#                                   (plus the Wayland lines for wl), software is llvmpipe. CMD is
+#                                   exec'd in the workload folder; its output goes to the phase's
+#                                   client-NAME.log
+#   window TITLE -- CMD...          a launcher terminal window (`launcherctl window open`); CMD runs
+#                                   through sh -c in the workload folder
+#   session ID [--manual-close]     `launcherctl linux-app open ID` (a desktop session). It is ended
+#                                   by stopping the session's own shell, whose watcher takes the rest
+#                                   down; --manual-close leaves it open and the run prints what stays
+#   anything else                   a gesture, played while the phase records, in
+#                                   scripts/perf-frametime.sh's grammar (thousandths of the screen):
+#                                   swipe, hold, tap, sleep, repeat/end
+# Tokens in CMD: @DIR@ the workload folder (anim.html, big.c), @TMP@ a fresh temporary directory
+# per client (removed at the end: browser profiles go here), @OZONE@ x11 or wl's wayland, and every
+# `var`. '#' starts a comment.
+
+var GL_SCENE jellyfish
+var GL_SIZE 800x600
+# The X11 glmark2: glmark2 (GLX) or glmark2-es2 (EGL on X11), for an Xwayland without GLX visuals.
+var GL_X11 glmark2
+# glmark2 loops this scene (run-forever) in 5 s runs and prints an FPS line after each.
+var GL_RUN duration=5
+var TERM_LOOP while :; do cat @DIR@/big.c; done
+var FF_PREFS printf "%s\n" "user_pref(\"browser.aboutwelcome.enabled\", false);" "user_pref(\"browser.shell.checkDefaultBrowser\", false);" "user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);" "user_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");"
+
+phase idle-none
+# Nothing open: the launcher's own floor.
+
+phase idle-static-x11
+client widget-factory x11 gpu -- gtk3-widget-factory
+
+phase gl-x11
+client gl x11 gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase gl-wl
+client gl wl gpu -- glmark2-es2-wayland --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase gl-x11-full
+client gl x11 gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ --fullscreen
+
+phase gl-wl-full
+client gl wl gpu -- glmark2-es2-wayland --run-forever -b @GL_SCENE@:@GL_RUN@ --fullscreen
+
+phase term-x11
+# vte's demo terminal (GTK 3, software drawing) printing big.c over and over.
+client term x11 gpu -- vte-2.91 -c "@TERM_LOOP@"
+
+phase term-wl
+client term wl gpu -- vte-2.91 -c "@TERM_LOOP@"
+
+phase firefox-x11
+settle 20
+client firefox x11 gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --no-remote --profile @TMP@ file://@DIR@/anim.html'
+
+phase firefox-wl
+settle 20
+client firefox wl gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --no-remote --profile @TMP@ file://@DIR@/anim.html'
+
+phase chromium-x11
+settle 20
+client chromium x11 gpu -- chromium --user-data-dir=@TMP@ --ozone-platform=@OZONE@ --no-first-run --no-default-browser-check --no-sandbox file://@DIR@/anim.html
+
+phase chromium-wl
+settle 20
+client chromium wl gpu -- chromium --user-data-dir=@TMP@ --ozone-platform=@OZONE@ --no-first-run --no-default-browser-check --no-sandbox file://@DIR@/anim.html
+
+phase mixed
+# The terminal-and-GUI desktop: a launcher terminal window scrolling text beside a GL window.
+window scroll -- @TERM_LOOP@
+client gl x11 gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase four-windows
+settle 20
+client gl x11 gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+client term x11 gpu -- vte-2.91 -c "@TERM_LOOP@"
+client firefox x11 gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --no-remote --profile @TMP@ file://@DIR@/anim.html'
+client widget-factory x11 gpu -- gtk3-widget-factory
+
+phase gl-x11-software
+client gl x11 software -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+
+phase desktop-xfce-idle
+settle 30
+session session:xfce
+
+phase input-x11
+client demo x11 gpu -- gtk3-demo
+# PLACEHOLDERS: measure every coordinate below from a screenshot of pong with gtk3-demo open
+# (docs/agents/performance.md, "Linux windows round"). Thousandths of the width and height. The
+# values only show the shape of the gesture (slow 3 s swipes across the window); they hit nothing yet.
+repeat 3
+  swipe 300 500 700 500 3000
+  sleep 1
+  swipe 700 500 300 500 3000
+  sleep 1
+  swipe 500 300 500 700 3000
+  sleep 1
+end
