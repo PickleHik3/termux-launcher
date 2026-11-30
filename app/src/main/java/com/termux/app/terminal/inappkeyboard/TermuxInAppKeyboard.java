@@ -588,6 +588,11 @@ public final class TermuxInAppKeyboard {
         mKeptDown = keptDown;
     }
 
+    /** Whether the keyboard pill keeps the keyboard down: a tap on a terminal leaves it so (ADR 0048 §6). */
+    public boolean isKeptDown() {
+        return mKeptDown;
+    }
+
     public void show(ShowReason reason) {
         if (!mEnabled || mDestroyed)
             return;
@@ -597,9 +602,6 @@ public final class TermuxInAppKeyboard {
         if (mPreferences.isKeyboardTurnedOff() && reason != ShowReason.HEIGHT_ADJUSTMENT)
             return;
         if (!gateForHardwareKeyboard(reason))
-            return;
-        // Kept down by the keyboard pill (ADR 0048 §6): a tap on a terminal leaves it down.
-        if (mKeptDown && reason == ShowReason.TERMINAL_TAP)
             return;
         Trace.beginSection("Keyboard.show");
         try {
