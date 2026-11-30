@@ -234,7 +234,11 @@ public final class UrlDetector {
             if (frame.mEntry[frame.mRoot[index]] != null) continue;
             cache.mScannedLines++;
             Line line = lines.get(index);
-            Matcher matcher = URL_PATTERN.matcher(line.text);
+            // Every address holds "://", so a line without one after what the line above absorbed
+            // cannot start a match and never reaches the regex.
+            if (line.text.indexOf("://", line.consumed) < 0) continue;
+            cache.mRegexLines++;
+            Matcher matcher = cache.scanMatcher(line.text);
             int from = line.consumed;
             while (from <= line.text.length() && matcher.find(from)) {
                 int start = matcher.start(1);
@@ -632,6 +636,16 @@ public final class UrlDetector {
 
         /** Lines matched against the grammar in the last call, for tests. */
         int mScannedLines;
+        /** Lines that reached the regex in the last call, for tests. */
+        int mRegexLines;
+        /** The scan loop's matcher, reset onto each line instead of built per line. */
+        private Matcher mScanMatcher;
+
+        Matcher scanMatcher(CharSequence text) {
+            if (mScanMatcher == null) mScanMatcher = URL_PATTERN.matcher(text);
+            else mScanMatcher.reset(text);
+            return mScanMatcher;
+        }
         /** Groups that missed the cache in the last call, for tests. */
         int mScannedGroups;
 
@@ -658,6 +672,7 @@ public final class UrlDetector {
 
         Frame beginFrame(int count) {
             mScannedLines = 0;
+            mRegexLines = 0;
             mScannedGroups = 0;
             mSignaturesUsed = 0;
             mNextEntries.clear();
