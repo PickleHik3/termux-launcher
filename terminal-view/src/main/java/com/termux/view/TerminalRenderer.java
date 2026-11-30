@@ -390,6 +390,18 @@ public final class TerminalRenderer {
     /** Fills for the find overlay, kept off the text paint's per-run state; tiled the same way. */
     private final Paint mOverlayPaint = solidFillPaint();
     private Typeface mCurrentTypeface;
+    /**
+     * The fake-bold and skew last written to {@link #mTextPaint}. Only {@code configureFont}
+     * writes either, so they stay true without invalidation; the Paint starts at false and 0.
+     */
+    private boolean mCurrentFakeBold;
+    private boolean mCurrentFakeItalic;
+    /** The last (face, axes) lookup and its answer, in front of {@link VariationCache}. */
+    private Typeface mLastVariationBase;
+    private String mLastVariationAxes;
+    private Typeface mLastVariationResult;
+    /** Paint writes {@code configureFont} made, for tests. */
+    int mFontStyleWrites;
 
     /**
      * Memoized fallback-chain lookups; sized for this renderer's chain and never resized. Carried
@@ -1222,8 +1234,13 @@ public final class TerminalRenderer {
      */
     private void paintKittyLayer(Canvas canvas, boolean underText, int topRow, float horizontalOffset) {
         if (mKittyLayer.isEmpty()) return;
-        mKittyLayer.paint(mKittyLayerTarget.into(canvas), underText, topRow, mFontWidth,
-            mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        Trace.beginSection("Kitty.draw");
+        try {
+            mKittyLayer.paint(mKittyLayerTarget.into(canvas), underText, topRow, mFontWidth,
+                mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        } finally {
+            Trace.endSection();
+        }
         mKittyLayerTarget.into(null);
     }
 
@@ -1233,8 +1250,13 @@ public final class TerminalRenderer {
      */
     private void paintKittyLayerBelowBackgrounds(Canvas canvas, int topRow, float horizontalOffset) {
         if (mKittyLayer.isEmpty()) return;
-        mKittyLayer.paintLayer(mKittyLayerTarget.into(canvas), KittyPlacement.LAYER_BELOW_BACKGROUND, topRow,
-            mFontWidth, mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        Trace.beginSection("Kitty.draw");
+        try {
+            mKittyLayer.paintLayer(mKittyLayerTarget.into(canvas), KittyPlacement.LAYER_BELOW_BACKGROUND, topRow,
+                mFontWidth, mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        } finally {
+            Trace.endSection();
+        }
         mKittyLayerTarget.into(null);
     }
 
@@ -1301,10 +1323,10 @@ public final class TerminalRenderer {
         mRowCache.beginFrame(mEmulator, mEmulator.mRows, columns, topRow, extraRows,
             horizontalOffset, transparentBackground, transparentOverlayColor, reverseVideo,
             boldWithBright, palette, viewWidth, viewHeight, visibleRows);
-        // Sizing the nodes after the cache, so a pane that lost rows drops their recordings here,
-        // and moving them as the cache moved the rows' states, so a scrolled row keeps its own.
+        // Sizing the nodes after the cache, so a pane that lost rows drops their recordings here.
+        // Which slot each row replays is the cache's answer (nodeOf): a row whose text scrolled,
+        // or whose top row moved, takes the slot of the row it came from and keeps its recording.
         nodes.resize(visibleRows);
-        nodes.shift(mRowCache.lastShift());
         final int cursorColor = palette[TextStyle.COLOR_INDEX_CURSOR];
         final long placementGeneration = mEmulator.getKittyPlacementGeneration();
         mImageGenerationSource = mEmulator;
@@ -1341,6 +1363,8 @@ public final class TerminalRenderer {
                 mUrlUnderlines.keyFor(index))
                 || (selectionMoved && lineObject.hasTextSizes());
         }
+        // Rows whose text scrolled here from another row take that row's recording instead.
+        mRowCache.settleRows(changedRows);
         mRowCache.spreadTextBlockGroups(changedRows);
         for (int index = 0; index < visibleRows; index++) {
             final int row = topRow + index;
@@ -1355,9 +1379,10 @@ public final class TerminalRenderer {
             final TerminalRow lineObject = screen.row(row);
             final boolean changed = changedRows[index];
             final boolean carriesAnImage = mRowCache.rowCarriesAnImage(index);
-            final android.graphics.RenderNode background = nodes.background(index);
-            final android.graphics.RenderNode glyphs = nodes.glyphs(index);
-            final android.graphics.RenderNode images = nodes.images(index);
+            final int slot = mRowCache.nodeOf(index);
+            final android.graphics.RenderNode background = nodes.background(slot);
+            final android.graphics.RenderNode glyphs = nodes.glyphs(slot);
+            final android.graphics.RenderNode images = nodes.images(slot);
             background.setPosition(0, 0, viewWidth, viewHeight);
             glyphs.setPosition(0, 0, viewWidth, viewHeight);
             images.setPosition(0, 0, viewWidth, viewHeight);
@@ -1425,14 +1450,14 @@ public final class TerminalRenderer {
         }
         paintKittyLayerBelowBackgrounds(canvas, topRow, horizontalOffset);
         for (int index = 0; index < visibleRows; index++)
-            canvas.drawRenderNode(nodes.background(index));
+            canvas.drawRenderNode(nodes.background(mRowCache.nodeOf(index)));
         paintKittyLayer(canvas, true, topRow, horizontalOffset);
         for (int index = 0; index < visibleRows; index++)
-            canvas.drawRenderNode(nodes.glyphs(index));
+            canvas.drawRenderNode(nodes.glyphs(mRowCache.nodeOf(index)));
         // Images last, over the cells the glyph pass deliberately left blank, which is the order
         // kitty paints in. Only a row that carries one holds a display list here.
         for (int index = 0; index < visibleRows; index++) {
-            final android.graphics.RenderNode images = nodes.images(index);
+            final android.graphics.RenderNode images = nodes.images(mRowCache.nodeOf(index));
             if (images.hasDisplayList()) canvas.drawRenderNode(images);
         }
         paintKittyLayer(canvas, false, topRow, horizontalOffset);
@@ -3106,6 +3131,18 @@ public final class TerminalRenderer {
     @Nullable
     private Typeface variationTypeface(@Nullable Typeface base, @Nullable String variations) {
         if (base == null || variations == null || variations.isEmpty()) return base;
+        if (base == mLastVariationBase && variations.equals(mLastVariationAxes)) {
+            return mLastVariationResult;
+        }
+        final Typeface result = variationTypefaceUncached(base, variations);
+        mLastVariationBase = base;
+        mLastVariationAxes = variations;
+        mLastVariationResult = result;
+        return result;
+    }
+
+    @Nullable
+    private Typeface variationTypefaceUncached(Typeface base, String variations) {
         Typeface cached = mVariationTypefaces.get(base, variations);
         if (cached != null) return cached;
         Typeface resolved = base;
@@ -3173,9 +3210,9 @@ public final class TerminalRenderer {
      * and is only used when {@code symbolTypeface} is non-null; face runs keep taking their axes
      * from {@link #mFontVariations}.
      */
-    private void configureFont(boolean bold, boolean italic, @Nullable Typeface symbolTypeface,
-                               @Nullable Typeface fallbackTypeface,
-                               @Nullable String symbolVariations) {
+    void configureFont(boolean bold, boolean italic, @Nullable Typeface symbolTypeface,
+                       @Nullable Typeface fallbackTypeface,
+                       @Nullable String symbolVariations) {
         Typeface desired;
         boolean fakeBold = false;
         boolean fakeItalic = false;
@@ -3217,8 +3254,16 @@ public final class TerminalRenderer {
             mTextPaint.setTypeface(desired);
             mCurrentTypeface = desired;
         }
-        mTextPaint.setFakeBoldText(fakeBold);
-        mTextPaint.setTextSkewX(fakeItalic ? -0.35f : 0f);
+        if (fakeBold != mCurrentFakeBold) {
+            mTextPaint.setFakeBoldText(fakeBold);
+            mCurrentFakeBold = fakeBold;
+            mFontStyleWrites++;
+        }
+        if (fakeItalic != mCurrentFakeItalic) {
+            mTextPaint.setTextSkewX(fakeItalic ? -0.35f : 0f);
+            mCurrentFakeItalic = fakeItalic;
+            mFontStyleWrites++;
+        }
     }
 
     /** Whether the code point is in one of the three Unicode Private Use Areas. */

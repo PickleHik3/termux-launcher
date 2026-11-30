@@ -88,6 +88,36 @@ missed-deadline count; the percentiles overlap in the pipeline, so compare them 
 against 11.1 ms. A scenario's coordinates match one layout: re-measure them from a screenshot when
 the layout or device changes, and add a scenario file for any gesture a change touches.
 
+#### Heavy mix round
+
+`DEVICE=<serial> LABEL=<build/engine> scripts/perf-heavy-mix.sh out/ && scripts/perf-heavy-mix-report.py out/`
+opens Claude Code, nvim and two `terminal-browser` windows (one behind the other, both on an
+animated page in `~/perf-heavy-mix` on the phone; Claude is reopened each phase so it streams, model `CLAUDE_MODEL`, default haiku) and records a perfetto trace, `gfxinfo`, `meminfo` and the
+terminal's performance counters for each of five phases (`scripts/perf-scenarios/heavy-mix.txt`:
+idle, text, browser, browser-offscreen, browser-offscreen-gestures). `summary.md` splits the main
+thread and RenderThread into `Terminal.append`, `Kitty.fileRead` (the t=f frame read inside append), `Terminal.mirror`, `Terminal.render`, `Kitty.draw`
+and `Choreographer#doFrame`, records the terminal engine from the app preferences in `run.txt`, and adds the decode worker (`Kitty.decode`), the Wayland host's
+`Wl.copy` and `Wl.commit`, per-session bytes parsed, queue depth and budget hits
+(`Term.parsed:<id>`, `Term.queued:<id>`, `Term.budgetHit:<id>`), frames, memory, and each phase
+against idle. It answers where frame time and memory go with many windows live.
+
+It drives the phone (opens windows, sends swipes) and needs the developer's yes. Input is gated on
+the launcher being in front and the run stops at the first miss. The gestures in the last phase are
+placeholders: measure the control bar button and border-swipe coordinates from a screenshot first.
+The report needs `pip install perfetto` (a venv will do).
+
+The runner also sets terminal-browser's global `render.presenter` (`TB_PRESENTER`: auto, full,
+patched, animation) and `render.tiles` (`TB_TILES`: auto, on, off) before the browsers open, and
+restores the previous values on exit; both effective values go in `run.txt` and the summary header.
+`PHASES=browser,browser-offscreen,browser-offscreen-gestures` skips the phases without a browser.
+The summary says per phase whether `Kitty.storeBytes` or the image count (`Kitty.images`) kept
+growing: overlaid patches could pile images up in the store.
+
+Planned matrix, for each engine (Fast, Standard; the runner records which from the preferences): a
+full round with defaults, then browser-only rounds (`PHASES=` as above) with
+`TB_PRESENTER=patched TB_TILES=off` and with `TB_PRESENTER=patched TB_TILES=on`. On our terminal
+`auto` falls to `full`, because terminal-browser's version check does not recognise it.
+
 For terminal rendering, read `performance` from the `terminal.state` action. Pass `{"resetPerformance": true}` first so
 that the window, allocation and pane counters all start from zero. The fields are explained in
 `project-docs/reference/terminal/kitty-protocol-features.md`. Trace sections (`Trace.beginSection`)

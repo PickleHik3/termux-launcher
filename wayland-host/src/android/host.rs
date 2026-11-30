@@ -112,7 +112,7 @@ use super::clipboard::ClipSource;
 use super::java::HostEvents;
 use super::log::{lerror, linfo, lwarn};
 use super::source::{self, fourcc_name, Desc, DmabufMaps, Kind};
-use super::window::NativeWindow;
+use super::window::{NativeWindow, TraceSection};
 
 /// A hidden toplevel's waiting frame callbacks and buffers are let go this often.
 const KEEPALIVE: Duration = Duration::from_secs(1);
@@ -2726,6 +2726,7 @@ impl CompositorHandler for State {
     /// smithay calls this for each surface whose state it applies, so a synchronised
     /// subsurface comes here when its parent's commit applies its cached state.
     fn commit(&mut self, surface: &WlSurface) {
+        let _span = TraceSection::begin(b"Wl.commit\0");
         // Popups need their first configure to proceed.
         if let Some(p) = self.popups.iter().find(|p| p.surface.wl_surface() == surface) {
             if !p.surface.is_initial_configure_sent() {

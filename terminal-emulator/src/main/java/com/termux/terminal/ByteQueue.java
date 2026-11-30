@@ -17,6 +17,11 @@ final class ByteQueue {
         mBuffer = new byte[size];
     }
 
+    /** Bytes written and not yet read; the trace's view of how far behind the parser is. */
+    public synchronized int available() {
+        return mStoredBytes;
+    }
+
     public synchronized void close() {
         mOpen = false;
         notify();
