@@ -143,10 +143,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
-        /** Splits the window with a new terminal along its longer side (the window is focused first; round 3). */
-        default boolean split(long windowId) {
+        /** Splits the window with a new terminal, side by side or stacked (the window is focused first). */
+        default boolean split(long windowId, boolean beside) {
             return false;
         }
+
+        /** Asks for the window's name and gives it. */
+        default void rename(long windowId) {}
     }
 
     /** The tiling desktop's own answers for a held mark's menu. */
@@ -165,7 +168,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
                 return WindowMenu.subjectOf(desktop.snapshot(), windowId, desktop.windowTakesScale(windowId),
-                    desktop::tabTitle, desktop.wouldMaximiseChange(windowId));
+                    desktop::tabTitle);
             }
             @Override public boolean toggleFloat(long windowId) {
                 return desktop.focusWindow(windowId) && desktop.toggleFrontFloat();
@@ -206,10 +209,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean setColumnWidth(long windowId, float fraction) {
                 return desktop.focusWindow(windowId) && desktop.setWindowWidth(windowId, fraction);
             }
-            @Override public boolean split(long windowId) {
-                if (!desktop.focusWindow(windowId)) return false;
-                desktop.split();
-                return true;
+            @Override public boolean split(long windowId, boolean beside) {
+                return desktop.focusWindow(windowId) && desktop.splitFocused(beside);
+            }
+            @Override public void rename(long windowId) {
+                desktop.renameWindowAsked(windowId);
             }
         };
     }
@@ -1463,8 +1467,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             case SET_WIDTH:
                 actions.setColumnWidth(window, row.width);
                 break;
-            case SPLIT:
-                actions.split(window);
+            case SPLIT_BESIDE:
+            case SPLIT_STACKED:
+                actions.split(window, row.action == WindowMenu.Action.SPLIT_BESIDE);
+                break;
+            case RENAME:
+                actions.rename(window);
                 break;
             case FULL_SCREEN:
                 actions.setFullScreen(window, true);

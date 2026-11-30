@@ -53,27 +53,21 @@ public class WindowMenuViewTest {
         // No sheets layer here: the card fills its rows and stays off screen.
         card.show(new View(activity), new Rect(), false, WindowMenu.subjectOf(stack, shell, false), "Terminal");
 
-        // Updated for round 3: the prototype's four widths in either orientation, and "Tab with…".
-        assertEquals(Arrays.asList("Float", "Full screen", "Split", "Move to Workspace", "Tab with…", "Stack into column",
-            "1/3 1/2 2/3 Full", "Edit look", "Float and pin", "Close"), strings(card.rowLabels()));
-        // Round 3's review: Split stands before Move to Workspace, so the rows after it shift by one.
-        assertTrue("Move to Workspace carries the prototype's chevron", card.rowEnd(3) != null);
+        // Spec "The tiling wall": Window size first, then what dragging cannot do.
+        assertEquals(Arrays.asList("1/3 1/2 2/3 Full", "Split side by side", "Split stacked",
+            "Send to another Workspace", "Float above tiles", "Rename"), strings(card.rowLabels()));
+        assertTrue("Send to another Workspace carries the chevron", card.rowEnd(3) != null);
         assertTrue(card.rowEnd(4) == null);
         assertEquals("TERMINAL", card.title().toString());
-        for (int i = 0; i < 10; i++) {
-            if (i == 6) continue;
-            assertTrue("row " + i + " has its icon", card.rowIcon(i) != null);
-        }
+        for (int i = 1; i < 6; i++) assertTrue("row " + i + " has its icon", card.rowIcon(i) != null);
         card.clickWidth(0);
         assertEquals(Arrays.asList("SET_WIDTH"), chosen);
         chosen.clear();
         card.clickRow(3);
         assertEquals(Arrays.asList("‹  Back", "New Workspace", "Home"), strings(card.rowLabels()));
         card.clickRow(0);
-        card.clickRow(4);
-        assertEquals(Arrays.asList("‹  Back", "2 · App"), strings(card.rowLabels()));
         card.clickRow(1);
-        assertEquals(Arrays.asList("TAB 2"), chosen);
+        assertEquals(Arrays.asList("SPLIT_BESIDE"), chosen);
     }
 
     @Test public void theCardStandsAboveTheWholeBarNeverOverIt() {

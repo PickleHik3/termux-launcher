@@ -15,15 +15,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A held mark's window menu (#425), pure: which rows a window's menu holds, from the stack as it
- * stands, in the prototype's order. The rows are Float or Tile, Full screen, then Minimise,
- * Maximise and Scale where they apply (a Linux app's window minimises and scales, a Linux app's
- * and the Display's maximise; a terminal has none of them), Split for a tile (round 3), then Move to Workspace, Tab with and
- * Stack with (each a list of where it can go), Take out of its tabs or stack, a Scrolling tile's
- * column width, Edit look, Pin to every Workspace (Unpin; a tile's Float and pin), and Close last.
+ * The window menu the window pill's chevron opens (spec "The tiling wall", The window menu), pure:
+ * a short list of what dragging cannot do. A tile's is Window size (a third, half, two thirds,
+ * full), Split side by side and stacked, Send to another Workspace, Float above tiles and Rename; a
+ * Float's Send, Tile, Pin and Rename; a Linux app keeps its Scale. Minimize, maximize and close are
+ * the pill's own glyphs; moving and grouping are its drag.
  *
- * <p>A full-screen window's menu offers Leave full screen in Full screen's place. A minimised window's menu offers Restore in Minimise's place and nothing that lays it out
- * (Float, Full screen, Maximise, Scale, Tab with, Stack with) until it is shown again.
+ * <p>A full-screen window's menu starts with Leave full screen; a minimised window's with Restore,
+ * and nothing that lays it out until it is shown again.
  */
 public final class WindowMenu {
 
@@ -33,8 +32,12 @@ public final class WindowMenu {
         /** A tile floats and is pinned to every Workspace in one step. */
         FLOAT_AND_PIN,
         FULL_SCREEN, LEAVE_FULL_SCREEN, MINIMISE, RESTORE, MAXIMISE, UNMAXIMISE, SCALE,
-        /** A new terminal splits the tile along its longer side (round 3), as the bar's split tool. */
-        SPLIT,
+        /** A new terminal splits the tile side by side. */
+        SPLIT_BESIDE,
+        /** A new terminal splits the tile top over bottom. */
+        SPLIT_STACKED,
+        /** Names the window: its tab, its pill's menu and its miniature say it. */
+        RENAME,
         /** Opens the list of places to move to; its rows are {@link #MOVE}. */
         MOVE_LIST,
         /** Opens the list of tiles to join as a tab; its rows are {@link #TAB}. */
@@ -224,18 +227,6 @@ public final class WindowMenu {
     @Nullable
     public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
                                     @Nullable java.util.function.Function<TilingWindow, String> namer) {
-        return subjectOf(stack, windowId, scales, namer, true);
-    }
-
-    /**
-     * As above; {@code maximisable} false when maximising the window would not change its bounds
-     * (it already fills its room): Maximize is left out then, as on its header. A maximised window
-     * always offers Restore.
-     */
-    @Nullable
-    public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
-                                    @Nullable java.util.function.Function<TilingWindow, String> namer,
-                                    boolean maximisable) {
         TilingWindow window = stack.window(windowId);
         Place place = stack.placeOf(windowId);
         if (window == null || place == null) return null;
@@ -243,64 +234,30 @@ public final class WindowMenu {
         WindowKind kind = window.kind();
         boolean minimised = window.isMinimised();
         boolean floating = window.isFloat();
+        boolean fullScreen = window.isFullScreen();
+        boolean tile = workspace != null && !floating && !minimised && !fullScreen;
 
-        List<Row> moveRows = moveRows(stack, place, workspace);
-        List<Row> tabRows = new ArrayList<>();
-        List<Row> stackRows = new ArrayList<>();
-        int own = -1;
-        TileGroup group = null;
-        if (workspace != null) {
-            List<TileGroup> groups = workspace.groups();
-            for (int i = 0; i < groups.size(); i++) if (groups.get(i).windows().contains(window)) own = i;
-            group = own < 0 ? null : groups.get(own);
-            if (!minimised) {
-                for (int i = 0; i < groups.size(); i++) {
-                    if (i == own) continue;
-                    TilingWindow shown = groups.get(i).active();
-                    if (!shown.isMinimised()) tabRows.add(Row.join(Action.TAB, shown, nameOf(shown, namer), markOf(workspace, shown)));
-                }
-                // A column beside it with room for one more; a Float stacks into any.
-                {
-                    for (int i = 0; i < groups.size(); i++) {
-                        if (i == own || (own >= 0 && Math.abs(i - own) != 1)) continue;
-                        TileGroup beside = groups.get(i);
-                        if (beside.mode() != TileGroup.Mode.STACK || beside.windows().size() >= TilingStack.MAX_STACKED
-                            || beside.active().isMinimised()) continue;
-                        TilingWindow last = beside.windows().get(beside.windows().size() - 1);
-                        stackRows.add(Row.join(Action.STACK, last, nameOf(last, namer), markOf(workspace, last)));
-                    }
-                }
-            }
-        }
-
+        // What dragging cannot do (spec "The tiling wall", The window menu): moving and grouping
+        // are the pill's drag, minimize, maximize and close its glyphs.
         List<Row> rows = new ArrayList<>();
-        if (workspace != null && !minimised) rows.add(Row.of(floating ? Action.TILE : Action.FLOAT));
-        if (!minimised && workspace != null)
-            rows.add(Row.of(window.isFullScreen() ? Action.LEAVE_FULL_SCREEN : Action.FULL_SCREEN));
-        if (kind == WindowKind.LINUX_APP && workspace != null)
-            rows.add(Row.of(minimised ? Action.RESTORE : Action.MINIMISE));
-        if ((kind == WindowKind.LINUX_APP || kind == WindowKind.DISPLAY) && workspace != null && !floating && !minimised
-                && (window.isMaximised() || maximisable))
-            rows.add(Row.of(window.isMaximised() ? Action.UNMAXIMISE : Action.MAXIMISE));
-        if (kind == WindowKind.LINUX_APP && scales && !minimised) rows.add(Row.of(Action.SCALE));
-        // A tile of a Workspace splits (round 3); a Float, a minimised or a full-screen window does not.
-        if (workspace != null && !floating && !minimised && !window.isFullScreen()) rows.add(Row.of(Action.SPLIT));
-        if (!moveRows.isEmpty()) rows.add(Row.of(Action.MOVE_LIST));
-        if (!tabRows.isEmpty()) rows.add(Row.of(Action.TAB_LIST));
-        if (!stackRows.isEmpty()) rows.add(Row.of(Action.STACK_LIST));
-        if (group != null && group.windows().size() > 1)
-            rows.add(Row.separate(group.mode() == TileGroup.Mode.TABS));
         List<Row> widthRows = new ArrayList<>();
-        if (workspace != null && !floating && !minimised
-                && !window.isFullScreen()) {
+        if (minimised) rows.add(Row.of(Action.RESTORE));
+        else if (fullScreen && workspace != null) rows.add(Row.of(Action.LEAVE_FULL_SCREEN));
+        if (tile) {
             rows.add(Row.of(Action.WIDTH));
             for (float width : WIDTHS) widthRows.add(Row.width(width));
+            rows.add(Row.of(Action.SPLIT_BESIDE));
+            rows.add(Row.of(Action.SPLIT_STACKED));
         }
-        rows.add(Row.of(Action.EDIT_LOOK));
+        List<Row> moveRows = moveRows(stack, place, workspace);
+        if (!moveRows.isEmpty()) rows.add(Row.of(Action.MOVE_LIST));
+        if (workspace != null && !minimised && !fullScreen) rows.add(Row.of(floating ? Action.TILE : Action.FLOAT));
         if (floating && !minimised) rows.add(Row.of(window.isPinned() ? Action.UNPIN : Action.PIN));
-        else if (workspace != null && !minimised && !window.isFullScreen()) rows.add(Row.of(Action.FLOAT_AND_PIN));
-        rows.add(Row.of(Action.CLOSE));
-        return new Subject(windowId, kind, rows, moveRows, tabRows, stackRows, widthRows);
+        rows.add(Row.of(Action.RENAME));
+        // A Linux app keeps its own scale (its DPI slider), as before the pill.
+        if (kind == WindowKind.LINUX_APP && scales && !minimised) rows.add(Row.of(Action.SCALE));
+        List<Row> none = new ArrayList<>();
+        return new Subject(windowId, kind, rows, moveRows, none, none, widthRows);
     }
 
     /**

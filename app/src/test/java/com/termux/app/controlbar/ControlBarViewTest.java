@@ -634,12 +634,12 @@ public class ControlBarViewTest {
                 : node.getActionList()) {
             if (action.getLabel() != null) labels.add(action.getLabel().toString());
         }
-        assertTrue(labels.toString(), labels.containsAll(Arrays.asList("Window menu", "Float", "Full screen",
-            "Move to Home", "Edit look", "Close")));
-        assertTrue(view.performMarkActionForTest(1, ControlBarView.MARK_ACTION_BASE + 1));
+        assertTrue(labels.toString(), labels.containsAll(Arrays.asList("Window menu", "Width 1/3",
+            "Split side by side", "Move to Home", "Float above tiles", "Rename")));
+        assertTrue(view.performMarkActionForTest(1, ControlBarView.MARK_ACTION_BASE + 4));
         assertTrue(view.performMarkActionForTest(1,
             androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_LONG_CLICK));
-        assertEquals(Arrays.asList("action 1 FULL_SCREEN", "mark held 1 cell"), heard);
+        assertEquals(Arrays.asList("action 1 SPLIT_BESIDE", "mark held 1 cell"), heard);
     }
 
     @Test public void aSlideFromTheFreeRoomIsNoHold() {

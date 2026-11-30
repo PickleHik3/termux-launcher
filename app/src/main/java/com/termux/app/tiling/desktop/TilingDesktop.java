@@ -177,6 +177,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
         }
+
+        /**
+         * Asks the person for a window's name, {@code current} filled in; {@code named} takes what
+         * they chose (empty to go back to the window's own title). The system keyboard serves it,
+         * so the host takes the system-IME Hold first.
+         */
+        default void askWindowName(@Nullable String current, @NonNull java.util.function.Consumer<String> named) {}
     }
 
     /**
@@ -935,8 +942,33 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** Leader+Shift+J: the opposite of the longer-side split where it has room ({@link ScrollingLayoutPolicy#otherWay}). */
     private void splitOtherWay(@NonNull TilingWorkspace workspace, @NonNull ScrollingLayoutPolicy.State before,
                                @NonNull ScrollingLayoutPolicy.Viewport viewport, long focused) {
-        ScrollingLayoutPolicy.SplitWay way = ScrollingLayoutPolicy.otherWay(before, viewport, focused,
-            ScrollingLayoutPolicy.splitWay(before, viewport, focused));
+        splitThe(ScrollingLayoutPolicy.otherWay(before, viewport, focused,
+            ScrollingLayoutPolicy.splitWay(before, viewport, focused)), workspace, before, viewport, focused);
+    }
+
+    /**
+     * The window menu's Split (spec "The tiling wall"): the focused tile splits side by side
+     * ({@code beside}) or stacked with a new terminal. False when nothing tiled is focused.
+     */
+    public boolean splitFocused(boolean beside) {
+        if (mDestroyed) return false;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        long focused = workspace == null ? TilingStack.NO_WINDOW : mStack.focusedWindowId();
+        TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        if (workspace == null || window == null || window.isFloat() || window.isMinimised()) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
+        if (before == null) before = ScrollingColumns.sync(workspace, ScrollingColumns.decode(workspace.layoutState()), viewport);
+        splitThe(beside ? ScrollingLayoutPolicy.SplitWay.BESIDE : ScrollingLayoutPolicy.SplitWay.STACK,
+            workspace, before, viewport, focused);
+        return true;
+    }
+
+    /** Opens a new terminal beside or under {@code focused}, {@code way}. */
+    private void splitThe(@NonNull ScrollingLayoutPolicy.SplitWay way, @NonNull TilingWorkspace workspace,
+                          @NonNull ScrollingLayoutPolicy.State before,
+                          @NonNull ScrollingLayoutPolicy.Viewport viewport, long focused) {
         long opened = openShellTile(null, false);
         if (opened == TilingStack.NO_WINDOW || opened == focused) {
             focusChanged();
@@ -2908,7 +2940,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             }
             mHeaderMaximised.put(number, maximisedIds);
             mHeaderFilling.put(number, filling);
-            page.setTabStrips(headers, tabsOf(headers), maximisedIds, filling);
+            page.setTabStrips(headers, tabsOf(headers), maximisedIds);
             for (long id : live) {
                 TilingDesktopView.WindowFrame frame = mView.frameOf(id);
                 if (frame != null) liveFrames.put(id, frame);
@@ -3261,10 +3293,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (Map.Entry<Integer, List<ScrollingColumns.TabStrip>> e : mHeaders.entrySet()) {
             if (e.getValue().isEmpty() || !mView.hasPage(e.getKey())) continue;
             Set<Long> maximised = mHeaderMaximised.get(e.getKey());
-            Set<Long> filling = mHeaderFilling.get(e.getKey());
             mView.pageAt(e.getKey()).setTabStrips(e.getValue(), tabsOf(e.getValue()),
-                maximised == null ? Collections.<Long>emptySet() : maximised,
-                filling == null ? Collections.<Long>emptySet() : filling);
+                maximised == null ? Collections.<Long>emptySet() : maximised);
         }
     }
 
@@ -3308,6 +3338,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (window.kind() == WindowKind.SHELL) return null;
         TilingWindowContent content = mHost.content(window.kind());
         return content == null ? null : content.icon(window.id(), contentIdOf(window));
+    }
+
+    /** The window menu's Rename: asks for {@code windowId}'s name and gives it; an empty one takes its own title back. */
+    public void renameWindowAsked(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        if (mDestroyed || window == null) return;
+        mHost.askWindowName(window.name(), name -> {
+            if (mDestroyed || mStack.window(windowId) == null) return;
+            String trimmed = name == null ? "" : name.trim();
+            if (mStack.renameWindow(windowId, trimmed.isEmpty() ? null : trimmed)) {
+                scheduleSave();
+                refreshHeaders();
+                FrontListener listener = mFrontListener;
+                if (listener != null) listener.onFrontChanged();
+            }
+        });
     }
 
     /** A window's name as its tab and its menu rows show it (the Tab with list). */

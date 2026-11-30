@@ -215,6 +215,11 @@ public class ControlBarTest {
         @Override public boolean separate(long windowId) { calls.add("separate " + windowId); return true; }
         @Override public void close(long windowId) { calls.add("close " + windowId); }
         @Override public void editLook(long windowId) { calls.add("editLook " + windowId); }
+        @Override public boolean split(long windowId, boolean beside) {
+            calls.add("split " + windowId + (beside ? " beside" : " stacked"));
+            return true;
+        }
+        @Override public void rename(long windowId) { calls.add("rename " + windowId); }
         @Override public boolean reorder(long windowId, long targetId) {
             calls.add("reorder " + windowId + " " + targetId);
             return true;
@@ -236,10 +241,9 @@ public class ControlBarTest {
         long[] w = twoWindows();
         WindowMenu.Subject menu = WindowMenu.subjectOf(stack, w[1], true);
         for (WindowMenu.Row row : menu.flat()) bar.onWindowMenuRow(w[1], row);
-        assertEquals(Arrays.asList("float 2", "full screen 2", "minimise 2", "maximise 2", "scale 2",
-            "move 2 Workspace 2", "move 2 Home page 1", "tab 2 1", "stack 2 1", "width 2 0.33333334", "width 2 0.5",
-            "width 2 0.6666667", "width 2 1.0",
-            "editLook 2", "float 2", "pin 2", "close 2"), calls);
+        assertEquals(Arrays.asList("width 2 0.33333334", "width 2 0.5", "width 2 0.6666667", "width 2 1.0",
+            "split 2 beside", "split 2 stacked", "move 2 Workspace 2", "move 2 Home page 1", "float 2", "rename 2",
+            "scale 2"), calls);
     }
 
     @Test public void aHeldMarkFocusesItsWindowFirst() {
@@ -261,7 +265,7 @@ public class ControlBarTest {
         twoWindows();
         assertEquals(WindowMenu.subjectOf(stack, 1, true).flat().size(), bar.markActions(0).size());
         bar.onMarkAction(0, bar.markActions(0).get(0));
-        assertEquals(Collections.singletonList("float 1"), calls);
+        assertEquals(Collections.singletonList("width 1 0.33333334"), calls);
     }
 
     @Test public void aCarriedMarkReordersOntoAnotherMarksWindow() {

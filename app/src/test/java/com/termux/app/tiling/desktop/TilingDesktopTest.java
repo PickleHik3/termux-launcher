@@ -306,7 +306,7 @@ public class TilingDesktopTest {
         assertEquals(3, desktop.frontFocusedWindowId());
     }
 
-    @Test public void theWindowMenusSplitSplitsThatWindow() {
+    @Test public void theWindowMenusSplitStackedSplitsThatWindow() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.split();
@@ -316,7 +316,7 @@ public class TilingDesktopTest {
         com.termux.app.controlbar.ControlBar.WindowActions actions =
             com.termux.app.controlbar.ControlBar.windowActionsOf(desktop);
 
-        assertTrue(actions.split(2));
+        assertTrue(actions.split(2, false));
         idle();
 
         TilingWorkspace one = desktop.stack().workspace(1);

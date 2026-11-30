@@ -2410,15 +2410,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * Gives each window its header: a tab group's shown window its tabs, a single window its
-         * one tab ({@code strips}, named by {@code tabs}; a window in {@code maximised} wears
-         * Maximize as Restore, and one in {@code filling}, which maximising would not change, has
-         * no Maximize). The frame draws it inside its own glass, outline and rim, so the window is
-         * one shape. A frame no strip names (full screen) shows none. At rest nothing is rebuilt.
+         * Gives each window what it wears on its top border: a tab group's shown window its tab
+         * bar, a single window its window pill ({@code strips}, named by {@code tabs}; a window in
+         * {@code maximised} wears Maximize as Restore). The frame draws it over its own top edge,
+         * so it takes no rows. A frame no strip names (full screen) shows none. At rest nothing is
+         * rebuilt.
          */
         void setTabStrips(@NonNull List<ScrollingColumns.TabStrip> strips,
-                          @NonNull Map<Long, TilingTabStrip.Tab> tabs, @NonNull Set<Long> maximised,
-                          @NonNull Set<Long> filling) {
+                          @NonNull Map<Long, TilingTabStrip.Tab> tabs, @NonNull Set<Long> maximised) {
             if (strips.isEmpty() && !mHasTabBars) return;
             mTabBarScratch.clear();
             for (ScrollingColumns.TabStrip strip : strips) {
@@ -2429,12 +2428,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     TilingTabStrip.Tab tab = tabs.get(id);
                     if (tab != null) line.add(tab);
                 }
-                frame.setTabBar(line, strip.shown, maximised.contains(strip.shown),
-                    !filling.contains(strip.shown), mTabListener);
+                frame.setTabBar(line, strip.shown, maximised.contains(strip.shown), mTabListener);
                 mTabBarScratch.add(strip.shown);
             }
             for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) {
-                if (!mTabBarScratch.contains(e.getKey())) e.getValue().setTabBar(null, 0L, false, true, mTabListener);
+                if (!mTabBarScratch.contains(e.getKey())) e.getValue().setTabBar(null, 0L, false, mTabListener);
             }
             mHasTabBars = !mTabBarScratch.isEmpty();
         }
@@ -2731,8 +2729,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRimLaid = true;
         }
 
-        // The window's header (TilingTabStrip): its tabs (one for a single window), grip and buttons,
-        // drawn inside the frame's glass, outline and rim, never a view.
+        // What the window wears on its top border (TilingTabStrip): its window pill, or a tab
+        // group's tab bar, drawn over the frame's top edge inside its outline, never a view.
         @Nullable TilingTabStrip mTabBar;
         /** What a screen reader finds in the header (it is drawn, so its parts are virtual views). */
         @Nullable private WindowHeaderAccess mHeaderAccess;
@@ -2745,7 +2743,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * hold on them goes to {@code listener}. Drawn again only when what it shows changed.
          */
         void setTabBar(@Nullable List<TilingTabStrip.Tab> tabs, long shown, boolean maximised,
-                       boolean maximisable, @NonNull TilingTabStrip.Listener listener) {
+                       @NonNull TilingTabStrip.Listener listener) {
             if (tabs == null || tabs.isEmpty()) {
                 if (!mTabBarOn) return;
                 mTabBarOn = false;
@@ -2763,7 +2761,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mHeaderAccess = new WindowHeaderAccess(this, () -> hasTabBar() ? mTabBar : null);
                 androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
-            boolean changed = mTabBar.set(tabs, shown, maximised, maximisable);
+            boolean changed = mTabBar.set(tabs, shown, maximised);
+            changed |= mTabBar.setFocused(mFocused);
             if (changed || !mTabBarOn) {
                 mTabBarOn = true;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
@@ -2877,30 +2876,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
             }
-            if (hasTabBar()) mTabBar.draw(canvas, getWidth(), shownWidth(), radiusPx());
+            if (hasTabBar()) mTabBar.draw(canvas, getWidth());
         }
 
         /**
-         * A terminal in this frame keeps its text below the header: its own top inset, so the header
-         * stands on the terminal's own ground (one material, the window's) and no row is covered.
-         * Other kinds (a Linux app, the Display) stand below it (the frame's top padding, the header
-         * on the frame's glass). Only an inset this frame set is changed.
+         * The window pill and the tab bar ride on the border and take no rows (ADR 0048 §5): no
+         * window keeps room for them. Clears what an older header set.
          */
         void syncTerminalInset() {
-            boolean header = hasTabBar();
-            int bar = header ? Math.round(mTabBar.heightPx()) : 0;
-            com.termux.view.TerminalView terminal = terminalIn(this, 0);
-            int padTop = terminal == null ? bar : 0;
-            if (getPaddingTop() != padTop) setPadding(getPaddingLeft(), padTop, getPaddingRight(), getPaddingBottom());
-            if (terminal == null) return;
-            int now = terminal.getTextTopInsetPx();
-            if (bar > 0 && now != bar) terminal.setTextTopInsetPx(bar);
-            else if (bar == 0 && now == mHeaderInsetSet) terminal.setTextTopInsetPx(0);
-            if (bar > 0) mHeaderInsetSet = bar;
+            if (getPaddingTop() != 0) setPadding(getPaddingLeft(), 0, getPaddingRight(), getPaddingBottom());
         }
-
-        /** The text inset this frame last gave its terminal for the header; 0 before any. */
-        private int mHeaderInsetSet;
 
         @Nullable
         private com.termux.view.TerminalView terminalIn(@NonNull View view, int depth) {
@@ -3052,6 +3037,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         void setFocusedRim(boolean focused) {
+            if (mTabBar != null && mTabBar.setFocused(focused)) invalidate();
             if (mFocused == focused && mRimLaid) return;
             mFocused = focused;
             applyRim();
@@ -3070,8 +3056,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 return true;
             }
             if (mWindowTap == null && ev.getActionMasked() == MotionEvent.ACTION_DOWN && hasTabBar()
-                && ev.getY() < mTabBar.heightPx()) {
-                // A touch on the tabs is the bar's: a tap, a swipe or a hold.
+                && mTabBar.takesTouch(ev.getX(), ev.getY())) {
+                // A touch on the pill or the tab bar is theirs: a tap, a slide, a drag or a hold.
                 mTabTouch = true;
                 return true;
             }

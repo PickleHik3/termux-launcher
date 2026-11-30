@@ -39870,6 +39870,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the tiling desktop reads and does through the activity. */
     private final class TilingHost implements com.termux.app.tiling.desktop.TilingDesktop.Host {
+        @Override public void askWindowName(@Nullable String current,
+                                            @NonNull java.util.function.Consumer<String> named) {
+            if (isFinishing()) return;
+            // The dialog types through the system keyboard: its Hold first.
+            onSystemImeRequested();
+            TextInputDialogUtils.textInput(TermuxActivity.this, R.string.window_menu_rename_title,
+                current == null ? "" : current, R.string.action_rename_session_confirm, named::accept,
+                -1, null, -1, null, null);
+        }
+
         @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
             return mPaneController;
         }
