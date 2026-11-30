@@ -133,6 +133,35 @@ public class RowRenderCacheContentScrollTest {
         for (int i = 0; i < screen.length; i++) write(screen[i], model[i], 0L);
     }
 
+    @Test
+    public void aFrameWhereEveryRowChangedStopsSearchingAtTheLimit() {
+        TerminalRow[] screen = lines(0, ROWS);
+        frame(screen);
+        frame(screen);
+        final int before = mCache.mFullSearchCount;
+        // Relative line numbers: every row's text is new, nothing matches any old state.
+        for (int i = 0; i < ROWS; i++) write(screen[i], "rel " + (100 + i), 0L);
+        assertRecorded(frame(screen), 0, 1, 2, 3, 4, 5);
+        assertEquals(RowRenderCache.FULL_SEARCH_MISS_LIMIT, mCache.mFullSearchCount - before);
+    }
+
+    @Test
+    public void aScrollWhoseTopRowsChangedInPlaceStillMovesTheRowsBelow() {
+        TerminalRow[] screen = lines(0, ROWS);
+        frame(screen);
+        frame(screen);
+
+        // Top 3 rows rewritten (a tabline), the rest moved up by one.
+        TerminalRow[] next = new TerminalRow[ROWS];
+        for (int i = 0; i < 3; i++) next[i] = line("bar " + i);
+        next[3] = screen[4];
+        next[4] = screen[5];
+        next[5] = line("line " + ROWS);
+        assertRecorded(frame(next), 0, 1, 2, 5);
+        assertMoved(4, 3);
+        assertMoved(5, 4);
+    }
+
     private static String[] model(int first, int count) {
         String[] model = new String[count];
         for (int i = 0; i < count; i++) model[i] = "line " + (first + i);

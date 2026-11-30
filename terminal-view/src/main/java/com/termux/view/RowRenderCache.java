@@ -161,6 +161,17 @@ final class RowRenderCache {
     private Pending[] mPending = new Pending[0];
     /** How far the last content move reached, tried first for the next row: a scroll moves many. */
     private int mMoveDelta;
+    /**
+     * Full-loop searches this frame that found nothing, and whether one found a row. Once
+     * FULL_SEARCH_MISS_LIMIT misses pile up with no hit, the frame is rewriting every row (relative
+     * line numbers), so the rest skip the O(rows) loop; a hit keeps it on for a scroll whose top
+     * rows changed in place.
+     */
+    private int mFullSearchMisses;
+    private boolean mFullSearchHit;
+    /** Test hook: full-loop searches run since construction. */
+    int mFullSearchCount;
+    static final int FULL_SEARCH_MISS_LIMIT = 4;
     /** How many rows the open frame moved rather than recorded; see {@link #movedRows}. */
     private int mMovedRows;
     private int mVisibleRows;
@@ -356,6 +367,8 @@ final class RowRenderCache {
     void settleRows(@Nullable boolean[] changed) {
         if (mSettled) return;
         final int rows = mRows.length;
+        mFullSearchMisses = 0;
+        mFullSearchHit = false;
         for (int i = 0; i < rows; i++) {
             final Pending pending = mPending[i];
             final TerminalRow line = pending.line;
@@ -476,6 +489,8 @@ final class RowRenderCache {
             && matches(mPrev[guess], line, stamp, columns, cursorColumn, cursorColumns,
                 cursorLastRow, cursorShape, cursorColor, selectionStart, selectionEnd, urlKey))
             return guess;
+        if (!mFullSearchHit && mFullSearchMisses >= FULL_SEARCH_MISS_LIMIT) return -1;
+        mFullSearchCount++;
         final int spaceUsed = line.getSpaceUsed();
         for (int j = 0; j < rows; j++) {
             if (j == index || j == guess || !movable(j)) continue;
@@ -483,9 +498,12 @@ final class RowRenderCache {
             // A cheap refusal first; matches() repeats it as part of the exact compare.
             if (state.line != line && state.spaceUsed != spaceUsed) continue;
             if (matches(state, line, stamp, columns, cursorColumn, cursorColumns, cursorLastRow,
-                cursorShape, cursorColor, selectionStart, selectionEnd, urlKey))
+                cursorShape, cursorColor, selectionStart, selectionEnd, urlKey)) {
+                mFullSearchHit = true;
                 return j;
+            }
         }
+        mFullSearchMisses++;
         return -1;
     }
 
