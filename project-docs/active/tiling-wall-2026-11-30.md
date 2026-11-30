@@ -256,8 +256,9 @@ All four steps of the build order, in one branch. Where the build had to choose:
   width); the focused window takes what the keyboard leaves, the others are moved and clipped
   (`KeyboardRoom`). The keyboard does not peek: its pill stands in the bar's bottom gap, on the
   keyboard's top border while it is up and above Android's navigation while it is down.
-  The two swipes did compete (emulator: a swipe up on a pill in the bar's margin went home), so a
-  Workspace's row keeps 18 dp more under it and the whole pill stands in that gap; pong owed.
+  The two swipes did compete (emulator: a swipe up on a pill in the bar's margin went home), so
+  with the keyboard down a Workspace's row keeps 18 dp more under it and the whole pill stands
+  there. Over the keyboard the bar keeps only its margin, with the pill centred on it. Pong owed.
 - **The bar.** One row on a Workspace: chip, miniatures (each bay at its aspect, 32 dp tall), New
   window, Mouse mode for a Linux window, Navigation, Search. A Workspace's bar shows no readings.
   Not built: a hold on the miniatures opening Overview (it still opens the window's menu and
