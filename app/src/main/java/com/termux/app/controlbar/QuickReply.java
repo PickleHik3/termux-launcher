@@ -46,9 +46,6 @@ public final class QuickReply {
         /** The live notification behind {@code key}; null when it is gone. */
         @Nullable StatusBarNotification find(@NonNull String key);
 
-        /** Opens the notification access grant. */
-        void openAccess();
-
         @Nullable Drawable appIcon(@NonNull String packageName);
 
         @Nullable CharSequence appLabel(@NonNull String packageName);
@@ -141,10 +138,6 @@ public final class QuickReply {
             @Override public void onSend(@NonNull String text) { send(text); }
             @Override public void onSwipe(@NonNull QuickReplyGesture.Swipe swipe) { swiped(swipe); }
             @Override public void onDismiss() { close(); }
-            @Override public void onAllowAccess() {
-                close();
-                mHost.openAccess();
-            }
         });
         if (!WindowLayers.add(mActivity, WindowLayer.SHEETS, view, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))) {
@@ -246,13 +239,13 @@ public final class QuickReply {
         boolean sent = action != null && NotificationCardSurface.sendReply(mActivity, action, text);
         if (!sent) {
             // The typed text stays: the line shows for a moment, then the conversation again.
-            view.notice(R.string.quick_reply_not_sent, false);
+            view.notice(R.string.quick_reply_not_sent);
             view.postDelayed(mShowBody, NOTICE_MS);
             return;
         }
         mClosing = true;
         Haptics.tick(view, HapticFeedbackConstants.CLOCK_TICK);
-        view.notice(R.string.quick_reply_sent, false);
+        view.notice(R.string.quick_reply_sent);
         view.postDelayed(mCloseLater, SENT_MS);
     }
 }
