@@ -35471,7 +35471,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
-        @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) { return mDesktop.goTo(place); }
+        @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
+            // A Home page: the wall owns Home's page, so it moves first (from the AI page too);
+            // on Home it slides and the desktop follows, from a Workspace it jumps and the desktop goes.
+            if (place.isHome() && mPaneWallController != null) {
+                boolean onHome = !mDesktop.isWorkspaceInFront();
+                mPaneWallController.goToHomePageAt(place.homePage(), onHome && !isReducedMotionEnabled());
+                if (onHome) return true;
+            }
+            return mDesktop.goTo(place);
+        }
+        @Override public boolean aiPageOn() {
+            return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+        }
+        @Override public boolean aiPageFront() {
+            return mPaneWallController != null
+                && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+        }
+        @Override public boolean goToAiPage() {
+            if (!aiPageOn()) return false;
+            terlAiPageHost().goToPage();
+            return true;
+        }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
         @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
         /** The picked place: it is made ready ahead of the go (live window residency). */

@@ -160,6 +160,33 @@ public class ThumbPillsTest {
     }
 
     @Test
+    public void theKnobFollowsAFingerInsideTheRing() {
+        float[] out = new float[2];
+        ThumbPills.knobOffset(10f, -20f, 100f, out);
+        assertEquals(10f, out[0], 0f);
+        assertEquals(-20f, out[1], 0f);
+    }
+
+    @Test
+    public void theKnobIsHeldOnTheRingAlongTheFingersWay() {
+        float[] out = new float[2];
+        ThumbPills.knobOffset(300f, 400f, 100f, out);
+        assertEquals(60f, out[0], 0.001f);
+        assertEquals(80f, out[1], 0.001f);
+        ThumbPills.knobOffset(-500f, 0f, 100f, out);
+        assertEquals(-100f, out[0], 0.001f);
+        assertEquals(0f, out[1], 0.001f);
+    }
+
+    @Test
+    public void theKnobAtTheCentreStaysThere() {
+        float[] out = {5f, 5f};
+        ThumbPills.knobOffset(0f, 0f, 100f, out);
+        assertEquals(0f, out[0], 0f);
+        assertEquals(0f, out[1], 0f);
+    }
+
+    @Test
     public void aFloorTooLowForTheThumbShiftsTheGroupUp() {
         ThumbPills.Layout layout = ThumbPills.place(GUTTER, TOP, W - GUTTER, 1500f, 540f, 2300f, false,
             4, 1, 0, -1, D);

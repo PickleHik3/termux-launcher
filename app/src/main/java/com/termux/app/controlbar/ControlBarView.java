@@ -119,6 +119,10 @@ public final class ControlBarView extends View {
         default void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
         }
 
+        /** The joystick's finger is at ({@code rawX}, {@code rawY}) on screen (every move). */
+        default void onJoystickMove(float rawX, float rawY) {
+        }
+
         /** The joystick's finger lifted: go to the pick. */
         default void onJoystickRelease() {
         }
@@ -1909,6 +1913,7 @@ public final class ControlBarView extends View {
         mJoystick.down(mJoyCenterRawX, mJoyCenterRawY);
         JoystickSteps.Dir dir = mJoystick.move(mNavRawX, mNavRawY, android.os.SystemClock.uptimeMillis());
         if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
+        mListener.onJoystickMove(mNavRawX, mNavRawY);
         scheduleJoyRepeat();
     }
 
@@ -1916,6 +1921,7 @@ public final class ControlBarView extends View {
     private void joystickMove(@NonNull MotionEvent event) {
         JoystickSteps.Dir dir = mJoystick.move(event.getRawX(), event.getRawY(), event.getEventTime());
         if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
+        mListener.onJoystickMove(event.getRawX(), event.getRawY());
         scheduleJoyRepeat();
     }
 

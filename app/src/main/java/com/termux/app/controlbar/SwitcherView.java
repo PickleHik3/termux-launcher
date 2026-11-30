@@ -43,9 +43,8 @@ import java.util.List;
 @SuppressLint("ViewConstructor")
 final class SwitcherView extends FrameLayout {
 
-    /** The joystick's knob: its radius and how far a step pushes it from the centre, in dp. */
+    /** The joystick's knob radius, in dp; it follows the finger, held on the ring. */
     static final float KNOB_R_DP = 18f;
-    static final float KNOB_PUSH_DP = 16f;
     /** A window pill's glyph and its inset, in dp. */
     static final float GLYPH_DP = 16f;
     static final float INSET_DP = 8f;
@@ -108,6 +107,9 @@ final class SwitcherView extends FrameLayout {
     @NonNull private final Path mClip = new Path();
     @Nullable private final Drawable mHome;
     @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
+    /** The AI page stands as place 0, before Home's row. */
+    private boolean mAi;
+    @Nullable private final Drawable mAiGlyph;
     /** Each place's pill text (its number, + for the waiting one), built once per opening. */
     @NonNull private String[] mPlaceText = new String[0];
     @Nullable private ThumbPills.Layout mLayout;
@@ -121,6 +123,9 @@ final class SwitcherView extends FrameLayout {
     @NonNull private CharSequence[] mTitles = new CharSequence[0];
     private boolean mGlass;
     private boolean mHeld;
+    /** The knob's offset from the joystick's centre, px: the finger's, held on the ring. */
+    private float mKnobDx;
+    private float mKnobDy;
 
     SwitcherView(@NonNull Context context, @NonNull Style style, @NonNull Listener listener) {
         super(context);
@@ -145,19 +150,26 @@ final class SwitcherView extends FrameLayout {
         mDashed.setPathEffect(new DashPathEffect(new float[] {4f * mDensity, 3f * mDensity}, 0f));
         Drawable home = ContextCompat.getDrawable(context, R.drawable.ic_ms_home);
         mHome = home == null ? null : home.mutate();
+        Drawable ai = ContextCompat.getDrawable(context, R.drawable.ic_ms_auto_awesome);
+        mAiGlyph = ai == null ? null : ai.mutate();
     }
 
     /**
      * Shows {@code layout} for {@code rows}, place {@code place} and its window {@code window}
      * picked (-1 for none), the knob pushed {@code knob}; once per step.
      */
-    void bind(@NonNull List<StackOverviewModel.Row> rows, @NonNull ThumbPills.Layout layout, int place,
-              int window, @NonNull JoystickSteps.Dir knob) {
-        if (mRows != rows) {
+    void bind(@NonNull List<StackOverviewModel.Row> rows, boolean ai, @NonNull ThumbPills.Layout layout,
+              int place, int window, @NonNull JoystickSteps.Dir knob) {
+        if (mRows != rows || mAi != ai) {
             mRows = rows;
-            mPlaceText = new String[rows.size()];
-            for (int i = 0; i < rows.size(); i++) {
-                StackOverviewModel.Row row = rows.get(i);
+            mAi = ai;
+            mPlaceText = new String[ThumbHome.places(rows.size(), ai)];
+            for (int i = 0; i < mPlaceText.length; i++) {
+                if (ThumbHome.isAi(i, ai)) {
+                    mPlaceText[i] = "";
+                    continue;
+                }
+                StackOverviewModel.Row row = rows.get(ThumbHome.rowOf(i, ai));
                 mPlaceText[i] = row.waiting ? "+" : row.isHome() ? "" : String.valueOf(row.place.workspaceNumber());
             }
         }
@@ -165,7 +177,7 @@ final class SwitcherView extends FrameLayout {
         mPlace = place;
         mWindow = window;
         mKnob = knob;
-        bindWindows(rows.get(place), layout);
+        bindWindows(rows.get(ThumbHome.rowOf(place, ai)), layout);
         // The panel: every pill and the joystick together.
         ThumbPills.Box b = layout.bounds;
         float left = b.left;
@@ -202,6 +214,14 @@ final class SwitcherView extends FrameLayout {
         for (ThumbPills.Box box : layout.windows) addPill(outline, box, l, t);
         if (layout.joyR > 0f) outline.addCircle(layout.joyX - l, layout.joyY - t, layout.joyR, Path.Direction.CW);
         mPanel.invalidate();
+        invalidate();
+    }
+
+    /** The knob follows the finger to ({@code dx}, {@code dy}) from the centre, already on the ring; draws only. */
+    void setKnobOffset(float dx, float dy) {
+        if (dx == mKnobDx && dy == mKnobDy) return;
+        mKnobDx = dx;
+        mKnobDy = dy;
         invalidate();
     }
 
@@ -259,21 +279,23 @@ final class SwitcherView extends FrameLayout {
         for (int i = 0; i < layout.places.length; i++) {
             ThumbPills.Box box = layout.places[i];
             int index = layout.firstPlace + i;
-            StackOverviewModel.Row row = mRows.get(index);
+            boolean onAi = ThumbHome.isAi(index, mAi);
+            StackOverviewModel.Row row = mRows.get(ThumbHome.rowOf(index, mAi));
             boolean picked = index == mPlace;
             mRect.set(box.left, box.top, box.right, box.bottom);
             float r = radius(box);
             if (picked) rim(canvas, r, accent, 2f * mDensity);
-            else if (row.waiting) canvas.drawRoundRect(mRect, r, r, mDashed);
+            else if (!onAi && row.waiting) canvas.drawRoundRect(mRect, r, r, mDashed);
             else rim(canvas, r, withAlpha(ink, 0x33), hair);
             int color = picked ? accent : ink;
-            if (row.isHome() && mHome != null) {
+            Drawable glyph = onAi ? mAiGlyph : row.isHome() ? mHome : null;
+            if (glyph != null) {
                 int size = Math.round(18f * mDensity);
                 int cx = Math.round(box.centerX());
                 int cy = Math.round(box.centerY());
-                mHome.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
-                mHome.setTint(color);
-                mHome.draw(canvas);
+                glyph.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
+                glyph.setTint(color);
+                glyph.draw(canvas);
             } else {
                 mText.setColor(color);
                 canvas.drawText(mPlaceText[index], box.centerX(), box.centerY() - (mText.ascent() + mText.descent()) / 2f, mText);
@@ -334,16 +356,8 @@ final class SwitcherView extends FrameLayout {
         triangle(canvas, cx, cy + tip, 0f, 1f, half);
         triangle(canvas, cx - tip, cy, -1f, 0f, half);
         triangle(canvas, cx + tip, cy, 1f, 0f, half);
-        float push = KNOB_PUSH_DP * mDensity;
-        float kx = cx;
-        float ky = cy;
-        switch (mKnob) {
-            case UP: ky -= push; break;
-            case DOWN: ky += push; break;
-            case LEFT: kx -= push; break;
-            case RIGHT: kx += push; break;
-            default: break;
-        }
+        float kx = cx + mKnobDx;
+        float ky = cy + mKnobDy;
         float kr = KNOB_R_DP * mDensity;
         mFill.setColor(withAlpha(ink, 0x38));
         canvas.drawCircle(kx, ky, kr, mFill);

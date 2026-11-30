@@ -34,4 +34,5 @@
     <string name="terl_ai_page_offer_turn_on">Turn on</string>
     <string name="terl_ai_page_nudge_title">Meet the Assistant</string>
     <string name="terl_ai_page_nudge_hint">Tap to add its page left of Home</string>
+    <string name="switcher_ai_page">AI</string>
 </resources>
