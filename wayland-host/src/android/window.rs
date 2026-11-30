@@ -38,6 +38,37 @@ extern "C" {
     fn ANativeWindow_setBuffersGeometry(window: *mut ANativeWindow, width: i32, height: i32, format: i32) -> c_int;
     fn ANativeWindow_lock(window: *mut ANativeWindow, out: *mut ANativeWindowBuffer, dirty: *mut ARect) -> c_int;
     fn ANativeWindow_unlockAndPost(window: *mut ANativeWindow) -> c_int;
+    // libandroid, API 23: the same app-level trace sections Java's android.os.Trace writes.
+    fn ATrace_isEnabled() -> bool;
+    fn ATrace_beginSection(name: *const std::os::raw::c_char);
+    fn ATrace_endSection();
+}
+
+/// A named section in the system trace, ended on drop. Costs one flag test when no trace is
+/// recording. `name` must end in a NUL byte.
+pub struct TraceSection(bool);
+
+impl TraceSection {
+    pub fn begin(name: &'static [u8]) -> TraceSection {
+        debug_assert!(name.last() == Some(&0));
+        // SAFETY: ATrace_* only read their argument, which is NUL-terminated and 'static.
+        unsafe {
+            let on = ATrace_isEnabled();
+            if on {
+                ATrace_beginSection(name.as_ptr() as *const std::os::raw::c_char);
+            }
+            TraceSection(on)
+        }
+    }
+}
+
+impl Drop for TraceSection {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: paired with the begin that set the flag.
+            unsafe { ATrace_endSection() }
+        }
+    }
 }
 
 /// One reference on an ANativeWindow, released on drop. Used only on the compositor thread
@@ -101,6 +132,7 @@ impl NativeWindow {
                 return Err(rc);
             }
             let copy_start = Instant::now();
+            let copy_span = TraceSection::begin(b"Wl.copy\0");
             if !buf.bits.is_null() && buf.format == WINDOW_FORMAT_RGBA_8888 {
                 let w = width.min(buf.width).max(0) as usize;
                 let h = height.min(buf.height).max(0) as usize;
@@ -108,6 +140,7 @@ impl NativeWindow {
                 let dst = std::slice::from_raw_parts_mut(buf.bits as *mut u8, dst_stride * buf.height as usize);
                 fill(dst, dst_stride, w, h);
             }
+            drop(copy_span);
             let copy_us = copy_start.elapsed().as_micros() as u64;
             let rc = ANativeWindow_unlockAndPost(self.ptr);
             if rc != 0 {
