@@ -1,0 +1,45 @@
+# Scenario for scripts/perf-heavy-mix.sh.
+#
+#   phase NAME                            starts a phase; windows opened by earlier phases stay
+#                                         open, so each phase is the one before plus its own lines
+#   window TITLE [--no-focus] [--reopen] -- CMD...
+#                                         opens a window with `launcherctl window open`; CMD runs
+#                                         through sh -c in Termux's environment, in the workload
+#                                         folder. --reopen closes and reopens it at the start of
+#                                         every later phase, so it is streaming during each trace.
+#                                         Tokens: @DIR@ the workload folder, @MODEL@ the Claude
+#                                         model (CLAUDE_MODEL, default haiku)
+#   anything else                         a gesture, played while the phase records, in
+#                                         scripts/perf-frametime.sh's grammar (thousandths of the
+#                                         screen): swipe, hold, tap, sleep, repeat/end
+# '#' starts a comment.
+
+phase idle
+# One idle shell: the launcher's own, no extra windows.
+
+phase text
+# Workload files are in @DIR@ on pong: anim.html (canvas plus CSS animation, nonstop), big.c
+# (204k lines), scroll.vim (scrolls a line every 50 ms), task.txt (the Claude prompt).
+# claude runs without the termux-exec preload, which it cannot load under.
+window claude --reopen -- env -u LD_PRELOAD /data/data/com.termux/files/home/.local/bin/claude --model @MODEL@ "$(cat task.txt)"
+window nvim -- /data/data/com.termux/files/usr/bin/nvim -S scroll.vim big.c
+
+phase browser
+window browser-a -- /data/data/com.termux/files/home/.local/bin/terminal-browser file://@DIR@/anim.html
+
+phase browser-offscreen
+# A second browser on the same page, opened behind: it runs while not shown.
+window browser-b --no-focus -- /data/data/com.termux/files/home/.local/bin/terminal-browser file://@DIR@/anim.html
+
+phase browser-offscreen-gestures
+# PLACEHOLDERS: measure every coordinate below from a screenshot of pong before running
+# (docs/agents/performance.md, "Heavy mix round"). Thousandths of the width and height. The values
+# only show the shape of the gesture; they do not hit anything yet.
+repeat 4
+  # TODO measure: window flick on the control bar's four-arrow button (centre, flick length)
+  swipe 500 950 500 950 150
+  sleep 1
+  # TODO measure: Workspace switch by border swipe (the border strip, direction)
+  swipe 10 500 600 500 300
+  sleep 1
+end
