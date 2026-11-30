@@ -50,12 +50,22 @@ public final class LinuxWindowsEnv {
     /** Xwayland's display number when none runs. */
     public static final int NO_X_DISPLAY = -1;
 
+    /**
+     * Makes Mesa hand finished frames over through shared memory. The shared Xwayland has no DRI3,
+     * so without it an X11 GL program on Turnip cannot present and exits, and Chromium through
+     * Xwayland never paints; a native client's frame also arrives complete, where a dmabuf can be
+     * copied half drawn (no fence on this driver). Measured on a phone, 2026-12-01
+     * (docs/research/linux-window-baseline-2026-11-30.md): the price is a full-screen native GL
+     * client's top rate, 169 to 92 frames a second.
+     */
+    static final String SHM_PRESENT = "MESA_VK_WSI_DEBUG=sw";
+
     private LinuxWindowsEnv() {}
 
     /**
      * The GPU lines an app gets under Wayland Display: {@code profileEnv} (what the GPU profile
-     * already yields, unchanged), and for {@code turnip-zink} also {@code LIBGL_KOPPER_DRI2=1} and
-     * {@code VK_DRIVER_FILES} naming the freedreno ICD. Measured on a phone: with these two and a
+     * already yields, unchanged), and for {@code turnip-zink} also {@code LIBGL_KOPPER_DRI2=1},
+     * {@code VK_DRIVER_FILES} naming the freedreno ICD and {@link #SHM_PRESENT}. Measured on a phone: with these two and a
      * Mesa that carries the Wayland kopper patch, GL apps render on Turnip under this compositor;
      * on a stock Mesa they change nothing on Wayland. Other profiles pass through unchanged.
      */
@@ -65,6 +75,7 @@ public final class LinuxWindowsEnv {
         if (X11GpuProbe.Profile.of(gpuProfile) == X11GpuProbe.Profile.TURNIP_ZINK) {
             env.add("LIBGL_KOPPER_DRI2=1");
             env.add("VK_DRIVER_FILES=" + X11GpuProbe.FREEDRENO_ICD);
+            env.add(SHM_PRESENT);
         }
         return env;
     }

@@ -129,7 +129,8 @@ public class LinuxWindowsEnvTest {
         List<String> base = Arrays.asList("MESA_LOADER_DRIVER_OVERRIDE=zink", "VK_ICD_FILENAMES=/x");
         List<String> turnip = LinuxWindowsEnv.gpuEnv(base, "turnip-zink");
         assertEquals(Arrays.asList("MESA_LOADER_DRIVER_OVERRIDE=zink", "VK_ICD_FILENAMES=/x",
-            "LIBGL_KOPPER_DRI2=1", "VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD), turnip);
+            "LIBGL_KOPPER_DRI2=1", "VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD,
+            "MESA_VK_WSI_DEBUG=sw"), turnip);
         assertEquals(2, base.size());
         for (X11GpuProbe.Profile profile : X11GpuProbe.Profile.values()) {
             if (profile == X11GpuProbe.Profile.TURNIP_ZINK) continue;
