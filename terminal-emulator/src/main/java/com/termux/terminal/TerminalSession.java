@@ -1,6 +1,7 @@
 package com.termux.terminal;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Message;
 import android.os.SystemClock;
@@ -808,6 +809,7 @@ public class TerminalSession extends TerminalOutput {
      * @return whether the turn stopped on its budget with more output still waiting
      */
     private boolean drainProcessOutputTurn() {
+        boolean tracing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Trace.isEnabled();
         long start = mNanoClock.getAsLong();
         int total = 0;
         boolean more;
@@ -817,6 +819,7 @@ public class TerminalSession extends TerminalOutput {
             more = bytesRead == mReceiveBuffer.length;
         } while (more && mNanoClock.getAsLong() - start < DRAIN_BUDGET_NANOS);
         mLastTurnBytes = total;
+        if (tracing) traceDrainTurn(total, more);
         if (total > 0) {
             flushBatchedOutput();
             onGhosttyOutput();
@@ -824,6 +827,31 @@ public class TerminalSession extends TerminalOutput {
             notifyScreenUpdate();
         }
         return more;
+    }
+
+    private long mTraceParsedBytes;
+    private long mTraceBudgetHits;
+    private String mTraceParsedName;
+    private String mTraceQueuedName;
+    private String mTraceBudgetName;
+
+    /**
+     * Per-session counters for the heavy-mix round: bytes parsed so far, bytes still waiting in the
+     * queue after the turn (full means the program is being slowed down) and turns that stopped on
+     * the budget. Only called while a trace is recording; the names are built once.
+     */
+    private void traceDrainTurn(int total, boolean stoppedOnBudget) {
+        if (mTraceParsedName == null) {
+            String id = mHandle.length() > 6 ? mHandle.substring(0, 6) : mHandle;
+            mTraceParsedName = "Term.parsed:" + id;
+            mTraceQueuedName = "Term.queued:" + id;
+            mTraceBudgetName = "Term.budgetHit:" + id;
+        }
+        mTraceParsedBytes += total;
+        if (stoppedOnBudget) mTraceBudgetHits++;
+        Trace.setCounter(mTraceParsedName, mTraceParsedBytes);
+        Trace.setCounter(mTraceQueuedName, mProcessToTerminalIOQueue.available());
+        Trace.setCounter(mTraceBudgetName, mTraceBudgetHits);
     }
 
     /**

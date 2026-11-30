@@ -3,6 +3,7 @@ package com.termux.terminal;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.SystemClock;
+import android.os.Trace;
 
 import androidx.annotation.Nullable;
 
@@ -440,10 +441,16 @@ final class KittyGraphicsProtocol {
                     error = "ENOSPC:image exceeds transmission limit";
                 } else {
                     data = new byte[(int) wanted];
+                    // Runs on the terminal thread, inside Terminal.append: named so a trace shows
+                    // what a t=f frame costs there.
+                    Trace.beginSection("Kitty.fileRead");
                     try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
                         input.seek(offset);
                         input.readFully(data);
+                    } finally {
+                        Trace.endSection();
                     }
+                    traceFileBytes(wanted);
                 }
             }
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
@@ -459,6 +466,16 @@ final class KittyGraphicsProtocol {
             return null;
         }
         return data;
+    }
+
+    private static final java.util.concurrent.atomic.AtomicLong FILE_BYTES_READ =
+        new java.util.concurrent.atomic.AtomicLong();
+
+    /** Cumulative bytes read from transmission files, as the {@code Kitty.fileBytes} counter. */
+    private static void traceFileBytes(long bytes) {
+        long total = FILE_BYTES_READ.addAndGet(bytes);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && Trace.isEnabled())
+            Trace.setCounter("Kitty.fileBytes", total);
     }
 
     /**
@@ -637,7 +654,12 @@ final class KittyGraphicsProtocol {
             Bitmap bitmap = null;
             String error = null;
             try {
-                bitmap = (decodeForTests != null ? decodeForTests : producer).produce();
+                Trace.beginSection("Kitty.decode");
+                try {
+                    bitmap = (decodeForTests != null ? decodeForTests : producer).produce();
+                } finally {
+                    Trace.endSection();
+                }
                 if (bitmap == null) {
                     error = "EINVAL:image decode failed";
                 } else if (bitmap.getAllocationByteCount() > MAX_DECODED_BYTES) {
@@ -727,7 +749,12 @@ final class KittyGraphicsProtocol {
             String error = null;
             try {
                 decodeCount++;
-                decodedBitmap = (decodeForTests != null ? decodeForTests : producer).produce();
+                Trace.beginSection("Kitty.decode");
+                try {
+                    decodedBitmap = (decodeForTests != null ? decodeForTests : producer).produce();
+                } finally {
+                    Trace.endSection();
+                }
                 if (decodedBitmap == null) {
                     error = "EINVAL:image decode failed";
                 } else if (decodedBitmap.getAllocationByteCount() > MAX_DECODED_BYTES) {

@@ -1222,8 +1222,13 @@ public final class TerminalRenderer {
      */
     private void paintKittyLayer(Canvas canvas, boolean underText, int topRow, float horizontalOffset) {
         if (mKittyLayer.isEmpty()) return;
-        mKittyLayer.paint(mKittyLayerTarget.into(canvas), underText, topRow, mFontWidth,
-            mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        Trace.beginSection("Kitty.draw");
+        try {
+            mKittyLayer.paint(mKittyLayerTarget.into(canvas), underText, topRow, mFontWidth,
+                mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        } finally {
+            Trace.endSection();
+        }
         mKittyLayerTarget.into(null);
     }
 
@@ -1233,8 +1238,13 @@ public final class TerminalRenderer {
      */
     private void paintKittyLayerBelowBackgrounds(Canvas canvas, int topRow, float horizontalOffset) {
         if (mKittyLayer.isEmpty()) return;
-        mKittyLayer.paintLayer(mKittyLayerTarget.into(canvas), KittyPlacement.LAYER_BELOW_BACKGROUND, topRow,
-            mFontWidth, mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        Trace.beginSection("Kitty.draw");
+        try {
+            mKittyLayer.paintLayer(mKittyLayerTarget.into(canvas), KittyPlacement.LAYER_BELOW_BACKGROUND, topRow,
+                mFontWidth, mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        } finally {
+            Trace.endSection();
+        }
         mKittyLayerTarget.into(null);
     }
 

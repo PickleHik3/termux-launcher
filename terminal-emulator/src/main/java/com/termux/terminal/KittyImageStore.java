@@ -1,12 +1,15 @@
 package com.termux.terminal;
 
 import android.graphics.Bitmap;
+import android.os.Build;
+import android.os.Trace;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The kitty graphics Tier-2 image store: decoded images kept by client-chosen id so later
@@ -254,6 +257,40 @@ final class KittyImageStore {
     /** Pictures deleted inside a synchronized update; see {@link #holdPictureForReplacement}. */
     private final Map<Long, StandIn> heldPictures = new HashMap<>();
     private long totalBytes;
+
+    /** Decoded bytes held by every store in the process, for the {@code Kitty.storeBytes} counter. */
+    private static final AtomicLong PROCESS_STORE_BYTES = new AtomicLong();
+
+    /** Frames replaced before their decode landed, process-wide, for {@code Kitty.dropped}. */
+    private static final AtomicLong PROCESS_DROPPED = new AtomicLong();
+
+    /** What this store last added to {@link #PROCESS_STORE_BYTES}. */
+    private long tracedStoreBytes;
+
+    private static final AtomicLong PROCESS_IMAGES = new AtomicLong();
+
+    private int tracedImages;
+
+    /** Fold this store's change in held bytes into the process total and, while tracing, publish it. */
+    private void traceStoreBytes() {
+        long now = totalBytes + totalFrameBytes;
+        int images = this.images.size();
+        if (now == tracedStoreBytes && images == tracedImages) return;
+        long total = PROCESS_STORE_BYTES.addAndGet(now - tracedStoreBytes);
+        long count = PROCESS_IMAGES.addAndGet(images - tracedImages);
+        tracedStoreBytes = now;
+        tracedImages = images;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Trace.isEnabled()) {
+            Trace.setCounter("Kitty.storeBytes", total);
+            Trace.setCounter("Kitty.images", count);
+        }
+    }
+
+    private static void traceDropped() {
+        long n = PROCESS_DROPPED.incrementAndGet();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Trace.isEnabled())
+            Trace.setCounter("Kitty.dropped", n);
+    }
     private final FrameBudget frameBudget;
 
     KittyImageStore() {
@@ -327,6 +364,7 @@ final class KittyImageStore {
      */
     void reserve(long id, long number, int width, int height, int byteCount) {
         Entry replaced = images.get(id);
+        if (replaced != null && !replaced.completed) traceDropped();
         StandIn held = heldPictures.remove(id);
         StandIn standIn = replaced == null ? null : shownPicture(replaced);
         if (standIn == null) standIn = held;
@@ -340,6 +378,7 @@ final class KittyImageStore {
             entry.standIn = standIn;
             totalBytes += standIn.byteCount;
         }
+        traceStoreBytes();
     }
 
     /**
@@ -373,6 +412,7 @@ final class KittyImageStore {
         entry.byteCount = byteCount;
         releaseStandIn(entry);
         notePixelsChanged(entry);
+        traceStoreBytes();
         return true;
     }
 
@@ -395,6 +435,7 @@ final class KittyImageStore {
         current.standIn = new StandIn(bitmap, byteCount, new ArrayList<>(superseded.virtualPlacements));
         totalBytes += delta;
         notePixelsChanged(current);
+        traceStoreBytes();
         return true;
     }
 
@@ -496,6 +537,7 @@ final class KittyImageStore {
             removed.standIn = null;
         }
         for (Frame frame : removed.frames) spendFrameBytes(-frame.byteCount);
+        traceStoreBytes();
         // Stored bitmaps are dropped, never recycled: a placement rasterization on the decode
         // worker may still be reading one, and the garbage collector reclaims them safely.
         if (removed.number != 0 && Long.valueOf(id).equals(latestIdByNumber.get(removed.number))) {
@@ -528,6 +570,7 @@ final class KittyImageStore {
         latestIdByNumber.clear();
         totalBytes = 0;
         spendFrameBytes(-totalFrameBytes);
+        traceStoreBytes();
     }
 
     long totalBytes() {
