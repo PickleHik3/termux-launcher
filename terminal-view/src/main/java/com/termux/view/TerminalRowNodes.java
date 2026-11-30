@@ -61,44 +61,20 @@ final class TerminalRowNodes {
         mImages = images;
     }
 
-    /**
-     * Move every row's nodes {@code shift} places, exactly as {@link RowRenderCache#lastShift} moved
-     * the rows' states: a row still on screen keeps its recordings at its new index, and the rows
-     * that came into view take the nodes of those that left, to be recorded over.
-     */
-    void shift(int shift) {
-        if (shift == 0) return;
-        mBackgrounds = shifted(mBackgrounds, shift);
-        mGlyphs = shifted(mGlyphs, shift);
-        mImages = shifted(mImages, shift);
+    // The three nodes of one slot. Which visible row a slot is drawn for is the cache's answer
+    // (RowRenderCache.nodeOf): when text scrolls, a row takes the slot of the row it moved from,
+    // so its recordings move with it without the nodes themselves being moved here.
+
+    RenderNode background(int slot) {
+        return mBackgrounds[slot];
     }
 
-    private static RenderNode[] shifted(RenderNode[] previous, int shift) {
-        final int rows = previous.length;
-        final RenderNode[] shifted = new RenderNode[rows];
-        int spare = 0;
-        for (int i = 0; i < rows; i++) {
-            final int source = RowRenderCache.shiftedSource(i, shift, rows);
-            if (source >= 0) {
-                shifted[i] = previous[source];
-                continue;
-            }
-            while (RowRenderCache.survivesShift(spare, shift, rows)) spare++;
-            shifted[i] = previous[spare++];
-        }
-        return shifted;
+    RenderNode glyphs(int slot) {
+        return mGlyphs[slot];
     }
 
-    RenderNode background(int row) {
-        return mBackgrounds[row];
-    }
-
-    RenderNode glyphs(int row) {
-        return mGlyphs[row];
-    }
-
-    RenderNode images(int row) {
-        return mImages[row];
+    RenderNode images(int slot) {
+        return mImages[slot];
     }
 
     int size() {

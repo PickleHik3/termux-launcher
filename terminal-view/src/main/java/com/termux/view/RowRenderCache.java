@@ -26,10 +26,20 @@ import java.util.Arrays;
  * <p>A scroll is not one of those. Each row is recorded in its own coordinates and placed at its
  * index when drawn, so a row that is still on screen after the top row moved by {@code k} keeps
  * its recording: {@link #beginFrame} moves every row's state {@code k} places along
- * ({@link #lastShift} tells the node store to do the same), and only the rows that came into view
+ * (each state keeps its recording slot, {@link #nodeOf}), and only the rows that came into view
  * — which have no state — are recorded. Rows carrying a text sizing record are the exception: the
  * first visible row draws a block anchored above the screen, so which row that is decides what
  * such a row draws, and they are all recorded again after a shift.
+ *
+ * <p>Text can also move inside the screen while the top row holds still: {@code cat} pushing lines
+ * up, or nvim scrolling a region above its status line. Row {@code i} then holds what {@code i + k}
+ * held. A row whose own state no longer matches looks for another row's state from the last frame
+ * that matches its inputs exactly — the same values, compared the same way, never a hash — and
+ * takes that state and its recording ({@link #nodeOf}) instead of being recorded again. Only rows
+ * that carry no text sizing record, no image and no URL underline move this way; the rest are
+ * recorded again, as they were before. On the Java core a scrolled row is the same object with the
+ * same stamp, so the match is the identity check below; the Ghostty core copies rows into fixed
+ * objects, so there the match is the full value compare.
  *
  * <p>Two kinds of row draw from image state this class cannot see: a row carrying a bitmap, and a
  * row carrying a kitty placeholder, whose text is stable while the image under it is replaced.
@@ -115,7 +125,44 @@ final class RowRenderCache {
         int blockRowsBelow;
     }
 
+    /** This frame's row states, by visible index; filled by {@link #rowChanged}. */
+    /** One row's inputs, kept from {@link #rowChanged} until {@link #settleRows}. */
+    private static final class Pending {
+        @Nullable TerminalRow line;
+        int columns;
+        int cursorColumn;
+        int cursorColumns;
+        boolean cursorLastRow;
+        int cursorShape;
+        int cursorColor;
+        int selectionStart;
+        int selectionEnd;
+        int urlKey;
+    }
+
     private Row[] mRows = NO_ROWS;
+    /** Which recording ({@link TerminalRowNodes} slot) each visible row of this frame replays. */
+    private int[] mNode = NO_INTS;
+    /** The last frame's states and slots, by the index they were drawn at, while a frame is open. */
+    private Row[] mPrev = NO_ROWS;
+    private int[] mPrevNode = NO_INTS;
+    /** Whether a row of this frame has taken the last frame's state at that index. */
+    private boolean[] mClaimed = new boolean[0];
+    /**
+     * States not standing for any row, which a row with no matching state is captured into. As many
+     * as there are visible rows, so a frame never allocates: the last frame's states nobody took
+     * come back here when the frame is settled.
+     */
+    private Row[] mSpare = NO_ROWS;
+    private int mSpareCount;
+    /** Whether the open frame has handed every row a state and a slot; see {@link #settle}. */
+    private boolean mSettled = true;
+    /** The inputs of the rows {@link #rowChanged} left for {@link #settleRows}, by visible index. */
+    private Pending[] mPending = new Pending[0];
+    /** How far the last content move reached, tried first for the next row: a scroll moves many. */
+    private int mMoveDelta;
+    /** How many rows the open frame moved rather than recorded; see {@link #movedRows}. */
+    private int mMovedRows;
     private int mVisibleRows;
 
     /** Whether any row of the frame being compared carries a text sizing record at all. */
@@ -179,8 +226,8 @@ final class RowRenderCache {
     }
 
     /**
-     * Where the row now at {@code index} was before a shift, or -1 when it was not on screen. Shared
-     * with the node store so the recordings move exactly as the states do.
+     * Where the row now at {@code index} was before a shift, or -1 when it was not on screen.
+     * The recording slots move with the states.
      */
     static int shiftedSource(int index, int shift, int previousRows) {
         final int source = index + shift;
@@ -194,6 +241,21 @@ final class RowRenderCache {
     static boolean survivesShift(int index, int shift, int rows) {
         final int target = index - shift;
         return target >= 0 && target < rows;
+    }
+
+    /**
+     * The recording slot the row at this visible index replays and is recorded into: the slot of
+     * the state it took, which after a content move is the slot of the row it moved from. Every
+     * slot below {@link #visibleRows} belongs to exactly one row.
+     */
+    int nodeOf(int index) {
+        if (!mSettled) settleRows(null);
+        return mNode[index];
+    }
+
+    /** How many rows of the open frame took another row's state instead of being recorded. */
+    int movedRows() {
+        return mMovedRows;
     }
 
     /** How many visible rows the last {@link #beginFrame} was told about. */
@@ -211,6 +273,7 @@ final class RowRenderCache {
                        float horizontalOffset, boolean transparentBackground,
                        int transparentOverlayColor, boolean reverseVideo, boolean boldWithBright,
                        int[] palette, int viewWidth, int viewHeight, int visibleRows) {
+        if (!mSettled) settleRows(null);
         boolean dirty = mInvalidated
             || mEmulator != emulator
             || mEmulatorRows != emulatorRows
@@ -250,7 +313,103 @@ final class RowRenderCache {
         resize(visibleRows);
         mAllDirty = dirty;
         mAnyTextBlocks = false;
+        openFrame();
         return dirty;
+    }
+
+    /** The last frame's states become candidates; this frame's are taken from them row by row. */
+    private void openFrame() {
+        final Row[] rows = mPrev;
+        mPrev = mRows;
+        mRows = rows;
+        final int[] nodes = mPrevNode;
+        mPrevNode = mNode;
+        mNode = nodes;
+        Arrays.fill(mRows, null);
+        Arrays.fill(mNode, -1);
+        Arrays.fill(mClaimed, false);
+        mMovedRows = 0;
+        mSettled = false;
+    }
+
+    /** Row {@code index} takes the last frame's state from {@code source}, recording slot and all. */
+    private Row take(int index, int source) {
+        mClaimed[source] = true;
+        final Row state = mPrev[source];
+        mRows[index] = state;
+        mNode[index] = mPrevNode[source];
+        return state;
+    }
+
+    /**
+     * Settle the open frame: every row {@link #rowChanged} could not match to its own state looks
+     * for another state from the last frame that it matches exactly, and takes it — recording slot
+     * and all — instead of being recorded; {@code changed}, when given, is cleared for those rows.
+     * A row nothing matches is captured into a spare and keeps the slot of a state no row took, to
+     * be recorded over. A row {@link #rowChanged} never saw keeps its own state, as before.
+     *
+     * <p>Every row's own unchanged state is claimed before any row looks elsewhere, so a row whose
+     * content moved never takes the state of a row that held still. Call once per frame, after
+     * {@link #rowChanged} for every row and before anything is recorded; {@link #nodeOf} and
+     * {@link #spreadTextBlockGroups} call it themselves when it has not run.
+     */
+    void settleRows(@Nullable boolean[] changed) {
+        if (mSettled) return;
+        final int rows = mRows.length;
+        for (int i = 0; i < rows; i++) {
+            final Pending pending = mPending[i];
+            final TerminalRow line = pending.line;
+            if (line == null) continue;
+            pending.line = null;
+            final int source = findMatch(i, line, line.getStamp(), pending.columns,
+                pending.cursorColumn, pending.cursorColumns, pending.cursorLastRow,
+                pending.cursorShape, pending.cursorColor, pending.selectionStart,
+                pending.selectionEnd, pending.urlKey);
+            if (source >= 0) {
+                // Equal in every value this row is drawn from, so that state's recording is this
+                // row's: only where it is drawn moves, and every node is placed at its index anyway.
+                final Row moved = take(i, source);
+                moved.line = line;
+                moved.stamp = line.getStamp();
+                moved.cursorShape = pending.cursorShape;
+                moved.cursorColor = pending.cursorColor;
+                if (source != i) {
+                    mMoveDelta = source - i;
+                    mMovedRows++;
+                }
+                if (changed != null && i < changed.length) changed[i] = false;
+                continue;
+            }
+            final Row fresh = mSpare[--mSpareCount];
+            fresh.recorded = false;
+            fresh.imagesUntracked = true;
+            fresh.imageCount = 0;
+            mRows[i] = fresh;
+            capture(fresh, line, pending.columns, pending.cursorColumn, pending.cursorColumns,
+                pending.cursorLastRow, pending.cursorShape, pending.cursorColor,
+                pending.selectionStart, pending.selectionEnd, pending.urlKey);
+        }
+        for (int i = 0; i < rows; i++) {
+            if (mRows[i] != null) continue;
+            if (!mClaimed[i]) {
+                take(i, i);
+                continue;
+            }
+            final Row spare = mSpare[--mSpareCount];
+            spare.recorded = false;
+            mRows[i] = spare;
+        }
+        int source = 0;
+        for (int i = 0; i < rows; i++) {
+            if (mNode[i] >= 0) continue;
+            while (mClaimed[source]) source++;
+            mNode[i] = mPrevNode[source];
+            mSpare[mSpareCount++] = mPrev[source];
+            mClaimed[source] = true;
+        }
+        for (int j = source; j < rows; j++)
+            if (!mClaimed[j]) mSpare[mSpareCount++] = mPrev[j];
+        mSettled = true;
     }
 
     /**
@@ -258,11 +417,163 @@ final class RowRenderCache {
      * its glyphs have to be recorded again — remembering what they will be recorded from either
      * way. Says nothing about the row's images: ask {@link #rowCarriesAnImage} for those. Must be
      * called once per visible row, in order, after {@link #beginFrame}.
+     *
+     * <p>A row that no longer matches its own state answers true here, and is cleared by
+     * {@link #settleRows} when its content is found at another index of the last frame.
      */
     boolean rowChanged(int index, TerminalRow line, int columns, int cursorColumn,
                        int cursorColumns, boolean cursorLastRow, int cursorShape,
                        int cursorColor, int selectionStart, int selectionEnd, int urlKey) {
-        final Row state = mRows[index];
+        final Row own = mPrev[index];
+        final long stamp = line.getStamp();
+        // Unchanged — the same object at the same index with the same stamp, or rewritten with
+        // what it already held — or a frame that records everything: compared and captured in
+        // place, exactly as it always was.
+        if (mAllDirty
+            || (own.line == line
+                && ((own.recorded && own.stamp == stamp && own.styleLength == columns)
+                    || matches(own, line, stamp, columns, cursorColumn, cursorColumns,
+                        cursorLastRow, cursorShape, cursorColor, selectionStart, selectionEnd,
+                        urlKey))))
+            return capture(take(index, index), line, columns, cursorColumn, cursorColumns,
+                cursorLastRow, cursorShape, cursorColor, selectionStart, selectionEnd, urlKey);
+        // Its content may have moved here from another row: settleRows() decides, once every row
+        // that held still has claimed its own state.
+        final Pending pending = mPending[index];
+        pending.line = line;
+        pending.columns = columns;
+        pending.cursorColumn = cursorColumn;
+        pending.cursorColumns = cursorColumns;
+        pending.cursorLastRow = cursorLastRow;
+        pending.cursorShape = cursorShape;
+        pending.cursorColor = cursorColor;
+        pending.selectionStart = selectionStart;
+        pending.selectionEnd = selectionEnd;
+        pending.urlKey = urlKey;
+        if (line.hasTextSizes()) mAnyTextBlocks = true;
+        return true;
+    }
+
+    /**
+     * The index of a state from the last frame, not yet taken, that this row's inputs match
+     * exactly, or -1. Its own index comes first, then the distance the last move reached, then
+     * every other. The row's own state, when it is still the same object, qualifies whatever it
+     * carries: that is a row rewritten with what it already held. Any other state only qualifies
+     * for a row it can be drawn for anywhere: no text sizing record, no image, no URL underline.
+     */
+    private int findMatch(int index, TerminalRow line, long stamp, int columns, int cursorColumn,
+                          int cursorColumns, boolean cursorLastRow, int cursorShape,
+                          int cursorColor, int selectionStart, int selectionEnd, int urlKey) {
+        final int rows = mPrev.length;
+        final boolean lineMovable = urlKey == 0 && !line.mHasBitmap && !line.hasTextSizes();
+        if (!mClaimed[index] && (mPrev[index].line == line || (lineMovable && movable(index)))
+            && matches(mPrev[index], line, stamp, columns, cursorColumn, cursorColumns,
+                cursorLastRow, cursorShape, cursorColor, selectionStart, selectionEnd, urlKey))
+            return index;
+        if (!lineMovable) return -1;
+        final int guess = index + mMoveDelta;
+        if (guess != index && guess >= 0 && guess < rows && movable(guess)
+            && matches(mPrev[guess], line, stamp, columns, cursorColumn, cursorColumns,
+                cursorLastRow, cursorShape, cursorColor, selectionStart, selectionEnd, urlKey))
+            return guess;
+        final int spaceUsed = line.getSpaceUsed();
+        for (int j = 0; j < rows; j++) {
+            if (j == index || j == guess || !movable(j)) continue;
+            final Row state = mPrev[j];
+            // A cheap refusal first; matches() repeats it as part of the exact compare.
+            if (state.line != line && state.spaceUsed != spaceUsed) continue;
+            if (matches(state, line, stamp, columns, cursorColumn, cursorColumns, cursorLastRow,
+                cursorShape, cursorColor, selectionStart, selectionEnd, urlKey))
+                return j;
+        }
+        return -1;
+    }
+
+    /** Whether the last frame's state at {@code j} is free and can be drawn at another index. */
+    private boolean movable(int j) {
+        if (mClaimed[j]) return false;
+        final Row state = mPrev[j];
+        return state.recorded && !state.hasTextSizes && state.blockRowsAbove == 0
+            && state.blockRowsBelow == 0 && !state.carriesAnImage && !state.carriesABitmapCell
+            && state.urlKey == 0;
+    }
+
+    /**
+     * Whether {@code state} holds exactly what this row would capture, without touching it: the
+     * values {@link #capture} compares, compared the same way. A row that is the same object with
+     * the same stamp is taken as matching, as {@link #capture} takes it.
+     */
+    private static boolean matches(Row state, TerminalRow line, long stamp, int columns,
+                                   int cursorColumn, int cursorColumns, boolean cursorLastRow,
+                                   int cursorShape, int cursorColor, int selectionStart,
+                                   int selectionEnd, int urlKey) {
+        if (!state.recorded || state.styleLength != columns) return false;
+        if (state.cursorColumn != cursorColumn
+            || (cursorColumn >= 0
+                && (state.cursorShape != cursorShape || state.cursorColor != cursorColor
+                    || state.cursorColumns != cursorColumns
+                    || state.cursorLastRow != cursorLastRow)))
+            return false;
+        if (state.selectionStart != selectionStart || state.selectionEnd != selectionEnd)
+            return false;
+        if (state.urlKey != urlKey) return false;
+        if (state.line == line && state.stamp == stamp) return true;
+        final int spaceUsed = line.getSpaceUsed();
+        if (state.spaceUsed != spaceUsed || state.textLength != spaceUsed) return false;
+        final char[] text = line.mText;
+        boolean placeholder = false;
+        for (int i = 0; i < spaceUsed; i++) {
+            final char c = text[i];
+            if (state.text[i] != c) return false;
+            if (state.widths[i] != (byte) line.getDisplayWidthAt(i)) return false;
+            if (c == PLACEHOLDER_HIGH && i + 1 < spaceUsed && text[i + 1] == PLACEHOLDER_LOW)
+                placeholder = true;
+        }
+        boolean bitmapStyle = false;
+        for (int column = 0; column < columns; column++) {
+            final long style = line.getStyle(column);
+            if (state.style[column] != style) return false;
+            if (TextStyle.isBitmap(style)) bitmapStyle = true;
+        }
+        // The image flags capture() would derive, so a match leaves the state exactly as it would.
+        final boolean bitmapCell = line.mHasBitmap || bitmapStyle;
+        if (state.carriesABitmapCell != bitmapCell) return false;
+        if (state.carriesAnImage != (placeholder || bitmapCell)) return false;
+        final boolean hasDecorationColors = line.hasDecorationColors();
+        if (state.hasDecorationColors != hasDecorationColors) return false;
+        if (hasDecorationColors) {
+            for (int column = 0; column < columns; column++)
+                if (state.decorationColors[column] != line.getDecorationColor(column)) return false;
+        }
+        final boolean hasHyperlinks = line.hasHyperlinks();
+        if (state.hasHyperlinks != hasHyperlinks) return false;
+        if (hasHyperlinks) {
+            for (int column = 0; column < columns; column++)
+                if (state.hyperlinkIds[column] != line.getHyperlinkId(column)) return false;
+        }
+        final boolean hasTextSizes = line.hasTextSizes();
+        if (state.hasTextSizes != hasTextSizes) return false;
+        int above = 0;
+        int below = 0;
+        if (hasTextSizes) {
+            for (int column = 0; column < columns; column++) {
+                final int record = line.getTextSizeRecord(column);
+                if (state.textSizes[column] != record) return false;
+                if (record == 0) continue;
+                if (line.getTextSizeOffsetY(column) > above)
+                    above = line.getTextSizeOffsetY(column);
+                if (line.isTextSizeAnchor(column) && !line.isTextSizeDemoted(column)
+                    && line.getTextScale(column) - 1 > below)
+                    below = line.getTextScale(column) - 1;
+            }
+        }
+        return state.blockRowsAbove == above && state.blockRowsBelow == below;
+    }
+
+    /** Compare this row's inputs to {@code state} and capture them into it, as one pass. */
+    private boolean capture(Row state, TerminalRow line, int columns, int cursorColumn,
+                            int cursorColumns, boolean cursorLastRow, int cursorShape,
+                            int cursorColor, int selectionStart, int selectionEnd, int urlKey) {
         // Read before the state is overwritten below: the row object and its stamp at the last capture.
         final boolean sameRow = state.recorded && state.line == line;
         final long stamp = line.getStamp();
@@ -323,6 +634,7 @@ final class RowRenderCache {
      * before any of them is recorded.
      */
     void spreadTextBlockGroups(boolean[] changed) {
+        if (!mSettled) settleRows(changed);
         if (!mAnyTextBlocks) return;
         final int rows = Math.min(mVisibleRows, Math.min(changed.length, mRows.length));
         if (rows <= 1) return;
@@ -442,17 +754,22 @@ final class RowRenderCache {
      */
     private void shiftRows(int shift) {
         final Row[] previous = mRows;
+        final int[] previousNodes = mNode;
         final int rows = previous.length;
-        final Row[] shifted = new Row[rows];
+        // Between frames the other buffers hold nothing, so the moved rows are written there.
+        final Row[] shifted = mPrev;
+        final int[] shiftedNodes = mPrevNode;
         int spare = 0;
         for (int i = 0; i < rows; i++) {
             final int source = shiftedSource(i, shift, rows);
             if (source >= 0) {
                 shifted[i] = previous[source];
+                shiftedNodes[i] = previousNodes[source];
                 continue;
             }
             while (survivesShift(spare, shift, rows)) spare++;
-            final Row reused = previous[spare++];
+            final Row reused = previous[spare];
+            shiftedNodes[i] = previousNodes[spare++];
             reused.recorded = false;
             shifted[i] = reused;
         }
@@ -461,8 +778,15 @@ final class RowRenderCache {
             if (state.hasTextSizes || state.blockRowsAbove != 0 || state.blockRowsBelow != 0)
                 state.recorded = false;
         mRows = shifted;
+        mNode = shiftedNodes;
+        mPrev = previous;
+        mPrevNode = previousNodes;
     }
 
+    /**
+     * Size every buffer to the visible rows. The slots start over in order, which is safe because a
+     * frame whose row count moved records every row.
+     */
     private void resize(int visibleRows) {
         if (mRows.length == visibleRows) return;
         Row[] resized = new Row[visibleRows];
@@ -470,6 +794,19 @@ final class RowRenderCache {
         System.arraycopy(mRows, 0, resized, 0, kept);
         for (int i = kept; i < visibleRows; i++) resized[i] = new Row();
         mRows = resized;
+        Row[] spares = new Row[visibleRows];
+        final int keptSpares = Math.min(mSpareCount, visibleRows);
+        System.arraycopy(mSpare, 0, spares, 0, keptSpares);
+        for (int i = keptSpares; i < visibleRows; i++) spares[i] = new Row();
+        mSpare = spares;
+        mSpareCount = visibleRows;
+        mPrev = new Row[visibleRows];
+        mNode = new int[visibleRows];
+        for (int i = 0; i < visibleRows; i++) mNode[i] = i;
+        mPrevNode = new int[visibleRows];
+        mClaimed = new boolean[visibleRows];
+        mPending = new Pending[visibleRows];
+        for (int i = 0; i < visibleRows; i++) mPending[i] = new Pending();
     }
 
     /**
