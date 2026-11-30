@@ -112,9 +112,21 @@ public final class QuickReply {
         return view == null || mPicks.isEmpty() || mClosing ? null : view.field();
     }
 
-    /** A swipe up on {@code bar}: the card opens. False when it could not. */
-    public boolean open(@NonNull View bar) {
-        if (mView != null) return false;
+    /**
+     * The cards a swipe up on the dock would open, from the apps whose icons show a notification
+     * ({@code dotted}), {@code start}'s first. Empty (also without notification access) means the
+     * swipe is not claimed.
+     */
+    @NonNull
+    public List<QuickReplyPicks.Conversation> dockPicks(@NonNull java.util.Set<String> dotted,
+                                                        @Nullable String start) {
+        if (dotted.isEmpty() || !mHost.hasAccess()) return Collections.emptyList();
+        return QuickReplyPicks.forDock(QuickReplyReader.read(mHost.active()), dotted, start);
+    }
+
+    /** A swipe up on {@code bar}: the card opens on {@code picks}. False when it could not. */
+    public boolean open(@NonNull View bar, @NonNull List<QuickReplyPicks.Conversation> picks) {
+        if (mView != null || picks.isEmpty()) return false;
         ViewGroup layer = WindowLayers.host(mActivity, WindowLayer.SHEETS);
         if (layer == null || layer.getWidth() <= 0 || layer.getHeight() <= 0) return false;
         QuickReplyView view = new QuickReplyView(mActivity, new QuickReplyView.Style() {
@@ -142,18 +154,8 @@ public final class QuickReply {
         mBar = bar;
         mClosing = false;
         mIndex = 0;
-        if (!mHost.hasAccess()) {
-            mPicks = Collections.emptyList();
-            view.notice(R.string.quick_reply_no_access, true);
-        } else {
-            mPicks = QuickReplyPicks.order(QuickReplyReader.read(mHost.active()));
-            if (mPicks.isEmpty()) {
-                view.notice(R.string.quick_reply_nothing, false);
-                view.postDelayed(mCloseLater, NOTICE_MS);
-            } else {
-                bindCurrent();
-            }
-        }
+        mPicks = picks;
+        bindCurrent();
         layout();
         view.getViewTreeObserver().addOnGlobalLayoutListener(mRelayout);
         if (!mPicks.isEmpty()) {

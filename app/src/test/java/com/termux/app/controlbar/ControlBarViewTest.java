@@ -87,7 +87,8 @@ public class ControlBarViewTest {
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
             @Override public void onAzCancel() { heard.add("az cancel"); }
-            @Override public boolean onQuickReplyOpen() { heard.add("reply"); return true; }
+            @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) { return true; }
+            @Override public boolean onQuickReplyOpen(java.util.Set<String> dotted, String start) { heard.add("reply"); return true; }
         });
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),

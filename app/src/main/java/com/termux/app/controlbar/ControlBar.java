@@ -1243,10 +1243,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public boolean onQuickReplyOpen() {
+    public boolean onQuickReplyClaims(@NonNull java.util.Set<String> dotted, @Nullable String start) {
+        return mQuickReply != null && !mQuickReply.dockPicks(dotted, start).isEmpty();
+    }
+
+    @Override
+    public boolean onQuickReplyOpen(@NonNull java.util.Set<String> dotted, @Nullable String start) {
         if (mQuickReply == null) return false;
+        java.util.List<QuickReplyPicks.Conversation> picks = mQuickReply.dockPicks(dotted, start);
+        if (picks.isEmpty()) return false;
         if (mSwitcher != null) mSwitcher.close();
-        boolean opened = mQuickReply.open(mView);
+        boolean opened = mQuickReply.open(mView, picks);
         if (opened) sheetOpened();
         return opened;
     }
