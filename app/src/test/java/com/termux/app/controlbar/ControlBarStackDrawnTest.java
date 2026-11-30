@@ -54,6 +54,8 @@ public class ControlBarStackDrawnTest {
     private static final int ROWS = 46;
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
+    /** Under a Workspace's bar: its margin and the keyboard pill's band (mdpi, so dp is px). */
+    private static final int GAP = MARGIN + (int) ControlBarLayout.KEYBOARD_PILL_BAND_DP;
 
     private RelativeLayout host;
     private LinearLayout stack;
@@ -192,16 +194,16 @@ public class ControlBarStackDrawnTest {
         restAt(true);
 
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
-        assertEquals("no gap of the rows' room over the keyboard", keyboardDrawnTop() - MARGIN,
+        assertEquals("no gap of the rows' room over the keyboard", keyboardDrawnTop() - GAP,
             barDrawnBottom(), 0.5f);
     }
 
     /**
      * Pong round 4 (a1-gap): the keyboard's card stands its host's top margin below the column's
      * top, and the bar stood on the column, so its gap was its margin and the host's (28 px). It
-     * stands on the card, its own margin over it and nothing more.
+     * stands on the card, its own gap over it and nothing more.
      */
-    @Test public void withTheKeyboardUpTheGapOverTheKeyboardsCardIsTheBarsMarginOnly() {
+    @Test public void withTheKeyboardUpTheGapOverTheKeyboardsCardIsTheBarsOwn() {
         LinearLayout container = new LinearLayout(column.getContext());
         container.setOrientation(LinearLayout.VERTICAL);
         View heightControls = new View(column.getContext());
@@ -220,7 +222,7 @@ public class ControlBarStackDrawnTest {
         restAt(true);
 
         float cardTop = keyboardDrawnTop() + container.getTop() + keys.getTop();
-        assertEquals("the bar's margin over the keyboard's card", cardTop - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals("the bar's own gap over the keyboard's card", cardTop - GAP, barDrawnBottom(), 0.5f);
     }
 
     @Test public void withTheKeyboardDownTheBarStandsOnTheRowsItShows() {
@@ -229,7 +231,7 @@ public class ControlBarStackDrawnTest {
         // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
         assertEquals(H - ROWS, rowsDrawnTop(), 0.5f);
-        assertEquals(rowsDrawnTop() - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals(rowsDrawnTop() - GAP, barDrawnBottom(), 0.5f);
     }
 
     @Test public void throughTheRevealTheBarStaysOnTheRowsUntilTheKeyboardReachesThem() {
@@ -239,7 +241,7 @@ public class ControlBarStackDrawnTest {
         settle();
         for (float reveal = 0f; reveal <= 1f; reveal += 0.125f) {
             drawStack(reveal);
-            assertEquals("reveal " + reveal, Math.min(rowsDrawnTop(), keyboardDrawnTop()) - MARGIN,
+            assertEquals("reveal " + reveal, Math.min(rowsDrawnTop(), keyboardDrawnTop()) - GAP,
                 barDrawnBottom(), 0.5f);
         }
     }
@@ -265,7 +267,7 @@ public class ControlBarStackDrawnTest {
             assertEquals("reveal " + reveal + ": nothing posted", 0, posted.size());
             assertEquals("reveal " + reveal + ": nothing laid out", false,
                 bar.view().isLayoutRequested() || host.isLayoutRequested());
-            assertEquals("reveal " + reveal, Math.min(rowsDrawnTop(), keyboardDrawnTop()) - MARGIN,
+            assertEquals("reveal " + reveal, Math.min(rowsDrawnTop(), keyboardDrawnTop()) - GAP,
                 barDrawnBottom(), 0.5f);
         }
     }
@@ -280,9 +282,9 @@ public class ControlBarStackDrawnTest {
         restAt(true);
         assertEquals("no room in the stack", 0, rows.getHeight());
         assertEquals(column.getTop(), rows.getTop());
-        assertEquals(keyboardDrawnTop() - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals(keyboardDrawnTop() - GAP, barDrawnBottom(), 0.5f);
         restAt(false);
-        assertEquals("on the screen's bottom", H - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals("on the screen's bottom", H - GAP, barDrawnBottom(), 0.5f);
     }
 
     /**
@@ -297,7 +299,7 @@ public class ControlBarStackDrawnTest {
         for (float slide = 0f; slide <= 2 * KEYBOARD; slide += 75f) {
             drawerSlide = slide;
             layout.rideNow();
-            assertEquals("slide " + slide, Math.min(up + slide, H - ROWS - MARGIN),
+            assertEquals("slide " + slide, Math.min(up + slide, H - ROWS - GAP),
                 barDrawnBottom(), 0.5f);
         }
         float rest = barDrawnBottom();
@@ -346,7 +348,7 @@ public class ControlBarStackDrawnTest {
         assertEquals("the top read before the layout is where the bar lands", H - barDrawnTop(),
             read, 0.5f);
         assertEquals(read, layout.drawnTopAbovePx());
-        assertEquals("on the rows' keyboard-down rest", H - ROWS - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals("on the rows' keyboard-down rest", H - ROWS - GAP, barDrawnBottom(), 0.5f);
         assertEquals("the layout landing asks the sheet to follow nothing", rides, barRides);
     }
 
@@ -372,10 +374,10 @@ public class ControlBarStackDrawnTest {
         azRow.setVisibility(View.GONE);
         settle();
         restAt(true);
-        assertEquals(keyboardDrawnTop() - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals(keyboardDrawnTop() - GAP, barDrawnBottom(), 0.5f);
 
         restAt(false);
-        assertEquals("on the screen's bottom", H - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals("on the screen's bottom", H - GAP, barDrawnBottom(), 0.5f);
     }
 
     @Test public void rowsSlidOffTheStackDrawNothingThere() {
@@ -383,7 +385,7 @@ public class ControlBarStackDrawnTest {
         rows.setTranslationY(0f);
         rows.getChildAt(0).setTranslationX(W);
         layout.ride(stack.getTranslationY());
-        assertEquals("a lane slid away is not stood on", keyboardDrawnTop() - MARGIN,
+        assertEquals("a lane slid away is not stood on", keyboardDrawnTop() - GAP,
             barDrawnBottom(), 0.5f);
     }
 
@@ -407,7 +409,7 @@ public class ControlBarStackDrawnTest {
 
         // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
         assertEquals(ControlBarForm.ONE_ROW, bar.form());
-        float rest = H - ROWS - MARGIN;
+        float rest = H - ROWS - GAP;
         assertEquals("on the rows' keyboard-down rest", rest, barDrawnBottom(), 0.5f);
         assertEquals("the drawer is told to read the bar's top again", moves + 1, barMoves);
 
@@ -448,8 +450,8 @@ public class ControlBarStackDrawnTest {
     /**
      * Home's A–Z at the bottom joins the bar's card under Terl (terl-bar-search): the stack's own
      * row is put away, the bar grows by the letters' row on Home only. On Home and on a Workspace,
-     * keyboard up and down, the bar's drawn bottom stands its margin over what is drawn (the
-     * keyboard, else the screen's bottom), at its thickness for the place: no gap, no overlap.
+     * keyboard up and down, the bar's drawn bottom stands its gap over what is drawn (the
+     * keyboard, else the screen's bottom; a Workspace's gap holds the keyboard pill), at its thickness for the place: no gap, no overlap.
      */
     @Test public void withHomesLettersInTheBarItStandsOnTheKeyboardOrTheBottomAtItsThickness() {
         azRow.setVisibility(View.GONE);
@@ -469,7 +471,7 @@ public class ControlBarStackDrawnTest {
                 float thickness = ControlBarPlacement.thicknessDp(bar.form(), bar.place(), home) * density;
                 assertEquals(at + ": its thickness", thickness, bar.view().getHeight(), 0.5f);
                 float floor = up ? keyboardDrawnTop() : H;
-                assertEquals(at + ": its margin over what is drawn", floor - MARGIN,
+                assertEquals(at + ": its gap over what is drawn", floor - (home ? MARGIN : GAP),
                     barDrawnBottom(), 0.5f);
             }
         }

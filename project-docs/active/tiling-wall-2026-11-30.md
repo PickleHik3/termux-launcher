@@ -130,7 +130,7 @@ top border.
   header's grip.
 - **The window menu** opens from the chevron in the expanded pill. It is a short list of what
   dragging cannot do, not the long sheet. First is Window size, four tiles: a third, half, two
-  thirds, full. Then Split (side by side, stacked), Send to another Workspace, Float above tiles,
+  thirds, full. Then Split (side by side, stacked), Send to Workspace, Float above tiles,
   Rename (the list after Window size is Proposed). Moving and grouping are not in it: the pill drag
   does them.
 - A "display only" window that directional moves skip was raised and left out for now.
@@ -219,8 +219,6 @@ Proposed.
 
 - How minimize, maximize and close are reached on a Tab group's tab bar (a tap on the shown tab is
   proposed).
-- The keyboard pill at the bottom of the screen sits just above Android's home gesture line; check
-  on pong whether the two swipes compete.
 - The numbers marked Proposed: the minimum pane size, the 480 dp bay width, strip and sliver sizes.
 - Which hit zone wins where the window pill, a stack gap and the border hold overlap.
 
@@ -237,7 +235,8 @@ All four steps of the build order, in one branch. Where the build had to choose:
   clips to its outline), not straddling the border. The pill's resting touch area is 96 x 22 dp
   inside the window (half of the 44 dp tall area); the tab bar is a 26 dp band, 3 dp below the
   border, and takes no rows. The chevron opens Window size, Split side by side, Split stacked, Send
-  to another Workspace, Float above tiles (or Tile, Pin), Rename; a Linux app keeps its Scale. A tap
+  to Workspace (the spec's "Send to another Workspace" was cut short in the card), Float above
+  tiles (or Tile, Pin), Rename; a Linux app keeps its Scale. A tap
   on a tab group's shown tab opens the same glyphs under the bar.
 - **Bays** replace the column model (`Bays`, `PushPreview`; `AutoPlacement`, `GapPreview` and the
   column ops are gone). The tree is kept in its portrait form and turned when a bay is wider than
@@ -257,6 +256,8 @@ All four steps of the build order, in one branch. Where the build had to choose:
   width); the focused window takes what the keyboard leaves, the others are moved and clipped
   (`KeyboardRoom`). The keyboard does not peek: its pill stands in the bar's bottom gap, on the
   keyboard's top border while it is up and above Android's navigation while it is down.
+  The two swipes did compete (emulator: a swipe up on a pill in the bar's margin went home), so a
+  Workspace's row keeps 18 dp more under it and the whole pill stands in that gap; pong owed.
 - **The bar.** One row on a Workspace: chip, miniatures (each bay at its aspect, 32 dp tall), New
   window, Mouse mode for a Linux window, Navigation, Search. A Workspace's bar shows no readings.
   Not built: a hold on the miniatures opening Overview (it still opens the window's menu and

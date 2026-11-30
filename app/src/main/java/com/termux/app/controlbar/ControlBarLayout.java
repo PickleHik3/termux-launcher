@@ -252,12 +252,13 @@ public final class ControlBarLayout {
     }
 
     /**
-     * The keyboard pill's foot: its band centred on the middle of the bar's bottom gap, the
-     * keyboard's top border while it is up and above Android's navigation while it is down.
+     * The keyboard pill's foot: the bottom of the bar's gap, so the pill stands in the gap, on the
+     * keyboard's top border while it is up and above Android's navigation (its home gesture
+     * included) while it is down.
      */
     private int keyboardPillBottomPx() {
-        int gap = marginPx();
-        return Math.max(0, settledBottomPx(gap) - gap / 2 - px(KeyboardPillView.TOUCH_HEIGHT_DP) / 2);
+        int gap = bottomGapPx();
+        return Math.max(0, settledBottomPx(gap) - gap);
     }
 
     /** Moves the keyboard pill with the bar's bottom where it is not; only what changed. */
@@ -273,7 +274,7 @@ public final class ControlBarLayout {
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */
     private int handleBottomPx() {
-        return FullScreenHandle.bottomClearOfGesturesPx(settledBottomPx(marginPx()), mLauncher.gestureBottomPx());
+        return FullScreenHandle.bottomClearOfGesturesPx(settledBottomPx(bottomGapPx()), mLauncher.gestureBottomPx());
     }
 
     /** Moves the handle to the bar's bottom where it is not; only what changed. */
@@ -358,7 +359,7 @@ public final class ControlBarLayout {
             mBar.ride(0f);
             return;
         }
-        int gap = marginPx();
+        int gap = bottomGapPx();
         ViewGroup.LayoutParams params = bar.getLayoutParams();
         if (params instanceof ViewGroup.MarginLayoutParams
                 && ((ViewGroup.MarginLayoutParams) params).bottomMargin != settledBottomPx(gap)) {
@@ -431,7 +432,7 @@ public final class ControlBarLayout {
      * bottom and its thickness; beside a rail, its settled bottom (the stack's top and the gap).
      */
     public int topAbovePx() {
-        int bottom = settledBottomPx(marginPx());
+        int bottom = settledBottomPx(bottomGapPx());
         ControlBarForm form = mBar.form();
         return form.isRail() ? bottom : bottom + roomPx(form);
     }
@@ -446,7 +447,7 @@ public final class ControlBarLayout {
     public int pageTopInsetPx(int reservedStackPx) {
         ControlBarForm form = mBar.form();
         return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(),
-            drawnOf(reservedStackPx, true), marginPx(), roomPx(form));
+            drawnOf(reservedStackPx, true), bottomGapPx(), roomPx(form));
     }
 
     /**
@@ -523,7 +524,7 @@ public final class ControlBarLayout {
     private boolean apply(@NonNull RelativeLayout.LayoutParams params, @NonNull ControlBarForm form) {
         int side = marginPx();
         int thickness = thicknessPx(form);
-        int bottom = settledBottomPx(marginPx());
+        int bottom = settledBottomPx(bottomGapPx());
         boolean rail = form.isRail();
         boolean onLeft = rail && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         int width = rail ? thickness : ViewGroup.LayoutParams.MATCH_PARENT;
@@ -630,7 +631,7 @@ public final class ControlBarLayout {
         if (mBar.paletteOpen() && params.height > 0) return;
         int height = form.isRail() ? 0 : thicknessPx(form);
         int side = marginPx();
-        int bottom = settledBottomPx(side);
+        int bottom = settledBottomPx(bottomGapPx());
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
             && params.rightMargin == side) return;
         params.height = height;
@@ -678,7 +679,24 @@ public final class ControlBarLayout {
         return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked()));
     }
 
-    /** The bar's margin: its air on the sides and below it. */
+    /**
+     * The room the keyboard pill takes in a Workspace's bar's bottom gap, in dp: with the margin,
+     * the pill's touch height, so on gesture navigation the pill stands above the home gesture
+     * (emulator, 2026-11-30: a swipe up on a pill in the margin alone went home).
+     */
+    static final float KEYBOARD_PILL_BAND_DP = KeyboardPillView.TOUCH_HEIGHT_DP
+        - ControlBarPlacement.DEFAULT_MARGIN_DP;
+
+    /**
+     * The air under the bar, over what it stands on: its margin, and on a Workspace's row the
+     * keyboard pill's band (ADR 0048 §6). Every bottom of the bar reads this one number.
+     */
+    private int bottomGapPx() {
+        boolean pill = !mBar.homeInFront() && !mBar.form().isRail();
+        return marginPx() + (pill ? px(KEYBOARD_PILL_BAND_DP) : 0);
+    }
+
+    /** The bar's margin: its air on the sides, and under it on Home and beside a rail. */
     private int marginPx() {
         return px(ControlBarPlacement.clampMarginDp(mLauncher.marginDp()));
     }
