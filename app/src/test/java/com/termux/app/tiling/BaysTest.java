@@ -397,4 +397,27 @@ public class BaysTest {
         // A window with no edge that way is left as it is.
         assertTrue(Bays.nudge(state, 1, true, 40f, PHONE) == state);
     }
+
+    // ---- drops (ADR 0045 §2 on bays) ---------------------------------------------------------------
+
+    @Test
+    public void aWindowDroppedOnAnotherSideSplitsThatPane() {
+        Bays.State state = open(1, 2, 3, 4);
+        // Window 4 dropped on the left of the top window: the top row splits, 4 on its left.
+        Bays.State dropped = Bays.placeBeside(state, 1, 4, Bays.SIDE_LEFT, PHONE);
+        assertEquals("its bay went with it", 1, dropped.bays.size());
+        Bays.Arranged a = Bays.arrange(dropped, PHONE);
+        assertRect(at(a, 4), 0, 0, 196, 396);
+        assertRect(at(a, 1), 204, 0, W, 396);
+        assertEquals(4, dropped.focused);
+    }
+
+    @Test
+    public void aWindowDroppedBetweenBaysBecomesABayThere() {
+        Bays.State state = open(1, 2, 3);
+        Bays.State dropped = Bays.newBayBeside(state, 1, 3, false, PHONE);
+        assertEquals(2, dropped.bays.size());
+        assertEquals(3, dropped.bays.get(1).windows()[0]);
+        assertEquals(2, dropped.bays.get(0).size());
+    }
 }

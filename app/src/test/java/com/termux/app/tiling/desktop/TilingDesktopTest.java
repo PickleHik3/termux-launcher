@@ -2070,7 +2070,7 @@ public class TilingDesktopTest {
         assertEquals(TileGroup.Mode.TABS, desktop.stack().workspace(1).groups().get(0).mode());
     }
 
-    @Test public void aDropBeforeTheFirstColumnOrIntoAnEmptyWorkspaceMovesTheWindowThere() {
+    @Test public void aDropBeforeTheFirstBayOrIntoAnEmptyWorkspaceMovesTheWindowThere() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
@@ -2084,9 +2084,10 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.dropWindow(3, 1,
             com.termux.app.tiling.navigation.NavigationDrop.at(columns, 3, 5f, 500f, 30f, span)));
+        // The carry\'s end lays the drop out, as onNavigationDrop does.
+        desktop.onRoomChanged();
         idle();
-        assertEquals(3, desktop.frontWindows().get(0).id());
-        assertEquals(1, desktop.frontWindows().get(1).id());
+        assertTrue("a bay of its own before the first", bounds(frame(desktop, 3))[0] < bounds(frame(desktop, 1))[0]);
 
         assertTrue(desktop.dropWindow(2, 2, com.termux.app.tiling.navigation.NavigationDrop.at(
             Collections.<com.termux.app.tiling.navigation.NavigationDrop.Tile>emptyList(), 2, 5f, 5f, 30f, span)));
@@ -2108,6 +2109,8 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.dropWindow(2, 1,
             com.termux.app.tiling.navigation.NavigationDrop.at(columns, 2, 2010f, 500f, 30f, span)));
+        // The carry\'s end lays the drop out, as onNavigationDrop does.
+        desktop.onRoomChanged();
         idle();
 
         List<TileGroup> groups = desktop.stack().workspace(1).groups();
@@ -2116,9 +2119,10 @@ public class TilingDesktopTest {
             assertEquals(1, group.windows().size());
             assertEquals("a lone window is no tab group", TileGroup.Mode.STACK, group.mode());
         }
-        assertEquals(1, groups.get(0).windows().get(0).id());
-        assertEquals(3, groups.get(1).windows().get(0).id());
-        assertEquals(2, groups.get(2).windows().get(0).id());
+        int[] dropped = bounds(frame(desktop, 2));
+        int[] target = bounds(frame(desktop, 3));
+        assertTrue("on the right of the window it was dropped on", dropped[0] >= target[0] + target[2]);
+        assertEquals(target[1], dropped[1]);
     }
 
     @Test public void aTabCarriedOntoAnotherWindowsCentreJoinsItsGroupAndTheOldGroupKeepsItsOthers() {
@@ -2178,7 +2182,7 @@ public class TilingDesktopTest {
         assertFalse("an unknown window is not picked up", desktop.onTabHeld(99));
     }
 
-    @Test public void aWindowStackedAboveAnotherByItsTopHalfUnderScrolling() {
+    @Test public void aWindowDroppedOnAnotherWindowsTopHalfStandsAboveIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
@@ -2190,10 +2194,13 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.dropWindow(2, 1,
             com.termux.app.tiling.navigation.NavigationDrop.at(columns, 2, 500f, 100f, 30f, span)));
+        // The carry\'s end lays the drop out, as onNavigationDrop does.
+        desktop.onRoomChanged();
         idle();
-        List<com.termux.app.tiling.TilingWindow> column = desktop.stack().workspace(1).groups().get(0).windows();
-        assertEquals(2, column.get(0).id());
-        assertEquals(1, column.get(1).id());
+        int[] dropped = bounds(frame(desktop, 2));
+        int[] target = bounds(frame(desktop, 1));
+        assertTrue("it stands over the window it was dropped on", dropped[1] + dropped[3] <= target[1]);
+        assertEquals("in its pane, as wide", target[2], dropped[2]);
     }
 
     @Test public void theTopOfAStackCarriedIntoTheGapBesideItGetsAColumnOfItsOwn() {

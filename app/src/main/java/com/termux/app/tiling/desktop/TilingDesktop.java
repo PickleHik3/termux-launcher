@@ -2065,11 +2065,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         placeChanged();
     }
 
-    /**
-     * Window {@code windowId} carried in navigation mode and let go on the page of Workspace
-     * {@code level} as {@code drop} says ({@link NavigationDrop}). False when nothing changed.
-     */
-    @VisibleForTesting
     boolean dropWindow(long windowId, int level, @NonNull NavigationDrop.Drop drop) {
         TilingWindow window = mStack.window(windowId);
         if (window == null || window.isFloat() || level < 1) return false;
@@ -2078,9 +2073,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 return mStack.joinTab(windowId, drop.targetId);
             case COLUMN:
                 if (drop.targetId == NavigationDrop.NO_WINDOW) return mStack.moveWindow(windowId, Place.workspace(level));
-                return tileBeside(windowId, drop.targetId, drop.side);
+                return placeDropped(windowId, drop.targetId, drop.side, true);
             case SIDE:
-                return tileBeside(windowId, drop.targetId, drop.side);
+                return placeDropped(windowId, drop.targetId, drop.side, false);
             default:
                 return false;
         }
@@ -2088,33 +2083,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /**
      * Window {@code windowId} takes {@code side} of {@code targetId}, moving to its Workspace first:
-     * under Scrolling left and right are a column of its own beside the target's, top and bottom
-     * stack it into the target's column.
+     * {@code targetId}'s pane splits with it on that side ({@link Bays#placeBeside}); or, dropped in
+     * the gap between bays ({@code newBay}), it becomes a bay of its own beside {@code targetId}'s.
      */
-    private boolean tileBeside(long windowId, long targetId, @NonNull NavigationDrop.Side side) {
+    private boolean placeDropped(long windowId, long targetId, @NonNull NavigationDrop.Side side, boolean newBay) {
         Place place = mStack.placeOf(targetId);
         if (place == null || place.isHome() || windowId == targetId) return false;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
         if (workspace == null) return false;
-        boolean across = side == NavigationDrop.Side.LEFT || side == NavigationDrop.Side.RIGHT;
-        if (!across) {
-            return side == NavigationDrop.Side.TOP ? mStack.stackAbove(windowId, targetId)
-                : mStack.stack(windowId, targetId);
+        if (!place.equals(mStack.placeOf(windowId)) && !mStack.moveWindow(windowId, place)) return false;
+        // A window that shared a tile leaves it first: it lands as a window of its own.
+        int group = groupIndexOf(workspace, windowId);
+        if (group >= 0 && workspace.groups().get(group).windows().size() > 1) mStack.moveWithin(windowId, group + 1);
+        Bays.Metrics metrics = metrics();
+        Bays.State bays = baysOf(workspace, metrics);
+        Bays.State placed;
+        if (newBay) {
+            placed = Bays.newBayBeside(bays, targetId, windowId, side == NavigationDrop.Side.LEFT, metrics);
+        } else {
+            int to;
+            switch (side) {
+                case LEFT: to = Bays.SIDE_LEFT; break;
+                case TOP: to = Bays.SIDE_TOP; break;
+                case RIGHT: to = Bays.SIDE_RIGHT; break;
+                default: to = Bays.SIDE_BOTTOM; break;
+            }
+            placed = Bays.placeBeside(bays, targetId, windowId, to, metrics);
         }
-        boolean moved = false;
-        if (!place.equals(mStack.placeOf(windowId))) {
-            if (!mStack.moveWindow(windowId, place)) return false;
-            moved = true;
-        }
-        boolean first = side == NavigationDrop.Side.LEFT || side == NavigationDrop.Side.TOP;
-        int target = groupIndexOf(workspace, targetId);
-        int own = groupIndexOf(workspace, windowId);
-        if (target < 0 || own < 0) return moved;
-        // Counted once the window has left its slot (TilingStack#moveWithin).
-        int index = target + (first ? 0 : 1);
-        if (workspace.groups().get(own).windows().size() == 1 && own < index) index--;
-        boolean reordered = mStack.moveWithin(windowId, index);
-        return reordered || moved;
+        mBays.put(workspace, placed);
+        return true;
     }
 
     // ---- the view's listener ---------------------------------------------------------------------

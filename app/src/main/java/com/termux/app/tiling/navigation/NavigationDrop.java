@@ -9,16 +9,15 @@ import java.util.List;
 import java.util.TreeMap;
 
 /**
- * Where a window carried in navigation mode lands (#433; spec "Moving around"): dropped on another
- * window's left, right, top or bottom half it takes that side (beside it); in its centre it joins
- * it as a tab (ADR 0045); in a gap between columns it becomes a column of its own there. A place with no windows takes it
- * as its first.
+ * Where a window carried in navigation mode lands (#433; spec "Moving around", ADR 0045 §2 with
+ * ADR 0048's bays): dropped on another window's left, right, top or bottom half it takes that side
+ * (that window's pane splits); in its centre it joins it as a tab; in a gap between bays it becomes
+ * a bay of its own there. A place with no windows takes it as its first.
  *
  * <p>Read from the page under the finger: its windows where they stand on its strip
- * ({@link Tile}), in the strip's coordinates, and the room it shows. Under Scrolling the band along
- * each column's edge, {@code catchPx} into the windows beside it, is the gap; left and right
- * halves are the same column slots. A column already holding {@link TilingStack#MAX_STACKED}
- * windows takes no other above or below. Each answer carries what glows while the finger is
+ * ({@link Tile}, {@code column} being the bay), in the strip's coordinates, and the room it shows.
+ * The band along each bay's edge, {@code catchPx} into the windows beside it, is the gap. Each
+ * answer carries what glows while the finger is
  * there: the whole target window for its centre, a band {@link #EDGE_BAND} of the window deep
  * along an edge, the gap's band for a gap. A drop that would leave everything as it stands is {@link Type#NONE}.
  *
@@ -46,8 +45,8 @@ public final class NavigationDrop {
         /** It joins {@link Drop#targetId}'s tile as a tab. */
         TAB,
         /**
-         * It becomes a column of its own on {@link Drop#side} (left or right) of
-         * {@link Drop#targetId}'s column; with {@link #NO_WINDOW} the place's first.
+         * It becomes a bay of its own on {@link Drop#side} (left or right) of {@link Drop#targetId}'s
+         * bay; with {@link #NO_WINDOW} the place's first.
          */
         COLUMN
     }
@@ -58,7 +57,7 @@ public final class NavigationDrop {
     /** One window where it stands on its page's strip. */
     public static final class Tile {
         public final long windowId;
-        /** Its column in the row (stacked windows share one). */
+        /** Its bay in the row. */
         public final int column;
         public final float left;
         public final float top;
@@ -126,14 +125,14 @@ public final class NavigationDrop {
                 carriedAlone = ordered.get(c).size() == 1;
             }
         }
-        // The gaps: before each column, and after the last.
+        // The gaps: before each bay, and after the last.
         for (int slot = 0; slot <= n; slot++) {
-            float from = slot == 0 ? -Float.MAX_VALUE : ordered.get(slot - 1).get(0).right - catchPx;
-            float to = slot == n ? Float.MAX_VALUE : ordered.get(slot).get(0).left + catchPx;
+            float from = slot == 0 ? -Float.MAX_VALUE : rightOf(ordered.get(slot - 1)) - catchPx;
+            float to = slot == n ? Float.MAX_VALUE : leftOf(ordered.get(slot)) + catchPx;
             if (x < from || x > to) continue;
-            float centre = slot == 0 ? ordered.get(0).get(0).left
-                : slot == n ? ordered.get(n - 1).get(0).right
-                : (ordered.get(slot - 1).get(0).right + ordered.get(slot).get(0).left) / 2f;
+            float centre = slot == 0 ? leftOf(ordered.get(0))
+                : slot == n ? rightOf(ordered.get(n - 1))
+                : (rightOf(ordered.get(slot - 1)) + leftOf(ordered.get(slot))) / 2f;
             if (carriedAlone && (slot == carriedColumn || slot == carriedColumn + 1)) return Drop.NOTHING;
             // Named by the column before the gap; the first gap by the column after it. The window
             // naming it is one that stays there, never the carried one leaving its stack.
@@ -142,27 +141,25 @@ public final class NavigationDrop {
             return new Drop(Type.COLUMN, neighbour.windowId, before ? Side.LEFT : Side.RIGHT,
                 centre - catchPx / 2f, span[1], centre + catchPx / 2f, span[3]);
         }
-        // Inside a column: the window there, else the nearest of its windows.
+        // Inside a bay: the window there, else the nearest of its windows. Any side splits its pane.
         int c = 0;
-        while (c < n - 1 && x > ordered.get(c).get(0).right) c++;
-        List<Tile> column = ordered.get(c);
-        Tile target = nearest(column, x, y);
+        while (c < n - 1 && x > rightOf(ordered.get(c))) c++;
+        Tile target = nearest(ordered.get(c), x, y);
         if (target.windowId == carried) return Drop.NOTHING;
-        Drop drop = onWindow(target, x, y);
-        switch (drop.side) {
-            case LEFT:
-            case RIGHT: {
-                if (drop.type != Type.SIDE) return drop;
-                int slot = drop.side == Side.LEFT ? c : c + 1;
-                if (carriedAlone && (slot == carriedColumn || slot == carriedColumn + 1)) return Drop.NOTHING;
-                return drop;
-            }
-            default: {
-                if (drop.type != Type.SIDE) return drop;
-                boolean full = column.size() >= TilingStack.MAX_STACKED && carriedColumn != c;
-                return full ? Drop.NOTHING : drop;
-            }
-        }
+        return onWindow(target, x, y);
+    }
+
+    /** A bay's left and right edges: its windows' outermost. */
+    private static float leftOf(@NonNull List<Tile> bay) {
+        float left = Float.MAX_VALUE;
+        for (Tile tile : bay) left = Math.min(left, tile.left);
+        return left;
+    }
+
+    private static float rightOf(@NonNull List<Tile> bay) {
+        float right = -Float.MAX_VALUE;
+        for (Tile tile : bay) right = Math.max(right, tile.right);
+        return right;
     }
 
     /** A drop that joins window {@code targetId} as a tab, the window ({@code left}..{@code bottom}) lit: a header under the finger. */

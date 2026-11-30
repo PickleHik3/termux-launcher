@@ -538,6 +538,46 @@ public final class Bays {
         return withFirst(focus(new State(bays, state.focused, state.first), newId), metrics.shown());
     }
 
+    /** Screen sides for {@link #placeBeside}. */
+    public static final int SIDE_LEFT = 0;
+    public static final int SIDE_TOP = 1;
+    public static final int SIDE_RIGHT = 2;
+    public static final int SIDE_BOTTOM = 3;
+
+    /**
+     * A dropped window {@code id} takes {@code side} of window {@code target} (ADR 0045 §2): it
+     * leaves wherever it stood and {@code target}'s pane splits in two, the dropped window on that
+     * side as the screen shows it. A drop is deliberate, so no minimum refuses it. It takes focus.
+     */
+    @NonNull
+    public static State placeBeside(@NonNull State state, long target, long id, int side, @NonNull Metrics metrics) {
+        State without = remove(state, id);
+        int b = without.bayOf(target);
+        if (b < 0 || target == id) return state;
+        boolean turned = metrics.bayWidth() > metrics.height;
+        boolean across = side == SIDE_LEFT || side == SIDE_RIGHT;
+        boolean first = side == SIDE_LEFT || side == SIDE_TOP;
+        Leaf moved = new Leaf(id);
+        Leaf kept = new Leaf(target);
+        Split split = Split.even(!across ^ turned, first ? moved : kept, first ? kept : moved);
+        Bay bay = without.bays.get(b);
+        List<Bay> bays = new ArrayList<>(without.bays);
+        bays.set(b, new Bay(replaceLeaf(bay.root, target, split), bay.recent));
+        return withFirst(focus(new State(bays, without.focused, without.first), id), metrics.shown());
+    }
+
+    /** A dropped window {@code id} becomes a bay of its own left ({@code left}) or right of {@code target}'s bay. */
+    @NonNull
+    public static State newBayBeside(@NonNull State state, long target, long id, boolean left,
+                                     @NonNull Metrics metrics) {
+        State without = remove(state, id);
+        int b = without.bayOf(target);
+        int at = b < 0 ? (left ? 0 : without.bays.size()) : left ? b : b + 1;
+        List<Bay> bays = new ArrayList<>(without.bays);
+        bays.add(at, new Bay(new Leaf(id), new long[0]));
+        return withFirst(focus(new State(bays, without.focused, without.first), id), metrics.shown());
+    }
+
     /** A new bay holding {@code newId}, right of the focused one (or left of it, {@code left}); it takes focus. */
     @NonNull
     public static State newBay(@NonNull State state, long newId, boolean left) {

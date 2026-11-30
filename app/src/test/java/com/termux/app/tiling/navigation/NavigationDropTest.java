@@ -167,15 +167,4 @@ public class NavigationDropTest {
         assertEquals(NavigationDrop.Type.NONE, scrolling(1L, 5f, 400f).type);
     }
 
-    @Test
-    public void aFullColumnTakesNoThirdWindowAboveOrBelow() {
-        assertEquals(NavigationDrop.Type.NONE, scrolling(4L, 755f, 100f).type);
-        // Its centre still makes a tab.
-        assertEquals(NavigationDrop.Type.TAB, scrolling(4L, 755f, 495f).type);
-        // A window of that column may move to its other half.
-        NavigationDrop.Drop within = scrolling(3L, 755f, 100f);
-        assertEquals(NavigationDrop.Type.SIDE, within.type);
-        assertEquals(2L, within.targetId);
-        assertEquals(NavigationDrop.Side.TOP, within.side);
-    }
 }
