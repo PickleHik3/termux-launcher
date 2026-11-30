@@ -11,6 +11,8 @@ import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.Test;
 
+import java.util.List;
+
 /** The ways into the tracer's moves (#418): chords, v1's tools, Home's gesture and the edges. */
 public class TilingInputTest {
 
@@ -100,18 +102,6 @@ public class TilingInputTest {
     }
 
     @Test
-    public void aTiledRoomsBandIsTheAirRoundItsWindows() {
-        // The tiled room of the same view: its air is the band, the same 31 px deep as a full-screen window's.
-        float w = 1000f, top = 50f, bottom = 1960f;
-        assertEquals(TilingInput.Zone.Kind.OUTER, TilingInput.zoneAt(5f, 1000f, w, top, bottom, 31f, 81f, 969f, 1929f,
-            ScrollingLayoutPolicy.layout(ScrollingLayoutPolicy.State.EMPTY,
-                new ScrollingLayoutPolicy.Viewport(938f, 1848f, 8f, false)), 0f).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, TilingInput.zoneAt(40f, 1000f, w, top, bottom, 31f, 81f, 969f, 1929f,
-            ScrollingLayoutPolicy.layout(ScrollingLayoutPolicy.State.EMPTY,
-                new ScrollingLayoutPolicy.Viewport(938f, 1848f, 8f, false)), 0f).kind);
-    }
-
-    @Test
     public void aWindowsOuterPixelIsNeverAHold() {
         float l = 31f, t = 81f, r = 969f, b = 1929f;
         assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(l, 1000f, 1000f, 50f, 1960f, l, t, r, b));
@@ -120,154 +110,75 @@ public class TilingInputTest {
         assertEquals(BorderDrag.Border.NONE, TilingInput.holdAt(500f, b - 0.5f, 1000f, 50f, 1960f, l, t, r, b));
     }
 
-    // ---- the zone under a press (#432) ------------------------------------------------------------
+    // ---- the zone under a press (#432; bays, ADR 0048) ---------------------------------------------
 
-    private static final ScrollingLayoutPolicy.Viewport ROOM = new ScrollingLayoutPolicy.Viewport(938f, 1848f, 20f, false);
+    /** The room 938 x 1848 at density 1, gap 20: a phone's one bay. */
+    private static final Bays.Metrics ROOM = new Bays.Metrics(938f, 1848f, 20f, 1f, 0f, 0f);
 
-    /** Two half-width columns side by side; the second holds windows 2 over 3 when {@code stacked}. */
-    private static ScrollingLayoutPolicy.State twoColumns(boolean stacked) {
-        ScrollingLayoutPolicy.State s = ScrollingLayoutPolicy.open(ScrollingLayoutPolicy.State.EMPTY, ROOM, 1L);
-        s = ScrollingLayoutPolicy.setWidthPreset(s, ROOM, 1L, 0.5f);
-        s = ScrollingLayoutPolicy.open(s, ROOM, 2L);
-        s = ScrollingLayoutPolicy.setWidthPreset(s, ROOM, 2L, 0.5f);
-        if (stacked) {
-            s = ScrollingLayoutPolicy.open(s, ROOM, 3L);
-            s = ScrollingLayoutPolicy.stackInto(s, ROOM, 3L, ScrollingLayoutPolicy.LEFT);
+    /** Windows 1, 2, 3 by the loop (a T), then 4 in a second bay when {@code four}. */
+    private static List<Bays.Edge> edges(boolean four) {
+        List<long[]> tiles = new java.util.ArrayList<>();
+        Bays.State state = null;
+        for (long id = 1; id <= (four ? 4 : 3); id++) {
+            tiles.add(new long[] {id});
+            state = Bays.sync(tiles, state, id, ROOM);
         }
-        return s;
+        return Bays.arrange(state, ROOM).edges;
     }
 
-    private static TilingInput.Zone zone(ScrollingLayoutPolicy.State state, float x, float y, float scroll) {
+    private static TilingInput.Zone zone(List<Bays.Edge> edges, float x, float y, float scroll) {
         // The view is 1000 by 2000; the room starts at 31, 81 as in the border tests; bars 50 and 40.
-        return TilingInput.zoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f,
-            ScrollingLayoutPolicy.layout(state, ROOM), scroll);
+        return TilingInput.edgeZoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, scroll, 24f);
     }
 
     @Test
-    public void theOuterAirIsAnOuterZoneWithItsBorder() {
-        ScrollingLayoutPolicy.State s = twoColumns(false);
-        TilingInput.Zone left = zone(s, 10f, 1000f, 0f);
+    public void theOuterAirIsAnOuterZoneWithItsBorderAndNeverResizes() {
+        List<Bays.Edge> e = edges(false);
+        TilingInput.Zone left = zone(e, 10f, 1000f, 0f);
         assertEquals(TilingInput.Zone.Kind.OUTER, left.kind);
         assertEquals(BorderDrag.Border.LEFT, left.side);
-        assertEquals(BorderDrag.Border.TOP, zone(s, 500f, 60f, 0f).side);
-        assertEquals(BorderDrag.Border.BOTTOM, zone(s, 500f, 1940f, 0f).side);
-        assertEquals(BorderDrag.Border.RIGHT, zone(s, 990f, 1000f, 0f).side);
+        assertFalse(left.resizes());
+        assertEquals(BorderDrag.Border.TOP, zone(e, 500f, 60f, 0f).side);
+        assertEquals(BorderDrag.Border.BOTTOM, zone(e, 500f, 1940f, 0f).side);
+        assertEquals(BorderDrag.Border.RIGHT, zone(e, 990f, 1000f, 0f).side);
     }
 
     @Test
-    public void aWindowsBodyIsAlwaysContent() {
-        ScrollingLayoutPolicy.State s = twoColumns(true);
-        ScrollingLayoutPolicy.Placement one = ScrollingLayoutPolicy.placementOf(s, ROOM, 1L);
-        ScrollingLayoutPolicy.Placement two = ScrollingLayoutPolicy.placementOf(s, ROOM, 2L);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(s, 31f + one.right - 0.5f, 1000f, 0f).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(s, 31f + two.left, 1000f - 80f, 0f).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(s, 31f + one.left, 81f + one.top + 5f, 0f).kind);
+    public void theEdgeBetweenTheRowsStepsUpOrDownAndDragsUpAndDown() {
+        // The T's rows part at 914 .. 934 in the room, 81 below the view's top.
+        TilingInput.Zone upper = zone(edges(false), 300f, 81f + 920f, 0f);
+        assertEquals(TilingInput.Zone.Kind.EDGE, upper.kind);
+        assertEquals(BorderDrag.Border.TOP, upper.side);
+        assertTrue(upper.resizes());
+        assertFalse(upper.dragsSideways());
+        assertEquals(BorderDrag.Border.BOTTOM, zone(edges(false), 300f, 81f + 930f, 0f).side);
     }
 
     @Test
-    public void theGapBetweenTwoColumnsNamesTheLeftColumnAndTheNearerSide() {
-        ScrollingLayoutPolicy.State s = twoColumns(false);
-        ScrollingLayoutPolicy.Placement one = ScrollingLayoutPolicy.placementOf(s, ROOM, 1L);
-        float gapLeft = 31f + one.right;
-        TilingInput.Zone nearLeft = zone(s, gapLeft + 1f, 1000f, 0f);
-        assertEquals(TilingInput.Zone.Kind.COLUMN_GAP, nearLeft.kind);
-        assertEquals(0, nearLeft.column);
-        assertEquals(BorderDrag.Border.LEFT, nearLeft.side);
-        assertEquals(gapLeft + ROOM.gap / 2f, nearLeft.centreX, 0.01f);
-        assertEquals(BorderDrag.Border.RIGHT, zone(s, gapLeft + ROOM.gap - 1f, 1000f, 0f).side);
-        assertEquals("the gap's first pixel", TilingInput.Zone.Kind.COLUMN_GAP, zone(s, gapLeft, 1000f, 0f).kind);
-        assertEquals("the next column's first pixel", TilingInput.Zone.Kind.CONTENT,
-            zone(s, gapLeft + ROOM.gap, 1000f, 0f).kind);
+    public void theEdgeBetweenSideBySidePanesDragsSideways() {
+        // The bottom row parts at 459 .. 479.
+        TilingInput.Zone z = zone(edges(false), 31f + 462f, 81f + 1400f, 0f);
+        assertEquals(TilingInput.Zone.Kind.EDGE, z.kind);
+        assertEquals(BorderDrag.Border.LEFT, z.side);
+        assertTrue(z.dragsSideways());
+        assertEquals(31f + 469f, z.centreX, 0.01f);
+        // The top row has no such edge.
+        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(edges(false), 31f + 469f, 81f + 400f, 0f).kind);
     }
 
     @Test
-    public void theStripsScrollMovesTheGaps() {
-        ScrollingLayoutPolicy.State s = twoColumns(false);
-        ScrollingLayoutPolicy.Placement one = ScrollingLayoutPolicy.placementOf(s, ROOM, 1L);
-        float gapLeft = 31f + one.right - 100f;
-        assertEquals(TilingInput.Zone.Kind.COLUMN_GAP, zone(s, gapLeft + 2f, 1000f, 100f).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(s, 31f + one.right + 2f, 1000f, 100f).kind);
+    public void aWindowsBodyIsContentAndTheGapBetweenBaysIsNoEdge() {
+        List<Bays.Edge> e = edges(true);
+        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(e, 300f, 81f + 400f, 0f).kind);
+        // Scrolled to the second bay, the gap before it is no edge: a push never crosses a bay.
+        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(e, 31f + 2f, 81f + 400f, 958f).kind);
     }
 
     @Test
-    public void theGapBetweenStackedWindowsNamesItsColumnAndStepsUpOrDown() {
-        ScrollingLayoutPolicy.State s = twoColumns(true);
-        ScrollingLayoutPolicy.Placement upper = ScrollingLayoutPolicy.placementOf(s, ROOM, 2L);
-        float gapTop = 81f + upper.bottom;
-        float x = 31f + upper.left + 50f;
-        TilingInput.Zone high = zone(s, x, gapTop + 1f, 0f);
-        assertEquals(TilingInput.Zone.Kind.STACK_GAP, high.kind);
-        assertEquals(1, high.column);
-        assertEquals(BorderDrag.Border.TOP, high.side);
-        assertEquals(gapTop + ROOM.gap / 2f, high.centreY, 0.01f);
-        assertEquals(BorderDrag.Border.BOTTOM, zone(s, x, gapTop + ROOM.gap - 1f, 0f).side);
-    }
-
-    @Test
-    public void pastTheLastColumnAndOffTheRoomIsNotAGap() {
-        ScrollingLayoutPolicy.State s = ScrollingLayoutPolicy.open(ScrollingLayoutPolicy.State.EMPTY, ROOM, 1L);
-        s = ScrollingLayoutPolicy.setWidthPreset(s, ROOM, 1L, 0.5f);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(s, 31f + 469f + 5f, 1000f, 0f).kind);
-        assertEquals("under the bars", TilingInput.Zone.Kind.CONTENT, zone(s, 500f, 20f, 0f).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(ScrollingLayoutPolicy.State.EMPTY, 500f, 1000f, 0f).kind);
-    }
-
-    @Test
-    public void aColumnGapHoldTargetsTheWindowBesideTheGapOnTheHeldSide() {
-        ScrollingLayoutPolicy.State s = twoColumns(true); // column 0: window 1; column 1: 2 over 3
-        ScrollingLayoutPolicy.Placement one = ScrollingLayoutPolicy.placementOf(s, ROOM, 1L);
-        float gapLeft = 31f + one.right;
-        assertEquals(1L, TilingInput.gapTarget(s, zone(s, gapLeft + 1f, 1000f, 0f)));
-        long right = TilingInput.gapTarget(s, zone(s, gapLeft + ROOM.gap - 1f, 1000f, 0f));
-        assertTrue("a window of the right column", right == 2L || right == 3L);
-    }
-
-    @Test
-    public void aColumnGapHoldKeepsTheFocusedRowOfAStackedColumn() {
-        ScrollingLayoutPolicy.State s = twoColumns(true);
-        ScrollingLayoutPolicy.State focused3 = ScrollingLayoutPolicy.focusWindow(s, ROOM, 3L);
-        ScrollingLayoutPolicy.Placement one = ScrollingLayoutPolicy.placementOf(focused3, ROOM, 1L);
-        float gapLeft = 31f + one.right;
-        assertEquals(3L, TilingInput.gapTarget(focused3, zone(focused3, gapLeft + ROOM.gap - 1f, 1000f, 0f)));
-        ScrollingLayoutPolicy.State focused2 = ScrollingLayoutPolicy.focusWindow(s, ROOM, 2L);
-        assertEquals(2L, TilingInput.gapTarget(focused2, zone(focused2, gapLeft + ROOM.gap - 1f, 1000f, 0f)));
-    }
-
-    @Test
-    public void aStackGapHoldTargetsTheWindowAboveOrBelowThatGap() {
-        ScrollingLayoutPolicy.State s = twoColumns(true);
-        ScrollingLayoutPolicy.Placement upper = ScrollingLayoutPolicy.placementOf(s, ROOM, 2L);
-        float gapTop = 81f + upper.bottom;
-        float x = 31f + upper.left + 50f;
-        long above = TilingInput.gapTarget(s, zone(s, x, gapTop + 1f, 0f));
-        long below = TilingInput.gapTarget(s, zone(s, x, gapTop + ROOM.gap - 1f, 0f));
-        assertEquals(upper.windowId, above);
-        assertEquals(ScrollingLayoutPolicy.placementOf(s, ROOM, 3L).windowId, below);
-    }
-
-    @Test
-    public void noGapTargetOutsideAGapOrWhenItsColumnIsGone() {
-        ScrollingLayoutPolicy.State s = twoColumns(false);
-        assertEquals(ScrollingLayoutPolicy.NO_WINDOW, TilingInput.gapTarget(s, zone(s, 10f, 1000f, 0f)));
-        assertEquals(ScrollingLayoutPolicy.NO_WINDOW, TilingInput.gapTarget(s, zone(s, 300f, 1000f, 0f)));
-        ScrollingLayoutPolicy.State one = ScrollingLayoutPolicy.State.EMPTY;
-        TilingInput.Zone gone = new TilingInput.Zone(TilingInput.Zone.Kind.COLUMN_GAP, BorderDrag.Border.RIGHT, 4, 0f, 0f);
-        assertEquals(ScrollingLayoutPolicy.NO_WINDOW, TilingInput.gapTarget(one, gone));
-    }
-
-    @Test
-    public void aGapsCentreFollowsTheCurrentLayoutAndScroll() {
-        ScrollingLayoutPolicy.State s = twoColumns(true);
-        TilingInput.Zone col = zone(s, 31f + ScrollingLayoutPolicy.placementOf(s, ROOM, 1L).right + 1f, 1000f, 0f);
-        ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(s, ROOM);
-        assertEquals(col.centreX, TilingInput.gapCentreX(col, layout, 31f, 0f), 0.01f);
-        assertEquals("the strip slid 100px", col.centreX - 100f, TilingInput.gapCentreX(col, layout, 31f, 100f), 0.01f);
-        ScrollingLayoutPolicy.Placement upper = ScrollingLayoutPolicy.placementOf(s, ROOM, 2L);
-        TilingInput.Zone stack = zone(s, 31f + upper.left + 50f, 81f + upper.bottom + 1f, 0f);
-        assertEquals(stack.centreY, TilingInput.gapCentreY(stack, layout, 81f), 0.01f);
-        assertEquals("no such column: keeps the zone's own", col.centreX,
-            TilingInput.gapCentreX(new TilingInput.Zone(TilingInput.Zone.Kind.COLUMN_GAP, BorderDrag.Border.LEFT, 9,
-                col.centreX, 0f), ScrollingLayoutPolicy.layout(ScrollingLayoutPolicy.State.EMPTY, ROOM), 31f, 0f), 0.01f);
+    public void theRowsScrollMovesTheEdges() {
+        List<Bays.Edge> e = edges(true);
+        assertEquals(TilingInput.Zone.Kind.EDGE, zone(e, 31f + 462f, 81f + 1400f, 0f).kind);
+        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(e, 31f + 462f, 81f + 1400f, 958f).kind);
     }
 
     @Test
@@ -319,52 +230,6 @@ public class TilingInputTest {
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, true));
         assertEquals(TilingInput.Command.NONE,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, false));
-    }
-
-
-    // ---- round 3: every gap takes a 24 dp strip ------------------------------------------------------
-
-    private static TilingInput.Zone stripZone(ScrollingLayoutPolicy.State state, float x, float y) {
-        return TilingInput.zoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f,
-            ScrollingLayoutPolicy.layout(state, ROOM), 0f, 48f);
-    }
-
-    @Test
-    public void aColumnGapsStripReachesOverTheWindowsEdgesAndResizes() {
-        ScrollingLayoutPolicy.State s = twoColumns(false);
-        ScrollingLayoutPolicy.Placement one = ScrollingLayoutPolicy.placementOf(s, ROOM, 1L);
-        float mid = 31f + one.right + ROOM.gap / 2f;
-        // 48 px strip, the gap 20: 14 px over each window's edge.
-        TilingInput.Zone overLeft = stripZone(s, mid - 23f, 1000f);
-        assertEquals(TilingInput.Zone.Kind.COLUMN_GAP, overLeft.kind);
-        assertEquals(0, overLeft.column);
-        assertTrue(overLeft.resizes());
-        assertTrue(overLeft.dragsSideways());
-        assertEquals(TilingInput.Zone.Kind.COLUMN_GAP, stripZone(s, mid + 23f, 1000f).kind);
-        assertEquals(TilingInput.Zone.Kind.CONTENT, stripZone(s, mid - 25f, 1000f).kind);
-        // Without the strip the same press is the window's.
-        assertEquals(TilingInput.Zone.Kind.CONTENT, zone(s, mid - 23f, 1000f, 0f).kind);
-    }
-
-    @Test
-    public void aStackGapsStripReachesOverTheWindowsAboveAndBelow() {
-        ScrollingLayoutPolicy.State s = twoColumns(true);
-        ScrollingLayoutPolicy.Placement two = ScrollingLayoutPolicy.placementOf(s, ROOM, 2L);
-        float x = 31f + (two.left + two.right) / 2f;
-        float mid = 81f + two.bottom + ROOM.gap / 2f;
-        TilingInput.Zone z = stripZone(s, x, mid + 20f);
-        assertEquals(TilingInput.Zone.Kind.STACK_GAP, z.kind);
-        assertEquals(1, z.column);
-        assertTrue(z.resizes());
-        assertFalse(z.dragsSideways());
-        assertEquals(TilingInput.Zone.Kind.CONTENT, stripZone(s, x, mid + 30f).kind);
-    }
-
-    @Test
-    public void theOuterAirStepsAndNeverResizes() {
-        TilingInput.Zone z = stripZone(twoColumns(false), 10f, 1000f);
-        assertEquals(TilingInput.Zone.Kind.OUTER, z.kind);
-        assertFalse(z.resizes());
     }
 
 

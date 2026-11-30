@@ -92,7 +92,8 @@ public class WorkspaceLayoutTest {
     public void aTabGroupsStripIsTheTopOfItsWindowWhichKeepsItsWholeColumn() throws Exception {
         TilingWorkspace workspace = first(saved("scrolling"));
         ScrollingLayoutPolicy.Viewport v = new ScrollingLayoutPolicy.Viewport(1000f, 2000f, 10f, false);
-        ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(ScrollingColumns.sync(workspace, null, v), v);
+        Bays.Metrics m = new Bays.Metrics(v.width, v.height, v.gap, 1f, 0f, 0f);
+        ScrollingLayoutPolicy.Layout layout = Bays.arrange(Bays.sync(Bays.tilesOf(workspace), null, -1L, m), m).layout();
         ScrollingColumns.Tabbed tabbed = ScrollingColumns.withTabStrips(workspace, layout, 26f);
         assertEquals(1, tabbed.strips.size());
         ScrollingColumns.TabStrip strip = tabbed.strips.get(0);

@@ -268,6 +268,14 @@ public final class SavedWorkspace {
                 if (root != null) renumberNode(root, ids, 0);
                 return json.toString();
             }
+            JSONArray bays = json.optJSONArray("bays");
+            if (bays != null) {
+                for (int i = 0; i < bays.length(); i++) {
+                    JSONObject bay = bays.optJSONObject(i);
+                    if (bay != null) renumberBay(bay, ids, 0);
+                }
+                return json.toString();
+            }
             JSONArray columns = json.optJSONArray("columns");
             if (columns == null) return null;
             for (int i = 0; i < columns.length(); i++) {
@@ -293,6 +301,20 @@ public final class SavedWorkspace {
         JSONObject second = node.optJSONObject("second");
         if (first != null) renumberNode(first, ids, depth + 1);
         if (second != null) renumberNode(second, ids, depth + 1);
+    }
+
+    /** A bay's tree ({@link Bays#encode}): each leaf's window renumbered. */
+    private static void renumberBay(@NonNull JSONObject node, @NonNull Map<Long, Long> ids, int depth)
+            throws JSONException {
+        if (depth > MAX_NODE_DEPTH) return;
+        if (node.has("w")) {
+            node.put("w", renumbered(node.optLong("w", TilingStack.NO_WINDOW), ids));
+            return;
+        }
+        JSONObject a = node.optJSONObject("a");
+        JSONObject b = node.optJSONObject("b");
+        if (a != null) renumberBay(a, ids, depth + 1);
+        if (b != null) renumberBay(b, ids, depth + 1);
     }
 
     private static void renumberArray(@Nullable JSONArray windows, @NonNull Map<Long, Long> ids)

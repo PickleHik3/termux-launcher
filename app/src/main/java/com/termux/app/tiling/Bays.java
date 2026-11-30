@@ -1,0 +1,1060 @@
+package com.termux.app.tiling;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A Workspace's layout as a row of bays (spec "The tiling wall", ADR 0048), pure. A bay is one
+ * phone-sized group of windows that clips its own contents; the view rests on whole bays, as many
+ * as fit at {@link #MIN_BAY_DP} each, and moves one bay at a time.
+ *
+ * <p><b>The loop.</b> A bay fills in a fixed order whatever has focus: the first window fills it,
+ * the second splits it into two rows, the third splits the bottom row side by side (a T), and the
+ * next new window opens a new bay to the right. A bay wider than tall runs the same loop on its
+ * side: the tree is kept in its portrait form and turned when laid out, so rotating turns a T into
+ * left, top right, bottom right and back. Manual splits go further, down to a minimum pane size.
+ * Closing a window lets its neighbour take its space; an empty bay goes away.
+ *
+ * <p><b>Push.</b> Each split keeps its home (its share) and how far each side is pushed past it.
+ * A drag on the edge between two windows changes one window, the one behind the finger's first
+ * movement, its far edge pinned: outward it grows and its bay-mates slide aside at their own size,
+ * clipped at the bay's edge; back to home undoes that; past home it becomes smaller and its
+ * neighbours grow, and home moves there. Sizes may add up to more than the bay, never less.
+ *
+ * <p><b>Navigation</b> follows the shape, never the current sizes: neighbours are read off the
+ * layout at home. Where a move has two candidates it goes to the window focused last in that bay.
+ *
+ * <p>Coordinates are strip coordinates: x from the first bay's left, y from the room's top.
+ */
+public final class Bays {
+
+    /** Directions for {@link #neighbour}. */
+    public static final int LEFT = 0;
+    public static final int RIGHT = 1;
+    public static final int UP = 2;
+    public static final int DOWN = 3;
+
+    /** No window: nothing that way. */
+    public static final long NONE = -1L;
+    /** Up or down past the bay's top or bottom: the Workspace above or below. */
+    public static final long EDGE = -2L;
+
+    /** The narrowest bay a wide view shows, in dp (Proposed). */
+    public static final float MIN_BAY_DP = 480f;
+    /** How much of a pushed window stays in view, in dp (Proposed). */
+    public static final float KEEP_VISIBLE_DP = 28f;
+    /** The least a drag past home leaves a window, in dp, where no minimum pane size is given. */
+    public static final float LEAST_PANE_DP = 48f;
+    /** How many windows the loop puts in a bay before it opens the next. */
+    public static final int LOOP_SIZE = 3;
+
+    private static final float EPS = 0.5f;
+
+    private Bays() {}
+
+    // ---- values ----------------------------------------------------------------------------------
+
+    /** The room the bays stand in and the least a pane may be (0 for none), in px. */
+    public static final class Metrics {
+        public final float width;
+        public final float height;
+        public final float gap;
+        public final float density;
+        public final float minWidth;
+        public final float minHeight;
+
+        public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
+            this.width = Math.max(0f, width);
+            this.height = Math.max(0f, height);
+            this.gap = Math.max(0f, gap);
+            this.density = density > 0f ? density : 1f;
+            this.minWidth = Math.max(0f, minWidth);
+            this.minHeight = Math.max(0f, minHeight);
+        }
+
+        @NonNull
+        public Metrics withMinimum(float minWidth, float minHeight) {
+            return new Metrics(width, height, gap, density, minWidth, minHeight);
+        }
+
+        @NonNull
+        public Metrics withHeight(float height) {
+            return new Metrics(width, height, gap, density, minWidth, minHeight);
+        }
+
+        int shown() {
+            return baysShown(width, density, gap);
+        }
+
+        float bayWidth() {
+            int n = shown();
+            return Math.max(0f, (width - (n - 1) * gap) / n);
+        }
+    }
+
+    abstract static class Node {}
+
+    static final class Leaf extends Node {
+        final long id;
+
+        Leaf(long id) {
+            this.id = id;
+        }
+    }
+
+    /**
+     * Two parts side by side or one over the other. {@code rows} is the portrait form's axis
+     * (first above second); a bay wider than tall lays it out turned. {@code share} is the first
+     * part's home share of the room less the gap; {@code grow1} and {@code grow2} how far each part
+     * is pushed past home, in px; {@code anchorEnd} which end stays pinned to the view while
+     * something is pushed (false: the start, so the overflow tucks under the end).
+     */
+    static final class Split extends Node {
+        final boolean rows;
+        final float share;
+        final float grow1;
+        final float grow2;
+        final boolean anchorEnd;
+        @NonNull final Node first;
+        @NonNull final Node second;
+
+        Split(boolean rows, float share, float grow1, float grow2, boolean anchorEnd,
+              @NonNull Node first, @NonNull Node second) {
+            this.rows = rows;
+            this.share = Float.isNaN(share) ? 0.5f : Math.max(0.01f, Math.min(0.99f, share));
+            this.grow1 = Math.max(0f, grow1);
+            this.grow2 = Math.max(0f, grow2);
+            this.anchorEnd = anchorEnd;
+            this.first = first;
+            this.second = second;
+        }
+
+        static Split even(boolean rows, @NonNull Node first, @NonNull Node second) {
+            return new Split(rows, 0.5f, 0f, 0f, false, first, second);
+        }
+
+        Split with(@NonNull Node first, @NonNull Node second) {
+            return new Split(rows, share, grow1, grow2, anchorEnd, first, second);
+        }
+
+        Split withPush(float share, float grow1, float grow2, boolean anchorEnd) {
+            return new Split(rows, share, grow1, grow2, anchorEnd, first, second);
+        }
+    }
+
+    /** One bay: its tree and the windows focused in it, most recent first. */
+    public static final class Bay {
+        @NonNull final Node root;
+        @NonNull final long[] recent;
+
+        Bay(@NonNull Node root, @NonNull long[] recent) {
+            this.root = root;
+            this.recent = recent;
+        }
+
+        /** The bay's windows in fill order: top before bottom, left before right. */
+        @NonNull
+        public long[] windows() {
+            List<Long> ids = new ArrayList<>();
+            leaves(root, ids);
+            long[] out = new long[ids.size()];
+            for (int i = 0; i < out.length; i++) out[i] = ids.get(i);
+            return out;
+        }
+
+        public int size() {
+            return countLeaves(root);
+        }
+    }
+
+    /** The bays left to right, the focused window, and the first bay the view shows. */
+    public static final class State {
+        public static final State EMPTY = new State(Collections.<Bay>emptyList(), NONE, 0);
+
+        @NonNull public final List<Bay> bays;
+        public final long focused;
+        public final int first;
+
+        State(@NonNull List<Bay> bays, long focused, int first) {
+            this.bays = Collections.unmodifiableList(new ArrayList<>(bays));
+            this.focused = focused;
+            this.first = Math.max(0, first);
+        }
+
+        /** The bay holding {@code id}, or -1. */
+        public int bayOf(long id) {
+            for (int i = 0; i < bays.size(); i++) if (find(bays.get(i).root, id)) return i;
+            return -1;
+        }
+
+        /** Every window, bay by bay in fill order. */
+        @NonNull
+        public long[] windows() {
+            List<Long> ids = new ArrayList<>();
+            for (Bay bay : bays) leaves(bay.root, ids);
+            long[] out = new long[ids.size()];
+            for (int i = 0; i < out.length; i++) out[i] = ids.get(i);
+            return out;
+        }
+    }
+
+    /** A box in strip coordinates. */
+    public static final class Box {
+        public final float left;
+        public final float top;
+        public final float right;
+        public final float bottom;
+
+        Box(float left, float top, float right, float bottom) {
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
+
+        public float width() {
+            return right - left;
+        }
+
+        public float height() {
+            return bottom - top;
+        }
+    }
+
+    /** A window as laid out: its bay and its rectangle, which may reach past the bay's edge. */
+    public static final class Placed {
+        public final long id;
+        public final int bay;
+        public final float left;
+        public final float top;
+        public final float right;
+        public final float bottom;
+
+        Placed(long id, int bay, float left, float top, float right, float bottom) {
+            this.id = id;
+            this.bay = bay;
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
+    }
+
+    /**
+     * The edge between the two parts of a split, as laid out: where its handle stands, which way it
+     * runs ({@code horizontal}: a line between a top and a bottom part), and whether it sits at home.
+     */
+    public static final class Edge {
+        public final int bay;
+        @NonNull final int[] path;
+        public final boolean horizontal;
+        public final float left;
+        public final float top;
+        public final float right;
+        public final float bottom;
+        public final boolean atHome;
+        @NonNull final long[] firstIds;
+        @NonNull final long[] secondIds;
+        /** The split's extent along its axis, its parts' sizes now and at home, in px. */
+        final float extent;
+        final float size1;
+        final float size2;
+
+        Edge(int bay, @NonNull int[] path, boolean horizontal, float left, float top, float right, float bottom,
+             boolean atHome, @NonNull long[] firstIds, @NonNull long[] secondIds, float extent, float size1,
+             float size2) {
+            this.bay = bay;
+            this.path = path;
+            this.horizontal = horizontal;
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+            this.atHome = atHome;
+            this.firstIds = firstIds;
+            this.secondIds = secondIds;
+            this.extent = extent;
+            this.size1 = size1;
+            this.size2 = size2;
+        }
+
+        /** Whether {@code id} lies on this edge's first (left or top) side. */
+        public boolean onFirstSide(long id) {
+            for (long w : firstIds) if (w == id) return true;
+            return false;
+        }
+
+        /** Whether {@code id} lies on either side of this edge. */
+        public boolean touches(long id) {
+            if (onFirstSide(id)) return true;
+            for (long w : secondIds) if (w == id) return true;
+            return false;
+        }
+    }
+
+    /** The bays laid out: each window, each bay's box (its clip), each edge, and the view's scroll. */
+    public static final class Arranged {
+        @NonNull public final List<Placed> placed;
+        @NonNull public final List<Box> bays;
+        @NonNull public final List<Edge> edges;
+        public final float scroll;
+        public final float stripWidth;
+        public final int shown;
+
+        Arranged(@NonNull List<Placed> placed, @NonNull List<Box> bays, @NonNull List<Edge> edges, float scroll,
+                 float stripWidth, int shown) {
+            this.placed = Collections.unmodifiableList(placed);
+            this.bays = Collections.unmodifiableList(bays);
+            this.edges = Collections.unmodifiableList(edges);
+            this.scroll = scroll;
+            this.stripWidth = stripWidth;
+            this.shown = shown;
+        }
+
+        /** The same placements as the desktop's frames take them: a bay is a column, a leaf a row. */
+        @NonNull
+        public ScrollingLayoutPolicy.Layout layout() {
+            List<ScrollingLayoutPolicy.Placement> out = new ArrayList<>(placed.size());
+            int[] rows = new int[bays.size()];
+            for (Placed p : placed) {
+                int row = p.bay < rows.length ? rows[p.bay]++ : 0;
+                out.add(new ScrollingLayoutPolicy.Placement(p.id, p.bay, row, p.left, p.top, p.right, p.bottom));
+            }
+            return new ScrollingLayoutPolicy.Layout(out, stripWidth);
+        }
+
+        /** The box of the bay holding {@code id}; null when none does. */
+        @Nullable
+        public Box bayBoxOf(long id) {
+            for (Placed p : placed) if (p.id == id && p.bay < bays.size()) return bays.get(p.bay);
+            return null;
+        }
+    }
+
+    // ---- how many bays a view shows ---------------------------------------------------------------
+
+    /** How many whole bays a view {@code width} px wide shows, each at least {@link #MIN_BAY_DP}: at least one. */
+    public static int baysShown(float width, float density, float gap) {
+        float bay = MIN_BAY_DP * (density > 0f ? density : 1f);
+        return Math.max(1, (int) Math.floor((width + gap) / (bay + gap)));
+    }
+
+    // ---- sync: the stack's tiles into bays ----------------------------------------------------------
+
+    /**
+     * The bays for {@code tiles} (each the ids of one tile: its shown window first, then the rest
+     * of its tab group), built on {@code previous}: a window gone leaves its neighbour its space,
+     * a tab group stays one leaf whichever tab shows, and a window new since goes by the loop into
+     * the focused bay, or a new bay right of it once that holds {@link #LOOP_SIZE}. {@code focused}
+     * (or the tile holding it) takes focus; the view moves to show its bay. Focus that moved brings
+     * a pushed window into view ({@link #focus}); focus that stayed leaves every push as it is.
+     */
+    @NonNull
+    public static State sync(@NonNull List<long[]> tiles, @Nullable State previous, long focused,
+                             @NonNull Metrics metrics) {
+        Map<Long, Long> shownOf = new HashMap<>();
+        for (long[] tile : tiles) {
+            if (tile.length == 0) continue;
+            for (long id : tile) shownOf.put(id, tile[0]);
+        }
+        State before = previous == null ? State.EMPTY : previous;
+        java.util.Set<Long> placed = new java.util.HashSet<>();
+        List<Bay> bays = new ArrayList<>();
+        int target = -1;
+        long previousFocus = before.focused != NONE && shownOf.containsKey(before.focused)
+            ? shownOf.get(before.focused) : NONE;
+        for (Bay bay : before.bays) {
+            Node root = remap(bay.root, shownOf, placed);
+            if (root == null) continue;
+            List<Long> recent = new ArrayList<>();
+            for (long id : bay.recent) {
+                Long now = shownOf.get(id);
+                if (now != null && !recent.contains(now) && find(root, now)) recent.add(now);
+            }
+            if (previousFocus != NONE && find(root, previousFocus)) target = bays.size();
+            bays.add(new Bay(root, toArray(recent)));
+        }
+        if (target < 0) target = bays.size() - 1;
+        for (long[] tile : tiles) {
+            if (tile.length == 0 || placed.contains(tile[0])) continue;
+            long id = tile[0];
+            placed.add(id);
+            if (target >= 0 && target < bays.size() && bays.get(target).size() < LOOP_SIZE) {
+                Bay bay = bays.get(target);
+                bays.set(target, new Bay(loopInsert(bay.root, id), bay.recent));
+            } else {
+                target = target < 0 ? 0 : target + 1;
+                bays.add(Math.min(target, bays.size()), new Bay(new Leaf(id), new long[0]));
+            }
+        }
+        Long shownFocus = shownOf.get(focused);
+        State state = new State(bays, NONE, before.first);
+        if (shownFocus != null) {
+            // Focus that moved brings its window into view; focus that stayed leaves pushes as they are.
+            state = shownFocus == previousFocus ? new State(state.bays, shownFocus, state.first)
+                : focus(state, shownFocus);
+        }
+        return withFirst(state, metrics.shown());
+    }
+
+    /**
+     * The tiles of {@code workspace} as the bays hold them, in the stack's order: each shown window
+     * on its own (a stack's windows each a tile), a tab group as one tile, its shown tab first.
+     * Minimised windows and Floats hold no tile.
+     */
+    @NonNull
+    public static List<long[]> tilesOf(@NonNull TilingWorkspace workspace) {
+        List<long[]> tiles = new ArrayList<>();
+        for (TileGroup group : workspace.groups()) {
+            List<TilingWindow> windows = group.windows();
+            if (windows.isEmpty()) continue;
+            if (group.mode() == TileGroup.Mode.TABS && windows.size() > 1) {
+                if (group.active().isMinimised()) continue;
+                long[] tile = new long[windows.size()];
+                tile[0] = group.active().id();
+                int i = 1;
+                for (TilingWindow w : windows) if (w.id() != tile[0]) tile[i++] = w.id();
+                tiles.add(tile);
+            } else {
+                for (TilingWindow w : windows) if (!w.isMinimised() && !w.isFloat()) tiles.add(new long[] {w.id()});
+            }
+        }
+        return tiles;
+    }
+
+    /** {@code node} with its leaves renamed to their tiles' shown windows; gone and repeated ones taken out. */
+    @Nullable
+    private static Node remap(@NonNull Node node, @NonNull Map<Long, Long> shownOf, @NonNull java.util.Set<Long> placed) {
+        if (node instanceof Leaf) {
+            Long now = shownOf.get(((Leaf) node).id);
+            if (now == null || placed.contains(now)) return null;
+            placed.add(now);
+            return now == ((Leaf) node).id ? node : new Leaf(now);
+        }
+        Split split = (Split) node;
+        Node first = remap(split.first, shownOf, placed);
+        Node second = remap(split.second, shownOf, placed);
+        if (first == null) return second;
+        if (second == null) return first;
+        return split.with(first, second);
+    }
+
+    /** The loop: one window, two rows, the bottom row split side by side; two columns take a new top. */
+    @NonNull
+    static Node loopInsert(@NonNull Node root, long id) {
+        Leaf added = new Leaf(id);
+        if (root instanceof Leaf) return Split.even(true, root, added);
+        Split split = (Split) root;
+        if (countLeaves(root) == 2) {
+            if (split.rows) return split.with(split.first, Split.even(false, split.second, added));
+            return Split.even(true, added, root);
+        }
+        // A shape the loop did not make: the new window takes half of the last pane.
+        return replaceLast(root, added);
+    }
+
+    @NonNull
+    private static Node replaceLast(@NonNull Node node, @NonNull Leaf added) {
+        if (node instanceof Leaf) return Split.even(false, node, added);
+        Split split = (Split) node;
+        return split.with(split.first, replaceLast(split.second, added));
+    }
+
+    /** {@code state} with its first shown bay moved only as far as needed to show the focused one. */
+    @NonNull
+    private static State withFirst(@NonNull State state, int shown) {
+        int n = state.bays.size();
+        int first = Math.max(0, Math.min(state.first, Math.max(0, n - shown)));
+        int bay = state.focused == NONE ? -1 : state.bayOf(state.focused);
+        if (bay >= 0) {
+            if (bay < first) first = bay;
+            if (bay >= first + shown) first = bay - shown + 1;
+        }
+        return first == state.first ? state : new State(state.bays, state.focused, first);
+    }
+
+    // ---- focus, splits and new bays ------------------------------------------------------------------
+
+    /**
+     * Focus on {@code id}: it is its bay's most recent, and every split above it pins the side
+     * holding it, so a window pushed out of view comes fully in at its own size and the one before
+     * it slides off the other side.
+     */
+    @NonNull
+    public static State focus(@NonNull State state, long id) {
+        int b = state.bayOf(id);
+        if (b < 0) return new State(state.bays, NONE, state.first);
+        Bay bay = state.bays.get(b);
+        List<Long> recent = new ArrayList<>();
+        recent.add(id);
+        for (long r : bay.recent) if (r != id) recent.add(r);
+        List<Bay> bays = new ArrayList<>(state.bays);
+        bays.set(b, new Bay(pinToward(bay.root, id), toArray(recent)));
+        return new State(bays, id, state.first);
+    }
+
+    @NonNull
+    private static Node pinToward(@NonNull Node node, long id) {
+        if (node instanceof Leaf) return node;
+        Split split = (Split) node;
+        boolean inFirst = find(split.first, id);
+        boolean inSecond = !inFirst && find(split.second, id);
+        if (!inFirst && !inSecond) return node;
+        Node first = inFirst ? pinToward(split.first, id) : split.first;
+        Node second = inSecond ? pinToward(split.second, id) : split.second;
+        boolean end = split.grow1 + split.grow2 > 0f ? inSecond : split.anchorEnd;
+        return new Split(split.rows, split.share, split.grow1, split.grow2, end, first, second);
+    }
+
+    /**
+     * A manual split of {@code id} with {@code newId}, side by side ({@code beside}, as the screen
+     * shows it) or stacked; null when either half would be smaller than the metrics' minimum pane.
+     * The new window takes focus.
+     */
+    @Nullable
+    public static State split(@NonNull State state, long id, long newId, boolean beside, @NonNull Metrics metrics) {
+        int b = state.bayOf(id);
+        if (b < 0) return null;
+        Placed at = null;
+        for (Placed p : arrange(state, metrics).placed) if (p.id == id) at = p;
+        if (at == null) return null;
+        float half = beside ? (at.right - at.left - metrics.gap) / 2f : (at.bottom - at.top - metrics.gap) / 2f;
+        if (half < (beside ? metrics.minWidth : metrics.minHeight) - EPS || half <= 0f) return null;
+        boolean turned = metrics.bayWidth() > metrics.height;
+        Bay bay = state.bays.get(b);
+        Node root = replaceLeaf(bay.root, id, Split.even(!beside ^ turned, new Leaf(id), new Leaf(newId)));
+        List<Bay> bays = new ArrayList<>(state.bays);
+        bays.set(b, new Bay(root, bay.recent));
+        return withFirst(focus(new State(bays, state.focused, state.first), newId), metrics.shown());
+    }
+
+    /** A new bay holding {@code newId}, right of the focused one (or left of it, {@code left}); it takes focus. */
+    @NonNull
+    public static State newBay(@NonNull State state, long newId, boolean left) {
+        int b = state.focused == NONE ? -1 : state.bayOf(state.focused);
+        int at = b < 0 ? (left ? 0 : state.bays.size()) : left ? b : b + 1;
+        List<Bay> bays = new ArrayList<>(state.bays);
+        bays.add(at, new Bay(new Leaf(newId), new long[0]));
+        return focus(new State(bays, state.focused, state.first), newId);
+    }
+
+    @NonNull
+    private static Node replaceLeaf(@NonNull Node node, long id, @NonNull Node with) {
+        if (node instanceof Leaf) return ((Leaf) node).id == id ? with : node;
+        Split split = (Split) node;
+        return split.with(replaceLeaf(split.first, id, with), replaceLeaf(split.second, id, with));
+    }
+
+    /** {@code state} without window {@code id}: its neighbour takes its space; an empty bay goes. */
+    @NonNull
+    public static State remove(@NonNull State state, long id) {
+        if (state.bayOf(id) < 0) return state;
+        List<Bay> bays = new ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        Map<Long, Long> keep = new HashMap<>();
+        for (long w : state.windows()) if (w != id) keep.put(w, w);
+        for (Bay bay : state.bays) {
+            Node root = remap(bay.root, keep, seen);
+            if (root == null) continue;
+            List<Long> recent = new ArrayList<>();
+            for (long r : bay.recent) if (r != id) recent.add(r);
+            bays.add(new Bay(root, toArray(recent)));
+        }
+        return new State(bays, state.focused == id ? NONE : state.focused, state.first);
+    }
+
+    /** Windows {@code a} and {@code b} trade places, each keeping the other's size. */
+    @NonNull
+    public static State swap(@NonNull State state, long a, long b) {
+        if (a == b || state.bayOf(a) < 0 || state.bayOf(b) < 0) return state;
+        List<Bay> bays = new ArrayList<>();
+        for (Bay bay : state.bays) {
+            long[] recent = bay.recent.clone();
+            for (int i = 0; i < recent.length; i++) recent[i] = recent[i] == a ? b : recent[i] == b ? a : recent[i];
+            bays.add(new Bay(swapLeaves(bay.root, a, b), recent));
+        }
+        return new State(bays, state.focused, state.first);
+    }
+
+    @NonNull
+    private static Node swapLeaves(@NonNull Node node, long a, long b) {
+        if (node instanceof Leaf) {
+            long id = ((Leaf) node).id;
+            return id == a ? new Leaf(b) : id == b ? new Leaf(a) : node;
+        }
+        Split split = (Split) node;
+        return split.with(swapLeaves(split.first, a, b), swapLeaves(split.second, a, b));
+    }
+
+    /** The edge of the split right above window {@code id} (its own part's edge), or null for a bay of one. */
+    @Nullable
+    private static Edge ownEdge(@NonNull State state, long id, @NonNull Metrics metrics, int axis) {
+        Edge best = null;
+        for (Edge e : arrange(state, metrics).edges) {
+            if (!e.touches(id)) continue;
+            if (axis >= 0 && e.horizontal != (axis == 1)) continue;
+            if (best == null || e.path.length > best.path.length) best = e;
+        }
+        return best;
+    }
+
+    /**
+     * The window menu's Window size: window {@code id} takes {@code fraction} of its split (a third,
+     * a half, two thirds), home moving there and pushes undone; full ({@code fraction} 1 or more)
+     * pushes its neighbour aside as far as it goes, keeping {@link #KEEP_VISIBLE_DP} of it in view.
+     */
+    @NonNull
+    public static State withSize(@NonNull State state, long id, float fraction, @NonNull Metrics metrics) {
+        Edge edge = ownEdge(state, id, metrics, -1);
+        if (edge == null) return state;
+        boolean first = edge.onFirstSide(id);
+        if (fraction >= 1f) {
+            Drag drag = new Drag(state, edge, first, metrics);
+            return drag.to(first ? drag.maxTravel() : drag.minTravel());
+        }
+        Split split = splitAt(state.bays.get(edge.bay).root, edge.path);
+        if (split == null) return state;
+        float f = Math.max(0.05f, Math.min(0.95f, fraction));
+        return withSplit(state, edge, split.withPush(first ? f : 1f - f, 0f, 0f, false));
+    }
+
+    /**
+     * A resize key: window {@code id}'s own edge across {@code sideways} (its width) or not (its
+     * height) moves {@code growPx}, pushing outward as a drag does, or past home when negative. The
+     * same state when it has no such edge.
+     */
+    @NonNull
+    public static State nudge(@NonNull State state, long id, boolean sideways, float growPx, @NonNull Metrics metrics) {
+        Edge edge = ownEdge(state, id, metrics, sideways ? 0 : 1);
+        if (edge == null) return state;
+        boolean first = edge.onFirstSide(id);
+        return new Drag(state, edge, first, metrics).to(first ? growPx : -growPx);
+    }
+
+    // ---- layout --------------------------------------------------------------------------------------
+
+    /** {@code state} laid out in {@code metrics}' room: the view rests on whole bays, the focused one shown. */
+    @NonNull
+    public static Arranged arrange(@NonNull State state, @NonNull Metrics metrics) {
+        int shown = metrics.shown();
+        State s = withFirst(state, shown);
+        float bayWidth = metrics.bayWidth();
+        boolean turned = bayWidth > metrics.height;
+        List<Placed> placed = new ArrayList<>();
+        List<Box> boxes = new ArrayList<>();
+        List<Edge> edges = new ArrayList<>();
+        for (int i = 0; i < s.bays.size(); i++) {
+            float left = i * (bayWidth + metrics.gap);
+            boxes.add(new Box(left, 0f, left + bayWidth, metrics.height));
+            lay(s.bays.get(i).root, i, new int[0], left, 0f, left + bayWidth, metrics.height, turned, false, metrics,
+                placed, edges);
+        }
+        int n = s.bays.size();
+        float strip = n == 0 ? 0f : n * bayWidth + (n - 1) * metrics.gap;
+        return new Arranged(placed, boxes, edges, s.first * (bayWidth + metrics.gap), strip, shown);
+    }
+
+    private static void lay(@NonNull Node node, int bay, @NonNull int[] path, float l, float t, float r, float b,
+                            boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
+                            @NonNull List<Edge> edges) {
+        if (node instanceof Leaf) {
+            placed.add(new Placed(((Leaf) node).id, bay, l, t, r, b));
+            return;
+        }
+        Split split = (Split) node;
+        boolean screenRows = split.rows ^ turned;
+        float extent = screenRows ? b - t : r - l;
+        float avail = Math.max(0f, extent - m.gap);
+        float home1 = split.share * avail;
+        float home2 = avail - home1;
+        float keep = KEEP_VISIBLE_DP * m.density;
+        float grow1 = atHome ? 0f : Math.min(split.grow1, Math.max(0f, home2 - keep));
+        float grow2 = atHome ? 0f : Math.min(split.grow2, Math.max(0f, home1 - keep));
+        float s1 = home1 + grow1;
+        float s2 = home2 + grow2;
+        float start = (screenRows ? t : l) - (split.anchorEnd ? grow1 + grow2 : 0f);
+        int[] p1 = append(path, 0);
+        int[] p2 = append(path, 1);
+        if (screenRows) {
+            lay(split.first, bay, p1, l, start, r, start + s1, turned, atHome, m, placed, edges);
+            lay(split.second, bay, p2, l, start + s1 + m.gap, r, start + s1 + m.gap + s2, turned, atHome, m, placed,
+                edges);
+            edges.add(new Edge(bay, path, true, l, start + s1, r, start + s1 + m.gap, grow1 + grow2 == 0f,
+                idsOf(split.first), idsOf(split.second), extent, s1, s2));
+        } else {
+            lay(split.first, bay, p1, start, t, start + s1, b, turned, atHome, m, placed, edges);
+            lay(split.second, bay, p2, start + s1 + m.gap, t, start + s1 + m.gap + s2, b, turned, atHome, m, placed,
+                edges);
+            edges.add(new Edge(bay, path, false, start + s1, t, start + s1 + m.gap, b, grow1 + grow2 == 0f,
+                idsOf(split.first), idsOf(split.second), extent, s1, s2));
+        }
+    }
+
+    // ---- push --------------------------------------------------------------------------------------
+
+    /** The edge between windows {@code a} and {@code b} of one bay (the split that parts them); null if none. */
+    @Nullable
+    public static Edge edgeBetween(@NonNull State state, long a, long b, @NonNull Metrics metrics) {
+        Edge best = null;
+        for (Edge e : arrange(state, metrics).edges) {
+            boolean parts = e.onFirstSide(a) && contains(e.secondIds, b) || e.onFirstSide(b) && contains(e.secondIds, a);
+            if (parts && (best == null || e.path.length > best.path.length)) best = e;
+        }
+        return best;
+    }
+
+    /** A drag on an edge, under way: {@link #to} gives the state for the finger's travel so far. */
+    public static final class Drag {
+        @NonNull private final State mStart;
+        @NonNull private final Edge mEdge;
+        private final boolean mFirst;
+        @NonNull private final Metrics mMetrics;
+
+        Drag(@NonNull State start, @NonNull Edge edge, boolean first, @NonNull Metrics metrics) {
+            mStart = start;
+            mEdge = edge;
+            mFirst = first;
+            mMetrics = metrics;
+        }
+
+        /** Whether the window that changes is the first (left or top) part. */
+        public boolean anchorsFirst() {
+            return mFirst;
+        }
+
+        /** The least travel (back, zero or negative) and the most (on) the drag can make. */
+        public float minTravel() {
+            float[] r = range();
+            return Math.min(0f, mFirst ? r[0] - mEdge.size1 : mEdge.size2 - r[1]);
+        }
+
+        public float maxTravel() {
+            float[] r = range();
+            return Math.max(0f, mFirst ? r[1] - mEdge.size1 : mEdge.size2 - r[0]);
+        }
+
+        /** The travel at which the anchored part stands at its home. */
+        public float homeTravel() {
+            Split split = splitAt(mStart.bays.get(mEdge.bay).root, mEdge.path);
+            if (split == null) return 0f;
+            float avail = Math.max(0f, mEdge.extent - mMetrics.gap);
+            float home1 = split.share * avail;
+            return mFirst ? home1 - mEdge.size1 : mEdge.size2 - (avail - home1);
+        }
+
+        /** The anchored part's least and most size, px. */
+        @NonNull
+        private float[] range() {
+            float avail = Math.max(0f, mEdge.extent - mMetrics.gap);
+            float keep = KEEP_VISIBLE_DP * mMetrics.density;
+            float least = Math.min(Math.max(mEdge.horizontal ? mMetrics.minHeight : mMetrics.minWidth,
+                LEAST_PANE_DP * mMetrics.density), avail / 2f);
+            return new float[] {least, Math.max(least, avail - keep)};
+        }
+
+        @NonNull
+        public Edge edge() {
+            return mEdge;
+        }
+
+        /**
+         * The state for a finger {@code travel} px along the edge's axis from where it went down
+         * (right or down positive): the anchored part grows outward, comes back to home, or past
+         * home shrinks while its neighbours grow and home moves.
+         */
+        @NonNull
+        public State to(float travel) {
+            Split split = splitAt(mStart.bays.get(mEdge.bay).root, mEdge.path);
+            if (split == null) return mStart;
+            float avail = Math.max(0f, mEdge.extent - mMetrics.gap);
+            float home1 = split.share * avail;
+            float home2 = avail - home1;
+            float keep = KEEP_VISIBLE_DP * mMetrics.density;
+            float least = Math.max(mEdge.horizontal ? mMetrics.minHeight : mMetrics.minWidth,
+                LEAST_PANE_DP * mMetrics.density);
+            least = Math.min(least, avail / 2f);
+            Split moved;
+            if (mFirst) {
+                float s1 = Math.max(least, Math.min(avail - keep, mEdge.size1 + travel));
+                moved = s1 >= home1 - EPS
+                    ? split.withPush(split.share, s1 - home1, split.grow2, false)
+                    : split.withPush(avail <= 0f ? split.share : s1 / avail, 0f, 0f, false);
+            } else {
+                float s2 = Math.max(least, Math.min(avail - keep, mEdge.size2 - travel));
+                moved = s2 >= home2 - EPS
+                    ? split.withPush(split.share, split.grow1, s2 - home2, true)
+                    : split.withPush(avail <= 0f ? split.share : 1f - s2 / avail, 0f, 0f, true);
+            }
+            return withSplit(mStart, mEdge, moved);
+        }
+    }
+
+    /**
+     * A drag beginning on {@code edge}: {@code firstMove} is the sign of the finger's first
+     * movement along the edge's axis (positive right or down), so the part behind the finger, the
+     * one the finger moves away from, is the one that changes for the whole drag.
+     */
+    @NonNull
+    public static Drag beginDrag(@NonNull State state, @NonNull Edge edge, int firstMove, @NonNull Metrics metrics) {
+        return new Drag(state, edge, firstMove > 0, metrics);
+    }
+
+    /** A double tap on {@code edge}'s handle: its pushes are undone, home stays where it is. */
+    @NonNull
+    public static State unpush(@NonNull State state, @Nullable Edge edge) {
+        if (edge == null || edge.bay >= state.bays.size()) return state;
+        Split split = splitAt(state.bays.get(edge.bay).root, edge.path);
+        if (split == null) return state;
+        return withSplit(state, edge, split.withPush(split.share, 0f, 0f, false));
+    }
+
+    @NonNull
+    private static State withSplit(@NonNull State state, @NonNull Edge edge, @NonNull Split split) {
+        Bay bay = state.bays.get(edge.bay);
+        List<Bay> bays = new ArrayList<>(state.bays);
+        bays.set(edge.bay, new Bay(replaceAt(bay.root, edge.path, 0, split), bay.recent));
+        return new State(bays, state.focused, state.first);
+    }
+
+    @Nullable
+    private static Split splitAt(@NonNull Node node, @NonNull int[] path) {
+        Node at = node;
+        for (int step : path) {
+            if (!(at instanceof Split)) return null;
+            at = step == 0 ? ((Split) at).first : ((Split) at).second;
+        }
+        return at instanceof Split ? (Split) at : null;
+    }
+
+    @NonNull
+    private static Node replaceAt(@NonNull Node node, @NonNull int[] path, int depth, @NonNull Node with) {
+        if (depth == path.length) return with;
+        if (!(node instanceof Split)) return node;
+        Split split = (Split) node;
+        return path[depth] == 0 ? split.with(replaceAt(split.first, path, depth + 1, with), split.second)
+            : split.with(split.first, replaceAt(split.second, path, depth + 1, with));
+    }
+
+    // ---- navigation ----------------------------------------------------------------------------------
+
+    /**
+     * The window a move {@code direction} from {@code id} goes to, read off the layout at home (its
+     * shape, never the current sizes): the neighbour inside the bay; left or right at the bay's edge,
+     * the next bay's window on that side; {@link #EDGE} up or down at the bay's top or bottom;
+     * {@link #NONE} where nothing lies that way. Of two candidates, the one focused last in that
+     * bay; on a first visit, the top one entering from the side and the bottom left one going down.
+     */
+    public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics) {
+        int b = state.bayOf(id);
+        if (b < 0) return NONE;
+        Map<Long, Placed> home = homeOf(state, metrics);
+        Placed from = home.get(id);
+        List<Placed> candidates = new ArrayList<>();
+        for (Placed p : home.values()) {
+            if (p.bay != b || p.id == id) continue;
+            if (adjacent(from, p, direction, metrics.gap)) candidates.add(p);
+        }
+        if (!candidates.isEmpty()) return pick(state.bays.get(b), candidates, direction == DOWN);
+        if (direction == UP || direction == DOWN) return EDGE;
+        int next = direction == RIGHT ? b + 1 : b - 1;
+        if (next < 0 || next >= state.bays.size()) return NONE;
+        Box box = null;
+        List<Placed> side = new ArrayList<>();
+        for (Placed p : home.values()) if (p.bay == next) side.add(p);
+        float edge = Float.NaN;
+        for (Placed p : side) {
+            float x = direction == RIGHT ? p.left : p.right;
+            if (Float.isNaN(edge) || (direction == RIGHT ? x < edge : x > edge)) edge = x;
+        }
+        candidates.clear();
+        for (Placed p : side) if (Math.abs((direction == RIGHT ? p.left : p.right) - edge) <= EPS) candidates.add(p);
+        return pick(state.bays.get(next), candidates, false);
+    }
+
+    private static long pick(@NonNull Bay bay, @NonNull List<Placed> candidates, boolean bottomLeft) {
+        for (long recent : bay.recent) for (Placed p : candidates) if (p.id == recent) return p.id;
+        Placed best = null;
+        for (Placed p : candidates) {
+            if (best == null) best = p;
+            else if (bottomLeft ? p.left < best.left - EPS || Math.abs(p.left - best.left) <= EPS && p.top < best.top
+                : p.top < best.top - EPS || Math.abs(p.top - best.top) <= EPS && p.left < best.left) best = p;
+        }
+        return best == null ? NONE : best.id;
+    }
+
+    private static boolean adjacent(@NonNull Placed from, @NonNull Placed p, int direction, float gap) {
+        float reach = gap + 2f * EPS;
+        boolean overlapX = p.left < from.right - EPS && p.right > from.left + EPS;
+        boolean overlapY = p.top < from.bottom - EPS && p.bottom > from.top + EPS;
+        switch (direction) {
+            case RIGHT: return overlapY && p.left >= from.right - EPS && p.left - from.right <= reach;
+            case LEFT: return overlapY && p.right <= from.left + EPS && from.left - p.right <= reach;
+            case DOWN: return overlapX && p.top >= from.bottom - EPS && p.top - from.bottom <= reach;
+            case UP: return overlapX && p.bottom <= from.top + EPS && from.top - p.bottom <= reach;
+            default: return false;
+        }
+    }
+
+    /** Every window's rectangle at home: the layout with no push anywhere. */
+    @NonNull
+    private static Map<Long, Placed> homeOf(@NonNull State state, @NonNull Metrics metrics) {
+        float bayWidth = metrics.bayWidth();
+        boolean turned = bayWidth > metrics.height;
+        List<Placed> placed = new ArrayList<>();
+        List<Edge> edges = new ArrayList<>();
+        for (int i = 0; i < state.bays.size(); i++) {
+            float left = i * (bayWidth + metrics.gap);
+            lay(state.bays.get(i).root, i, new int[0], left, 0f, left + bayWidth, metrics.height, turned, true,
+                metrics, placed, edges);
+        }
+        Map<Long, Placed> out = new HashMap<>();
+        for (Placed p : placed) out.put(p.id, p);
+        return out;
+    }
+
+    // ---- the saved form ------------------------------------------------------------------------------
+
+    /** {@code state}'s bays, splits, homes and pushes as the Workspace's saved layout state. */
+    @NonNull
+    public static String encode(@NonNull State state) {
+        try {
+            JSONObject json = new JSONObject();
+            JSONArray bays = new JSONArray();
+            for (Bay bay : state.bays) bays.put(encode(bay.root));
+            json.put("bays", bays);
+            json.put("first", state.first);
+            return json.toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @NonNull
+    private static Object encode(@NonNull Node node) throws JSONException {
+        JSONObject json = new JSONObject();
+        if (node instanceof Leaf) {
+            json.put("w", ((Leaf) node).id);
+            return json;
+        }
+        Split split = (Split) node;
+        json.put("rows", split.rows);
+        json.put("share", (double) split.share);
+        if (split.grow1 > 0f) json.put("grow1", (double) split.grow1);
+        if (split.grow2 > 0f) json.put("grow2", (double) split.grow2);
+        if (split.anchorEnd) json.put("end", true);
+        json.put("a", encode(split.first));
+        json.put("b", encode(split.second));
+        return json;
+    }
+
+    /**
+     * A state read back from {@link #encode}'s form, or from the columns form before bays (each
+     * column becomes a bay, a stacked column two rows), to pass to {@link #sync} as the state
+     * before. No focus and no visits are kept. Null for anything unreadable.
+     */
+    @Nullable
+    public static State decode(@Nullable String saved) {
+        if (saved == null || saved.isEmpty()) return null;
+        try {
+            JSONObject json = new JSONObject(saved);
+            List<Bay> bays = new ArrayList<>();
+            JSONArray array = json.optJSONArray("bays");
+            if (array != null) {
+                for (int i = 0; i < array.length(); i++) {
+                    Node root = decode(array.optJSONObject(i));
+                    if (root != null) bays.add(new Bay(root, new long[0]));
+                }
+                return new State(bays, NONE, json.optInt("first", 0));
+            }
+            JSONArray columns = json.optJSONArray("columns");
+            if (columns == null) return null;
+            for (int i = 0; i < columns.length(); i++) {
+                JSONObject c = columns.optJSONObject(i);
+                JSONArray windows = c == null ? null : c.optJSONArray("windows");
+                if (windows == null || windows.length() == 0) continue;
+                Node root = new Leaf(windows.optLong(0, NONE));
+                if (windows.length() > 1) {
+                    float top = (float) c.optDouble("top", 0.5d);
+                    root = new Split(true, top, 0f, 0f, false, root, new Leaf(windows.optLong(1, NONE)));
+                }
+                bays.add(new Bay(root, new long[0]));
+            }
+            return new State(bays, NONE, 0);
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static Node decode(@Nullable JSONObject json) {
+        if (json == null) return null;
+        if (json.has("w")) return new Leaf(json.optLong("w", NONE));
+        Node first = decode(json.optJSONObject("a"));
+        Node second = decode(json.optJSONObject("b"));
+        if (first == null) return second;
+        if (second == null) return first;
+        return new Split(json.optBoolean("rows", true), (float) json.optDouble("share", 0.5d),
+            (float) json.optDouble("grow1", 0d), (float) json.optDouble("grow2", 0d), json.optBoolean("end", false),
+            first, second);
+    }
+
+    // ---- tree helpers --------------------------------------------------------------------------------
+
+    static boolean find(@NonNull Node node, long id) {
+        if (node instanceof Leaf) return ((Leaf) node).id == id;
+        Split split = (Split) node;
+        return find(split.first, id) || find(split.second, id);
+    }
+
+    static int countLeaves(@NonNull Node node) {
+        if (node instanceof Leaf) return 1;
+        Split split = (Split) node;
+        return countLeaves(split.first) + countLeaves(split.second);
+    }
+
+    private static void leaves(@NonNull Node node, @NonNull List<Long> out) {
+        if (node instanceof Leaf) {
+            out.add(((Leaf) node).id);
+            return;
+        }
+        Split split = (Split) node;
+        leaves(split.first, out);
+        leaves(split.second, out);
+    }
+
+    @NonNull
+    private static long[] idsOf(@NonNull Node node) {
+        List<Long> ids = new ArrayList<>();
+        leaves(node, ids);
+        return toArray(ids);
+    }
+
+    @NonNull
+    private static long[] toArray(@NonNull List<Long> ids) {
+        long[] out = new long[ids.size()];
+        for (int i = 0; i < out.length; i++) out[i] = ids.get(i);
+        return out;
+    }
+
+    private static boolean contains(@NonNull long[] ids, long id) {
+        for (long w : ids) if (w == id) return true;
+        return false;
+    }
+
+    @NonNull
+    private static int[] append(@NonNull int[] path, int step) {
+        int[] out = java.util.Arrays.copyOf(path, path.length + 1);
+        out[path.length] = step;
+        return out;
+    }
+}
