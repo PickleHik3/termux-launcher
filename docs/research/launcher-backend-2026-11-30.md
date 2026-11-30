@@ -41,6 +41,32 @@ the rest is the browser's.
    view tree; parsing on a worker thread with a snapshot hand-off. A session-server process
    (candidate B) stays parked: on Android it would only save shells from a UI crash.
 
+### After the renderer fixes and the mesh spike (2026-11-30, evening)
+
+Same profile (nvim scrolling `big.c` every 50 ms, Fast engine, staging, battery saver off; the
+display ran at 60 Hz in every after-run, about 85–90 Hz in the baseline). The developer's
+AstroNvim sets `relativenumber`, which rewrites every row's text on every step, so no row can be
+reused there; `scroll-abs.vim` (`norelativenumber`) shows what reuse buys.
+
+| `Terminal.render` mean (p50) | relative, syntax | relative, plain | absolute, syntax |
+|---|---|---|---|
+| Baseline (e3aa0246e) | 19.2 (19.6) | 16.7 (17.1) | — |
+| Row reuse, changed-row URLs, Paint setters (403dcc28f) | 17.8 (18.2) | 16.7 (17.2) | 9.1 (8.9) |
+| + URL regex only on rows with `://`, row search gives up (1a909c551) | 18.3 (19.1) | 14.9 (15.8) | 5.9 (5.8) |
+
+- Paint setters: `configureFont` 12% → 1.3% of main-thread samples.
+- With relative numbers the frame stays around 15–18 ms: what remains is our own Java around the
+  text (the per-cell run loop, URL row reading, the Ghostty mirror copy, row bookkeeping and
+  RenderNode recording), not glyph drawing.
+- **GPU text via `Canvas.drawMesh` (spike, branch `spike/mesh-text`, not merged): no gain.**
+  ASCII cells drawn from our own atlas as one mesh per row rendered correctly, but
+  `Terminal.render` was 18.0 ms against 17.8, and the RenderThread got slower (DrawFrame 5.9 →
+  8.8 ms): a `Mesh` is immutable, so every recorded row builds a new one (9% of the main thread)
+  and uploads a fresh vertex buffer each frame. HWUI already draws text from a GPU glyph atlas;
+  replacing `drawTextRun` moves no cost off the main thread. Item 4's GPU renderer is dropped in
+  this form; a real win would need persistent GPU buffers outside the view tree, which section
+  5.3 and the 2026-11-09 study found blocked.
+
 ## 1. The question and a short answer
 
 **The question.** Inspired by a session server that owns the PTYs and "tees raw PTY bytes to
