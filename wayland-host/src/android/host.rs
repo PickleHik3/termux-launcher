@@ -115,6 +115,8 @@ use super::source::{self, fourcc_name, Desc, DmabufMaps, Kind};
 use super::window::{trace_counter, NativeWindow, TraceSection};
 
 /// A hidden toplevel's waiting frame callbacks and buffers are let go this often.
+/// The compositor thread's nice value: Android's THREAD_PRIORITY_DISPLAY.
+const COMPOSITOR_NICE: libc::c_int = -4;
 const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
 const LOG_INTERVAL: Duration = Duration::from_secs(1);
@@ -705,6 +707,13 @@ pub fn spawn(
     let stopping = Arc::new(AtomicBool::new(false));
     let stop_requested = stopping.clone();
     let thread = std::thread::Builder::new().name("tl-wayland".into()).spawn(move || {
+        // Android's display priority: without it the frame tick waits behind busy clients (measured
+        // 19 to 27 ms late at p95 under a scrolling GTK terminal). Xwayland, spawned from this
+        // thread, inherits it. A refusal is harmless: the thread keeps the default.
+        // SAFETY: plain syscalls on the calling thread.
+        unsafe {
+            libc::setpriority(libc::PRIO_PROCESS, libc::gettid() as libc::id_t, COMPOSITOR_NICE);
+        }
         let Some((events, report_end)) = events() else {
             let _ = signal_tx.send(Err("cannot attach to the VM".into()));
             return;
