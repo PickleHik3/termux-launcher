@@ -673,8 +673,13 @@ pub struct State {
     /// Frame callbacks answered by `tick`, for the trace counter.
     callbacks: u64,
     frame_period: Duration,
-    /// The one frame timer and its deadline, while armed.
+    /// The one frame timer and its deadline, while armed. With vsync it carries only the hidden
+    /// windows' keep-alive.
     timer: Option<(RegistrationToken, Instant)>,
+    /// The display's vsync and its backstop timer; None paces shown windows from the frame timer.
+    vsync: Option<super::vsync::Vsync>,
+    /// When to ask for a vsync and when the backstop ticks instead; the measured refresh period.
+    pacer: crate::vsync::Pacer,
     last_tick: Instant,
     last_keepalive: Instant,
     pub events: Box<dyn HostEvents>,
@@ -875,6 +880,8 @@ fn setup(
         }
     })?;
 
+    let vsync = start_vsync(&loop_handle);
+
     // Texts the clipboard reader threads read come back to the compositor thread here.
     let (clip_tx, clip_rx) = channel::channel::<String>();
     loop_handle.insert_source(clip_rx, |event, _, state| {
@@ -922,6 +929,8 @@ fn setup(
         callbacks: 0,
         frame_period: config.frame_period,
         timer: None,
+        vsync,
+        pacer: crate::vsync::Pacer::new(config.frame_period),
         last_tick: now,
         last_keepalive: now,
         events,
@@ -946,6 +955,30 @@ fn setup(
         super::xwayland::start(&mut state, xw);
     }
     Ok((event_loop, state))
+}
+
+/// The vsync thread with its ping and backstop timer in the compositor's loop; None (frames
+/// follow the timer, as before) when any part is missing.
+fn start_vsync(loop_handle: &LoopHandle<'static, State>) -> Option<super::vsync::Vsync> {
+    let (vsync, ping, timer) = super::vsync::Vsync::start(COMPOSITOR_NICE)?;
+    let ping_token = match loop_handle.insert_source(ping, |_, _, state| state.on_vsync()) {
+        Ok(t) => t,
+        Err(e) => {
+            lwarn!("vsync: ping source: {}", e.error);
+            return None;
+        }
+    };
+    let backstop = Generic::new(timer, Interest::READ, Mode::Level);
+    if let Err(e) = loop_handle.insert_source(backstop, |_, fd, state| {
+        super::vsync::drain_timer(fd);
+        state.on_backstop();
+        Ok(PostAction::Continue)
+    }) {
+        lwarn!("vsync: backstop source: {}", e.error);
+        loop_handle.remove(ping_token);
+        return None;
+    }
+    Some(vsync)
 }
 
 fn output_scale(scale: f64) -> Scale {
@@ -988,6 +1021,8 @@ impl State {
     }
 
     fn shutdown(&mut self) {
+        // The vsync thread ends; nothing more is asked.
+        self.vsync = None;
         super::xwayland::stop(self);
         let mut releases = std::mem::take(&mut self.tick_releases);
         let mut frames = std::mem::take(&mut self.tick_frames);
@@ -1489,9 +1524,8 @@ impl State {
         pointer.frame(self);
     }
 
-    /// When the next tick is due: a frame period after the last one while a shown toplevel or
-    /// a loose surface waits, else the next keep-alive while only hidden ones do, else never.
-    fn next_deadline(&self) -> Option<Instant> {
+    /// What waits for a tick: (a shown toplevel or a loose surface, a hidden toplevel).
+    fn waiting(&self) -> (bool, bool) {
         let mut hidden_waits = false;
         let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty();
         for t in &self.toplevels {
@@ -1501,8 +1535,15 @@ impl State {
                 hidden_waits |= t.paced.has_waiting();
             }
         }
+        (frame_due, hidden_waits)
+    }
+
+    /// When the frame timer is next due: a frame period after the last tick while a shown
+    /// toplevel or a loose surface waits (with vsync, the vsync ticks those instead), else the
+    /// next keep-alive while only hidden ones do, else never.
+    fn deadline_for(&self, (frame_due, hidden_waits): (bool, bool)) -> Option<Instant> {
         if frame_due {
-            Some(self.last_tick + self.frame_period)
+            self.vsync.is_none().then(|| self.last_tick + self.frame_period)
         } else if hidden_waits {
             Some(self.last_keepalive + KEEPALIVE)
         } else {
@@ -1510,10 +1551,71 @@ impl State {
         }
     }
 
-    /// Arms the one frame timer for the next deadline, unless it already fires by then. The
-    /// timer re-arms itself while work remains, so a running animation inserts nothing.
+    fn next_deadline(&self) -> Option<Instant> {
+        self.deadline_for(self.waiting())
+    }
+
+    /// Asks for the next vsync for a shown window's work, and arms the frame timer for what the
+    /// timer still carries.
     fn schedule(&mut self) {
-        let Some(deadline) = self.next_deadline() else { return };
+        let waiting = self.waiting();
+        if waiting.0 {
+            self.want_vsync();
+        }
+        self.arm_timer(self.deadline_for(waiting));
+    }
+
+    /// Asks for a tick at the next vsync, with its backstop, unless one is already asked.
+    fn want_vsync(&mut self) {
+        let Some(v) = self.vsync.as_mut() else { return };
+        let now = Instant::now();
+        if self.pacer.request(now, self.last_tick) {
+            v.request();
+            v.arm(self.pacer.backstop(), now);
+        }
+    }
+
+    /// A vsync came: tick for it when a shown window has work and the backstop has not already
+    /// served its frame. The tick asks for the next vsync while work remains.
+    fn on_vsync(&mut self) {
+        let Some(v) = self.vsync.as_ref() else { return };
+        let now = Instant::now();
+        let t = crate::vsync::vsync_instant(now, super::vsync::mono_now_ns(), v.frame_ns());
+        let fresh = self.pacer.on_vsync(t);
+        self.frame_period = self.pacer.period();
+        trace_counter("Wl.vsyncPeriodUs", None, self.frame_period.as_micros() as i64);
+        if self.waiting().0 {
+            if fresh {
+                let next = self.tick(Some(t));
+                self.arm_timer(next);
+            } else {
+                self.want_vsync();
+            }
+        }
+        if let Some(v) = self.vsync.as_mut() {
+            v.arm(self.pacer.backstop(), now);
+        }
+    }
+
+    /// The backstop timer fired: when the asked vsync is overdue, the timer ticks in its place.
+    fn on_backstop(&mut self) {
+        let now = Instant::now();
+        if let Some(deadline) = self.pacer.on_backstop(now) {
+            trace_counter("Wl.vsyncFallbacks", None, self.pacer.fallbacks() as i64);
+            if self.waiting().0 {
+                let next = self.tick(Some(deadline));
+                self.arm_timer(next);
+            }
+        }
+        if let Some(v) = self.vsync.as_mut() {
+            v.arm(self.pacer.backstop(), now);
+        }
+    }
+
+    /// Arms the one frame timer for `deadline`, unless it already fires by then. The timer
+    /// re-arms itself while work remains, so a running animation inserts nothing.
+    fn arm_timer(&mut self, deadline: Option<Instant>) {
+        let Some(deadline) = deadline else { return };
         if let Some((token, armed)) = self.timer {
             if armed <= deadline {
                 return;
@@ -1521,7 +1623,7 @@ impl State {
             self.loop_handle.remove(token);
             self.timer = None;
         }
-        let res = self.loop_handle.insert_source(Timer::from_deadline(deadline), |_, _, state| match state.tick() {
+        let res = self.loop_handle.insert_source(Timer::from_deadline(deadline), |_, _, state| match state.tick(state.timer.map(|t| t.1)) {
             Some(next) => {
                 if let Some(timer) = state.timer.as_mut() {
                     timer.1 = next;
@@ -1540,12 +1642,13 @@ impl State {
     }
 
     /// One frame tick: copy each shown dirty toplevel once, then release what waited and answer
-    /// frame callbacks. Returns the next deadline.
-    fn tick(&mut self) -> Option<Instant> {
+    /// frame callbacks. `aim` is the time the tick serves: the vsync's, or the timer's deadline.
+    /// Returns the frame timer's next deadline; with vsync it asks for the next vsync instead
+    /// while work remains.
+    fn tick(&mut self, aim: Option<Instant>) -> Option<Instant> {
         let _span = TraceSection::begin(b"Wl.tick\0");
         let now = Instant::now();
-        // The timer's deadline stays in `self.timer` while it runs, so this is the lateness of the wake.
-        trace_counter("Wl.tickLateUs", None, tick_late_us(now, self.timer.map(|t| t.1)) as i64);
+        trace_counter("Wl.tickLateUs", None, tick_late_us(now, aim) as i64);
         self.last_tick = now;
         let keepalive = now.duration_since(self.last_keepalive) >= KEEPALIVE;
         if keepalive {
@@ -1603,6 +1706,13 @@ impl State {
         }
         self.tick_releases = releases;
         self.tick_frames = frames;
+        if self.vsync.is_some() {
+            let waiting = self.waiting();
+            if worked || waiting.0 {
+                self.want_vsync();
+            }
+            return self.deadline_for(waiting);
+        }
         if worked {
             Some(now + self.frame_period)
         } else {
@@ -1695,7 +1805,8 @@ impl State {
     }
 
     /// Toplevel `i` just posted: its waiting feedback gets the post's time and the display's
-    /// refresh interval (0, unknown, when the launcher told none). A post is a copy handed to the
+    /// refresh interval (measured from vsync when there is one, else the launcher's; 0, unknown,
+    /// when neither is sane). A post is a copy handed to the
     /// compositor, not a vsync, so it carries no flags.
     fn present_feedback(&mut self, i: usize) {
         if self.toplevels[i].feedback.is_empty() {

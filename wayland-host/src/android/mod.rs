@@ -13,6 +13,7 @@ mod probe;
 mod signals;
 mod source;
 mod text_input;
+mod vsync;
 mod window;
 mod xwayland;
 
