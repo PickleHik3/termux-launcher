@@ -58,14 +58,52 @@ reused there; `scroll-abs.vim` (`norelativenumber`) shows what reuse buys.
 - With relative numbers the frame stays around 15–18 ms: what remains is our own Java around the
   text (the per-cell run loop, URL row reading, the Ghostty mirror copy, row bookkeeping and
   RenderNode recording), not glyph drawing.
-- **GPU text via `Canvas.drawMesh` (spike, branch `spike/mesh-text`, not merged): no gain.**
-  ASCII cells drawn from our own atlas as one mesh per row rendered correctly, but
-  `Terminal.render` was 18.0 ms against 17.8, and the RenderThread got slower (DrawFrame 5.9 →
-  8.8 ms): a `Mesh` is immutable, so every recorded row builds a new one (9% of the main thread)
-  and uploads a fresh vertex buffer each frame. HWUI already draws text from a GPU glyph atlas;
-  replacing `drawTextRun` moves no cost off the main thread. Item 4's GPU renderer is dropped in
-  this form; a real win would need persistent GPU buffers outside the view tree, which section
-  5.3 and the 2026-11-09 study found blocked.
+- An earlier after-run taken with battery saver on (60 Hz, slower CPU) read 18.8 / 18.9 / 9.1 ms;
+  it is left out of the table. Check `settings get global low_power` and the frame timeline's
+  expected frame period before trusting milliseconds across sessions; profile shares within one
+  run hold either way.
+
+### The `Canvas.drawMesh` text spike (2026-11-30): no gain
+
+What was built (branch `spike/mesh-text` off 403dcc28f, commits 42e0da2bd, 0e044b8d3, aada472e0;
+the branch was deleted after this note, the record is here): behind a file switch
+(`~/.termux/spike-mesh-text`, read when a pane's renderer is made), plain ASCII cells in all four
+bold/italic faces were drawn from our own ARGB glyph atlas (640×312, 0.8 MB, 4 MiB cap) as one
+`drawMesh` per row, recorded into the existing per-row RenderNodes. A `MeshSpecification` with
+position, atlas UV and premultiplied colour per vertex; the fragment shader returns atlas
+coordinates so the paint's `BitmapShader` is sampled there, blended with `MODULATE`. Everything
+else (backgrounds, cursor, selection, underlines, symbols, wide or combining cells) stayed on
+`drawTextRun`. The shader compiled on pong and the text looked right (colours, italics, gutter,
+popup borders).
+
+Same nvim profile, relative numbers, syntax on:
+
+| | `Terminal.render` mean (p50) | RenderThread DrawFrame mean |
+|---|---|---|
+| `drawTextRun` (403dcc28f) | 17.8 (18.2) | 5.9 ms |
+| Mesh, first build | 26.6 (27.8) | — |
+| Mesh, vertices staged in an `int[]` | 18.0 (19.2) | 8.8 ms |
+| Absolute numbers: `drawTextRun` → mesh | 9.1 → 8.3 | 7.0 → 10.2 ms |
+
+- First build: writing vertices one `DirectByteBuffer.putFloat`/`put` at a time was 44% of the
+  main thread, more than the text drawing it replaced.
+- With vertices staged in an `int[]` and copied once per row: `drawTextRun` fell from ~30% of the
+  main thread to 8% (the fallback runs) and `getTextRunAdvances` left the profile, but the mesh
+  took 21% back. `Mesh.<init>` alone was 9%, because a `Mesh` is immutable and every recorded
+  row needs a new one each frame. The RenderThread got about 50% slower, since each of those
+  meshes is a new vertex buffer to upload.
+- Why: HWUI already draws `drawTextRun` from Skia's GPU glyph atlas, so the glyph work was never
+  the main-thread cost. What costs is our own Java around the text: the per-cell run loop, URL row
+  reading, the GhosttyMirror row copy, row bookkeeping and RenderNode recording.
+- So item 4's GPU renderer is dropped in this form. A real win would need GPU buffers that
+  persist across frames, outside the view tree, which section 5.3 and the 2026-11-09 study found
+  blocked. Renderer work stopped here on 2026-11-30. The next lever, if it is picked up again, is
+  the per-cell loop and the GhosttyMirror copy. Release builds run this Java faster than the
+  debuggable staging build every number here was taken on.
+
+Raw traces and profiles (not durable): `~/.cache/claude-work/heavy-mix/render-profile*` on the
+build host. Scripts: `scroll.vim`, `scroll-plain.vim`, `scroll-abs.vim` in `~/perf-heavy-mix` on
+pong.
 
 ## 1. The question and a short answer
 
