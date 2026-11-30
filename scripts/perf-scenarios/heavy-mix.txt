@@ -36,10 +36,15 @@ phase browser-offscreen-gestures
 # (docs/agents/performance.md, "Heavy mix round"). Thousandths of the width and height. The values
 # only show the shape of the gesture; they do not hit anything yet.
 repeat 4
-  # TODO measure: window flick on the control bar's four-arrow button (centre, flick length)
-  swipe 500 950 500 950 150
+  # Flicks on the Workspace bar's four-arrow button (pong 1080x2412, measured 2026-11-30 from a
+  # Workspace screenshot: the button's centre at 858,2254 px). Sideways: previous/next window;
+  # up/down: the place above/below.
+  swipe 794 935 704 935 120
   sleep 1
-  # TODO measure: Workspace switch by border swipe (the border strip, direction)
-  swipe 10 500 600 500 300
+  swipe 794 935 884 935 120
+  sleep 1
+  swipe 794 935 794 895 120
+  sleep 1
+  swipe 794 935 794 975 120
   sleep 1
 end
