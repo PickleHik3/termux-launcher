@@ -655,6 +655,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     @NonNull
     public TilingStack snapshot() {
+        // The copy carries each Workspace's bays as last laid out: Overview and the Switcher draw them.
+        for (int number = 1; number <= mStack.workspaceCount(); number++) {
+            TilingWorkspace workspace = mStack.workspace(number);
+            Bays.State state = workspace == null ? null : mBays.get(workspace);
+            if (state != null) mStack.setLayoutState(number, Bays.encode(state));
+        }
         try {
             return TilingStack.fromJson(mStack.toJson());
         } catch (TilingStack.SavedFormException e) {
@@ -3299,6 +3305,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (window.kind() == WindowKind.SHELL) return null;
         TilingWindowContent content = mHost.content(window.kind());
         return content == null ? null : content.icon(window.id(), contentIdOf(window));
+    }
+
+    /** Workspace {@code place}'s bays as the Switcher's map draws them (ADR 0048); empty for Home or none. */
+    @NonNull
+    public List<Bays.Shape> bayShapesOf(@NonNull Place place) {
+        TilingWorkspace workspace = place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        if (state == null && workspace != null) state = Bays.decode(workspace.layoutState());
+        return state == null ? Collections.<Bays.Shape>emptyList() : Bays.shapes(state, metrics());
     }
 
     /** The bays of the Workspace in front as its miniatures draw them (ADR 0048); empty on Home. */

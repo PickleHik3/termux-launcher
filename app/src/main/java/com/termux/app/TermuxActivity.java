@@ -35471,6 +35471,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
+        @NonNull @Override public java.util.List<com.termux.app.tiling.Bays.Shape> baysOf(
+                @NonNull com.termux.app.tiling.Place place) {
+            return mDesktop.bayShapesOf(place);
+        }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
             // A Home page: the wall owns Home's page, so it moves first (from the AI page too);
             // on Home it slides and the desktop follows, from a Workspace it jumps and the desktop goes.

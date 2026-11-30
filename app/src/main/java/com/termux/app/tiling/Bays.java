@@ -973,11 +973,24 @@ public final class Bays {
         @NonNull public final long[] ids;
         @NonNull public final float[] panes;
         public final float aspect;
+        /** The window a move into the bay lands on: the one focused there last, else its first. */
+        public final long lead;
 
         public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect) {
+            this(ids, panes, aspect, ids.length == 0 ? NONE : ids[0]);
+        }
+
+        public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect, long lead) {
             this.ids = ids;
             this.panes = panes;
             this.aspect = aspect;
+            this.lead = lead;
+        }
+
+        /** Whether window {@code id} has a pane in this bay. */
+        public boolean holds(long id) {
+            for (long w : ids) if (w == id) return true;
+            return false;
         }
 
         @Override
@@ -985,7 +998,7 @@ public final class Bays {
             if (!(o instanceof Shape)) return false;
             Shape that = (Shape) o;
             return java.util.Arrays.equals(ids, that.ids) && java.util.Arrays.equals(panes, that.panes)
-                && aspect == that.aspect;
+                && aspect == that.aspect && lead == that.lead;
         }
 
         @Override
@@ -1013,9 +1026,33 @@ public final class Bays {
                 panes[i * 4 + 2] = (p.right - left) / bayWidth;
                 panes[i * 4 + 3] = p.bottom / height;
             }
-            out.add(new Shape(ids, panes, bayWidth / height));
+            long[] recent = state.bays.get(b).recent;
+            out.add(new Shape(ids, panes, bayWidth / height, recent.length > 0 ? recent[0] : ids.length > 0 ? ids[0] : NONE));
         }
         return out;
+    }
+
+    /** Builds a picture of a bay from its tree: a leaf per window, a split per pair of parts. */
+    public interface Folder<T> {
+        @NonNull T leaf(long id);
+
+        /** {@code sideBySide} parts (first on the left) or stacked (first on top), at home {@code share} for the first. */
+        @NonNull T split(boolean sideBySide, float share, @NonNull T first, @NonNull T second);
+    }
+
+    /** Each bay of {@code state}, left to right, folded by {@code folder} in its portrait form at home. */
+    @NonNull
+    public static <T> List<T> fold(@NonNull State state, @NonNull Folder<T> folder) {
+        List<T> out = new ArrayList<>(state.bays.size());
+        for (Bay bay : state.bays) out.add(fold(bay.root, folder));
+        return out;
+    }
+
+    @NonNull
+    private static <T> T fold(@NonNull Node node, @NonNull Folder<T> folder) {
+        if (node instanceof Leaf) return folder.leaf(((Leaf) node).id);
+        Split split = (Split) node;
+        return folder.split(!split.rows, split.share, fold(split.first, folder), fold(split.second, folder));
     }
 
     // ---- the saved form ------------------------------------------------------------------------------

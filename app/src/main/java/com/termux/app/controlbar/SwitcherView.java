@@ -63,6 +63,11 @@ final class SwitcherView extends FrameLayout {
 
         /** Window {@code windowId}'s picture; null for its glyph and title. */
         @Nullable Bitmap picture(long windowId);
+
+        /** The bay a window pill stands for (the map's tile, ADR 0048); null for a window alone. */
+        @Nullable default com.termux.app.tiling.Bays.Shape bayOf(long windowId) {
+            return null;
+        }
     }
 
     /** What a touch on the screen asks, when it was opened with no finger. */
@@ -308,7 +313,10 @@ final class SwitcherView extends FrameLayout {
             mRect.set(box.left, box.top, box.right, box.bottom);
             float r = radius(box);
             Bitmap picture = mPictures[i];
-            if (picture != null && !picture.isRecycled()) {
+            com.termux.app.tiling.Bays.Shape bay = mStyle.bayOf(mWindowIds[i]);
+            if (bay != null) {
+                drawBay(canvas, box, bay, mWindowIds[i], ink, accent);
+            } else if (picture != null && !picture.isRecycled()) {
                 mClip.reset();
                 mClip.addRoundRect(mRect, r, r, Path.Direction.CW);
                 int save = canvas.save();
@@ -335,6 +343,32 @@ final class SwitcherView extends FrameLayout {
         }
         if (layout.joyR > 0f) drawJoystick(canvas, layout, ink, accent);
     }
+
+    /** A bay's tile in the map: its panes in their real shape, every pane the same corner, no handles. */
+    static final float BAY_PANE_RADIUS_DP = 3f;
+    static final float BAY_PANE_GAP_DP = 2f;
+
+    private void drawBay(@NonNull Canvas canvas, @NonNull ThumbPills.Box box,
+                         @NonNull com.termux.app.tiling.Bays.Shape bay, long lit, int ink, int accent) {
+        float inset = INSET_DP * mDensity / 2f;
+        float h = box.height() - 2f * inset;
+        float w = Math.min(box.width() - 2f * inset, h * Math.max(0.1f, bay.aspect));
+        float left = box.centerX() - w / 2f;
+        float top = box.centerY() - h / 2f;
+        float gap = BAY_PANE_GAP_DP * mDensity / 2f;
+        float r = BAY_PANE_RADIUS_DP * mDensity;
+        for (int k = 0; k < bay.ids.length; k++) {
+            float pl = left + bay.panes[k * 4] * w + gap;
+            float pt = top + bay.panes[k * 4 + 1] * h + gap;
+            float pr = left + bay.panes[k * 4 + 2] * w - gap;
+            float pb = top + bay.panes[k * 4 + 3] * h - gap;
+            if (pr <= pl || pb <= pt) continue;
+            mBayFill.setColor(bay.ids[k] == lit ? accent : withAlpha(ink, 0x4D));
+            canvas.drawRoundRect(pl, pt, pr, pb, r, r, mBayFill);
+        }
+    }
+
+    @NonNull private final android.graphics.Paint mBayFill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
     private void rim(@NonNull Canvas canvas, float r, int color, float width) {
         mStroke.setColor(color);

@@ -490,4 +490,31 @@ public class StackOverviewModelTest {
         assertNotNull("the Workspace's windows are drawn", one.layoutFacts.root);
         assertSame(WindowKind.SHELL, one.frontKind);
     }
+
+    @Test
+    public void aWorkspacesCardDrawsItsBaysInTheirRealShape() {
+        // ADR 0048: a T and a lone window in the next bay, as laid out and kept in the stack.
+        TilingStack stack = TilingStack.empty(0);
+        long a = stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        long b = stack.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
+        long c = stack.openIn(Place.workspace(1), WindowSpec.shell("/c"), false);
+        long d = stack.openIn(Place.workspace(1), WindowSpec.shell("/d"), false);
+        com.termux.app.tiling.Bays.Metrics m = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        java.util.List<long[]> tiles = new java.util.ArrayList<>();
+        com.termux.app.tiling.Bays.State bays = null;
+        for (long id : new long[] {a, b, c, d}) {
+            tiles.add(new long[] {id});
+            bays = com.termux.app.tiling.Bays.sync(tiles, bays, id, m);
+        }
+        stack.setLayoutState(1, com.termux.app.tiling.Bays.encode(bays));
+
+        CardFacts.Split row = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), c).root;
+        assertTrue("the bays side by side", row.sideBySide);
+        CardFacts.Split t = (CardFacts.Split) row.a;
+        assertFalse("the T's rows stacked", t.sideBySide);
+        CardFacts.Split bottom = (CardFacts.Split) t.b;
+        assertTrue(bottom.sideBySide);
+        assertTrue("the lit pane is the focused window's", ((CardFacts.Pane) bottom.b).active);
+        assertTrue(row.b instanceof CardFacts.Pane);
+    }
 }
