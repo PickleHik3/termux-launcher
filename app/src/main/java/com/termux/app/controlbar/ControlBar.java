@@ -51,6 +51,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         long frontFocusedWindowId();
 
+        /** The bays of the Workspace in front, as its miniatures draw them; empty on Home. */
+        @NonNull default List<com.termux.app.tiling.Bays.Shape> frontBays() {
+            return java.util.Collections.emptyList();
+        }
+
         /** The name of the Workspace in front; null on Home or while it has none. */
         @Nullable default String frontName() {
             return null;
@@ -143,10 +148,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
-        /** Splits the window with a new terminal along its longer side (the window is focused first; round 3). */
-        default boolean split(long windowId) {
+        /** Splits the window with a new terminal, side by side or stacked (the window is focused first). */
+        default boolean split(long windowId, boolean beside) {
             return false;
         }
+
+        /** Asks for the window's name and gives it. */
+        default void rename(long windowId) {}
     }
 
     /** The tiling desktop's own answers for a held mark's menu. */
@@ -165,7 +173,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
                 return WindowMenu.subjectOf(desktop.snapshot(), windowId, desktop.windowTakesScale(windowId),
-                    desktop::tabTitle, desktop.wouldMaximiseChange(windowId));
+                    desktop::tabTitle);
             }
             @Override public boolean toggleFloat(long windowId) {
                 return desktop.focusWindow(windowId) && desktop.toggleFrontFloat();
@@ -206,10 +214,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean setColumnWidth(long windowId, float fraction) {
                 return desktop.focusWindow(windowId) && desktop.setWindowWidth(windowId, fraction);
             }
-            @Override public boolean split(long windowId) {
-                if (!desktop.focusWindow(windowId)) return false;
-                desktop.split();
-                return true;
+            @Override public boolean split(long windowId, boolean beside) {
+                return desktop.focusWindow(windowId) && desktop.splitFocused(beside);
+            }
+            @Override public void rename(long windowId) {
+                desktop.renameWindowAsked(windowId);
             }
         };
     }
@@ -239,6 +248,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Nullable @Override public TilingWindow frontMainWindow() { return desktop.frontMainWindow(); }
             @Override public long frontFocusedWindowId() { return desktop.frontFocusedWindowId(); }
             @Nullable @Override public String frontName() { return desktop.frontName(); }
+            @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return desktop.frontBays(); }
             @Override public boolean focusWindow(long windowId) { return desktop.focusWindow(windowId); }
             @Override public void split() { desktop.split(); }
             @Override public void newTerminal() { desktop.run(TilingInput.Command.NEW_TERMINAL); }
@@ -279,8 +289,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
-        /** The launcher's keyboard comes up or goes, typing into the focused shell. */
-        void toggleKeyboard();
+        /** A swipe on the keyboard pill: up shows the launcher's keyboard, down puts it away and keeps it down. */
+        default void onKeyboardPillSwiped(@NonNull KeyboardPill.Swipe swipe) {}
 
         /** Opens search. */
         void openSearch();
@@ -383,6 +393,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Edit mode brought a hidden bar up for as long as its card is open (#452). */
     private boolean mRaised;
     @NonNull private final FullScreenHandleView mHandle;
+    /** The keyboard pill (spec "The tiling wall"): on a Workspace, in the gap under the bar. */
+    @NonNull private final KeyboardPillView mKeyboardPill;
     @Nullable private FullScreenHost mFullScreenHost;
     @Nullable private android.animation.ValueAnimator mRaiseAnimation;
     /** How far below its place the raising bar stands now, in px. */
@@ -417,6 +429,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
+        mKeyboardPill = new KeyboardPillView(context, swipe -> mHost.onKeyboardPillSwiped(swipe));
         // The pill is dressed as soon as it has a size, the first time the handle shows.
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);
@@ -442,6 +455,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     public View handleView() {
         return mHandle;
+    }
+
+    /** The keyboard pill, added to the pages host beside the bar. */
+    @NonNull
+    public View keyboardPillView() {
+        return mKeyboardPill;
     }
 
     /** Where the activity hears of full screen and asks about motion. */
@@ -600,6 +619,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mRideTyPx = tyPx;
         // The handle stands where the bar's bottom is, and rides with it.
         if (mHandle.getTranslationY() != tyPx) mHandle.setTranslationY(tyPx);
+        if (mKeyboardPill.getTranslationY() != tyPx) mKeyboardPill.setTranslationY(tyPx);
         float ty = tyPx + mRaiseOffsetPx - mEditLiftPx;
         if (mView.getTranslationY() == ty) return;
         mView.setTranslationY(ty);
@@ -813,6 +833,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
         syncAzRow();
+        // The keyboard pill stands on a Workspace under a bottom bar that rides the keyboard.
+        boolean workspace = mRows != null && !mRows.home;
+        int pill = workspace && mFull.barShown() && !mUnderSheet && mView.form().ridesKeyboard()
+            ? View.VISIBLE : View.GONE;
+        if (mKeyboardPill.getVisibility() != pill) {
+            if (pill == View.VISIBLE) mKeyboardPill.setInk(mHost.ink());
+            mKeyboardPill.setVisibility(pill);
+        }
         int handle = mFull.handleShown() && !mRaised ? View.VISIBLE : View.GONE;
         if (mHandle.getVisibility() != handle) {
             // Dressed before it first shows: the scheme's ink now, the look's glass once it has a size.
@@ -853,7 +881,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean homeChanged = mRows == null || mRows.home != rows.home;
         mRows = rows;
         mView.setRows(rows);
-        if (homeChanged) syncAzRow();
+        if (homeChanged) {
+            syncAzRow();
+            showForState();
+        }
         if (homeChanged && rows.home) refreshPinnedApps();
         if (mWatch != null) mWatch.onFrontChanged();
     }
@@ -946,7 +977,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         TilingWindow main = mDesktop.frontMainWindow();
         return ControlBarFront.workspace(place.workspaceNumber(), main == null ? null : main.kind(),
-            windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName());
+            windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName()).withBays(mDesktop.frontBays());
     }
 
     // ---- what a touch on the view asks -----------------------------------------------------------
@@ -989,11 +1020,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 break;
             case NEW_TERMINAL:
                 mDesktop.newTerminal();
-                break;
-            case KEYBOARD:
-                // A Linux app, the Display or the Assistant takes it as its own; a shell types
-                // from the launcher's keyboard, which follows the focused window.
-                if (!mDesktop.toggleFrontKeyboard()) mHost.toggleKeyboard();
                 break;
             case MOUSE_MODE:
                 // Workspace Trackpad mode, for every Workspace: v1's Display page is not touched.
@@ -1463,8 +1489,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             case SET_WIDTH:
                 actions.setColumnWidth(window, row.width);
                 break;
-            case SPLIT:
-                actions.split(window);
+            case SPLIT_BESIDE:
+            case SPLIT_STACKED:
+                actions.split(window, row.action == WindowMenu.Action.SPLIT_BESIDE);
+                break;
+            case RENAME:
+                actions.rename(window);
                 break;
             case FULL_SCREEN:
                 actions.setFullScreen(window, true);

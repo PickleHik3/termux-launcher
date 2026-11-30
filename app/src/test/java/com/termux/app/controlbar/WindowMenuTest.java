@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Which rows a held mark's window menu holds (#425), from the stack as it stands. */
+/** Which rows a window's menu holds (spec "The tiling wall", The window menu), from the stack as it stands. */
 public class WindowMenuTest {
 
     private static final WindowSpec SHELL = WindowSpec.shell("/home");
@@ -37,80 +37,52 @@ public class WindowMenuTest {
     }
 
     @Test
-    public void aTerminalHasNoMinimiseMaximiseOrScale() {
+    public void aTilesMenuIsWhatDraggingCannotDoWindowSizeFirst() {
+        // Spec "The tiling wall", The window menu: Window size, Split both ways, Send to another
+        // Workspace, Float above tiles, Rename. Minimize, maximize and close are the pill's.
         TilingStack stack = stack();
         long shell = stack.open(SHELL);
+        stack.open(SHELL);
 
-        WindowMenu.Subject menu = WindowMenu.subjectOf(stack, shell, true);
-
-        assertEquals(Arrays.asList(Action.FLOAT, Action.FULL_SCREEN, Action.SPLIT, Action.MOVE_LIST, Action.WIDTH,
-            Action.EDIT_LOOK, Action.FLOAT_AND_PIN, Action.CLOSE), actions(menu.rows));
+        assertEquals(Arrays.asList(Action.WIDTH, Action.SPLIT_BESIDE, Action.SPLIT_STACKED, Action.MOVE_LIST,
+            Action.FLOAT, Action.RENAME), actions(WindowMenu.subjectOf(stack, shell, true).rows));
     }
 
     @Test
-    public void aLinuxAppMinimisesMaximisesAndScalesWhenItTakesAScale() {
+    public void aLinuxAppKeepsItsOwnScale() {
         TilingStack stack = stack();
         long app = stack.open(APP);
+        stack.open(SHELL);
 
-        assertEquals(Arrays.asList(Action.FLOAT, Action.FULL_SCREEN, Action.MINIMISE, Action.MAXIMISE,
-            Action.SCALE, Action.SPLIT, Action.MOVE_LIST, Action.WIDTH, Action.EDIT_LOOK, Action.FLOAT_AND_PIN, Action.CLOSE),
-            actions(WindowMenu.subjectOf(stack, app, true).rows));
-        assertEquals(Arrays.asList(Action.FLOAT, Action.FULL_SCREEN, Action.MINIMISE, Action.MAXIMISE,
-            Action.SPLIT, Action.MOVE_LIST, Action.WIDTH, Action.EDIT_LOOK, Action.FLOAT_AND_PIN, Action.CLOSE),
-            actions(WindowMenu.subjectOf(stack, app, false).rows));
+        assertEquals(Arrays.asList(Action.WIDTH, Action.SPLIT_BESIDE, Action.SPLIT_STACKED, Action.MOVE_LIST,
+            Action.FLOAT, Action.RENAME, Action.SCALE), actions(WindowMenu.subjectOf(stack, app, true).rows));
+        assertFalse(actions(WindowMenu.subjectOf(stack, app, false).rows).contains(Action.SCALE));
     }
 
     @Test
-    public void maximiseIsLeftOutWhereItWouldChangeNothingButRestoreStays() {
+    public void movingAndGroupingAreLeftToTheDrag() {
+        TilingStack stack = stack();
+        long a = stack.open(SHELL);
+        long b = stack.open(SHELL);
+        stack.joinTab(b, a);
+
+        List<Action> rows = actions(WindowMenu.subjectOf(stack, b, false).rows);
+
+        for (Action gone : Arrays.asList(Action.TAB_LIST, Action.STACK_LIST, Action.SEPARATE, Action.CLOSE,
+            Action.MINIMISE, Action.MAXIMISE, Action.FULL_SCREEN, Action.EDIT_LOOK)) {
+            assertFalse(gone + " is not in the menu", rows.contains(gone));
+        }
+    }
+
+    @Test
+    public void aFloatTilesAgainAndPins() {
         TilingStack stack = stack();
         long app = stack.open(APP);
-
-        assertFalse(actions(WindowMenu.subjectOf(stack, app, false, null, false).rows).contains(Action.MAXIMISE));
-        assertTrue(actions(WindowMenu.subjectOf(stack, app, false, null, true).rows).contains(Action.MAXIMISE));
-        stack.setMaximised(app, true);
-        assertTrue(actions(WindowMenu.subjectOf(stack, app, false, null, false).rows).contains(Action.UNMAXIMISE));
-    }
-
-    @Test
-    public void theDisplayMaximisesOnly() {
-        TilingStack stack = stack();
-        long display = stack.open(DISPLAY);
-
-        assertEquals(Arrays.asList(Action.FLOAT, Action.FULL_SCREEN, Action.MAXIMISE, Action.SPLIT, Action.MOVE_LIST,
-            Action.WIDTH, Action.EDIT_LOOK, Action.FLOAT_AND_PIN, Action.CLOSE),
-            actions(WindowMenu.subjectOf(stack, display, true).rows));
-    }
-
-    @Test
-    public void aTileSplitsAndAFloatDoesNot() {
-        // Round 3's review: the window menu offers Split, as the bar's split tool does.
-        TilingStack stack = stack();
-        long tile = stack.open(SHELL);
-        long floating = stack.open(SHELL);
-        stack.setFloat(floating, true);
-
-        assertTrue(actions(WindowMenu.subjectOf(stack, tile, true).rows).contains(Action.SPLIT));
-        assertFalse(actions(WindowMenu.subjectOf(stack, floating, true).rows).contains(Action.SPLIT));
-    }
-
-    @Test
-    public void aMaximisedWindowOffersToPutItBack() {
-        TilingStack stack = stack();
-        long app = stack.open(APP);
-        stack.setMaximised(app, true);
-
-        assertTrue(actions(WindowMenu.subjectOf(stack, app, false).rows).contains(Action.UNMAXIMISE));
-    }
-
-    @Test
-    public void aFloatTilesAndPinsAndHasNoMaximise() {
-        TilingStack stack = stack();
-        long app = stack.open(APP);
+        stack.open(SHELL);
         stack.setFloat(app, true);
-        // Updated for round 2: the prototype's order, Pin to every Workspace just before Close.
-        assertEquals(Arrays.asList(Action.TILE, Action.FULL_SCREEN, Action.MINIMISE,
-            Action.MOVE_LIST, Action.EDIT_LOOK, Action.PIN, Action.CLOSE), actions(WindowMenu.subjectOf(stack, app, false).rows));
 
+        assertEquals(Arrays.asList(Action.MOVE_LIST, Action.TILE, Action.PIN, Action.RENAME),
+            actions(WindowMenu.subjectOf(stack, app, false).rows));
         stack.setPinned(app, true);
         assertTrue(actions(WindowMenu.subjectOf(stack, app, false).rows).contains(Action.UNPIN));
     }
@@ -121,10 +93,7 @@ public class WindowMenuTest {
         long shell = stack.open(SHELL);
         stack.setFullScreen(shell, true);
 
-        List<Action> rows = actions(WindowMenu.subjectOf(stack, shell, false).rows);
-
-        assertTrue(rows.contains(Action.LEAVE_FULL_SCREEN));
-        assertTrue(!rows.contains(Action.FULL_SCREEN));
+        assertEquals(Action.LEAVE_FULL_SCREEN, WindowMenu.subjectOf(stack, shell, false).rows.get(0).action);
     }
 
     @Test
@@ -134,7 +103,7 @@ public class WindowMenuTest {
         stack.open(SHELL);
         stack.setMinimised(app, true);
 
-        assertEquals(Arrays.asList(Action.RESTORE, Action.MOVE_LIST, Action.EDIT_LOOK, Action.CLOSE),
+        assertEquals(Arrays.asList(Action.RESTORE, Action.MOVE_LIST, Action.RENAME),
             actions(WindowMenu.subjectOf(stack, app, true).rows));
     }
 
@@ -161,73 +130,20 @@ public class WindowMenuTest {
         TilingStack stack = TilingStack.empty(0);
         long a = stack.open(SHELL);
 
-        assertEquals(Arrays.asList(Action.FLOAT, Action.FULL_SCREEN, Action.SPLIT, Action.WIDTH, Action.EDIT_LOOK,
-            Action.FLOAT_AND_PIN, Action.CLOSE), actions(WindowMenu.subjectOf(stack, a, false).rows));
-    }
-
-    @Test
-    public void tabWithListsTheOtherTilesAndStackWithTheColumnsBesideIt() {
-        TilingStack stack = stack();
-        long a = stack.open(SHELL);
-        long b = stack.open(SHELL);
-        long c = stack.open(SHELL);
-        long d = stack.open(SHELL);
-        stack.focusWindow(b);
-
-        WindowMenu.Subject menu = WindowMenu.subjectOf(stack, b, false);
-
-        assertEquals(Arrays.asList(a, c, d), windows(menu.tabRows));
-        assertEquals(Arrays.asList(a, c), windows(menu.stackRows));
-        assertTrue(actions(menu.rows).containsAll(Arrays.asList(Action.TAB_LIST, Action.STACK_LIST)));
-    }
-
-    @Test
-    public void theTabWithListNamesEachWindowAndItsMarkNumber() {
-        TilingStack stack = stack();
-        long a = stack.open(SHELL);
-        long b = stack.open(SHELL);
-        long c = stack.open(SHELL);
-
-        WindowMenu.Subject menu = WindowMenu.subjectOf(stack, a, false,
-            window -> window.id() == b ? "~/src" : window.id() == c ? "vim" : null);
-
-        assertEquals(2, menu.tabRows.size());
-        assertEquals("~/src", menu.tabRows.get(0).name);
-        assertEquals(2, menu.tabRows.get(0).mark);
-        assertEquals("vim", menu.tabRows.get(1).name);
-        assertEquals(3, menu.tabRows.get(1).mark);
-        // Two windows with the same title still differ by their marks.
-        assertFalse(menu.tabRows.get(0).equals(menu.tabRows.get(1)));
-    }
-
-    @Test
-    public void aWindowSharingATileCanBeTakenOut() {
-        TilingStack stack = stack();
-        long a = stack.open(SHELL);
-        long b = stack.open(SHELL);
-        stack.joinTab(b, a);
-
-        WindowMenu.Subject menu = WindowMenu.subjectOf(stack, b, false);
-
-        // Updated for round 2: the width row, Edit look and Float and pin stand between it and Close.
-        WindowMenu.Row last = menu.rows.get(menu.rows.size() - 5);
-        assertEquals(Action.SEPARATE, last.action);
-        assertEquals(true, last.tabs);
-        assertEquals(Action.CLOSE, menu.rows.get(menu.rows.size() - 1).action);
+        assertEquals(Arrays.asList(Action.WIDTH, Action.SPLIT_BESIDE, Action.SPLIT_STACKED, Action.FLOAT,
+            Action.RENAME), actions(WindowMenu.subjectOf(stack, a, false).rows));
     }
 
     @Test
     public void theFlatRowsPutEachListsRowsInItsPlace() {
         TilingStack stack = stack();
         long a = stack.open(SHELL);
-        long b = stack.open(SHELL);
+        stack.open(SHELL);
 
         List<Action> flat = actions(WindowMenu.subjectOf(stack, a, false).flat());
 
-        assertEquals(Arrays.asList(Action.FLOAT, Action.FULL_SCREEN, Action.SPLIT, Action.MOVE, Action.MOVE, Action.TAB,
-            Action.STACK, Action.SET_WIDTH, Action.SET_WIDTH, Action.SET_WIDTH, Action.SET_WIDTH, Action.EDIT_LOOK,
-            Action.FLOAT_AND_PIN, Action.CLOSE), flat);
-        assertEquals(b, WindowMenu.subjectOf(stack, a, false).tabRows.get(0).window);
+        assertEquals(Arrays.asList(Action.SET_WIDTH, Action.SET_WIDTH, Action.SET_WIDTH, Action.SET_WIDTH,
+            Action.SPLIT_BESIDE, Action.SPLIT_STACKED, Action.MOVE, Action.MOVE, Action.FLOAT, Action.RENAME), flat);
     }
 
     @Test
@@ -245,11 +161,5 @@ public class WindowMenuTest {
     @Test
     public void anUnknownWindowHasNoMenu() {
         assertNull(WindowMenu.subjectOf(stack(), 42L, false));
-    }
-
-    private static List<Long> windows(List<WindowMenu.Row> rows) {
-        List<Long> ids = new ArrayList<>();
-        for (WindowMenu.Row row : rows) ids.add(row.window);
-        return ids;
     }
 }

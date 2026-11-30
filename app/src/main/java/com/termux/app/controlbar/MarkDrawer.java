@@ -14,7 +14,10 @@ import com.termux.app.tiling.WindowKind;
 
 import java.util.Map;
 
-/** Draws the window marks (and Home's numbered page segments) in the control bar's top row. */
+/**
+ * Draws the window marks in the control bar: a Workspace's bays as miniatures in their real shape
+ * (ADR 0048), the focused window's pane lit, or Home's numbered page segments.
+ */
 final class MarkDrawer {
     static final float MARK_HEIGHT_DP = 36f;
     static final float MARK_ICON_DP = 17f;
@@ -79,9 +82,73 @@ final class MarkDrawer {
         return PageSegments.cellPx(mWidest, mKit.density);
     }
 
+    /** The room inside a miniature's outline round its panes, and between two panes, in dp. */
+    static final float MINIATURE_INSET_DP = 2f;
+    static final float MINIATURE_CORNER_DP = 4f;
+
+    /** {@code rows}' bays as a strip of miniatures {@code heightPx} tall, {@code gapPx} apart, in {@code lengthPx}. */
+    @NonNull
+    static MarkStrip bayStrip(@NonNull ControlBarRows rows, float heightPx, float gapPx, float lengthPx) {
+        float[] aspects = rows.bayAspects == null ? new float[0] : rows.bayAspects;
+        int n = rows.marks.size();
+        int[] bayOf = new int[n];
+        float[] panes = new float[n * 4];
+        int lit = -1;
+        for (int i = 0; i < n; i++) {
+            ControlBarRows.Mark mark = rows.marks.get(i);
+            bayOf[i] = mark.bay;
+            float[] pane = mark.pane == null ? new float[] {0f, 0f, 1f, 1f} : mark.pane;
+            System.arraycopy(pane, 0, panes, i * 4, 4);
+            if (mark.lit) lit = i;
+        }
+        return MarkStrip.bays(bayOf, panes, aspects, lit, heightPx, gapPx, lengthPx);
+    }
+
+    /**
+     * A Workspace's miniatures: each bay's outline, each window's pane in it, the focused one in the
+     * accent, the carried one stronger, a minimised one dim. Drawn from the strip the view placed.
+     */
+    private void drawBays(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
+                          float stripLeft, float topRowTop, float topRowBottom, long carried) {
+        float centre = (topRowTop + topRowBottom) / 2f;
+        float height = Math.min(dp(ControlBarView.MINIATURE_HEIGHT_DP), topRowBottom - topRowTop);
+        float top = centre - height / 2f;
+        float inset = dp(MINIATURE_INSET_DP);
+        float corner = dp(MINIATURE_CORNER_DP);
+        mFill.setStyle(Paint.Style.STROKE);
+        mFill.setStrokeWidth(dp(1f));
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, 64));
+        for (int b = 0; b < strip.bayCount(); b++) {
+            mScratch.set(stripLeft + strip.bayStart(b), top, stripLeft + strip.bayEnd(b), top + height);
+            canvas.drawRoundRect(mScratch, corner, corner, mFill);
+        }
+        mFill.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < strip.count(); i++) {
+            ControlBarRows.Mark mark = rows.marks.get(i);
+            float l = stripLeft + strip.cellStart(i);
+            float r = stripLeft + strip.cellEnd(i);
+            float t = top + strip.paneTop(i) * height;
+            float bottom = top + strip.paneBottom(i) * height;
+            mScratch.set(l + inset, t + inset, r - inset, bottom - inset);
+            if (mScratch.width() <= 0f || mScratch.height() <= 0f) continue;
+            int ink;
+            if (mark.target == carried) ink = ColorUtils.setAlphaComponent(mKit.accent, 230);
+            else if (mark.lit) ink = mKit.accent;
+            else ink = ColorUtils.setAlphaComponent(mKit.ink, 77);
+            if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, 40);
+            mFill.setColor(ink);
+            float r2 = Math.min(corner - inset / 2f, Math.min(mScratch.width(), mScratch.height()) / 2f);
+            canvas.drawRoundRect(mScratch, r2, r2, mFill);
+        }
+    }
+
     /** The marks in the top row, from the strip the view placed; {@code carried} is the held mark's window, or -1. */
     void drawMarks(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
                    float stripLeft, float topRowTop, float topRowBottom, long carried) {
+        if (strip.isBays()) {
+            drawBays(canvas, rows, strip, stripLeft, topRowTop, topRowBottom, carried);
+            return;
+        }
         float centre = (topRowTop + topRowBottom) / 2f;
         float markHeight = Math.min(dp(MARK_HEIGHT_DP), topRowBottom - topRowTop);
         drawTrack(canvas, rows, strip, stripLeft, centre, topRowBottom - topRowTop);

@@ -465,7 +465,6 @@ public class ControlBarFullScreenTest {
         @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return Collections.emptyList(); }
         @Override public void openPinnedApp(int index) { }
         @Override public void holdPinnedApp(int index, @NonNull View anchor) { }
-        @Override public void toggleKeyboard() { }
         @Override public void openSearch() { }
         @Override public void openDrawer() { }
         @Override public void openOverview() { }

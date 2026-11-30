@@ -19,9 +19,9 @@ import java.util.List;
  *       window closes the focused one;</li>
  *   <li>on Home, a two-finger swipe up while that gesture is set to nothing, or any Home gesture
  *       set to the Terminal, goes down to the Workspace below;</li>
- *   <li>a still finger on an edge band of a Workspace or on a gap between its tiles
- *       ({@link #zoneAt}), the border hold; a finger that drags on a gap between two columns
- *       resizes it.</li>
+ *   <li>a still finger on an edge band of a Workspace or on an edge between the windows
+ *       of a bay ({@link #edgeZoneAt}), the border hold; a finger that drags on such an edge
+ *       pushes it ({@link Bays}).</li>
  * </ul>
  *
  * <p>Pure: no Android views.
@@ -278,15 +278,16 @@ public final class TilingInput {
         return Zone.NONE;
     }
 
-    /** What lies under a press on a Workspace: see {@link #zoneAt}. */
+    /** What lies under a press on a Workspace: see {@link #edgeZoneAt}. */
     public static final class Zone {
         public enum Kind {
             /** The air around the windows' room: a border hold. */
             OUTER,
-            /** The gap between two columns: a hold steps sideways, a drag resizes. */
-            COLUMN_GAP,
-            /** The gap between a column's two stacked windows: a hold steps up or down, a drag resizes. */
-            STACK_GAP,
+            /**
+             * The edge between two windows of a bay ({@link Bays.Edge}, {@code column} its index in
+             * the page's edges): a hold steps across it, a drag pushes, a double tap undoes pushes.
+             */
+            EDGE,
             /**
              * The outer band of a full-screen window, which leaves no air round it
              * ({@link #windowEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
@@ -301,7 +302,7 @@ public final class TilingInput {
         @NonNull public final Kind kind;
         /** The way a hold steps: the border for OUTER, the nearer side for a gap, NONE for CONTENT. */
         @NonNull public final BorderDrag.Border side;
-        /** The left column of a COLUMN_GAP, the column of a STACK_GAP, else -1. */
+        /** An EDGE's index in the page's edges, else -1. */
         public final int column;
         /** The middle of a gap in the view's coordinates; 0 elsewhere. */
         public final float centreX;
@@ -317,54 +318,27 @@ public final class TilingInput {
 
         /** Whether a drag here resizes: a gap between windows, never the air round them (round 3). */
         public boolean resizes() {
-            return kind == Kind.COLUMN_GAP || kind == Kind.STACK_GAP;
+            return kind == Kind.EDGE;
         }
 
-        /** Whether a drag here moves sideways (a column gap) rather than up and down. */
+        /** Whether a drag here moves sideways (a column gap, an edge between side-by-side windows). */
         public boolean dragsSideways() {
-            return kind == Kind.COLUMN_GAP;
+            return kind == Kind.EDGE && (side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT);
         }
     }
 
-    /** A press on the gap right of column {@code leftColumn}, as a drag or a double tap reaches the desktop. */
-    @NonNull
-    public static Zone columnGap(int leftColumn) {
-        return new Zone(Zone.Kind.COLUMN_GAP, BorderDrag.Border.LEFT, leftColumn, 0f, 0f);
-    }
 
-    /** A press on the gap between the two windows stacked in column {@code column}. */
-    @NonNull
-    public static Zone stackGap(int column) {
-        return new Zone(Zone.Kind.STACK_GAP, BorderDrag.Border.TOP, column, 0f, 0f);
-    }
-
-    /** The touch strip every gap between windows takes, in dp, centred on the gap (round 3). */
-    public static final float GAP_STRIP_DP = 24f;
 
     /**
-     * The zone a press at ({@code x}, {@code y}) lands in on a Workspace view {@code width} wide,
-     * between Android's bars ({@code top} … {@code bottom}), whose windows stand in the room
-     * {@code roomLeft} … {@code roomBottom} laid out as {@code layout} and scrolled by
-     * {@code scroll} px. The air round the room is OUTER (as {@link #holdAt}, corners excluded);
-     * inside it only the gaps between tiles are not CONTENT. A window's pixels never are a gap.
+     * The zone a press at ({@code x}, {@code y}) lands in on a Workspace of bays: the air round the
+     * room (as {@link #holdAt}, corners excluded), or the edge between two windows of a bay ({@link Zone.Kind#EDGE}),
+     * each taking a strip {@code stripPx} across centred on it; the gap between two bays is no edge
+     * (a push never crosses a bay). {@code edges} are in strip coordinates, scrolled by {@code scroll}.
      */
     @NonNull
-    public static Zone zoneAt(float x, float y, float width, float top, float bottom,
-                              float roomLeft, float roomTop, float roomRight, float roomBottom,
-                              @NonNull ScrollingLayoutPolicy.Layout layout, float scroll) {
-        return zoneAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom, layout, scroll, 0f);
-    }
-
-    /**
-     * {@link #zoneAt} with each gap between windows taking a strip {@code stripPx} across, centred
-     * on it ({@link #GAP_STRIP_DP}; never less than the gap itself), so a finger finds a gap
-     * narrower than itself: the strip's edges stand over the windows' own edges.
-     */
-    @NonNull
-    public static Zone zoneAt(float x, float y, float width, float top, float bottom,
-                              float roomLeft, float roomTop, float roomRight, float roomBottom,
-                              @NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float stripPx) {
-        float catchPx = Math.max(0f, stripPx) / 2f;
+    public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
+                                  float roomLeft, float roomTop, float roomRight, float roomBottom,
+                                  @NonNull List<Bays.Edge> edges, float scroll, float stripPx) {
         BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom);
         if (border != BorderDrag.Border.NONE) return new Zone(Zone.Kind.OUTER, border, -1, 0f, 0f);
         if (x < roomLeft || x >= roomRight || y < roomTop || y >= roomBottom || y < top || y >= bottom) {
@@ -372,85 +346,34 @@ public final class TilingInput {
         }
         float px = x - roomLeft + scroll;
         float py = y - roomTop;
-        ScrollingLayoutPolicy.Placement previous = null;
-        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            if (p.row == 0) {
-                // The gap right of the previous column, up to this one, with its strip.
-                float mid = previous == null ? 0f : (previous.right + p.left) / 2f;
-                float half = previous == null ? 0f : Math.max(catchPx, (p.left - previous.right) / 2f);
-                if (previous != null && px >= mid - half && px < mid + half) {
-                    return new Zone(Zone.Kind.COLUMN_GAP,
-                        px < mid ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, previous.column,
-                        roomLeft + mid - scroll, y);
-                }
-                previous = p;
-            }
-        }
-        for (ScrollingLayoutPolicy.Placement upper : layout.placements) {
-            if (upper.row != 0 || px < upper.left || px >= upper.right) continue;
-            for (ScrollingLayoutPolicy.Placement lower : layout.placements) {
-                if (lower.column != upper.column || lower.row != 1) continue;
-                float mid = (upper.bottom + lower.top) / 2f;
-                float half = Math.max(catchPx, (lower.top - upper.bottom) / 2f);
-                if (py >= mid - half && py < mid + half) {
-                    return new Zone(Zone.Kind.STACK_GAP,
-                        py < mid ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM, upper.column,
+        float half = Math.max(0f, stripPx) / 2f;
+        for (int i = 0; i < edges.size(); i++) {
+            Bays.Edge e = edges.get(i);
+            if (e.horizontal) {
+                float mid = (e.top + e.bottom) / 2f;
+                float reach = Math.max(half, (e.bottom - e.top) / 2f);
+                if (px >= e.left && px < e.right && py >= mid - reach && py < mid + reach) {
+                    return new Zone(Zone.Kind.EDGE, py < mid ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM, i,
                         x, roomTop + mid);
+                }
+            } else {
+                float mid = (e.left + e.right) / 2f;
+                float reach = Math.max(half, (e.right - e.left) / 2f);
+                if (py >= e.top && py < e.bottom && px >= mid - reach && px < mid + reach) {
+                    return new Zone(Zone.Kind.EDGE, px < mid ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, i,
+                        roomLeft + mid - scroll, y);
                 }
             }
         }
         return Zone.NONE;
     }
 
-    /**
-     * The window a hold on gap {@code zone} acts on, or {@link ScrollingLayoutPolicy#NO_WINDOW}.
-     * A column gap: the window in the column beside the gap on the held side (its focused row when
-     * focus is already in that column, else the top one). A stack gap: the window above or below
-     * that very gap. Anything else has none.
-     */
-    public static long gapTarget(@NonNull ScrollingLayoutPolicy.State state, @NonNull Zone zone) {
-        if (zone.kind == Zone.Kind.COLUMN_GAP) {
-            int index = zone.side == BorderDrag.Border.LEFT ? zone.column : zone.column + 1;
-            if (index < 0 || index >= state.columnCount()) return ScrollingLayoutPolicy.NO_WINDOW;
-            ScrollingLayoutPolicy.Column column = state.column(index);
-            for (int row = 0; row < column.windowCount(); row++) {
-                if (column.windowAt(row) == state.focusedWindow) return state.focusedWindow;
-            }
-            return column.windowAt(0);
-        }
-        if (zone.kind == Zone.Kind.STACK_GAP) {
-            if (zone.column < 0 || zone.column >= state.columnCount()) return ScrollingLayoutPolicy.NO_WINDOW;
-            ScrollingLayoutPolicy.Column column = state.column(zone.column);
-            if (column.windowCount() < 2) return ScrollingLayoutPolicy.NO_WINDOW;
-            return column.windowAt(zone.side == BorderDrag.Border.TOP ? 0 : 1);
-        }
-        return ScrollingLayoutPolicy.NO_WINDOW;
+    /** A press on edge {@code index} of the page's edges, on its {@code side}, as a drag or a double tap reaches the desktop. */
+    @NonNull
+    public static Zone edge(int index, @NonNull BorderDrag.Border side) {
+        return new Zone(Zone.Kind.EDGE, side, index, 0f, 0f);
     }
 
-    /** A column gap's middle in the view now ({@code layout} scrolled by {@code scroll}); the zone's own if its column is gone. */
-    public static float gapCentreX(@NonNull Zone zone, @NonNull ScrollingLayoutPolicy.Layout layout,
-                                   float roomLeft, float scroll) {
-        ScrollingLayoutPolicy.Placement left = null;
-        ScrollingLayoutPolicy.Placement right = null;
-        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            if (p.row != 0) continue;
-            if (p.column == zone.column) left = p;
-            if (p.column == zone.column + 1) right = p;
-        }
-        if (left == null || right == null) return zone.centreX;
-        return roomLeft + (left.right + right.left) / 2f - scroll;
-    }
-
-    /** A stack gap's middle in the view now; the zone's own if its column is gone. */
-    public static float gapCentreY(@NonNull Zone zone, @NonNull ScrollingLayoutPolicy.Layout layout, float roomTop) {
-        ScrollingLayoutPolicy.Placement upper = null;
-        ScrollingLayoutPolicy.Placement lower = null;
-        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            if (p.column != zone.column) continue;
-            if (p.row == 0) upper = p;
-            if (p.row == 1) lower = p;
-        }
-        if (upper == null || lower == null) return zone.centreY;
-        return roomTop + (upper.bottom + lower.top) / 2f;
-    }
+    /** The touch strip every gap between windows takes, in dp, centred on the gap (round 3). */
+    public static final float GAP_STRIP_DP = 24f;
 }

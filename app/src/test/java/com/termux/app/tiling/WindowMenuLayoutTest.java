@@ -31,6 +31,12 @@ public class WindowMenuLayoutTest {
         return null;
     }
 
+    /** Workspace 1's windows laid out as bays in the portrait room. */
+    private static ScrollingLayoutPolicy.Layout layoutOf(TilingStack stack) {
+        Bays.Metrics m = new Bays.Metrics(PORTRAIT.width, PORTRAIT.height, PORTRAIT.gap, 1f, 0f, 0f);
+        return Bays.arrange(Bays.sync(Bays.tilesOf(stack.workspace(1)), null, -1L, m), m).layout();
+    }
+
     private static List<Long> ids(ScrollingLayoutPolicy.Layout layout) {
         List<Long> ids = new ArrayList<>();
         for (ScrollingLayoutPolicy.Placement p : layout.placements) ids.add(p.windowId);
@@ -38,38 +44,18 @@ public class WindowMenuLayoutTest {
     }
 
     @Test
-    public void aMinimisedWindowHasNoColumn() {
+    public void aMinimisedWindowHoldsNoPlaceInItsBay() {
         TilingStack stack = withShells(3);
         stack.setMinimised(2, true);
 
-        ScrollingLayoutPolicy.State state = ScrollingColumns.sync(stack.workspace(1), null, PORTRAIT);
-
-        assertEquals(2, state.columnCount());
-        assertEquals(java.util.Arrays.asList(1L, 3L), ids(ScrollingLayoutPolicy.layout(state, PORTRAIT)));
+        assertEquals(java.util.Arrays.asList(1L, 3L), ids(layoutOf(stack)));
     }
 
-    @Test
-    public void aMinimisedWindowsColumnKeptAsideComesBackAtItsWidth() {
-        TilingStack stack = withShells(2);
-        ScrollingLayoutPolicy.State state = ScrollingColumns.sync(stack.workspace(1), null, PORTRAIT);
-        state = ScrollingLayoutPolicy.resizeFromGap(state, PORTRAIT, 0, -400f);
-        float width = state.column(0).widthFraction;
-        ScrollingLayoutPolicy.Column kept = ScrollingColumns.columnOf(state, 1);
-        stack.setMinimised(1, true);
-        state = ScrollingColumns.sync(stack.workspace(1), state, PORTRAIT);
-        assertEquals(null, ScrollingColumns.columnOf(state, 1));
-
-        stack.focusWindow(1);
-        state = ScrollingColumns.sync(stack.workspace(1), ScrollingColumns.withColumn(state, kept), PORTRAIT);
-
-        assertEquals(width, ScrollingColumns.columnOf(state, 1).widthFraction, 0.0001f);
-    }
 
     @Test
     public void aMaximisedWindowFillsTheRoomAloneWhereTheScreenIs() {
         TilingStack stack = withShells(3);
-        ScrollingLayoutPolicy.State state = ScrollingColumns.sync(stack.workspace(1), null, PORTRAIT);
-        ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(state, PORTRAIT);
+        ScrollingLayoutPolicy.Layout layout = layoutOf(stack);
 
         ScrollingLayoutPolicy.Layout max = MaximisedLayout.over(layout, 2, 640f, W, H);
 
@@ -86,8 +72,7 @@ public class WindowMenuLayoutTest {
     @Test
     public void aWindowNotInTheLayoutLeavesItAsItIs() {
         TilingStack stack = withShells(2);
-        ScrollingLayoutPolicy.State state = ScrollingColumns.sync(stack.workspace(1), null, PORTRAIT);
-        ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(state, PORTRAIT);
+        ScrollingLayoutPolicy.Layout layout = layoutOf(stack);
 
         assertSame(layout, MaximisedLayout.over(layout, 99, 0f, W, H));
     }

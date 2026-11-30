@@ -90,9 +90,7 @@ public class TrackpadPoliciesTest {
         assertEquals(TrackpadRouting.Owner.DIRECT,
             TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.OUTER));
         assertEquals(TrackpadRouting.Owner.DIRECT,
-            TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.COLUMN_GAP));
-        assertEquals(TrackpadRouting.Owner.DIRECT,
-            TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.STACK_GAP));
+            TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.EDGE));
         assertEquals(TrackpadRouting.Owner.DIRECT,
             TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.WINDOW_EDGE));
         assertEquals(TrackpadRouting.Owner.DIRECT,

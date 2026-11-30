@@ -70,50 +70,6 @@ public class ControlBarTest {
         assertEquals("no scan started for the bar", 0, loads.size());
     }
 
-    /**
-     * Pong round 4: the Window menu tool opened the menu only on some taps. Tapped through the
-     * window's views as a finger does (the bar in the pages, the card in the sheets layer over it):
-     * a tap with the menu shut opens it, a tap with it open (on the card's scrim) shuts it, and a
-     * raised full-screen bar stays up under the menu it opened.
-     */
-    @Test public void everyTapOnTheWindowMenuToolWithTheMenuShutOpensIt() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
-        android.widget.FrameLayout sheets = new android.widget.FrameLayout(activity);
-        sheets.setId(com.termux.R.id.window_layer_sheets);
-        bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
-        android.widget.FrameLayout.LayoutParams barParams = new android.widget.FrameLayout.LayoutParams(388, 96,
-            android.view.Gravity.BOTTOM);
-        root.addView(bar.view(), barParams);
-        root.addView(sheets, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        activity.setContentView(root);
-        twoWindows();
-        org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        java.util.List<Boolean> open = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            android.graphics.Rect cell = ((ControlBarView) bar.view()).toolCell(ControlBarTool.WINDOW_MENU);
-            org.junit.Assert.assertNotNull(cell);
-            float x = bar.view().getLeft() + cell.exactCenterX();
-            float y = bar.view().getTop() + cell.exactCenterY();
-            boolean shut = !bar.isWindowMenuOpen();
-            tapRoot(root, x, y);
-            org.robolectric.shadows.ShadowLooper.idleMainLooper();
-            if (shut) open.add(bar.isWindowMenuOpen());
-            else open.add(!bar.isWindowMenuOpen());
-        }
-        assertEquals(Arrays.asList(true, true, true, true), open);
-
-        // Full screen, the bar raised by its handle: the menu opens over a bar that stays up.
-        fullScreen = true;
-        bar.onFrontChanged();
-        bar.handleView().performClick();
-        assertEquals(FullScreenBar.Mode.RAISED, bar.fullScreenMode());
-        bar.onTool(ControlBarTool.WINDOW_MENU);
-        org.junit.Assert.assertTrue(bar.isWindowMenuOpen());
-        assertEquals("the raised bar stays under its menu", FullScreenBar.Mode.RAISED, bar.fullScreenMode());
-        assertEquals(View.VISIBLE, bar.view().getVisibility());
-    }
-
     private static void tapRoot(@NonNull android.view.ViewGroup root, float x, float y) {
         long t = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
@@ -122,18 +78,6 @@ public class ControlBarTest {
         root.dispatchTouchEvent(up);
         down.recycle();
         up.recycle();
-    }
-
-    @Test public void keyboardGoesToTheWindowInFrontWhenItTakesIt() {
-        frontTakesKeyboard = true;
-        bar.onTool(ControlBarTool.KEYBOARD);
-        assertEquals(Collections.singletonList("desktop keyboard"), calls);
-    }
-
-    @Test public void aShellsKeyboardIsTheLaunchersOwn() {
-        frontTakesKeyboard = false;
-        bar.onTool(ControlBarTool.KEYBOARD);
-        assertEquals(Arrays.asList("desktop keyboard", "host keyboard"), calls);
     }
 
     @Test public void mouseModeIsOnlyTheWindowInFronts() {
@@ -215,6 +159,11 @@ public class ControlBarTest {
         @Override public boolean separate(long windowId) { calls.add("separate " + windowId); return true; }
         @Override public void close(long windowId) { calls.add("close " + windowId); }
         @Override public void editLook(long windowId) { calls.add("editLook " + windowId); }
+        @Override public boolean split(long windowId, boolean beside) {
+            calls.add("split " + windowId + (beside ? " beside" : " stacked"));
+            return true;
+        }
+        @Override public void rename(long windowId) { calls.add("rename " + windowId); }
         @Override public boolean reorder(long windowId, long targetId) {
             calls.add("reorder " + windowId + " " + targetId);
             return true;
@@ -236,10 +185,9 @@ public class ControlBarTest {
         long[] w = twoWindows();
         WindowMenu.Subject menu = WindowMenu.subjectOf(stack, w[1], true);
         for (WindowMenu.Row row : menu.flat()) bar.onWindowMenuRow(w[1], row);
-        assertEquals(Arrays.asList("float 2", "full screen 2", "minimise 2", "maximise 2", "scale 2",
-            "move 2 Workspace 2", "move 2 Home page 1", "tab 2 1", "stack 2 1", "width 2 0.33333334", "width 2 0.5",
-            "width 2 0.6666667", "width 2 1.0",
-            "editLook 2", "float 2", "pin 2", "close 2"), calls);
+        assertEquals(Arrays.asList("width 2 0.33333334", "width 2 0.5", "width 2 0.6666667", "width 2 1.0",
+            "split 2 beside", "split 2 stacked", "move 2 Workspace 2", "move 2 Home page 1", "float 2", "rename 2",
+            "scale 2"), calls);
     }
 
     @Test public void aHeldMarkFocusesItsWindowFirst() {
@@ -261,7 +209,7 @@ public class ControlBarTest {
         twoWindows();
         assertEquals(WindowMenu.subjectOf(stack, 1, true).flat().size(), bar.markActions(0).size());
         bar.onMarkAction(0, bar.markActions(0).get(0));
-        assertEquals(Collections.singletonList("float 1"), calls);
+        assertEquals(Collections.singletonList("width 1 0.33333334"), calls);
     }
 
     @Test public void aCarriedMarkReordersOntoAnotherMarksWindow() {
@@ -307,7 +255,6 @@ public class ControlBarTest {
         @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return resolvablePins; }
         @Override public void openPinnedApp(int index) { calls.add("app " + index); }
         @Override public void holdPinnedApp(int index, @NonNull View anchor) { calls.add("hold " + index); }
-        @Override public void toggleKeyboard() { calls.add("host keyboard"); }
         @Override public void openSearch() { calls.add("search"); }
         @Override public void openDrawer() { calls.add("drawer"); }
         @Override public boolean drawerToolShown() { return false; }

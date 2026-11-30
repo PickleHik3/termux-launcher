@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 
 import android.app.Activity;
@@ -45,6 +46,8 @@ public class ControlBarRideViewTest {
     private static final int H = 800;
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
+    /** The keyboard pill's band under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
+    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PILL_BAND_DP;
 
     private final List<String> calls = new ArrayList<>();
     private final boolean frontTakesKeyboard = false;
@@ -130,6 +133,37 @@ public class ControlBarRideViewTest {
         return accessory.getTop() + accessory.getTranslationY();
     }
 
+    /**
+     * Emulator, 2026-11-30: the pill stood in the bar's margin alone, inside Android's home
+     * gesture, and a swipe up on it went home. With the keyboard down a Workspace's bar keeps the
+     * pill's band under it and the whole pill stands there; with the keyboard up the bar keeps
+     * only its margin over the keyboard and the pill is centred on that margin.
+     */
+    @Test public void theKeyboardPillStandsInItsBandWithTheKeyboardDownAndOnTheMarginWithItUp() {
+        keyboardUp = false;
+        settle();
+        layout.sync();
+        settle();
+        drawStack(0f);
+        RelativeLayout.LayoutParams down = layout.keyboardPillParams();
+        assertTrue("keyboard down: its foot on the screen", down.bottomMargin >= 0);
+        assertTrue("keyboard down: its head under the bar",
+            H - down.bottomMargin - down.height >= barDrawnBottom());
+        assertEquals("keyboard down: centred under the bar", (H + barDrawnBottom()) / 2f,
+            H - down.bottomMargin - down.height / 2f, 0.5f);
+
+        keyboardUp = true;
+        settle();
+        layout.sync();
+        settle();
+        drawStack(1f);
+        RelativeLayout.LayoutParams up = layout.keyboardPillParams();
+        assertEquals("keyboard up: the bar its margin over the keyboard", keyboardDrawnTop() - MARGIN,
+            barDrawnBottom(), 0.5f);
+        float middle = H - up.bottomMargin - up.height / 2f;
+        assertEquals("keyboard up: centred on the margin", keyboardDrawnTop() - MARGIN / 2f, middle, 0.5f);
+    }
+
     @Test public void withTheKeyboardUpTheBarStandsOnItInOneRow() {
         keyboardUp = true;
         layout.sync();
@@ -165,8 +199,9 @@ public class ControlBarRideViewTest {
         layout.sync();
         settle();
         drawStack(0f);
-        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
-        assertEquals("down, at the screen's bottom: the room is not counted", H - MARGIN,
+        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
+        assertEquals("down, at the screen's bottom: the room is not counted", H - BAND - MARGIN,
             barDrawnBottom(), 0.5f);
     }
 
@@ -212,14 +247,15 @@ public class ControlBarRideViewTest {
         assertEquals("held inside the stack", 400, ControlBarPlacement.emptyTopPx(400, -1, 900));
     }
 
-    @Test public void withTheKeyboardDownTheBarStandsAtTheBottomInTwoRows() {
+    @Test public void withTheKeyboardDownTheBarStandsAtTheBottomInOneRow() {
         keyboardUp = false;
         layout.sync();
         settle();
         drawStack(0f);
 
-        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
-        assertEquals(H - MARGIN, barDrawnBottom(), 0.5f);
+        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
+        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
     }
 
     @Test public void onEveryFrameOfTheRevealTheBarRidesTheKeyboardsTop() {
@@ -228,7 +264,7 @@ public class ControlBarRideViewTest {
         settle();
         for (float reveal = 0f; reveal <= 1f; reveal += 0.25f) {
             drawStack(reveal);
-            assertEquals("reveal " + reveal, Math.min(H, keyboardDrawnTop()) - MARGIN, barDrawnBottom(), 0.5f);
+            assertEquals("reveal " + reveal, Math.min(H - BAND, keyboardDrawnTop()) - MARGIN, barDrawnBottom(), 0.5f);
         }
     }
 
@@ -272,7 +308,7 @@ public class ControlBarRideViewTest {
         runPosted();
         settle();
 
-        assertEquals(H - MARGIN, barDrawnBottom(), 0.5f);
+        assertEquals(H - BAND - MARGIN, barDrawnBottom(), 0.5f);
     }
 
     private final class FakeDesktop implements ControlBar.Desktop {
@@ -331,7 +367,6 @@ public class ControlBarRideViewTest {
         @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return Collections.emptyList(); }
         @Override public void openPinnedApp(int index) { calls.add("app " + index); }
         @Override public void holdPinnedApp(int index, @NonNull View anchor) { calls.add("hold " + index); }
-        @Override public void toggleKeyboard() { calls.add("host keyboard"); }
         @Override public void openSearch() { calls.add("search"); }
         @Override public void openDrawer() { calls.add("drawer"); }
         @Override public boolean drawerToolShown() { return false; }

@@ -33,24 +33,25 @@ public class MaximisedLayoutTest {
         float width = 1080f - 2f * edge;
         float height = 2412f - 110f - (104f + 2f * 6f) * d - 2f * edge;
         float gap = 8f * d;
-        ScrollingLayoutPolicy.Viewport v = new ScrollingLayoutPolicy.Viewport(width, height, gap, false);
-        ScrollingLayoutPolicy.State state = ScrollingLayoutPolicy.open(ScrollingLayoutPolicy.State.EMPTY, v, 1);
-        state = ScrollingLayoutPolicy.open(state, v, 2);
-        state = ScrollingLayoutPolicy.open(state, v, 3);
-        ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(state, v);
-        // Window 3, full width and focused, stands exactly in the room: Maximize stays out.
-        assertTrue(MaximisedLayout.fills(layout, 3, state.scroll, width, height, gap));
-        assertTrue(MaximisedLayout.fills(layout, 3, state.scroll, width, height));
-        // Window 2 is scrolled a whole column away: maximising brings it in.
-        assertFalse(MaximisedLayout.fills(layout, 2, state.scroll, width, height, gap));
+        Bays.Metrics m = new Bays.Metrics(width, height, gap, d, 0f, 0f);
+        java.util.List<long[]> tiles = new java.util.ArrayList<>();
+        Bays.State state = null;
+        for (long id = 1; id <= 4; id++) {
+            tiles.add(new long[] {id});
+            state = Bays.sync(tiles, state, id, m);
+        }
+        Bays.Arranged arranged = Bays.arrange(state, m);
+        ScrollingLayoutPolicy.Layout layout = arranged.layout();
+        float scroll = arranged.scroll;
+        // Window 4, alone in the second bay and shown, stands exactly in the room: Maximize stays out.
+        assertTrue(MaximisedLayout.fills(layout, 4, scroll, width, height, gap));
+        assertTrue(MaximisedLayout.fills(layout, 4, scroll, width, height));
+        // Window 1 is a bay away: maximising brings it in.
+        assertFalse(MaximisedLayout.fills(layout, 1, scroll, width, height, gap));
         // Scrolled by just over a gap, Maximize shows; by a gap or less it does not.
-        assertFalse(MaximisedLayout.fills(layout, 3, state.scroll - gap - 1f, width, height, gap));
-        assertTrue(MaximisedLayout.fills(layout, 3, state.scroll - gap, width, height, gap));
-        // Half width, or stacked under another window: Maximize shows.
-        ScrollingLayoutPolicy.State half = ScrollingLayoutPolicy.setWidthPreset(state, v, 3, 0.5f);
-        assertFalse(MaximisedLayout.fills(ScrollingLayoutPolicy.layout(half, v), 3, half.scroll, width, height, gap));
-        ScrollingLayoutPolicy.State stacked = ScrollingLayoutPolicy.stackInto(state, v, 3, -1);
-        assertFalse(MaximisedLayout.fills(ScrollingLayoutPolicy.layout(stacked, v), 3, stacked.scroll, width, height,
-            gap));
+        assertFalse(MaximisedLayout.fills(layout, 4, scroll - gap - 1f, width, height, gap));
+        assertTrue(MaximisedLayout.fills(layout, 4, scroll - gap, width, height, gap));
+        // A pane of the T: Maximize shows.
+        assertFalse(MaximisedLayout.fills(layout, 3, 0f, width, height, gap));
     }
 }

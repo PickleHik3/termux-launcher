@@ -1,5 +1,7 @@
 # Terl window header (2026-11-29)
 
+> Replaced on 2026-11-30 by the window pill and the border tab bar ([`tiling-wall-2026-11-30.md`](tiling-wall-2026-11-30.md), ADR 0048); kept as the record of the header it replaced.
+
 The developer's design for every Terl window's header is
 [terl-window-header-spec-2026-11-29.html](terl-window-header-spec-2026-11-29.html) ("Adaptive glass
 terminal tabs", v1.0). Build it as written, with these decisions:

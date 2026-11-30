@@ -38580,6 +38580,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.addView(mTilingDesktop.view(), host.indexOfChild(bottomStack), params);
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
+        // Keyboard up, the windows keep their places and the focused one takes the room (ADR 0048).
+        mTilingDesktop.setKeyboardUp(() -> isInAppKeyboardShown() || isImeVisible());
+        mTilingDesktop.setNameAsker((current, named) -> {
+            if (isFinishing()) return;
+            // The dialog types through the system keyboard: its Hold first.
+            onSystemImeRequested();
+            TextInputDialogUtils.textInput(TermuxActivity.this, R.string.window_menu_rename_title,
+                current == null ? "" : current, R.string.action_rename_session_confirm, named::accept,
+                -1, null, -1, null, null);
+        });
         applyWindowLook();
         // Terl's default bindings (#439) belong to the running desktop.
         com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, true);
@@ -38766,6 +38776,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // reach over its room.
         host.addView(mControlBar.handleView(), host.indexOfChild(bottomStack),
             mControlBarLayout.handleParams());
+        // The keyboard pill (ADR 0048 §6): in the gap under the bar, riding with it.
+        host.addView(mControlBar.keyboardPillView(), host.indexOfChild(bottomStack),
+            mControlBarLayout.keyboardPillParams());
         installAzJoinedRow(host, bottomStack);
         mControlBar.setFullScreenHost(new com.termux.app.controlbar.ControlBar.FullScreenHost() {
             @Override public void onFullScreenChanged(boolean fullScreen) {
@@ -39744,6 +39757,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
+        @Override public void onKeyboardPillSwiped(@NonNull com.termux.app.controlbar.KeyboardPill.Swipe swipe) {
+            if (mInAppKeyboard == null) return;
+            mKeyboardPill.swiped(swipe);
+            mInAppKeyboard.setKeptDown(mKeyboardPill.keptDown());
+            if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.UP) {
+                if (mInAppKeyboard.isTurnedOff()) mInAppKeyboard.setTurnedOff(false);
+                if (!mInAppKeyboard.isVisible()) mInAppKeyboard.show(
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+            } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isVisible()) {
+                mInAppKeyboard.hide(
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            }
+        }
+
         @Override public int homePageCount() {
             return mWidgetPaneController == null ? 1 : mWidgetPaneController.homePageCount();
         }
@@ -39791,10 +39818,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
             if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null) return;
             mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
-        }
-
-        @Override public void toggleKeyboard() {
-            toggleLauncherKeyboard();
         }
 
         @Override public void openSearch() {
@@ -39848,6 +39871,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         return true;
     }
+
+    /** The keyboard pill's kept-down state: in memory only, so a restart frees the keyboard. */
+    @NonNull private final com.termux.app.controlbar.KeyboardPill mKeyboardPill =
+        new com.termux.app.controlbar.KeyboardPill();
 
     /** Whether Home was the place the tiling desktop last committed in front. */
     private boolean mFrontCommittedHome = true;

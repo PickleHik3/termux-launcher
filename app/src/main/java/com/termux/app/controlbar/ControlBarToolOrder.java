@@ -47,10 +47,11 @@ public final class ControlBarToolOrder {
 
     private static final List<ControlBarTool> HOME = list(ControlBarTool.DRAWER,
         ControlBarTool.PINNED_APPS);
-    private static final List<ControlBarTool> TERMINAL = list(ControlBarTool.KEYBOARD,
-        ControlBarTool.SPLIT, ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE, ControlBarTool.WINDOW_MENU);
-    private static final List<ControlBarTool> LINUX_APP = list(ControlBarTool.MOUSE_MODE,
-        ControlBarTool.KEYBOARD, ControlBarTool.WINDOW_MENU);
+    // A Workspace's tools (spec "The tiling wall"): the keyboard, split and the window's menu moved
+    // to the pills; Mouse mode stands only while a Linux window has focus.
+    private static final List<ControlBarTool> TERMINAL = list(ControlBarTool.NEW_TERMINAL);
+    private static final List<ControlBarTool> LINUX_APP = list(ControlBarTool.NEW_TERMINAL,
+        ControlBarTool.MOUSE_MODE);
 
     private ControlBarToolOrder() {}
 

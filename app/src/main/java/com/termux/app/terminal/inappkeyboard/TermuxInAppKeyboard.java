@@ -580,6 +580,19 @@ public final class TermuxInAppKeyboard {
         recheckLayout();
     }
 
+    /** Whether the person put the keyboard away by its pill: taps on a terminal leave it down. */
+    private boolean mKeptDown;
+
+    /** The keyboard pill kept the keyboard down ({@code keptDown}), or freed it. */
+    public void setKeptDown(boolean keptDown) {
+        mKeptDown = keptDown;
+    }
+
+    /** Whether the keyboard pill keeps the keyboard down: a tap on a terminal leaves it so (ADR 0048 §6). */
+    public boolean isKeptDown() {
+        return mKeptDown;
+    }
+
     public void show(ShowReason reason) {
         if (!mEnabled || mDestroyed)
             return;

@@ -18,8 +18,9 @@ import com.termux.R;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
-import com.termux.app.tiling.AutoPlacement;
-import com.termux.app.tiling.GapPreview;
+import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.PushPreview;
+import com.termux.app.tiling.KeyboardRoom;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
@@ -288,26 +289,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @NonNull private final Set<Long> mAttached = new HashSet<>();
     /** The window of another kind holding the keyboard, or {@link TilingStack#NO_WINDOW}. */
     private long mContentFocus = TilingStack.NO_WINDOW;
-    /** Each Workspace's Scrolling state as last laid out, by the Workspace itself (numbers move). */
-    @NonNull private final Map<TilingWorkspace, ScrollingLayoutPolicy.State> mScrolling = new IdentityHashMap<>();
-    /** The columns of minimised windows, kept aside so each comes back at its width (#425). */
-    @NonNull private final Map<Long, ScrollingLayoutPolicy.Column> mMinimisedColumns = new HashMap<>();
-    /** The Workspace's columns as a gap drag began; the release resizes from them. */
-    @Nullable private ScrollingLayoutPolicy.State mGapBase;
+    /** Each Workspace's bays as last laid out, by the Workspace itself (numbers move; ADR 0048). */
+    @NonNull private final Map<TilingWorkspace, Bays.State> mBays = new IdentityHashMap<>();
+    /** The Workspace's bays as an edge drag began; the release pushes from them. */
+    @Nullable private Bays.State mGapBase;
+    /** The edge the running drag began on, and the drag once its first movement chose its window. */
+    @Nullable private Bays.Edge mGapEdge;
+    @Nullable private Bays.Drag mGapDrag;
     /**
      * The running gap drag, worked out as it began ({@link GapPreview}): each move shows the frames
      * moved and cut by its travel alone, no state, no allocation, no layout (ADR 0019, round 3);
      * the release makes the change once.
      */
-    @Nullable private GapPreview mGapPlan;
+    @Nullable private PushPreview mGapPlan;
     /** The drag's travel so far, as the plan lets the gap follow the finger. */
     private float mGapDelta;
     /** Which gap: the zone it began on. */
     @Nullable private TilingInput.Zone mGapZone;
     /** The Workspace the running gap drag resizes. */
     @Nullable private TilingWorkspace mGapWorkspace;
-    /** The render after a gap drag lays the dragged columns out as they are, not pulled whole (see {@link #render}). */
-    private boolean mKeepDragged;
     @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
     @NonNull private final Runnable mSaveNow = this::saveNow;
     @NonNull private final Runnable mReplayBackstop = this::linuxReplayBackstop;
@@ -643,6 +643,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     @NonNull
     public TilingStack snapshot() {
+        // The copy carries each Workspace's bays as last laid out: Overview and the Switcher draw them.
+        for (int number = 1; number <= mStack.workspaceCount(); number++) {
+            TilingWorkspace workspace = mStack.workspace(number);
+            Bays.State state = workspace == null ? null : mBays.get(workspace);
+            if (state != null) mStack.setLayoutState(number, Bays.encode(state));
+        }
         try {
             return TilingStack.fromJson(mStack.toJson());
         } catch (TilingStack.SavedFormException e) {
@@ -748,21 +754,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /**
      * Minimises window {@code windowId} or shows it again ({@link TilingStack#setMinimised}): it
-     * keeps its mark, dimmed, and a tap on the mark (focusing it) shows it. False when nothing changed.
+     * keeps its mark, dimmed, and a tap on the mark (focusing it) shows it. Minimised, it leaves its
+     * bay and its neighbour takes the space; shown again, the loop places it. False when nothing changed.
      */
     public boolean setWindowMinimised(long windowId, boolean minimised) {
         if (mDestroyed) return false;
         if (mView.isResizingGap()) endDragOnChange();
-        Place place = mStack.placeOf(windowId);
-        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
-        // Its column is kept aside, so it comes back at the width it had: a tab group's column is
-        // its shown tab's, and the group comes back showing that tab.
-        int g = workspace == null ? -1 : groupIndexOf(workspace, windowId);
-        long top = g < 0 ? windowId : workspace.groups().get(g).active().id();
-        ScrollingLayoutPolicy.Column column = minimised && workspace != null
-            ? ScrollingColumns.columnOf(mScrolling.get(workspace), top) : null;
         if (!mStack.setMinimised(windowId, minimised)) return false;
-        if (column != null) mMinimisedColumns.put(top, column);
         focusChanged();
         return true;
     }
@@ -778,19 +776,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * Sets the column of Scrolling tile {@code windowId} in the Workspace in front to {@code fraction}
-     * of the viewport, a preset for the orientation ({@link ScrollingLayoutPolicy#setWidthPreset});
-     * false when nothing changed.
+     * The window menu's Window size: tile {@code windowId} of the Workspace in front takes
+     * {@code fraction} of its split (a third, a half, two thirds), or with 1 pushes its neighbour
+     * aside ({@link Bays#withSize}); false when nothing changed.
      */
     public boolean setWindowWidth(long windowId, float fraction) {
         if (mDestroyed) return false;
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        ScrollingLayoutPolicy.State state = workspace == null ? null : mScrolling.get(workspace);
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
         if (state == null) return false;
         if (mView.isResizingGap()) endDragOnChange();
-        ScrollingLayoutPolicy.State next = ScrollingLayoutPolicy.setWidthPreset(state, viewport(), windowId, fraction);
+        Bays.State next = Bays.withSize(state, windowId, fraction, metrics());
         if (next == state) return false;
-        mScrolling.put(workspace, next);
+        mBays.put(workspace, next);
         render();
         scheduleSave();
         return true;
@@ -830,29 +828,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         closeFocused();
     }
 
-    /**
-     * {@code state} with the columns kept aside for {@code workspace}'s windows that are shown again
-     * (#425); each is used once. A window gone, or moved to another Workspace, drops its column.
-     */
-    @Nullable
-    private ScrollingLayoutPolicy.State withRestoredColumns(@NonNull TilingWorkspace workspace,
-                                                            @Nullable ScrollingLayoutPolicy.State state) {
-        if (mMinimisedColumns.isEmpty()) return state;
-        for (java.util.Iterator<Map.Entry<Long, ScrollingLayoutPolicy.Column>> it =
-                mMinimisedColumns.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<Long, ScrollingLayoutPolicy.Column> entry = it.next();
-            TilingWindow window = mStack.window(entry.getKey());
-            if (window == null || window.isFloat()) {
-                it.remove();
-                continue;
-            }
-            if (window.isMinimised() || !workspace.tiledWindows().contains(window)) continue;
-            it.remove();
-            if (state != null && ScrollingColumns.columnOf(state, window.id()) == null)
-                state = ScrollingColumns.withColumn(state, entry.getValue());
-        }
-        return state;
-    }
 
     private static int groupIndexOf(@NonNull TilingWorkspace workspace, long windowId) {
         List<TileGroup> groups = workspace.groups();
@@ -881,20 +856,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * New window here (Split, leader+J): a new terminal, in the focused window's directory, placed
-     * by Auto's rule ({@link AutoPlacement}): a full column halves, a narrower one-window column
-     * stacks when both stay usable, else a new column of the focused column's width right of it.
-     * From Home, on a Float or with nothing focused it is a new window.
+     * Split (leader+J): the focused tile splits with a new terminal in its directory, side by side
+     * where it is wider than tall, else stacked; refused where either half would fall under the
+     * minimum pane (ADR 0048 §2). From Home, on a Float or with nothing focused it is a new window.
      */
     public void split() {
         split(false);
     }
 
-    /**
-     * {@link #split()} along the window's longer side, or the other way when {@code otherWay}
-     * (leader+Shift+J, K2): top over bottom where Split would go side by side and the reverse
-     * (where the other way has no room, Split's own way).
-     */
+    /** {@link #split()} along the tile's longer side, or the other way when {@code otherWay} (leader+Shift+J). */
     private void split(boolean otherWay) {
         if (mDestroyed) return;
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
@@ -905,63 +875,93 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             return;
         }
         if (mView.isResizingGap()) endDragOnChange();
-        ScrollingLayoutPolicy.Viewport viewport = viewport();
-        ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
-        if (before == null) before = ScrollingColumns.sync(workspace, ScrollingColumns.decode(workspace.layoutState()), viewport);
-        if (otherWay) {
-            splitOtherWay(workspace, before, viewport, focused);
-            return;
-        }
-        int g = groupIndexOf(workspace, focused);
-        boolean tabGroup = g >= 0 && workspace.groups().get(g).mode() == TileGroup.Mode.TABS
-            && workspace.groups().get(g).windows().size() > 1;
-        float[] min = usableMinimum(focused);
-        AutoPlacement.Decision decision = AutoPlacement.place(before, viewport, focused, tabGroup, min[0], min[1]);
-        long opened = openShellTile(null, false);
-        if (opened == TilingStack.NO_WINDOW || opened == focused) {
-            focusChanged();
-            return;
-        }
-        if (decision.step == AutoPlacement.Step.STACK && mStack.stack(opened, focused)) {
-            focusChanged();
-            return;
-        }
-        // Beside: the stack opened it a column of its own right of the focused one's.
-        ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
-        mScrolling.put(workspace, AutoPlacement.settle(decision, synced, viewport, focused, opened));
-        focusChanged();
+        Bays.Metrics metrics = metrics();
+        Bays.State before = baysOf(workspace, metrics);
+        Bays.Placed at = placedOf(before, focused, metrics);
+        boolean beside = at == null || at.right - at.left >= at.bottom - at.top;
+        if (otherWay) beside = !beside;
+        // Split's own way where the other has no room.
+        if (Bays.split(before, focused, SPLIT_PROBE, beside, metrics) == null) beside = !beside;
+        splitThe(beside, workspace, before, metrics, focused);
     }
 
-    /** Leader+Shift+J: the opposite of the longer-side split where it has room ({@link ScrollingLayoutPolicy#otherWay}). */
-    private void splitOtherWay(@NonNull TilingWorkspace workspace, @NonNull ScrollingLayoutPolicy.State before,
-                               @NonNull ScrollingLayoutPolicy.Viewport viewport, long focused) {
-        ScrollingLayoutPolicy.SplitWay way = ScrollingLayoutPolicy.otherWay(before, viewport, focused,
-            ScrollingLayoutPolicy.splitWay(before, viewport, focused));
+
+    /**
+     * The window menu's Split (spec "The tiling wall"): the focused tile splits side by side
+     * ({@code beside}) or stacked with a new terminal. False when nothing tiled is focused or the
+     * halves would fall under the minimum pane.
+     */
+    public boolean splitFocused(boolean beside) {
+        if (mDestroyed) return false;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        long focused = workspace == null ? TilingStack.NO_WINDOW : mStack.focusedWindowId();
+        TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
+        if (workspace == null || window == null || window.isFloat() || window.isMinimised()) return false;
+        if (mView.isResizingGap()) endDragOnChange();
+        Bays.Metrics metrics = metrics();
+        Bays.State before = baysOf(workspace, metrics);
+        return splitThe(beside, workspace, before, metrics, focused);
+    }
+
+    /** An id no window has, to ask whether a split would fit before a terminal is opened for it. */
+    private static final long SPLIT_PROBE = Long.MIN_VALUE + 1;
+
+    /**
+     * Opens a new terminal beside ({@code beside}) or under {@code focused}, in its bay; refused,
+     * with nothing opened, where either half would fall under the minimum pane.
+     */
+    private boolean splitThe(boolean beside, @NonNull TilingWorkspace workspace, @NonNull Bays.State before,
+                             @NonNull Bays.Metrics metrics, long focused) {
+        if (Bays.split(before, focused, SPLIT_PROBE, beside, metrics) == null) return false;
         long opened = openShellTile(null, false);
         if (opened == TilingStack.NO_WINDOW || opened == focused) {
             focusChanged();
-            return;
+            return false;
         }
-        if (way == ScrollingLayoutPolicy.SplitWay.STACK && mStack.stack(opened, focused)) {
-            focusChanged();
-            return;
-        }
-        ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
-        mScrolling.put(workspace, ScrollingLayoutPolicy.splitBeside(synced, viewport, focused, opened));
+        Bays.State split = Bays.split(Bays.remove(before, opened), focused, opened, beside, metrics);
+        if (split != null) mBays.put(workspace, split);
         focusChanged();
+        return true;
     }
 
     /**
-     * The usable minimum, in px, for the focused window and a new terminal beside it: the larger
-     * width and height of the two ({@link #minimumOf}).
+     * The bays of {@code workspace}: as last laid out, else read from its saved state, brought up to
+     * the stack's tiles now.
      */
     @NonNull
-    private float[] usableMinimum(long focused) {
-        float[] cell = cellSize();
-        float[] own = minimumOf(focused, cell);
-        float[] shell = minimumOf(TilingStack.NO_WINDOW, cell);
-        return new float[] {Math.max(own[0], shell[0]), Math.max(own[1], shell[1])};
+    private Bays.State baysOf(@NonNull TilingWorkspace workspace, @NonNull Bays.Metrics metrics) {
+        Bays.State before = mBays.get(workspace);
+        if (before == null) before = Bays.decode(workspace.layoutState());
+        return Bays.sync(Bays.tilesOf(workspace), before, focusedTileOf(workspace), metrics);
     }
+
+    /** {@code id}'s place in {@code state} laid out in {@code metrics}; null when it has none. */
+    @Nullable
+    private static Bays.Placed placedOf(@NonNull Bays.State state, long id, @NonNull Bays.Metrics metrics) {
+        for (Bays.Placed p : Bays.arrange(state, metrics).placed) if (p.id == id) return p;
+        return null;
+    }
+
+
+    /** The focused tiled window of {@code workspace}, or {@link Bays#NONE}. */
+    private static long focusedTileOf(@NonNull TilingWorkspace workspace) {
+        TilingWindow focused = workspace.focusedWindow();
+        return focused != null && !focused.isFloat() && !focused.isMinimised() ? focused.id() : Bays.NONE;
+    }
+
+    /** The bays' room now: the viewport as laid out with the keyboard down, and the least pane. */
+    @NonNull
+    private Bays.Metrics metrics() {
+        ScrollingLayoutPolicy.Viewport viewport = viewport();
+        float[] cell = cellSize();
+        return new Bays.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
+            MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]);
+    }
+
+    /** The least pane a manual split leaves (Proposed): about 20 columns by 6 rows. */
+    private static final int MIN_PANE_COLUMNS = 20;
+    private static final int MIN_PANE_ROWS = 6;
+
 
     // ---- the chord table's moves (round 3, K1-K10) -----------------------------------------------
 
@@ -973,52 +973,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * Leader+[ and ] (K3, {@link TilingStack#consumeOrExpel}): the column a window joins keeps its
-     * width; a window leaving a stack and the stack keep the stack's.
+     * Leader+[ and ] (K3, {@link TilingStack#consumeOrExpel}): the stack's groups change; the bays
+     * keep each window where it stands.
      */
     private void consumeOrExpelFront(int step) {
         long id = mStack.focusedWindowId();
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        if (workspace == null || id == TilingStack.NO_WINDOW) return;
+        if (!isWorkspaceInFront() || id == TilingStack.NO_WINDOW) return;
         if (mView.isResizingGap()) endDragOnChange();
-        int g = groupIndexOf(workspace, id);
-        if (g < 0) return;
-        TileGroup group = workspace.groups().get(g);
-        ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
-        // The column whose width the result keeps: the stack being left, or the neighbour joined.
-        ScrollingLayoutPolicy.Column kept = null;
-        long other = TilingStack.NO_WINDOW;
-        if (before != null) {
-            if (group.windows().size() > 1) {
-                kept = ScrollingColumns.columnOf(before, group.windows().get(0).id());
-                other = group.windows().get(0).id() == id ? group.windows().get(1).id() : group.windows().get(0).id();
-            } else if (g + step >= 0 && g + step < workspace.groups().size()) {
-                kept = ScrollingColumns.columnOf(before, workspace.groups().get(g + step).windows().get(0).id());
-            }
-        }
-        if (!mStack.consumeOrExpel(id, step)) return;
-        if (before != null && kept != null) {
-            ScrollingLayoutPolicy.Viewport viewport = viewport();
-            ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
-            synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, id, kept.widthFraction, kept.preset);
-            if (other != TilingStack.NO_WINDOW) {
-                synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, other, kept.widthFraction, kept.preset);
-            }
-            mScrolling.put(workspace, synced);
-        }
-        focusChanged();
+        if (mStack.consumeOrExpel(id, step)) focusChanged();
     }
 
-    /**
-     * The width each column had before leader+Shift+F made it full (K8): the column's, kept under
-     * every window it holds, so focus moving within a stack still finds it; a window's entry goes
-     * when it closes, and the column's when the toggle gives the width back.
-     */
-    @NonNull private final Map<Long, ScrollingLayoutPolicy.Column> mBeforeFullWidth = new HashMap<>();
+
+    /** The share of a bay a resize key moves an edge by. */
+    static final float NUDGE = 0.1f;
+    /** The sizes the width keys step through: a third, a half, two thirds. */
+    private static final float[] SIZE_STEPS = {1f / 3f, 0.5f, 2f / 3f};
 
     /**
-     * The keys' resizes (K1, K8): under Scrolling the focused column's width steps (R), moves by a
-     * tenth (minus, equals) or goes full and back, and a stacked window's height moves by a tenth.
+     * The keys' resizes (K1, K8): narrower, wider, shorter and taller push the focused window's own
+     * edge by a tenth of the bay ({@link Bays#nudge}); the width keys step its Window size; full
+     * width maximises it and back.
      */
     private void resizeFront(@NonNull TilingInput.Command command) {
         long id = mStack.focusedWindowId();
@@ -1026,58 +1000,41 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
         if (workspace == null || window == null || window.isFloat()) return;
         if (mView.isResizingGap()) endDragOnChange();
-        float nudge = ScrollingLayoutPolicy.NUDGE;
-        ScrollingLayoutPolicy.State state = mScrolling.get(workspace);
+        if (command == TilingInput.Command.FULL_WIDTH) {
+            toggleWindowMaximised(id);
+            return;
+        }
+        Bays.State state = mBays.get(workspace);
         if (state == null) return;
-        ScrollingLayoutPolicy.Viewport viewport = viewport();
-        ScrollingLayoutPolicy.State next;
+        Bays.Metrics metrics = metrics();
+        float across = NUDGE * metrics.width / Math.max(1, Bays.baysShown(metrics.width, mDensity, metrics.gap));
+        float down = NUDGE * metrics.height;
+        Bays.State next;
         switch (command) {
-            case WIDTH_NEXT: next = ScrollingLayoutPolicy.cycleWidth(state, viewport, id, 1); break;
-            case WIDTH_PREVIOUS: next = ScrollingLayoutPolicy.cycleWidth(state, viewport, id, -1); break;
-            case NARROWER: next = ScrollingLayoutPolicy.nudgeWidth(state, viewport, id, -nudge); break;
-            case WIDER: next = ScrollingLayoutPolicy.nudgeWidth(state, viewport, id, nudge); break;
-            case SHORTER: next = ScrollingLayoutPolicy.nudgeHeight(state, viewport, id, -nudge); break;
-            case TALLER: next = ScrollingLayoutPolicy.nudgeHeight(state, viewport, id, nudge); break;
-            case FULL_WIDTH: {
-                ScrollingLayoutPolicy.Column column = ScrollingColumns.columnContaining(state, id);
-                if (column == null) return;
-                ScrollingLayoutPolicy.Column was = mBeforeFullWidth.get(id);
-                for (int row = 0; row < column.windowCount(); row++) mBeforeFullWidth.remove(column.windowAt(row));
-                if (column.widthFraction >= 1f && was != null) {
-                    next = ScrollingLayoutPolicy.withWidthOf(state, viewport, id, was.widthFraction, was.preset);
-                } else {
-                    if (column.widthFraction < 1f) {
-                        for (int row = 0; row < column.windowCount(); row++) mBeforeFullWidth.put(column.windowAt(row), column);
-                    }
-                    next = ScrollingLayoutPolicy.withWidthOf(state, viewport, id, 1f, true);
-                }
+            case NARROWER: next = Bays.nudge(state, id, true, -across, metrics); break;
+            case WIDER: next = Bays.nudge(state, id, true, across, metrics); break;
+            case SHORTER: next = Bays.nudge(state, id, false, -down, metrics); break;
+            case TALLER: next = Bays.nudge(state, id, false, down, metrics); break;
+            case WIDTH_NEXT:
+            case WIDTH_PREVIOUS: {
+                int step = command == TilingInput.Command.WIDTH_NEXT ? 1 : -1;
+                int at = Math.floorMod(mSizeStep.getOrDefault(id, 1) + step, SIZE_STEPS.length);
+                mSizeStep.put(id, at);
+                next = Bays.withSize(state, id, SIZE_STEPS[at], metrics);
                 break;
             }
             default: return;
         }
         if (next == state) return;
-        mScrolling.put(workspace, next);
+        mBays.put(workspace, next);
         render();
         scheduleSave();
     }
 
-    /** How many windows hold a full-width toggle's width to give back, for tests. */
-    int fullWidthEntriesForTest() {
-        return mBeforeFullWidth.size();
-    }
+    /** The size step each window's width keys last took ({@link #SIZE_STEPS}), by window. */
+    @NonNull private final Map<Long, Integer> mSizeStep = new HashMap<>();
 
-    /** Leader+C (K9): the strip scrolls the focused column to the middle. */
-    private void centreFront() {
-        long id = mStack.focusedWindowId();
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        ScrollingLayoutPolicy.State state = workspace == null ? null : mScrolling.get(workspace);
-        if (state == null || id == TilingStack.NO_WINDOW) return;
-        ScrollingLayoutPolicy.State next = ScrollingLayoutPolicy.centre(state, viewport(), id);
-        if (next.scroll == state.scroll) return;
-        mScrolling.put(workspace, next);
-        render();
-        scheduleSave();
-    }
+
 
     /** Leader+O (K7): the focused tile floats and pins to every Workspace, as the window menu's Float and pin. */
     private void popOutFront() {
@@ -1920,16 +1877,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return false;
         switch (command) {
             case LEFT:
-                if (isWorkspaceInFront() && mStack.focusLeft()) focusChanged();
+                moveFocus(Bays.LEFT);
                 return true;
             case RIGHT:
-                if (isWorkspaceInFront() && mStack.focusRight()) focusChanged();
+                moveFocus(Bays.RIGHT);
                 return true;
             case UP:
-                moveVertically(mStack.focusUp());
+                moveFocus(Bays.UP);
                 return true;
             case DOWN:
-                moveVertically(mStack.focusDown());
+                moveFocus(Bays.DOWN);
                 return true;
             case WORKSPACE_UP:
                 stepPlace(-1);
@@ -1956,7 +1913,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 resizeFront(command);
                 return true;
             case CENTRE:
-                centreFront();
+                // The view rests on whole bays: there is nothing to centre.
                 return true;
             case FOCUS_FIRST:
             case FOCUS_LAST:
@@ -2102,11 +2059,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         placeChanged();
     }
 
-    /**
-     * Window {@code windowId} carried in navigation mode and let go on the page of Workspace
-     * {@code level} as {@code drop} says ({@link NavigationDrop}). False when nothing changed.
-     */
-    @VisibleForTesting
     boolean dropWindow(long windowId, int level, @NonNull NavigationDrop.Drop drop) {
         TilingWindow window = mStack.window(windowId);
         if (window == null || window.isFloat() || level < 1) return false;
@@ -2115,9 +2067,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 return mStack.joinTab(windowId, drop.targetId);
             case COLUMN:
                 if (drop.targetId == NavigationDrop.NO_WINDOW) return mStack.moveWindow(windowId, Place.workspace(level));
-                return tileBeside(windowId, drop.targetId, drop.side);
+                return placeDropped(windowId, drop.targetId, drop.side, true);
             case SIDE:
-                return tileBeside(windowId, drop.targetId, drop.side);
+                return placeDropped(windowId, drop.targetId, drop.side, false);
             default:
                 return false;
         }
@@ -2125,40 +2077,42 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /**
      * Window {@code windowId} takes {@code side} of {@code targetId}, moving to its Workspace first:
-     * under Scrolling left and right are a column of its own beside the target's, top and bottom
-     * stack it into the target's column.
+     * {@code targetId}'s pane splits with it on that side ({@link Bays#placeBeside}); or, dropped in
+     * the gap between bays ({@code newBay}), it becomes a bay of its own beside {@code targetId}'s.
      */
-    private boolean tileBeside(long windowId, long targetId, @NonNull NavigationDrop.Side side) {
+    private boolean placeDropped(long windowId, long targetId, @NonNull NavigationDrop.Side side, boolean newBay) {
         Place place = mStack.placeOf(targetId);
         if (place == null || place.isHome() || windowId == targetId) return false;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
         if (workspace == null) return false;
-        boolean across = side == NavigationDrop.Side.LEFT || side == NavigationDrop.Side.RIGHT;
-        if (!across) {
-            return side == NavigationDrop.Side.TOP ? mStack.stackAbove(windowId, targetId)
-                : mStack.stack(windowId, targetId);
+        if (!place.equals(mStack.placeOf(windowId)) && !mStack.moveWindow(windowId, place)) return false;
+        // A window that shared a tile leaves it first: it lands as a window of its own.
+        int group = groupIndexOf(workspace, windowId);
+        if (group >= 0 && workspace.groups().get(group).windows().size() > 1) mStack.moveWithin(windowId, group + 1);
+        Bays.Metrics metrics = metrics();
+        Bays.State bays = baysOf(workspace, metrics);
+        Bays.State placed;
+        if (newBay) {
+            placed = Bays.newBayBeside(bays, targetId, windowId, side == NavigationDrop.Side.LEFT, metrics);
+        } else {
+            int to;
+            switch (side) {
+                case LEFT: to = Bays.SIDE_LEFT; break;
+                case TOP: to = Bays.SIDE_TOP; break;
+                case RIGHT: to = Bays.SIDE_RIGHT; break;
+                default: to = Bays.SIDE_BOTTOM; break;
+            }
+            placed = Bays.placeBeside(bays, targetId, windowId, to, metrics);
         }
-        boolean moved = false;
-        if (!place.equals(mStack.placeOf(windowId))) {
-            if (!mStack.moveWindow(windowId, place)) return false;
-            moved = true;
-        }
-        boolean first = side == NavigationDrop.Side.LEFT || side == NavigationDrop.Side.TOP;
-        int target = groupIndexOf(workspace, targetId);
-        int own = groupIndexOf(workspace, windowId);
-        if (target < 0 || own < 0) return moved;
-        // Counted once the window has left its slot (TilingStack#moveWithin).
-        int index = target + (first ? 0 : 1);
-        if (workspace.groups().get(own).windows().size() == 1 && own < index) index--;
-        boolean reordered = mStack.moveWithin(windowId, index);
-        return reordered || moved;
+        mBays.put(workspace, placed);
+        return true;
     }
 
     // ---- the view's listener ---------------------------------------------------------------------
 
     @Override
     public void onEdgeHold(@NonNull TilingInput.Zone zone) {
-        if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP || zone.kind == TilingInput.Zone.Kind.STACK_GAP) {
+        if (zone.kind == TilingInput.Zone.Kind.EDGE) {
             holdOnGap(zone);
             return;
         }
@@ -2176,50 +2130,71 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * A hold on a gap acts on that gap: the window beside it on the held side takes the focus;
-     * once it has it, a column gap goes on stepping that way, a stack gap has no further to go.
+     * A hold on an edge acts on it: the window beside it on the held side takes the focus; once it
+     * has it, the hold goes on stepping that way.
      */
     private void holdOnGap(@NonNull TilingInput.Zone zone) {
-        ScrollingLayoutPolicy.State state = frontState();
-        if (state == null) return;
-        long target = TilingInput.gapTarget(state, zone);
-        if (target == ScrollingLayoutPolicy.NO_WINDOW) return;
-        if (target != state.focusedWindow) {
+        long target = edgeTarget(zone);
+        if (target == Bays.NONE) return;
+        if (target != mStack.focusedWindowId()) {
             if (mStack.focusWindow(target)) focusChanged();
-        } else if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP) {
+        } else {
             stepToward(zone.side);
         }
     }
 
+    /** The window on the held side of edge {@code zone} that touches it, or {@link Bays#NONE}. */
+    private long edgeTarget(@NonNull TilingInput.Zone zone) {
+        if (zone.kind != TilingInput.Zone.Kind.EDGE) return Bays.NONE;
+        TilingDesktopView.Page page = isWorkspaceInFront() ? mView.pageAt(currentLevel()) : null;
+        if (page == null || zone.column < 0 || zone.column >= page.mEdges.size()) return Bays.NONE;
+        Bays.Edge edge = page.mEdges.get(zone.column);
+        boolean firstSide = zone.side == BorderDrag.Border.LEFT || zone.side == BorderDrag.Border.TOP;
+        long focused = mStack.focusedWindowId();
+        if (edge.touches(focused) && edge.onFirstSide(focused) == firstSide) return focused;
+        Bays.State state = mBays.get(mStack.workspace(currentLevel()));
+        if (state == null) return Bays.NONE;
+        long[] ids = state.bays.get(edge.bay).windows();
+        // The nearest of that side: the last of the first side, the first of the second.
+        long pick = Bays.NONE;
+        for (long id : ids) {
+            if (!edge.touches(id) || edge.onFirstSide(id) != firstSide) continue;
+            pick = id;
+            if (!firstSide) break;
+        }
+        return pick;
+    }
+
     @Override
     public boolean canStep(@NonNull TilingInput.Zone zone) {
-        if (zone.kind == TilingInput.Zone.Kind.COLUMN_GAP || zone.kind == TilingInput.Zone.Kind.STACK_GAP) {
-            ScrollingLayoutPolicy.State state = frontState();
-            if (state == null) return false;
-            long target = TilingInput.gapTarget(state, zone);
-            if (target == ScrollingLayoutPolicy.NO_WINDOW) return false;
-            if (target != state.focusedWindow) return true;
-            return zone.kind == TilingInput.Zone.Kind.COLUMN_GAP && canStep(zone.side);
+        if (zone.kind == TilingInput.Zone.Kind.EDGE) {
+            long target = edgeTarget(zone);
+            if (target == Bays.NONE) return false;
+            return target != mStack.focusedWindowId() || canStep(zone.side);
         }
         return canStep(zone.side);
     }
 
     private boolean canStep(@NonNull BorderDrag.Border side) {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        long id = mStack.focusedWindowId();
         int level = currentLevel();
+        int direction;
         switch (side) {
-            case TOP:
-                return level > (mHasHome ? 0 : 1) || focusedRow() == 1;
-            case BOTTOM:
-                return level < mStack.workspaceCount() || focusedRow() == 0 && focusedColumnHeight() > 1;
-            case LEFT:
-                return focusedColumn() > 0;
-            case RIGHT: {
-                ScrollingLayoutPolicy.State state = frontState();
-                return state != null && focusedColumn() >= 0 && focusedColumn() < state.columnCount() - 1;
-            }
-            default:
-                return false;
+            case TOP: direction = Bays.UP; break;
+            case BOTTOM: direction = Bays.DOWN; break;
+            case LEFT: direction = Bays.LEFT; break;
+            case RIGHT: direction = Bays.RIGHT; break;
+            default: return false;
         }
+        long to = state == null || state.bayOf(id) < 0 ? Bays.EDGE : Bays.neighbour(state, id, direction, metrics());
+        if (to == Bays.EDGE) {
+            if (direction == Bays.UP) return level > (mHasHome ? 0 : 1);
+            if (direction == Bays.DOWN) return level < mStack.workspaceCount();
+            return false;
+        }
+        return to != Bays.NONE;
     }
 
     @Override
@@ -2441,53 +2416,50 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public void onGapDragBegin(@NonNull TilingInput.Zone zone) {
         clearGapDrag();
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        // A full-screen or maximised window stands over the gaps: nothing there to drag.
-        if (mDestroyed || workspace == null || mStack.fullScreenWindow(currentLevel()) != null
-            || maximisedOf(workspace) != TilingStack.NO_WINDOW) return;
-        ScrollingLayoutPolicy.Viewport viewport = viewport();
-        GapPreview plan;
-        {
-            ScrollingLayoutPolicy.State state = frontState();
-            if (state == null) return;
-            ScrollingLayoutPolicy.Layout layout = ScrollingLayoutPolicy.layout(state, viewport);
-            float room = Math.max(0f, viewport.height - Math.min(viewport.gap, viewport.height));
-            plan = zone.kind == TilingInput.Zone.Kind.STACK_GAP
-                ? GapPreview.stackGap(layout, zone.column, ScrollingLayoutPolicy.MIN_TOP_SHARE * room)
-                : GapPreview.columnGap(layout, zone.column,
-                    ScrollingLayoutPolicy.widthPx(ScrollingLayoutPolicy.MIN_WIDTH_FRACTION, viewport),
-                    ScrollingLayoutPolicy.widthPx(1f, viewport));
-            mGapBase = state;
+        // A full-screen or maximised window stands over the edges: nothing there to drag.
+        if (mDestroyed || workspace == null || zone.kind != TilingInput.Zone.Kind.EDGE
+            || mStack.fullScreenWindow(currentLevel()) != null || maximisedOf(workspace) != TilingStack.NO_WINDOW) {
+            return;
         }
+        TilingDesktopView.Page page = mView.pageAt(currentLevel());
+        Bays.State state = mBays.get(workspace);
+        if (state == null || zone.column < 0 || zone.column >= page.mEdges.size()) return;
+        mGapBase = state;
+        mGapEdge = page.mEdges.get(zone.column);
         mGapWorkspace = workspace;
         mGapZone = zone;
-        mGapPlan = plan;
         mGapDelta = 0f;
-        mView.beginGapPreview(plan);
     }
 
     /**
-     * The drag has moved {@code dx}, {@code dy} px from where the finger went down: the gap follows
-     * as far as its plan allows and the frames follow it ({@link TilingDesktopView#previewGap}),
-     * moved and cut without a layout, so no terminal grid or Linux app resizes until the finger
-     * lifts (ADR 0019, round 3). Nothing is allocated here: this runs per touch move.
+     * The drag has moved {@code dx}, {@code dy} px from where the finger went down. Its first
+     * movement chooses the window that changes, the one behind the finger, for the whole drag
+     * ({@link Bays#beginDrag}); then the frames follow ({@link TilingDesktopView#previewGap}), moved
+     * and cut without a layout, so no terminal grid or Linux app resizes until the finger lifts
+     * (ADR 0019). Past its first movement nothing is allocated here.
      */
     @Override
     public void onGapDrag(@NonNull TilingInput.Zone zone, float dx, float dy) {
-        GapPreview plan = mGapPlan;
-        if (mDestroyed || plan == null) return;
-        mGapDelta = plan.delta(dx, dy);
+        if (mDestroyed || mGapBase == null || mGapEdge == null) return;
+        if (mGapPlan == null) {
+            float along = mGapEdge.horizontal ? dy : dx;
+            if (along == 0f) return;
+            Bays.Metrics metrics = metrics();
+            mGapDrag = Bays.beginDrag(mGapBase, mGapEdge, along > 0f ? 1 : -1, metrics);
+            mGapPlan = PushPreview.of(mGapDrag, mGapBase, metrics);
+            mView.beginGapPreview(mGapPlan);
+        }
+        mGapDelta = mGapPlan.delta(dx, dy);
         mView.previewGap(mGapDelta);
     }
 
-    /** Whether {@code workspace} no longer holds the windows the running gap drag began with. */
+    /** Whether {@code workspace} no longer holds the windows the running edge drag began with. */
     private boolean windowsChanged(@NonNull TilingWorkspace workspace) {
-        if (mGapPlan == null) return false;
-        if (mGapBase == null) return true;
+        if (mGapBase == null) return false;
         Set<Long> now = new HashSet<>();
-        // A minimised window has no column, so it is not among the dragged state's.
-        for (TilingWindow window : workspace.tiledWindows()) if (!window.isMinimised()) now.add(window.id());
+        for (long[] tile : Bays.tilesOf(workspace)) now.add(tile[0]);
         Set<Long> then = new HashSet<>();
-        for (long id : mGapBase.windowIdsInOrder()) then.add(id);
+        for (long id : mGapBase.windows()) then.add(id);
         return !now.equals(then);
     }
 
@@ -2501,20 +2473,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         scheduleSave();
     }
 
-    /** Keeps what the running drag made: the dragged columns, a stack's share, or a split's ratio. */
+    /** Keeps what the running drag made: the push, or the new home. */
     private boolean commitGapDrag() {
         TilingWorkspace workspace = mGapWorkspace;
-        TilingInput.Zone zone = mGapZone;
+        Bays.Drag drag = mGapDrag;
         float d = mGapDelta;
         boolean committed = false;
-        if (workspace != null && zone != null && d != 0f) {
-            ScrollingLayoutPolicy.Viewport viewport = viewport();
-            if (mGapBase != null) {
-                mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
-                    ? ScrollingLayoutPolicy.resizeStackGap(mGapBase, viewport, zone.column, d)
-                    : ScrollingLayoutPolicy.resizeFromGap(mGapBase, viewport, zone.column, d));
-                committed = true;
-            }
+        if (workspace != null && drag != null && d != 0f) {
+            mBays.put(workspace, drag.to(d));
+            committed = true;
         }
         clearGapDrag();
         return committed;
@@ -2522,6 +2489,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     private void clearGapDrag() {
         mGapBase = null;
+        mGapEdge = null;
+        mGapDrag = null;
         mGapPlan = null;
         mGapZone = null;
         mGapDelta = 0f;
@@ -2531,73 +2500,75 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** The finger lifted: one layout lays the dragged frames out at their new sizes, and each resizes once. */
     @Override
     public void onGapDragEnd() {
-        if (mGapPlan == null) return;
+        if (mGapPlan == null) {
+            clearGapDrag();
+            return;
+        }
         if (!commitGapDrag()) {
             // Nothing moved: the frames go back where they stand.
             render();
             return;
         }
-        mKeepDragged = true;
-        try {
-            render();
-        } finally {
-            mKeepDragged = false;
-        }
+        render();
         scheduleSave();
     }
 
+    /** A double tap on an edge's handle undoes its pushes; home stays where it is ({@link Bays#unpush}). */
     @Override
     public void onGapSnap(@NonNull TilingInput.Zone zone) {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        if (mDestroyed || workspace == null) return;
-        ScrollingLayoutPolicy.State state = frontState();
-        if (state == null) return;
-        mScrolling.put(workspace, zone.kind == TilingInput.Zone.Kind.STACK_GAP
-            ? ScrollingLayoutPolicy.doubleTapStackGap(state, viewport(), zone.column)
-            : ScrollingLayoutPolicy.doubleTapGap(state, viewport(), zone.column));
+        if (mDestroyed || workspace == null || zone.kind != TilingInput.Zone.Kind.EDGE) return;
+        Bays.State state = mBays.get(workspace);
+        TilingDesktopView.Page page = mView.pageAt(currentLevel());
+        if (state == null || zone.column < 0 || zone.column >= page.mEdges.size()) return;
+        mBays.put(workspace, Bays.unpush(state, page.mEdges.get(zone.column)));
         render();
         scheduleSave();
     }
 
     // ---- moves -----------------------------------------------------------------------------------
 
-    private void moveVertically(boolean moved) {
-        if (moved) placeChanged();
+    /**
+     * Focus moves {@code direction} by the bays' shape ({@link Bays#neighbour}): inside the bay,
+     * left or right on to the next bay, up or down past the bay's top or bottom to the place above
+     * or below (Home at the top). On Home, or on a Float, the stack's own order moves it.
+     */
+    private void moveFocus(int direction) {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        long id = mStack.focusedWindowId();
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (state == null || window == null || window.isFloat() || state.bayOf(id) < 0) {
+            if (direction == Bays.UP) {
+                if (mStack.focusUp()) placeChanged();
+            } else if (direction == Bays.DOWN) {
+                if (mStack.focusDown()) placeChanged();
+            } else if (isWorkspaceInFront() && (direction == Bays.LEFT ? mStack.focusLeft() : mStack.focusRight())) {
+                focusChanged();
+            }
+            return;
+        }
+        long to = Bays.neighbour(state, id, direction, metrics());
+        if (to == Bays.EDGE) {
+            stepPlace(direction == Bays.UP ? -1 : 1);
+        } else if (to != Bays.NONE && mStack.focusWindow(to)) {
+            focusChanged();
+        }
     }
 
     /**
-     * Leader+Shift+left or right (round 3, {@link TilingStack#moveSideways}): a window stacked in a
-     * column joins the column beside it when that has room, else leaves as a column of its own;
-     * the column it joins keeps its width, and the column it leaves (and, leaving, its own) keeps
-     * the stack's. Any other tile swaps with its neighbour.
+     * Leader+Shift+left or right (round 3): the focused window trades places with its neighbour that
+     * way, by the bays' shape, each keeping the other's size ({@link Bays#swap}).
      */
     private void moveFrontSideways(int step) {
         long id = mStack.focusedWindowId();
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        if (workspace == null || id == TilingStack.NO_WINDOW) return;
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        if (state == null || id == TilingStack.NO_WINDOW) return;
         if (mView.isResizingGap()) endDragOnChange();
-        int g = groupIndexOf(workspace, id);
-        TileGroup group = g < 0 ? null : workspace.groups().get(g);
-        boolean stacked = group != null && group.mode() == TileGroup.Mode.STACK && group.windows().size() > 1;
-        long mate = TilingStack.NO_WINDOW;
-        if (stacked) mate = group.windows().get(0).id() == id ? group.windows().get(1).id() : group.windows().get(0).id();
-        ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
-        ScrollingLayoutPolicy.Column stack = stacked ? ScrollingColumns.columnContaining(before, id) : null;
-        TileGroup beside = stacked && g + step >= 0 && g + step < workspace.groups().size()
-            ? workspace.groups().get(g + step) : null;
-        ScrollingLayoutPolicy.Column joined = beside == null ? null
-            : ScrollingColumns.columnContaining(before, beside.windows().get(0).id());
-        if (!mStack.moveSideways(id, step)) return;
-        if (stack != null && before != null) {
-            ScrollingLayoutPolicy.Viewport viewport = viewport();
-            ScrollingLayoutPolicy.State synced = ScrollingColumns.sync(workspace, before, viewport);
-            synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, mate, stack.widthFraction, stack.preset);
-            boolean consumed = groupIndexOf(workspace, id) != groupIndexOf(workspace, mate)
-                && mStack.window(id) != null && groupSize(workspace, id) > 1;
-            ScrollingLayoutPolicy.Column own = consumed && joined != null ? joined : stack;
-            synced = ScrollingLayoutPolicy.withWidthOf(synced, viewport, id, own.widthFraction, own.preset);
-            mScrolling.put(workspace, synced);
-        }
+        long other = Bays.neighbour(state, id, step < 0 ? Bays.LEFT : Bays.RIGHT, metrics());
+        if (other < 0) return;
+        mBays.put(workspace, Bays.swap(state, id, other));
         focusChanged();
     }
 
@@ -2650,10 +2621,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         else focusChanged();
     }
 
-    /** Leader+Shift+Enter (round 3): a new terminal left of the focused window; from Home in a new Workspace. */
+    /**
+     * Leader+Shift+Enter: a new terminal in a new bay left of the focused one (ADR 0048: the manual
+     * keys keep a new bay to the left); from Home a new window as ever.
+     */
     private void openTerminalLeft() {
         Place before = mStack.current();
-        openShellTile(null, true);
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        Bays.Metrics metrics = workspace == null ? null : metrics();
+        Bays.State bays = workspace == null ? null : baysOf(workspace, metrics);
+        long opened = openShellTile(null, true);
+        if (bays != null && opened != TilingStack.NO_WINDOW && mStack.workspace(currentLevel()) == workspace) {
+            mBays.put(workspace, Bays.newBay(Bays.remove(bays, opened), opened, true));
+        }
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
     }
@@ -2745,7 +2725,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mLinux.remove(id);
         mLinuxWaiting.remove(id);
         mRelaunch.forget(id);
-        mBeforeFullWidth.remove(id);
+        mSizeStep.remove(id);
         int before = currentLevel();
         if (!mStack.close(id)) return;
         if (currentLevel() != before) placeChanged();
@@ -2847,19 +2827,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mHeldLevels = heldLevels;
         Set<Integer> liveLevels = new HashSet<>();
         Map<Long, TilingDesktopView.WindowFrame> liveFrames = new HashMap<>();
-        Map<TilingWorkspace, ScrollingLayoutPolicy.State> states = new IdentityHashMap<>();
+        Map<TilingWorkspace, Bays.State> states = new IdentityHashMap<>();
+        Bays.Metrics metrics = metrics();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
             // If the Workspace's windows changed under a running gap drag, the drag ends, keeping what it dragged.
             if (workspace == mGapWorkspace && windowsChanged(workspace)) endDragOnChange();
-            ScrollingLayoutPolicy.State before = mScrolling.get(workspace);
-            if (before == null) before = ScrollingColumns.decode(workspace.layoutState());
-            before = withRestoredColumns(workspace, before);
-            // The release of a gap drag lays out the dragged state as it is: sync would pull the
-            // focused column whole and slide the gap out from under the finger.
-            ScrollingLayoutPolicy.State state = number == current && mKeepDragged
-                && mScrolling.containsKey(workspace) ? before : ScrollingColumns.sync(workspace, before, viewport);
+            Bays.State state = baysOf(workspace, metrics);
             states.put(workspace, state);
             if (!heldLevels.contains(number)) continue;
             liveLevels.add(number);
@@ -2868,28 +2843,41 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             page.setViewport(fullScreen != null);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = mNavigating && fullScreen == null ? mView.panScroll(number) : Float.NaN;
-            ScrollingLayoutPolicy.State shownState = Float.isNaN(slid) ? state
-                : ScrollingColumns.withScroll(state, slid);
+            Bays.Arranged arranged = Bays.arrange(state, metrics);
+            float scroll = Float.isNaN(slid) ? arranged.scroll : slid;
             ScrollingLayoutPolicy.Layout layout = fullScreen != null
                 ? ScrollingLayoutPolicy.single(fullScreen.id(), mView.fullRoomWidth(), mView.fullRoomHeight())
-                : ScrollingLayoutPolicy.layout(state, viewport);
+                : arranged.layout();
             // Maximised (#425): the focused window alone over the room, the bar still shown.
             long maximised = fullScreen != null ? TilingStack.NO_WINDOW : maximisedOf(workspace);
             ScrollingLayoutPolicy.Layout maxed = maximised == TilingStack.NO_WINDOW ? layout
-                : MaximisedLayout.over(layout, maximised, shownState.scroll, viewport.width, viewport.height);
+                : MaximisedLayout.over(layout, maximised, scroll, viewport.width, viewport.height);
             // A tab group's shown window stands under its tab strip (ADR 0045), in the row.
             // A maximised group keeps its whole header, every tab.
             ScrollingColumns.Tabbed tabbed = fullScreen != null
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
+            // Keyboard up (ADR 0048 §6): laid out for the room with it down, the focused window takes
+            // the room above it and the others are covered, not resized.
+            KeyboardRoom.Covered covered = fullScreen != null || viewport.height <= mRoom.height() + 0.5f ? null
+                : KeyboardRoom.over(shown, state.focused, scroll, mRoom.width(), mRoom.height(),
+                    viewport.gap, mDensity);
+            if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
-                : heldColumns(number, shownState, viewport);
+                : heldBays(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
-            page.setWindows(shown, fullScreen != null ? 0f : shownState.scroll,
-                fullScreen != null ? fullScreen.id() : state.focusedWindow, live,
+            page.setWindows(shown, fullScreen != null ? 0f : scroll,
+                fullScreen != null ? fullScreen.id() : state.focused, live,
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
+            page.setCovers(covered == null ? Collections.<Long, KeyboardRoom.Shown>emptyMap() : covered.covers);
+            // Each bay clips its own windows; the edges between them carry the handles (ADR 0048).
+            boolean bayed = fullScreen == null && maxed == layout;
+            Map<Long, Integer> bayOf = new HashMap<>();
+            if (bayed) for (Bays.Placed p : arranged.placed) bayOf.put(p.id, p.bay);
+            page.setBays(arranged.bays, bayOf, bayed && covered == null ? arranged.edges
+                : Collections.<Bays.Edge>emptyList());
             // Every window wears its header (a group its tabs, a single window its one); full screen none.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
@@ -2901,14 +2889,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             for (ScrollingColumns.TabStrip header : headers) {
                 TilingWindow shownWindow = mStack.window(header.shown);
                 if (shownWindow != null && shownWindow.isMaximised()) maximisedIds.add(header.shown);
-                if (MaximisedLayout.fills(layout, header.shown, shownState.scroll, viewport.width, viewport.height,
+                if (MaximisedLayout.fills(layout, header.shown, scroll, viewport.width, viewport.height,
                     viewport.gap)) {
                     for (long id : header.windows) filling.add(id);
                 }
             }
             mHeaderMaximised.put(number, maximisedIds);
             mHeaderFilling.put(number, filling);
-            page.setTabStrips(headers, tabsOf(headers), maximisedIds, filling);
+            page.setTabStrips(headers, tabsOf(headers), maximisedIds);
             for (long id : live) {
                 TilingDesktopView.WindowFrame frame = mView.frameOf(id);
                 if (frame != null) liveFrames.put(id, frame);
@@ -2920,8 +2908,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 }
             }
         }
-        mScrolling.clear();
-        mScrolling.putAll(states);
+        mBays.clear();
+        mBays.putAll(states);
         mView.keepPages(liveLevels);
         mNavRenderedCentre = liveCentre;
         mNavRenderedScroll = mView.panScroll(liveCentre);
@@ -3066,19 +3054,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * The columns of the Scrolling place at {@code level} that hold views, slid as {@code shown}:
-     * each column's distance is the larger of its place's and its own off the screen, asked of the
-     * rings with their band and dwell; every column is noted, held or not.
+     * The windows of the bays at {@code level} that hold views, the row scrolled to {@code scroll}:
+     * each window's distance is the larger of its place's and its own off the screen, asked of the
+     * rings with their band and dwell; every window is noted, held or not.
      */
     @NonNull
-    private Set<Long> heldColumns(int level, @NonNull ScrollingLayoutPolicy.State shown,
-                                  @NonNull ScrollingLayoutPolicy.Viewport viewport) {
+    private Set<Long> heldBays(int level, @NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float width) {
         Set<Long> held = new HashSet<>();
         float levelDistance = mResidency.levelDistance(level);
         boolean landingLevel = mResidency.isLanding(level);
         int margin = windowMarginPx();
-        for (ScrollingLayoutPolicy.Placement placement : ScrollingLayoutPolicy.layout(shown, viewport).placements) {
-            float across = TilingLivePolicy.screensAway(placement.left, placement.right, shown.scroll, viewport.width);
+        for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
+            float across = TilingLivePolicy.screensAway(placement.left, placement.right, scroll, width);
             float distance = Math.max(levelDistance, across);
             boolean landing = landingLevel && across <= GlassResidency.ENTER_SCREENS;
             boolean holds = mResidency.holdsWindow(placement.windowId, distance, landing);
@@ -3261,10 +3248,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (Map.Entry<Integer, List<ScrollingColumns.TabStrip>> e : mHeaders.entrySet()) {
             if (e.getValue().isEmpty() || !mView.hasPage(e.getKey())) continue;
             Set<Long> maximised = mHeaderMaximised.get(e.getKey());
-            Set<Long> filling = mHeaderFilling.get(e.getKey());
             mView.pageAt(e.getKey()).setTabStrips(e.getValue(), tabsOf(e.getValue()),
-                maximised == null ? Collections.<Long>emptySet() : maximised,
-                filling == null ? Collections.<Long>emptySet() : filling);
+                maximised == null ? Collections.<Long>emptySet() : maximised);
         }
     }
 
@@ -3308,6 +3293,58 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (window.kind() == WindowKind.SHELL) return null;
         TilingWindowContent content = mHost.content(window.kind());
         return content == null ? null : content.icon(window.id(), contentIdOf(window));
+    }
+
+
+    /** The bays of the Workspace in front as its miniatures draw them (ADR 0048); empty on Home. */
+    @NonNull
+    public List<Bays.Shape> frontBays() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        return state == null ? Collections.<Bays.Shape>emptyList() : Bays.shapes(state, metrics());
+    }
+
+    /** Asks the person for a window's name ({@link #setNameAsker}). */
+    public interface NameAsker {
+        /**
+         * {@code current} filled in; {@code named} takes what they chose (empty to go back to the
+         * window's own title). The system keyboard serves it: the asker takes the system-IME Hold first.
+         */
+        void ask(@Nullable String current, @NonNull java.util.function.Consumer<String> named);
+    }
+
+    @Nullable private NameAsker mNameAsker;
+    @Nullable private java.util.function.BooleanSupplier mKeyboardUp;
+
+    /** Who asks for a window's name when the window menu's Rename is chosen; null for no one. */
+    public void setNameAsker(@Nullable NameAsker asker) {
+        mNameAsker = asker;
+    }
+
+    /**
+     * Whether a keyboard (the launcher's or the phone's) is up over the Workspaces: while it is, the
+     * windows stay laid out for the room with it down and the focused one takes what it leaves.
+     */
+    public void setKeyboardUp(@Nullable java.util.function.BooleanSupplier up) {
+        mKeyboardUp = up;
+    }
+
+    /** The window menu's Rename: asks for {@code windowId}'s name and gives it; an empty one takes its own title back. */
+    public void renameWindowAsked(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        if (mDestroyed || window == null) return;
+        NameAsker asker = mNameAsker;
+        if (asker == null) return;
+        asker.ask(window.name(), name -> {
+            if (mDestroyed || mStack.window(windowId) == null) return;
+            String trimmed = name == null ? "" : name.trim();
+            if (mStack.renameWindow(windowId, trimmed.isEmpty() ? null : trimmed)) {
+                scheduleSave();
+                refreshHeaders();
+                FrontListener listener = mFrontListener;
+                if (listener != null) listener.onFrontChanged();
+            }
+        });
     }
 
     /** A window's name as its tab and its menu rows show it (the Tab with list). */
@@ -3508,8 +3545,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         TilingWorkspace workspace = mStack.workspace(number);
         if (workspace == null) return;
         for (TilingWindow window : workspace.windows()) rememberDirectory(window);
-        ScrollingLayoutPolicy.State state = mScrolling.get(workspace);
-        if (state != null) mStack.setLayoutState(number, ScrollingColumns.encode(state));
+        Bays.State state = mBays.get(workspace);
+        if (state != null) mStack.setLayoutState(number, Bays.encode(state));
     }
 
     /** A running shell's directory, kept with its window so a new shell can start there. */
@@ -3561,44 +3598,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return TilingLivePolicy.level(mStack.current());
     }
 
-    @Nullable
-    private ScrollingLayoutPolicy.State frontState() {
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        return workspace == null ? null : mScrolling.get(workspace);
-    }
 
-    /** The focused window's column in the Workspace in front, or -1. */
-    private int focusedColumn() {
-        ScrollingLayoutPolicy.State state = frontState();
-        if (state == null) return -1;
-        for (int i = 0; i < state.columnCount(); i++) {
-            ScrollingLayoutPolicy.Column column = state.column(i);
-            for (int row = 0; row < column.windowCount(); row++)
-                if (column.windowAt(row) == state.focusedWindow) return i;
-        }
-        return -1;
-    }
 
-    /** The focused window's row in its column (0 top), or -1. */
-    private int focusedRow() {
-        ScrollingLayoutPolicy.State state = frontState();
-        int index = focusedColumn();
-        if (state == null || index < 0) return -1;
-        ScrollingLayoutPolicy.Column column = state.column(index);
-        for (int row = 0; row < column.windowCount(); row++)
-            if (column.windowAt(row) == state.focusedWindow) return row;
-        return -1;
-    }
 
-    private int focusedColumnHeight() {
-        ScrollingLayoutPolicy.State state = frontState();
-        int index = focusedColumn();
-        return state == null || index < 0 ? 0 : state.column(index).windowCount();
-    }
+
+    /** The room's height and width the last time the keyboard was down; -1 before any. */
+    private float mKeyboardDownRoomHeight = -1f;
+    private float mKeyboardDownRoomWidth = -1f;
 
     /**
      * The Workspaces' viewport: the view less Android's bars where it reaches under them, less
-     * the air around the windows. {@link #mRoom} keeps it in the view's coordinates.
+     * the air around the windows, as tall as it is with the keyboard down. {@link #mRoom} keeps the
+     * room as it is now, in the view's coordinates.
      */
     @NonNull
     private ScrollingLayoutPolicy.Viewport viewport() {
@@ -3618,10 +3629,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         mRoom.set(edge, top + edge, Math.max(edge, width - edge), Math.max(top + edge, height - bottom - edge));
+        // The windows are laid out for the room with the keyboard down; while it is up the focused
+        // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
+        float laidHeight = mRoom.height();
+        if (mKeyboardUp == null || !mKeyboardUp.getAsBoolean()) {
+            mKeyboardDownRoomHeight = laidHeight;
+            mKeyboardDownRoomWidth = mRoom.width();
+        } else if (mKeyboardDownRoomWidth == mRoom.width() && mKeyboardDownRoomHeight > laidHeight) {
+            laidHeight = mKeyboardDownRoomHeight;
+        }
         // Portrait or landscape is the screen's: a Workspace the keyboard leaves wider than tall is
         // still a portrait one (its widths, the window menu's presets).
         ScrollingLayoutPolicy.Viewport viewport = new ScrollingLayoutPolicy.Viewport(mRoom.width(),
-            mRoom.height(), mLook.gapDp() * mDensity, screenLandscape());
+            laidHeight, mLook.gapDp() * mDensity, screenLandscape());
         // A full-screen page takes the whole room: no air round it, only Android's bars stay clear. The
         // layout policies keep the viewport above, so the columns and splits under it do not move; each
         // page picks its own room.

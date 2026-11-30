@@ -63,29 +63,42 @@ public class ControlBarRowsTest {
     }
 
     @Test
-    public void aTerminalInFrontHasKeyboardSplitNewTerminalAndTheWindowMenu() {
+    public void aTerminalInFrontHasNewWindowOnly() {
+        // Spec "The tiling wall": the keyboard, split and the window's menu moved to the pills.
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(win(1, WindowKind.SHELL)), 1));
-        assertEquals(Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.SPLIT,
-            ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE, ControlBarTool.WINDOW_MENU), rows.tools);
+        assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);
         assertEquals(Arrays.asList(ControlBarTool.NAVIGATION, ControlBarTool.SEARCH), rows.trailing);
     }
 
     @Test
-    public void aLinuxAppOrTheDisplayInFrontHasMouseModeKeyboardAndTheWindowMenu() {
+    public void aLinuxAppOrTheDisplayInFrontAddsMouseMode() {
         for (WindowKind kind : new WindowKind[] {WindowKind.LINUX_APP, WindowKind.DISPLAY}) {
             ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, kind,
                 windows(win(4, kind)), 4));
-            assertEquals(Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.KEYBOARD,
-                ControlBarTool.WINDOW_MENU), rows.tools);
+            assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE), rows.tools);
         }
     }
 
     @Test
-    public void theAssistantInFrontHasKeyboardAndTheWindowMenu() {
+    public void theAssistantInFrontHasNewWindowOnly() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.ASSISTANT,
             windows(win(4, WindowKind.ASSISTANT)), 4));
-        assertEquals(Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.WINDOW_MENU), rows.tools);
+        assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);
+    }
+
+    @Test
+    public void aWorkspacesMarksFollowItsBaysAndCarryTheirPanes() {
+        com.termux.app.tiling.Bays.Shape t = new com.termux.app.tiling.Bays.Shape(new long[] {2, 1},
+            new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
+            windows(win(1, WindowKind.SHELL), win(2, WindowKind.SHELL), win(3, WindowKind.SHELL)), 1)
+            .withBays(Collections.singletonList(t)));
+        assertEquals("in bay order", 2, rows.marks.get(0).target);
+        assertEquals(0, rows.marks.get(0).bay);
+        assertTrue(rows.marks.get(1).lit);
+        assertEquals("a window in no bay stands after them, a bay of its own", 1, rows.marks.get(2).bay);
+        assertEquals(2, rows.bayAspects.length);
     }
 
     @Test
@@ -104,7 +117,7 @@ public class ControlBarRowsTest {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.LINUX_APP,
             windows(win(1, WindowKind.LINUX_APP), win(2, WindowKind.SHELL)), 99));
         assertEquals(-1, rows.litIndex());
-        assertEquals(ControlBarTool.MOUSE_MODE, rows.tools.get(0));
+        assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE), rows.tools);
     }
 
     @Test

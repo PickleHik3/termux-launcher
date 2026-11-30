@@ -210,8 +210,10 @@ public final class ControlBarLayout {
             == Configuration.ORIENTATION_LANDSCAPE;
         mTypingSeen = mLauncher.launcherKeyboardShown();
         // The palette in the bar's glass stands on the one row, with the keyboard up or down.
+        float density = mHost.getResources().getDisplayMetrics().density;
+        boolean wide = com.termux.app.tiling.Bays.baysShown(mHost.getWidth(), density, 0f) > 1;
         return ControlBarForm.of(landscape, mTypingSeen || mLauncher.phoneKeyboardShown()
-            || mBar.paletteOpen(), mLauncher.terminalMode());
+            || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
     }
 
     /**
@@ -224,6 +226,7 @@ public final class ControlBarLayout {
         // At once, in the pass that asked: the handle and the Workspaces' room change together.
         syncWorkspaces(mBar.form());
         syncHandle();
+        syncKeyboardPill();
     }
 
     /** The handle's layout parameters, for adding it to the host: at the bar's bottom, centred. */
@@ -235,6 +238,38 @@ public final class ControlBarLayout {
         params.addRule(RelativeLayout.CENTER_HORIZONTAL);
         params.bottomMargin = handleBottomPx();
         return params;
+    }
+
+    /** The keyboard pill's layout parameters: centred in the gap under the bar's bottom. */
+    @NonNull
+    public RelativeLayout.LayoutParams keyboardPillParams() {
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+            px(KeyboardPillView.TOUCH_WIDTH_DP), px(KeyboardPillView.TOUCH_HEIGHT_DP));
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        params.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        params.bottomMargin = keyboardPillBottomPx();
+        return params;
+    }
+
+    /**
+     * The keyboard pill's foot: the pill is centred between the bar's bottom and what the bar
+     * stands over. With the keyboard down that is the pill's own band over Android's navigation,
+     * above the home gesture; with the keyboard up, or rows shown, the bar's margin over them.
+     */
+    private int keyboardPillBottomPx() {
+        int middle = (stoodOnPx() + settledBottomPx(marginPx())) / 2;
+        return Math.max(0, middle - px(KeyboardPillView.TOUCH_HEIGHT_DP) / 2);
+    }
+
+    /** Moves the keyboard pill with the bar's bottom where it is not; only what changed. */
+    private void syncKeyboardPill() {
+        View pill = mBar.keyboardPillView();
+        if (!(pill.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) pill.getLayoutParams();
+        int bottom = keyboardPillBottomPx();
+        if (params.bottomMargin == bottom) return;
+        params.bottomMargin = bottom;
+        pill.setLayoutParams(params);
     }
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */
@@ -290,6 +325,7 @@ public final class ControlBarLayout {
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
         syncWorkspaces(form);
         syncHandle();
+        syncKeyboardPill();
         int inset = 0;
         if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + px(
             ControlBarPlacement.thicknessDp(form, mBar.place()));
@@ -342,10 +378,10 @@ public final class ControlBarLayout {
                 heldKeysPx());
             drawn = drawnStack - Math.max(held, floor);
         }
-        mDrawnBottomAbovePx = ControlBarPlacement.bottomAbovePx(mLauncher.keptBottomPx(),
+        mDrawnBottomAbovePx = ControlBarPlacement.bottomAbovePx(floorPx(),
             ControlBarPlacement.drawnStackPx(drawnStack, drawn), gap);
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
-            mLauncher.keptBottomPx(), drawnStack, drawn, gap);
+            floorPx(), drawnStack, drawn, gap);
         mBar.ride(mRideTyPx);
         int top = drawnTopAbovePx();
         if (top != mToldTopAbovePx) {
@@ -410,7 +446,7 @@ public final class ControlBarLayout {
      */
     public int pageTopInsetPx(int reservedStackPx) {
         ControlBarForm form = mBar.form();
-        return ControlBarPlacement.topInsetPx(mLauncher.keptBottomPx(),
+        return ControlBarPlacement.topInsetPx(floorPx(),
             drawnOf(reservedStackPx, true), marginPx(), roomPx(form));
     }
 
@@ -468,8 +504,14 @@ public final class ControlBarLayout {
      * share, the number the stack's writer draws at that rest.
      */
     private int settledBottomPx(int gapPx) {
-        return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(true),
+        return ControlBarPlacement.settledBottomPx(floorPx(), stackDrawnPx(true),
             restTranslationPx(), gapPx);
+    }
+
+    /** What the bar stands over at the stack's rest, above the screen's bottom: the stack, else Android's navigation. */
+    private int stoodOnPx() {
+        return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(true),
+            restTranslationPx(), 0);
     }
 
     /** The keyboard's keys' height the down rest sinks the stack by ({@link Stack#keyboardKeysPx}). */
@@ -542,7 +584,7 @@ public final class ControlBarLayout {
         int leftOf = rail && !onLeft && !over ? bar : 0;
         int rightOf = onLeft && !over ? bar : 0;
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
-            standOnStack ? settledBottomPx(0) : 0, mEditLiftPx);
+            standOnStack ? stoodOnPx() : 0, mEditLiftPx);
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ABOVE] == above && rules[RelativeLayout.LEFT_OF] == leftOf
             && rules[RelativeLayout.RIGHT_OF] == rightOf
@@ -595,7 +637,7 @@ public final class ControlBarLayout {
         if (mBar.paletteOpen() && params.height > 0) return;
         int height = form.isRail() ? 0 : thicknessPx(form);
         int side = marginPx();
-        int bottom = settledBottomPx(side);
+        int bottom = settledBottomPx(marginPx());
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side
             && params.rightMargin == side) return;
         params.height = height;
@@ -641,6 +683,24 @@ public final class ControlBarLayout {
         ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
         if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked()));
         return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked()));
+    }
+
+    /**
+     * The room the keyboard pill takes over Android's navigation under a Workspace's row, in dp:
+     * with the margin, the pill's touch height, so on gesture navigation the pill stands above the
+     * home gesture (emulator, 2026-11-30: a swipe up on a pill in the margin alone went home).
+     */
+    static final float KEYBOARD_PILL_BAND_DP = KeyboardPillView.TOUCH_HEIGHT_DP
+        - ControlBarPlacement.DEFAULT_MARGIN_DP;
+
+    /**
+     * The least the bar stands over, above the screen's bottom: Android's navigation, and under a
+     * Workspace's row the keyboard pill's band (ADR 0048 §6). A stack drawn taller than this (the
+     * keyboard up, rows shown) takes its place, so the band costs nothing over the keyboard.
+     */
+    private int floorPx() {
+        boolean pill = !mBar.homeInFront() && !mBar.form().isRail();
+        return mLauncher.keptBottomPx() + (pill ? px(KEYBOARD_PILL_BAND_DP) : 0);
     }
 
     /** The bar's margin: its air on the sides and below it. */

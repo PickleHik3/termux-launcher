@@ -1,0 +1,448 @@
+package com.termux.app.tiling;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * A Workspace is a row of bays (spec "The tiling wall", ADR 0048): the fixed loop (one window,
+ * two rows, a T, then a new bay), the loop on its side in a wide bay, closing, wide views, push
+ * resize with its anchor and home, navigation by the layout's shape, and the saved form.
+ */
+public class BaysTest {
+
+    private static final float EPS = 0.01f;
+    /** A portrait phone's room at density 1: 400 x 800, gap 8. */
+    private static final float W = 400f;
+    private static final float H = 800f;
+    private static final float GAP = 8f;
+    private static final Bays.Metrics PHONE = new Bays.Metrics(W, H, GAP, 1f, 0f, 0f);
+
+    private static List<long[]> tiles(long... ids) {
+        List<long[]> out = new ArrayList<>();
+        for (long id : ids) out.add(new long[] {id});
+        return out;
+    }
+
+    /** Opens {@code ids} one by one, each focused as it opens, as the stack does. */
+    private static Bays.State open(long... ids) {
+        Bays.State state = null;
+        for (int i = 0; i < ids.length; i++) {
+            state = Bays.sync(tiles(Arrays.copyOf(ids, i + 1)), state, ids[i], PHONE);
+        }
+        return state;
+    }
+
+    private static Bays.Placed at(Bays.Arranged arranged, long id) {
+        for (Bays.Placed p : arranged.placed) if (p.id == id) return p;
+        throw new AssertionError("no window " + id);
+    }
+
+    private static void assertRect(Bays.Placed p, float l, float t, float r, float b) {
+        assertEquals("left of " + p.id, l, p.left, EPS);
+        assertEquals("top of " + p.id, t, p.top, EPS);
+        assertEquals("right of " + p.id, r, p.right, EPS);
+        assertEquals("bottom of " + p.id, b, p.bottom, EPS);
+    }
+
+    // ---- the loop --------------------------------------------------------------------------------
+
+    @Test
+    public void theFirstWindowFillsTheBay() {
+        Bays.Arranged a = Bays.arrange(open(1), PHONE);
+        assertRect(at(a, 1), 0, 0, W, H);
+        assertEquals(1, a.bays.size());
+    }
+
+    @Test
+    public void theSecondSplitsItIntoTwoRows() {
+        Bays.Arranged a = Bays.arrange(open(1, 2), PHONE);
+        assertRect(at(a, 1), 0, 0, W, 396);
+        assertRect(at(a, 2), 0, 404, W, H);
+    }
+
+    @Test
+    public void theThirdSplitsTheBottomRowSideBySideIntoAT() {
+        Bays.Arranged a = Bays.arrange(open(1, 2, 3), PHONE);
+        assertRect(at(a, 1), 0, 0, W, 396);
+        assertRect(at(a, 2), 0, 404, 196, H);
+        assertRect(at(a, 3), 204, 404, W, H);
+    }
+
+    @Test
+    public void theFourthOpensANewBayToTheRightAndTheLoopStartsAgain() {
+        Bays.State state = open(1, 2, 3, 4, 5);
+        assertEquals(2, state.bays.size());
+        Bays.Arranged a = Bays.arrange(state, PHONE);
+        // The view rests on the new bay.
+        assertEquals(W + GAP, a.scroll, EPS);
+        assertRect(at(a, 4), W + GAP, 0, 2 * W + GAP, 396);
+        assertRect(at(a, 5), W + GAP, 404, 2 * W + GAP, H);
+    }
+
+    @Test
+    public void theFillOrderIsFixedWhateverHasFocus() {
+        // Window 1 (the top) keeps focus while two more open: they still go bottom left, bottom right.
+        Bays.State state = Bays.sync(tiles(1), null, 1, PHONE);
+        state = Bays.sync(tiles(1, 2), state, 1, PHONE);
+        state = Bays.sync(tiles(1, 2, 3), state, 1, PHONE);
+        Bays.Arranged a = Bays.arrange(state, PHONE);
+        assertRect(at(a, 1), 0, 0, W, 396);
+        assertRect(at(a, 2), 0, 404, 196, H);
+        assertRect(at(a, 3), 204, 404, W, H);
+    }
+
+    @Test
+    public void aBayWiderThanTallRunsTheLoopOnItsSide() {
+        Bays.Metrics wide = new Bays.Metrics(800f, 400f, GAP, 1f, 0f, 0f);
+        Bays.Arranged a = Bays.arrange(open(1, 2, 3), wide);
+        // Left and right first, then the right one splits top and bottom.
+        assertRect(at(a, 1), 0, 0, 396, 400);
+        assertRect(at(a, 2), 404, 0, 800, 196);
+        assertRect(at(a, 3), 404, 204, 800, 400);
+    }
+
+    // ---- closing -----------------------------------------------------------------------------------
+
+    @Test
+    public void closingABottomPaneOfATWidensTheOther() {
+        Bays.State state = Bays.sync(tiles(1, 3), open(1, 2, 3), 3, PHONE);
+        Bays.Arranged a = Bays.arrange(state, PHONE);
+        assertRect(at(a, 1), 0, 0, W, 396);
+        assertRect(at(a, 3), 0, 404, W, H);
+    }
+
+    @Test
+    public void closingTheTopLetsTheBottomRowGrowUpwardAndTheNextWindowFillsTheTopBack() {
+        Bays.State state = Bays.sync(tiles(2, 3), open(1, 2, 3), 2, PHONE);
+        Bays.Arranged a = Bays.arrange(state, PHONE);
+        // A bay of two can be two columns.
+        assertRect(at(a, 2), 0, 0, 196, H);
+        assertRect(at(a, 3), 204, 0, W, H);
+        state = Bays.sync(tiles(2, 3, 4), state, 4, PHONE);
+        a = Bays.arrange(state, PHONE);
+        assertRect(at(a, 4), 0, 0, W, 396);
+        assertRect(at(a, 2), 0, 404, 196, H);
+        assertRect(at(a, 3), 204, 404, W, H);
+        assertEquals(1, state.bays.size());
+    }
+
+    @Test
+    public void anEmptyBayGoesAway() {
+        Bays.State state = Bays.sync(tiles(1, 2, 3), open(1, 2, 3, 4), 3, PHONE);
+        assertEquals(1, state.bays.size());
+    }
+
+    // ---- manual splits -------------------------------------------------------------------------------
+
+    @Test
+    public void aManualSplitGoesPastThreeDownToTheMinimumPaneSize() {
+        Bays.State state = open(1, 2, 3);
+        Bays.State split = Bays.split(state, 3, 4, false, PHONE.withMinimum(60f, 60f));
+        assertNotNull(split);
+        Bays.Arranged a = Bays.arrange(split, PHONE);
+        assertRect(at(a, 3), 204, 404, W, 598);
+        assertRect(at(a, 4), 204, 606, W, H);
+        assertEquals(1, split.bays.size());
+        // Too small to split again side by side at 120 wide.
+        assertNull(Bays.split(split, 4, 5, true, PHONE.withMinimum(120f, 60f)));
+    }
+
+    @Test
+    public void newBayKeysOpenABayRightOrLeftOfTheFocusedOne() {
+        Bays.State state = open(1, 2);
+        Bays.State right = Bays.newBay(state, 3, false);
+        assertEquals(2, right.bays.size());
+        assertEquals(3, right.bays.get(1).windows()[0]);
+        Bays.State left = Bays.newBay(state, 3, true);
+        assertEquals(3, left.bays.get(0).windows()[0]);
+        assertEquals(3, left.focused);
+    }
+
+    // ---- wide views --------------------------------------------------------------------------------
+
+    @Test
+    public void aWideViewShowsAsManyWholeBaysAsFitEachAtLeast480dp() {
+        assertEquals(1, Bays.baysShown(800f, 1f, GAP));
+        assertEquals(2, Bays.baysShown(1000f, 1f, GAP));
+        assertEquals(3, Bays.baysShown(1500f, 1f, GAP));
+        Bays.Metrics tablet = new Bays.Metrics(1000f, 800f, GAP, 1f, 0f, 0f);
+        Bays.Arranged a = Bays.arrange(open(1, 2, 3, 4), tablet);
+        assertEquals(496f, a.bays.get(0).right - a.bays.get(0).left, EPS);
+        assertEquals(504f, a.bays.get(1).left, EPS);
+    }
+
+    // ---- push resize -------------------------------------------------------------------------------
+
+    @Test
+    public void pushingOutwardGrowsTheAnchoredWindowAndItsBayMatesSlideAtTheirOwnSize() {
+        Bays.State state = open(1, 2, 3);
+        // The edge between the bottom panes, dragged right: bottom left is behind the finger.
+        Bays.Edge edge = Bays.edgeBetween(state, 2, 3, PHONE);
+        assertNotNull(edge);
+        Bays.Drag drag = Bays.beginDrag(state, edge, 1, PHONE);
+        Bays.State pushed = drag.to(60f);
+        Bays.Arranged a = Bays.arrange(pushed, PHONE);
+        assertRect(at(a, 2), 0, 404, 256, H);
+        // Bottom right keeps its size, slides right and is clipped at the bay's edge.
+        assertRect(at(a, 3), 264, 404, 460, H);
+        assertEquals(W, a.bays.get(0).right, EPS);
+        // Back to home undoes it.
+        Bays.Arranged home = Bays.arrange(drag.to(0f), PHONE);
+        assertRect(at(home, 3), 204, 404, W, H);
+    }
+
+    @Test
+    public void pastHomeTheAnchoredWindowShrinksAndItsNeighbourGrowsAndHomeMovesThere() {
+        Bays.State state = open(1, 2, 3);
+        Bays.Drag drag = Bays.beginDrag(state, Bays.edgeBetween(state, 2, 3, PHONE), 1, PHONE);
+        Bays.State shrunk = drag.to(-50f);
+        Bays.Arranged a = Bays.arrange(shrunk, PHONE);
+        assertRect(at(a, 2), 0, 404, 146, H);
+        assertRect(at(a, 3), 154, 404, W, H);
+        // A double tap undoes pushes only: the new home stays.
+        Bays.Arranged after = Bays.arrange(Bays.unpush(shrunk, Bays.edgeBetween(shrunk, 2, 3, PHONE)), PHONE);
+        assertRect(at(after, 2), 0, 404, 146, H);
+    }
+
+    @Test
+    public void theFirstMovementPicksTheWindowAndTheDragNeverSwitches() {
+        Bays.State state = open(1, 2, 3);
+        // Moving left first: bottom right is behind the finger and grows leftward.
+        Bays.Drag drag = Bays.beginDrag(state, Bays.edgeBetween(state, 2, 3, PHONE), -1, PHONE);
+        Bays.Arranged a = Bays.arrange(drag.to(-60f), PHONE);
+        assertRect(at(a, 3), 144, 404, W, H);
+        assertRect(at(a, 2), -60, 404, 136, H);
+        // Coming back right past home makes bottom right smaller: still the same window.
+        Bays.Arranged past = Bays.arrange(drag.to(40f), PHONE);
+        assertRect(at(past, 3), 244, 404, W, H);
+        assertRect(at(past, 2), 0, 404, 236, H);
+    }
+
+    @Test
+    public void aPushedWindowKeepsAtLeast28dpInView() {
+        Bays.State state = open(1, 2, 3);
+        Bays.Drag drag = Bays.beginDrag(state, Bays.edgeBetween(state, 2, 3, PHONE), 1, PHONE);
+        Bays.Arranged a = Bays.arrange(drag.to(1000f), PHONE);
+        assertEquals(W - 28f, at(a, 3).left, EPS);
+    }
+
+    @Test
+    public void pushingDownSlidesTheBottomRowUnderTheBaysBottom() {
+        Bays.State state = open(1, 2, 3);
+        Bays.Drag drag = Bays.beginDrag(state, Bays.edgeBetween(state, 1, 2, PHONE), 1, PHONE);
+        Bays.Arranged a = Bays.arrange(drag.to(100f), PHONE);
+        assertRect(at(a, 1), 0, 0, W, 496);
+        assertRect(at(a, 2), 0, 504, 196, 900);
+        assertRect(at(a, 3), 204, 504, W, 900);
+    }
+
+    @Test
+    public void focusingAPushedWindowBringsItInAndPushesTheOtherOffTheOppositeSide() {
+        Bays.State state = open(1, 2, 3);
+        Bays.State pushed = Bays.beginDrag(state, Bays.edgeBetween(state, 2, 3, PHONE), 1, PHONE).to(60f);
+        Bays.Arranged a = Bays.arrange(Bays.focus(pushed, 3), PHONE);
+        assertRect(at(a, 3), 204, 404, W, H);
+        assertRect(at(a, 2), -60, 404, 196, H);
+    }
+
+    @Test
+    public void edgesAtHomeAndPushedAreTold() {
+        Bays.State state = open(1, 2, 3);
+        Bays.Arranged a = Bays.arrange(state, PHONE);
+        assertEquals(2, a.edges.size());
+        for (Bays.Edge e : a.edges) assertTrue(e.atHome);
+        Bays.State pushed = Bays.beginDrag(state, Bays.edgeBetween(state, 2, 3, PHONE), 1, PHONE).to(30f);
+        boolean anyPushed = false;
+        for (Bays.Edge e : Bays.arrange(pushed, PHONE).edges) anyPushed |= !e.atHome;
+        assertTrue(anyPushed);
+    }
+
+    // ---- navigation --------------------------------------------------------------------------------
+
+    @Test
+    public void leftAndRightMoveInsideTheBayThenToTheNextBay() {
+        Bays.State state = open(1, 2, 3, 4);
+        assertEquals(3, Bays.neighbour(state, 2, Bays.RIGHT, PHONE));
+        assertEquals(4, Bays.neighbour(state, 3, Bays.RIGHT, PHONE));
+        assertEquals(3, Bays.neighbour(state, 4, Bays.LEFT, PHONE));
+    }
+
+    @Test
+    public void upAndDownMoveInsideTheBayAndAtItsEdgeLeaveIt() {
+        Bays.State state = open(1, 2, 3);
+        assertEquals(1, Bays.neighbour(state, 3, Bays.UP, PHONE));
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 1, Bays.UP, PHONE));
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 2, Bays.DOWN, PHONE));
+    }
+
+    @Test
+    public void twoCandidatesGoToTheOneFocusedLastAndAFirstVisitPicksBottomLeft() {
+        // The top window keeps focus while the bottom row opens: neither bottom pane was visited.
+        Bays.State state = Bays.sync(tiles(1), null, 1, PHONE);
+        state = Bays.sync(tiles(1, 2), state, 1, PHONE);
+        state = Bays.sync(tiles(1, 2, 3), state, 1, PHONE);
+        assertEquals("first visit going down: bottom left", 2, Bays.neighbour(state, 1, Bays.DOWN, PHONE));
+        state = Bays.focus(Bays.focus(state, 3), 1);
+        assertEquals(3, Bays.neighbour(state, 1, Bays.DOWN, PHONE));
+    }
+
+    @Test
+    public void enteringABayFromTheSideGoesToTheOneFocusedLastElseTheTop() {
+        Bays.State state = open(1, 2, 3, 4, 5, 6);
+        // Bay 1's right side holds the top and bottom right; bottom right was focused last.
+        assertEquals(3, Bays.neighbour(Bays.focus(state, 4), 4, Bays.LEFT, PHONE));
+        // The saved form keeps the visits.
+        Bays.State back = Bays.sync(tiles(1, 2, 3, 4, 5, 6), Bays.decode(Bays.encode(state)), 4, PHONE);
+        assertEquals(3, Bays.neighbour(back, 4, Bays.LEFT, PHONE));
+        // From the columns form no window has been visited: the top one.
+        Bays.State cold = Bays.sync(tiles(1, 2, 3, 4), Bays.decode(
+            "{\"columns\":[{\"windows\":[1,2]},{\"windows\":[3]},{\"windows\":[4]}]}"), 4, PHONE);
+        assertEquals(3, Bays.neighbour(cold, 4, Bays.LEFT, PHONE));
+        assertEquals(1, Bays.neighbour(cold, 3, Bays.LEFT, PHONE));
+    }
+
+    @Test
+    public void navigationFollowsTheShapeNotTheCurrentSizes() {
+        Bays.State state = open(1, 2, 3);
+        Bays.State pushed = Bays.beginDrag(state, Bays.edgeBetween(state, 2, 3, PHONE), 1, PHONE).to(180f);
+        assertEquals(3, Bays.neighbour(pushed, 2, Bays.RIGHT, PHONE));
+    }
+
+    // ---- the saved form --------------------------------------------------------------------------------
+
+    @Test
+    public void theSavedFormComesBackTheSame() {
+        Bays.State state = Bays.beginDrag(open(1, 2, 3, 4), Bays.edgeBetween(open(1, 2, 3, 4), 2, 3, PHONE), 1, PHONE)
+            .to(-30f);
+        Bays.State back = Bays.decode(Bays.encode(state));
+        assertNotNull(back);
+        Bays.Arranged a = Bays.arrange(Bays.sync(tiles(1, 2, 3, 4), back, 4, PHONE), PHONE);
+        Bays.Arranged b = Bays.arrange(Bays.sync(tiles(1, 2, 3, 4), state, 4, PHONE), PHONE);
+        for (long id = 1; id <= 4; id++) {
+            assertEquals(at(b, id).left, at(a, id).left, EPS);
+            assertEquals(at(b, id).bottom, at(a, id).bottom, EPS);
+        }
+    }
+
+    @Test
+    public void anOldColumnsFormBecomesOneBayPerColumn() {
+        String columns = "{\"scroll\":0,\"columns\":[{\"windows\":[1,2],\"width\":1,\"preset\":true},"
+            + "{\"windows\":[3],\"width\":1,\"preset\":true}]}";
+        Bays.State state = Bays.decode(columns);
+        assertNotNull(state);
+        assertEquals(2, state.bays.size());
+        Bays.Arranged a = Bays.arrange(Bays.sync(tiles(1, 2, 3), state, 1, PHONE), PHONE);
+        assertRect(at(a, 1), 0, 0, W, 396);
+        assertRect(at(a, 3), W + GAP, 0, 2 * W + GAP, H);
+    }
+
+    @Test
+    public void unreadableFormsAreNull() {
+        assertNull(Bays.decode(null));
+        assertNull(Bays.decode("nonsense"));
+        assertFalse(Bays.decode("{\"bays\":[]}") == null);
+    }
+
+    @Test
+    public void aTabGroupIsOneLeafWhicheverTabShows() {
+        List<long[]> grouped = new ArrayList<>();
+        grouped.add(new long[] {1});
+        grouped.add(new long[] {2, 3});
+        Bays.State state = Bays.sync(grouped, open(1, 2), 2, PHONE);
+        List<long[]> switched = new ArrayList<>();
+        switched.add(new long[] {1});
+        switched.add(new long[] {3, 2});
+        state = Bays.sync(switched, state, 3, PHONE);
+        Bays.Arranged a = Bays.arrange(state, PHONE);
+        assertRect(at(a, 3), 0, 404, W, H);
+        assertEquals(2, a.placed.size());
+    }
+
+    // ---- keys and the window menu ----------------------------------------------------------------
+
+    @Test
+    public void removingAWindowLetsItsNeighbourTakeItsSpace() {
+        Bays.Arranged a = Bays.arrange(Bays.remove(open(1, 2, 3), 2), PHONE);
+        assertRect(at(a, 3), 0, 404, W, H);
+    }
+
+    @Test
+    public void aMoveSidewaysSwapsTwoWindowsPlaces() {
+        Bays.Arranged a = Bays.arrange(Bays.swap(open(1, 2, 3), 2, 3), PHONE);
+        assertRect(at(a, 3), 0, 404, 196, H);
+        assertRect(at(a, 2), 204, 404, W, H);
+    }
+
+    @Test
+    public void windowSizeSetsTheWindowsShareOfItsSplitAndFullPushesItsNeighbourAside() {
+        Bays.State state = open(1, 2, 3);
+        Bays.Arranged third = Bays.arrange(Bays.withSize(state, 1, 1f / 3f, PHONE), PHONE);
+        assertEquals(792f / 3f, at(third, 1).bottom, EPS);
+        Bays.Arranged full = Bays.arrange(Bays.withSize(state, 1, 1f, PHONE), PHONE);
+        // The bottom row keeps 28 dp in view.
+        assertEquals(H - 28f, at(full, 2).top, EPS);
+    }
+
+    @Test
+    public void aNudgePushesTheFocusedWindowsOwnEdge() {
+        Bays.State state = open(1, 2, 3);
+        Bays.Arranged wider = Bays.arrange(Bays.nudge(state, 2, true, 40f, PHONE), PHONE);
+        assertRect(at(wider, 2), 0, 404, 236, H);
+        Bays.Arranged narrower = Bays.arrange(Bays.nudge(state, 3, true, -40f, PHONE), PHONE);
+        assertRect(at(narrower, 3), 244, 404, W, H);
+        // A window with no edge that way is left as it is.
+        assertTrue(Bays.nudge(state, 1, true, 40f, PHONE) == state);
+    }
+
+    // ---- drops (ADR 0045 §2 on bays) ---------------------------------------------------------------
+
+    @Test
+    public void aWindowDroppedOnAnotherSideSplitsThatPane() {
+        Bays.State state = open(1, 2, 3, 4);
+        // Window 4 dropped on the left of the top window: the top row splits, 4 on its left.
+        Bays.State dropped = Bays.placeBeside(state, 1, 4, Bays.SIDE_LEFT, PHONE);
+        assertEquals("its bay went with it", 1, dropped.bays.size());
+        Bays.Arranged a = Bays.arrange(dropped, PHONE);
+        assertRect(at(a, 4), 0, 0, 196, 396);
+        assertRect(at(a, 1), 204, 0, W, 396);
+        assertEquals(4, dropped.focused);
+    }
+
+    @Test
+    public void aWindowDroppedBetweenBaysBecomesABayThere() {
+        Bays.State state = open(1, 2, 3);
+        Bays.State dropped = Bays.newBayBeside(state, 1, 3, false, PHONE);
+        assertEquals(2, dropped.bays.size());
+        assertEquals(3, dropped.bays.get(1).windows()[0]);
+        assertEquals(2, dropped.bays.get(0).size());
+    }
+
+    // ---- the bar's miniatures ------------------------------------------------------------------------
+
+    @Test
+    public void eachBaysMiniatureIsItsRealShapeAtHome() {
+        Bays.State pushed = Bays.beginDrag(open(1, 2, 3, 4), Bays.edgeBetween(open(1, 2, 3, 4), 2, 3, PHONE), 1, PHONE)
+            .to(80f);
+        List<Bays.Shape> shapes = Bays.shapes(pushed, PHONE);
+        assertEquals(2, shapes.size());
+        Bays.Shape t = shapes.get(0);
+        assertEquals(W / H, t.aspect, EPS);
+        assertEquals(3, t.ids.length);
+        // The T at home, whatever is pushed: top across, the bottom row halved.
+        assertEquals(0f, t.panes[0], EPS);
+        assertEquals(1f, t.panes[2], EPS);
+        assertEquals(396f / H, t.panes[3], EPS);
+        assertEquals(196f / W, t.panes[4 + 2], EPS);
+        assertEquals(204f / W, t.panes[8], EPS);
+        assertEquals(1, shapes.get(1).ids.length);
+    }
+}

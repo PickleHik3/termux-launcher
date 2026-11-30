@@ -133,6 +133,12 @@ public final class StackOverviewModel {
         public boolean isHome() {
             return place.isHome();
         }
+
+        /** This row with {@code cards} in place of its own (the Switcher's one card per bay). */
+        @NonNull
+        public Row withCards(@NonNull List<Card> cards) {
+            return new Row(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind);
+        }
     }
 
     /** How far each Float of a card stands from the last, as a fraction of the card. */
@@ -281,6 +287,30 @@ public final class StackOverviewModel {
         if (focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()) {
             return new CardFacts.Workspace(pane(focused.id() == lit), floating(floats, lit));
         }
+        // The bays (ADR 0048), each in its shape at home, side by side in their row.
+        com.termux.app.tiling.Bays.State bays = com.termux.app.tiling.Bays.decode(workspace.layoutState());
+        List<long[]> tileIds = com.termux.app.tiling.Bays.tilesOf(workspace);
+        if (bays != null && !tileIds.isEmpty()) {
+            com.termux.app.tiling.Bays.State synced = com.termux.app.tiling.Bays.sync(tileIds, bays,
+                com.termux.app.tiling.Bays.NONE, SCHEMATIC);
+            java.util.Map<Long, long[]> tileOf = new java.util.HashMap<>();
+            for (long[] tile : tileIds) tileOf.put(tile[0], tile);
+            List<CardFacts.Node> baysDrawn = com.termux.app.tiling.Bays.fold(synced,
+                new com.termux.app.tiling.Bays.Folder<CardFacts.Node>() {
+                    @NonNull @Override public CardFacts.Node leaf(long id) {
+                        long[] tile = tileOf.get(id);
+                        boolean on = false;
+                        if (tile != null) for (long member : tile) on |= member == lit;
+                        return pane(on);
+                    }
+                    @NonNull @Override public CardFacts.Node split(boolean sideBySide, float share,
+                                                                  @NonNull CardFacts.Node first,
+                                                                  @NonNull CardFacts.Node second) {
+                        return new CardFacts.Split(sideBySide, share, 1f - share, first, second);
+                    }
+                });
+            if (!baysDrawn.isEmpty()) return new CardFacts.Workspace(even(baysDrawn, true), floating(floats, lit));
+        }
         List<CardFacts.Node> tiles = new ArrayList<>();
         for (TileGroup group : workspace.groups()) {
             List<TilingWindow> windows = group.windows();
@@ -297,6 +327,10 @@ public final class StackOverviewModel {
         CardFacts.Node root = tiles.isEmpty() ? null : even(tiles, true);
         return new CardFacts.Workspace(root, floating(floats, lit));
     }
+
+    /** The room a schematic's bays are laid out in: a phone's, one bay wide; its fractions are all a card uses. */
+    private static final com.termux.app.tiling.Bays.Metrics SCHEMATIC =
+        new com.termux.app.tiling.Bays.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
 
     /** Only Floats (a Home row's card): {@code floats}, {@code lit}'s lit. */
     @NonNull

@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-11-29
 amends: 0037 §3 (a Workspace's layout is Auto; Scrolling and Dwindle merge)
+amended-by: 0048 (§1: a Workspace is a row of bays filled by a fixed loop; §2 and tab groups stand)
 ---
 
 # Auto is the one layout

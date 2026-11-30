@@ -32,6 +32,7 @@ Three rules keep this directory from rotting:
 
 | | |
 |---|---|
+| [`active/tiling-wall-2026-11-30.md`](active/tiling-wall-2026-11-30.md) | The tiling wall for Terl: bays of up to three windows filled by a fixed loop, resize that pushes and never shrinks, the window pill in place of the header, the keyboard pill and the kept-down rule, a one-row Workspace bar. Amends ADR 0045 §1 and replaces the 2026-11-29 window header. Decided (ADR 0048); built on `feat/tiling-wall`, pong round owed. |
 | [`active/window-restructure-2026-11-17.md`](active/window-restructure-2026-11-17.md) | The window restructure: one writer per view property and one frame order (ADRs 0028 to 0030), in eight steps with their checks and the docs each step owes. Decided; step 1 not started. |
 | [`active/fancier-glass/SPEC.md`](active/fancier-glass/SPEC.md) | Fancier Glass: refraction, motions and their bug list. Partly built. |
 | [`active/agsl-effects-and-touch-latency-2026-10-22.md`](active/agsl-effects-and-touch-latency-2026-10-22.md) | Shader effects and touch latency: measure tap-to-echo on pong with cheap fixes first, then built-in event effects (bell flash, focus pulse, find-cursor, typing sparks). Spec; not started. |

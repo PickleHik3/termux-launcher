@@ -114,25 +114,26 @@ public class SavedWorkspaceTest {
     }
 
     @Test
-    public void scrollingWidthsFollowTheirWindowsToTheirNewIds() {
+    public void baysFollowTheirWindowsToTheirNewIds() {
         TilingStack source = TilingStack.empty(0);
         long a = source.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
         long b = source.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
-        ScrollingLayoutPolicy.State state = ScrollingColumns.sync(source.workspace(1), null, VIEWPORT);
-        ScrollingLayoutPolicy.State halves = new ScrollingLayoutPolicy.State(Arrays.asList(
-            new ScrollingLayoutPolicy.Column(new long[] {a}, 0.5f, true),
-            new ScrollingLayoutPolicy.Column(new long[] {b}, 0.5f, true)), state.focusedWindow, 0f);
-        source.setLayoutState(1, ScrollingColumns.encode(halves));
+        Bays.Metrics m = new Bays.Metrics(VIEWPORT.width, VIEWPORT.height, VIEWPORT.gap, 1f, 0f, 0f);
+        Bays.State state = Bays.sync(Bays.tilesOf(source.workspace(1)), null, b, m);
+        state = Bays.withSize(state, a, 1f / 3f, m);
+        source.setLayoutState(1, Bays.encode(state));
 
         TilingStack target = TilingStack.firstStart(0, "/home");
         SavedWorkspace.Loaded loaded = SavedWorkspace.of(source, 1, Collections.emptyMap()).loadInto(target, null);
 
-        ScrollingLayoutPolicy.State restored = ScrollingColumns.decode(target.workspace(loaded.number).layoutState());
+        Bays.State restored = Bays.decode(target.workspace(loaded.number).layoutState());
         assertNotNull(restored);
-        assertEquals(2, restored.columnCount());
-        assertEquals((long) loaded.ids.get(a), restored.column(0).windowAt(0));
-        assertEquals((long) loaded.ids.get(b), restored.column(1).windowAt(0));
-        assertEquals(0.5f, restored.column(1).widthFraction, 0.001f);
+        assertEquals(1, restored.bays.size());
+        long[] windows = restored.bays.get(0).windows();
+        assertEquals((long) loaded.ids.get(a), windows[0]);
+        assertEquals((long) loaded.ids.get(b), windows[1]);
+        Bays.Arranged arranged = Bays.arrange(restored, m);
+        assertEquals((VIEWPORT.height - VIEWPORT.gap) / 3f, arranged.placed.get(0).bottom, 0.01f);
     }
 
     @Test
