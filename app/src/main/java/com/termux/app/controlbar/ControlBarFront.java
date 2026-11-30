@@ -62,6 +62,8 @@ public final class ControlBarFront {
     final long focusedId;
     /** The Workspace's own name; null on Home or while it has none. */
     @Nullable final String workspaceName;
+    /** The Workspace's bays as its miniatures draw them (ADR 0048); empty on Home or unknown. */
+    @NonNull final List<com.termux.app.tiling.Bays.Shape> bays;
 
     private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
                             @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId) {
@@ -71,6 +73,14 @@ public final class ControlBarFront {
     private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
                             @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId,
                             @Nullable String workspaceName) {
+        this(home, homePageCount, homePage, workspaceNumber, mainKind, windows, focusedId, workspaceName,
+            Collections.<com.termux.app.tiling.Bays.Shape>emptyList());
+    }
+
+    private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
+                            @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId,
+                            @Nullable String workspaceName, @NonNull List<com.termux.app.tiling.Bays.Shape> bays) {
+        this.bays = Collections.unmodifiableList(new ArrayList<>(bays));
         this.workspaceName = workspaceName == null || workspaceName.trim().isEmpty() ? null : workspaceName.trim();
         this.home = home;
         this.homePageCount = homePageCount;
@@ -103,6 +113,14 @@ public final class ControlBarFront {
     public ControlBarFront named(@Nullable String name) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
-            focusedId, name);
+            focusedId, name, bays);
+    }
+
+    /** This Workspace front with its bays' shapes ({@link com.termux.app.tiling.Bays#shapes}); Home keeps none. */
+    @NonNull
+    public ControlBarFront withBays(@NonNull List<com.termux.app.tiling.Bays.Shape> shapes) {
+        if (home) return this;
+        return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
+            focusedId, workspaceName, shapes);
     }
 }

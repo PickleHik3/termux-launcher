@@ -420,4 +420,24 @@ public class BaysTest {
         assertEquals(3, dropped.bays.get(1).windows()[0]);
         assertEquals(2, dropped.bays.get(0).size());
     }
+
+    // ---- the bar's miniatures ------------------------------------------------------------------------
+
+    @Test
+    public void eachBaysMiniatureIsItsRealShapeAtHome() {
+        Bays.State pushed = Bays.beginDrag(open(1, 2, 3, 4), Bays.edgeBetween(open(1, 2, 3, 4), 2, 3, PHONE), 1, PHONE)
+            .to(80f);
+        List<Bays.Shape> shapes = Bays.shapes(pushed, PHONE);
+        assertEquals(2, shapes.size());
+        Bays.Shape t = shapes.get(0);
+        assertEquals(W / H, t.aspect, EPS);
+        assertEquals(3, t.ids.length);
+        // The T at home, whatever is pushed: top across, the bottom row halved.
+        assertEquals(0f, t.panes[0], EPS);
+        assertEquals(1f, t.panes[2], EPS);
+        assertEquals(396f / H, t.panes[3], EPS);
+        assertEquals(196f / W, t.panes[4 + 2], EPS);
+        assertEquals(204f / W, t.panes[8], EPS);
+        assertEquals(1, shapes.get(1).ids.length);
+    }
 }

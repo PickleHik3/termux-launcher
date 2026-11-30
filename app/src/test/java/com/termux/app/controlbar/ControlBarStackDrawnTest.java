@@ -226,7 +226,8 @@ public class ControlBarStackDrawnTest {
     @Test public void withTheKeyboardDownTheBarStandsOnTheRowsItShows() {
         restAt(false);
 
-        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
+        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
         assertEquals(H - ROWS, rowsDrawnTop(), 0.5f);
         assertEquals(rowsDrawnTop() - MARGIN, barDrawnBottom(), 0.5f);
     }
@@ -334,7 +335,8 @@ public class ControlBarStackDrawnTest {
         // on the next traversal; the drawer reads the bar's top in this pass.
         keyboardUp = false;
         layout.sync();
-        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
+        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
         int read = layout.drawnTopAbovePx();
 
         int rides = barRides;
@@ -403,7 +405,8 @@ public class ControlBarStackDrawnTest {
         runPosted();
         settle();
 
-        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
+        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
         float rest = H - ROWS - MARGIN;
         assertEquals("on the rows' keyboard-down rest", rest, barDrawnBottom(), 0.5f);
         assertEquals("the drawer is told to read the bar's top again", moves + 1, barMoves);

@@ -210,8 +210,10 @@ public final class ControlBarLayout {
             == Configuration.ORIENTATION_LANDSCAPE;
         mTypingSeen = mLauncher.launcherKeyboardShown();
         // The palette in the bar's glass stands on the one row, with the keyboard up or down.
+        float density = mHost.getResources().getDisplayMetrics().density;
+        boolean wide = com.termux.app.tiling.Bays.baysShown(mHost.getWidth(), density, 0f) > 1;
         return ControlBarForm.of(landscape, mTypingSeen || mLauncher.phoneKeyboardShown()
-            || mBar.paletteOpen(), mLauncher.terminalMode());
+            || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
     }
 
     /**

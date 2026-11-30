@@ -3301,6 +3301,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return content == null ? null : content.icon(window.id(), contentIdOf(window));
     }
 
+    /** The bays of the Workspace in front as its miniatures draw them (ADR 0048); empty on Home. */
+    @NonNull
+    public List<Bays.Shape> frontBays() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        return state == null ? Collections.<Bays.Shape>emptyList() : Bays.shapes(state, metrics());
+    }
+
     /** The window menu's Rename: asks for {@code windowId}'s name and gives it; an empty one takes its own title back. */
     public void renameWindowAsked(long windowId) {
         TilingWindow window = mStack.window(windowId);

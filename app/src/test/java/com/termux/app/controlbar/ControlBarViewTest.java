@@ -317,13 +317,12 @@ public class ControlBarViewTest {
         assertEquals(new ArrayList<String>(), heard);
     }
 
-    @Test public void theBottomRowsToolsAreTheTerminalsThenNavigationAndSearch() {
+    @Test public void theBottomRowsToolsAreNewWindowThenNavigationAndSearch() {
         // Tools are 40dp cells from 6dp, 6dp apart; search is the last cell at the right.
         tap(6f + 20f, 70f);
-        tap(6f + 46f + 20f, 70f);
         tap(388f - 6f - 20f, 70f);
         tap(388f - 6f - 46f - 20f, 70f);
-        assertEquals(Arrays.asList("tool KEYBOARD", "tool SPLIT", "tool SEARCH", "tool NAVIGATION"), heard);
+        assertEquals(Arrays.asList("tool NEW_TERMINAL", "tool SEARCH", "tool NAVIGATION"), heard);
     }
 
     @Test public void theBarKeepsEveryTouchThatLandsOnIt() {
@@ -334,13 +333,13 @@ public class ControlBarViewTest {
     @Test public void theMarksToolsAndPinnedAppsAreNodesTalkBackCanTap() {
         assertEquals("Terminal, window 2 of 3", view.labelOf(1).toString());
         assertEquals(1, view.virtualViewAt(markX(1), 26f));
-        assertEquals("Keyboard", view.labelOf(ControlBarView.TOOL_BASE).toString());
-        assertEquals("Search", view.labelOf(ControlBarView.TOOL_BASE + 6).toString());
-        assertEquals(ControlBarView.TOOL_BASE + 6, view.virtualViewAt(388f - 6f - 20f, 70f));
+        assertEquals("New terminal", view.labelOf(ControlBarView.TOOL_BASE).toString());
+        assertEquals("Search", view.labelOf(ControlBarView.TOOL_BASE + 2).toString());
+        assertEquals(ControlBarView.TOOL_BASE + 2, view.virtualViewAt(388f - 6f - 20f, 70f));
         assertTrue(view.clickVirtualView(2));
-        assertTrue(view.clickVirtualView(ControlBarView.TOOL_BASE + 5));
+        assertTrue(view.clickVirtualView(ControlBarView.TOOL_BASE + 1));
         assertEquals(Arrays.asList("mark 2", "tool NAVIGATION"), heard);
-        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 7));
+        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 3));
     }
 
     @Test public void homesDotsAndPinnedAppsAreSpokenByName() {
@@ -386,34 +385,32 @@ public class ControlBarViewTest {
         assertTrue(label.length() < 40);
     }
 
-    @Test public void oneRowHoldsTheBadgeTheToolsNavigationAndSearchAndNoMarks() {
+    @Test public void aWorkspacesOneRowHoldsTheChipTheMiniaturesTheToolsNavigationAndSearch() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 388, 52);
-        // The first tool stands after the badge and its air, on the row's centre.
-        float firstTool = firstMarkLeft() + 20f;
-        tap(firstTool, 26f);
+        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        android.graphics.RectF marks = view.zoneBounds(ControlBarRows.Zone.MARKS);
+        android.graphics.RectF tools = view.zoneBounds(ControlBarRows.Zone.TOOLS);
+        assertTrue("the miniatures start after the chip", marks.left >= badge.right);
+        assertTrue("then the tools", tools.left >= marks.left);
+        assertTrue("no readings on a Workspace", view.zoneBounds(ControlBarRows.Zone.READING).isEmpty());
         tap(388f - 6f - 20f, 26f);
         tap(388f - 6f - 46f - 20f, 26f);
-        assertEquals(Arrays.asList("tool KEYBOARD", "tool SEARCH", "tool NAVIGATION"), heard);
-        assertEquals(null, view.labelOf(0));
-        assertEquals(ControlBarView.TOOL_BASE, view.virtualViewAt(firstTool, 26f));
+        assertEquals(Arrays.asList("tool SEARCH", "tool NAVIGATION"), heard);
     }
 
-    /**
-     * Pong round 4 (a1-kb): the one row on the keyboard ran out of room and dropped the window's
-     * menu. It keeps its room; a tool before it gives way.
-     */
-    @Test public void oneRowKeepsTheWindowMenuWhenNotEveryToolFits() {
+    @Test public void oneRowKeepsAFullScreenWindowsMenuWhenNotEveryToolFits() {
+        // Full screen puts the window's menu first: the way out stays in reach on one row.
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.LINUX_APP, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.LINUX_APP)), 1)).withToolFirst(ControlBarTool.WINDOW_MENU));
         view.setForm(ControlBarForm.ONE_ROW);
-        view.measure(View.MeasureSpec.makeMeasureSpec(340, View.MeasureSpec.EXACTLY),
+        view.measure(View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 340, 52);
+        view.layout(0, 0, 260, 52);
         android.graphics.Rect menu = view.toolCell(ControlBarTool.WINDOW_MENU);
         assertNotNull("the window's menu is on the one row", menu);
-        assertNotNull("Keyboard leads", view.toolCell(ControlBarTool.KEYBOARD));
-        assertEquals("a tool before it gave way", null, view.toolCell(ControlBarTool.NEW_TERMINAL));
         tap(menu.exactCenterX(), menu.exactCenterY());
         assertEquals(Arrays.asList("tool WINDOW_MENU"), heard);
     }
@@ -428,10 +425,10 @@ public class ControlBarViewTest {
         tap(26f, 400f - 6f - 46f - 20f);
         assertEquals(Arrays.asList("tool SEARCH", "tool NAVIGATION"), heard);
         heard.clear();
-        int keyboard = ControlBarView.TOOL_BASE;
-        assertEquals("Keyboard", view.labelOf(keyboard).toString());
-        assertTrue(view.clickVirtualView(keyboard));
-        assertEquals(Arrays.asList("tool KEYBOARD"), heard);
+        int newWindow = ControlBarView.TOOL_BASE;
+        assertEquals("New terminal", view.labelOf(newWindow).toString());
+        assertTrue(view.clickVirtualView(newWindow));
+        assertEquals(Arrays.asList("tool NEW_TERMINAL"), heard);
         assertEquals(null, view.labelOf(0));
     }
 
@@ -452,7 +449,7 @@ public class ControlBarViewTest {
             view.measure(View.MeasureSpec.makeMeasureSpec(sizes[f][0], View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(sizes[f][1], View.MeasureSpec.EXACTLY));
             view.layout(0, 0, sizes[f][0], sizes[f][1]);
-            java.util.List<java.util.List<ControlBarRows.Zone>> lines = ControlBarRows.lines(form);
+            java.util.List<java.util.List<ControlBarRows.Zone>> lines = ControlBarRows.lines(form, true, false);
             float lastLine = -1f;
             for (java.util.List<ControlBarRows.Zone> line : lines) {
                 float last = -1f;
@@ -774,6 +771,8 @@ public class ControlBarViewTest {
     }
 
     @Test public void theReadingSlotShowsItsIconAndNumberInEveryForm() {
+        // Home's bar: a Workspace's one row and rail hold no readings (spec "The tiling wall").
+        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
         view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
         int[][] sizes = {{388, 96}, {388, 52}, {52, 400}};
         ControlBarForm[] forms = {ControlBarForm.TWO_ROWS, ControlBarForm.ONE_ROW, ControlBarForm.RAIL};
@@ -940,6 +939,8 @@ public class ControlBarViewTest {
      */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void aFullBatteryReadsWholeInsideItsPillInEveryForm() {
+        // Home's bar: a Workspace's one row and rail hold no readings (spec "The tiling wall").
+        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
         view.setReading(true, ReadingFormat.percent(ReadingKind.BATTERY, 100));
         for (ControlBarForm form : new ControlBarForm[] {ControlBarForm.TWO_ROWS, ControlBarForm.ONE_ROW}) {
             view.setForm(form);

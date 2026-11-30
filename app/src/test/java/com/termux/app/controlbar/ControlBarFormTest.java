@@ -84,4 +84,14 @@ public class ControlBarFormTest {
         assertEquals(ControlBarPlacement.RailSide.RIGHT, ControlBarPlacement.RailSide.fromPreference("up"));
         assertEquals(ControlBarPlacement.RailSide.LEFT, ControlBarPlacement.RailSide.fromPreference("left"));
     }
+
+    @Test
+    public void aWorkspacesBarIsOneRowARailOnALandscapePhoneAndARowOnAWideView() {
+        // Spec "The tiling wall", The Workspace bar.
+        assertEquals(ControlBarForm.ONE_ROW, ControlBarForm.of(false, false, false, true, false));
+        assertEquals(ControlBarForm.RAIL, ControlBarForm.of(true, false, false, true, false));
+        assertEquals(ControlBarForm.ONE_ROW, ControlBarForm.of(true, false, false, true, true));
+        // Home keeps its two rows.
+        assertEquals(ControlBarForm.TWO_ROWS, ControlBarForm.of(false, false, false, false, false));
+    }
 }

@@ -238,6 +238,9 @@ public final class ControlBarView extends View {
     static final float BADGE_ICON_DP = 17f;
     static final float MARK_WIDTH_DP = 32f;
     static final float MARK_GAP_DP = 2f;
+    /** A Workspace's bay miniature's height and the gap between two, in dp (ADR 0048). */
+    static final float MINIATURE_HEIGHT_DP = 32f;
+    static final float BAY_GAP_DP = 6f;
     /** How far a lit tool's disc stands in from its target in a Workspace's capsule, in dp. */
     static final float WORKSPACE_LIT_INSET_DP = 4f;
     static final float TOOL_DP = 40f;
@@ -1062,7 +1065,7 @@ public final class ControlBarView extends View {
         mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
-        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown);
+        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home);
         if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);
@@ -1342,6 +1345,11 @@ public final class ControlBarView extends View {
             case READING:
                 if (vertical) return dp(READING_RAIL_DP);
                 return readingRowLength(mReadingValue);
+            case MARKS:
+                // A Workspace's miniatures before its tools: their own packed length, at most half the row.
+                if (rows.bayAspects == null) return tool;
+                return Math.min(getWidth() / 2f, MarkDrawer.bayStrip(rows, dp(MINIATURE_HEIGHT_DP), dp(BAY_GAP_DP),
+                    Float.MAX_VALUE).packedLength());
             default: return tool;
         }
     }
@@ -1355,8 +1363,9 @@ public final class ControlBarView extends View {
     private void placeLine(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
                            boolean vertical, float centre, float tool, float start, float end) {
         float gap = dp(INNER_GAP_DP);
-        int fill = Math.max(zones.lastIndexOf(ControlBarRows.Zone.MARKS),
-            zones.lastIndexOf(ControlBarRows.Zone.TOOLS));
+        // The tools fill where a line holds them (a Workspace's one row); else the marks.
+        int fill = zones.lastIndexOf(ControlBarRows.Zone.TOOLS);
+        if (fill < 0) fill = zones.lastIndexOf(ControlBarRows.Zone.MARKS);
         if (fill < 0) fill = zones.size();
         RectF[] cells = new RectF[zones.size()];
         float limit = end;
@@ -1391,12 +1400,21 @@ public final class ControlBarView extends View {
                 case MARKS:
                     // Marks run along a row (the two rows' top); a rail has none.
                     if (vertical) break;
-                    mStripLeft = cursor;
-                    mStripRoom = Math.max(0f, limit - cursor);
+                    // Placed before the line's filling zone (a Workspace's tools), its own cell; else
+                    // the room left between the zones packed from each end.
+                    float stripFrom = i < fill && cells[i] != null ? cells[i].left : cursor;
+                    float stripTo = i < fill && cells[i] != null ? cells[i].right : limit;
+                    mStripLeft = stripFrom;
+                    mStripRoom = Math.max(0f, stripTo - stripFrom);
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+                    if (rows.bayAspects != null) {
+                        // A Workspace's bays as miniatures in their real shape (ADR 0048).
+                        mStrip = MarkDrawer.bayStrip(rows, dp(MINIATURE_HEIGHT_DP), dp(BAY_GAP_DP), mStripRoom);
+                        break;
+                    }
                     float cell = rows.home ? mMarks.segmentCellPx(rows.marks.size()) : dp(MARK_WIDTH_DP);
-                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), Math.max(0f, limit - cursor));
+                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
                     break;
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
@@ -1644,7 +1662,7 @@ public final class ControlBarView extends View {
                 if (mStrip.count() > 0 && y >= mTopRowTop && y <= mTopRowBottom
                         && mSlide.down(mStrip, x - mStripLeft)) {
                     mTouch = TOUCH_MARKS;
-                    mTouchIndex = mStrip.indexAt(x - mStripLeft);
+                    mTouchIndex = mStrip.indexAt(x - mStripLeft, rowFraction(y));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (onMarkRow(x, y)) {
@@ -2322,11 +2340,18 @@ public final class ControlBarView extends View {
         return context.getString(R.string.workspace_list_unnamed, rows.workspaceNumber);
     }
 
+    /** Where {@code y} stands in a bay miniature's height (0 its top, 1 its bottom), for the pane under a finger. */
+    private float rowFraction(float y) {
+        float height = Math.min(dp(MINIATURE_HEIGHT_DP), mTopRowBottom - mTopRowTop);
+        float top = (mTopRowTop + mTopRowBottom) / 2f - height / 2f;
+        return height <= 0f ? 0.5f : Math.max(0f, Math.min(1f, (y - top) / height));
+    }
+
     /** The virtual node under {@code (x, y)}, or {@link ExploreByTouchHelper#INVALID_ID}. */
     int virtualViewAt(float x, float y) {
         if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
         if (mStrip.count() > 0 && y >= mTopRowTop && y <= mTopRowBottom) {
-            int mark = mStrip.indexAt(x - mStripLeft);
+            int mark = mStrip.indexAt(x - mStripLeft, rowFraction(y));
             if (mark >= 0) return mark;
         }
         if (!mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;

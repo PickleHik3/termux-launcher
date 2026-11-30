@@ -51,6 +51,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         long frontFocusedWindowId();
 
+        /** The bays of the Workspace in front, as its miniatures draw them; empty on Home. */
+        @NonNull default List<com.termux.app.tiling.Bays.Shape> frontBays() {
+            return java.util.Collections.emptyList();
+        }
+
         /** The name of the Workspace in front; null on Home or while it has none. */
         @Nullable default String frontName() {
             return null;
@@ -243,6 +248,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Nullable @Override public TilingWindow frontMainWindow() { return desktop.frontMainWindow(); }
             @Override public long frontFocusedWindowId() { return desktop.frontFocusedWindowId(); }
             @Nullable @Override public String frontName() { return desktop.frontName(); }
+            @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return desktop.frontBays(); }
             @Override public boolean focusWindow(long windowId) { return desktop.focusWindow(windowId); }
             @Override public void split() { desktop.split(); }
             @Override public void newTerminal() { desktop.run(TilingInput.Command.NEW_TERMINAL); }
@@ -974,7 +980,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         TilingWindow main = mDesktop.frontMainWindow();
         return ControlBarFront.workspace(place.workspaceNumber(), main == null ? null : main.kind(),
-            windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName());
+            windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName()).withBays(mDesktop.frontBays());
     }
 
     // ---- what a touch on the view asks -----------------------------------------------------------

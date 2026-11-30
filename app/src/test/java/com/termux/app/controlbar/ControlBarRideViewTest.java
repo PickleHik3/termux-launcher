@@ -165,7 +165,8 @@ public class ControlBarRideViewTest {
         layout.sync();
         settle();
         drawStack(0f);
-        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
+        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
         assertEquals("down, at the screen's bottom: the room is not counted", H - MARGIN,
             barDrawnBottom(), 0.5f);
     }
@@ -212,13 +213,14 @@ public class ControlBarRideViewTest {
         assertEquals("held inside the stack", 400, ControlBarPlacement.emptyTopPx(400, -1, 900));
     }
 
-    @Test public void withTheKeyboardDownTheBarStandsAtTheBottomInTwoRows() {
+    @Test public void withTheKeyboardDownTheBarStandsAtTheBottomInOneRow() {
         keyboardUp = false;
         layout.sync();
         settle();
         drawStack(0f);
 
-        assertEquals(ControlBarForm.TWO_ROWS, bar.form());
+        // A Workspace's bar is one row with the keyboard down too (spec "The tiling wall").
+        assertEquals(ControlBarForm.ONE_ROW, bar.form());
         assertEquals(H - MARGIN, barDrawnBottom(), 0.5f);
     }
 

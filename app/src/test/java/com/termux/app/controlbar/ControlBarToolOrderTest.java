@@ -18,11 +18,11 @@ public class ControlBarToolOrderTest {
 
     @Test
     public void nothingStoredLeavesTheBarsOwnLists() {
-        assertEquals(Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.SPLIT,
-            ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE, ControlBarTool.WINDOW_MENU),
+        // Spec "The tiling wall": a Workspace's bar holds New window, and Mouse mode for a Linux window.
+        assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL),
             ControlBarToolOrder.resolve(Place.TERMINAL, null, false));
-        assertEquals(Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.KEYBOARD,
-            ControlBarTool.WINDOW_MENU), ControlBarToolOrder.resolve(Place.LINUX_APP, "", false));
+        assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE),
+            ControlBarToolOrder.resolve(Place.LINUX_APP, "", false));
         assertEquals(Arrays.asList(ControlBarTool.DRAWER, ControlBarTool.PINNED_APPS),
             ControlBarToolOrder.resolve(Place.HOME, null, true));
         assertEquals(Collections.singletonList(ControlBarTool.PINNED_APPS),
@@ -31,15 +31,18 @@ public class ControlBarToolOrderTest {
 
     @Test
     public void storedToolsStandInTheirOrderAndAToolLeftOutIsOff() {
-        assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.KEYBOARD),
-            ControlBarToolOrder.resolve(Place.TERMINAL, "new_terminal,keyboard", false));
+        assertEquals(Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.NEW_TERMINAL),
+            ControlBarToolOrder.resolve(Place.LINUX_APP, "mouse_mode,new_terminal", false));
+        assertEquals(Collections.singletonList(ControlBarTool.MOUSE_MODE),
+            ControlBarToolOrder.resolve(Place.LINUX_APP, "mouse_mode", false));
     }
 
     @Test
     public void unknownRepeatedAndForeignNamesAreIgnored() {
-        assertEquals(Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.SPLIT),
-            ControlBarToolOrder.resolve(Place.TERMINAL,
-                "keyboard,bogus,keyboard,pinned_apps, split", false));
+        // The tools that moved to the pills are foreign to a Workspace's bar now.
+        assertEquals(Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.NEW_TERMINAL),
+            ControlBarToolOrder.resolve(Place.LINUX_APP,
+                "mouse_mode,bogus,keyboard,mouse_mode,pinned_apps, new_terminal,split,window_menu", false));
     }
 
     @Test
@@ -68,19 +71,19 @@ public class ControlBarToolOrderTest {
 
     @Test
     public void formatAndNormaliseRoundTrip() {
-        String text = ControlBarToolOrder.format(Arrays.asList(ControlBarTool.SPLIT,
-            ControlBarTool.KEYBOARD));
-        assertEquals("split,keyboard", text);
-        assertEquals(text, ControlBarToolOrder.normalise(Place.TERMINAL, text));
-        assertEquals("keyboard", ControlBarToolOrder.normalise(Place.TERMINAL, "keyboard,pinned_apps"));
+        String text = ControlBarToolOrder.format(Arrays.asList(ControlBarTool.MOUSE_MODE,
+            ControlBarTool.NEW_TERMINAL));
+        assertEquals("mouse_mode,new_terminal", text);
+        assertEquals(text, ControlBarToolOrder.normalise(Place.LINUX_APP, text));
+        assertEquals("new_terminal", ControlBarToolOrder.normalise(Place.TERMINAL, "keyboard,new_terminal,pinned_apps"));
     }
 
     @Test
     public void everyPlaceOffersToolsItsRowsCanHold() {
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.DRAWER));
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.PINNED_APPS));
-        // Workspace Trackpad mode is every Workspace's (ADR 0046): terminal rows hold its tool too.
-        assertTrue(ControlBarToolOrder.options(Place.TERMINAL).contains(ControlBarTool.MOUSE_MODE));
+        // Spec "The tiling wall": Mouse mode joins the bar while a Linux window has focus.
+        assertFalse(ControlBarToolOrder.options(Place.TERMINAL).contains(ControlBarTool.MOUSE_MODE));
         assertTrue(ControlBarToolOrder.options(Place.LINUX_APP).contains(ControlBarTool.MOUSE_MODE));
         assertNull(Place.ofId("bogus"));
         assertEquals(Place.LINUX_APP, Place.ofId("linux"));
@@ -92,12 +95,17 @@ public class ControlBarToolOrderTest {
             "pinned_apps", "split,keyboard", "window_menu");
         ControlBarFront shell = ControlBarFront.workspace(1, WindowKind.SHELL,
             Collections.singletonList(new ControlBarFront.Window(5, WindowKind.SHELL, null)), 5);
-        assertEquals(Arrays.asList(ControlBarTool.SPLIT, ControlBarTool.KEYBOARD),
+        // The tools that moved to the pills leave a stored list; New window always stays.
+        assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL),
             ControlBarRows.of(shell, true, stored).tools);
         ControlBarFront app = ControlBarFront.workspace(1, WindowKind.LINUX_APP,
             Collections.singletonList(new ControlBarFront.Window(6, WindowKind.LINUX_APP, null)), 6);
-        assertEquals(Collections.singletonList(ControlBarTool.WINDOW_MENU),
-            ControlBarRows.of(app, true, stored).tools);
+        ControlBarRows.StoredTools mouseFirst = new ControlBarRows.StoredTools(
+            "pinned_apps", "mouse_mode,new_terminal", "mouse_mode,new_terminal");
+        assertEquals("a stored order stands", Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.NEW_TERMINAL),
+            ControlBarRows.of(app, true, mouseFirst).tools);
+        assertEquals("Mouse mode only for a Linux window", Collections.singletonList(ControlBarTool.NEW_TERMINAL),
+            ControlBarRows.of(shell, true, mouseFirst).tools);
         assertEquals(Arrays.asList(ControlBarTool.DRAWER, ControlBarTool.PINNED_APPS),
             ControlBarRows.of(ControlBarFront.home(1, 0), true, stored).tools);
     }

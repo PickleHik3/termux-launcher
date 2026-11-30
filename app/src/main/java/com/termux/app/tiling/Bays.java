@@ -962,6 +962,62 @@ public final class Bays {
         return out;
     }
 
+    // ---- the bar's miniatures ------------------------------------------------------------------------
+
+    /**
+     * One bay as the Workspace bar draws its miniature: its windows in fill order and each one's
+     * pane at home, as fractions of the bay ({@code panes}: left, top, right, bottom per window),
+     * and the bay's width over its height.
+     */
+    public static final class Shape {
+        @NonNull public final long[] ids;
+        @NonNull public final float[] panes;
+        public final float aspect;
+
+        public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect) {
+            this.ids = ids;
+            this.panes = panes;
+            this.aspect = aspect;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof Shape)) return false;
+            Shape that = (Shape) o;
+            return java.util.Arrays.equals(ids, that.ids) && java.util.Arrays.equals(panes, that.panes)
+                && aspect == that.aspect;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * java.util.Arrays.hashCode(ids) + java.util.Arrays.hashCode(panes);
+        }
+    }
+
+    /** Every bay's miniature: its real shape at home, never its pushes (spec "The Workspace bar"). */
+    @NonNull
+    public static List<Shape> shapes(@NonNull State state, @NonNull Metrics metrics) {
+        Map<Long, Placed> home = homeOf(state, metrics);
+        float bayWidth = Math.max(1f, metrics.bayWidth());
+        float height = Math.max(1f, metrics.height);
+        List<Shape> out = new ArrayList<>(state.bays.size());
+        for (int b = 0; b < state.bays.size(); b++) {
+            long[] ids = state.bays.get(b).windows();
+            float left = b * (bayWidth + metrics.gap);
+            float[] panes = new float[ids.length * 4];
+            for (int i = 0; i < ids.length; i++) {
+                Placed p = home.get(ids[i]);
+                if (p == null) continue;
+                panes[i * 4] = (p.left - left) / bayWidth;
+                panes[i * 4 + 1] = p.top / height;
+                panes[i * 4 + 2] = (p.right - left) / bayWidth;
+                panes[i * 4 + 3] = p.bottom / height;
+            }
+            out.add(new Shape(ids, panes, bayWidth / height));
+        }
+        return out;
+    }
+
     // ---- the saved form ------------------------------------------------------------------------------
 
     /** {@code state}'s bays, splits, homes and pushes as the Workspace's saved layout state. */
