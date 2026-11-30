@@ -2,7 +2,9 @@
 //! waiting and ticks from a timer instead, and the refresh period measured from the vsyncs.
 //!
 //! The host asks for one vsync at a time, and only while a shown window has work: a request is
-//! one-shot, so at rest nothing is asked and nothing arrives. Each request has a backstop: if its
+//! one-shot, so at rest nothing is asked and nothing arrives. A tick with work asks for the next
+//! vsync when it starts, not when it ends, so a tick that runs past the next frame's start still
+//! serves that frame; a burst's last tick leaves one request that wakes for nothing and stops. Each request has a backstop: if its
 //! vsync has not come by then, the timer ticks in its place, so a missing or stalled vsync costs a
 //! frame, never a hang. After `GIVE_UP_MISSES` backstop ticks in a row the backstop paces at one
 //! period after the last tick, as the timer alone did, until a vsync comes again.
@@ -354,5 +356,81 @@ mod tests {
         let edge: i64 = (7 << 32) - 1_000;
         assert_eq!(widen_frame_time(edge as u32 as i32 as i64, edge + 5_000), edge);
         assert_eq!(widen_frame_time(full, full), full);
+    }
+
+    /// Simulates ticks served by vsync: each vsync (every `period` from t0) is delivered when the
+    /// thread is free, the tick starts `late` after it and runs `dur`. With `at_start` the next
+    /// request goes out when the tick starts, else when it ends. Ticks have work until `work_until`
+    /// ticks have run. Returns (ticks run, requests still outstanding at the end).
+    fn simulate(at_start: bool, late: Duration, dur: Duration, work_until: u32, vsyncs: u32) -> (u32, bool) {
+        let t0 = Instant::now();
+        let mut p = Pacer::new(P90);
+        let mut busy_until = t0;
+        let mut ticks = 0;
+        p.request(t0, t0);
+        let mut asked = t0;
+        for n in 1..=vsyncs {
+            let v = t0 + P90 * n;
+            if p.backstop().is_none() || asked >= v {
+                continue; // not asked for before this vsync: it does not arrive
+            }
+            let start = (v + late).max(busy_until);
+            assert!(p.on_vsync(v));
+            ticks += 1;
+            let work = ticks < work_until;
+            if at_start && work {
+                p.request(start, start);
+                asked = start;
+            }
+            busy_until = start + dur;
+            if !at_start && work {
+                p.request(busy_until, start);
+                asked = busy_until;
+            }
+        }
+        (ticks, p.backstop().is_some())
+    }
+
+    #[test]
+    fn a_tick_that_overruns_the_next_vsync_by_lateness_keeps_one_tick_per_period() {
+        let late = Duration::from_micros(1600);
+        let dur = Duration::from_micros(9800); // past period - late, short of a period
+        let (at_start, _) = simulate(true, late, dur, 1000, 40);
+        assert_eq!(at_start, 40);
+        let (at_end, _) = simulate(false, late, dur, 1000, 40);
+        assert_eq!(at_end, 20, "asking at the end halves the rate");
+    }
+
+    #[test]
+    fn a_tick_longer_than_a_period_serves_every_second_vsync_and_no_worse() {
+        let late = Duration::from_micros(1600);
+        let dur = Duration::from_micros(14_000);
+        let (ticks, _) = simulate(true, late, dur, 1000, 40);
+        assert!(ticks >= 20, "{ticks}");
+    }
+
+    #[test]
+    fn a_burst_that_ends_leaves_at_most_one_request_then_stops() {
+        let late = Duration::from_micros(1600);
+        let dur = Duration::from_micros(3000);
+        // Work for 5 ticks: the sixth finds none and asks for nothing, but the request made at
+        // the fifth tick's start is still answered by the sixth vsync.
+        let (ticks, outstanding) = simulate(true, late, dur, 6, 30);
+        assert_eq!(ticks, 6);
+        assert!(!outstanding);
+    }
+
+    #[test]
+    fn a_request_made_at_tick_start_still_has_its_backstop() {
+        let t0 = Instant::now();
+        let mut p = Pacer::new(P90);
+        p.request(t0, t0);
+        assert!(p.on_vsync(t0 + P90));
+        let start = t0 + P90 + Duration::from_micros(1600);
+        assert!(p.request(start, start));
+        let due = start + P90 * BACKSTOP_PERIODS;
+        assert_eq!(p.backstop(), Some(due));
+        assert_eq!(p.on_backstop(due), Some(due));
+        assert_eq!(p.fallbacks(), 1);
     }
 }

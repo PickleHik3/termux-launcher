@@ -1676,6 +1676,11 @@ impl State {
         if keepalive {
             self.last_keepalive = now;
         }
+        // The next vsync is asked for before the work, so a tick that runs past the start of the
+        // next frame still serves it: asking at the end lands one period late.
+        if self.vsync.is_some() && self.waiting().0 {
+            self.want_vsync();
+        }
         let mut releases = std::mem::take(&mut self.tick_releases);
         let mut frames = std::mem::take(&mut self.tick_frames);
         let mut copied = false;
