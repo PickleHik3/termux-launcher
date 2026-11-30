@@ -219,4 +219,40 @@ public class UrlDetectorCacheTest {
             visible();
         }
     }
+
+    @Test
+    public void rowsWithoutASchemeSeparatorNeverRunTheRegex() {
+        for (int i = 0; i < 8; i++) enter(" " + i + "  plain text with www.example.com and http: only\r\n");
+        List<UrlDetector.UrlSpan> spans = visible();
+
+        assertEquals(0, spans.size());
+        assertEquals(0, mCache.mRegexLines);
+    }
+
+    @Test
+    public void aSeparatorWithoutAKnownSchemeYieldsNothing() {
+        enter("see foo://example.com and ://x\r\n");
+        assertEquals(0, visible().size());
+        assertEquals(1, mCache.mRegexLines);
+    }
+
+    @Test
+    public void aWrappedAddressStillJoins() {
+        enter("go https://example.com/a/very/long/path/that/wraps/over\r\n");
+        enter("nothing here\r\n");
+        List<UrlDetector.UrlSpan> spans = visible();
+
+        assertEquals(1, spans.size());
+        assertEquals("https://example.com/a/very/long/path/that/wraps/over", spans.get(0).url);
+        assertEquals(1, mCache.mRegexLines);
+    }
+
+    @Test
+    public void aMixedScreenMatchesTheUncachedAnswerAcrossFrames() {
+        enter("one https://a.example/x\r\ntwo no link\r\nthree ftp://b.example, and git://c.example/r.git\r\n");
+        enter("four ://nope\r\nfive http://d.example/" + "p".repeat(50) + "\r\n");
+        assertEquals(4, visible().size());
+        enter("six\r\nseven file:///tmp/x\r\n");
+        assertEquals(5, visible().size());
+    }
 }
