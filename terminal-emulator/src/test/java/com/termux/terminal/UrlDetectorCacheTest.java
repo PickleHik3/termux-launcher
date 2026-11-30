@@ -123,4 +123,100 @@ public class UrlDetectorCacheTest {
         while (sb.length() < width) sb.append(' ');
         return sb.toString();
     }
+
+    // The rows the detector reads from the screen: a changed frame reads the rows that changed.
+
+    @Test
+    public void aWholeScreenScrollByOneReadsTheRowsThatChangedAndMatchesTheFullAnswer() {
+        streamLines(0, 20);
+        visible();
+
+        streamLines(20, 1);
+        List<UrlDetector.UrlSpan> spans = visible();
+
+        // The line just written, and the blank row the cursor moved to.
+        assertEquals(2, mCache.rowsRead());
+        assertEquals(1, mCache.mScannedLines);
+        assertEquals("https://example.com/20", spans.get(spans.size() - 1).url);
+    }
+
+    @Test
+    public void aRegionScrollWithAFixedBottomRowReadsOnlyTheRowsItRewrote() {
+        streamLines(0, 20);
+        enter("\033[10;1Hfooter https://example.com/footer\033[1;8r\033[8;1H");
+        visible();
+
+        enter("\r\nregion https://example.com/r1");
+        List<UrlDetector.UrlSpan> spans = visible();
+
+        assertEquals(1, mCache.mScannedLines);
+        assertEquals(true, mCache.rowsRead() <= 2);
+        assertEquals("https://example.com/footer", spans.get(spans.size() - 1).url);
+    }
+
+    @Test
+    public void aWrappedAddressScrollingUpByOneIsNotReadAgain() {
+        streamLines(0, 12);
+        enter("see https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/end\r\n");
+        List<UrlDetector.UrlSpan> before = visible();
+        assertEquals(2, before.get(before.size() - 1).segmentCount());
+
+        streamLines(12, 1);
+        List<UrlDetector.UrlSpan> spans = visible();
+
+        assertEquals(1, mCache.mScannedGroups);
+        assertEquals(2, mCache.rowsRead());
+        UrlDetector.UrlSpan wrapped = spans.get(spans.size() - 2);
+        assertEquals("https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/end", wrapped.url);
+        assertEquals(2, wrapped.segmentCount());
+    }
+
+    @Test
+    public void anAddressCompletedByTheIncomingRowIsFoundWhole() {
+        streamLines(0, 12);
+        String url = "https://example.com/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/tail";
+        enter(url.substring(0, COLUMNS));
+        List<UrlDetector.UrlSpan> before = visible();
+        assertEquals(url.substring(0, COLUMNS), before.get(before.size() - 1).url);
+
+        enter(url.substring(COLUMNS));
+        List<UrlDetector.UrlSpan> spans = visible();
+
+        assertEquals(url, spans.get(spans.size() - 1).url);
+        assertEquals(1, mCache.mScannedGroups);
+        // The row that now wraps, and the row it wraps into.
+        assertEquals(2, mCache.rowsRead());
+    }
+
+    @Test
+    public void anAddressScrollingOutOfTheTopLeavesTheAnswer() {
+        enter("top https://example.com/gone\r\n");
+        streamLines(0, 7);
+        List<UrlDetector.UrlSpan> spans = visible();
+        assertEquals("https://example.com/gone", spans.get(0).url);
+
+        streamLines(7, 1);
+        spans = visible();
+        assertEquals(true, mCache.rowsRead() <= 2);
+        assertEquals("https://example.com/gone", spans.get(0).url);
+        streamLines(8, 1);
+        spans = visible();
+
+        assertEquals("https://example.com/0", spans.get(0).url);
+        assertEquals(true, mCache.rowsRead() <= 2);
+        assertEquals(1, mCache.mScannedLines);
+    }
+
+    @Test
+    public void aScreenOfHandWrittenRowsMatchesTheFullAnswerAcrossManyScrolls() {
+        java.util.Random random = new java.util.Random(7);
+        String[] pieces = {"https://example.com/", "http://a.b/c", "word ", "| ", "\u2502", "x", "https://", "/path/to/file.txt ", "(", ")."};
+        for (int step = 0; step < 300; step++) {
+            StringBuilder sb = new StringBuilder();
+            int n = 1 + random.nextInt(6);
+            for (int k = 0; k < n; k++) sb.append(pieces[random.nextInt(pieces.length)]);
+            enter(sb + (random.nextInt(4) == 0 ? "" : "\r\n"));
+            visible();
+        }
+    }
 }
