@@ -107,6 +107,9 @@ final class SwitcherView extends FrameLayout {
     @NonNull private final Path mClip = new Path();
     @Nullable private final Drawable mHome;
     @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
+    /** The AI page stands as place 0, before Home's row. */
+    private boolean mAi;
+    @Nullable private final Drawable mAiGlyph;
     /** Each place's pill text (its number, + for the waiting one), built once per opening. */
     @NonNull private String[] mPlaceText = new String[0];
     @Nullable private ThumbPills.Layout mLayout;
@@ -147,19 +150,26 @@ final class SwitcherView extends FrameLayout {
         mDashed.setPathEffect(new DashPathEffect(new float[] {4f * mDensity, 3f * mDensity}, 0f));
         Drawable home = ContextCompat.getDrawable(context, R.drawable.ic_ms_home);
         mHome = home == null ? null : home.mutate();
+        Drawable ai = ContextCompat.getDrawable(context, R.drawable.ic_ms_auto_awesome);
+        mAiGlyph = ai == null ? null : ai.mutate();
     }
 
     /**
      * Shows {@code layout} for {@code rows}, place {@code place} and its window {@code window}
      * picked (-1 for none), the knob pushed {@code knob}; once per step.
      */
-    void bind(@NonNull List<StackOverviewModel.Row> rows, @NonNull ThumbPills.Layout layout, int place,
-              int window, @NonNull JoystickSteps.Dir knob) {
-        if (mRows != rows) {
+    void bind(@NonNull List<StackOverviewModel.Row> rows, boolean ai, @NonNull ThumbPills.Layout layout,
+              int place, int window, @NonNull JoystickSteps.Dir knob) {
+        if (mRows != rows || mAi != ai) {
             mRows = rows;
-            mPlaceText = new String[rows.size()];
-            for (int i = 0; i < rows.size(); i++) {
-                StackOverviewModel.Row row = rows.get(i);
+            mAi = ai;
+            mPlaceText = new String[ThumbHome.places(rows.size(), ai)];
+            for (int i = 0; i < mPlaceText.length; i++) {
+                if (ThumbHome.isAi(i, ai)) {
+                    mPlaceText[i] = "";
+                    continue;
+                }
+                StackOverviewModel.Row row = rows.get(ThumbHome.rowOf(i, ai));
                 mPlaceText[i] = row.waiting ? "+" : row.isHome() ? "" : String.valueOf(row.place.workspaceNumber());
             }
         }
@@ -167,7 +177,7 @@ final class SwitcherView extends FrameLayout {
         mPlace = place;
         mWindow = window;
         mKnob = knob;
-        bindWindows(rows.get(place), layout);
+        bindWindows(rows.get(ThumbHome.rowOf(place, ai)), layout);
         // The panel: every pill and the joystick together.
         ThumbPills.Box b = layout.bounds;
         float left = b.left;
@@ -269,21 +279,23 @@ final class SwitcherView extends FrameLayout {
         for (int i = 0; i < layout.places.length; i++) {
             ThumbPills.Box box = layout.places[i];
             int index = layout.firstPlace + i;
-            StackOverviewModel.Row row = mRows.get(index);
+            boolean onAi = ThumbHome.isAi(index, mAi);
+            StackOverviewModel.Row row = mRows.get(ThumbHome.rowOf(index, mAi));
             boolean picked = index == mPlace;
             mRect.set(box.left, box.top, box.right, box.bottom);
             float r = radius(box);
             if (picked) rim(canvas, r, accent, 2f * mDensity);
-            else if (row.waiting) canvas.drawRoundRect(mRect, r, r, mDashed);
+            else if (!onAi && row.waiting) canvas.drawRoundRect(mRect, r, r, mDashed);
             else rim(canvas, r, withAlpha(ink, 0x33), hair);
             int color = picked ? accent : ink;
-            if (row.isHome() && mHome != null) {
+            Drawable glyph = onAi ? mAiGlyph : row.isHome() ? mHome : null;
+            if (glyph != null) {
                 int size = Math.round(18f * mDensity);
                 int cx = Math.round(box.centerX());
                 int cy = Math.round(box.centerY());
-                mHome.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
-                mHome.setTint(color);
-                mHome.draw(canvas);
+                glyph.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
+                glyph.setTint(color);
+                glyph.draw(canvas);
             } else {
                 mText.setColor(color);
                 canvas.drawText(mPlaceText[index], box.centerX(), box.centerY() - (mText.ascent() + mText.descent()) / 2f, mText);
