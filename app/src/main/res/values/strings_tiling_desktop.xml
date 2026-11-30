@@ -2,4 +2,20 @@
 <resources>
     <!-- The tiling desktop (#418): the button an empty Workspace shows. -->
     <string name="tiling_new_terminal">New terminal</string>
+    <!-- A window's header, while a tab is carried over it: what letting go does. -->
+    <string name="tiling_header_release_group">Release to group</string>
+    <string name="tiling_header_release_reorder">Release to reorder</string>
+    <!-- A window's header, read by a screen reader. A tab: "Terminal 2 of 3, ~/src"; its parts. -->
+    <string name="tiling_header_tab_description">%1$s %2$d of %3$d, %4$s</string>
+    <string name="tiling_header_grip_description">Move window</string>
+    <string name="tiling_header_minimise">Minimize</string>
+    <string name="tiling_header_maximise">Maximize</string>
+    <string name="tiling_header_restore">Restore size</string>
+    <string name="tiling_header_close">Close</string>
+    <string name="tiling_header_more">Window menu</string>
+    <string name="tiling_header_move_left">Move tab left</string>
+    <string name="tiling_header_move_right">Move tab right</string>
+    <string name="tiling_header_detach">Move to its own window</string>
+    <!-- The pill shown when Workspace Trackpad mode goes on. -->
+    <string name="tiling_trackpad_on">Trackpad on</string>
 </resources>

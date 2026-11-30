@@ -9,8 +9,9 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Which tiled windows show a name strip along their top edge (#422): those on screen that no tab
- * strip names. Full screen shows none; the caller passes no windows then.
+ * Which tiled windows wear a header of their own, one tab (#422, the window header of 2026-11-29):
+ * those on screen that no tab group's header names. Full screen shows none; the caller passes no
+ * windows then. Also where a header or a Float's title clears the window's corner.
  */
 final class NameStripPolicy {
     private NameStripPolicy() {}

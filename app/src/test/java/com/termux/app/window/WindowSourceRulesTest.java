@@ -214,6 +214,8 @@ public class WindowSourceRulesTest {
         "app/terminal/TerminalWindowBar.java:2",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/terminal/extrakeys/HomePillFlightPlayer.java:1",
+        // Workspace Trackpad's pointer motion to a Linux window, once a frame with the last position
+        "app/tiling/desktop/WorkspaceTrackpad.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/wall/PaneWallLayout.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper

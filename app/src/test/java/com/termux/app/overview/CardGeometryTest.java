@@ -170,4 +170,20 @@ public class CardGeometryTest {
             0.8f, 0.3f);
         assertEquals(30f, boxes.get(0).width(), 0.001f);
     }
+
+    @Test
+    public void pictureSourceCropsTheCentreToTheCardsProportions() {
+        int[] out = new int[4];
+        // A tall picture in a square card: the middle square.
+        CardGeometry.pictureSource(100, 200, 50f, 50f, out);
+        assertTrue(Arrays.equals(new int[] {0, 50, 100, 150}, out));
+        // A wide picture in a tall card: the middle column.
+        CardGeometry.pictureSource(400, 100, 25f, 100f, out);
+        assertTrue(Arrays.equals(new int[] {187, 0, 212, 100}, out));
+        // The same proportions: the whole picture.
+        CardGeometry.pictureSource(260, 475, 52f, 95f, out);
+        assertTrue(Arrays.equals(new int[] {0, 0, 260, 475}, out));
+        CardGeometry.pictureSource(0, 10, 5f, 5f, out);
+        assertTrue(Arrays.equals(new int[] {0, 0, 0, 0}, out));
+    }
 }

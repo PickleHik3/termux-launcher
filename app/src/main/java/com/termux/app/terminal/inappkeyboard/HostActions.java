@@ -21,6 +21,15 @@ public interface HostActions {
         return false;
     }
 
+    /**
+     * A key the launcher's keyboard is about to send to the terminal, offered to Workspace Trackpad
+     * mode first (its double Esc leaves the mode). True when the mode took it; the keyboard then
+     * offers the matching release too and sends nothing.
+     */
+    default boolean offerTrackpadKey(@androidx.annotation.NonNull android.view.KeyEvent event) {
+        return false;
+    }
+
     /** The Terl key is held down (show the bindings) or let go after a hold. */
     default void onTerlKeyHeld(boolean held) {
     }

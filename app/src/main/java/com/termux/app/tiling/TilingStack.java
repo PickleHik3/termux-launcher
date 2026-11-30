@@ -358,9 +358,10 @@ public final class TilingStack {
 
     /**
      * Minimises window {@code id} or shows it again (#425). A minimised window keeps its place,
-     * as a tile of its own (it leaves a stack or tabs first) or a Float, but no layout shows it and
-     * no sideways step lands on it; its Workspace's focus goes to the next shown window, staying on
-     * it when there is none. Its maximise ends. False when nothing changes.
+     * as a tile of its own (it leaves a stacked column first), a Float, or with its whole tab group:
+     * a group minimises and comes back as one, its tabs, their order and the shown one kept. No
+     * layout shows it and no sideways step lands on it; its Workspace's focus goes to the next
+     * shown window, staying on it when there is none. Its maximise ends. False when nothing changes.
      */
     public boolean setMinimised(long id, boolean minimised) {
         TilingWindow window = window(id);
@@ -368,6 +369,8 @@ public final class TilingStack {
         if (window == null || place == null || window.minimised == minimised) return false;
         if (!minimised) {
             window.minimised = false;
+            TileGroup tabs = tabGroupOf(place, window);
+            if (tabs != null) for (TilingWindow tab : tabs.windows) tab.minimised = false;
             return true;
         }
         if (place.isHome()) {
@@ -377,13 +380,17 @@ public final class TilingStack {
         }
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
         int g = groupIndexOf(workspace, window);
-        if (g >= 0 && workspace.groups.get(g).windows.size() > 1) moveWithin(id, g + 1);
+        TileGroup tabs = tabGroupOf(place, window);
+        if (tabs == null && g >= 0 && workspace.groups.get(g).windows.size() > 1) moveWithin(id, g + 1);
         List<TilingWindow> before = units(workspace);
-        int at = before.indexOf(window);
-        window.minimised = true;
-        window.maximised = false;
-        window.fullScreen = false;
-        if (workspace.focused == window) {
+        int at = before.indexOf(tabs != null ? tabs.active() : window);
+        List<TilingWindow> going = tabs != null ? tabs.windows : Collections.singletonList(window);
+        for (TilingWindow each : going) {
+            each.minimised = true;
+            each.maximised = false;
+            each.fullScreen = false;
+        }
+        if (going.contains(workspace.focused)) {
             List<TilingWindow> shown = units(workspace);
             if (!shown.isEmpty()) {
                 // The next shown unit after it, else the one before.
@@ -430,6 +437,15 @@ public final class TilingStack {
     /** Puts window {@code id} into {@code targetId}'s group as a tab, just after it. */
     public boolean joinTab(long id, long targetId) {
         return join(id, targetId, TileGroup.Mode.TABS, false);
+    }
+
+    /**
+     * Window {@code id} joins {@code targetId}'s tile as a tab just before it ({@code before}) or
+     * just after it: a tab dropped at a header's insertion marker, or moved one place by a screen
+     * reader within its own group.
+     */
+    public boolean joinTab(long id, long targetId, boolean before) {
+        return join(id, targetId, TileGroup.Mode.TABS, before);
     }
 
     /** Stacks window {@code id} into {@code targetId}'s column, just below it. */
@@ -588,11 +604,28 @@ public final class TilingStack {
         Place place = placeOf(id);
         if (window == null || place == null) return false;
         goTo(place);
-        // A minimised window is shown again by going to it (a tap on its mark).
+        // A minimised window is shown again by going to it (a tap on its mark); a minimised tab
+        // group comes back whole, with the tab it showed.
+        TileGroup tabs = window.minimised ? tabGroupOf(place, window) : null;
+        if (tabs != null) {
+            for (TilingWindow tab : tabs.windows) tab.minimised = false;
+            window = tabs.active();
+        }
         window.minimised = false;
         if (place.isHome()) homeFocus.set(place.homePage(), window);
         else focusIn(workspaces.get(current), window);
         return true;
+    }
+
+    /** {@code window}'s tab group when it is one of two or more tabs on a Workspace; null otherwise. */
+    @Nullable
+    private TileGroup tabGroupOf(@NonNull Place place, @NonNull TilingWindow window) {
+        if (place.isHome() || window.floating) return null;
+        TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
+        int g = groupIndexOf(workspace, window);
+        if (g < 0) return null;
+        TileGroup group = workspace.groups.get(g);
+        return group.mode == TileGroup.Mode.TABS && group.windows.size() > 1 ? group : null;
     }
 
     /**

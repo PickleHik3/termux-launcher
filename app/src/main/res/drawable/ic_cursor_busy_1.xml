@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Terl cursor "busy_1": its hotspot is in res/raw or CursorShape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.4,12 A7.6,7.6 0 1 1 19.6,12 A7.6,7.6 0 1 1 4.4,12 Z M7,12 A5,5 0 1 0 17,12 A5,5 0 1 0 7,12 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M4.4,12 A7.6,7.6 0 1 1 19.6,12 A7.6,7.6 0 1 1 4.4,12 Z M7,12 A5,5 0 1 0 17,12 A5,5 0 1 0 7,12 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M16.95,7.05 A7,7 0 0 1 14.96,18.34 L14.37,17.08 A5.6,5.6 0 0 0 15.96,8.04 Z"
+        android:fillColor="#FFFF00FF"
+        android:fillType="evenOdd" />
+</vector>

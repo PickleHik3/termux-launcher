@@ -397,6 +397,19 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         return listener.activeNotification(key);
     }
 
+    /** The notifications in the shade now; null when the listener is not bound or cannot read them. */
+    @Nullable
+    public static StatusBarNotification[] activeNotifications() {
+        LauncherCtlNotificationListener listener = activeInstance;
+        if (listener == null) return null;
+        try {
+            return listener.getActiveNotifications();
+        } catch (Throwable throwable) {
+            Logger.logWarn(LOG_TAG, "Could not read the shade: " + throwable.getMessage());
+            return null;
+        }
+    }
+
     /** The keys of the notifications in the shade that take a typed reply. */
     @NonNull
     public static Set<String> replyableKeys() {

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Terl cursor "text": its hotspot is in res/raw or CursorShape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M11.5,4 H12.5 A0.3,0.3 0 0 1 12.8,4.3 V19.7 A0.3,0.3 0 0 1 12.5,20 H11.5 A0.3,0.3 0 0 1 11.2,19.7 V4.3 A0.3,0.3 0 0 1 11.5,4 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M8.8,3 H15.2 A0.8,0.8 0 0 1 16,3.8 V3.8 A0.8,0.8 0 0 1 15.2,4.6 H8.8 A0.8,0.8 0 0 1 8,3.8 V3.8 A0.8,0.8 0 0 1 8.8,3 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M8.8,19.4 H15.2 A0.8,0.8 0 0 1 16,20.2 V20.2 A0.8,0.8 0 0 1 15.2,21 H8.8 A0.8,0.8 0 0 1 8,20.2 V20.2 A0.8,0.8 0 0 1 8.8,19.4 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M11.5,4 H12.5 A0.3,0.3 0 0 1 12.8,4.3 V19.7 A0.3,0.3 0 0 1 12.5,20 H11.5 A0.3,0.3 0 0 1 11.2,19.7 V4.3 A0.3,0.3 0 0 1 11.5,4 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M8.8,3 H15.2 A0.8,0.8 0 0 1 16,3.8 V3.8 A0.8,0.8 0 0 1 15.2,4.6 H8.8 A0.8,0.8 0 0 1 8,3.8 V3.8 A0.8,0.8 0 0 1 8.8,3 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M8.8,19.4 H15.2 A0.8,0.8 0 0 1 16,20.2 V20.2 A0.8,0.8 0 0 1 15.2,21 H8.8 A0.8,0.8 0 0 1 8,20.2 V20.2 A0.8,0.8 0 0 1 8.8,19.4 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+</vector>

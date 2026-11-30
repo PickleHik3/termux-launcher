@@ -145,6 +145,51 @@ public final class WindowMenuView extends FrameLayout {
         return true;
     }
 
+    /** The least room the card keeps below an anchor before it opens above it instead, in dp. */
+    static final float BELOW_MIN_DP = 200f;
+
+    /**
+     * Opens the card for {@code subject} in the SHEETS layer just below {@code screen}, a rect on
+     * screen (a window header's ⋯), its right edge under the anchor's and kept on screen; above
+     * the anchor where too little room is left below. False when there is no sheets layer.
+     */
+    public boolean showBelow(@NonNull View anchor, @NonNull Rect screen, @NonNull WindowMenu.Subject subject,
+                             @NonNull String windowName) {
+        mSubject = subject;
+        mWindowName = windowName;
+        setContentDescription(getContext().getString(R.string.window_menu_description, windowName));
+        showRows(subject.rows, false);
+        ViewGroup host = getParent() instanceof ViewGroup ? (ViewGroup) getParent()
+            : WindowLayers.host(id -> anchor.getRootView().findViewById(id), WindowLayer.SHEETS);
+        if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
+        int[] hl = new int[2];
+        host.getLocationOnScreen(hl);
+        int right = screen.right - hl[0];
+        int top = screen.top - hl[1] - host.getPaddingTop();
+        int bottom = screen.bottom - hl[1] - host.getPaddingTop();
+        int inner = host.getHeight() - host.getPaddingTop() - host.getPaddingBottom();
+        int gap = Math.round(GAP_DP * mDensity);
+        int width = widthPx(host.getWidth() - 2 * gap);
+        LayoutParams params = (LayoutParams) mScroll.getLayoutParams();
+        params.width = width;
+        params.leftMargin = Math.max(gap, Math.min(host.getWidth() - width - gap, right - width));
+        if (inner - bottom - gap >= Math.round(BELOW_MIN_DP * mDensity)) {
+            params.gravity = Gravity.TOP | Gravity.START;
+            params.topMargin = Math.max(gap, bottom + gap);
+            params.bottomMargin = gap;
+        } else {
+            params.gravity = Gravity.BOTTOM | Gravity.START;
+            params.bottomMargin = Math.max(gap, inner - top + gap);
+            params.topMargin = gap;
+        }
+        mScroll.setLayoutParams(params);
+        if (getParent() == null) {
+            host.addView(this, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        return true;
+    }
+
     /** What the card was drawn from; null while it is closed. */
     @Nullable
     public WindowMenu.Subject subject() {

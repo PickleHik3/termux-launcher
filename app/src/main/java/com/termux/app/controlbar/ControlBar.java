@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingInput;
+import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
@@ -30,7 +31,7 @@ import java.util.List;
  * <p>A held mark opens that window's menu ({@link WindowMenu}, {@link WindowMenuView}, #425), as
  * the Window menu tool does for the focused window; the window is focused first, so the menu is
  * about the window in front. Dragging a held mark sideways reorders the windows; dragging it up
- * raises the Workspace list ({@link WorkspaceList}) and a release over a row moves the window there.
+ * opens the Switcher in carry mode ({@link Switcher}) and a lift on a place's pill moves the window there.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
  * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
@@ -85,6 +86,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Whether navigation mode is on (#433): the four-arrow button is lit while it is. */
         default boolean isNavigating() {
+            return false;
+        }
+
+        /** Whether Workspace Trackpad mode is on: the Mouse tool is lit while it is. */
+        default boolean isTrackpadOn() {
             return false;
         }
 
@@ -159,7 +165,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
                 return WindowMenu.subjectOf(desktop.snapshot(), windowId, desktop.windowTakesScale(windowId),
-                    desktop::tabTitle);
+                    desktop::tabTitle, desktop.wouldMaximiseChange(windowId));
             }
             @Override public boolean toggleFloat(long windowId) {
                 return desktop.focusWindow(windowId) && desktop.toggleFrontFloat();
@@ -245,6 +251,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
             @Override public void saveFront() { saveFront.run(); }
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
+            @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
             @Override public void toggleNavigation() { desktop.toggleNavigation(); }
 
             @NonNull private final WindowActions mActions = windowActionsOf(desktop, editLook);
@@ -322,11 +329,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** The place in front, or the pages, changed. */
         void onFrontChanged();
+
+        /** A sheet of the bar (quick reply, Switcher, a window's menu, a reading's card) came up. */
+        default void onSheetOpened() {
+        }
+    }
+
+    private void sheetOpened() {
+        if (mWatch != null) mWatch.onSheetOpened();
     }
 
     @Nullable private GestureWatch mWatch;
     /** Navigation mode as the bar last saw it, so its hint hears when it comes or goes. */
     private boolean mNavigatingSeen;
+    private boolean mTrackpadSeen;
 
     /** Whoever learns the bar's gestures for the hints; null for none. */
     public void setGestureWatch(@Nullable GestureWatch watch) {
@@ -385,11 +401,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     };
     @Nullable private ReadingSlot mReadings;
     @Nullable private ReadingCardView mReadingCard;
-    @Nullable private WorkspaceList mWorkspaceList;
+    @Nullable private Switcher mSwitcher;
+    @Nullable private QuickReply mQuickReply;
+    /** The mark last held, whose window a carry up moves; -1 for none. */
+    private int mHeldMark = -1;
     @Nullable private WindowMenuView mWindowMenu;
     /** The window the open menu is for, or -1. */
     private long mMenuWindow = -1L;
-    /** A carried mark raised the Workspace list (#425): a drop there moves its window. */
+    /** A carried mark raised the Switcher (#425): a drop there moves its window. */
     private boolean mCarryingToList;
     @Nullable private com.termux.app.azrail.AzRail mAzRail;
 
@@ -494,8 +513,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
-            mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
-                : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+            mView.setLitTool(litTool());
             // The form follows: one row while the palette is open.
             if (mAzRowListener != null) mAzRowListener.run();
         }
@@ -767,7 +785,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Whether the raised bar stays up: a surface it opened is up, or edit mode brought it up. */
     private boolean keepsRaised() {
-        return mRaised || mMenuOpen || isReadingCardOpen() || isWindowMenuOpen() || isWorkspaceListOpen()
+        return mRaised || mMenuOpen || isReadingCardOpen() || isWindowMenuOpen() || isSwitcherOpen()
             || (mFullScreenHost != null && mFullScreenHost.surfaceOpen());
     }
 
@@ -803,6 +821,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
+    /** The tool drawn lit: the palette's search, else navigation mode's, else Trackpad mode's Mouse. */
+    @Nullable private ControlBarTool litTool() {
+        if (mView.paletteOpen()) return ControlBarTool.SEARCH;
+        if (mNavigatingSeen) return ControlBarTool.NAVIGATION;
+        return mTrackpadSeen ? ControlBarTool.MOUSE_MODE : null;
+    }
+
     /** The place in front, its windows or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {
@@ -810,8 +835,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasNavigating = mNavigatingSeen;
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
-        mView.setLitTool(mView.paletteOpen() ? ControlBarTool.SEARCH
-            : mNavigatingSeen ? ControlBarTool.NAVIGATION : null);
+        mTrackpadSeen = mDesktop.isTrackpadOn();
+        mView.setLitTool(litTool());
         ControlBarRows rows = ControlBarRows.of(front(), mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
@@ -971,7 +996,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 if (!mDesktop.toggleFrontKeyboard()) mHost.toggleKeyboard();
                 break;
             case MOUSE_MODE:
-                // Only the window in front's own: v1's Display page is not touched.
+                // Workspace Trackpad mode, for every Workspace: v1's Display page is not touched.
                 mDesktop.toggleFrontMouseMode();
                 break;
             case SEARCH:
@@ -1105,19 +1130,30 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (!mReadingCard.show(mView, cell, mView.form().isRail())) return;
         mReadings.setCardOpen(true);
         mReadingCard.bind(mReadings.readings());
+        sheetOpened();
     }
 
-    // ---- the Workspace list (#429) ------------------------------------------------------------------
+    // ---- the Switcher (Terl spec B; it replaced the Workspace list) ----------------------------------
 
     /**
-     * Gives the bar its Workspace list: a slide up on the bar raises it ({@link WorkspaceList}),
-     * letting go on a row goes there; a tap on the Workspace chip opens it for a tap. Until this, a
-     * slide up does nothing.
+     * Gives the bar its Switcher ({@link Switcher}), on the four-arrow button: a flick steps at
+     * once, a hold brings up the joystick and its pills and lifting goes to the pick; a tap on the
+     * place badge opens the pills for a tap.
      */
-    public void attachWorkspaceList(@NonNull android.app.Activity activity, @NonNull WorkspaceList.Host host) {
-        if (mWorkspaceList != null) return;
-        mWorkspaceList = new WorkspaceList(activity, host);
+    public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
+        if (mSwitcher != null) return;
+        mSwitcher = new Switcher(activity, host);
         mView.setListEnabled(true);
+    }
+
+    /** Runs when the Switcher goes up or comes down; call after {@link #attachSwitcher}. */
+    public void setOnSwitcherChanged(@Nullable Runnable onChanged) {
+        if (mSwitcher != null) mSwitcher.setOnOpenChanged(onChanged);
+    }
+
+    /** A window picture arrived: an open Switcher shows it. */
+    public void onPictureArrived(long windowId) {
+        if (mSwitcher != null) mSwitcher.pictureArrived(windowId);
     }
 
     /**
@@ -1150,46 +1186,85 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mAzRail != null) mAzRail.cancel();
     }
 
-    /** Whether the Workspace list is up. */
-    public boolean isWorkspaceListOpen() {
-        return mWorkspaceList != null && mWorkspaceList.isOpen();
+    /** Whether the Switcher is up. */
+    public boolean isSwitcherOpen() {
+        return mSwitcher != null && mSwitcher.isOpen();
     }
 
-    /** Back puts the Workspace list away (or drops a rename); false when it was not up. */
-    public boolean closeWorkspaceList() {
-        return mWorkspaceList != null && mWorkspaceList.onBack();
-    }
-
-    @Override
-    public boolean onListRaise() {
-        if (mWorkspaceList == null) return false;
-        mWorkspaceList.raise(mView, mView.form().isRail());
-        return mWorkspaceList.isOpen();
-    }
-
-    @Override
-    public void onListTrack(float rawX, float rawY) {
-        if (mWorkspaceList != null) mWorkspaceList.track(rawX, rawY);
-    }
-
-    @Override
-    public void onListRelease(float rawX, float rawY) {
-        if (mWorkspaceList != null) mWorkspaceList.release(rawX, rawY);
-    }
-
-    @Override
-    public void onListCancel() {
-        if (mWorkspaceList != null) mWorkspaceList.cancel();
-    }
-
-    @Override
-    public void onListSettleOpen() {
-        if (mWorkspaceList != null) mWorkspaceList.settleOpen();
+    /** Back or Esc puts the Switcher away; false when it was not up. */
+    public boolean closeSwitcher() {
+        return mSwitcher != null && mSwitcher.onBack();
     }
 
     @Override
     public void onListHeldOpen() {
-        if (mWorkspaceList != null) mWorkspaceList.openHeld(mView, mView.form().isRail());
+        if (mSwitcher != null) mSwitcher.openHeld(mView, mView.form().isRail());
+        if (isSwitcherOpen()) sheetOpened();
+    }
+
+    @Override
+    public boolean onJoystickOpen(float centerRawX, float centerRawY) {
+        if (mSwitcher == null) return false;
+        mSwitcher.raiseJoystick(mView, mView.form().isRail(), centerRawX, centerRawY);
+        if (mSwitcher.isOpen()) sheetOpened();
+        return mSwitcher.isOpen();
+    }
+
+    @Override
+    public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+        if (mSwitcher != null) mSwitcher.flick(mView, mView.form().isRail(), dir, centerRawX, centerRawY);
+    }
+
+    @Override
+    public void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
+        if (mSwitcher != null) mSwitcher.joystick(dir);
+    }
+
+    @Override
+    public void onJoystickRelease() {
+        if (mSwitcher != null) mSwitcher.release();
+    }
+
+    @Override
+    public void onJoystickCancel() {
+        if (mSwitcher != null) mSwitcher.cancel();
+    }
+
+    // ---- the quick reply ------------------------------------------------------------------------
+
+    /**
+     * Gives the bar its quick reply ({@link QuickReply}): a slide up on the bar, not from Search or
+     * the four-arrow button, opens a card to answer the newest conversation.
+     */
+    public void attachQuickReply(@NonNull android.app.Activity activity, @NonNull QuickReply.Host host) {
+        if (mQuickReply != null) return;
+        mQuickReply = new QuickReply(activity, host);
+        mView.setQuickReplyEnabled(true);
+    }
+
+    @Override
+    public boolean onQuickReplyOpen() {
+        if (mQuickReply == null) return false;
+        if (mSwitcher != null) mSwitcher.close();
+        boolean opened = mQuickReply.open(mView);
+        if (opened) sheetOpened();
+        return opened;
+    }
+
+    /** Whether the quick reply's card is up. */
+    public boolean isQuickReplyOpen() {
+        return mQuickReply != null && mQuickReply.isOpen();
+    }
+
+    /** Back or Esc closes the quick reply; false when it was not up. */
+    public boolean closeQuickReply() {
+        return mQuickReply != null && mQuickReply.onBack();
+    }
+
+    /** The open quick reply's field, which the launcher keyboard types into; null when none. */
+    @Nullable
+    public android.widget.EditText quickReplyField() {
+        return mQuickReply == null ? null : mQuickReply.field();
     }
 
     /** A home press: Home's App deck goes back to its first app page, as the wall to its Home page. */
@@ -1239,6 +1314,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
         long window = windowOfMark(index);
         if (window < 0) return;
+        mHeldMark = index;
         // The menu is about the window in front: the held one comes in front first. A minimised
         // one stays minimised (focusing it would show it); its menu offers Restore.
         ControlBarRows rows = mRows;
@@ -1246,8 +1322,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         openWindowMenu(window, cell);
     }
 
+    /** Opens window {@code window}'s menu just below {@code screen}, a rect on screen (a window header's ⋯). */
+    public void openWindowMenuOnScreen(long window, @NonNull android.graphics.Rect screen) {
+        openWindowMenu(window, screen, true);
+    }
+
     /** Opens window {@code window}'s menu over {@code cell} (bar coordinates). */
     void openWindowMenu(long window, @NonNull android.graphics.Rect cell) {
+        openWindowMenu(window, cell, false);
+    }
+
+    /** Opens window {@code window}'s menu over {@code rect}: a held mark's cell, or with {@code below} a rect on screen it hangs under. */
+    private void openWindowMenu(long window, @NonNull android.graphics.Rect rect, boolean below) {
         WindowActions actions = mDesktop.windowActions();
         WindowMenu.Subject subject = actions == null ? null : actions.menuOf(window);
         if (subject == null) return;
@@ -1266,7 +1352,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         closeReadingCard();
         mMenuWindow = window;
-        if (!mWindowMenu.show(mView, cell, mView.form().isRail(), subject, nameOf(window))) mMenuWindow = -1L;
+        boolean shown = below ? mWindowMenu.showBelow(mView, rect, subject, nameOf(window))
+            : mWindowMenu.show(mView, rect, mView.form().isRail(), subject, nameOf(window));
+        if (!shown) mMenuWindow = -1L;
+        else sheetOpened();
     }
 
     @NonNull
@@ -1442,30 +1531,35 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onMarkLifted(float rawX, float rawY) {
-        WorkspaceList list = mWorkspaceList;
-        if (list == null) return;
+        Switcher switcher = mSwitcher;
+        if (switcher == null) return;
         if (!mCarryingToList) {
-            // The list rises for the carried window: its rows light under the finger, no rename.
-            list.raiseToCarry(mView, mView.form().isRail());
-            mCarryingToList = list.isOpen();
+            // The Switcher opens in carry mode for the carried window: steps pick a place.
+            closeWindowMenu();
+            switcher.raiseToCarry(mView, mView.form().isRail(), rawX, rawY, windowOfMark(mHeldMark));
+            mCarryingToList = switcher.isOpen();
+            return;
         }
-        list.track(rawX, rawY);
+        switcher.track(rawX, rawY);
     }
 
     @Override
     public void onMarkDropped(int index, float rawX, float rawY) {
-        WorkspaceList list = mWorkspaceList;
-        if (list == null || !mCarryingToList) return;
+        Switcher switcher = mSwitcher;
+        if (switcher == null || !mCarryingToList) return;
         mCarryingToList = false;
-        Place place = list.drop(rawX, rawY);
+        Switcher.Drop drop = switcher.drop(rawX, rawY);
         long window = windowOfMark(index);
         WindowActions actions = mDesktop.windowActions();
-        if (place != null && window >= 0 && actions != null) actions.moveTo(window, place);
+        if (drop == null || window < 0 || actions == null) return;
+        actions.moveTo(window, drop.place);
+        // After the picked window: the window takes the slot that followed it.
+        if (drop.before != TilingStack.NO_WINDOW && drop.before != window) actions.reorder(window, drop.before);
     }
 
     @Override
     public void onMarkDragCancelled() {
-        if (mCarryingToList && mWorkspaceList != null) mWorkspaceList.cancel();
+        if (mCarryingToList && mSwitcher != null) mSwitcher.cancel();
         mCarryingToList = false;
     }
 

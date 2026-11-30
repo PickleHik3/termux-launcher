@@ -75,6 +75,8 @@ final class StackOverviewView extends FrameLayout {
         @NonNull OverviewDropPolicy.StackDrop judge(long windowId, int row, long onCard);
         /** A Linux app's own icon by its app id; null draws its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
+        /** Window {@code windowId}'s picture from the store; null shows its schematic card. */
+        @Nullable default android.graphics.Bitmap picture(long windowId) { return null; }
         /**
          * The camera's keep-out on an edge where Android's cutout reaches {@code cutoutPx} in,
          * by the cutout settings (the control bar's rail reads the same).
@@ -90,7 +92,7 @@ final class StackOverviewView extends FrameLayout {
         @NonNull final List<View> nav = new ArrayList<>();
         /** The index in {@link #nav} of the card in front; -1 for none. */
         int frontNav = -1;
-        @NonNull final List<GradientDrawable> faces = new ArrayList<>();
+        @NonNull final List<WindowCard> faces = new ArrayList<>();
         @NonNull final List<StackOverviewModel.Card> models = new ArrayList<>();
         /** The row's cards' scroller; null for a row with no cards. */
         @Nullable HorizontalScrollView scroller;
@@ -430,7 +432,27 @@ final class StackOverviewView extends FrameLayout {
         // Home's row is pinned in sight: nothing to scroll to.
         if (block.getParent() != mColumn) return;
         int y = block.getBottom() + mColumn.getPaddingBottom() - mScroll.getHeight();
-        mScroll.scrollTo(0, Math.max(0, y));
+        int[] tops = new int[mRows.size()];
+        for (int i = 0; i < tops.length; i++) {
+            View other = mRows.get(i).block;
+            tops[i] = other.getParent() == mColumn ? other.getTop() : Integer.MAX_VALUE;
+        }
+        int max = Math.max(0, mColumn.getHeight() - mScroll.getHeight());
+        mScroll.scrollTo(0, snapToRow(Math.max(0, y), tops, max));
+    }
+
+    /**
+     * {@code y} moved down to the next row's top when that is within {@code max}, so the room's top
+     * edge never cuts a row in half when a row boundary is as good; unchanged at {@code max} (the
+     * rows end there) or when {@code y} already stands on a boundary. Showing less above only shows
+     * more below, so the row {@code y} was chosen for stays in sight.
+     */
+    static int snapToRow(int y, @NonNull int[] rowTops, int max) {
+        int best = Integer.MAX_VALUE;
+        for (int top : rowTops) {
+            if (top >= y && top < best) best = top;
+        }
+        return best != Integer.MAX_VALUE && best <= max ? best : y;
     }
 
     @NonNull
@@ -670,58 +692,17 @@ final class StackOverviewView extends FrameLayout {
             }
         }
 
-        // The tile: the window's icon and its name, its place in the layout marked in the corner.
-        FrameLayout tile = new FrameLayout(context);
-        GradientDrawable face = new GradientDrawable();
-        face.setCornerRadius(resF(R.dimen.overview_card_corner));
-        face.setColor(OverviewLook.cardFace(mLook.onSurface));
-        if (card.front) face.setStroke(res(R.dimen.overview_ring), mLook.accent);
-        tile.setBackground(face);
-        CardView mark = new CardView(context, mLook.onSurface, mLook.accent);
-        mark.setFacts(card.facts);
-        mark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        FrameLayout.LayoutParams markParams = new FrameLayout.LayoutParams(
-            res(R.dimen.overview_stack_mark_width), res(R.dimen.overview_stack_mark_height),
-            Gravity.TOP | Gravity.END);
-        markParams.topMargin = res(R.dimen.overview_caption_gap);
-        markParams.setMarginEnd(res(R.dimen.overview_caption_gap));
-        tile.addView(mark, markParams);
-
-        LinearLayout body = new LinearLayout(context);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setGravity(Gravity.CENTER);
-        int inset = res(R.dimen.overview_caption_gap);
-        body.setPadding(inset, inset, inset, inset);
-        int glyph = res(R.dimen.overview_stack_tile_icon);
-        ImageView icon = new ImageView(context);
-        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // The tile: one window card, as the Switcher's (its picture once it has one).
+        WindowCard tile = new WindowCard(context, mLook.onSurface, mLook.accent, false);
         Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP
             ? mListener.appIcon(card.appId) : null;
-        // A Linux app's own icon is its silhouette, inked as the kinds' glyphs are.
-        if (own != null) icon.setImageDrawable(own);
-        else icon.setImageResource(kindIcon(card.kind));
-        icon.setColorFilter(card.front ? mLook.accent : mLook.onSurface);
-        body.addView(icon, new LinearLayout.LayoutParams(glyph, glyph));
-        TextView label = new TextView(context);
-        label.setText(name);
-        label.setTextColor(card.front ? mLook.accent : mLook.onSurface);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text) * 0.9f);
-        label.setSingleLine(true);
-        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        label.setGravity(Gravity.CENTER_HORIZONTAL);
-        label.setMinWidth(0);
-        label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nameParams.topMargin = res(R.dimen.overview_caption_gap);
-        body.addView(label, nameParams);
-        tile.addView(body, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
+        tile.bind(card.kind, own, name, card.facts, card.front);
+        tile.setPicture(mListener.picture(card.windowId));
         item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             res(R.dimen.overview_stack_picture_height)));
         if (into != null) {
             into.cards.add(item);
-            into.faces.add(face);
+            into.faces.add(tile);
             into.models.add(card);
         }
         return item;
@@ -1082,7 +1063,7 @@ final class StackOverviewView extends FrameLayout {
                     if (views.models.get(i).windowId != mTargetCard) continue;
                     StackOverviewModel.Card card = views.models.get(i);
                     boolean ring = on || card.front;
-                    views.faces.get(i).setStroke(ring ? res(R.dimen.overview_ring) : 0, mLook.accent);
+                    views.faces.get(i).setLit(ring);
                 }
             }
         } else if (mTargetType == OverviewDropPolicy.StackDrop.Type.MOVE

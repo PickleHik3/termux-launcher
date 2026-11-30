@@ -56,10 +56,12 @@ public class ControlBarViewTest {
             }
             @Override public void onPlaceHeld() { heard.add("place held"); }
             @Override public void onBarHeld() { heard.add("bar held"); }
-            @Override public boolean onListRaise() { heard.add("list raise"); return true; }
-            @Override public void onListTrack(float rawX, float rawY) { heard.add("list track"); }
-            @Override public void onListRelease(float rawX, float rawY) { heard.add("list release"); }
-            @Override public void onListCancel() { heard.add("list cancel"); }
+            @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+                heard.add("flick " + dir);
+            }
+            @Override public boolean onJoystickOpen(float centerRawX, float centerRawY) { heard.add("joystick"); return true; }
+            @Override public void onJoystickStep(@NonNull JoystickSteps.Dir dir) { heard.add("step " + dir); }
+            @Override public void onJoystickRelease() { heard.add("joystick release"); }
             @Override public void onListHeldOpen() { heard.add("list open"); }
             @Override public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("mark held " + index + (cell.width() > 0 ? " cell" : ""));
@@ -85,6 +87,7 @@ public class ControlBarViewTest {
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
             @Override public void onAzCancel() { heard.add("az cancel"); }
+            @Override public boolean onQuickReplyOpen() { heard.add("reply"); return true; }
         });
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
@@ -122,36 +125,14 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 1", "mark 2"), heard);
     }
 
-    @Test public void aSlideUpFromAMarkRaisesTheListAndLettingGoReleasesIt() {
-        view.setListEnabled(true);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(1), 40f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, markX(1), 10f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, markX(1), -60f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, markX(1), -60f, 0));
-        assertEquals(Arrays.asList("list raise", "list track", "list track", "list release"), heard);
-    }
-
-    @Test public void aSlideUpFromAToolRaisesTheListAndTheToolIsNotTapped() {
+    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher; the tool is not tapped either. */
+    @Test public void aSlideUpFromAToolRaisesNothingAndTheToolIsNotTapped() {
         view.setListEnabled(true);
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 20f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 26f, 20f, 0));
-        assertEquals(Arrays.asList("list raise", "list track", "list release"), heard);
-    }
-
-    @Test public void aSlowSlightlyDiagonalSlideUpFromAToolStillRaisesTheList() {
-        view.setListEnabled(true);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
-        // Past the slop by distance (1.05 of it) before either axis alone passes it.
-        float slop = android.view.ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
-        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE,
-            26f + slop * 0.45f, 70f - slop * 0.95f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 30f, 40f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, 30f, 40f, 0));
-        assertEquals(Arrays.asList("list raise", "list track", "list track", "list release"), heard);
+        assertEquals(Collections.emptyList(), heard);
     }
 
     @Test public void aSidewaysSlideStillChangesWindowWithTheListOn() {
@@ -167,7 +148,7 @@ public class ControlBarViewTest {
     /**
      * Developer decision, pong round 4: a sideways swipe on the marks' row goes one window along
      * from the focused one (window 1 here), through the bar's real touch path; a tap there does
-     * nothing and a slide up from it still raises the Workspace list.
+     * nothing, and a slide up from it raises nothing (the Switcher lives on the four-arrow button).
      */
     @Test public void aSidewaysSwipeOnTheMarksRowGoesOneWindowAlong() {
         float free = markX(2) + 60f;
@@ -180,7 +161,7 @@ public class ControlBarViewTest {
         assertEquals("a tap there does nothing", Collections.emptyList(), heard);
         view.setListEnabled(true);
         swipe(free, 40f, free, -60f);
-        assertEquals(Arrays.asList("list raise", "list track", "list track", "list release"), heard);
+        assertEquals(Collections.emptyList(), heard);
     }
 
     /** A swipe from the last mark outward reaches no mark, and still goes one window along. */
@@ -232,16 +213,6 @@ public class ControlBarViewTest {
         assertEquals(java.util.Collections.emptyList(), heard);
     }
 
-    @Test public void aSlideUpFromAnotherToolStillRaisesTheListWithTheRailOn() {
-        view.setListEnabled(true);
-        view.setAzEnabled(true);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 20f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 26f, 20f, 0));
-        assertEquals(Arrays.asList("list raise", "list track", "list release"), heard);
-    }
-
     @Test public void aSlideUpFromSearchRaisesNoListWhenTheRailCannotRiseOnAWorkspace() {
         // Updated for the review of round 2: round 2 saw Search and a slide raise the Workspace list.
         view.setListEnabled(true);
@@ -291,21 +262,58 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("az raise", "az track", "az cancel"), heard);
     }
 
+    /** The quick reply: a slide up from a tool, the free room or the marks opens it once, and taps nothing. */
+    @Test public void aSlideUpOnTheBarOpensTheQuickReplyOnce() {
+        view.setQuickReplyEnabled(true);
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 50f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 26f, 20f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 26f, -40f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 26f, -40f, 0));
+        assertEquals(Arrays.asList("reply"), heard);
+        heard.clear();
+        swipe(markX(1), 26f, markX(1), -60f);
+        assertEquals("from a mark", Arrays.asList("reply"), heard);
+    }
+
+    @Test public void aShortSlideUpOpensNoQuickReply() {
+        view.setQuickReplyEnabled(true);
+        float travel = QuickReplyGesture.OPEN_DP * activity.getResources().getDisplayMetrics().density;
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 70f - travel + 4f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 26f, 70f - travel + 4f, 0));
+        assertEquals(Collections.emptyList(), heard);
+    }
+
+    @Test public void theMarksSidewaysSlideStaysTheirsWithTheQuickReplyOn() {
+        view.setQuickReplyEnabled(true);
+        swipe(markX(0), 26f, markX(2), 24f);
+        assertEquals(Arrays.asList("mark 1", "mark 2"), heard);
+    }
+
+    @Test public void aSlideUpFromSearchIsTheRailsEvenWhenItCannotRise() {
+        view.setQuickReplyEnabled(true);
+        view.setAzEnabled(true);
+        azRaises = false;
+        slideUpFromSearch();
+        assertEquals(Arrays.asList("az raise"), heard);
+    }
+
+    @Test public void aSlideUpOnTheFourArrowButtonIsItsFlickNotTheQuickReply() {
+        view.setQuickReplyEnabled(true);
+        android.graphics.RectF cell = view.zoneBounds(ControlBarRows.Zone.NAVIGATION);
+        swipe(cell.centerX(), cell.centerY(), cell.centerX(), cell.centerY() - 60f);
+        assertEquals(Arrays.asList("flick UP"), heard);
+    }
+
     @Test public void aSlideUpDoesNothingWhileTheBarHasNoList() {
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 380f, 40f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 380f, -40f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 380f, -40f, 0));
         assertEquals(new ArrayList<String>(), heard);
-    }
-
-    @Test public void aCancelledSlideUpTellsTheList() {
-        view.setListEnabled(true);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 380f, 40f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 380f, -40f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, 380f, -40f, 0));
-        assertEquals(Arrays.asList("list raise", "list track", "list cancel"), heard);
     }
 
     @Test public void theBottomRowsToolsAreTheTerminalsThenNavigationAndSearch() {
@@ -326,12 +334,12 @@ public class ControlBarViewTest {
         assertEquals("Terminal, window 2 of 3", view.labelOf(1).toString());
         assertEquals(1, view.virtualViewAt(markX(1), 26f));
         assertEquals("Keyboard", view.labelOf(ControlBarView.TOOL_BASE).toString());
-        assertEquals("Search", view.labelOf(ControlBarView.TOOL_BASE + 5).toString());
-        assertEquals(ControlBarView.TOOL_BASE + 5, view.virtualViewAt(388f - 6f - 20f, 70f));
+        assertEquals("Search", view.labelOf(ControlBarView.TOOL_BASE + 6).toString());
+        assertEquals(ControlBarView.TOOL_BASE + 6, view.virtualViewAt(388f - 6f - 20f, 70f));
         assertTrue(view.clickVirtualView(2));
-        assertTrue(view.clickVirtualView(ControlBarView.TOOL_BASE + 4));
+        assertTrue(view.clickVirtualView(ControlBarView.TOOL_BASE + 5));
         assertEquals(Arrays.asList("mark 2", "tool NAVIGATION"), heard);
-        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 6));
+        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 7));
     }
 
     @Test public void homesDotsAndPinnedAppsAreSpokenByName() {
@@ -837,6 +845,59 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("list open"), heard);
     }
 
+    /** The four-arrow button's centre. */
+    private android.graphics.PointF nav() {
+        android.graphics.RectF cell = view.zoneBounds(ControlBarRows.Zone.NAVIGATION);
+        return new android.graphics.PointF(cell.centerX(), cell.centerY());
+    }
+
+    /** Developer decision 11-29: a tap on the four-arrow button still toggles navigation mode. */
+    @Test public void aTapOnTheFourArrowButtonTogglesNavigation() {
+        android.graphics.PointF nav = nav();
+        tap(nav.x, nav.y);
+        assertEquals(Arrays.asList("tool NAVIGATION"), heard);
+    }
+
+    /** A quick flick steps at once its way, and no joystick opens. */
+    @Test public void aQuickFlickOnTheFourArrowButtonStepsItsWay() {
+        android.graphics.PointF nav = nav();
+        swipe(nav.x, nav.y, nav.x, nav.y - 40f);
+        swipe(nav.x, nav.y, nav.x - 40f, nav.y + 3f);
+        assertEquals(Arrays.asList("flick UP", "flick LEFT"), heard);
+    }
+
+    /** A half-made flick (past a tap, short of a flick) does nothing: no step, no navigation mode. */
+    @Test public void aHalfMadeFlickDoesNothing() {
+        android.graphics.PointF nav = nav();
+        swipe(nav.x, nav.y, nav.x, nav.y - 15f);
+        assertEquals(Collections.emptyList(), heard);
+    }
+
+    /** Held past the hold delay, the joystick opens; a finger already pushed steps at once; lifting goes. */
+    @Test public void holdingTheFourArrowButtonOpensTheJoystick() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
+        view.layout(0, 0, 388, 96);
+        android.graphics.PointF nav = nav();
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, nav.x, nav.y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_MOVE, nav.x, nav.y - 20f, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            ThumbGesture.HOLD_MS + 10, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(Arrays.asList("joystick", "step UP"), heard);
+        view.onTouchEvent(MotionEvent.obtain(t, t + 400, MotionEvent.ACTION_MOVE, nav.x + 20f, nav.y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 420, MotionEvent.ACTION_UP, nav.x + 20f, nav.y, 0));
+        assertEquals(Arrays.asList("joystick", "step UP", "step RIGHT", "joystick release"), heard);
+    }
+
+    /** The four-arrow button's hold is the joystick's: it never opens Overview. */
+    @Test public void holdingTheFourArrowButtonOpensNoOverview() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
+        view.layout(0, 0, 388, 96);
+        android.graphics.PointF nav = nav();
+        hold(nav.x, nav.y);
+        assertEquals(Arrays.asList("joystick", "joystick release"), heard);
+    }
+
     private void tap(float x, float y) {
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
@@ -899,5 +960,76 @@ public class ControlBarViewTest {
         float drawn = view.readingTextWidth(text) * view.readingTextScale(text);
         assertTrue("the rail's text (" + drawn + ") fits its pill (" + view.readingCell().width() + ")",
             drawn <= view.readingCell().width());
+    }
+
+    // ---- the readings pill over the Home -> Workspace morph (round 15) -------------------------
+
+    /**
+     * Steps the Home to Workspace morph from 0 to 1 in the view's own coordinates: each state's
+     * reading pill stands in that state's crossfade node at its rest place, and while the node shows
+     * it never meets a tool, capsule, deck, badge or pinned app of the same node. It does not travel,
+     * so it cannot jump either.
+     */
+    @Test public void theReadingPillClearsItsOwnRowsPartsAtEveryStepOfTheHomeToWorkspaceMorph() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(42, 60, 80, false, "21°");
+        view.setReadingGlyphs(glyphs);
+        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
+        ControlBarRows home = ControlBarRows.of(ControlBarFront.home(3, 0));
+        ControlBarRows workspace = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1));
+        view.setRows(workspace);
+        int workspaceBounds = view.morphBoundsPx();
+        view.setRows(home);
+        // The morph lays the bar out once at the larger of its two ends and keeps it for its run.
+        int height = Math.max(view.morphBoundsPx(), workspaceBounds);
+        view.layout(0, 0, 388, height);
+        float[] leaving = new float[1 + 4 * 64];
+        int leavingCount = view.stateRects(leaving);
+        view.setRows(workspace);
+        view.layout(0, 0, 388, height);
+        float[] arriving = new float[1 + 4 * 64];
+        int arrivingCount = view.stateRects(arriving);
+        assertTrue("Home shows the pill and its tools", leavingCount > 2);
+        assertTrue("the Workspace shows the pill and its capsules", arrivingCount > 2);
+        float leavingTop = ControlBarCrossfade.nodeTopPx(height, (int) leaving[0]);
+        float arrivingTop = ControlBarCrossfade.nodeTopPx(height, (int) arriving[0]);
+        for (int step = 0; step <= 20; step++) {
+            float shown = ControlBarMorph.ease(step / 20f);
+            if (ControlBarCrossfade.leavingAlpha(shown) > 0f) {
+                assertPillClear("Home at " + shown, leaving, leavingCount, leavingTop);
+            }
+            if (ControlBarCrossfade.arrivingAlpha(shown) > 0f) {
+                assertPillClear("Workspace at " + shown, arriving, arrivingCount, arrivingTop);
+            }
+            if (step == 10) {
+                System.out.println("morph rects at shown=" + shown + " (view px, height " + height + ")");
+                dumpRects("leaving alpha " + ControlBarCrossfade.leavingAlpha(shown), leaving, leavingCount, leavingTop);
+                dumpRects("arriving alpha " + ControlBarCrossfade.arrivingAlpha(shown), arriving, arrivingCount, arrivingTop);
+            }
+        }
+    }
+
+    /** The pill (rect 0) of one node, moved down {@code top}, meets none of its other rects. */
+    private static void assertPillClear(String label, float[] r, int count, float top) {
+        float l = r[1];
+        float t = r[2] + top;
+        float rr = r[3];
+        float b = r[4] + top;
+        for (int i = 1; i < count; i++) {
+            int o = 1 + i * 4;
+            boolean meets = l < r[o + 2] && rr > r[o] && t < r[o + 3] + top && b > r[o + 1] + top;
+            assertTrue(label + ": pill [" + l + "," + t + "," + rr + "," + b + "] meets part " + i + " ["
+                + r[o] + "," + (r[o + 1] + top) + "," + r[o + 2] + "," + (r[o + 3] + top) + "]", !meets);
+        }
+    }
+
+    private static void dumpRects(String label, float[] r, int count, float top) {
+        StringBuilder out = new StringBuilder(label).append(" room ").append(r[0]).append(" top ").append(top);
+        for (int i = 0; i < count; i++) {
+            int o = 1 + i * 4;
+            out.append(i == 0 ? "\n  pill " : "\n  part ").append(r[o]).append(',').append(r[o + 1] + top)
+                .append(',').append(r[o + 2]).append(',').append(r[o + 3] + top);
+        }
+        System.out.println(out);
     }
 }

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Terl cursor "hang": its hotspot is in res/raw or CursorShape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.4,12 A7.6,7.6 0 1 1 19.6,12 A7.6,7.6 0 1 1 4.4,12 Z M7,12 A5,5 0 1 0 17,12 A5,5 0 1 0 7,12 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M10.1,9 H10.9 A0.5,0.5 0 0 1 11.4,9.5 V14.5 A0.5,0.5 0 0 1 10.9,15 H10.1 A0.5,0.5 0 0 1 9.6,14.5 V9.5 A0.5,0.5 0 0 1 10.1,9 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M13.1,9 H13.9 A0.5,0.5 0 0 1 14.4,9.5 V14.5 A0.5,0.5 0 0 1 13.9,15 H13.1 A0.5,0.5 0 0 1 12.6,14.5 V9.5 A0.5,0.5 0 0 1 13.1,9 Z"
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M4.4,12 A7.6,7.6 0 1 1 19.6,12 A7.6,7.6 0 1 1 4.4,12 Z M7,12 A5,5 0 1 0 17,12 A5,5 0 1 0 7,12 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M10.1,9 H10.9 A0.5,0.5 0 0 1 11.4,9.5 V14.5 A0.5,0.5 0 0 1 10.9,15 H10.1 A0.5,0.5 0 0 1 9.6,14.5 V9.5 A0.5,0.5 0 0 1 10.1,9 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M13.1,9 H13.9 A0.5,0.5 0 0 1 14.4,9.5 V14.5 A0.5,0.5 0 0 1 13.9,15 H13.1 A0.5,0.5 0 0 1 12.6,14.5 V9.5 A0.5,0.5 0 0 1 13.1,9 Z"
+        android:fillColor="#FF141414"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M14.39,5.42 A7,7 0 1 1 9.61,5.42 L10.08,6.74 A5.6,5.6 0 1 0 13.92,6.74 Z"
+        android:fillColor="#FF808080"
+        android:fillType="evenOdd" />
+</vector>

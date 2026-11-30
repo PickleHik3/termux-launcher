@@ -259,6 +259,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @NonNull private final TilingDesktopStore mStore;
     @NonNull private final Executor mWriter;
     @NonNull private final TilingDesktopView mView;
+    /** The window pictures (Terl spec B): taken as focus leaves a window, read by the Switcher and Overview. */
+    @NonNull private final WindowPictures mPictures;
+    /** The window focus was last on, and its place's ordinal, for the picture taken as it leaves. */
+    private long mPictureLast = TilingStack.NO_WINDOW;
+    private int mPictureLastPlace;
     private boolean mHasHome;
     private final float mDensity;
     @NonNull private TilingStack mStack;
@@ -396,6 +401,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
+        mPictures = new WindowPictures(context, mView, mView::frameOf, mView::isMoving,
+            () -> pictureOrdinal(mStack.current()));
         int background = TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND];
         mView.setGroundColor(ColorUtils.blendARGB(background | 0xFF000000, 0xFF000000, 0.35f));
         mView.moveTo(currentLevel(), false);
@@ -498,17 +505,67 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return TilingStack.NO_WINDOW;
     }
 
+    // ---- Workspace Trackpad mode (Terl spec C, ADR 0046) -----------------------------------------
+
+    /** Off when the launcher starts: nothing of it is saved. */
+    @NonNull private final TrackpadMode mTrackpadMode = new TrackpadMode();
+    @NonNull private final TrackpadExit mTrackpadExit = new TrackpadExit();
+    private boolean mTrackpadEscTaken;
+
     /**
-     * The control bar's Mouse mode, for the focused window of the Workspace in front: its content
-     * switches between touchpad and direct touch ({@link TilingWindowContent#toggleMouseMode}).
-     * False when nothing switched: Home, a shell, a kind with no mouse mode, a window not on screen.
+     * The control bar's Mouse tool and {@code mouse.toggle}: Workspace Trackpad mode goes on or off
+     * for every Workspace, one cursor over all their windows. False on Home, where nothing changes.
      */
     public boolean toggleFrontMouseMode() {
-        long id = frontFocusedWindowId();
-        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
-        TilingWindowContent content = window == null || !mAttached.contains(id) ? null
-            : mHost.content(window.kind());
-        return content != null && content.toggleMouseMode(id, contentIdOf(window));
+        if (mDestroyed || !isWorkspaceInFront()) return false;
+        mTrackpadMode.toggle();
+        applyTrackpadMode();
+        render();
+        if (mTrackpadMode.isOn()) AppNotice.show(mView.getContext(), R.string.tiling_trackpad_on);
+        return true;
+    }
+
+    /** Whether Workspace Trackpad mode is on (the bar's Mouse tool is lit), set aside or not. */
+    public boolean isTrackpadOn() {
+        return mTrackpadMode.isOn();
+    }
+
+    /** A sheet, menu, the Switcher or Overview opened or closed: the cursor hides while one is open. */
+    public void setSheetOpen(boolean open) {
+        mTrackpadMode.setSheet(open);
+        applyTrackpadMode();
+    }
+
+    /**
+     * A key on its way to the window in focus. Esc twice within {@link TrackpadExit#WINDOW_MS}, with
+     * no finger on the cursor, turns the mode off and the second Esc is taken; a single Esc goes to
+     * the app. True when the key was taken.
+     */
+    public boolean onTrackpadKey(@NonNull android.view.KeyEvent event) {
+        if (mTrackpadEscTaken && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ESCAPE
+            && event.getAction() == android.view.KeyEvent.ACTION_UP) {
+            // The release of the Esc that left the mode is the mode's too.
+            mTrackpadEscTaken = false;
+            return true;
+        }
+        if (!mTrackpadMode.isOn() || event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+        if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_ESCAPE) {
+            mTrackpadExit.otherKey();
+            return false;
+        }
+        if (event.getRepeatCount() != 0) return false;
+        if (!mTrackpadExit.esc(event.getEventTime(), mView.trackpadIdle())) return false;
+        mTrackpadMode.turnOff();
+        mTrackpadEscTaken = true;
+        applyTrackpadMode();
+        render();
+        return true;
+    }
+
+    private void applyTrackpadMode() {
+        if (mDestroyed) return;
+        mTrackpadMode.setHome(!isWorkspaceInFront());
+        mView.setTrackpad(mTrackpadMode.isActive());
     }
 
     /**
@@ -698,11 +755,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mView.isResizingGap()) endDragOnChange();
         Place place = mStack.placeOf(windowId);
         TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
-        // Its column is kept aside, so it comes back at the width it had.
+        // Its column is kept aside, so it comes back at the width it had: a tab group's column is
+        // its shown tab's, and the group comes back showing that tab.
+        int g = workspace == null ? -1 : groupIndexOf(workspace, windowId);
+        long top = g < 0 ? windowId : workspace.groups().get(g).active().id();
         ScrollingLayoutPolicy.Column column = minimised && workspace != null
-            ? ScrollingColumns.columnOf(mScrolling.get(workspace), windowId) : null;
+            ? ScrollingColumns.columnOf(mScrolling.get(workspace), top) : null;
         if (!mStack.setMinimised(windowId, minimised)) return false;
-        if (column != null) mMinimisedColumns.put(windowId, column);
+        if (column != null) mMinimisedColumns.put(top, column);
         focusChanged();
         return true;
     }
@@ -1722,6 +1782,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The launcher pauses or stops: the saved form is written now. */
     public void onPause() {
+        // Leaving for an Android app: the window in focus is taken at the next rest.
+        pictureFront();
         saveNow();
     }
 
@@ -1730,6 +1792,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        mPictures.release();
         if (sLive == this) sLive = null;
         mHandler.removeCallbacksAndMessages(null);
         // The windows' routes and the area budget go with the desktop: v1's glass is unbounded.
@@ -2215,6 +2278,149 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return mNavigating;
     }
 
+    /** Opens a window's menu from its header's ⋯; the control bar answers. */
+    public interface WindowMenuOpener {
+        /** Opens window {@code windowId}'s menu by {@code anchor}, a rect on screen. */
+        void openWindowMenu(long windowId, @NonNull android.graphics.Rect anchor);
+    }
+
+    @Nullable private WindowMenuOpener mMenuOpener;
+
+    /** Who opens the window menu for a header's ⋯; null for none. */
+    public void setWindowMenuOpener(@Nullable WindowMenuOpener opener) {
+        mMenuOpener = opener;
+    }
+
+    @Override
+    public void onWindowButton(long windowId, @NonNull TilingTabStrip.Button button,
+                               @NonNull android.graphics.Rect anchor) {
+        if (mDestroyed || mStack.window(windowId) == null) return;
+        switch (button) {
+            case MINIMISE:
+                setWindowMinimised(windowId, true);
+                break;
+            case MAXIMISE:
+                // Maximised is the focused window's: it comes in front first.
+                focusWindow(windowId);
+                toggleWindowMaximised(windowId);
+                break;
+            case CLOSE:
+                closeWindowAsked(windowId);
+                break;
+            case MORE:
+            default: {
+                WindowMenuOpener opener = mMenuOpener;
+                focusWindow(windowId);
+                if (opener != null) opener.openWindowMenu(windowId, anchor);
+                break;
+            }
+        }
+    }
+
+    @Override
+    public void onTabMove(long windowId, int step) {
+        TilingWindow window = mStack.window(windowId);
+        if (mDestroyed || window == null) return;
+        long neighbour = tabNeighbour(windowId, step);
+        if (neighbour == TilingStack.NO_WINDOW) return;
+        long shown = shownTabOf(windowId);
+        int before = currentLevel();
+        if (!mStack.joinTab(windowId, neighbour, step < 0)) return;
+        // A reorder keeps the group's selection and focus (spec section 05).
+        if (shown != TilingStack.NO_WINDOW) mStack.focusWindow(shown);
+        afterRearrange(before);
+    }
+
+    @Override
+    public void onTabDetach(long windowId) {
+        separateWindow(windowId);
+    }
+
+    /** The tab {@code step} places from {@code windowId} in its group; NO_WINDOW past either end. */
+    private long tabNeighbour(long windowId, int step) {
+        List<TilingWindow> group = groupOf(windowId);
+        for (int i = 0; i < group.size(); i++) {
+            if (group.get(i).id() != windowId) continue;
+            int to = i + step;
+            return to < 0 || to >= group.size() ? TilingStack.NO_WINDOW : group.get(to).id();
+        }
+        return TilingStack.NO_WINDOW;
+    }
+
+    /** The tab shown in {@code windowId}'s tile group; NO_WINDOW for a Float or a window on Home. */
+    private long shownTabOf(long windowId) {
+        Place place = mStack.placeOf(windowId);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        int index = workspace == null ? -1 : groupIndexOf(workspace, windowId);
+        return index < 0 ? TilingStack.NO_WINDOW : workspace.groups().get(index).active().id();
+    }
+
+    /** The windows of {@code windowId}'s tile group, in order; empty for a Float or a window on Home. */
+    @NonNull
+    private List<TilingWindow> groupOf(long windowId) {
+        Place place = mStack.placeOf(windowId);
+        TilingWorkspace workspace = place == null || place.isHome() ? null : mStack.workspace(place.workspaceNumber());
+        int index = workspace == null ? -1 : groupIndexOf(workspace, windowId);
+        return index < 0 ? Collections.<TilingWindow>emptyList()
+            : new ArrayList<>(workspace.groups().get(index).windows());
+    }
+
+    @Override
+    public void onHeaderDrop(long windowId, boolean wholeGroup, int level, @NonNull NavigationDrop.Drop drop,
+                             int slot) {
+        if (mDestroyed) return;
+        mPanning = false;
+        if (mView.isResizingGap()) endDragOnChange();
+        // dropFromHeader leaves the focus where the spec puts it.
+        dropFromHeader(windowId, wholeGroup, level, drop, slot);
+        placeChanged();
+    }
+
+    /**
+     * A tab ({@code windowId}) or a whole window (its group, {@code wholeGroup}) let go from a
+     * header on the page of Workspace {@code level}: a tab drop goes in before tab {@code slot}
+     * of the target's group (its count, or -1, appends), any other drop as {@link #dropWindow}.
+     * A whole window lands as its first tab does and its other tabs join it, in order. False when
+     * nothing changed.
+     */
+    @VisibleForTesting
+    boolean dropFromHeader(long windowId, boolean wholeGroup, int level, @NonNull NavigationDrop.Drop drop,
+                           int slot) {
+        List<TilingWindow> carried = wholeGroup ? groupOf(windowId) : Collections.<TilingWindow>emptyList();
+        if (carried.isEmpty()) {
+            TilingWindow window = mStack.window(windowId);
+            if (window == null) return false;
+            carried = Collections.singletonList(window);
+        }
+        long first = carried.get(0).id();
+        boolean changed;
+        long keep = TilingStack.NO_WINDOW;
+        if (drop.type == NavigationDrop.Type.TAB) {
+            if (level < 1) return false;
+            List<TilingWindow> target = groupOf(drop.targetId);
+            if (target.isEmpty()) return false;
+            // A tab moved within its own group: a reorder, which keeps the selection and focus.
+            if (!wholeGroup && target.contains(carried.get(0))) keep = shownTabOf(first);
+            int at = slot < 0 ? target.size() : Math.min(slot, target.size());
+            // Before the tab at the slot, else after the last; a slot on the carried tab itself is no move.
+            long anchor = at < target.size() ? target.get(at).id() : target.get(target.size() - 1).id();
+            boolean before = at < target.size();
+            if (anchor == first) return false;
+            changed = mStack.joinTab(first, anchor, before);
+        } else {
+            changed = dropWindow(first, level, drop);
+        }
+        if (!changed) return false;
+        long previous = first;
+        for (int i = 1; i < carried.size(); i++) {
+            long id = carried.get(i).id();
+            if (mStack.joinTab(id, previous, false)) previous = id;
+        }
+        long focus = keep != TilingStack.NO_WINDOW ? keep : windowId;
+        if (mStack.window(focus) != null) mStack.focusWindow(focus);
+        return true;
+    }
+
     @Override
     public void onTabCarryEnded() {
         // A carry begun from a tab ends back in the desktop's rest, not in the mode.
@@ -2533,6 +2739,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     private void closeWindow(long id) {
         mShells.remove(id);
+        mPictures.drop(id);
         TilingWindow window = mStack.window(id);
         if (window != null && window.kind() != WindowKind.SHELL) letContentGo(window);
         mLinux.remove(id);
@@ -2546,17 +2753,75 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     private void focusChanged() {
+        noteFocusForPictures();
         render();
         scheduleSave();
     }
 
     private void placeChanged() {
+        noteFocusForPictures();
+        // Home sets the trackpad aside; a Workspace in front resumes it.
+        applyTrackpadMode();
         CommitListener commits = mCommitListener;
         if (commits != null) commits.frontCommitted(mStack.current());
         mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
         mView.moveTo(currentLevel(), true);
         render();
         scheduleSave();
+    }
+
+    // ---- window pictures (Terl spec B) ----------------------------------------------------------
+
+    /** A place's ordinal for the pictures' distance from the front: Home 0, a Workspace its number. */
+    private static int pictureOrdinal(@NonNull Place place) {
+        return place.isHome() ? 0 : place.workspaceNumber();
+    }
+
+    /** Focus moved: the window it left is taken at the next rest. */
+    private void noteFocusForPictures() {
+        long now = frontFocusedWindowId();
+        if (mPictureLast != TilingStack.NO_WINDOW && mPictureLast != now) {
+            // Leaving its place, the window is taken at once, before it is parked; moving focus
+            // within a place leaves it on screen, so it waits for a rest.
+            if (mPictureLastPlace != pictureOrdinal(mStack.current())) {
+                mPictures.leaving(mPictureLast, mPictureLastPlace);
+            } else {
+                mPictures.left(mPictureLast, mPictureLastPlace);
+            }
+        }
+        mPictureLast = now;
+        mPictureLastPlace = pictureOrdinal(mStack.current());
+    }
+
+    /** Window {@code windowId}'s picture, or null for its schematic card. */
+    @Nullable
+    public android.graphics.Bitmap pictureOf(long windowId) {
+        return mPictures.get(windowId);
+    }
+
+    /** The Switcher or Overview opened: the windows on screen are taken, one per frame. */
+    public void pictureVisible() {
+        if (mDestroyed || !isWorkspaceInFront()) return;
+        int place = pictureOrdinal(mStack.current());
+        for (TilingWindow window : frontWindows()) {
+            if (!window.isMinimised()) mPictures.visible(window.id(), place);
+        }
+    }
+
+    /** The launcher is leaving for an Android app: the window in focus is taken. */
+    public void pictureFront() {
+        if (mDestroyed) return;
+        mPictures.left(frontFocusedWindowId(), pictureOrdinal(mStack.current()));
+    }
+
+    /** The system asked for memory at {@code level}: the pictures trim to it. */
+    public void trimPictures(int level) {
+        mPictures.trim(level);
+    }
+
+    /** Hears each picture as it arrives (an open Switcher shows it). */
+    public void setPictureArrival(@Nullable java.util.function.LongConsumer arrival) {
+        mPictures.setArrival(arrival);
     }
 
     // ---- rendering -------------------------------------------------------------------------------
@@ -2613,9 +2878,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             ScrollingLayoutPolicy.Layout maxed = maximised == TilingStack.NO_WINDOW ? layout
                 : MaximisedLayout.over(layout, maximised, shownState.scroll, viewport.width, viewport.height);
             // A tab group's shown window stands under its tab strip (ADR 0045), in the row.
-            ScrollingColumns.Tabbed tabbed = fullScreen != null || maxed != layout
+            // A maximised group keeps its whole header, every tab.
+            ScrollingColumns.Tabbed tabbed = fullScreen != null
                 ? ScrollingColumns.Tabbed.none(maxed)
-                : ScrollingColumns.withTabStrips(workspace, maxed, TilingDesktopView.TAB_STRIP_DP * mDensity);
+                : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldColumns(number, shownState, viewport);
@@ -2624,9 +2890,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 fullScreen != null ? fullScreen.id() : state.focusedWindow, live,
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
-            page.setTabStrips(tabbed.strips, tabsOf(tabbed.strips));
-            page.setNameStrips(fullScreen != null ? Collections.<Long, TilingTabStrip.Tab>emptyMap()
-                : nameStrips(live, tabbed.strips));
+            // Every window wears its header (a group its tabs, a single window its one); full screen none.
+            List<ScrollingColumns.TabStrip> headers = fullScreen != null
+                ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
+            mHeaders.put(number, headers);
+            // Maximize shows only where it would change the window's bounds by more than the
+            // window gap (the room is the same viewport over() fills); a maximised window shows Restore.
+            Set<Long> maximisedIds = new HashSet<>();
+            Set<Long> filling = new HashSet<>();
+            for (ScrollingColumns.TabStrip header : headers) {
+                TilingWindow shownWindow = mStack.window(header.shown);
+                if (shownWindow != null && shownWindow.isMaximised()) maximisedIds.add(header.shown);
+                if (MaximisedLayout.fills(layout, header.shown, shownState.scroll, viewport.width, viewport.height,
+                    viewport.gap)) {
+                    for (long id : header.windows) filling.add(id);
+                }
+            }
+            mHeaderMaximised.put(number, maximisedIds);
+            mHeaderFilling.put(number, filling);
+            page.setTabStrips(headers, tabsOf(headers), maximisedIds, filling);
             for (long id : live) {
                 TilingDesktopView.WindowFrame frame = mView.frameOf(id);
                 if (frame != null) liveFrames.put(id, frame);
@@ -2936,7 +3218,57 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             width / d - left - room.width, height / d - top - room.height);
     }
 
-    /** Each tab of {@code strips} named for its strip: icon and short name. */
+    /**
+     * The headers each live page wore at the last render, its maximised windows, and the windows
+     * that already fill its room (maximising them changes nothing): a label refresh re-reads them.
+     */
+    @NonNull private final Map<Integer, List<ScrollingColumns.TabStrip>> mHeaders = new HashMap<>();
+    @NonNull private final Map<Integer, Set<Long>> mHeaderMaximised = new HashMap<>();
+    @NonNull private final Map<Integer, Set<Long>> mHeaderFilling = new HashMap<>();
+
+    /**
+     * Whether maximising window {@code windowId} would change its bounds: false while it already
+     * fills its Workspace's room as last laid out. The window menu offers Maximize only then.
+     */
+    public boolean wouldMaximiseChange(long windowId) {
+        for (Set<Long> filling : mHeaderFilling.values()) if (filling.contains(windowId)) return false;
+        return true;
+    }
+
+    /** The header's height, in px: a tab group's strip and every single window's header. */
+    private float headerPx() {
+        android.util.DisplayMetrics metrics = mView.getResources().getDisplayMetrics();
+        return TabStripLayout.heightPx(mDensity, mDensity > 0f ? metrics.scaledDensity / mDensity : 1f);
+    }
+
+    /** The headers of a page: its tab groups' {@code strips}, and one tab for each other window in {@code live}. */
+    @NonNull
+    private static List<ScrollingColumns.TabStrip> headersOf(@NonNull Collection<Long> live,
+                                                             @NonNull List<ScrollingColumns.TabStrip> strips) {
+        List<ScrollingColumns.TabStrip> headers = new ArrayList<>(strips);
+        for (long id : NameStripPolicy.named(live, strips)) {
+            headers.add(new ScrollingColumns.TabStrip(new long[] {id}, id, 0f, 0f, 0f, 0f));
+        }
+        return headers;
+    }
+
+    /**
+     * The headers' labels again (a shell's title or folder changed): each live page's headers as
+     * the last render left them, named afresh. A header redraws only when what it says changed.
+     */
+    public void refreshHeaders() {
+        if (mDestroyed) return;
+        for (Map.Entry<Integer, List<ScrollingColumns.TabStrip>> e : mHeaders.entrySet()) {
+            if (e.getValue().isEmpty() || !mView.hasPage(e.getKey())) continue;
+            Set<Long> maximised = mHeaderMaximised.get(e.getKey());
+            Set<Long> filling = mHeaderFilling.get(e.getKey());
+            mView.pageAt(e.getKey()).setTabStrips(e.getValue(), tabsOf(e.getValue()),
+                maximised == null ? Collections.<Long>emptySet() : maximised,
+                filling == null ? Collections.<Long>emptySet() : filling);
+        }
+    }
+
+    /** Each tab of {@code strips} as its header shows it: icon, label and full folder. */
     @NonNull
     private Map<Long, TilingTabStrip.Tab> tabsOf(@NonNull List<ScrollingColumns.TabStrip> strips) {
         if (strips.isEmpty()) return Collections.emptyMap();
@@ -2944,25 +3276,30 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (ScrollingColumns.TabStrip strip : strips) {
             for (long id : strip.windows) {
                 TilingWindow window = mStack.window(id);
-                if (window != null) tabs.put(id, new TilingTabStrip.Tab(id, window.kind(), tabName(window), tabIcon(window)));
+                if (window != null) tabs.put(id, headerTab(window));
             }
         }
         return tabs;
     }
 
     /**
-     * The name strips (#422) of the tiled windows in {@code live}: every one but those on a tab
-     * strip, which names them there.
+     * Window {@code window}'s tab: a terminal says its program's title while one runs, else its
+     * folder ({@link TabLabels}); a window the user named, and every other kind, says its name.
      */
     @NonNull
-    private Map<Long, TilingTabStrip.Tab> nameStrips(@NonNull Collection<Long> live,
-                                                     @NonNull List<ScrollingColumns.TabStrip> strips) {
-        Map<Long, TilingTabStrip.Tab> names = new HashMap<>();
-        for (long id : NameStripPolicy.named(live, strips)) {
-            TilingWindow window = mStack.window(id);
-            if (window != null) names.put(id, new TilingTabStrip.Tab(id, window.kind(), tabName(window), tabIcon(window)));
+    private TilingTabStrip.Tab headerTab(@NonNull TilingWindow window) {
+        String own = window.name();
+        if (window.kind() != WindowKind.SHELL || (own != null && !own.trim().isEmpty())) {
+            return new TilingTabStrip.Tab(window.id(), window.kind(), tabName(window), null, tabIcon(window));
         }
-        return names;
+        TerminalSession shell = shellOf(window.id());
+        String cwd = shell != null ? shell.getCwd() : window.workingDirectory();
+        int group = shell == null ? -1 : shell.getForegroundProcessGroup();
+        boolean running = shell != null && group > 0 && group != shell.getPid();
+        String label = TabLabels.label(running, shell == null ? null : shell.getTitle(),
+            TabLabels.folder(cwd, com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH),
+            mView.getContext().getString(R.string.control_bar_kind_terminal));
+        return new TilingTabStrip.Tab(window.id(), window.kind(), label, cwd, null);
     }
 
     /** A tab's own icon: a Linux app's (#419's icon lookup), else none and its kind's shows. */

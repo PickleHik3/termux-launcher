@@ -19,7 +19,7 @@ public class ControlBarToolOrderTest {
     @Test
     public void nothingStoredLeavesTheBarsOwnLists() {
         assertEquals(Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.SPLIT,
-            ControlBarTool.NEW_TERMINAL, ControlBarTool.WINDOW_MENU),
+            ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE, ControlBarTool.WINDOW_MENU),
             ControlBarToolOrder.resolve(Place.TERMINAL, null, false));
         assertEquals(Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.KEYBOARD,
             ControlBarTool.WINDOW_MENU), ControlBarToolOrder.resolve(Place.LINUX_APP, "", false));
@@ -39,7 +39,7 @@ public class ControlBarToolOrderTest {
     public void unknownRepeatedAndForeignNamesAreIgnored() {
         assertEquals(Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.SPLIT),
             ControlBarToolOrder.resolve(Place.TERMINAL,
-                "keyboard,bogus,keyboard,mouse_mode, split", false));
+                "keyboard,bogus,keyboard,pinned_apps, split", false));
     }
 
     @Test
@@ -72,14 +72,15 @@ public class ControlBarToolOrderTest {
             ControlBarTool.KEYBOARD));
         assertEquals("split,keyboard", text);
         assertEquals(text, ControlBarToolOrder.normalise(Place.TERMINAL, text));
-        assertEquals("keyboard", ControlBarToolOrder.normalise(Place.TERMINAL, "keyboard,mouse_mode"));
+        assertEquals("keyboard", ControlBarToolOrder.normalise(Place.TERMINAL, "keyboard,pinned_apps"));
     }
 
     @Test
     public void everyPlaceOffersToolsItsRowsCanHold() {
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.DRAWER));
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.PINNED_APPS));
-        assertFalse(ControlBarToolOrder.options(Place.TERMINAL).contains(ControlBarTool.MOUSE_MODE));
+        // Workspace Trackpad mode is every Workspace's (ADR 0046): terminal rows hold its tool too.
+        assertTrue(ControlBarToolOrder.options(Place.TERMINAL).contains(ControlBarTool.MOUSE_MODE));
         assertTrue(ControlBarToolOrder.options(Place.LINUX_APP).contains(ControlBarTool.MOUSE_MODE));
         assertNull(Place.ofId("bogus"));
         assertEquals(Place.LINUX_APP, Place.ofId("linux"));

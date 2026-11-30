@@ -61,6 +61,17 @@ public class WindowMenuTest {
     }
 
     @Test
+    public void maximiseIsLeftOutWhereItWouldChangeNothingButRestoreStays() {
+        TilingStack stack = stack();
+        long app = stack.open(APP);
+
+        assertFalse(actions(WindowMenu.subjectOf(stack, app, false, null, false).rows).contains(Action.MAXIMISE));
+        assertTrue(actions(WindowMenu.subjectOf(stack, app, false, null, true).rows).contains(Action.MAXIMISE));
+        stack.setMaximised(app, true);
+        assertTrue(actions(WindowMenu.subjectOf(stack, app, false, null, false).rows).contains(Action.UNMAXIMISE));
+    }
+
+    @Test
     public void theDisplayMaximisesOnly() {
         TilingStack stack = stack();
         long display = stack.open(DISPLAY);

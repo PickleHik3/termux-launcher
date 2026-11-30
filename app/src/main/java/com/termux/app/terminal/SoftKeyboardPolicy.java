@@ -12,6 +12,14 @@ public interface SoftKeyboardPolicy {
 
     boolean shouldDelaySoftKeyboardShowOnResume();
 
+    /**
+     * Whether a resume shows the system keyboard for the terminal: only when the user left typing
+     * in it, never for a keyboard a transient field raised ({@code ImeRestorePolicy}).
+     */
+    default boolean showsSystemImeOnResume() {
+        return true;
+    }
+
     boolean areSoftKeyboardFlagsDisabled();
 
     void disableSoftKeyboard(@Nullable View view);

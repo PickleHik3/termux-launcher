@@ -13,7 +13,6 @@ import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -37,13 +36,13 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The way down from Home by touch (#429, terl-integration-1): a finger sliding up on the real bar
- * raises the real Workspace list in the window, and letting go on a row goes there. Driven through
+ * The Switcher by touch (Terl spec B; it replaced the Workspace list, #429): a finger sliding up on
+ * the real bar opens the real Switcher in the window, and each way in has its way out. Driven through
  * the bar's view with motion events, as a finger is.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
-public class ControlBarWorkspaceListTest {
+public class ControlBarSwitcherTest {
 
     /** The bar's top and height in the window: the real two-row bar, at the screen's bottom. */
     private int BAR_TOP;
@@ -72,16 +71,15 @@ public class ControlBarWorkspaceListTest {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, BAR_HEIGHT);
         params.topMargin = BAR_TOP;
         root.addView(bar.view(), params);
-        bar.attachWorkspaceList(activity, new WorkspaceList.Host() {
+        bar.attachSwitcher(activity, new Switcher.Host() {
             @NonNull @Override public TilingStack stack() { return stack; }
             @Override public boolean goTo(@NonNull Place place) { went.add(place); return true; }
-            @Override public boolean rename(int number, @NonNull String name) { return true; }
+            @Override public boolean focusWindow(long windowId) { calls.add("focus " + windowId); return true; }
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
             @Override public float cornerRadiusPx() { return 0f; }
             @Override public int ink() { return 0xFFFFFFFF; }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
-            @Override public void textInput(@NonNull EditText field, boolean begin) { }
         });
         bar.attachAzRail(activity, new com.termux.app.azrail.AzRail.Host() {
             @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> catalogue() {
@@ -126,7 +124,7 @@ public class ControlBarWorkspaceListTest {
         for (float at = y - 12f; at > y - 200f; at -= 24f) touch(MotionEvent.ACTION_MOVE, x, at);
 
         assertTrue("the rail is in the window", railView() != null && railView().isShown());
-        assertFalse(bar.isWorkspaceListOpen());
+        assertFalse(bar.isSwitcherOpen());
         assertTrue("search is put away for it", calls.contains("close search"));
         touch(MotionEvent.ACTION_UP, x, y - 200f);
     }
@@ -148,7 +146,7 @@ public class ControlBarWorkspaceListTest {
         for (float at = y - 12f; at > y - 400f; at -= 24f) touch(MotionEvent.ACTION_MOVE, x, at);
 
         assertTrue("the rail is in the window", railView() != null && railView().isShown());
-        assertFalse(bar.isWorkspaceListOpen());
+        assertFalse(bar.isSwitcherOpen());
         touch(MotionEvent.ACTION_UP, x, y - 400f);
     }
 
@@ -179,59 +177,102 @@ public class ControlBarWorkspaceListTest {
         touch(MotionEvent.ACTION_MOVE, x, toY);
     }
 
-    /** The screen point of the list row for {@code place}, from the card as it stands. */
-    private float[] rowPoint(@NonNull Place place) {
-        WorkspaceListView card = listView();
-        List<WorkspaceListRows.Row> rows = WorkspaceListRows.of(stack);
-        for (int i = 0; i < rows.size(); i++) {
-            if (!rows.get(i).place().equals(place)) continue;
-            for (float y = 0; y < 800; y += 4) {
-                if (card.rowAt(200f, y) == i) return new float[] {200f, y + 8f};
-            }
-        }
-        throw new AssertionError("no row for " + place);
-    }
-
     @Nullable
-    private WorkspaceListView listView() {
-        for (int i = 0; i < root.getChildCount(); i++) {
-            if (root.getChildAt(i) instanceof WorkspaceListView) return (WorkspaceListView) root.getChildAt(i);
-        }
+    private SwitcherView switcherView() {
         ViewGroup content = (ViewGroup) root.getParent();
         for (int i = 0; i < content.getChildCount(); i++) {
-            if (content.getChildAt(i) instanceof WorkspaceListView) return (WorkspaceListView) content.getChildAt(i);
+            if (content.getChildAt(i) instanceof SwitcherView) return (SwitcherView) content.getChildAt(i);
+        }
+        for (int i = 0; i < root.getChildCount(); i++) {
+            if (root.getChildAt(i) instanceof SwitcherView) return (SwitcherView) root.getChildAt(i);
         }
         return null;
     }
 
-    @Test public void aSlideUpOnTheBarRaisesTheListInTheWindow() {
+    /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher. */
+    @Test public void aSlideUpOnTheBarOpensNothing() {
         slideUpTo(BAR_TOP - 60f);
-
-        assertTrue(bar.isWorkspaceListOpen());
-        assertTrue("the card is on screen", listView() != null && listView().isShown());
-    }
-
-    @Test public void lettingGoOnWorkspaceOnesRowGoesThere() {
-        slideUpTo(BAR_TOP - 30f);
-        float[] row = rowPoint(Place.workspace(1));
-        touch(MotionEvent.ACTION_MOVE, row[0], row[1]);
-        touch(MotionEvent.ACTION_UP, row[0], row[1]);
-
-        assertEquals(Collections.singletonList(Place.workspace(1)), went);
-        assertFalse(bar.isWorkspaceListOpen());
-    }
-
-    @Test public void aLongSlideLetGoAboveTheCardLeavesItUpForATap() {
-        slideUpTo(40f);
-        touch(MotionEvent.ACTION_UP, 200f, 40f);
-
-        assertTrue("the card stays up: the finger went past it", bar.isWorkspaceListOpen());
+        assertFalse(bar.isSwitcherOpen());
+        touch(MotionEvent.ACTION_UP, 200f, BAR_TOP - 60f);
         assertTrue(went.isEmpty());
-        float[] row = rowPoint(Place.workspace(1));
-        touch(MotionEvent.ACTION_DOWN, row[0], row[1]);
-        touch(MotionEvent.ACTION_UP, row[0], row[1]);
+    }
+
+    /** The four-arrow button's centre in the window. */
+    private float[] nav() {
+        android.graphics.RectF cell = ((ControlBarView) bar.view()).zoneBounds(ControlBarRows.Zone.NAVIGATION);
+        assertFalse("the bar shows the four-arrow button", cell.isEmpty());
+        return new float[] {cell.centerX(), BAR_TOP + cell.centerY()};
+    }
+
+    private void holdNav(float[] at) {
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ThumbGesture.HOLD_MS + 20));
+    }
+
+    @Test public void holdingTheFourArrowButtonBringsUpThePillsAndLiftingWithoutAStepGoesNowhere() {
+        float[] at = nav();
+        holdNav(at);
+        assertTrue(bar.isSwitcherOpen());
+        assertTrue("the pills are on screen", switcherView() != null && switcherView().isShown());
+        touch(MotionEvent.ACTION_UP, at[0], at[1]);
+
+        assertFalse(bar.isSwitcherOpen());
+        assertTrue(went.isEmpty());
+        assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
+    }
+
+    /** Home is picked (the stack starts there); a nudge down picks Workspace 1, and lifting goes to its window. */
+    @Test public void aNudgeDownThenLiftGoesToThePlaceBelow() {
+        float[] at = nav();
+        holdNav(at);
+        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
+        assertEquals("place 1 picked", 1, switcherView().pick()[0]);
+        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
+
+        assertFalse(bar.isSwitcherOpen());
+        assertTrue(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
+    }
+
+    @Test public void backCancelsWithNoChange() {
+        float[] at = nav();
+        holdNav(at);
+        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
+        assertTrue(bar.closeSwitcher());
+        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
+
+        assertFalse(bar.isSwitcherOpen());
+        assertTrue(went.isEmpty());
+        assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
+    }
+
+    @Test public void aCancelledFingerClosesIt() {
+        float[] at = nav();
+        holdNav(at);
+        touch(MotionEvent.ACTION_CANCEL, at[0], at[1]);
+
+        assertFalse(bar.isSwitcherOpen());
+        assertTrue(went.isEmpty());
+    }
+
+    /** A quick flick down goes to the place below at once: no pills, only a passing hint. */
+    @Test public void aQuickFlickDownGoesToThePlaceBelowAtOnce() {
+        float[] at = nav();
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 20f);
+        touch(MotionEvent.ACTION_UP, at[0], at[1] + 40f);
+
+        assertFalse(bar.isSwitcherOpen());
         assertEquals(Collections.singletonList(Place.workspace(1)), went);
-        assertFalse(bar.isWorkspaceListOpen());
+    }
+
+    /** A flick up from Home, the top place, stops at the edge: nothing changes. */
+    @Test public void aFlickPastTheTopChangesNothing() {
+        float[] at = nav();
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        touch(MotionEvent.ACTION_UP, at[0], at[1] - 40f);
+
+        assertTrue(went.isEmpty());
+        assertFalse(bar.isSwitcherOpen());
     }
 
     /** The Workspace chip's centre in the window. */
@@ -240,44 +281,29 @@ public class ControlBarWorkspaceListTest {
         return new float[] {badge.centerX(), BAR_TOP + badge.centerY()};
     }
 
-    /** Round 3: a tap on the Workspace chip opens the list, which stays for a tap on a row. */
-    @Test public void aTapOnTheWorkspaceChipOpensTheListForATap() {
+    /** Round 3: a tap on the Workspace chip opens the Switcher, which stays for a tap; Back puts it away. */
+    @Test public void aTapOnTheWorkspaceChipOpensItHeldAndBackClosesIt() {
         float[] at = chip();
         touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
         touch(MotionEvent.ACTION_UP, at[0], at[1]);
 
-        assertTrue(bar.isWorkspaceListOpen());
+        assertTrue(bar.isSwitcherOpen());
         assertTrue(went.isEmpty());
-        float[] row = rowPoint(Place.workspace(1));
-        touch(MotionEvent.ACTION_DOWN, row[0], row[1]);
-        touch(MotionEvent.ACTION_UP, row[0], row[1]);
-        assertEquals(Collections.singletonList(Place.workspace(1)), went);
+        assertTrue(bar.closeSwitcher());
+        assertFalse(bar.isSwitcherOpen());
+        assertFalse("nothing to close twice", bar.closeSwitcher());
     }
 
-    /** Round 3: a fast swipe up from the chip switched Workspace; it only opens the list. */
-    @Test public void aQuickSwipeUpFromTheChipOpensTheListAndGoesNowhere() {
+    /** A swipe up from the chip opens nothing now: only its tap opens the Switcher. */
+    @Test public void aSwipeUpFromTheChipOpensNothing() {
         float[] at = chip();
         touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
         touch(MotionEvent.ACTION_MOVE, at[0], at[1] - 30f);
-        float[] row = rowPoint(Place.workspace(1));
-        touch(MotionEvent.ACTION_MOVE, row[0], row[1]);
-        touch(MotionEvent.ACTION_UP, row[0], row[1]);
+        touch(MotionEvent.ACTION_MOVE, at[0], at[1] - 120f);
+        touch(MotionEvent.ACTION_UP, at[0], at[1] - 120f);
 
-        assertTrue("the list stays up for a tap", bar.isWorkspaceListOpen());
+        assertFalse(bar.isSwitcherOpen());
         assertTrue(went.isEmpty());
-    }
-
-    /** A slide from the chip that takes its time still goes to the row it ends on. */
-    @Test public void aSlowSlideFromTheChipGoesToTheRowItEndsOn() {
-        float[] at = chip();
-        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
-        touch(MotionEvent.ACTION_MOVE, at[0], at[1] - 30f);
-        float[] row = rowPoint(Place.workspace(1));
-        touch(MotionEvent.ACTION_MOVE, row[0], row[1]);
-        android.os.SystemClock.sleep(BarGesture.QUICK_SWIPE_MS + 50);
-        touch(MotionEvent.ACTION_UP, row[0], row[1]);
-
-        assertEquals(Collections.singletonList(Place.workspace(1)), went);
     }
 
     private final class FakeDesktop implements ControlBar.Desktop {

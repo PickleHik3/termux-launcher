@@ -67,7 +67,7 @@ public class ControlBarRowsTest {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(win(1, WindowKind.SHELL)), 1));
         assertEquals(Arrays.asList(ControlBarTool.KEYBOARD, ControlBarTool.SPLIT,
-            ControlBarTool.NEW_TERMINAL, ControlBarTool.WINDOW_MENU), rows.tools);
+            ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE, ControlBarTool.WINDOW_MENU), rows.tools);
         assertEquals(Arrays.asList(ControlBarTool.NAVIGATION, ControlBarTool.SEARCH), rows.trailing);
     }
 

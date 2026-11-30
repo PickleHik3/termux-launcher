@@ -2750,6 +2750,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyBottomKept(insetsCompat);
             applyAppDrawerEdgeBleed(insetsCompat);
             mImeRide.onInsets(insetsCompat.isVisible(Type.ime()));
+            hideRestoredSystemImeIfUnasked(insetsCompat.isVisible(Type.ime()));
             mMaximise.noteBars(insetsCompat.isVisible(Type.statusBars()));
             androidx.core.graphics.Insets gestures = insetsCompat.getInsets(Type.systemGestures());
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
@@ -3426,6 +3427,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // lift here renders the dock and keyboard in the top third of the screen. Drop it and
         // ask for a fresh pass.
         resetInheritedImeLayoutState();
+        armImeRestoreGuard();
         View contentView = findViewById(android.R.id.content);
         if (contentView != null)
             androidx.core.view.ViewCompat.requestApplyInsets(contentView);
@@ -3799,6 +3801,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onPause() {
+        lowerTransientImeOnLeave();
         LauncherSettings.onLauncherPaused();
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
         // The AI page's tip waits for a launcher in front: one not shown yet is taken back.
@@ -11995,6 +11998,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Marks subsequent IME insets as activity-owned rather than inherited from the previous app. */
     public void onSystemImeRequested() {
+        mImeRestoreUntilMs = 0L;
         com.termux.app.window.Hold hold = mImeRide.request(android.os.SystemClock::uptimeMillis);
         if (hold != null) {
             mImeRide.onWaitEnded(() -> {
@@ -12004,6 +12008,69 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             hold.armBackstop(mImeRideHandler);
         }
         mKeyboardGeometry.requestApplyInsets();
+    }
+
+    /** Uptime until which a keyboard Android restored on return, with no Hold behind it, is put away. */
+    private long mImeRestoreUntilMs;
+
+    private void armImeRestoreGuard() {
+        mImeRestoreUntilMs = android.os.SystemClock.uptimeMillis()
+            + com.termux.app.place.ImeRestorePolicy.WINDOW_MS;
+    }
+
+    private void hideRestoredSystemImeIfUnasked(boolean imeVisible) {
+        if (mImeRestoreUntilMs == 0L) return;
+        if (android.os.SystemClock.uptimeMillis() > mImeRestoreUntilMs) {
+            mImeRestoreUntilMs = 0L;
+            mFocusAtLeave = null;
+            return;
+        }
+        View focus = getCurrentFocus();
+        // A field still focused from before the leave asks nothing: only one focused since does.
+        boolean field = focus instanceof EditText && focus != mFocusAtLeave;
+        if (!com.termux.app.place.ImeRestorePolicy.shouldHide(true, imeVisible, mImeRide.state(), field))
+            return;
+        mImeRestoreUntilMs = 0L;
+        mFocusAtLeave = null;
+        View target = focus != null ? focus : getTerminalView();
+        if (target != null) KeyboardUtils.hideSoftKeyboard(this, target);
+    }
+
+    /** The system keyboard showed when the activity last paused. */
+    private boolean mSystemImeUpAtLeave;
+    /** The last leave lowered a transient entry's keyboard. */
+    private boolean mSystemImeLoweredAtLeave;
+    /** What held the focus when the activity last paused; never counts as asking on the return. */
+    @Nullable private View mFocusAtLeave;
+
+    /**
+     * On a leave, a keyboard a transient entry raised goes down and its field gives up the focus
+     * (ImeRestorePolicy): the control bar's search (its palette types through the terminal view),
+     * a sheet's field, quick reply's. Lowered before the window loses focus, nothing is left for
+     * Android to restore, and the terminal's resume does not show it again.
+     */
+    private void lowerTransientImeOnLeave() {
+        View focus = getCurrentFocus();
+        boolean imeUp = isImeVisible();
+        boolean transientField = focus instanceof EditText
+            && focus.getId() != R.id.terminal_toolbar_text_input;
+        boolean lower = com.termux.app.place.ImeRestorePolicy.lowersOnLeave(mBarPaletteRaisedIme,
+            transientField);
+        mBarPaletteRaisedIme = false;
+        mSystemImeUpAtLeave = imeUp;
+        mSystemImeLoweredAtLeave = lower;
+        mFocusAtLeave = focus;
+        if (!lower) return;
+        View target = focus != null ? focus : getTerminalView();
+        if (target != null) KeyboardUtils.hideSoftKeyboard(this, target);
+        mImeRide.release();
+        if (transientField) {
+            focus.clearFocus();
+            // The terminal view may take the focus the field gave up: its focus listener's posted
+            // show must not run while the activity is away.
+            if (mTermuxTerminalViewClient != null)
+                mTermuxTerminalViewClient.cancelPendingSoftKeyboardShow();
+        }
     }
 
     private void resetInheritedImeLayoutState() {
@@ -12194,6 +12261,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
         if (mIsInvalidState) return;
+        // The window pictures keep the front place and its neighbours when running low, none in the background.
+        if (mTilingDesktop != null && ChromePolicy.trimTouchesWindowPictures(level)) {
+            mTilingDesktop.trimPictures(level);
+        }
         // The terminal hears about pressure before the chrome does, and at levels the chrome
         // ignores. RUNNING_LOW and RUNNING_CRITICAL arrive while we are still in front — which for
         // a home app is exactly when a vendor's killer is circling — and the biggest thing a
@@ -18098,6 +18169,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override
+        public boolean offerTrackpadKey(@NonNull KeyEvent event) {
+            return mTilingDesktop != null && mTilingDesktop.onTrackpadKey(event);
+        }
+
+        @Override
         public boolean offerLeaderKey(@NonNull KeyEvent down) {
             return mTermuxTerminalViewClient != null
                 && mTermuxTerminalViewClient.consumeTerlKeyChord(down);
@@ -22602,6 +22678,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void setCommandPaletteInterceptorActive(boolean active) {
             mSheets.setCommandPaletteInterceptorActive(active);
+            // Without the launcher's keyboard no claim is made: the cursor is told here.
+            syncTrackpadSheet();
+        }
+
+        @Override public void onPaletteSettledShut() {
+            // The palette's host stays visible through its close: the cursor comes back once it hides.
+            syncTrackpadSheet();
         }
 
         @Override public void closeAppDrawerImmediate() {
@@ -22695,6 +22778,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void setSheetInterceptorActive(boolean active) {
             mSheets.setTerminalSheetInterceptorActive(active);
+            // After the plane's visibility, which the emptied sheet changes right after this call.
+            View root = mTermuxActivityRootView;
+            if (root != null) root.post(mTrackpadSheetSync);
         }
 
         @Override public boolean isPointOnInAppKeyboard(float rawX, float rawY) {
@@ -22943,6 +23029,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void restoreSystemKeyboard() {
+            // The drawer's close has landed and its views are hidden: the cursor counts again.
+            syncTrackpadSheet();
             mSheets.lowerDrawerSearchKeyboard();
             if (!mSystemImeHiddenForDrawer) return;
             mSystemImeHiddenForDrawer = false;
@@ -23218,18 +23306,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // terl-back: LIST
-        // The control bar's Workspace list (#429): Back puts it away (or drops a rename).
+        // The control bar's Switcher (Terl spec B, it replaced the Workspace list): Back puts it away.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return mControlBar != null && mControlBar.closeWorkspaceList();
+                return mControlBar != null && mControlBar.closeSwitcher();
             }
             @Override public boolean isOpen() {
-                return mControlBar != null && mControlBar.isWorkspaceListOpen();
+                return mControlBar != null && mControlBar.isSwitcherOpen();
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mControlBar != null) mControlBar.closeWorkspaceList();
+                if (mControlBar != null) mControlBar.closeSwitcher();
             }
             // The list is a sheet that goes at once: nothing exits on a motion.
+            @Override public void exitViews(@NonNull java.util.List<View> out) { }
+        });
+        // terl-back: QUICK_REPLY
+        // The control bar's quick reply card: Back closes it with no change.
+        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+            @Override public boolean onBack() {
+                return mControlBar != null && mControlBar.closeQuickReply();
+            }
+            @Override public boolean isOpen() {
+                return mControlBar != null && mControlBar.isQuickReplyOpen();
+            }
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                if (mControlBar != null) mControlBar.closeQuickReply();
+            }
+            // The card goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // terl-back: SHEET
@@ -24873,6 +24976,40 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** {@link #syncTrackpadSheet}, posted where a layer hides its views after telling us. */
+    private final Runnable mTrackpadSheetSync = this::syncTrackpadSheet;
+
+    /**
+     * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
+     * the Switcher, Overview, the Appearance editor). Called wherever a layer opens or closes: the
+     * typing claim and the palette's and terminal sheet's doors, the palette's and the drawer's
+     * close landings, the editor's open and close, the sheets layer's children and the Switcher.
+     */
+    private void syncTrackpadSheet() {
+        if (mTilingDesktop == null) return;
+        int visible = 0;
+        android.view.ViewGroup sheets = com.termux.app.window.WindowLayers.host(this,
+            com.termux.app.window.WindowLayer.SHEETS);
+        if (sheets != null) {
+            for (int i = 0; i < sheets.getChildCount(); i++) {
+                if (sheets.getChildAt(i).getVisibility() == View.VISIBLE) visible++;
+            }
+        }
+        mTilingDesktop.setSheetOpen(com.termux.app.tiling.desktop.TrackpadMode.sheetUp(
+            mOverlays.anyOpen(), visible));
+    }
+
+    /** The sheets layer gaining or losing a view (a window menu, quick reply) syncs the cursor. */
+    private void watchSheetsForTrackpad() {
+        android.view.ViewGroup sheets = com.termux.app.window.WindowLayers.host(this,
+            com.termux.app.window.WindowLayer.SHEETS);
+        if (sheets == null) return;
+        sheets.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener() {
+            @Override public void onChildViewAdded(View parent, View child) { syncTrackpadSheet(); }
+            @Override public void onChildViewRemoved(View parent, View child) { syncTrackpadSheet(); }
+        });
+    }
+
     /**
      * Hands the in-app keyboard's interceptor slot to whoever owns it now. Every surface that
      * borrows the slot calls this on its way out, and none of them puts {@code null} back: a
@@ -24891,7 +25028,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@code isOpen} says.
      */
     private void applyInAppKeyboardTypingClaim(boolean palette, boolean sheet, boolean drawer) {
+        // The palette, the terminal sheet and the drawer open and close through here: the Trackpad
+        // cursor follows (without the launcher's keyboard their own doors tell it).
+        syncTrackpadSheet();
         if (mInAppKeyboard == null) return;
+        // The quick reply's card stands over everything else that types: its field takes the keys.
+        android.widget.EditText quickReply = mControlBar == null ? null : mControlBar.quickReplyField();
+        if (quickReply != null) {
+            mInAppKeyboard.setTextFieldHoldsFocus(true);
+            mInAppKeyboard.setKeyValueInterceptor(quickReplyKeys());
+            return;
+        }
         boolean folderRename = mSheets.isFolderRenameActive();
         mInAppKeyboard.setTextFieldHoldsFocus(isFrontPageFieldTyping());
         switch (com.termux.app.terminal.inappkeyboard.TypingClaim.owner(palette, sheet,
@@ -26451,6 +26598,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The setup cards and the editor's card sheet never stand over each other.
             if (mSetupWizard != null) mSetupWizard.stepAsideForEditor();
             mAppearance.open(com.termux.app.surfaces.EditorCard.forKey(section), place);
+            // The editor stands in its own layer, which the cursor's count does not watch.
+            syncTrackpadSheet();
         };
         if (root != null) root.post(open);
         else open.run();
@@ -26626,6 +26775,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onClosed() {
             mOverviewRestore = null;
+            syncTrackpadSheet();
             resumeSetupWizardAfterPicker();
             // Always on turned on in the editor: the keyboard Home wants is up now, whatever the
             // editor did with the one it raised, and the notice the editor held back follows on
@@ -31235,6 +31385,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 event.getRepeatCount())) return true;
             if (step.fire && fireUnderSuper(event)) return true;
         }
+        // Workspace Trackpad mode: Esc twice leaves it; a single Esc goes on to the app.
+        if (mTilingDesktop != null && mTilingDesktop.onTrackpadKey(event)) return true;
         if (offerLeaderGate(event)) return true;
         // Navigation mode (#433): no window takes a key; Back and a layer over the page go on.
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
@@ -35014,6 +35166,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void refreshShellActivityIndication() {
         mShellActivityRefreshPending = false;
+        // A shell's title or folder changed: the window headers say it (Terl).
+        if (mTilingDesktop != null) mTilingDesktop.refreshHeaders();
         boolean labelPollOwed = mWindowLabelPollOwed;
         mWindowLabelPollOwed = false;
         com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
@@ -35308,23 +35462,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mode == com.termux.app.statusbar.StatusRowKeepOut.Mode.CUSTOM, cutoutPx, room);
     }
 
-    /** The Workspace list's seams (#429): the tiling desktop's stack and the bar's look. */
-    private final class WorkspaceListHost implements com.termux.app.controlbar.WorkspaceList.Host {
+    /** The Switcher's seams (Terl spec B): the tiling desktop's stack and pictures, and the sheets' look. */
+    private final class SwitcherHost implements com.termux.app.controlbar.Switcher.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
 
-        WorkspaceListHost(@NonNull com.termux.app.tiling.desktop.TilingDesktop desktop) {
+        SwitcherHost(@NonNull com.termux.app.tiling.desktop.TilingDesktop desktop) {
             mDesktop = desktop;
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) { return mDesktop.goTo(place); }
-        /** A row the finger rests on: that Workspace is made ready ahead of the go (live window residency). */
+        @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
+        @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
+        /** The picked place: it is made ready ahead of the go (live window residency). */
         @Override public void expectLanding(@Nullable com.termux.app.tiling.Place place) {
             if (place == null) mDesktop.clearExpectedLanding();
             else mDesktop.expectLanding(com.termux.app.tiling.TilingLivePolicy.level(place));
-        }
-        @Override public boolean rename(int number, @NonNull String name) {
-            return mDesktop.renameWorkspace(number, name);
         }
         @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
             // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
@@ -35338,9 +35491,101 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Bitmap icon = icons == null ? null : icons.iconFor(appId);
             return icon == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), icon);
         }
-        @Override public void textInput(@NonNull EditText field, boolean begin) {
-            if (begin) beginSheetTextInput(field);
-            else endSheetTextInput(field);
+        @Nullable @Override public Bitmap picture(long windowId) { return mDesktop.pictureOf(windowId); }
+        @Override public void pictureVisible() { mDesktop.pictureVisible(); }
+    }
+
+    /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
+    @Nullable private com.termux.app.assistant.AssistantFieldKeys mQuickReplyKeys;
+    @Nullable private Runnable mQuickReplySend;
+    /** Whether the quick reply raised the in-app keyboard, which then goes down with it. */
+    private boolean mQuickReplyRaisedKeyboard;
+
+    @NonNull
+    private com.termux.app.assistant.AssistantFieldKeys quickReplyKeys() {
+        if (mQuickReplyKeys == null) {
+            mQuickReplyKeys = new com.termux.app.assistant.AssistantFieldKeys(
+                () -> mControlBar == null ? null : mControlBar.quickReplyField(),
+                field -> { if (mQuickReplySend != null) mQuickReplySend.run(); },
+                com.termux.app.terminal.ClipboardText.forContext(this));
+        }
+        return mQuickReplyKeys;
+    }
+
+    /** The bar's quick reply (a slide up on the bar): the shade's notifications, the keys and the sheets' glass. */
+    private final class QuickReplyHost implements com.termux.app.controlbar.QuickReply.Host {
+        @Override public boolean hasAccess() {
+            return com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(TermuxActivity.this);
+        }
+        @Nullable @Override public android.service.notification.StatusBarNotification[] active() {
+            return com.termux.launcherctl.LauncherCtlNotificationListener.activeNotifications();
+        }
+        @Nullable @Override public android.service.notification.StatusBarNotification find(@NonNull String key) {
+            return com.termux.launcherctl.LauncherCtlNotificationListener.findActive(key);
+        }
+        @Override public void openAccess() {
+            for (android.content.Intent intent : new android.content.Intent[] {
+                    com.termux.app.launcher.notifications.LauncherNotificationAccess.detailSettingsIntent(TermuxActivity.this),
+                    com.termux.app.launcher.notifications.LauncherNotificationAccess.listSettingsIntent()}) {
+                try {
+                    startActivity(intent);
+                    return;
+                } catch (Exception ignored) {
+                    // The next way to the grant.
+                }
+            }
+        }
+        @Nullable @Override public Drawable appIcon(@NonNull String packageName) {
+            try {
+                return getPackageManager().getApplicationIcon(packageName);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        @Nullable @Override public CharSequence appLabel(@NonNull String packageName) {
+            try {
+                android.content.pm.PackageManager pm = getPackageManager();
+                return pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0));
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
+            return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
+        }
+        @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
+        @Override public int ink() { return new ControlBarHost().ink(); }
+        @Override public int accent() { return resolveAzGestureAccentColor(); }
+        @Override public void claimKeys(@NonNull EditText field, @NonNull Runnable send) {
+            mQuickReplySend = send;
+            boolean inApp = isInAppKeyboardEnabled() && mInAppKeyboard != null;
+            field.setShowSoftInputOnFocus(!inApp);
+            if (!inApp) {
+                // The launcher's keyboard is off: the phone's is the only one, through the ride.
+                onSystemImeRequested();
+                KeyboardUtils.showSoftKeyboard(TermuxActivity.this, field);
+                return;
+            }
+            mQuickReplyRaisedKeyboard = !mInAppKeyboard.isVisible();
+            restoreInAppKeyboardTypingClaim();
+            if (mQuickReplyRaisedKeyboard) ensureInAppTypingKeyboard();
+        }
+        @Override public void releaseKeys() {
+            mQuickReplySend = null;
+            if (!(isInAppKeyboardEnabled() && mInAppKeyboard != null)) {
+                View root = mTermuxActivityRootView;
+                if (root != null) KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, root);
+                return;
+            }
+            restoreInAppKeyboardTypingClaim();
+            if (mQuickReplyRaisedKeyboard && mInAppKeyboard.isVisible()) {
+                mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            }
+            mQuickReplyRaisedKeyboard = false;
+        }
+        @Override public boolean onKeyboard(float rawX, float rawY) {
+            return isPointOnInAppKeyboard(rawX, rawY);
         }
     }
 
@@ -38342,6 +38587,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.overview.StackOverview stackOverview = new com.termux.app.overview.StackOverview(this,
             new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
         overview().setStack(stackOverview);
+        // Overview's cards show the window pictures the desktop takes.
+        stackOverview.setPictures(mTilingDesktop::pictureOf, mTilingDesktop::pictureVisible);
         // The keyboard types into Overview while it is up and hands the keys back as it closes.
         stackOverview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
         // A row the finger rests on is made ready ahead of the go (live window residency).
@@ -38559,11 +38806,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // needs it (#428).
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
         mControlBar.attachReadings(new ControlBarReadingHost());
-        mControlBar.attachWorkspaceList(this, new WorkspaceListHost(mTilingDesktop));
+        mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
+        mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
+        watchSheetsForTrackpad();
+        mControlBar.attachQuickReply(this, new QuickReplyHost());
+        mTilingDesktop.setPictureArrival(id -> { if (mControlBar != null) mControlBar.onPictureArrived(id); });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
             terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor));
+        // A window header's ⋯ opens the same menu a held mark does.
+        mTilingDesktop.setWindowMenuOpener(mControlBar::openWindowMenuOnScreen);
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
         if (mSuggestionBarView != null) {
@@ -38674,7 +38927,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             },
             new com.termux.app.tips.FirstRunTips.Surface() {
                 @Override public boolean homeInFront() { return bar.homeInFront(); }
-                @Override public boolean busy() { return isLayerOpen(); }
+                @Override public boolean busy() {
+                    // A sheet of the bar (quick reply, Switcher, a window's menu, a card) holds it too.
+                    return isLayerOpen() || bar.isSheetOpen() || bar.isSwitcherOpen()
+                        || bar.isQuickReplyOpen();
+                }
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;
                 }
@@ -38714,6 +38971,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void onMarksSlid() {
                 if (mFirstRunTips != null) mFirstRunTips.onGesture(com.termux.app.tips.Tip.MARK_SLIDE);
+            }
+            @Override public void onSheetOpened() {
+                if (mFirstRunTips != null) mFirstRunTips.refresh();
             }
             @Override public void onFrontChanged() {
                 // After the pass the front changed in: the card stands against the bar as laid out.
@@ -40129,6 +40389,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.shouldDelaySoftKeyboardShowOnResume();
         }
 
+        @Override public boolean showsSystemImeOnResume() {
+            return com.termux.app.place.ImeRestorePolicy.showsOnReturn(mSystemImeUpAtLeave,
+                mSystemImeLoweredAtLeave);
+        }
+
         @Override public boolean areSoftKeyboardFlagsDisabled() {
             return KeyboardUtils.areDisableSoftKeyboardFlagsSet(TermuxActivity.this);
         }
@@ -41055,6 +41320,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // resume stays (it releases on the first frame with focus); only a hold with no wait
         // yet arms one here.
         if (hasFocus && mReturnWait == null) armReturnWait();
+        // Android restores a keyboard after the focus returns, not at the resume: the watch for it
+        // runs from here.
+        if (hasFocus && mImeRestoreUntilMs != 0L) armImeRestoreGuard();
         if (hasFocus) {
             applyFullscreenMode();
         }
