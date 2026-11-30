@@ -54,7 +54,7 @@ public final class UrlDetector {
     /** How far a chain of wrap flags is followed beyond the context, so a long paragraph stays one line. */
     private static final int MAX_WRAP_CHAIN = 64;
     /** The most rows a call reads above or below the rows it was asked about. */
-    static final int ROWS_READ_AROUND = CONTEXT_ROWS + 2 * MAX_WRAP_CHAIN;
+    public static final int ROWS_READ_AROUND = CONTEXT_ROWS + 2 * MAX_WRAP_CHAIN;
 
     /** Consecutive rows a vertical line glyph must fill in one column for it to be a pane divider. */
     private static final int DIVIDER_RUN = 8;
@@ -160,7 +160,9 @@ public final class UrlDetector {
         // the rows read, so a divider cut by the edge of that span can only be shorter than it is.
         final int dividerFirst = Math.max(minRow, firstRow - CONTEXT_ROWS - 2 * MAX_WRAP_CHAIN);
         final int dividerLast = Math.min(maxRow, lastRow + CONTEXT_ROWS + MAX_WRAP_CHAIN);
-        final Dividers dividers = new Dividers(screen, dividerFirst, dividerLast, Math.min(DIVIDER_RUN, screen.screenRows()));
+        if (cache.mRemember) cache.beginRowMemos();
+        final Dividers dividers = new Dividers(screen, dividerFirst, dividerLast, Math.min(DIVIDER_RUN, screen.screenRows()),
+            cache.mRemember ? cache : null);
 
         int scanFirst = Math.max(minRow, firstRow - CONTEXT_ROWS);
         for (int i = 0; i < MAX_WRAP_CHAIN && scanFirst > dividerFirst && lineWraps(screen, scanFirst - 1); i++) scanFirst--;
@@ -189,6 +191,14 @@ public final class UrlDetector {
                 if (line.text.length() > 0) lines.add(line); else cache.mLinesInUse--;
             } else {
                 int[] windows = dividers.windows(row);
+                if (cache.mRemember && windows.length == 2 && windows[0] == 0 && windows[1] == columns) {
+                    // A whole-row window is the row's own text, which is read once per change to
+                    // the row and moved to wherever the row now stands.
+                    Line line = cache.memoLine(screen, row, columns);
+                    if (line.text.length() > 0) lines.add(line);
+                    row++;
+                    continue;
+                }
                 for (int w = 0; w < windows.length; w += 2) {
                     Line line = cache.obtainLine(windows[w], windows[w + 1]);
                     line.appendRow(screen, row);
@@ -418,6 +428,195 @@ public final class UrlDetector {
             }
         }
 
+        /**
+         * What the detector took from one row: the columns that could be a pane divider, and the
+         * row's text as a line. Valid while the same row object has the same stamp and the screen
+         * the same width, so a row that only moved, or did not change, is not read again.
+         */
+        static final class RowMemo {
+            TerminalRow row;
+            long stamp;
+            int columns;
+            int frame;
+            int[] dividerColumns = new int[0];
+            int dividerCount;
+            /** The text of the row as a whole-row line, trimmed; valid when {@link #lineFresh}. */
+            Line line;
+            /** Where a rebuilt line is read to, so an identical one can keep its id. */
+            Line spare;
+            boolean lineFresh;
+            long lineId;
+        }
+
+        /** Row objects to their memos; open addressing, cleared and reused each call. */
+        private static final class RowTable {
+            TerminalRow[] keys = new TerminalRow[256];
+            RowMemo[] values = new RowMemo[256];
+            int count;
+
+            private int slot(TerminalRow row) {
+                int mask = keys.length - 1;
+                int i = System.identityHashCode(row) & mask;
+                while (keys[i] != null && keys[i] != row) i = (i + 1) & mask;
+                return i;
+            }
+
+            RowMemo get(TerminalRow row) {
+                int i = slot(row);
+                return keys[i] == row ? values[i] : null;
+            }
+
+            void put(TerminalRow row, RowMemo memo) {
+                if ((count + 1) * 2 > keys.length) {
+                    TerminalRow[] oldKeys = keys;
+                    RowMemo[] oldValues = values;
+                    keys = new TerminalRow[oldKeys.length * 2];
+                    values = new RowMemo[oldKeys.length * 2];
+                    for (int k = 0; k < oldKeys.length; k++) {
+                        if (oldKeys[k] == null) continue;
+                        int i = slot(oldKeys[k]);
+                        keys[i] = oldKeys[k];
+                        values[i] = oldValues[k];
+                    }
+                }
+                int i = slot(row);
+                if (keys[i] == null) count++;
+                keys[i] = row;
+                values[i] = memo;
+            }
+
+            void clear() {
+                java.util.Arrays.fill(keys, null);
+                java.util.Arrays.fill(values, null);
+                count = 0;
+            }
+        }
+
+        private RowTable mPrevRows = new RowTable();
+        private RowTable mNextRows = new RowTable();
+        private final List<RowMemo> mFreeMemos = new ArrayList<>();
+        private int mMemoFrame;
+        private long mNextMemoId = 1;
+
+        /** Rows read from the screen into a memo in the last call, for tests. */
+        int mRowsRead;
+
+        public int rowsRead() {
+            return mRowsRead;
+        }
+        /** Whole-row lines built from a row, or rebuilt and found different, in the last call, for tests. */
+        int mLinesBuilt;
+
+        /** Start a call: the rows the last call touched are the ones remembered; the rest are let go. */
+        void beginRowMemos() {
+            mRowsRead = 0;
+            mLinesBuilt = 0;
+            RowTable old = mPrevRows;
+            for (int i = 0; i < old.keys.length; i++) {
+                RowMemo memo = old.values[i];
+                if (memo != null && memo.frame != mMemoFrame) {
+                    memo.row = null;
+                    mFreeMemos.add(memo);
+                }
+            }
+            mPrevRows = mNextRows;
+            mNextRows = old;
+            mNextRows.clear();
+            mMemoFrame++;
+        }
+
+        RowMemo memoFor(TerminalContent screen, int externalRow, int columns) {
+            TerminalRow row = screen.row(externalRow);
+            RowMemo memo = mNextRows.get(row);
+            if (memo != null) return memo;
+            memo = mPrevRows.get(row);
+            final long stamp = row.getStamp();
+            if (memo == null) {
+                memo = mFreeMemos.isEmpty() ? new RowMemo() : mFreeMemos.remove(mFreeMemos.size() - 1);
+                readRow(memo, row, stamp, columns);
+            } else if (memo.stamp != stamp || memo.columns != columns) {
+                readRow(memo, row, stamp, columns);
+            }
+            memo.frame = mMemoFrame;
+            mNextRows.put(row, memo);
+            return memo;
+        }
+
+        private void readRow(RowMemo memo, TerminalRow row, long stamp, int columns) {
+            mRowsRead++;
+            memo.row = row;
+            memo.stamp = stamp;
+            memo.columns = columns;
+            memo.lineFresh = false;
+            memo.dividerCount = 0;
+            final char[] chars = row.mText;
+            final int used = row.getSpaceUsed();
+            int column = 0;
+            for (int i = 0; i < used; ) {
+                char c = chars[i];
+                boolean high = Character.isHighSurrogate(c) && i + 1 < used;
+                int width = row.getDisplayWidthAt(i);
+                if (width > 0) {
+                    if (!high && column < columns && isDividerGlyph(c)) {
+                        if (memo.dividerCount == memo.dividerColumns.length)
+                            memo.dividerColumns = java.util.Arrays.copyOf(memo.dividerColumns, Math.max(8, memo.dividerCount * 2));
+                        memo.dividerColumns[memo.dividerCount++] = column;
+                    }
+                    column += width;
+                }
+                i += high ? 2 : 1;
+            }
+        }
+
+        /**
+         * The whole-row line of {@code externalRow}, standing where the row stands now. The object
+         * belongs to the row's memo; it is read only until the next call.
+         */
+        Line memoLine(TerminalContent screen, int externalRow, int columns) {
+            RowMemo memo = memoFor(screen, externalRow, columns);
+            if (!memo.lineFresh) {
+                if (memo.line == null) {
+                    memo.line = new Line(0, columns);
+                    fillLine(memo.line, memo.row, columns);
+                    memo.lineId = mNextMemoId++;
+                    mLinesBuilt++;
+                } else {
+                    if (memo.spare == null) memo.spare = new Line(0, columns);
+                    fillLine(memo.spare, memo.row, columns);
+                    // A row rewritten with the text it had keeps its id, so its group's answer holds.
+                    if (!sameCells(memo.line, memo.spare)) {
+                        Line swap = memo.line;
+                        memo.line = memo.spare;
+                        memo.spare = swap;
+                        memo.lineId = mNextMemoId++;
+                        mLinesBuilt++;
+                    }
+                }
+                memo.lineFresh = true;
+            }
+            Line line = memo.line;
+            line.memoId = memo.lineId;
+            line.rows[0] = externalRow;
+            line.consumed = 0;
+            return line;
+        }
+
+        private static void fillLine(Line line, TerminalRow row, int columns) {
+            line.reset(0, columns);
+            line.appendRow(row, 0);
+            line.trimTrailingSpaces();
+        }
+
+        private static boolean sameCells(Line a, Line b) {
+            int n = a.text.length();
+            if (n != b.text.length()) return false;
+            for (int k = 0; k < n; k++) {
+                if (a.text.charAt(k) != b.text.charAt(k) || a.columnStart[k] != b.columnStart[k]
+                    || a.columnEnd[k] != b.columnEnd[k]) return false;
+            }
+            return true;
+        }
+
         final List<Line> mLines = new ArrayList<>();
         private final List<Line> mLinePool = new ArrayList<>();
         int mLinesInUse;
@@ -481,8 +680,27 @@ public final class UrlDetector {
                 return;
             }
             final int start = mSignaturesUsed;
-            put(columns);
+            boolean light = true;
             for (int i = root; i >= 0; i = frame.mNextMember[i]) {
+                if (lines.get(i).memoId == 0) {
+                    light = false;
+                    break;
+                }
+            }
+            if (light) {
+                // Every line is a row's remembered text, which has not changed while its id is the
+                // same, so the group's cells are named by the ids and where the rows stand.
+                put(-1);
+                put(columns);
+                for (int i = root; i >= 0; i = frame.mNextMember[i]) {
+                    Line line = lines.get(i);
+                    put((int) line.memoId);
+                    put((int) (line.memoId >>> 32));
+                    put(line.rows[0] - base);
+                }
+            }
+            if (!light) put(columns);
+            for (int i = light ? -1 : root; i >= 0; i = frame.mNextMember[i]) {
                 Line line = lines.get(i);
                 put(line.rowCount);
                 for (int r = 0; r < line.rowCount; r++) put(line.rows[r] - base);
@@ -492,7 +710,7 @@ public final class UrlDetector {
                 put(length);
                 final int lineFirstRow = line.rows[0];
                 for (int k = 0; k < length; k++) {
-                    put((line.text.charAt(k) << 16) | ((line.row[k] - lineFirstRow) & 0xFFFF));
+                    put((line.text.charAt(k) << 16) | ((line.rowOf(k) - lineFirstRow) & 0xFFFF));
                     put((line.columnStart[k] << 16) | ((line.columnEnd[k] - line.columnStart[k]) & 0xFFFF));
                 }
             }
@@ -547,6 +765,7 @@ public final class UrlDetector {
     }
 
     private static final UrlSpan[] NO_SPANS = new UrlSpan[0];
+    private static final boolean[][] NO_CELLS = new boolean[0][];
 
     /** The index of the line that starts on {@code row} inside exactly the window {@code [left, right)}, or -1. */
     private static int lineBelow(List<Line> lines, int from, int row, int left, int right) {
@@ -653,18 +872,28 @@ public final class UrlDetector {
         private final int mFirst;
         private final int mColumns;
         /** Per row from {@code mFirst}: the divider columns, or null for a row without any candidate. */
-        private final boolean[][] mCells;
+        private boolean[][] mCells;
         /** The one window of a row without dividers; callers only read it. */
         private final int[] mWholeRow;
 
-        Dividers(TerminalContent screen, int first, int last, int minRun) {
+        Dividers(TerminalContent screen, int first, int last, int minRun, Cache cache) {
             mFirst = first;
             mColumns = screen.columns();
             mWholeRow = new int[] {0, mColumns};
             int rows = Math.max(0, last - first + 1);
-            mCells = new boolean[rows][];
+            boolean[][] cells = NO_CELLS;
             boolean any = false;
             for (int r = 0; r < rows; r++) {
+                if (cache != null) {
+                    // The remembered row knows its candidate columns; an unchanged row is not read.
+                    Cache.RowMemo memo = cache.memoFor(screen, first + r, mColumns);
+                    if (memo.dividerCount == 0) continue;
+                    if (cells == NO_CELLS) cells = new boolean[rows][];
+                    cells[r] = new boolean[mColumns];
+                    for (int k = 0; k < memo.dividerCount; k++) cells[r][memo.dividerColumns[k]] = true;
+                    any = true;
+                    continue;
+                }
                 TerminalRow line = screen.row(first + r);
                 final char[] chars = line.mText;
                 final int used = line.getSpaceUsed();
@@ -675,8 +904,9 @@ public final class UrlDetector {
                     int width = line.getDisplayWidthAt(i);
                     if (width > 0) {
                         if (!high && column < mColumns && isDividerGlyph(c)) {
-                            if (mCells[r] == null) mCells[r] = new boolean[mColumns];
-                            mCells[r][column] = true;
+                            if (cells == NO_CELLS) cells = new boolean[rows][];
+                            if (cells[r] == null) cells[r] = new boolean[mColumns];
+                            cells[r][column] = true;
                             any = true;
                         }
                         column += width;
@@ -684,6 +914,7 @@ public final class UrlDetector {
                     i += high ? 2 : 1;
                 }
             }
+            mCells = cells;
             if (!any) return;
             for (int c = 0; c < mColumns; c++) {
                 int r = 0;
@@ -712,6 +943,7 @@ public final class UrlDetector {
             if (d == null) return mWholeRow;
             int count = 0;
             for (boolean b : d) if (b) count++;
+            if (count == 0) return mWholeRow;
             int[] out = new int[2 * (count + 1)];
             int n = 0;
             int left = 0;
@@ -742,6 +974,8 @@ public final class UrlDetector {
         /** The pane window {@code [left, right)} this line was read from; the full row for wrapped lines. */
         int left;
         int right;
+        /** Non-zero for a line that is one row's remembered text: its content has not changed while the id is the same. */
+        long memoId;
 
         Line(int left, int right) {
             this.left = left;
@@ -755,6 +989,12 @@ public final class UrlDetector {
             text.setLength(0);
             rowCount = 0;
             consumed = 0;
+            memoId = 0;
+        }
+
+        /** The external row of character {@code k}; a one-row line reads it from where the row stands now. */
+        int rowOf(int k) {
+            return rowCount == 1 ? rows[0] : row[k];
         }
 
         int lastRow() {
@@ -762,9 +1002,12 @@ public final class UrlDetector {
         }
 
         void appendRow(TerminalContent screen, int externalRow) {
+            appendRow(screen.row(externalRow), externalRow);
+        }
+
+        void appendRow(TerminalRow line, int externalRow) {
             if (rowCount == rows.length) rows = java.util.Arrays.copyOf(rows, rowCount * 2);
             rows[rowCount++] = externalRow;
-            TerminalRow line = screen.row(externalRow);
             final char[] chars = line.mText;
             final int used = line.getSpaceUsed();
             int column = 0;
@@ -847,7 +1090,7 @@ public final class UrlDetector {
             int last = text.length() - 1;
             while (last > start && text.charAt(last) == ' ') last--;  // Blanks before a border.
             for (int k = start; k <= last; k++) {
-                if (text.charAt(k) == ' ' || row[k] != rows[0]) return false;
+                if (text.charAt(k) == ' ' || rowOf(k) != rows[0]) return false;
             }
             return true;
         }
@@ -869,7 +1112,7 @@ public final class UrlDetector {
             while (i < n && text.charAt(i) == ' ') i++;
             if (i >= n || i < consumed) return -1;
             // Only the first row of this line can continue the row above; a wrapped tail cannot.
-            return row[i] == rows[0] ? i : -1;
+            return rowOf(i) == rows[0] ? i : -1;
         }
     }
 
@@ -883,7 +1126,7 @@ public final class UrlDetector {
             for (int i = from; i < to; i++) {
                 if (mLength * 3 == mCells.length) mCells = java.util.Arrays.copyOf(mCells, mCells.length * 2);
                 mText.append(line.text.charAt(i));
-                mCells[mLength * 3] = line.row[i];
+                mCells[mLength * 3] = line.rowOf(i);
                 mCells[mLength * 3 + 1] = line.columnStart[i];
                 mCells[mLength * 3 + 2] = line.columnEnd[i];
                 mLength++;

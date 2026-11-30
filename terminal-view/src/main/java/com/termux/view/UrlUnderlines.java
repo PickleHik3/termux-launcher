@@ -14,8 +14,8 @@ import java.util.List;
  *
  * <p>Touch has no hover, so the addresses a tap would open are marked all the time — which means
  * the question is asked every frame. The answer only changes when the text does, so the rows the
- * detector would read are hashed and the last answer is kept while the hash holds; an unchanged
- * frame costs a walk over its chars. When the text did change, the detector's cache keeps the
+ * detector would read are remembered by object and stamp and the last answer is kept while they
+ * match; an unchanged frame costs a walk over its rows, not their chars. When the text did change, the detector's cache keeps the
  * answer for every group of joined lines whose text is the same, wherever it has scrolled to, so
  * a command streaming output pays the regex for its new lines only.
  */
@@ -27,7 +27,11 @@ final class UrlUnderlines {
     private static final int[] NONE = new int[0];
 
     private boolean mValid;
-    private long mHash;
+    /** The rows the last answer was computed from, and their stamps: unchanged while both match. */
+    private TerminalRow[] mSeenRows = new TerminalRow[0];
+    private long[] mSeenStamps = new long[0];
+    private int mSeenFirst;
+    private int mSeenCount;
     private int mTopRow;
     private int mEndRow;
     private int mColumns;
@@ -63,12 +67,13 @@ final class UrlUnderlines {
             mDetectorCache = null;
             return;
         }
-        final long hash = hashRows(screen, screenRows, topRow - CONTEXT_ROWS, endRow + CONTEXT_ROWS);
-        if (mValid && hash == mHash && topRow == mTopRow && endRow == mEndRow && columns == mColumns)
+        if (mValid && topRow == mTopRow && endRow == mEndRow && columns == mColumns && rowsUnchanged(screen))
             return;
+        recordRows(screen, screenRows, topRow - CONTEXT_ROWS, endRow + CONTEXT_ROWS);
         Arrays.fill(mSegments, null);
         Arrays.fill(mKeys, 0);
         if (mDetectorCache == null) mDetectorCache = new UrlDetector.Cache();
+        mDetections++;
         List<UrlDetector.UrlSpan> spans = UrlDetector.find(screen, topRow, endRow - 1, mDetectorCache);
         for (UrlDetector.UrlSpan span : spans) {
             for (int s = 0; s < span.segmentCount(); s++) {
@@ -86,7 +91,6 @@ final class UrlUnderlines {
             }
         }
         mValid = true;
-        mHash = hash;
         mTopRow = topRow;
         mEndRow = endRow;
         mColumns = columns;
@@ -103,20 +107,44 @@ final class UrlUnderlines {
         return index >= 0 && index < mKeys.length ? mKeys[index] : 0;
     }
 
-    private static long hashRows(TerminalContent screen, int screenRows, int firstRow, int lastRowExclusive) {
+    /** Whether every row recorded by {@link #recordRows} is the same object with the same stamp. */
+    private boolean rowsUnchanged(TerminalContent screen) {
         final int minRow = -screen.historyRows();
-        final int maxRow = screenRows;
-        firstRow = Math.max(minRow, firstRow);
-        lastRowExclusive = Math.min(maxRow, lastRowExclusive);
-        long hash = 1125899906842597L;
-        for (int row = firstRow; row < lastRowExclusive; row++) {
+        for (int i = 0; i < mSeenCount; i++) {
+            final int row = mSeenFirst + i;
+            if (row < minRow) return false;
             TerminalRow line = screen.row(row);
-            final int used = line.getSpaceUsed();
-            hash = hash * 31 + used;
-            final char[] text = line.mText;
-            for (int i = 0; i < used; i++) hash = hash * 31 + text[i];
-            hash = hash * 31 + (line.getLineWrap() ? 1 : 0);
+            if (line != mSeenRows[i] || line.getStamp() != mSeenStamps[i]) return false;
         }
-        return hash;
+        return true;
+    }
+
+    private void recordRows(TerminalContent screen, int screenRows, int firstRow, int lastRowExclusive) {
+        firstRow = Math.max(-screen.historyRows(), firstRow);
+        lastRowExclusive = Math.min(screenRows, lastRowExclusive);
+        final int count = Math.max(0, lastRowExclusive - firstRow);
+        if (mSeenRows.length < count) {
+            mSeenRows = new TerminalRow[count];
+            mSeenStamps = new long[count];
+        }
+        for (int i = 0; i < count; i++) {
+            TerminalRow line = screen.row(firstRow + i);
+            mSeenRows[i] = line;
+            mSeenStamps[i] = line.getStamp();
+        }
+        mSeenFirst = firstRow;
+        mSeenCount = count;
+    }
+
+    /** Times the detector ran, for tests. */
+    private int mDetections;
+
+    int detections() {
+        return mDetections;
+    }
+
+    /** Rows the detector read from the screen on the last call that ran it, for tests. */
+    int detectorRowsRead() {
+        return mDetectorCache == null ? 0 : mDetectorCache.rowsRead();
     }
 }
