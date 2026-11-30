@@ -1221,6 +1221,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public void onJoystickMove(float rawX, float rawY) {
+        if (mSwitcher != null) mSwitcher.knob(rawX, rawY);
+    }
+
+    @Override
     public void onJoystickRelease() {
         if (mSwitcher != null) mSwitcher.release();
     }

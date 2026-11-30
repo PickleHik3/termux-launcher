@@ -192,6 +192,24 @@ public final class ThumbPills {
         return new Layout(column, first, row, firstWindow, left, bounds, thumbX, thumbY, joyR);
     }
 
+    /**
+     * The joystick knob's offset from the ring's centre for a finger at ({@code dx}, {@code dy})
+     * from it: the finger's own offset, held on the ring when it is further out. Written into
+     * {@code out} ({@code out[0]} x, {@code out[1]} y) so a move allocates nothing.
+     */
+    public static void knobOffset(float dx, float dy, float ringR, @NonNull float[] out) {
+        float r = Math.max(0f, ringR);
+        double dist = Math.hypot(dx, dy);
+        if (dist <= r || dist == 0d) {
+            out[0] = dx;
+            out[1] = dy;
+            return;
+        }
+        float k = (float) (r / dist);
+        out[0] = dx * k;
+        out[1] = dy * k;
+    }
+
     private static void grow(@NonNull Box into, @NonNull Box box) {
         into.left = Math.min(into.left, box.left);
         into.top = Math.min(into.top, box.top);

@@ -126,6 +126,7 @@ public final class Switcher {
     private final float[] mRoom = new float[4];
     private float mAnchorX;
     private float mAnchorY;
+    private final float[] mKnobAt = new float[2];
     @Nullable private View mHint;
 
     public Switcher(@NonNull Activity activity, @NonNull Host host) {
@@ -313,6 +314,16 @@ public final class Switcher {
             tick(mView);
             show();
         }
+    }
+
+    /** The joystick's finger is at ({@code rawX}, {@code rawY}) on screen: the knob follows it, held on the ring. */
+    public void knob(float rawX, float rawY) {
+        SwitcherView view = mView;
+        if (view == null || mMode != Mode.JOYSTICK) return;
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        ThumbPills.knobOffset(rawX - (mAnchorX + mViewAt[0]), rawY - (mAnchorY + mViewAt[1]),
+            ThumbPills.JOY_R_DP * density, mKnobAt);
+        view.setKnobOffset(mKnobAt[0], mKnobAt[1]);
     }
 
     /** The joystick took a step {@code dir}. */

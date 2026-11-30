@@ -43,9 +43,8 @@ import java.util.List;
 @SuppressLint("ViewConstructor")
 final class SwitcherView extends FrameLayout {
 
-    /** The joystick's knob: its radius and how far a step pushes it from the centre, in dp. */
+    /** The joystick's knob radius, in dp; it follows the finger, held on the ring. */
     static final float KNOB_R_DP = 18f;
-    static final float KNOB_PUSH_DP = 16f;
     /** A window pill's glyph and its inset, in dp. */
     static final float GLYPH_DP = 16f;
     static final float INSET_DP = 8f;
@@ -121,6 +120,9 @@ final class SwitcherView extends FrameLayout {
     @NonNull private CharSequence[] mTitles = new CharSequence[0];
     private boolean mGlass;
     private boolean mHeld;
+    /** The knob's offset from the joystick's centre, px: the finger's, held on the ring. */
+    private float mKnobDx;
+    private float mKnobDy;
 
     SwitcherView(@NonNull Context context, @NonNull Style style, @NonNull Listener listener) {
         super(context);
@@ -202,6 +204,14 @@ final class SwitcherView extends FrameLayout {
         for (ThumbPills.Box box : layout.windows) addPill(outline, box, l, t);
         if (layout.joyR > 0f) outline.addCircle(layout.joyX - l, layout.joyY - t, layout.joyR, Path.Direction.CW);
         mPanel.invalidate();
+        invalidate();
+    }
+
+    /** The knob follows the finger to ({@code dx}, {@code dy}) from the centre, already on the ring; draws only. */
+    void setKnobOffset(float dx, float dy) {
+        if (dx == mKnobDx && dy == mKnobDy) return;
+        mKnobDx = dx;
+        mKnobDy = dy;
         invalidate();
     }
 
@@ -334,16 +344,8 @@ final class SwitcherView extends FrameLayout {
         triangle(canvas, cx, cy + tip, 0f, 1f, half);
         triangle(canvas, cx - tip, cy, -1f, 0f, half);
         triangle(canvas, cx + tip, cy, 1f, 0f, half);
-        float push = KNOB_PUSH_DP * mDensity;
-        float kx = cx;
-        float ky = cy;
-        switch (mKnob) {
-            case UP: ky -= push; break;
-            case DOWN: ky += push; break;
-            case LEFT: kx -= push; break;
-            case RIGHT: kx += push; break;
-            default: break;
-        }
+        float kx = cx + mKnobDx;
+        float ky = cy + mKnobDy;
         float kr = KNOB_R_DP * mDensity;
         mFill.setColor(withAlpha(ink, 0x38));
         canvas.drawCircle(kx, ky, kr, mFill);
