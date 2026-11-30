@@ -62,7 +62,6 @@ final class QuickReplyView extends FrameLayout {
 
         void onDismiss();
 
-        void onAllowAccess();
     }
 
     @NonNull private final Style mStyle;
@@ -82,10 +81,8 @@ final class QuickReplyView extends FrameLayout {
     @NonNull private final TextView mSend;
     @NonNull private final LinearLayout mNotice;
     @NonNull private final TextView mNoticeText;
-    @NonNull private final TextView mNoticeButton;
     @NonNull private final GradientDrawable mLinesFace = new GradientDrawable();
     @NonNull private final GradientDrawable mFieldFace = new GradientDrawable();
-    @NonNull private final GradientDrawable mButtonFace = new GradientDrawable();
     private float mRadius;
     private float mInnerRadius = -1f;
     private boolean mGlass;
@@ -199,18 +196,6 @@ final class QuickReplyView extends FrameLayout {
         mNoticeText.setGravity(Gravity.CENTER);
         mNotice.addView(mNoticeText, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        mNoticeButton = line(context, style.accent(), 14f);
-        mNoticeButton.setTypeface(Typeface.DEFAULT_BOLD);
-        mNoticeButton.setGravity(Gravity.CENTER);
-        mNoticeButton.setText(R.string.quick_reply_allow);
-        mNoticeButton.setPadding(dp(16), 0, dp(16), 0);
-        mButtonFace.setColor(withAlpha(style.accent(), 0x26));
-        mNoticeButton.setBackground(mButtonFace);
-        mNoticeButton.setOnClickListener(v -> mListener.onAllowAccess());
-        LinearLayout.LayoutParams buttonLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, sdp(QuickReplyGeometry.FIELD_DP));
-        buttonLp.topMargin = dp(QuickReplyGeometry.SPACING_DP);
-        mNotice.addView(mNoticeButton, buttonLp);
         mCard.addView(mNotice, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         mNotice.setVisibility(GONE);
         setContentDescription(context.getString(R.string.quick_reply));
@@ -249,11 +234,8 @@ final class QuickReplyView extends FrameLayout {
             mInnerRadius = box.innerRadius;
             mLinesFace.setCornerRadius(box.innerRadius);
             mFieldFace.setCornerRadius(box.innerRadius);
-            mButtonFace.setCornerRadius(box.innerRadius);
             mLines.setOutlineProvider(rounded(box.innerRadius));
             mFieldRow.setOutlineProvider(rounded(box.innerRadius));
-            mNoticeButton.setOutlineProvider(rounded(box.innerRadius));
-            mNoticeButton.setClipToOutline(true);
         }
         mShownLines = Math.min(box.lines, mLineViews.length);
         applyLines();
@@ -307,12 +289,11 @@ final class QuickReplyView extends FrameLayout {
         mBody.setVisibility(VISIBLE);
     }
 
-    /** Shows one quiet line in place of a conversation; with the access button when {@code allow}. */
-    void notice(int text, boolean allow) {
+    /** Shows one quiet line in place of a conversation. */
+    void notice(int text) {
         mBody.setVisibility(GONE);
         mNotice.setVisibility(VISIBLE);
         mNoticeText.setText(text);
-        mNoticeButton.setVisibility(allow ? VISIBLE : GONE);
         announceForAccessibility(getContext().getString(text));
     }
 

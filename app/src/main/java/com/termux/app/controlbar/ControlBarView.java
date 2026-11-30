@@ -152,7 +152,15 @@ public final class ControlBarView extends View {
          * A finger slid up on the bar ({@link QuickReplyGesture#OPEN_DP}), not from Search or the
          * four-arrow button: the quick reply's card opens. False when it could not.
          */
-        default boolean onQuickReplyOpen() {
+        default boolean onQuickReplyOpen(@NonNull Set<String> dotted, @Nullable String start) {
+            return false;
+        }
+
+        /**
+         * Whether a slide up that began on pinned app {@code start} (null off the icons) is the
+         * quick reply's: some dock icon ({@code dotted}) shows a notification with a reply action.
+         */
+        default boolean onQuickReplyClaims(@NonNull Set<String> dotted, @Nullable String start) {
             return false;
         }
 
@@ -294,6 +302,37 @@ public final class ControlBarView extends View {
     private boolean mReplyArmed;
     /** A slide up from Search has raised the A–Z rail, and the finger now belongs to it. */
     private boolean mAzUp;
+    /** Whether the slide's claim by the quick reply was asked this press, and its answer. */
+    private boolean mReplyChecked;
+    private boolean mReplyClaimed;
+    /** The pinned app the press landed on; null off the icons. */
+    @Nullable private String mDownPackage;
+    /** The pinned apps whose icons show a notification dot now, reused. */
+    @NonNull private final Set<String> mDockDots = new HashSet<>();
+
+    /** The packages of the pinned icons that show a notification dot (the badge source). */
+    @NonNull
+    private Set<String> dockDots() {
+        mDockDots.clear();
+        if (!mDeckShown) return mDockDots;
+        // Only the icons in front: the page's cells are the ones whose dots are on screen.
+        int end = Math.min(mPinned.size(), mPinnedFirst + mPinnedCells.size());
+        for (int i = mPinnedFirst; i < end; i++) {
+            String pkg = mPinned.get(i).packageName;
+            if (NotificationDots.shows(true, pkg, mDotPackages)) mDockDots.add(pkg);
+        }
+        return mDockDots;
+    }
+
+    /** Whether this press's slide up is the quick reply's: asked once per press. */
+    private boolean replyClaims() {
+        if (!mReplyChecked) {
+            mReplyChecked = true;
+            mReplyClaimed = mListener.onQuickReplyClaims(dockDots(), mDownPackage);
+        }
+        return mReplyClaimed;
+    }
+
     /** Whether the press landed on the Search tool. */
     private boolean mDownOnSearch;
     private float mDownRawX;
@@ -1586,6 +1625,8 @@ public final class ControlBarView extends View {
                 endCarry();
                 mAzUp = false;
                 mReplyArmed = false;
+                mReplyChecked = false;
+                mDownPackage = null;
                 mDownRawX = event.getRawX();
                 mDownOnSearch = false;
                 mDownOnBadge = false;
@@ -1624,6 +1665,8 @@ public final class ControlBarView extends View {
                     }
                 } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
                     mTouch = TOUCH_PINNED;
+                    int pinned = mPinnedFirst + mTouchIndex;
+                    if (pinned < mPinned.size()) mDownPackage = mPinned.get(pinned).packageName;
                     if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (!mReading.isEmpty() && mReading.contains(x, y)) {
@@ -1700,7 +1743,7 @@ public final class ControlBarView extends View {
                 // above) is the quick reply's: armed past the slop, it opens once it has travelled
                 // far enough up. Search's slide is the A-Z rail's alone, even when the rail cannot rise.
                 if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
-                        && mTouch != TOUCH_NONE && !mDownOnSearch) {
+                        && mTouch != TOUCH_NONE && !mDownOnSearch && replyClaims()) {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
@@ -1711,7 +1754,7 @@ public final class ControlBarView extends View {
                     if (QuickReplyGesture.opens(x - mDownX, y - mDownY,
                             getResources().getDisplayMetrics().density)) {
                         mReplyArmed = false;
-                        if (mListener.onQuickReplyOpen()) {
+                        if (mListener.onQuickReplyOpen(dockDots(), mDownPackage)) {
                             com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
                         }
                     }

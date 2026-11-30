@@ -35523,18 +35523,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Nullable @Override public android.service.notification.StatusBarNotification find(@NonNull String key) {
             return com.termux.launcherctl.LauncherCtlNotificationListener.findActive(key);
         }
-        @Override public void openAccess() {
-            for (android.content.Intent intent : new android.content.Intent[] {
-                    com.termux.app.launcher.notifications.LauncherNotificationAccess.detailSettingsIntent(TermuxActivity.this),
-                    com.termux.app.launcher.notifications.LauncherNotificationAccess.listSettingsIntent()}) {
-                try {
-                    startActivity(intent);
-                    return;
-                } catch (Exception ignored) {
-                    // The next way to the grant.
-                }
-            }
-        }
         @Nullable @Override public Drawable appIcon(@NonNull String packageName) {
             try {
                 return getPackageManager().getApplicationIcon(packageName);

@@ -8,7 +8,10 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Which notifications the quick reply offers, newest first, one per conversation. */
 public class QuickReplyPicksTest {
@@ -82,6 +85,39 @@ public class QuickReplyPicksTest {
             c("a", "wa", 10, true, false, "1"), c("b", "wa", 20, true, false, "2")));
         assertEquals(1, QuickReplyPicks.indexOf(picks, "a"));
         assertEquals(0, QuickReplyPicks.indexOf(picks, "gone"));
+    }
+
+    private static final List<QuickReplyPicks.Conversation> MIXED = Arrays.asList(
+        c("w", "wa", 30, true, false, "1"),
+        c("s", "sig", 20, true, false, "2"),
+        c("m", "mail", 50, false, false, "3"),
+        c("t", "tg", 40, true, false, "4"));
+
+    @Test
+    public void dockWithNoDottedIconDoesNotClaim() {
+        assertTrue(QuickReplyPicks.forDock(MIXED, Collections.<String>emptySet(), null).isEmpty());
+        assertTrue(QuickReplyPicks.forDock(MIXED, null, "wa").isEmpty());
+    }
+
+    @Test
+    public void dockDottedAppWithoutReplyableDoesNotClaim() {
+        assertTrue(QuickReplyPicks.forDock(MIXED, Collections.singleton("mail"), "mail").isEmpty());
+        assertTrue(QuickReplyPicks.forDock(MIXED, Collections.singleton("other"), null).isEmpty());
+        assertTrue(QuickReplyPicks.forDock(null, Collections.singleton("wa"), null).isEmpty());
+    }
+
+    @Test
+    public void dockKeepsToDottedAppsNewestFirst() {
+        Set<String> dotted = new HashSet<>(Arrays.asList("wa", "sig", "mail"));
+        assertEquals(Arrays.asList("w", "s"), keys(QuickReplyPicks.forDock(MIXED, dotted, null)));
+    }
+
+    @Test
+    public void dockStartAppComesFirst() {
+        Set<String> dotted = new HashSet<>(Arrays.asList("wa", "sig"));
+        assertEquals(Arrays.asList("s", "w"), keys(QuickReplyPicks.forDock(MIXED, dotted, "sig")));
+        // A start that is not dotted changes nothing.
+        assertEquals(Arrays.asList("w", "s"), keys(QuickReplyPicks.forDock(MIXED, dotted, "tg")));
     }
 
     private static List<String> keys(List<QuickReplyPicks.Conversation> picks) {

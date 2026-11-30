@@ -46,9 +46,6 @@ public final class QuickReply {
         /** The live notification behind {@code key}; null when it is gone. */
         @Nullable StatusBarNotification find(@NonNull String key);
 
-        /** Opens the notification access grant. */
-        void openAccess();
-
         @Nullable Drawable appIcon(@NonNull String packageName);
 
         @Nullable CharSequence appLabel(@NonNull String packageName);
@@ -112,9 +109,21 @@ public final class QuickReply {
         return view == null || mPicks.isEmpty() || mClosing ? null : view.field();
     }
 
-    /** A swipe up on {@code bar}: the card opens. False when it could not. */
-    public boolean open(@NonNull View bar) {
-        if (mView != null) return false;
+    /**
+     * The cards a swipe up on the dock would open, from the apps whose icons show a notification
+     * ({@code dotted}), {@code start}'s first. Empty (also without notification access) means the
+     * swipe is not claimed.
+     */
+    @NonNull
+    public List<QuickReplyPicks.Conversation> dockPicks(@NonNull java.util.Set<String> dotted,
+                                                        @Nullable String start) {
+        if (dotted.isEmpty() || !mHost.hasAccess()) return Collections.emptyList();
+        return QuickReplyPicks.forDock(QuickReplyReader.read(mHost.active()), dotted, start);
+    }
+
+    /** A swipe up on {@code bar}: the card opens on {@code picks}. False when it could not. */
+    public boolean open(@NonNull View bar, @NonNull List<QuickReplyPicks.Conversation> picks) {
+        if (mView != null || picks.isEmpty()) return false;
         ViewGroup layer = WindowLayers.host(mActivity, WindowLayer.SHEETS);
         if (layer == null || layer.getWidth() <= 0 || layer.getHeight() <= 0) return false;
         QuickReplyView view = new QuickReplyView(mActivity, new QuickReplyView.Style() {
@@ -129,10 +138,6 @@ public final class QuickReply {
             @Override public void onSend(@NonNull String text) { send(text); }
             @Override public void onSwipe(@NonNull QuickReplyGesture.Swipe swipe) { swiped(swipe); }
             @Override public void onDismiss() { close(); }
-            @Override public void onAllowAccess() {
-                close();
-                mHost.openAccess();
-            }
         });
         if (!WindowLayers.add(mActivity, WindowLayer.SHEETS, view, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))) {
@@ -142,18 +147,8 @@ public final class QuickReply {
         mBar = bar;
         mClosing = false;
         mIndex = 0;
-        if (!mHost.hasAccess()) {
-            mPicks = Collections.emptyList();
-            view.notice(R.string.quick_reply_no_access, true);
-        } else {
-            mPicks = QuickReplyPicks.order(QuickReplyReader.read(mHost.active()));
-            if (mPicks.isEmpty()) {
-                view.notice(R.string.quick_reply_nothing, false);
-                view.postDelayed(mCloseLater, NOTICE_MS);
-            } else {
-                bindCurrent();
-            }
-        }
+        mPicks = picks;
+        bindCurrent();
         layout();
         view.getViewTreeObserver().addOnGlobalLayoutListener(mRelayout);
         if (!mPicks.isEmpty()) {
@@ -244,13 +239,13 @@ public final class QuickReply {
         boolean sent = action != null && NotificationCardSurface.sendReply(mActivity, action, text);
         if (!sent) {
             // The typed text stays: the line shows for a moment, then the conversation again.
-            view.notice(R.string.quick_reply_not_sent, false);
+            view.notice(R.string.quick_reply_not_sent);
             view.postDelayed(mShowBody, NOTICE_MS);
             return;
         }
         mClosing = true;
         Haptics.tick(view, HapticFeedbackConstants.CLOCK_TICK);
-        view.notice(R.string.quick_reply_sent, false);
+        view.notice(R.string.quick_reply_sent);
         view.postDelayed(mCloseLater, SENT_MS);
     }
 }

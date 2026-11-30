@@ -76,6 +76,25 @@ public final class QuickReplyPicks {
         return out;
     }
 
+    /**
+     * The cards a slide up on the dock offers: {@link #order} of {@code all}, kept to the apps whose
+     * icons show a notification ({@code dotted}), the app the slide began on ({@code start}, when it
+     * is one of them) first. Empty means the slide is not the quick reply's and is not claimed.
+     */
+    @NonNull
+    public static List<Conversation> forDock(@Nullable List<Conversation> all,
+                                             @Nullable Set<String> dotted, @Nullable String start) {
+        if (dotted == null || dotted.isEmpty()) return Collections.emptyList();
+        List<Conversation> first = new ArrayList<>();
+        List<Conversation> rest = new ArrayList<>();
+        for (Conversation c : order(all)) {
+            if (!dotted.contains(c.packageName)) continue;
+            if (c.packageName.equals(start)) first.add(c); else rest.add(c);
+        }
+        first.addAll(rest);
+        return first;
+    }
+
     /** The index {@code step} along from {@code index} among {@code count} cards; the same index at an end. */
     public static int step(int index, int step, int count) {
         if (count <= 0) return -1;

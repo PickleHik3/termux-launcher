@@ -1200,10 +1200,7 @@
     <string name="control_bar_workspace_list">Workspace list</string>
     <string name="control_bar_switcher">Switcher</string>
     <string name="quick_reply">Quick reply</string>
-    <string name="quick_reply_nothing">Nothing to reply to</string>
     <string name="quick_reply_sent">Sent</string>
-    <string name="quick_reply_no_access">Allow notification access to reply from here.</string>
-    <string name="quick_reply_allow">Allow access</string>
     <string name="quick_reply_not_sent">Couldn\'t send. Try again.</string>
     <string name="az_rail">A to Z apps</string>
     <string name="workspace_list_home">Home</string>
