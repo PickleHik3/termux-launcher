@@ -1311,10 +1311,10 @@ public final class TerminalRenderer {
         mRowCache.beginFrame(mEmulator, mEmulator.mRows, columns, topRow, extraRows,
             horizontalOffset, transparentBackground, transparentOverlayColor, reverseVideo,
             boldWithBright, palette, viewWidth, viewHeight, visibleRows);
-        // Sizing the nodes after the cache, so a pane that lost rows drops their recordings here,
-        // and moving them as the cache moved the rows' states, so a scrolled row keeps its own.
+        // Sizing the nodes after the cache, so a pane that lost rows drops their recordings here.
+        // Which slot each row replays is the cache's answer (nodeOf): a row whose text scrolled,
+        // or whose top row moved, takes the slot of the row it came from and keeps its recording.
         nodes.resize(visibleRows);
-        nodes.shift(mRowCache.lastShift());
         final int cursorColor = palette[TextStyle.COLOR_INDEX_CURSOR];
         final long placementGeneration = mEmulator.getKittyPlacementGeneration();
         mImageGenerationSource = mEmulator;
@@ -1351,6 +1351,8 @@ public final class TerminalRenderer {
                 mUrlUnderlines.keyFor(index))
                 || (selectionMoved && lineObject.hasTextSizes());
         }
+        // Rows whose text scrolled here from another row take that row's recording instead.
+        mRowCache.settleRows(changedRows);
         mRowCache.spreadTextBlockGroups(changedRows);
         for (int index = 0; index < visibleRows; index++) {
             final int row = topRow + index;
@@ -1365,9 +1367,10 @@ public final class TerminalRenderer {
             final TerminalRow lineObject = screen.row(row);
             final boolean changed = changedRows[index];
             final boolean carriesAnImage = mRowCache.rowCarriesAnImage(index);
-            final android.graphics.RenderNode background = nodes.background(index);
-            final android.graphics.RenderNode glyphs = nodes.glyphs(index);
-            final android.graphics.RenderNode images = nodes.images(index);
+            final int slot = mRowCache.nodeOf(index);
+            final android.graphics.RenderNode background = nodes.background(slot);
+            final android.graphics.RenderNode glyphs = nodes.glyphs(slot);
+            final android.graphics.RenderNode images = nodes.images(slot);
             background.setPosition(0, 0, viewWidth, viewHeight);
             glyphs.setPosition(0, 0, viewWidth, viewHeight);
             images.setPosition(0, 0, viewWidth, viewHeight);
@@ -1435,14 +1438,14 @@ public final class TerminalRenderer {
         }
         paintKittyLayerBelowBackgrounds(canvas, topRow, horizontalOffset);
         for (int index = 0; index < visibleRows; index++)
-            canvas.drawRenderNode(nodes.background(index));
+            canvas.drawRenderNode(nodes.background(mRowCache.nodeOf(index)));
         paintKittyLayer(canvas, true, topRow, horizontalOffset);
         for (int index = 0; index < visibleRows; index++)
-            canvas.drawRenderNode(nodes.glyphs(index));
+            canvas.drawRenderNode(nodes.glyphs(mRowCache.nodeOf(index)));
         // Images last, over the cells the glyph pass deliberately left blank, which is the order
         // kitty paints in. Only a row that carries one holds a display list here.
         for (int index = 0; index < visibleRows; index++) {
-            final android.graphics.RenderNode images = nodes.images(index);
+            final android.graphics.RenderNode images = nodes.images(mRowCache.nodeOf(index));
             if (images.hasDisplayList()) canvas.drawRenderNode(images);
         }
         paintKittyLayer(canvas, false, topRow, horizontalOffset);
