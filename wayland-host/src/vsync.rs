@@ -162,9 +162,30 @@ pub fn widen_frame_time(low: i64, now_ns: i64) -> i64 {
     }
 }
 
+/// A frame-rate request within this of the last one sent is not worth a call.
+pub const FRAME_RATE_STEP_HZ: f32 = 0.5;
+
+/// The rate to tell the system a window posts at, from the pacing period: 1 / period within
+/// 24-240 Hz; None for a zero period (unknown).
+pub fn requested_frame_rate_hz(period: Duration) -> Option<f32> {
+    if period.is_zero() {
+        return None;
+    }
+    Some((1.0 / period.as_secs_f32()).clamp(24.0, 240.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_requested_rate_is_the_period_inverted_and_clamped() {
+        assert_eq!(requested_frame_rate_hz(Duration::ZERO), None);
+        assert!((requested_frame_rate_hz(P90).unwrap() - 90.0).abs() < 0.01);
+        assert!((requested_frame_rate_hz(P120).unwrap() - 120.0).abs() < 0.01);
+        assert_eq!(requested_frame_rate_hz(Duration::from_millis(100)), Some(24.0));
+        assert_eq!(requested_frame_rate_hz(Duration::from_millis(1)), Some(240.0));
+    }
 
     const P90: Duration = Duration::from_nanos(11_111_111);
     const P120: Duration = Duration::from_nanos(8_333_333);

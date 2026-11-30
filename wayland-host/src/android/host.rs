@@ -1141,6 +1141,7 @@ impl State {
         let has_window = window.is_some();
         self.toplevels[i].window = window;
         if has_window {
+            self.request_frame_rate(i);
             // A fresh Surface is blank: show the held buffer on the next tick.
             if !self.toplevels[i].paced.repaint() && self.toplevels[i].shell.is_initial_configure_sent() {
                 // Nothing held yet: a configure makes most clients draw.
@@ -1148,6 +1149,26 @@ impl State {
             }
         }
         self.schedule();
+    }
+
+    /// Tells Android the rate the host paces at for toplevel `i`'s window, when it has one.
+    fn request_frame_rate(&mut self, i: usize) {
+        let Some(hz) = crate::vsync::requested_frame_rate_hz(self.frame_period) else { return };
+        let t = &mut self.toplevels[i];
+        if let Some(w) = t.window.as_mut() {
+            if w.set_frame_rate(hz) {
+                trace_counter("Wl.frameRateHz", Some(t.id), hz as i64);
+            }
+        }
+    }
+
+    /// The pacing period moved: shown windows hear the new rate once it differs by more than the step.
+    fn request_frame_rates(&mut self) {
+        for i in 0..self.toplevels.len() {
+            if self.toplevels[i].visible {
+                self.request_frame_rate(i);
+            }
+        }
     }
 
     fn set_visible(&mut self, id: i64, visible: bool) {
@@ -1584,6 +1605,7 @@ impl State {
         let fresh = self.pacer.on_vsync(t);
         self.frame_period = self.pacer.period();
         trace_counter("Wl.vsyncPeriodUs", None, self.frame_period.as_micros() as i64);
+        self.request_frame_rates();
         if self.waiting().0 {
             if fresh {
                 let next = self.tick(Some(t));
