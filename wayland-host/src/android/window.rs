@@ -71,6 +71,51 @@ impl Drop for TraceSection {
     }
 }
 
+type SetCounter = unsafe extern "C" fn(*const std::os::raw::c_char, i64);
+
+/// `ATrace_setCounter` (libandroid, API 29), looked up once. Declaring it in the extern block
+/// above would stop the library loading on API 26-28; here its absence only means no counters.
+fn set_counter_fn() -> Option<SetCounter> {
+    static FN: std::sync::OnceLock<Option<SetCounter>> = std::sync::OnceLock::new();
+    *FN.get_or_init(|| {
+        // SAFETY: dlsym with a NUL-terminated name; a non-null result has this C signature.
+        unsafe {
+            let sym = libc::dlsym(libc::RTLD_DEFAULT, b"ATrace_setCounter\0".as_ptr() as *const std::os::raw::c_char);
+            if sym.is_null() {
+                None
+            } else {
+                Some(std::mem::transmute::<*mut c_void, SetCounter>(sym))
+            }
+        }
+    })
+}
+
+/// Writes the counter `prefix` (+ `id` when given) with `value` to the system trace. Nothing
+/// when no trace records or the system is older than API 29; the name is built on the stack.
+pub fn trace_counter(prefix: &str, id: Option<i64>, value: i64) {
+    use std::io::Write;
+    // SAFETY: a plain flag read.
+    if !unsafe { ATrace_isEnabled() } {
+        return;
+    }
+    let Some(set) = set_counter_fn() else { return };
+    let mut name = [0u8; 64];
+    let len = {
+        let mut out = &mut name[..63];
+        let ok = match id {
+            Some(id) => write!(out, "{prefix}:{id}"),
+            None => write!(out, "{prefix}"),
+        };
+        if ok.is_err() {
+            return;
+        }
+        63 - out.len()
+    };
+    name[len] = 0;
+    // SAFETY: `name` is NUL-terminated and lives across the call.
+    unsafe { set(name.as_ptr() as *const std::os::raw::c_char, value) }
+}
+
 /// One reference on an ANativeWindow, released on drop. Used only on the compositor thread
 /// after it is handed over.
 pub struct NativeWindow {
@@ -112,6 +157,7 @@ impl NativeWindow {
     pub fn post_with(&mut self, width: i32, height: i32, fill: impl FnOnce(&mut [u8], usize, usize, usize)) -> Result<PostTiming, i32> {
         let start = Instant::now();
         unsafe {
+            let lock_span = TraceSection::begin(b"Wl.lock\0");
             if self.geometry != (width, height) {
                 let rc = ANativeWindow_setBuffersGeometry(self.ptr, width, height, WINDOW_FORMAT_RGBA_8888);
                 if rc != 0 {
@@ -131,6 +177,7 @@ impl NativeWindow {
             if rc != 0 {
                 return Err(rc);
             }
+            drop(lock_span);
             let copy_start = Instant::now();
             let copy_span = TraceSection::begin(b"Wl.copy\0");
             if !buf.bits.is_null() && buf.format == WINDOW_FORMAT_RGBA_8888 {
@@ -142,7 +189,9 @@ impl NativeWindow {
             }
             drop(copy_span);
             let copy_us = copy_start.elapsed().as_micros() as u64;
+            let post_span = TraceSection::begin(b"Wl.post\0");
             let rc = ANativeWindow_unlockAndPost(self.ptr);
+            drop(post_span);
             if rc != 0 {
                 return Err(rc);
             }

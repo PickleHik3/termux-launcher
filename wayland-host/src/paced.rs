@@ -29,6 +29,12 @@ pub fn frame_period(nanos: i64) -> Duration {
     Duration::from_nanos(nanos as u64).clamp(MIN_FRAME_PERIOD, MAX_FRAME_PERIOD)
 }
 
+/// Microseconds a tick that started at `now` came after the deadline its timer was armed for;
+/// 0 when the deadline is unknown or not yet reached.
+pub fn tick_late_us(now: Instant, deadline: Option<Instant>) -> u64 {
+    deadline.map_or(0, |d| now.saturating_duration_since(d).as_micros() as u64)
+}
+
 pub struct Paced<B, F> {
     held: Held<B>,
     dirty: bool,
@@ -188,6 +194,11 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         self.overdue = false;
     }
 
+    /// How long before `now` the held buffer was committed; None when nothing was committed.
+    pub fn commit_age(&self, now: Instant) -> Option<Duration> {
+        self.committed.map(|c| now.saturating_duration_since(c))
+    }
+
     /// The client attached no buffer: the window is unmapped. The held buffer waits for the tick.
     pub fn remove_buffer(&mut self) {
         if let Some(old) = self.held.remove() {
@@ -273,6 +284,26 @@ mod tests {
         assert_eq!(frame_period(8_333_333), Duration::from_nanos(8_333_333));
         assert_eq!(frame_period(1), MIN_FRAME_PERIOD);
         assert_eq!(frame_period(i64::MAX), MAX_FRAME_PERIOD);
+    }
+
+    #[test]
+    fn a_late_tick_counts_from_its_deadline() {
+        let t0 = Instant::now();
+        assert_eq!(tick_late_us(t0, None), 0);
+        assert_eq!(tick_late_us(t0, Some(t0 + Duration::from_millis(3))), 0);
+        assert_eq!(tick_late_us(t0 + Duration::from_micros(2500), Some(t0)), 2500);
+    }
+
+    #[test]
+    fn the_commit_age_counts_from_the_last_commit() {
+        let mut p: Paced<u32, u32> = Paced::default();
+        let t0 = Instant::now();
+        assert_eq!(p.commit_age(t0), None);
+        p.commit_buffer_at(1, t0);
+        assert_eq!(p.commit_age(t0 + Duration::from_millis(7)), Some(Duration::from_millis(7)));
+        p.commit_buffer_at(2, t0 + Duration::from_millis(10));
+        assert_eq!(p.commit_age(t0 + Duration::from_millis(12)), Some(Duration::from_millis(2)));
+        assert_eq!(p.commit_age(t0), Some(Duration::ZERO));
     }
 
     fn tick(p: &mut Paced<u32, u32>, shown: bool, keepalive: bool) -> (Option<u32>, Vec<u32>, Vec<u32>) {

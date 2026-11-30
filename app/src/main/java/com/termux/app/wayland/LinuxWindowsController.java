@@ -7,11 +7,13 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.graphics.Bitmap;
 import android.graphics.SurfaceTexture;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.RemoteException;
 import android.os.SystemClock;
+import android.os.Trace;
 import android.util.Log;
 import android.util.LongSparseArray;
 import android.view.Gravity;
@@ -137,6 +139,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     /** One app window the host reported. */
     private final class Win implements TextureView.SurfaceTextureListener {
         final long id;
+        /** Frames the TextureView picked up, for the trace counter. */
+        private long texFrames;
         String title = "";
         /** Started by the launcher as a Wayland desktop (its launch tag); false for everything else. */
         boolean waylandDesktop;
@@ -299,7 +303,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
-        public void onSurfaceTextureUpdated(@NonNull SurfaceTexture texture) {}
+        public void onSurfaceTextureUpdated(@NonNull SurfaceTexture texture) {
+            // The frames the TextureView picked up, for a perfetto trace; same id as the host's counters.
+            if (Build.VERSION.SDK_INT >= 29 && Trace.isEnabled()) {
+                Trace.setCounter("Wl.texFrames:" + id, ++texFrames);
+            }
+        }
     }
 
     @NonNull private final Context context;

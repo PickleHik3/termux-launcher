@@ -99,7 +99,7 @@ use crate::geometry::{
     clamp_to_limit, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
 use crate::keymap::android_to_evdev;
-use crate::paced::Paced;
+use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
@@ -112,7 +112,7 @@ use super::clipboard::ClipSource;
 use super::java::HostEvents;
 use super::log::{lerror, linfo, lwarn};
 use super::source::{self, fourcc_name, Desc, DmabufMaps, Kind};
-use super::window::{NativeWindow, TraceSection};
+use super::window::{trace_counter, NativeWindow, TraceSection};
 
 /// A hidden toplevel's waiting frame callbacks and buffers are let go this often.
 const KEEPALIVE: Duration = Duration::from_secs(1);
@@ -513,6 +513,9 @@ pub struct Toplevel {
     /// The pointer's last position in the root surface's logical coordinates.
     pointer_at: (f64, f64),
     stats: CopyStats,
+    /// Buffer commits on the root surface and successful posts, for the trace counters.
+    commits: u64,
+    posts: u64,
     last_log: Instant,
 }
 
@@ -659,6 +662,8 @@ pub struct State {
     scratch_frames: Vec<WlCallback>,
     tick_releases: Vec<WlBuffer>,
     tick_frames: Vec<WlCallback>,
+    /// Frame callbacks answered by `tick`, for the trace counter.
+    callbacks: u64,
     frame_period: Duration,
     /// The one frame timer and its deadline, while armed.
     timer: Option<(RegistrationToken, Instant)>,
@@ -899,6 +904,7 @@ fn setup(
         scratch_frames: Vec::new(),
         tick_releases: Vec::new(),
         tick_frames: Vec::new(),
+        callbacks: 0,
         frame_period: config.frame_period,
         timer: None,
         last_tick: now,
@@ -1097,6 +1103,7 @@ impl State {
     fn set_visible(&mut self, id: i64, visible: bool) {
         let Some(i) = self.toplevel_index(id) else { return };
         self.toplevels[i].visible = visible;
+        trace_counter("Wl.shown", Some(id), visible as i64);
         if !visible {
             self.dismiss_popups(i);
         } else if !self.toplevels[i].shell.is_x11() {
@@ -1249,6 +1256,7 @@ impl State {
     }
 
     fn touch(&mut self, id: i64, action: i32, action_index: i32, time: u32, points: &TouchPoints) {
+        let _span = TraceSection::begin(b"Wl.input\0");
         if !matches!(action, TOUCH_DOWN | TOUCH_UP | TOUCH_MOVE | TOUCH_CANCEL | TOUCH_POINTER_DOWN | TOUCH_POINTER_UP) {
             return;
         }
@@ -1362,6 +1370,7 @@ impl State {
     }
 
     fn key(&mut self, id: i64, android_keycode: i32, down: bool, time: u32) {
+        let _span = TraceSection::begin(b"Wl.input\0");
         // Keys go only to the window the launcher focused; a late key for another is dropped.
         if id <= 0 || self.focused != Some(id) {
             return;
@@ -1389,6 +1398,7 @@ impl State {
     }
 
     fn pointer(&mut self, id: i64, action: i32, button: i32, x: f32, y: f32, time: u32) {
+        let _span = TraceSection::begin(b"Wl.input\0");
         let Some(i) = self.toplevel_index(id) else { return };
         let Some(pointer) = self.seat.get_pointer() else { return };
         let serial = SERIAL_COUNTER.next_serial();
@@ -1517,7 +1527,10 @@ impl State {
     /// One frame tick: copy each shown dirty toplevel once, then release what waited and answer
     /// frame callbacks. Returns the next deadline.
     fn tick(&mut self) -> Option<Instant> {
+        let _span = TraceSection::begin(b"Wl.tick\0");
         let now = Instant::now();
+        // The timer's deadline stays in `self.timer` while it runs, so this is the lateness of the wake.
+        trace_counter("Wl.tickLateUs", None, tick_late_us(now, self.timer.map(|t| t.1)) as i64);
         self.last_tick = now;
         let keepalive = now.duration_since(self.last_keepalive) >= KEEPALIVE;
         if keepalive {
@@ -1541,7 +1554,7 @@ impl State {
                 // posted, the window keeps the previous frame and the settle posts the change.
                 // Its release and the frame callbacks below still go out on this tick.
                 if self.toplevels[i].paced.first_read(hash) {
-                    self.copy(i, &buffer);
+                    self.copy(i, &buffer, true);
                     copied = true;
                 }
             } else if let Some(buffer) = self.toplevels[i].paced.settle_due(shown, now) {
@@ -1549,7 +1562,7 @@ impl State {
                 // KGSL): copy again only when its pixels changed since.
                 let hash = self.settle_hash(i, &buffer);
                 if self.toplevels[i].paced.settled(hash) {
-                    self.copy(i, &buffer);
+                    self.copy(i, &buffer, false);
                     copied = true;
                 }
             }
@@ -1569,6 +1582,8 @@ impl State {
         for cb in frames.drain(..) {
             if cb.is_alive() {
                 cb.done(time);
+                self.callbacks += 1;
+                trace_counter("Wl.callbacks", None, self.callbacks as i64);
             }
         }
         self.tick_releases = releases;
@@ -1594,7 +1609,7 @@ impl State {
     /// Copies `buffer` into toplevel `i`'s window and reports a new shown size. A window whose
     /// post fails (its consumer is gone) is dropped, as if detached, so nothing is drawn into it
     /// again until the launcher hands a new Surface.
-    fn copy(&mut self, i: usize, buffer: &WlBuffer) {
+    fn copy(&mut self, i: usize, buffer: &WlBuffer, fresh: bool) {
         if !buffer.is_alive() {
             return;
         }
@@ -1608,6 +1623,15 @@ impl State {
         };
         // The frames waiting for feedback were posted just now, or never will be.
         if posted.is_ok() {
+            let t = &mut self.toplevels[i];
+            t.posts += 1;
+            trace_counter("Wl.posts", Some(t.id), t.posts as i64);
+            // A settle re-copy has no commit of its own to measure from.
+            if fresh {
+                if let Some(age) = t.paced.commit_age(Instant::now()) {
+                    trace_counter("Wl.commitToPostUs", Some(t.id), age.as_micros() as i64);
+                }
+            }
             self.present_feedback(i);
         } else {
             self.discard_feedback(i);
@@ -1714,6 +1738,8 @@ impl State {
                 t.viewport_dst = viewport.1;
                 t.root_draw = DrawState::of(&buffer, scale, viewport);
                 t.paced.commit_buffer(buffer);
+                t.commits += 1;
+                trace_counter("Wl.commits", Some(t.id), t.commits as i64);
                 if !t.announced {
                     self.announce(i);
                 }
@@ -2323,6 +2349,8 @@ impl State {
             swallow_button: false,
             pointer_at: (0.0, 0.0),
             stats: CopyStats::default(),
+            commits: 0,
+            posts: 0,
             last_log: Instant::now(),
         });
     }
