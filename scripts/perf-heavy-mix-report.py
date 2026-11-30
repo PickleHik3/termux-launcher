@@ -226,6 +226,9 @@ def analyse_trace(path):
                     f"where upid = {upid} and jank_type != 'None' group by jank_type"):
                 jank[r.jank_type] = r.c
             stats["janky_frames"] = sum(jank.values())
+            # Buffer Stuffing alone is the pipeline running ahead, not a missed frame
+            # (performance.md): the app-side figure leaves it out.
+            stats["app_janky_frames"] = sum(v for k, v in jank.items() if k != "Buffer Stuffing")
             for k, v in jank.items():
                 stats[f"jank:{k}"] = v
             break
@@ -331,7 +334,8 @@ def phase_section(name, st):
                          [[s, fmt(v.get("bytes_s")), fmt(v.get("queued_max")), fmt(v.get("budget_s"))]
                           for s, v in sorted(sessions.items())])]
     jank = ", ".join(f"{k[5:]} {v}" for k, v in sorted(st.items()) if k.startswith("jank:")) or "none"
-    L += ["", f"- Frames (frame timeline): {fmt(st.get('frames'))}, janky {fmt(st.get('janky_frames'))} "
+    L += ["", f"- Frames (frame timeline): {fmt(st.get('frames'))}, janky {fmt(st.get('janky_frames'))}, "
+          f"app-janky (not Buffer Stuffing alone) {fmt(st.get('app_janky_frames'))} "
           f"({jank}); p50 {fmt(st.get('frame_p50_ms'))} / p90 {fmt(st.get('frame_p90_ms'))} / "
           f"p99 {fmt(st.get('frame_p99_ms'))} ms",
           f"- gfxinfo: {fmt(st.get('gfxinfo_frames'))} frames, Janky {fmt(st.get('gfxinfo_janky'))} "
