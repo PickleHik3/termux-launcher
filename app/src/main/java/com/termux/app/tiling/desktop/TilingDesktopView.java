@@ -2437,6 +2437,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mHasTabBars = !mTabBarScratch.isEmpty();
         }
 
+        /**
+         * Keyboard up (ADR 0048 §6): each window in {@code covers} is moved and clipped to its strip
+         * or sliver, its real size kept; every other frame shows whole. Set after {@link #setWindows}.
+         */
+        void setCovers(@NonNull Map<Long, com.termux.app.tiling.KeyboardRoom.Shown> covers) {
+            if (covers.isEmpty() && !mHasCovers) return;
+            for (Map.Entry<Long, WindowFrame> e : mFrames.entrySet()) e.getValue().setCover(covers.get(e.getKey()));
+            mHasCovers = !covers.isEmpty();
+        }
+
+        private boolean mHasCovers;
+
         /** Whether a frame of this page wears a tab bar; the shown windows of the last strips set. */
         private boolean mHasTabBars;
         @NonNull private final Set<Long> mTabBarScratch = new java.util.HashSet<>();
@@ -2902,6 +2914,41 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void place(@NonNull ScrollingLayoutPolicy.Placement placement) {
             clearDragBox();
             placeAt(this, placement.left, placement.top, placement.right, placement.bottom);
+        }
+
+        /** The part of the frame a keyboard-up cover leaves shown, in its own coordinates; null when whole. */
+        @Nullable private Rect mCover;
+
+        /**
+         * Keyboard up: moved by the cover's offset and clipped to its strip or sliver ({@code cover}),
+         * or whole again (null). Nothing is laid out, so the content keeps its size.
+         */
+        void setCover(@Nullable com.termux.app.tiling.KeyboardRoom.Shown cover) {
+            if (cover == null) {
+                if (mCover == null) return;
+                mCover = null;
+                setClipBounds(null);
+                if (getTranslationX() != 0f) setTranslationX(0f);
+                if (getTranslationY() != 0f) setTranslationY(0f);
+                return;
+            }
+            Rect clip = new Rect(Math.round(cover.clipLeft), Math.round(cover.clipTop),
+                Math.round(cover.clipRight), Math.round(cover.clipBottom));
+            if (!clip.equals(mCover)) {
+                mCover = clip;
+                setClipBounds(clip);
+            }
+            if (getTranslationX() != cover.dx) setTranslationX(cover.dx);
+            if (getTranslationY() != cover.dy) setTranslationY(cover.dy);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent ev) {
+            // A covered frame takes touches only on what shows of it: a tap there gives it the room.
+            Rect cover = mCover;
+            if (cover != null && ev.getActionMasked() == MotionEvent.ACTION_DOWN
+                && !cover.contains(Math.round(ev.getX()), Math.round(ev.getY()))) return false;
+            return super.dispatchTouchEvent(ev);
         }
 
         // A gap drag's box (round 3, ADR 0019): the frame shown moved by (dx, dy) and cut or grown to

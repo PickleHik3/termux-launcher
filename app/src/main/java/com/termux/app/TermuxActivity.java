@@ -38766,6 +38766,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // reach over its room.
         host.addView(mControlBar.handleView(), host.indexOfChild(bottomStack),
             mControlBarLayout.handleParams());
+        // The keyboard pill (ADR 0048 §6): in the gap under the bar, riding with it.
+        host.addView(mControlBar.keyboardPillView(), host.indexOfChild(bottomStack),
+            mControlBarLayout.keyboardPillParams());
         installAzJoinedRow(host, bottomStack);
         mControlBar.setFullScreenHost(new com.termux.app.controlbar.ControlBar.FullScreenHost() {
             @Override public void onFullScreenChanged(boolean fullScreen) {
@@ -39744,6 +39747,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
+        @Override public void onKeyboardPillSwiped(@NonNull com.termux.app.controlbar.KeyboardPill.Swipe swipe) {
+            if (mInAppKeyboard == null) return;
+            mKeyboardPill.swiped(swipe);
+            mInAppKeyboard.setKeptDown(mKeyboardPill.keptDown());
+            if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.UP) {
+                if (mInAppKeyboard.isTurnedOff()) mInAppKeyboard.setTurnedOff(false);
+                if (!mInAppKeyboard.isVisible()) mInAppKeyboard.show(
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+            } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isVisible()) {
+                mInAppKeyboard.hide(
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            }
+        }
+
         @Override public int homePageCount() {
             return mWidgetPaneController == null ? 1 : mWidgetPaneController.homePageCount();
         }
@@ -39849,6 +39866,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
+    /** The keyboard pill's kept-down state: in memory only, so a restart frees the keyboard. */
+    @NonNull private final com.termux.app.controlbar.KeyboardPill mKeyboardPill =
+        new com.termux.app.controlbar.KeyboardPill();
+
     /** Whether Home was the place the tiling desktop last committed in front. */
     private boolean mFrontCommittedHome = true;
 
@@ -39870,6 +39891,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the tiling desktop reads and does through the activity. */
     private final class TilingHost implements com.termux.app.tiling.desktop.TilingDesktop.Host {
+        @Override public boolean keyboardUp() {
+            return isInAppKeyboardShown() || isImeVisible();
+        }
+
         @Override public void askWindowName(@Nullable String current,
                                             @NonNull java.util.function.Consumer<String> named) {
             if (isFinishing()) return;

@@ -286,6 +286,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The launcher's keyboard comes up or goes, typing into the focused shell. */
         void toggleKeyboard();
 
+        /** A swipe on the keyboard pill: up shows the launcher's keyboard, down puts it away and keeps it down. */
+        default void onKeyboardPillSwiped(@NonNull KeyboardPill.Swipe swipe) {}
+
         /** Opens search. */
         void openSearch();
 
@@ -387,6 +390,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Edit mode brought a hidden bar up for as long as its card is open (#452). */
     private boolean mRaised;
     @NonNull private final FullScreenHandleView mHandle;
+    /** The keyboard pill (spec "The tiling wall"): on a Workspace, in the gap under the bar. */
+    @NonNull private final KeyboardPillView mKeyboardPill;
     @Nullable private FullScreenHost mFullScreenHost;
     @Nullable private android.animation.ValueAnimator mRaiseAnimation;
     /** How far below its place the raising bar stands now, in px. */
@@ -421,6 +426,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
+        mKeyboardPill = new KeyboardPillView(context, swipe -> mHost.onKeyboardPillSwiped(swipe));
         // The pill is dressed as soon as it has a size, the first time the handle shows.
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);
@@ -446,6 +452,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     public View handleView() {
         return mHandle;
+    }
+
+    /** The keyboard pill, added to the pages host beside the bar. */
+    @NonNull
+    public View keyboardPillView() {
+        return mKeyboardPill;
     }
 
     /** Where the activity hears of full screen and asks about motion. */
@@ -604,6 +616,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mRideTyPx = tyPx;
         // The handle stands where the bar's bottom is, and rides with it.
         if (mHandle.getTranslationY() != tyPx) mHandle.setTranslationY(tyPx);
+        if (mKeyboardPill.getTranslationY() != tyPx) mKeyboardPill.setTranslationY(tyPx);
         float ty = tyPx + mRaiseOffsetPx - mEditLiftPx;
         if (mView.getTranslationY() == ty) return;
         mView.setTranslationY(ty);
@@ -817,6 +830,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
         syncAzRow();
+        // The keyboard pill stands on a Workspace under a bottom bar that rides the keyboard.
+        boolean workspace = mRows != null && !mRows.home;
+        int pill = workspace && mFull.barShown() && !mUnderSheet && mView.form().ridesKeyboard()
+            ? View.VISIBLE : View.GONE;
+        if (mKeyboardPill.getVisibility() != pill) {
+            if (pill == View.VISIBLE) mKeyboardPill.setInk(mHost.ink());
+            mKeyboardPill.setVisibility(pill);
+        }
         int handle = mFull.handleShown() && !mRaised ? View.VISIBLE : View.GONE;
         if (mHandle.getVisibility() != handle) {
             // Dressed before it first shows: the scheme's ink now, the look's glass once it has a size.
@@ -857,7 +878,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean homeChanged = mRows == null || mRows.home != rows.home;
         mRows = rows;
         mView.setRows(rows);
-        if (homeChanged) syncAzRow();
+        if (homeChanged) {
+            syncAzRow();
+            showForState();
+        }
         if (homeChanged && rows.home) refreshPinnedApps();
         if (mWatch != null) mWatch.onFrontChanged();
     }

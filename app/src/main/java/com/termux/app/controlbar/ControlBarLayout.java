@@ -224,6 +224,7 @@ public final class ControlBarLayout {
         // At once, in the pass that asked: the handle and the Workspaces' room change together.
         syncWorkspaces(mBar.form());
         syncHandle();
+        syncKeyboardPill();
     }
 
     /** The handle's layout parameters, for adding it to the host: at the bar's bottom, centred. */
@@ -235,6 +236,37 @@ public final class ControlBarLayout {
         params.addRule(RelativeLayout.CENTER_HORIZONTAL);
         params.bottomMargin = handleBottomPx();
         return params;
+    }
+
+    /** The keyboard pill's layout parameters: centred in the gap under the bar's bottom. */
+    @NonNull
+    public RelativeLayout.LayoutParams keyboardPillParams() {
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+            px(KeyboardPillView.TOUCH_WIDTH_DP), px(KeyboardPillView.TOUCH_HEIGHT_DP));
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        params.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        params.bottomMargin = keyboardPillBottomPx();
+        return params;
+    }
+
+    /**
+     * The keyboard pill's foot: its band centred on the middle of the bar's bottom gap, the
+     * keyboard's top border while it is up and above Android's navigation while it is down.
+     */
+    private int keyboardPillBottomPx() {
+        int gap = marginPx();
+        return Math.max(0, settledBottomPx(gap) - gap / 2 - px(KeyboardPillView.TOUCH_HEIGHT_DP) / 2);
+    }
+
+    /** Moves the keyboard pill with the bar's bottom where it is not; only what changed. */
+    private void syncKeyboardPill() {
+        View pill = mBar.keyboardPillView();
+        if (!(pill.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) pill.getLayoutParams();
+        int bottom = keyboardPillBottomPx();
+        if (params.bottomMargin == bottom) return;
+        params.bottomMargin = bottom;
+        pill.setLayoutParams(params);
     }
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */
@@ -290,6 +322,7 @@ public final class ControlBarLayout {
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
         syncWorkspaces(form);
         syncHandle();
+        syncKeyboardPill();
         int inset = 0;
         if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + px(
             ControlBarPlacement.thicknessDp(form, mBar.place()));

@@ -20,6 +20,7 @@ import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.AutoPlacement;
 import com.termux.app.tiling.GapPreview;
+import com.termux.app.tiling.KeyboardRoom;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
@@ -172,6 +173,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
          * only a translation is set, and the visibility once it is away or back.
          */
         default void moveHome(float travel) {}
+
+        /** Whether a keyboard (the launcher's or the phone's) is up over the Workspaces. */
+        default boolean keyboardUp() {
+            return false;
+        }
 
         /** The Linux side of saved Workspaces (#431); null where Linux apps have no windows here. */
         @Nullable default SavedLinuxApps savedLinuxApps() {
@@ -2915,6 +2921,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
+            // Keyboard up (ADR 0048 §6): laid out for the room with it down, the focused window takes
+            // the room above it and the others are covered, not resized.
+            KeyboardRoom.Covered covered = fullScreen != null || viewport.height <= mRoom.height() + 0.5f ? null
+                : KeyboardRoom.over(shown, state.focusedWindow, shownState.scroll, mRoom.width(), mRoom.height(),
+                    viewport.gap, mDensity);
+            if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldColumns(number, shownState, viewport);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
@@ -2922,6 +2934,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 fullScreen != null ? fullScreen.id() : state.focusedWindow, live,
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
+            page.setCovers(covered == null ? Collections.<Long, KeyboardRoom.Shown>emptyMap() : covered.covers);
             // Every window wears its header (a group its tabs, a single window its one); full screen none.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
@@ -3642,9 +3655,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return state == null || index < 0 ? 0 : state.column(index).windowCount();
     }
 
+    /** The room's height and width the last time the keyboard was down; -1 before any. */
+    private float mKeyboardDownRoomHeight = -1f;
+    private float mKeyboardDownRoomWidth = -1f;
+
     /**
      * The Workspaces' viewport: the view less Android's bars where it reaches under them, less
-     * the air around the windows. {@link #mRoom} keeps it in the view's coordinates.
+     * the air around the windows, as tall as it is with the keyboard down. {@link #mRoom} keeps the
+     * room as it is now, in the view's coordinates.
      */
     @NonNull
     private ScrollingLayoutPolicy.Viewport viewport() {
@@ -3664,10 +3682,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         mRoom.set(edge, top + edge, Math.max(edge, width - edge), Math.max(top + edge, height - bottom - edge));
+        // The windows are laid out for the room with the keyboard down; while it is up the focused
+        // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
+        float laidHeight = mRoom.height();
+        if (!mHost.keyboardUp()) {
+            mKeyboardDownRoomHeight = laidHeight;
+            mKeyboardDownRoomWidth = mRoom.width();
+        } else if (mKeyboardDownRoomWidth == mRoom.width() && mKeyboardDownRoomHeight > laidHeight) {
+            laidHeight = mKeyboardDownRoomHeight;
+        }
         // Portrait or landscape is the screen's: a Workspace the keyboard leaves wider than tall is
         // still a portrait one (its widths, the window menu's presets).
         ScrollingLayoutPolicy.Viewport viewport = new ScrollingLayoutPolicy.Viewport(mRoom.width(),
-            mRoom.height(), mLook.gapDp() * mDensity, screenLandscape());
+            laidHeight, mLook.gapDp() * mDensity, screenLandscape());
         // A full-screen page takes the whole room: no air round it, only Android's bars stay clear. The
         // layout policies keep the viewport above, so the columns and splits under it do not move; each
         // page picks its own room.
