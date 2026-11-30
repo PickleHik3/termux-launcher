@@ -114,9 +114,9 @@ use super::log::{lerror, linfo, lwarn};
 use super::source::{self, fourcc_name, Desc, DmabufMaps, Kind};
 use super::window::{trace_counter, NativeWindow, TraceSection};
 
-/// A hidden toplevel's waiting frame callbacks and buffers are let go this often.
 /// The compositor thread's nice value: Android's THREAD_PRIORITY_DISPLAY.
 const COMPOSITOR_NICE: libc::c_int = -4;
+/// A hidden toplevel's waiting frame callbacks and buffers are let go this often.
 const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
 const LOG_INTERVAL: Duration = Duration::from_secs(1);
