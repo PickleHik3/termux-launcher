@@ -390,6 +390,18 @@ public final class TerminalRenderer {
     /** Fills for the find overlay, kept off the text paint's per-run state; tiled the same way. */
     private final Paint mOverlayPaint = solidFillPaint();
     private Typeface mCurrentTypeface;
+    /**
+     * The fake-bold and skew last written to {@link #mTextPaint}. Only {@code configureFont}
+     * writes either, so they stay true without invalidation; the Paint starts at false and 0.
+     */
+    private boolean mCurrentFakeBold;
+    private boolean mCurrentFakeItalic;
+    /** The last (face, axes) lookup and its answer, in front of {@link VariationCache}. */
+    private Typeface mLastVariationBase;
+    private String mLastVariationAxes;
+    private Typeface mLastVariationResult;
+    /** Paint writes {@code configureFont} made, for tests. */
+    int mFontStyleWrites;
 
     /**
      * Memoized fallback-chain lookups; sized for this renderer's chain and never resized. Carried
@@ -3119,6 +3131,18 @@ public final class TerminalRenderer {
     @Nullable
     private Typeface variationTypeface(@Nullable Typeface base, @Nullable String variations) {
         if (base == null || variations == null || variations.isEmpty()) return base;
+        if (base == mLastVariationBase && variations.equals(mLastVariationAxes)) {
+            return mLastVariationResult;
+        }
+        final Typeface result = variationTypefaceUncached(base, variations);
+        mLastVariationBase = base;
+        mLastVariationAxes = variations;
+        mLastVariationResult = result;
+        return result;
+    }
+
+    @Nullable
+    private Typeface variationTypefaceUncached(Typeface base, String variations) {
         Typeface cached = mVariationTypefaces.get(base, variations);
         if (cached != null) return cached;
         Typeface resolved = base;
@@ -3186,9 +3210,9 @@ public final class TerminalRenderer {
      * and is only used when {@code symbolTypeface} is non-null; face runs keep taking their axes
      * from {@link #mFontVariations}.
      */
-    private void configureFont(boolean bold, boolean italic, @Nullable Typeface symbolTypeface,
-                               @Nullable Typeface fallbackTypeface,
-                               @Nullable String symbolVariations) {
+    void configureFont(boolean bold, boolean italic, @Nullable Typeface symbolTypeface,
+                       @Nullable Typeface fallbackTypeface,
+                       @Nullable String symbolVariations) {
         Typeface desired;
         boolean fakeBold = false;
         boolean fakeItalic = false;
@@ -3230,8 +3254,16 @@ public final class TerminalRenderer {
             mTextPaint.setTypeface(desired);
             mCurrentTypeface = desired;
         }
-        mTextPaint.setFakeBoldText(fakeBold);
-        mTextPaint.setTextSkewX(fakeItalic ? -0.35f : 0f);
+        if (fakeBold != mCurrentFakeBold) {
+            mTextPaint.setFakeBoldText(fakeBold);
+            mCurrentFakeBold = fakeBold;
+            mFontStyleWrites++;
+        }
+        if (fakeItalic != mCurrentFakeItalic) {
+            mTextPaint.setTextSkewX(fakeItalic ? -0.35f : 0f);
+            mCurrentFakeItalic = fakeItalic;
+            mFontStyleWrites++;
+        }
     }
 
     /** Whether the code point is in one of the three Unicode Private Use Areas. */
