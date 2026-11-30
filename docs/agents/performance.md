@@ -128,6 +128,30 @@ The 601 → 171 MB figure in older notes came from a degraded session: 115 apps 
 The RAM work capped how far memory can grow and made it come back. It did not lower the idle floor.
 Compare against the idle row above.
 
+#### Linux windows round
+
+`DEVICE=<serial> LABEL=<build> scripts/perf-linux-windows.sh out/ && scripts/perf-linux-windows-report.py out/`
+measures Linux GUI clients on the Wayland Display, one phase at a time and not accumulating: each
+phase closes what the last opened (clients by an environment tag only they carry, terminal windows
+through `launcherctl`, a desktop session by stopping its own shell), waits for the compositor to
+exit, opens its own clients and records perfetto, `gfxinfo`, `meminfo` of the launcher and the
+compositor, the battery, thermal and battery-saver state and each client's output
+(`scripts/perf-scenarios/linux-windows.txt`: idle, a static GTK window, glmark2, a scrolling
+terminal and two browsers, each through Xwayland and natively, windowed and fullscreen; a mixed
+terminal-and-GL case; four windows; software GL; an XFCE session; gestures on gtk3-demo).
+`summary.md` has one row per phase (median over rounds, min-max in brackets) for posting, compositor
+cost, CPU by process and launcher frames, then each x11 phase against its wl twin and each phase
+against `idle-none`. The `Wl.*` trace points it reads are listed in the report's header; a build
+without them gives n/a, not an error.
+
+Clients get what the app gives a Linux app on the Wayland Display (the runner cites the source
+lines): the gpu profile is not `launcherctl x11 gpu --env` alone, and a client whose renderer says
+`llvmpipe` under the gpu profile is flagged in `run.txt` and the summary. `GL_X11=glmark2-es2`
+switches the X11 GL client to EGL. Battery saver is read through adb and warned about, not refused.
+It drives the phone and needs the developer's yes; input is gated on the launcher being in front.
+The gesture coordinates of `input-x11` are placeholders to measure from a screenshot first.
+The report needs `pip install perfetto`.
+
 ## Done
 
 You are done with a change that touches the rules above when your report covers each of these:
