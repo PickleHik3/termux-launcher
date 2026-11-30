@@ -214,8 +214,9 @@ final class TilingTabStrip {
         mMeasure = mText::measureText;
         Paint.FontMetrics fm = mText.getFontMetrics();
         mBaselineOffset = -(fm.ascent + fm.descent) / 2f;
-        int[] glyphs = {R.drawable.ic_titlebar_minimise, R.drawable.ic_titlebar_maximise,
-            R.drawable.ic_titlebar_close, R.drawable.ic_rl_chevron_down};
+        // Minimize is a low line, so it never reads as the menu's chevron beside it.
+        int[] glyphs = {R.drawable.ic_rl_minimise, R.drawable.ic_titlebar_maximise,
+            R.drawable.ic_titlebar_close, R.drawable.ic_editor_expand_more};
         for (int i = 0; i < glyphs.length; i++) {
             Drawable d = ContextCompat.getDrawable(context, glyphs[i]);
             mGlyphs[i] = d == null ? null : d.mutate();
