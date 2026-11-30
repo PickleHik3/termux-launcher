@@ -634,25 +634,25 @@ place badge opens the same pills for a tap; a mark dragged up carries its window
 replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
-**Bay** (tiling desktop, decided 2026-11-30, not built):
+**Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 One phone-sized group of up to three **windows** inside a **Workspace**. A Workspace is a row of
 bays and the phone rests on exactly one. A bay fills in a fixed order: one window, then two rows,
 then the bottom row split in two; the next new window opens a new bay to the right. Windows pushed
 aside by a resize stay inside their own bay. Spec: `project-docs/active/tiling-wall-2026-11-30.md`.
 _Avoid_: screen (the phone's display), group (that is a **Tab group**), frame, column
 
-**Window pill** (tiling desktop, decided 2026-11-30, not built):
+**Window pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The thin pill centred on a **window**'s top border, in place of a header. A tap opens it into three
 glyphs, minimize, maximize, close, and a chevron for the window menu; it closes again by itself a
 moment after the last touch. Dragging it picks the window up.
 _Avoid_: header, title bar, tab strip, grip, pill (alone)
 
-**Keyboard pill** (tiling desktop, decided 2026-11-30, not built):
+**Keyboard pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The same pill on the launcher keyboard's top border. A swipe down on it hides the keyboard, a swipe
 up shows it, whatever the number of windows.
 _Avoid_: keyboard handle, grabber, pill (alone)
 
-**Kept down** (tiling desktop, decided 2026-11-30, not built):
+**Kept down** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The keyboard's state after the user drags it down by the **keyboard pill**: tapping a terminal no
 longer raises it. It ends with a swipe up on the keyboard pill, or when the launcher restarts.
 Only the user's own drag starts it.

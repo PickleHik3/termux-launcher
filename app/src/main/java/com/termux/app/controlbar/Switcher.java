@@ -67,11 +67,6 @@ public final class Switcher {
 
         int accent();
 
-        /** Workspace {@code place}'s bays as the map draws them (ADR 0048); empty for Home or none. */
-        @NonNull default List<com.termux.app.tiling.Bays.Shape> baysOf(@NonNull Place place) {
-            return java.util.Collections.emptyList();
-        }
-
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
 
@@ -335,14 +330,14 @@ public final class Switcher {
         mBayOfCard.clear();
         List<StackOverviewModel.Row> out = new ArrayList<>(rows.size());
         for (StackOverviewModel.Row row : rows) {
-            List<com.termux.app.tiling.Bays.Shape> bays = row.isHome()
-                ? java.util.Collections.<com.termux.app.tiling.Bays.Shape>emptyList() : mHost.baysOf(row.place);
+            TilingWorkspace workspace = row.isHome() ? null : stack.workspace(row.place.workspaceNumber());
+            List<com.termux.app.tiling.Bays.Shape> bays = workspace == null
+                ? java.util.Collections.<com.termux.app.tiling.Bays.Shape>emptyList() : baysOf(workspace);
             if (bays.isEmpty()) {
                 out.add(row);
                 continue;
             }
-            TilingWorkspace workspace = stack.workspace(row.place.workspaceNumber());
-            TilingWindow focused = workspace == null ? null : workspace.focusedWindow();
+            TilingWindow focused = workspace.focusedWindow();
             List<StackOverviewModel.Card> cards = new ArrayList<>(bays.size());
             for (com.termux.app.tiling.Bays.Shape bay : bays) {
                 long lead = focused != null && bay.holds(focused.id()) ? focused.id() : bay.lead;
@@ -356,6 +351,20 @@ public final class Switcher {
             out.add(cards.isEmpty() ? row : row.withCards(cards));
         }
         return out;
+    }
+
+    /** A phone's room, one bay wide: the map's tiles take only their shapes' fractions from it. */
+    private static final com.termux.app.tiling.Bays.Metrics MAP_ROOM =
+        new com.termux.app.tiling.Bays.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
+
+    /** {@code workspace}'s bays as its saved layout keeps them (the stack copy carries the live ones). */
+    @NonNull
+    private static List<com.termux.app.tiling.Bays.Shape> baysOf(@NonNull TilingWorkspace workspace) {
+        com.termux.app.tiling.Bays.State saved = com.termux.app.tiling.Bays.decode(workspace.layoutState());
+        if (saved == null) return java.util.Collections.emptyList();
+        com.termux.app.tiling.Bays.State state = com.termux.app.tiling.Bays.sync(
+            com.termux.app.tiling.Bays.tilesOf(workspace), saved, com.termux.app.tiling.Bays.NONE, MAP_ROOM);
+        return com.termux.app.tiling.Bays.shapes(state, MAP_ROOM);
     }
 
     /** Lays the pills out for the pick and applies them to the view. */

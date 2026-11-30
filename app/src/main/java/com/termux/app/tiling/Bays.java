@@ -1063,7 +1063,16 @@ public final class Bays {
         try {
             JSONObject json = new JSONObject();
             JSONArray bays = new JSONArray();
-            for (Bay bay : state.bays) bays.put(encode(bay.root));
+            for (Bay bay : state.bays) {
+                JSONObject tree = (JSONObject) encode(bay.root);
+                if (bay.recent.length > 0) {
+                    // Which of its windows each bay had focused last, most recent first.
+                    JSONArray seen = new JSONArray();
+                    for (long id : bay.recent) seen.put(id);
+                    tree.put("seen", seen);
+                }
+                bays.put(tree);
+            }
             json.put("bays", bays);
             json.put("first", state.first);
             return json.toString();
@@ -1093,7 +1102,8 @@ public final class Bays {
     /**
      * A state read back from {@link #encode}'s form, or from the columns form before bays (each
      * column becomes a bay, a stacked column two rows), to pass to {@link #sync} as the state
-     * before. No focus and no visits are kept. Null for anything unreadable.
+     * before, each bay with the windows it had focused last. No focus is kept. Null for anything
+     * unreadable.
      */
     @Nullable
     public static State decode(@Nullable String saved) {
@@ -1104,8 +1114,13 @@ public final class Bays {
             JSONArray array = json.optJSONArray("bays");
             if (array != null) {
                 for (int i = 0; i < array.length(); i++) {
-                    Node root = decode(array.optJSONObject(i));
-                    if (root != null) bays.add(new Bay(root, new long[0]));
+                    JSONObject tree = array.optJSONObject(i);
+                    Node root = decode(tree);
+                    if (root == null) continue;
+                    JSONArray seen = tree.optJSONArray("seen");
+                    long[] recent = new long[seen == null ? 0 : seen.length()];
+                    for (int k = 0; k < recent.length; k++) recent[k] = seen.optLong(k, NONE);
+                    bays.add(new Bay(root, recent));
                 }
                 return new State(bays, NONE, json.optInt("first", 0));
             }

@@ -174,22 +174,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
          */
         default void moveHome(float travel) {}
 
-        /** Whether a keyboard (the launcher's or the phone's) is up over the Workspaces. */
-        default boolean keyboardUp() {
-            return false;
-        }
-
         /** The Linux side of saved Workspaces (#431); null where Linux apps have no windows here. */
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
         }
-
-        /**
-         * Asks the person for a window's name, {@code current} filled in; {@code named} takes what
-         * they chose (empty to go back to the window's own title). The system keyboard serves it,
-         * so the host takes the system-IME Hold first.
-         */
-        default void askWindowName(@Nullable String current, @NonNull java.util.function.Consumer<String> named) {}
     }
 
     /**
@@ -3307,14 +3295,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return content == null ? null : content.icon(window.id(), contentIdOf(window));
     }
 
-    /** Workspace {@code place}'s bays as the Switcher's map draws them (ADR 0048); empty for Home or none. */
-    @NonNull
-    public List<Bays.Shape> bayShapesOf(@NonNull Place place) {
-        TilingWorkspace workspace = place.isHome() ? null : mStack.workspace(place.workspaceNumber());
-        Bays.State state = workspace == null ? null : mBays.get(workspace);
-        if (state == null && workspace != null) state = Bays.decode(workspace.layoutState());
-        return state == null ? Collections.<Bays.Shape>emptyList() : Bays.shapes(state, metrics());
-    }
 
     /** The bays of the Workspace in front as its miniatures draw them (ADR 0048); empty on Home. */
     @NonNull
@@ -3324,11 +3304,38 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return state == null ? Collections.<Bays.Shape>emptyList() : Bays.shapes(state, metrics());
     }
 
+    /** Asks the person for a window's name ({@link #setNameAsker}). */
+    public interface NameAsker {
+        /**
+         * {@code current} filled in; {@code named} takes what they chose (empty to go back to the
+         * window's own title). The system keyboard serves it: the asker takes the system-IME Hold first.
+         */
+        void ask(@Nullable String current, @NonNull java.util.function.Consumer<String> named);
+    }
+
+    @Nullable private NameAsker mNameAsker;
+    @Nullable private java.util.function.BooleanSupplier mKeyboardUp;
+
+    /** Who asks for a window's name when the window menu's Rename is chosen; null for no one. */
+    public void setNameAsker(@Nullable NameAsker asker) {
+        mNameAsker = asker;
+    }
+
+    /**
+     * Whether a keyboard (the launcher's or the phone's) is up over the Workspaces: while it is, the
+     * windows stay laid out for the room with it down and the focused one takes what it leaves.
+     */
+    public void setKeyboardUp(@Nullable java.util.function.BooleanSupplier up) {
+        mKeyboardUp = up;
+    }
+
     /** The window menu's Rename: asks for {@code windowId}'s name and gives it; an empty one takes its own title back. */
     public void renameWindowAsked(long windowId) {
         TilingWindow window = mStack.window(windowId);
         if (mDestroyed || window == null) return;
-        mHost.askWindowName(window.name(), name -> {
+        NameAsker asker = mNameAsker;
+        if (asker == null) return;
+        asker.ask(window.name(), name -> {
             if (mDestroyed || mStack.window(windowId) == null) return;
             String trimmed = name == null ? "" : name.trim();
             if (mStack.renameWindow(windowId, trimmed.isEmpty() ? null : trimmed)) {
@@ -3625,7 +3632,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // The windows are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
-        if (!mHost.keyboardUp()) {
+        if (mKeyboardUp == null || !mKeyboardUp.getAsBoolean()) {
             mKeyboardDownRoomHeight = laidHeight;
             mKeyboardDownRoomWidth = mRoom.width();
         } else if (mKeyboardDownRoomWidth == mRoom.width() && mKeyboardDownRoomHeight > laidHeight) {

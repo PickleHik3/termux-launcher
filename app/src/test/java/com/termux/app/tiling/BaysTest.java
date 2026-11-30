@@ -300,9 +300,14 @@ public class BaysTest {
         Bays.State state = open(1, 2, 3, 4, 5, 6);
         // Bay 1's right side holds the top and bottom right; bottom right was focused last.
         assertEquals(3, Bays.neighbour(Bays.focus(state, 4), 4, Bays.LEFT, PHONE));
-        // Read back from its saved form, no window has been visited: the top one.
-        Bays.State cold = Bays.sync(tiles(1, 2, 3, 4, 5, 6), Bays.decode(Bays.encode(state)), 4, PHONE);
-        assertEquals(1, Bays.neighbour(cold, 4, Bays.LEFT, PHONE));
+        // The saved form keeps the visits.
+        Bays.State back = Bays.sync(tiles(1, 2, 3, 4, 5, 6), Bays.decode(Bays.encode(state)), 4, PHONE);
+        assertEquals(3, Bays.neighbour(back, 4, Bays.LEFT, PHONE));
+        // From the columns form no window has been visited: the top one.
+        Bays.State cold = Bays.sync(tiles(1, 2, 3, 4), Bays.decode(
+            "{\"columns\":[{\"windows\":[1,2]},{\"windows\":[3]},{\"windows\":[4]}]}"), 4, PHONE);
+        assertEquals(3, Bays.neighbour(cold, 4, Bays.LEFT, PHONE));
+        assertEquals(1, Bays.neighbour(cold, 3, Bays.LEFT, PHONE));
     }
 
     @Test

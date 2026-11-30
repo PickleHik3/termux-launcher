@@ -5,7 +5,8 @@ window chrome", pages "Window chrome" and "Tiling wall",
 <https://claude.ai/artifact/5777efMk6Df4vri2QWgTHL>, private to the developer), then in a grilling
 session the same day that settled the open points. This file is the decision record; where the
 canvas and this file differ, this file wins. Decision: [ADR 0048](../../docs/adr/0048-a-workspace-is-a-row-of-bays.md).
-Nothing here is built.
+Built on `feat/tiling-wall` (2026-11-30); see "As built" at the end. Owed: a pong round
+(`project-docs/device-checks.md`).
 
 Scope: the Terl tiling desktop only (`terl.desktop`; `tiling/`, `tiling/desktop/`, `controlbar/`).
 The legacy pane tree and wall are untouched.
@@ -227,3 +228,40 @@ Proposed.
 
 The app drawer's merged search and Apps/Categories bar (with a keyboard-up board) and the
 Navigator's glass panel are drawn on the "Window chrome" page. They belong to their own specs.
+
+## As built (2026-11-30, `feat/tiling-wall`)
+
+All four steps of the build order, in one branch. Where the build had to choose:
+
+- **The pill and the tab bar** are drawn inside the window's frame along its top edge (a frame
+  clips to its outline), not straddling the border. The pill's resting touch area is 96 x 22 dp
+  inside the window (half of the 44 dp tall area); the tab bar is a 26 dp band, 3 dp below the
+  border, and takes no rows. The chevron opens Window size, Split side by side, Split stacked, Send
+  to another Workspace, Float above tiles (or Tile, Pin), Rename; a Linux app keeps its Scale. A tap
+  on a tab group's shown tab opens the same glyphs under the bar.
+- **Bays** replace the column model (`Bays`, `PushPreview`; `AutoPlacement`, `GapPreview` and the
+  column ops are gone). The tree is kept in its portrait form and turned when a bay is wider than
+  tall. A bay of two left by closing the top window is two columns; the next window becomes its
+  top again. A bay of two rows left by closing a bottom pane takes the next window bottom right.
+  The least pane for a manual split is 20 columns by 6 rows of the active terminal's cell.
+- **Push.** A gap's touch strip stays 24 dp (round 3) rather than 44 dp, so a tap near a window's
+  edge stays the window's. The 28 dp kept in view, the 480 dp bay and the handle sizes are as
+  proposed.
+- **Keys.** Narrower, wider, shorter and taller push the focused window's own edge by a tenth of
+  the bay; the width keys step Window size (a third, a half, two thirds); full width maximises;
+  centre does nothing (the view rests on bays); move left and right swap with the neighbour by
+  shape; New window runs the loop; New window left opens a bay to the left. No key opens a bay to
+  the right yet.
+- **Drops** (ADR 0045 §2): on a window's side its pane splits; in the gap between bays a new bay.
+- **Keyboard up.** The layout is worked out for the room with the keyboard down (remembered per
+  width); the focused window takes what the keyboard leaves, the others are moved and clipped
+  (`KeyboardRoom`). The keyboard does not peek: its pill stands in the bar's bottom gap, on the
+  keyboard's top border while it is up and above Android's navigation while it is down.
+- **The bar.** One row on a Workspace: chip, miniatures (each bay at its aspect, 32 dp tall), New
+  window, Mouse mode for a Linux window, Navigation, Search. A Workspace's bar shows no readings.
+  Not built: a hold on the miniatures opening Overview (it still opens the window's menu and
+  carries it). ADR 0046 put Mouse mode on every Workspace; this spec's "while a Linux window has
+  focus" wins.
+- **Overview and the Switcher** take the bay as their unit: a card draws its bays; the Switcher
+  steps bay to bay and each pill is the bay's tile.
+

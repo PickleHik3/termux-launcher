@@ -272,7 +272,9 @@ public final class SavedWorkspace {
             if (bays != null) {
                 for (int i = 0; i < bays.length(); i++) {
                     JSONObject bay = bays.optJSONObject(i);
-                    if (bay != null) renumberBay(bay, ids, 0);
+                    if (bay == null) continue;
+                    renumberBay(bay, ids, 0);
+                    renumberArray(bay.optJSONArray("seen"), ids);
                 }
                 return json.toString();
             }

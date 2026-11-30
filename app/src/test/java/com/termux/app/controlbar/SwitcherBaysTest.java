@@ -52,6 +52,16 @@ public class SwitcherBaysTest {
         c = stack.openIn(Place.workspace(1), WindowSpec.shell("/c"), false);
         d = stack.openIn(Place.workspace(1), WindowSpec.shell("/d"), false);
         stack.goTo(Place.workspace(1));
+        // A T whose bottom left was focused last, and the fourth window alone, as the desktop keeps them.
+        Bays.Metrics room = new Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        List<long[]> tiles = new ArrayList<>();
+        Bays.State bays = null;
+        for (long id : new long[] {a, b, c, d}) {
+            tiles.add(new long[] {id});
+            bays = Bays.sync(tiles, bays, id, room);
+        }
+        bays = Bays.focus(bays, b);
+        stack.setLayoutState(1, Bays.encode(bays));
         switcher = new Switcher(activity, new Switcher.Host() {
             @NonNull @Override public TilingStack stack() { return stack; }
             @Override public boolean goTo(@NonNull Place place) { return true; }
@@ -59,13 +69,6 @@ public class SwitcherBaysTest {
                 focused.add("focus " + windowId);
                 stack.focusWindow(windowId);
                 return true;
-            }
-            @NonNull @Override public List<Bays.Shape> baysOf(@NonNull Place place) {
-                // A T whose bottom left was focused last, and the fourth window alone.
-                return Arrays.asList(
-                    new Bays.Shape(new long[] {a, b, c}, new float[] {0f, 0f, 1f, .5f, 0f, .5f, .5f, 1f, .5f, .5f, 1f, 1f},
-                        0.5f, b),
-                    new Bays.Shape(new long[] {d}, new float[] {0f, 0f, 1f, 1f}, 0.5f, d));
             }
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
             @Override public float cornerRadiusPx() { return 0f; }

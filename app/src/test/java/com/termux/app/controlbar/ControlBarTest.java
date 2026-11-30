@@ -80,18 +80,6 @@ public class ControlBarTest {
         up.recycle();
     }
 
-    @Test public void keyboardGoesToTheWindowInFrontWhenItTakesIt() {
-        frontTakesKeyboard = true;
-        bar.onTool(ControlBarTool.KEYBOARD);
-        assertEquals(Collections.singletonList("desktop keyboard"), calls);
-    }
-
-    @Test public void aShellsKeyboardIsTheLaunchersOwn() {
-        frontTakesKeyboard = false;
-        bar.onTool(ControlBarTool.KEYBOARD);
-        assertEquals(Arrays.asList("desktop keyboard", "host keyboard"), calls);
-    }
-
     @Test public void mouseModeIsOnlyTheWindowInFronts() {
         bar.onTool(ControlBarTool.MOUSE_MODE);
         assertEquals(Collections.singletonList("desktop mouse"), calls);
@@ -267,7 +255,6 @@ public class ControlBarTest {
         @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return resolvablePins; }
         @Override public void openPinnedApp(int index) { calls.add("app " + index); }
         @Override public void holdPinnedApp(int index, @NonNull View anchor) { calls.add("hold " + index); }
-        @Override public void toggleKeyboard() { calls.add("host keyboard"); }
         @Override public void openSearch() { calls.add("search"); }
         @Override public void openDrawer() { calls.add("drawer"); }
         @Override public boolean drawerToolShown() { return false; }

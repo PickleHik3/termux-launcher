@@ -35471,10 +35471,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
-        @NonNull @Override public java.util.List<com.termux.app.tiling.Bays.Shape> baysOf(
-                @NonNull com.termux.app.tiling.Place place) {
-            return mDesktop.bayShapesOf(place);
-        }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
             // A Home page: the wall owns Home's page, so it moves first (from the AI page too);
             // on Home it slides and the desktop follows, from a Workspace it jumps and the desktop goes.
@@ -38584,6 +38580,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.addView(mTilingDesktop.view(), host.indexOfChild(bottomStack), params);
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
+        // Keyboard up, the windows keep their places and the focused one takes the room (ADR 0048).
+        mTilingDesktop.setKeyboardUp(() -> isInAppKeyboardShown() || isImeVisible());
+        mTilingDesktop.setNameAsker((current, named) -> {
+            if (isFinishing()) return;
+            // The dialog types through the system keyboard: its Hold first.
+            onSystemImeRequested();
+            TextInputDialogUtils.textInput(TermuxActivity.this, R.string.window_menu_rename_title,
+                current == null ? "" : current, R.string.action_rename_session_confirm, named::accept,
+                -1, null, -1, null, null);
+        });
         applyWindowLook();
         // Terl's default bindings (#439) belong to the running desktop.
         com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, true);
@@ -39814,10 +39820,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
         }
 
-        @Override public void toggleKeyboard() {
-            toggleLauncherKeyboard();
-        }
-
         @Override public void openSearch() {
             // A second tap puts it away, as the prototype's search does.
             barPalette().toggleFromBar();
@@ -39895,20 +39897,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the tiling desktop reads and does through the activity. */
     private final class TilingHost implements com.termux.app.tiling.desktop.TilingDesktop.Host {
-        @Override public boolean keyboardUp() {
-            return isInAppKeyboardShown() || isImeVisible();
-        }
-
-        @Override public void askWindowName(@Nullable String current,
-                                            @NonNull java.util.function.Consumer<String> named) {
-            if (isFinishing()) return;
-            // The dialog types through the system keyboard: its Hold first.
-            onSystemImeRequested();
-            TextInputDialogUtils.textInput(TermuxActivity.this, R.string.window_menu_rename_title,
-                current == null ? "" : current, R.string.action_rename_session_confirm, named::accept,
-                -1, null, -1, null, null);
-        }
-
         @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
             return mPaneController;
         }

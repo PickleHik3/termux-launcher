@@ -289,9 +289,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
-        /** The launcher's keyboard comes up or goes, typing into the focused shell. */
-        void toggleKeyboard();
-
         /** A swipe on the keyboard pill: up shows the launcher's keyboard, down puts it away and keeps it down. */
         default void onKeyboardPillSwiped(@NonNull KeyboardPill.Swipe swipe) {}
 
@@ -1023,11 +1020,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 break;
             case NEW_TERMINAL:
                 mDesktop.newTerminal();
-                break;
-            case KEYBOARD:
-                // A Linux app, the Display or the Assistant takes it as its own; a shell types
-                // from the launcher's keyboard, which follows the focused window.
-                if (!mDesktop.toggleFrontKeyboard()) mHost.toggleKeyboard();
                 break;
             case MOUSE_MODE:
                 // Workspace Trackpad mode, for every Workspace: v1's Display page is not touched.
