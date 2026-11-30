@@ -197,11 +197,13 @@ gated() {
 # Device-side snippets (run through runas), kept as plain text so nothing is quoted twice.
 read -r -d '' DEV_TAGGED <<'EOF' || true
 for d in /proc/[0-9]*; do
+  [ -O "$d" ] || continue
   tr '\0' '\n' < "$d/environ" 2>/dev/null | grep -qx "TL_PERF_LW=$TAG" && echo "${d#/proc/}"
 done
 EOF
 read -r -d '' DEV_HOST <<'EOF' || true
 for d in /proc/[0-9]*; do
+  [ -O "$d" ] || continue
   [ "$(tr -d '\0' < "$d/cmdline" 2>/dev/null)" = "$HOSTPROC" ] && { echo "${d#/proc/}"; break; }
 done
 EOF
@@ -209,6 +211,7 @@ EOF
 # lock file that holds its pid), nothing while none runs.
 read -r -d '' DEV_XWAYLAND <<'EOF' || true
 for d in /proc/[0-9]*; do
+  [ -O "$d" ] || continue
   a="$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null)" || continue
   case "$a" in
     Xwayland | Xwayland\ * | */Xwayland | */Xwayland\ *)
@@ -228,6 +231,7 @@ EOF
 # own marker, exported by every session script before it execs).
 read -r -d '' DEV_SESSIONS <<'EOF' || true
 for d in /proc/[0-9]*; do
+  [ -O "$d" ] || continue
   p="${d#/proc/}"
   tr '\0' '\n' < "$d/environ" 2>/dev/null | grep -qx "TERMUX_X11_SESSION_PID=$p" && echo "$p"
 done
@@ -369,7 +373,7 @@ sh_ "$GATE && echo ok" | grep -q ok || die "the launcher is not in front: the de
 missing=""
 need="launcherctl base64 setsid tr grep"
 for i in "${RUN_PHASES[@]}"; do
-  for c in glmark2-es2-wayland glmark2-es2 glmark2 gtk3-widget-factory gtk3-demo vte-2.91 firefox chromium; do
+  for c in glmark2-es2-wayland glmark2-es2 glmark2 gtk3-widget-factory gtk3-demo vte-2.91 firefox chromium-browser; do
     if [[ "${PHASE_CLIENTS[i]}" == *"$c "* || "${PHASE_CLIENTS[i]}" == *"|$c"* ]]; then
       [[ " $need " == *" $c "* ]] || need+=" $c"
     fi

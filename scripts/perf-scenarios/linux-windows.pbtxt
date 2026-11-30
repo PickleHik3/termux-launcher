@@ -9,6 +9,7 @@ buffers {
   size_kb: 32768
   fill_policy: RING_BUFFER
 }
+compression_type: COMPRESSION_TYPE_DEFLATE
 duration_ms: @DURATION_MS@
 flush_period_ms: 5000
 

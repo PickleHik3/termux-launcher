@@ -57,10 +57,10 @@ client gl wl gpu -- glmark2-es2-wayland --run-forever -b @GL_SCENE@:@GL_RUN@ --f
 
 phase term-x11
 # vte's demo terminal (GTK 3, software drawing) printing big.c over and over.
-client term x11 gpu -- vte-2.91 -c "@TERM_LOOP@"
+client term x11 gpu -- vte-2.91 -- sh -c "@TERM_LOOP@"
 
 phase term-wl
-client term wl gpu -- vte-2.91 -c "@TERM_LOOP@"
+client term wl gpu -- vte-2.91 -- sh -c "@TERM_LOOP@"
 
 phase firefox-x11
 settle 20
@@ -72,21 +72,23 @@ client firefox wl gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --no-re
 
 phase chromium-x11
 settle 20
-client chromium x11 gpu -- chromium --user-data-dir=@TMP@ --ozone-platform=@OZONE@ --no-first-run --no-default-browser-check --no-sandbox file://@DIR@/anim.html
+client chromium x11 gpu -- chromium-browser --user-data-dir=@TMP@ --ozone-platform=@OZONE@ --no-first-run --no-default-browser-check --no-sandbox file://@DIR@/anim.html
 
 phase chromium-wl
 settle 20
-client chromium wl gpu -- chromium --user-data-dir=@TMP@ --ozone-platform=@OZONE@ --no-first-run --no-default-browser-check --no-sandbox file://@DIR@/anim.html
+client chromium wl gpu -- chromium-browser --user-data-dir=@TMP@ --ozone-platform=@OZONE@ --no-first-run --no-default-browser-check --no-sandbox file://@DIR@/anim.html
 
 phase mixed
 # The terminal-and-GUI desktop: a launcher terminal window scrolling text beside a GL window.
 window scroll -- @TERM_LOOP@
-client gl x11 gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+# Native GL: on the gpu profile an X11 GL client cannot present (no DRI3 on this Xwayland; see gl-x11).
+client gl wl gpu -- glmark2-es2-wayland --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
 
 phase four-windows
 settle 20
-client gl x11 gpu -- @GL_X11@ --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
-client term x11 gpu -- vte-2.91 -c "@TERM_LOOP@"
+# Native GL: on the gpu profile an X11 GL client cannot present (no DRI3 on this Xwayland; see gl-x11).
+client gl wl gpu -- glmark2-es2-wayland --run-forever -b @GL_SCENE@:@GL_RUN@ -s @GL_SIZE@
+client term x11 gpu -- vte-2.91 -- sh -c "@TERM_LOOP@"
 client firefox x11 gpu -- sh -c '@FF_PREFS@ > @TMP@/user.js; exec firefox --no-remote --profile @TMP@ file://@DIR@/anim.html'
 client widget-factory x11 gpu -- gtk3-widget-factory
 
