@@ -1253,7 +1253,7 @@
     <string name="control_bar_keyboard_pill">Keyboard. Swipe up to show it, down to put it away</string>
     <string name="control_bar_keyboard_pill_show">Show keyboard</string>
     <string name="control_bar_keyboard_pill_hide">Put keyboard away</string>
-    <string name="window_menu_move_list">Send to another Workspace</string>
+    <string name="window_menu_move_list">Send to Workspace</string>
     <string name="window_menu_tab_list">Tab with…</string>
     <string name="window_menu_stack_list">Stack into column</string>
     <string name="window_menu_take_out_tabs">Take out of tabs</string>

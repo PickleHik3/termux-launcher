@@ -55,8 +55,8 @@ public class WindowMenuViewTest {
 
         // Spec "The tiling wall": Window size first, then what dragging cannot do.
         assertEquals(Arrays.asList("1/3 1/2 2/3 Full", "Split side by side", "Split stacked",
-            "Send to another Workspace", "Float above tiles", "Rename"), strings(card.rowLabels()));
-        assertTrue("Send to another Workspace carries the chevron", card.rowEnd(3) != null);
+            "Send to Workspace", "Float above tiles", "Rename"), strings(card.rowLabels()));
+        assertTrue("Send to Workspace carries the chevron", card.rowEnd(3) != null);
         assertTrue(card.rowEnd(4) == null);
         assertEquals("TERMINAL", card.title().toString());
         for (int i = 1; i < 6; i++) assertTrue("row " + i + " has its icon", card.rowIcon(i) != null);

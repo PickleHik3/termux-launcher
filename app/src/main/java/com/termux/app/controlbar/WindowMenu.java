@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * The window menu the window pill's chevron opens (spec "The tiling wall", The window menu), pure:
  * a short list of what dragging cannot do. A tile's is Window size (a third, half, two thirds,
- * full), Split side by side and stacked, Send to another Workspace, Float above tiles and Rename; a
+ * full), Split side by side and stacked, Send to Workspace, Float above tiles and Rename; a
  * Float's Send, Tile, Pin and Rename; a Linux app keeps its Scale. Minimize, maximize and close are
  * the pill's own glyphs; moving and grouping are its drag.
  *
