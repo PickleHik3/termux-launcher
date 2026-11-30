@@ -101,6 +101,24 @@ Same nvim profile, relative numbers, syntax on:
   the per-cell loop and the GhosttyMirror copy. Release builds run this Java faster than the
   debuggable staging build every number here was taken on.
 
+### terminal-browser 0.16.1+3d0cee3.1 on pong (tlstore release 2026.11.30)
+
+The fork build that sends patches only to the Fast engine, installed through tlstore, with
+`render.presenter`/`render.tiles` left at `auto`. Launcher 1a909c551 (with the renderer fixes), Fast,
+one round of the text and browser phases (20 s each), against this morning's rounds on the
+measurement build:
+
+| Browser phase, Fast | main thread ms/s | RenderThread ms/s | frames | main ms per frame |
+|---|---|---|---|---|
+| Old fork, auto (whole frames) | 609 | 254 | 830 | 14.7 |
+| Old fork, patched forced, tiles off | 235 | 198 | 811 | 5.8 |
+| New fork, auto | 431 | 410 | 1434 | 6.0 |
+
+The new fork picks patches by itself: the cost per frame matches the forced-patch round, and the
+launcher drew about 1.7 times as many frames in the same 20 s. That is why total main-thread time
+per second sits between the two older rounds. Caveats: one round, a different launcher build, and
+Claude's output differs from run to run.
+
 Raw traces and profiles (not durable): `~/.cache/claude-work/heavy-mix/render-profile*` on the
 build host. Scripts: `scroll.vim`, `scroll-plain.vim`, `scroll-abs.vim` in `~/perf-heavy-mix` on
 pong.
