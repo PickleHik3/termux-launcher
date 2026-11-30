@@ -447,6 +447,9 @@ client_script() { # route profile display tmp cmd
   printf '%s\n' 'export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$TMPDIR}"' 'export WAYLAND_DISPLAY=$TMPDIR/wayland-0' \
     'export MOZ_USE_XINPUT2=1'
   printf 'export TL_PERF_LW=%s\n' "$TAG"
+  # CLIENT_ENV="A=1 B=2": extra variables for every client, to measure an environment change.
+  local kv
+  for kv in ${CLIENT_ENV:-}; do printf 'export %s\n' "$kv"; done
   [ -z "$display" ] || printf 'export DISPLAY=%s\n' "$display"
   if [ "$route" = x11 ]; then
     printf '%s\n' 'export GDK_BACKEND=x11 MOZ_ENABLE_WAYLAND=0 QT_QPA_PLATFORM=xcb'
