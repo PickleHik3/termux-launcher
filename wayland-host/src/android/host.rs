@@ -234,7 +234,13 @@ pub struct ClientState {
 
 impl ClientData for ClientState {
     fn initialized(&self, _client_id: ClientId) {}
-    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+    fn disconnected(&self, _client_id: ClientId, reason: DisconnectReason) {
+        // A client the host drops for breaking the protocol sees only a reset connection; the
+        // reason is logged here, where a bug report can show it.
+        if let DisconnectReason::ProtocolError(e) = reason {
+            lwarn!("client dropped: protocol error {} on {}@{}: {}", e.code, e.object_interface, e.object_id, e.message);
+        }
+    }
 }
 
 #[derive(Default)]
