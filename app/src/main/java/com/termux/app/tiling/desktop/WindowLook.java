@@ -65,6 +65,12 @@ public final class WindowLook {
 
         /** The app id of Linux window {@code linuxId}; empty while unknown. */
         @NonNull String appIdOf(long linuxId);
+
+        /** What the other windows do when the keyboard opens (#487): stay in place unless set. */
+        @NonNull
+        default com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+            return com.termux.app.tiling.KeyboardFold.Mode.STAY;
+        }
     }
 
     /** The rim colours by name; {@code accent} first. A test holds the list to the declaration's. */
@@ -83,11 +89,15 @@ public final class WindowLook {
         @NonNull @Override public String appIdOf(long linuxId) { return ""; }
     };
 
-    /** Every number the frames wear, as text: equal when nothing about the windows' look changed. */
+    /**
+     * Every number the frames wear, and what the keyboard does to them, as text: equal when nothing
+     * about the windows' look changed.
+     */
     @NonNull
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
-            + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("");
+            + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
+            + look.keyboardMode();
     }
 
     public static int clampOpacity(int percent) {
