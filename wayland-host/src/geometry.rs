@@ -405,6 +405,19 @@ mod tests {
     }
 
     #[test]
+    fn an_integer_scale_frame_wider_than_its_view_is_measured_against_the_scaled_output() {
+        // Pong: a GTK window with a 956x540 minimum draws 2868x1620 at buffer scale 3 on a
+        // 1080x2412 output at 2.5. Against the plain output its right edge was cut at 2777.
+        let view = integer_scale_view(Some((1017, 1964)), 2.5, 3);
+        let plain = frame_limit(view, (1080, 2412), true);
+        assert!(plain.0 < 2868);
+        let output = integer_scale_view(Some((1080, 2412)), 2.5, 3).unwrap();
+        let limit = frame_limit(view, output, true);
+        assert_eq!(clamp_to_limit((0, 0, 2868, 1620), limit), (0, 0, 2868, 1620));
+        assert!(limit.0 <= MAX_POST_SIDE && limit.1 <= MAX_POST_SIDE);
+    }
+
+    #[test]
     fn a_frame_wider_than_its_view_is_posted_whole_once_caught_up() {
         // Pong: "About Xfce" draws 1552x1294 in a 1038x1328 slot on a 1080x2400 output.
         let view = Some((1038, 1328));
