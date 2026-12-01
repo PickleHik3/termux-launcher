@@ -643,10 +643,19 @@ aside by a resize stay inside their own bay. Spec: `project-docs/active/tiling-w
 _Avoid_: screen (the phone's display), group (that is a **Tab group**), frame, column
 
 **Window pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
-The thin pill centred on a **window**'s top border, in place of a header. A tap opens it into three
-glyphs, minimize, maximize, close, and a chevron for the window menu; it closes again by itself a
-moment after the last touch. Dragging it picks the window up.
+The thin pill centred on a **window**'s top border, in place of a header. A tap opens the
+**window card** under it, and the pill wears the accent while the card is open (#496). Dragging it
+picks the window up.
 _Avoid_: header, title bar, tab strip, grip, pill (alone)
+
+**Window card** (tiling desktop, #496):
+What a tap on a **window pill** (or a hold on the window's mark in the bar) opens: a raised physical
+surface with the window's name, Rename and a round Close; four state tiles, Tiled, Maximised,
+Floating and Full screen, the window's own lit with the accent; Split beside, Split below, Minimise
+and Pin to all; and Send to, a chip per **Workspace** (the window's own dimmed), Home, and New.
+Close asks first when the window's shell is running a program. Sizes (a third, a half, two thirds)
+are the gaps' handles and the width keys; tabbing and stacking are the pill's drag.
+_Avoid_: window menu, chevron menu, context menu
 
 **Window pip** (tiling desktop, #486):
 A Workspace's mark for one **window** in the control bar: a round pip on one capsule track, in the
@@ -679,7 +688,7 @@ _Avoid_: tab group (windows sharing one tile), tab strip, minimised
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time under a thin glass tab
 strip (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
-a tab leaves by being dragged out, by the window menu's Take out, or by leader+G. Tabs switch by a tap
+a tab leaves by being dragged out or by leader+G. Tabs switch by a tap
 or a swipe along the strip, and by leader+Up/Down. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
 _Avoid_: tabbed tile (Dwindle's word), stack (windows top over bottom in a column), tabs (for the group)
 
@@ -1123,8 +1132,8 @@ editing. Every change applies at once and stays; Undo steps back and Revert drop
 edit mode opened. One slider drag is one Undo step, and so are a Revert and a Look pick, so Undo
 brings back what they changed. A setting changed from outside (terl.conf, launcherctl, the Assistant)
 after the session last changed it stays as the outside set it: Undo and Revert leave it alone. A card
-whose surface is hidden brings that surface up while it is open. Its doors: holding empty space on Home, the Edit button in **Overview**, a
-window menu's Edit look, search, and leader+comma; each opens on the card of the thing it came from.
+whose surface is hidden brings that surface up while it is open. Its doors: holding empty space on Home, the Edit button in **Overview**,
+search, and leader+comma; each opens on the card of the thing it came from.
 The Windows card holds Opacity, Blur, Gap, Rim colour (an override of the accent) and Unfocused dim; Corners and the rest follow **Global**.
 A tap on the wallpaper raises the Wallpaper & colours card (the picture, its dim and drift, the theme
 and the accent). The Global card holds the Look, Corners, Tint colour, the icon pack and text size. The
