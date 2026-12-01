@@ -277,7 +277,8 @@ public class PlaceLayoutStoreTest {
         store.setWidgetColumns(PlaceOrientation.PORTRAIT, 99);
         store.setWidgetRows(PlaceOrientation.PORTRAIT, 0);
         PlaceLayout layout = store.resolve(PlaceOrientation.PORTRAIT);
-        assertEquals(8, layout.widgetColumns);
+        assertEquals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS, layout.widgetColumns);
         assertEquals(2, layout.widgetRows);
     }
 
