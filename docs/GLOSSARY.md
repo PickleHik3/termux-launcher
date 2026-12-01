@@ -663,7 +663,7 @@ _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 With Settings › Workspace › When the keyboard opens set to Fold into tabs, the row of tabs above the
 dock while the keyboard is up: the focused **window** takes the room and every other window of the
 Workspace is one tab, numbered by its place. A tap swaps that window in; closing the keyboard puts
-every window back as it was. Stay in place (the default) keeps the strips and slivers instead.
+every window back as it was. Fold into tabs is the default; Stay in place keeps the strips and slivers instead.
 _Avoid_: tab group (windows sharing one tile), tab strip, minimised
 
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):

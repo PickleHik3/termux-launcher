@@ -66,10 +66,10 @@ public final class WindowLook {
         /** The app id of Linux window {@code linuxId}; empty while unknown. */
         @NonNull String appIdOf(long linuxId);
 
-        /** What the other windows do when the keyboard opens (#487): stay in place unless set. */
+        /** What the other windows do when the keyboard opens (#487): fold into tabs unless set. */
         @NonNull
         default com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
-            return com.termux.app.tiling.KeyboardFold.Mode.STAY;
+            return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
         }
     }
 

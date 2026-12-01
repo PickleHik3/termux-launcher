@@ -1651,13 +1651,13 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Under the Terl desktop, what the other windows of a tiled Workspace do when the keyboard
-         * opens (#487, {@code windows.keyboard}): {@code stay} (the default) keeps them in place,
-         * covered; {@code fold} folds them into tabs above the dock while it is up.
+         * opens (#487, {@code windows.keyboard}): {@code fold} (the default) folds them into tabs
+         * above the dock while it is up; {@code stay} keeps them in place, covered.
          */
         public static final String KEY_TERL_WINDOWS_KEYBOARD = "terl_windows_keyboard";
         public static final String TERL_WINDOWS_KEYBOARD_STAY = "stay";
         public static final String TERL_WINDOWS_KEYBOARD_FOLD = "fold";
-        public static final String DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD = TERL_WINDOWS_KEYBOARD_STAY;
+        public static final String DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD = TERL_WINDOWS_KEYBOARD_FOLD;
 
         /**
          * Under the Terl desktop, the tools the control bar's bottom row holds for Home, a

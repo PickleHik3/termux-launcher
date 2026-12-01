@@ -14,7 +14,7 @@ import java.util.Map;
 /**
  * What the windows of a tiled Workspace do while the keyboard is up (#487, Settings › Workspace ›
  * When the keyboard opens). Stay in place covers them as {@link KeyboardRoom} does. Fold into
- * tabs gives the focused window the whole room above the keyboard, less a row of tabs at its
+ * tabs, the default, gives the focused window the whole room above the keyboard, less a row of tabs at its
  * bottom, just above the dock; every other window becomes one tab in that row, in the Workspace's
  * order, and its frame is hidden at the size it was laid out at, so its content neither resizes
  * nor restarts. A tap on a tab focuses its window, and the fold is worked out again for the new
@@ -41,10 +41,10 @@ public final class KeyboardFold {
     public enum Mode {
         STAY, FOLD;
 
-        /** The mode a stored value names; Stay in place for anything else. */
+        /** The mode a stored value names; Fold into tabs, the default, for anything else. */
         @NonNull
         public static Mode of(@Nullable String stored) {
-            return TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD.equals(stored) ? FOLD : STAY;
+            return TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY.equals(stored) ? STAY : FOLD;
         }
     }
 

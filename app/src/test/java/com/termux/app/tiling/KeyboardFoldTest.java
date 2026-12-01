@@ -215,7 +215,12 @@ public class KeyboardFoldTest {
     public void theStoredChoiceReadsAsAMode() {
         assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of("fold"));
         assertSame(KeyboardFold.Mode.STAY, KeyboardFold.Mode.of("stay"));
-        assertSame(KeyboardFold.Mode.STAY, KeyboardFold.Mode.of(null));
-        assertSame(KeyboardFold.Mode.STAY, KeyboardFold.Mode.of("sideways"));
+        // Fold into tabs is the default: unset or unknown folds.
+        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(null));
+        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of("sideways"));
+        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD));
+        assertSame(KeyboardFold.Mode.FOLD, com.termux.app.tiling.desktop.WindowLook.DEFAULT.keyboardMode());
     }
 }

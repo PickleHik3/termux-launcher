@@ -696,8 +696,8 @@ public final class SettingDeclarations {
         .saidAs("make Linux windows see-through").notOffered();
 
     /**
-     * What the other windows of a tiled Workspace do when the keyboard opens (#487): stay in place
-     * (the default), or fold into tabs above the dock while it is up. Not offered until the
+     * What the other windows of a tiled Workspace do when the keyboard opens (#487): fold into
+     * tabs above the dock while it is up (the default), or stay in place. Not offered until the
      * switch-over.
      */
     @NonNull
