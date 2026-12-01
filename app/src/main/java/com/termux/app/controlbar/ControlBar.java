@@ -1177,11 +1177,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSwitcher != null) mSwitcher.setOnOpenChanged(onChanged);
     }
 
-    /** A window picture arrived: an open Switcher shows it. */
-    public void onPictureArrived(long windowId) {
-        if (mSwitcher != null) mSwitcher.pictureArrived(windowId);
-    }
-
     /**
      * Gives the bar's search its A–Z rail (#437): pressing Search and sliding up raises
      * {@link com.termux.app.azrail.AzRail}; letting go on an app opens it.

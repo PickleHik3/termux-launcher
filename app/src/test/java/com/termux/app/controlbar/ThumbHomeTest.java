@@ -6,51 +6,14 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Home's side of the thumb switcher: the AI page as a place, and Home's pages as the sideways axis. */
+/** Home's side of the thumb switcher: the AI page beside Home's pages, all on the sideways axis. */
 public class ThumbHomeTest {
 
     @Test
-    public void theAiPageIsAPlaceOnlyWhileItIsOnAndHomeIsFirst() {
+    public void theAiPageStandsInHomesRowOnlyWhileItIsOnAndHomeIsFirst() {
         assertTrue(ThumbHome.offered(true, true));
         assertFalse(ThumbHome.offered(false, true));
         assertFalse(ThumbHome.offered(true, false));
-    }
-
-    @Test
-    public void theMatrixHasOneMorePlaceWithTheAiPageOn() {
-        assertEquals(3, ThumbHome.places(3, false));
-        assertEquals(4, ThumbHome.places(3, true));
-    }
-
-    @Test
-    public void withTheAiPageOnPlaceZeroIsAiAndHomeFollowsIt() {
-        assertTrue(ThumbHome.isAi(0, true));
-        assertFalse(ThumbHome.isAi(1, true));
-        assertEquals("Home reads its own row", 0, ThumbHome.rowOf(1, true));
-        assertEquals("Workspace 1 follows", 1, ThumbHome.rowOf(2, true));
-        assertEquals("the AI page reads Home's row", 0, ThumbHome.rowOf(0, true));
-    }
-
-    @Test
-    public void withTheAiPageOffPlacesAreTheRows() {
-        assertFalse(ThumbHome.isAi(0, false));
-        for (int i = 0; i < 3; i++) assertEquals(i, ThumbHome.rowOf(i, false));
-        assertEquals(2, ThumbHome.placeOf(2, false, false));
-    }
-
-    @Test
-    public void thePlaceOfTheFrontRowFollowsWhichHomePageIsInFront() {
-        assertEquals("Home in front", 1, ThumbHome.placeOf(0, true, false));
-        assertEquals("the AI page in front", 0, ThumbHome.placeOf(0, true, true));
-        assertEquals("a Workspace", 2, ThumbHome.placeOf(1, true, false));
-    }
-
-    @Test
-    public void placeAndRowRoundTripForEveryRow() {
-        for (int row = 1; row < 4; row++) {
-            assertEquals(row, ThumbHome.rowOf(ThumbHome.placeOf(row, true, false), true));
-        }
-        assertEquals(0, ThumbHome.rowOf(ThumbHome.placeOf(0, true, true), true));
     }
 
     @Test
