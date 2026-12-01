@@ -112,14 +112,26 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
          * an idle inhibitor (a video playing), and lets it sleep again.
          */
         default void keepScreenOn(boolean on) {}
+    }
+
+    /** What promoting a window to its own layer asks of the activity ({@link LinuxLayerSwap}). */
+    public interface LayerStage {
         /**
          * Something moves or composes the pages right now: the wall (drag, slide, Overview
          * settle), the keyboard's reveal swipe, a geometry transition or a layout session. A
-         * Linux window then stays on its TextureView ({@link LinuxLayerSwap}). True by default:
-         * a host that cannot tell never lets a window onto its own layer.
+         * Linux window then stays on its TextureView.
          */
-        default boolean motionInFlight() { return true; }
+        boolean motionInFlight();
+        /** Calls {@link #beforeDraw} before every drawn frame while {@code on}; never asks for a frame. */
+        void armBeforeDraw(boolean on);
     }
+
+    /** Without a stage nothing ever moves to its own layer. */
+    private static final LayerStage NO_STAGE = new LayerStage() {
+        @Override public boolean motionInFlight() { return true; }
+        @Override public void armBeforeDraw(boolean on) {}
+    };
+    @NonNull private LayerStage layerStage = NO_STAGE;
 
     /** One Linux window chip, in row order then the minimised ones. */
     public static final class Chip {
@@ -1144,6 +1156,17 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     // ---- promote at rest ------------------------------------------------------------------------
 
+    /** Where the layer swap hears of motion and checks each frame; null: never promote. */
+    public void setLayerStage(@Nullable LayerStage stage) {
+        if (stage == null) layer.reset();
+        layerStage = stage != null ? stage : NO_STAGE;
+    }
+
+    /** The frame pipeline's armed step: a promoted window leaves its layer before a frame that moves it. */
+    public void beforeDraw() {
+        layer.beforeDraw();
+    }
+
     /** Memory is short: a promoted window goes back to its TextureView and its layer's buffers go. */
     public void onTrimMemory() {
         layer.onTrimMemory();
@@ -1172,7 +1195,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 && v.getRotationX() == 0f && v.getRotationY() == 0f && v.getAlpha() == 1f
                 && (full || page.getAlpha() == 1f);
             out.cornersClear = full || cornersClear(v);
-            out.motion = revealed || carry != null || host.motionInFlight();
+            out.motion = revealed || carry != null || layerStage.motionInFlight();
             return true;
         }
 
@@ -1207,6 +1230,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             if (w == null) return;
             layerView.setOnTouchListener((lv, e) -> onTouch(w, e));
             layerView.setOnGenericMotionListener((lv, e) -> onGenericMotion(w, e));
+        }
+
+        @Override
+        public void armBeforeDraw(boolean on) {
+            layerStage.armBeforeDraw(on);
         }
     };
 

@@ -16,7 +16,6 @@ import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -41,7 +40,7 @@ import java.util.Set;
  * ({@code onSurfacePresented}); only then is the TextureView made INVISIBLE, which also stops its
  * frame listener. No frame within {@link LinuxLayerPolicy#PROMOTE_BACKSTOP_MS}: the host goes back
  * to the TextureView, the layer is removed and this window is never promoted again.</li>
- * <li><b>Demote.</b> Decided synchronously, before a frame draws (a pre-draw check while promoted,
+ * <li><b>Demote.</b> Decided synchronously, before a frame draws (the frame pipeline's armed step while promoted,
  * or a direct call): the host is re-pointed at the TextureView's own Surface. The layer stays up,
  * holding the last frame and following the view's position and scale, until the TextureView's
  * queue has a fresh frame: an INVISIBLE TextureView listens to nothing, so this listens on its
@@ -56,7 +55,7 @@ import java.util.Set;
  * 10 MB each full-screen on a 1080 x 2400 phone) beside the TextureView's last image, which it
  * holds today anyway. All of it goes with the layer on demotion, trim or the window's end.
  */
-final class LinuxLayerSwap implements SurfaceHolder.Callback, ViewTreeObserver.OnPreDrawListener,
+final class LinuxLayerSwap implements SurfaceHolder.Callback,
         View.OnAttachStateChangeListener, SurfaceTexture.OnFrameAvailableListener {
 
     private static final String LOG_TAG = "TLWayland";
@@ -76,6 +75,8 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback, ViewTreeObserver.O
         void retarget(long id, @Nullable Surface surface, int token);
         /** Gives the layer the window's touch and pointer handling: an INVISIBLE TextureView takes none. */
         void dressLayer(long id, @NonNull View layer);
+        /** Runs {@link #beforeDraw} before every drawn frame while {@code on} (the frame pipeline's armed step). */
+        void armBeforeDraw(boolean on);
     }
 
     private static final int IDLE = 0;
@@ -101,8 +102,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback, ViewTreeObserver.O
     private int tokens;
     /** The TextureView's queue is listened to (demoting). */
     @Nullable private SurfaceTexture listened;
-    /** Where the pre-draw check was added, to take it off the same observer. */
-    @Nullable private ViewTreeObserver observer;
     /**
      * A layer whose TextureView shows again: removed once the frame that draws the TextureView
      * over its hole is committed, so the hole never shows without the layer under it.
@@ -282,8 +281,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback, ViewTreeObserver.O
         // Below the TextureView: its hole is covered until the layer has a frame.
         parent.addView(s, parent.indexOfChild(t),
             new FrameLayout.LayoutParams((FrameLayout.LayoutParams) t.getLayoutParams()));
-        observer = t.getViewTreeObserver();
-        observer.addOnPreDrawListener(this);
+        host.armBeforeDraw(true);
         t.addOnAttachStateChangeListener(this);
         main.postDelayed(promoteBackstop, LinuxLayerPolicy.PROMOTE_BACKSTOP_MS);
     }
@@ -378,9 +376,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback, ViewTreeObserver.O
         texture = null;
         layer = null;
         token = 0;
-        ViewTreeObserver o = observer;
-        observer = null;
-        if (o != null && o.isAlive()) o.removeOnPreDrawListener(this);
+        host.armBeforeDraw(false);
         if (t != null) {
             t.removeOnAttachStateChangeListener(this);
             if (t.getVisibility() != View.VISIBLE) t.setVisibility(View.VISIBLE);
@@ -412,10 +408,9 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback, ViewTreeObserver.O
 
     // ---- the view's frames and life -------------------------------------------------------------
 
-    /** Every launcher frame while held: the first frame of any motion demotes before it draws. */
-    @Override
-    public boolean onPreDraw() {
-        if (state != PROMOTING && state != PROMOTED) return true;
+    /** Before every drawn launcher frame while held: the first frame of any motion demotes before it draws. */
+    void beforeDraw() {
+        if (state != PROMOTING && state != PROMOTED) return;
         TextureView t = texture;
         SurfaceView s = layer;
         boolean ok = t != null && s != null && host.facts(id, inputs)
@@ -423,7 +418,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback, ViewTreeObserver.O
             && s.getLeft() == t.getLeft() && s.getTop() == t.getTop()
             && s.getRight() == t.getRight() && s.getBottom() == t.getBottom();
         if (!ok) demote();
-        return true;
     }
 
     @Override

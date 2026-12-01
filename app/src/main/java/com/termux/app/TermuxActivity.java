@@ -2606,6 +2606,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_SETTLE, this::flushLandedFrameSettle);
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_FRONT, mPages::applyFront);
         mFrames.bind(com.termux.app.window.FrameStep.GEOMETRY, mGeometryHost::runBookedFrame);
+        mFrames.bind(com.termux.app.window.FrameStep.LINUX_LAYER, () -> {
+            if (mLinuxWindows != null) mLinuxWindows.beforeDraw();
+        });
         mPages.setHomeDefault(() -> mPaneWallController != null
             && mPaneWallController.goToHomePageOne(isVisible()));
         // The pages' glass lives in the glass service as long as the pages are registered, and
@@ -33756,13 +33759,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void keepScreenOn(boolean on) {
                     mScreenOnReasons.set(com.termux.app.window.ScreenOnReasons.LINUX_WINDOW, on);
                 }
-                @Override public boolean motionInFlight() {
-                    com.termux.app.wall.PaneWallLayout wall =
-                        mPaneWallController == null ? null : mPaneWallController.wall();
-                    return wall == null || wall.isMoving() || wall.isRevealingKeyboard()
-                        || mGeometry.isSettling() || mLayoutEditor.isActive();
-                }
             });
+        mLinuxWindows.setLayerStage(new com.termux.app.wayland.LinuxWindowsController.LayerStage() {
+            @Override public boolean motionInFlight() {
+                com.termux.app.wall.PaneWallLayout wall =
+                    mPaneWallController == null ? null : mPaneWallController.wall();
+                return wall == null || wall.isMoving() || wall.isRevealingKeyboard()
+                    || mGeometry.isSettling() || mLayoutEditor.isActive();
+            }
+            @Override public void armBeforeDraw(boolean on) {
+                mFrames.arm(com.termux.app.window.FrameStep.LINUX_LAYER, on);
+            }
+        });
         mLinuxWindows.setWindowMenuListener(this::showLinuxWindowControls);
         mLinuxWindows.setReplayEndedListener(() -> {
             if (mTilingDesktop != null) mTilingDesktop.linuxReplayEnded();
