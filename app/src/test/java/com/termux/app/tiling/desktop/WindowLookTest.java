@@ -103,7 +103,8 @@ public class WindowLookTest {
         assertEquals(20, spec.blurRadiusDp);
         assertEquals(0.46f, spec.tintAlpha, 1e-6f);
         assertEquals(false, spec.rim);
-        assertEquals(4, spec.grainPercent);
+        // The grain is the Blur stop's, not Global's (#498).
+        assertEquals(com.termux.app.look.TerlBlurStops.grainPercent(20), spec.grainPercent);
         assertEquals(spec, WindowLook.groundSpec(global, 20, 46));
         // A shell's ground leaves the tint to its pane: none here.
         assertEquals(0f, WindowLook.groundSpec(global, 20, 0).tintAlpha, 0f);

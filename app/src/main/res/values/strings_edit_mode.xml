@@ -65,6 +65,8 @@
     <string name="edit_mode_theme_black">Black</string>
     <string name="edit_mode_colours_from_wallpaper">Colours from wallpaper</string>
     <string name="edit_mode_dp">%1$d</string>
+    <!-- A Blur row's value: its stop of the eight, as "4 of 8" (#498). -->
+    <string name="edit_mode_stop_of">%1$d of %2$d</string>
     <string name="edit_mode_card_home">Home</string>
     <string name="edit_mode_home_chip">Home</string>
     <string name="edit_mode_home_off">Home is off</string>

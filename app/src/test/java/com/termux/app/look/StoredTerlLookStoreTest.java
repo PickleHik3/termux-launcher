@@ -70,7 +70,44 @@ public class StoredTerlLookStoreTest {
         assertEquals(100, store.value(TerlSurface.WINDOWS, TerlProperty.OPACITY));
         assertEquals(0, store.value(TerlSurface.WINDOWS, TerlProperty.BLUR));
         store.setCustomValue(TerlProperty.BLUR, 99);
-        assertEquals(48, store.customValue(TerlProperty.BLUR));
+        // Past the last stop: the last stop.
+        assertEquals(TerlBlurStops.blurDpOf(TerlBlurStops.COUNT - 1), store.customValue(TerlProperty.BLUR));
+    }
+
+    @Test
+    public void blurIsWrittenOnItsNearestStop() {
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.BLUR, 30);
+        assertEquals(31, store.value(TerlSurface.CONTROL_BAR, TerlProperty.BLUR));
+        store.setCustomValue(TerlProperty.BLUR, 13);
+        assertEquals(12, store.customValue(TerlProperty.BLUR));
+        // Opacity has no stops.
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY, 33);
+        assertEquals(33, store.value(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY));
+    }
+
+    @Test
+    public void aBlurStoredBeforeTheStopsReadsAsItsNearestStop() {
+        // An install that kept any number of dp: it reads as the stop nearest it, no more than one
+        // stop from what it showed, and the stored number is left as it is.
+        for (int dp = TerlProperty.BLUR.min; dp <= TerlProperty.BLUR.max; dp++) {
+            backing.putInt(StoredTerlLookStore.PREFIX + "own.keyboard.blur", dp);
+            backing.putInt(StoredTerlLookStore.PREFIX + "custom.blur", dp);
+            store.pick(TerlLookStore.CUSTOM, true);
+            backing.putInt(StoredTerlLookStore.PREFIX + "own.keyboard.blur", dp);
+            int seen = store.value(TerlSurface.KEYBOARD, TerlProperty.BLUR);
+            assertEquals(TerlBlurStops.snap(dp), seen);
+            assertEquals(TerlBlurStops.snap(dp), store.global(TerlProperty.BLUR));
+            // Never more than one stop from what it showed (TerlBlurStopsTest holds the nearness).
+            assertEquals(TerlBlurStops.stopOf(dp), TerlBlurStops.stopOf(seen));
+            assertEquals(dp, backing.getInt(StoredTerlLookStore.PREFIX + "own.keyboard.blur", -1));
+        }
+    }
+
+    @Test
+    public void everyShippedLookSitsOnAStop() {
+        for (TerlLookSource.Look look : TerlLooks.shipped().looks()) {
+            assertEquals(look.id, TerlBlurStops.snap(look.blur), look.blur);
+        }
     }
 
     @Test
@@ -113,7 +150,7 @@ public class StoredTerlLookStoreTest {
         assertFalse(asked.applied);
         assertEquals(2, asked.clears.size());
         assertEquals("look.control-bar.blur", asked.clears.get(0).id());
-        assertEquals(30, asked.clears.get(0).value);
+        assertEquals(31, asked.clears.get(0).value);
         assertEquals("look.windows.opacity", asked.clears.get(1).id());
         assertEquals(before, store.look());
         assertTrue(store.holdsOwn(TerlSurface.CONTROL_BAR, TerlProperty.BLUR));
