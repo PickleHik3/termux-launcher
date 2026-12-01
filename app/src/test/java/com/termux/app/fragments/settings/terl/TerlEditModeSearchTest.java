@@ -57,7 +57,7 @@ public class TerlEditModeSearchTest {
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
         assertEquals("GLOBAL", editModeHit("margin", "Margin").card);
-        assertEquals("WALLPAPER", editModeHit("dim", "Dim").card);
+        assertEquals("WALLPAPER", editModeHit("dim", "Dim behind windows").card);
         assertEquals("HOME", editModeHit("columns", "Columns").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom opacity").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom blur").card);
