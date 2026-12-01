@@ -8,6 +8,7 @@ pub mod activation;
 pub mod clipboard;
 pub mod compose;
 pub mod geometry;
+pub mod handover;
 pub mod held;
 pub mod idle;
 pub mod keymap;

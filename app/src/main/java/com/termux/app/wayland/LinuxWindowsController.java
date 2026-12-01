@@ -20,10 +20,7 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
-import android.graphics.PixelFormat;
 import android.view.Surface;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -115,6 +112,13 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
          * an idle inhibitor (a video playing), and lets it sleep again.
          */
         default void keepScreenOn(boolean on) {}
+        /**
+         * Something moves or composes the pages right now: the wall (drag, slide, Overview
+         * settle), the keyboard's reveal swipe, a geometry transition or a layout session. A
+         * Linux window then stays on its TextureView ({@link LinuxLayerSwap}). True by default:
+         * a host that cannot tell never lets a window onto its own layer.
+         */
+        default boolean motionInFlight() { return true; }
     }
 
     /** One Linux window chip, in row order then the minimised ones. */
@@ -140,7 +144,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     }
 
     /** One app window the host reported. */
-    private final class Win implements TextureView.SurfaceTextureListener, SurfaceHolder.Callback {
+    private final class Win implements TextureView.SurfaceTextureListener {
         final long id;
         /** Frames the TextureView picked up, for the trace counter. */
         private long texFrames;
@@ -189,11 +193,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         @Nullable LinuxWindowPageView paneFrame;
         /** Where it stood when it was minimised ({@link Host#placeOf}); null for none. */
         @Nullable Object placeWhenMinimised;
-        /** A TextureView; a SurfaceView only under {@link LinuxSurfaceSpike}. */
+        /** Its TextureView; while promoted a SurfaceView stands below it ({@link LinuxLayerSwap}). */
         @Nullable View view;
+        /** The TextureView's Surface, kept while its texture lives (the swap re-points the host at it). */
         @Nullable Surface surface;
-        /** Spike: the SurfaceView's surface arrived and is not yet handed to the host. */
-        private boolean surfaceFresh;
+        /** The host told that this window's posted pixels are all opaque ({@code onWindowOpaque}). */
+        boolean opaque;
         int sentWidth;
         int sentHeight;
         float sentScale;
@@ -262,82 +267,15 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         View view() {
             View v = view;
             if (v == null) {
-                v = LinuxSurfaceSpike.enabled(context) ? surfaceView() : null;
-                if (v == null) {
-                    TextureView t = new TextureView(context);
-                    t.setOpaque(false);
-                    t.setSurfaceTextureListener(this);
-                    v = t;
-                }
+                TextureView t = new TextureView(context);
+                t.setOpaque(false);
+                t.setSurfaceTextureListener(this);
+                v = t;
                 v.setOnTouchListener((tv, e) -> onTouch(this, e));
                 v.setOnGenericMotionListener((tv, e) -> onGenericMotion(this, e));
                 view = v;
             }
             return v;
-        }
-
-        /**
-         * Spike ({@link LinuxSurfaceSpike}): a SurfaceView, its own SurfaceFlinger layer below the
-         * launcher's window, seen through the hole its view punches. A window over another
-         * (a dialog, a floating window, a layer surface) rides one step higher (media overlay)
-         * so it stays above a Main window's layer. Translucent, as the TextureView is not opaque.
-         * The host's {@code ANativeWindow_setBuffersGeometry} sets scale-to-window, so the
-         * client's buffer is scaled to the view as the TextureView scales it: no fixed size.
-         * Null when it cannot be made: the window then takes the TextureView.
-         */
-        @Nullable
-        private View surfaceView() {
-            try {
-                SurfaceView s = new SurfaceView(context);
-                if (parentId != 0 || floating || layer) s.setZOrderMediaOverlay(true);
-                SurfaceHolder holder = s.getHolder();
-                holder.setFormat(PixelFormat.TRANSLUCENT);
-                holder.addCallback(this);
-                Log.i(LOG_TAG, "spike: window " + id + " on a SurfaceView");
-                return s;
-            } catch (RuntimeException e) {
-                Log.w(LOG_TAG, "spike: no SurfaceView for window " + id + "; TextureView", e);
-                return null;
-            }
-        }
-
-        @Override
-        public void surfaceCreated(@NonNull SurfaceHolder holder) {
-            Surface s = holder.getSurface();
-            if (s == null || !s.isValid()) return;
-            surface = s;
-            surfaceFresh = true;
-        }
-
-        /** Always follows surfaceCreated; the first one hands the surface over as the TextureView's available does. */
-        @Override
-        public void surfaceChanged(@NonNull SurfaceHolder holder, int format, int w, int h) {
-            if (surface == null) surfaceCreated(holder);
-            if (surface == null) return;
-            boolean fresh = surfaceFresh;
-            surfaceFresh = false;
-            if (service == null) return;
-            try {
-                sendConfigure(this, w, h);
-                if (fresh) {
-                    service.setSurface(id, surface);
-                    service.setVisible(id, floating ? overShown : inPane ? paneDrawing(this) : front);
-                }
-            } catch (RemoteException ignored) {
-            }
-        }
-
-        @Override
-        public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-            if (service != null) {
-                try {
-                    service.setSurface(id, null);
-                } catch (RemoteException ignored) {
-                }
-            }
-            // The SurfaceView owns its Surface: not released here. The host keeps the last frame.
-            surface = null;
-            surfaceFresh = false;
         }
 
         @Override
@@ -382,6 +320,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             if (Build.VERSION.SDK_INT >= 29 && Trace.isEnabled()) {
                 Trace.setCounter("Wl.texFrames:" + id, ++texFrames);
             }
+            LinuxWindowsController.this.layer.onTextureFrame(id);
         }
     }
 
@@ -389,6 +328,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @NonNull private final Host host;
     @NonNull private LinuxPaneHost paneHost = new LinuxPaneHost() {};
     @NonNull private final LinuxWindowPageView page;
+    /** Promote at rest: the one settled window on its own layer, behind a debug switch. */
+    @NonNull private final LinuxLayerSwap layer;
     private final Handler main = new Handler(Looper.getMainLooper());
     /** The compositor's process id (onAttached), 0 before it said. */
     private int hostPid;
@@ -579,6 +520,21 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
+        public void onSurfacePresented(long id, int token) {
+            main.post(() -> layer.onPresented(id, token));
+        }
+
+        @Override
+        public void onWindowOpaque(long id, boolean opaque) {
+            main.post(() -> {
+                Win w = windows.get(id);
+                if (w == null || w.opaque == opaque) return;
+                w.opaque = opaque;
+                layer.recheck();
+            });
+        }
+
+        @Override
         public void onXDisplay(String display) {}
 
         @Override
@@ -712,6 +668,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             rebuildChips();
             host.attentionChanged();
         });
+        this.layer = new LinuxLayerSwap(context, layerHost);
     }
 
     /** The one view every Linux page shows; also the page registered for them. */
@@ -833,7 +790,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     @Nullable
     private Bitmap pictureOf(@Nullable Win w) {
-        // A SurfaceView (spike) has no picture to give: the step shows none.
+        // On its own layer the TextureView holds only the frame from before the promotion: no
+        // stale picture; the window goes back to its TextureView and the step shows none.
+        if (w != null && layer.onLayer(w.id)) {
+            layer.demoteFor(w.id);
+            return null;
+        }
         TextureView v = w != null && w.view instanceof TextureView ? (TextureView) w.view : null;
         if (v == null || !v.isAvailable() || v.getWidth() <= 0 || v.getHeight() <= 0) return null;
         try {
@@ -1099,6 +1061,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private void windowDestroyed(long id) {
         Win w = windows.get(id);
         if (w == null) return;
+        layer.windowGone(id);
         if (fullscreen.gone(id)) hideReveal();
         detachViews(w);
         if (w.cursor != null) w.cursor.hide();
@@ -1163,6 +1126,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     private void hostGone() {
         boolean had = windows.size() > 0;
+        layer.reset();
         unlink();
         service = null;
         dropWindows(false);
@@ -1176,6 +1140,102 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         } catch (RuntimeException ignored) {
         }
         binder = null;
+    }
+
+    // ---- promote at rest ------------------------------------------------------------------------
+
+    /** Memory is short: a promoted window goes back to its TextureView and its layer's buffers go. */
+    public void onTrimMemory() {
+        layer.onTrimMemory();
+    }
+
+    /** The facts {@link LinuxLayerPolicy} decides on, from their owners; no allocation. */
+    private final LinuxLayerSwap.Host layerHost = new LinuxLayerSwap.Host() {
+        @Override
+        public boolean facts(long id, @NonNull LinuxLayerPolicy.Inputs out) {
+            Win w = windows.get(id);
+            View v = w == null ? null : w.view;
+            if (v == null) return false;
+            boolean full = id == fullscreen.fullscreenId();
+            View parent = v.getParent() instanceof View ? (View) v.getParent() : null;
+            out.shown = front && service != null && w.surface != null && parent != null
+                && v.isAttachedToWindow() && parent.isShown()
+                && (full || w == shownWindow() && nearFrontOrAttached(v));
+            out.mainWindow = (w.windowClass == ILinuxWindows.WINDOW_CLASS_MAIN || w.isFixed())
+                && !w.floating && !w.inPane && !w.inFloat && !w.layer && w.parentId == 0
+                && (w.inRow || full) && w.kind() == LinuxWindowMenuItems.Kind.APP
+                && !WaylandDesktopServer.isRootfulTitle(w.title);
+            out.alone = aloneOnScreen(w);
+            out.opaque = w.opaque;
+            out.plainTransform = v.getScaleX() == 1f && v.getScaleY() == 1f
+                && v.getTranslationX() == 0f && v.getTranslationY() == 0f && v.getRotation() == 0f
+                && v.getRotationX() == 0f && v.getRotationY() == 0f && v.getAlpha() == 1f
+                && (full || page.getAlpha() == 1f);
+            out.cornersClear = full || cornersClear(v);
+            out.motion = revealed || carry != null || host.motionInFlight();
+            return true;
+        }
+
+        @Nullable
+        @Override
+        public TextureView textureOf(long id) {
+            Win w = windows.get(id);
+            return w != null && w.view instanceof TextureView ? (TextureView) w.view : null;
+        }
+
+        @Nullable
+        @Override
+        public Surface textureSurface(long id) {
+            Win w = windows.get(id);
+            return w == null ? null : w.surface;
+        }
+
+        @Override
+        public void retarget(long id, @Nullable Surface surface, int token) {
+            ILinuxWindows s = service;
+            if (s == null) return;
+            try {
+                if (token != 0) s.setSurfaceTagged(id, surface, token);
+                else s.setSurface(id, surface);
+            } catch (RemoteException ignored) {
+            }
+        }
+
+        @Override
+        public void dressLayer(long id, @NonNull View layerView) {
+            Win w = windows.get(id);
+            if (w == null) return;
+            layerView.setOnTouchListener((lv, e) -> onTouch(w, e));
+            layerView.setOnGenericMotionListener((lv, e) -> onGenericMotion(w, e));
+        }
+    };
+
+    /** The window's view stands in the Linux page's slot (the page is in front or next to it). */
+    private boolean nearFrontOrAttached(@NonNull View v) {
+        return v.getParent() == page.slot();
+    }
+
+    /** No dialog, floating window or layer surface of the host shows beside {@code w}. */
+    private boolean aloneOnScreen(@NonNull Win w) {
+        for (int i = 0; i < windows.size(); i++) {
+            Win o = windows.valueAt(i);
+            if (o == w) continue;
+            if ((o.floating || o.layer) && o.overShown) return false;
+            if (o.parentId == w.id && o.view != null && o.view.getParent() != null) return false;
+        }
+        return true;
+    }
+
+    /** The view's rect in the page meets none of the page's rounded corners. */
+    private boolean cornersClear(@NonNull View v) {
+        FrameLayout slot = page.slot();
+        if (v.getParent() != slot) return false;
+        float radius = page.layerCornerRadiusPx();
+        if (radius < 0f) return false;
+        int l = slot.getLeft() + v.getLeft();
+        int t = slot.getTop() + v.getTop();
+        return LinuxLayerPolicy.clearOfCorners(l, t, l + v.getWidth(), t + v.getHeight(),
+            page.getWidth(), page.getHeight(), radius);
     }
 
     // ---- WallLinux ------------------------------------------------------------------------------
@@ -1269,6 +1329,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         FrameLayout slot = slotOf(w);
         View v = w.view();
         if (v.getParent() != slot) {
+            layer.demoteNow(w.id);
             if (w.placedAtDrawn()) {
                 // Laid out at its drawn size by placeFixed.
                 slot.addView(v, 0, new FrameLayout.LayoutParams(0, 0, Gravity.CENTER));
@@ -1290,6 +1351,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     /** Takes {@code w}'s views (and its dialogs') out: their textures, and so their buffers, go. */
     private void detachViews(@NonNull Win w) {
+        layer.demoteNow(w.id);
         removeView(w.view);
         for (int i = 0; i < windows.size(); i++) {
             Win d = windows.valueAt(i);
@@ -1658,6 +1720,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         syncFullscreen();
         rebuildChips();
         resolvePendingRail();
+        layer.recheck();
     }
 
     @NonNull
@@ -2078,6 +2141,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (!(layer instanceof FrameLayout)) return;
         View v = w.view();
         if (v.getParent() != layer) {
+            this.layer.demoteNow(w.id);
             removeView(v);
             layer.addView(v, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -2096,6 +2160,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         hideReveal();
         edgeSwipe = false;
         if (w.view != null) w.view.setOnApplyWindowInsetsListener(null);
+        layer.demoteNow(w.id);
         removeView(w.view);
         if (w.inRow && w.id == boundId && nearFront || w.inPane) attachViews(w);
     }

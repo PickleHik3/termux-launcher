@@ -55,6 +55,8 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         int[] iconPixels;
         /** A layer surface's placement, for replay: {anchor, keyboard, top, right, bottom, left, width, height}; null for none. */
         int[] layer;
+        /** The posted pixels are all opaque, as last told; false until told. */
+        boolean opaque;
     }
 
     private interface Call {
@@ -133,7 +135,12 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
 
         @Override
         public void setSurface(long id, Surface surface) {
-            if (mRunning) WaylandHost.nativeSetSurface(id, surface);
+            setSurfaceTagged(id, surface, 0);
+        }
+
+        @Override
+        public void setSurfaceTagged(long id, Surface surface, int token) {
+            if (mRunning) WaylandHost.nativeSetSurface(id, surface, token);
             // Native holds its own reference to the window now.
             if (surface != null) surface.release();
         }
@@ -403,7 +410,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
     /** The last listener died: detach every Surface, so the host stops drawing into dead queues. */
     private void detachIfNobodyListens() {
         if (!mRunning || mCallbacks.getRegisteredCallbackCount() > 0) return;
-        for (int i = 0; i < mWindows.size(); i++) WaylandHost.nativeSetSurface(mWindows.keyAt(i), null);
+        for (int i = 0; i < mWindows.size(); i++) WaylandHost.nativeSetSurface(mWindows.keyAt(i), null, 0);
     }
 
     private void setState(int state, String message) {
@@ -431,6 +438,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
                     callback.onWindowLayer(id, l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
                 }
                 if (w.note != null) callback.onWindowNote(id, w.note);
+                if (w.opaque) callback.onWindowOpaque(id, true);
             }
             LongSparseArray<LinuxAppChildren.Child> live = mChildren.live();
             for (int i = 0; i < live.size(); i++) {
@@ -538,6 +546,20 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
     public void onIdleInhibit(long id, boolean inhibited) {
         if (!mRunning || mWindows.get(id) == null) return;
         broadcast(cb -> cb.onIdleInhibit(id, inhibited));
+    }
+
+    @Override
+    public void onSurfacePresented(long id, int token) {
+        if (!mRunning || mWindows.get(id) == null) return;
+        broadcast(cb -> cb.onSurfacePresented(id, token));
+    }
+
+    @Override
+    public void onWindowOpaque(long id, boolean opaque) {
+        Window w = mWindows.get(id);
+        if (!mRunning || w == null) return;
+        w.opaque = opaque;
+        broadcast(cb -> cb.onWindowOpaque(id, opaque));
     }
 
     @Override

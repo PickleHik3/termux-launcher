@@ -159,6 +159,15 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
         return Math.max(0, pageHeight - LinuxWindowRow.slotTopPx(topInsetPx));
     }
 
+    /**
+     * The corner radius the page rounds its window with, for a window on its own layer, which
+     * no outline reaches; -1 when the page is not its own (a pane of a split, or bare under the
+     * desktop), where it cannot tell.
+     */
+    float layerCornerRadiusPx() {
+        return embedded || bare || floating ? -1f : radiusPx;
+    }
+
     /** Where the controller puts the bound window's views. */
     @NonNull
     FrameLayout slot() {

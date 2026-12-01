@@ -12283,6 +12283,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // The frozen pages pictures of the glass go at the same levels and when the UI hides.
         if (mLiveBackdrop != null) mLiveBackdrop.trimPages(level);
+        // A Linux window on its own layer goes back to its TextureView; the layer's buffers go.
+        if (mLinuxWindows != null) mLinuxWindows.onTrimMemory();
         // Live window residency (section 4.8): views beyond the adjacent ring, and from
         // RUNNING_LOW every place but the one in front, let go; the shells keep running.
         if (mTilingDesktop != null) {
@@ -33753,6 +33755,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull @Override public com.termux.app.page.PageHost pageHost() { return mPageHost; }
                 @Override public void keepScreenOn(boolean on) {
                     mScreenOnReasons.set(com.termux.app.window.ScreenOnReasons.LINUX_WINDOW, on);
+                }
+                @Override public boolean motionInFlight() {
+                    com.termux.app.wall.PaneWallLayout wall =
+                        mPaneWallController == null ? null : mPaneWallController.wall();
+                    return wall == null || wall.isMoving() || wall.isRevealingKeyboard()
+                        || mGeometry.isSettling() || mLayoutEditor.isActive();
                 }
             });
         mLinuxWindows.setWindowMenuListener(this::showLinuxWindowControls);

@@ -31,6 +31,8 @@ struct Methods {
     attention: JStaticMethodID,
     icon: JStaticMethodID,
     layer: JStaticMethodID,
+    presented: JStaticMethodID,
+    opaque: JStaticMethodID,
 }
 
 pub struct JavaCallbacks {
@@ -72,6 +74,10 @@ pub trait HostEvents {
     /// the `LAYER_*` constants, `margins` in px as top, right, bottom, left, `size` the px the
     /// surface was configured with.
     fn window_layer(&mut self, id: i64, anchor: i32, keyboard: i32, margins: [i32; 4], size: (i32, i32));
+    /// The first frame reached the Surface the launcher handed over with `token`.
+    fn surface_presented(&mut self, id: i64, token: i32);
+    /// The window's posted pixels became all opaque (`opaque`) or not; told on a change only.
+    fn window_opaque(&mut self, id: i64, opaque: bool);
 }
 
 impl JavaCallbacks {
@@ -94,6 +100,8 @@ impl JavaCallbacks {
             attention: env.get_static_method_id(&local, "onAttention", "(JZ)V")?,
             icon: env.get_static_method_id(&local, "onWindowIcon", "(JLjava/lang/String;I[I)V")?,
             layer: env.get_static_method_id(&local, "onWindowLayer", "(JIIIIIIII)V")?,
+            presented: env.get_static_method_id(&local, "onSurfacePresented", "(JI)V")?,
+            opaque: env.get_static_method_id(&local, "onWindowOpaque", "(JZ)V")?,
         };
         let class = env.new_global_ref(&local)?;
         Ok(JavaCallbacks { vm: env.get_java_vm()?, class, methods })
@@ -248,6 +256,17 @@ impl HostEvents for AttachedCallbacks {
                 jvalue { i: size.1 },
             ])
         });
+    }
+
+    fn surface_presented(&mut self, id: i64, token: i32) {
+        let m = self.methods.presented;
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { i: token }]));
+    }
+
+    fn window_opaque(&mut self, id: i64, opaque: bool) {
+        let m = self.methods.opaque;
+        let flag = if opaque { JNI_TRUE } else { JNI_FALSE };
+        call(&mut self.env, &self.class, m, |_| Ok(vec![jvalue { j: id }, jvalue { z: flag }]));
     }
 }
 

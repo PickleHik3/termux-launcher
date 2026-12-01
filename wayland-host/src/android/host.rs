@@ -143,7 +143,8 @@ pub struct TouchPoints {
 
 /// What Java asks of the compositor thread. Times are Android uptime milliseconds.
 pub enum Command {
-    SetWindow { id: i64, window: Option<NativeWindow> },
+    /// `token`: told back once the first frame reached the Surface (`HostEvents::surface_presented`); 0 for none.
+    SetWindow { id: i64, window: Option<NativeWindow>, token: i32 },
     Configure { id: i64, width: i32, height: i32, scale: f64 },
     /// The size, in px, and scale a new full-page window gets: its first configure uses it
     /// while it has no view yet.
@@ -468,6 +469,10 @@ pub struct Toplevel {
     icon: crate::toplevel_icon::WindowIcon,
     /// `xdg_toplevel_icon_v1.set_icon` came in: the next root commit reads the icon.
     icon_asked: bool,
+    /// What the launcher waits to hear about this window's posts (a Surface hand-over, opacity).
+    handover: crate::handover::Handover,
+    /// The last post's pixels were all opaque (an X format, one surface); read right after a post.
+    posted_opaque: bool,
     /// Presentation feedback of the frames committed and not yet posted, with the surface each
     /// belongs to: answered when the toplevel next posts, discarded when that never comes.
     feedback: Vec<(WlSurface, PresentationFeedbackCallback)>,
@@ -1115,7 +1120,7 @@ impl State {
 
     fn handle_command(&mut self, cmd: Command) {
         match cmd {
-            Command::SetWindow { id, window } => self.set_window(id, window),
+            Command::SetWindow { id, window, token } => self.set_window(id, window, token),
             Command::Configure { id, width, height, scale } => self.configure(id, width, height, scale),
             Command::PageSize { width, height, scale } => {
                 self.page = (width > 0 && height > 0).then_some(((width, height), scale));
@@ -1136,10 +1141,11 @@ impl State {
         }
     }
 
-    fn set_window(&mut self, id: i64, window: Option<NativeWindow>) {
+    fn set_window(&mut self, id: i64, window: Option<NativeWindow>, token: i32) {
         let Some(i) = self.toplevel_index(id) else { return };
         let has_window = window.is_some();
         self.toplevels[i].window = window;
+        self.toplevels[i].handover.set_target(token, has_window);
         if has_window {
             self.request_frame_rate(i);
             // A fresh Surface is blank: show the held buffer on the next tick.
@@ -1149,6 +1155,23 @@ impl State {
             }
         }
         self.schedule();
+    }
+
+    /// After a post reached toplevel `i`'s Surface: the launcher hears the hand-over token it waits
+    /// for (once) and the posted pixels' opacity when it changed.
+    fn tell_handover(&mut self, i: usize) {
+        let t = &mut self.toplevels[i];
+        let (id, announced) = (t.id, t.announced);
+        let (token, opaque) = t.handover.posted(t.posted_opaque);
+        if !announced {
+            return;
+        }
+        if let Some(opaque) = opaque {
+            self.events.window_opaque(id, opaque);
+        }
+        if let Some(token) = token {
+            self.events.surface_presented(id, token);
+        }
     }
 
     /// Tells Android the rate the host paces at for toplevel `i`'s window, when it has one.
@@ -1765,6 +1788,7 @@ impl State {
         if !buffer.is_alive() {
             return;
         }
+        let frames_before = self.toplevels[i].stats.frames;
         let posted = if self.toplevels[i].parts.is_empty() {
             // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
@@ -1785,6 +1809,10 @@ impl State {
                 }
             }
             self.present_feedback(i);
+            // Only a frame that reached the Surface counts (no window or an unreadable buffer posts none).
+            if self.toplevels[i].stats.frames != frames_before {
+                self.tell_handover(i);
+            }
         } else {
             self.discard_feedback(i);
         }
@@ -2213,6 +2241,8 @@ impl State {
             let limit = frame_limit_of(t, output);
             lwarn!("toplevel {id}: view {}x{} is over the limit {}x{}; showing its top-left part", full.0, full.1, limit.0, limit.1);
         }
+        // A tree's composed frame is never taken as opaque: its parts may leave pixels clear.
+        t.posted_opaque = false;
         t.content = (origin.0, origin.1, canvas.0 as f64 / k.0, canvas.1 as f64 / k.1);
         t.shown = ((origin.0 * k.0).round() as i32, (origin.1 * k.1).round() as i32, canvas.0, canvas.1);
         let result = match t.window.as_mut() {
@@ -2473,6 +2503,8 @@ impl State {
             urgent: false,
             icon: Default::default(),
             icon_asked: false,
+            handover: Default::default(),
+            posted_opaque: false,
             feedback: Vec::new(),
             window: None,
             visible: true,
@@ -2861,6 +2893,7 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
         lwarn!("toplevel {id}: frame {}x{} is over the limit {}x{}; showing its top-left part", full.2, full.3, limit.0, limit.1);
     }
     t.buffer_size = (desc.width, desc.height);
+    t.posted_opaque = desc.format.opaque;
     t.shown = shown;
     t.content = logical;
     if COPY_LOG.load(Ordering::Relaxed) && t.last_log.elapsed() >= LOG_INTERVAL && t.stats.frames > 0 {

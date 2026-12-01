@@ -50,6 +50,10 @@ public final class WaylandHost {
                            int marginLeft, int width, int height);
         /** The compositor ended without being asked; {@link #stop()} clears it. */
         void onHostEnded(boolean crashed);
+        /** The first frame reached the Surface handed over with {@code token}. */
+        void onSurfacePresented(long id, int token);
+        /** The window's posted pixels became all opaque, or no longer are. */
+        void onWindowOpaque(long id, boolean opaque);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -91,7 +95,8 @@ public final class WaylandHost {
                                              float scale, long framePeriodNanos, int listenFd);
     /** Use {@link #stop()}. */
     private static native void nativeStop();
-    public static native void nativeSetSurface(long id, @Nullable Surface surface);
+    /** {@code token}: told back through {@link Listener#onSurfacePresented} after the first frame on it; 0 for none. */
+    public static native void nativeSetSurface(long id, @Nullable Surface surface, int token);
     public static native void nativeConfigure(long id, int width, int height, float scale);
     /** The page slot a new full-page window gets, and its scale. */
     public static native void nativeSetPageSize(int width, int height, float scale);
@@ -247,6 +252,24 @@ public final class WaylandHost {
             if (l != null && generation == sGeneration) {
                 l.onWindowLayer(id, anchor, keyboard, marginTop, marginRight, marginBottom, marginLeft, width, height);
             }
+        });
+    }
+
+    @Keep
+    static void onSurfacePresented(long id, int token) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onSurfacePresented(id, token);
+        });
+    }
+
+    @Keep
+    static void onWindowOpaque(long id, boolean opaque) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onWindowOpaque(id, opaque);
         });
     }
 

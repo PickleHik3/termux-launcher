@@ -29,9 +29,10 @@ import com.termux.app.wayland.ILinuxWindowsCallback;
 oneway interface ILinuxWindows {
     /**
      * Raised with every change to this interface or its callback. 11: onAttention. 12:
-     * onWindowIcon. 13: WINDOW_LAYER, LAYER_* and onWindowLayer.
+     * onWindowIcon. 13: WINDOW_LAYER, LAYER_* and onWindowLayer. 14: setSurfaceTagged,
+     * onSurfacePresented and onWindowOpaque.
      */
-    const int VERSION = 13;
+    const int VERSION = 14;
 
     // Host states, ILinuxWindowsCallback.onHostState.
     /** Asked to start; running or stopped follows. */
@@ -189,4 +190,11 @@ oneway interface ILinuxWindows {
      * a new listener (onWindowNote); null or empty clears it. Opaque to the host.
      */
     void setWindowNote(long id, String note);
+
+    /**
+     * setSurface, and the host answers onSurfacePresented(id, token) once the first frame reached
+     * that Surface (since VERSION 14). token is the launcher's own, non-zero. Nothing is answered
+     * when no frame is held to post, or when another Surface replaces this one first.
+     */
+    void setSurfaceTagged(long id, in Surface surface, int token);
 }
