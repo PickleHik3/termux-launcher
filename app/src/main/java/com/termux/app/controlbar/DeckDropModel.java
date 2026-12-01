@@ -8,8 +8,10 @@ import com.termux.app.dock.DockReorderPolicy;
  * or one of the deck's own pins lifted off it. It answers where the icons on the page in view
  * stand while the gap is open, which way a rest at either end turns the page, and where in the
  * pin list the icon lands when it is let go. The timing and the parting are v1's dock row's
- * ({@link DockReorderPolicy}), the page spill and the edge turns {@link DockDropPolicy}'s; a rest on
- * an icon never makes a folder here (the deck draws no folders), so the icons always part.
+ * ({@link DockReorderPolicy}), the page spill and the edge turns {@link DockDropPolicy}'s. A rest
+ * on the middle of a pin that can take the carried app ({@link #begin}'s {@code mergeable}) arms it
+ * to take the app as a folder, as Home's icons do; a release then answers -1 and
+ * {@link #mergeTarget} names the pin.
  *
  * <p>Pure: positions are the deck's own ({@link AppDeckLayout.Geometry}), times are passed in. One
  * instance serves every carry; {@link #begin} starts the next.
@@ -18,6 +20,12 @@ public final class DeckDropModel {
 
     private static final boolean[] NO_MERGE = new boolean[0];
 
+    /** Whether pin i (of the whole list) takes the carried app as a folder; reused. */
+    private boolean[] mergeable = new boolean[8];
+    /** The same for the page in view, as the reorder reads it; reused. */
+    private boolean[] pageMergeable = new boolean[8];
+    /** The pin the last release put the carried app into, or -1. */
+    private int mergeTarget = -1;
     private final DockReorderPolicy reorder = new DockReorderPolicy();
     private int total;
     private int perPage = 1;
@@ -35,6 +43,20 @@ public final class DeckDropModel {
      * @param source  the lifted pin's index, or -1 for an icon carried in from outside
      */
     public void begin(int total, int perPage, int page, int source) {
+        begin(total, perPage, page, source, null);
+    }
+
+    /**
+     * {@link #begin(int, int, int, int)}, where pin i takes the carried app as a folder when
+     * {@code mergeable[i]} (read here, not kept; null for none).
+     */
+    public void begin(int total, int perPage, int page, int source, boolean[] mergeable) {
+        int n = Math.max(0, total);
+        if (this.mergeable.length < n) this.mergeable = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            this.mergeable[i] = mergeable != null && i < mergeable.length && mergeable[i];
+        }
+        mergeTarget = -1;
         this.total = Math.max(0, total);
         this.perPage = Math.max(1, perPage);
         this.source = source >= 0 && source < this.total ? source : -1;
@@ -48,7 +70,13 @@ public final class DeckDropModel {
         int first = this.page * perPage;
         int onPage = Math.max(0, Math.min(perPage, total - first));
         int local = source >= first && source < first + onPage ? source - first : -1;
-        reorder.begin(onPage, perPage, local, NO_MERGE);
+        if (pageMergeable.length < onPage) pageMergeable = new boolean[Math.max(onPage, perPage)];
+        boolean any = false;
+        for (int i = 0; i < onPage; i++) {
+            pageMergeable[i] = first + i < mergeable.length && mergeable[first + i] && first + i != source;
+            any |= pageMergeable[i];
+        }
+        reorder.begin(onPage, perPage, local, any ? pageMergeable : NO_MERGE);
     }
 
     /** Ends the carry: nothing is parted any more. */
@@ -121,20 +149,37 @@ public final class DeckDropModel {
         return reorder.shownSlot(local) - local;
     }
 
+    /** The pin (of the whole list) armed to take the carried app as a folder, or -1. */
+    public int armed() {
+        int armed = active ? reorder.armed() : -1;
+        return armed < 0 ? -1 : page * perPage + armed;
+    }
+
+    /** The pin the last {@link #release} put the carried app into as a folder, or -1. */
+    public int mergeTarget() {
+        return mergeTarget;
+    }
+
     /** Whether pin {@code index} is the lifted one, hidden while it is carried. */
     public boolean isSource(int index) {
         return active && index == source;
     }
 
     /**
-     * Settles a release. For an icon from outside, the index the new pin takes in the list (a
+     * Settles a release. A release on an armed pin answers -1 and names it in {@link #mergeTarget}.
+     * For an icon from outside, the index the new pin takes in the list (a
      * full page gives its last pin to the next); for a lifted pin, the index it takes once it has
      * left its own (the list is as long as before). -1 when nothing moves: no gap was ever under
      * the finger, or the lifted pin went back to its own slot.
      */
     public int release() {
+        mergeTarget = -1;
         if (!active) return -1;
         DockReorderPolicy.Kind kind = reorder.release();
+        if (kind == DockReorderPolicy.Kind.MERGE) {
+            mergeTarget = page * perPage + reorder.index();
+            return -1;
+        }
         if (kind != DockReorderPolicy.Kind.INSERT) return -1;
         int first = page * perPage;
         int at = reorder.index();

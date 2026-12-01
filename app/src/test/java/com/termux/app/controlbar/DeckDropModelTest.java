@@ -113,4 +113,41 @@ public class DeckDropModelTest {
         assertFalse(model.isSource(0));
         assertEquals(-1, model.release());
     }
+
+    @Test
+    public void aRestOnTheMiddleOfAPinArmsItAndTheReleaseMakesAFolder() {
+        model.begin(3, 4, 0, -1, new boolean[]{true, true, true});
+        model.hover(15f, 0f, SLOT, 0L);
+        assertEquals(-1, model.armed());
+        model.tick(DockReorderPolicy.FOLDER_REST_MS);
+        assertEquals(1, model.armed());
+        assertEquals(0, model.shift(2));
+        assertEquals(-1, model.release());
+        assertEquals(1, model.mergeTarget());
+    }
+
+    @Test
+    public void aPinThatTakesNoFolderPartsInstead() {
+        model.begin(3, 4, 0, -1, new boolean[]{true, false, true});
+        model.hover(15f, 0f, SLOT, 0L);
+        model.tick(DockReorderPolicy.FOLDER_REST_MS);
+        assertEquals(-1, model.armed());
+        assertEquals(2, model.release());
+        assertEquals(-1, model.mergeTarget());
+    }
+
+    @Test
+    public void aLiftedPinNeverMergesIntoItselfAndMergesOnAnotherPage() {
+        // Five pins, four a page; pin 0 lifted, page 1 in view: its one pin is index 4.
+        model.begin(5, 4, 1, 0, new boolean[]{true, true, true, true, true});
+        model.hover(5f, 0f, SLOT, 0L);
+        model.tick(DockReorderPolicy.FOLDER_REST_MS);
+        assertEquals(4, model.armed());
+        assertEquals(-1, model.release());
+        assertEquals(4, model.mergeTarget());
+        model.begin(3, 4, 0, 0, new boolean[]{true, true, true});
+        model.hover(5f, 0f, SLOT, 0L);
+        model.tick(DockReorderPolicy.FOLDER_REST_MS);
+        assertEquals(-1, model.armed());
+    }
 }

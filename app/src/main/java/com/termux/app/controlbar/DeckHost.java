@@ -12,7 +12,7 @@ import com.termux.app.notice.TerminalDress;
 /**
  * What the App deck needs from the activity to lift a pinned app off it ({@link DeckCarry}): Home
  * to put it down on, where the Remove and Uninstall targets stand, and the held app's menu to put
- * away. Given to the bar with {@link ControlBar#setDeckHost}; without one a lift has no Home.
+ * away; and a dock folder's popup and menu to open. Given to the bar with {@link ControlBar#setDeckHost}; without one a lift has no Home.
  */
 public interface DeckHost {
 
@@ -47,5 +47,13 @@ public interface DeckHost {
 
     /** Asks the system to uninstall {@code app}, let go over Uninstall. */
     default void requestUninstall(@NonNull AppRef app) {
+    }
+
+    /** A tap on dock folder {@code folderId}'s tile: its apps in a popup over {@code anchor}. */
+    default void openFolder(@NonNull String folderId, @NonNull android.view.View anchor) {
+    }
+
+    /** A hold on dock folder {@code folderId}'s tile: its menu over {@code anchor}. */
+    default void holdFolder(@NonNull String folderId, @NonNull android.view.View anchor) {
     }
 }

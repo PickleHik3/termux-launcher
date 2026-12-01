@@ -23367,6 +23367,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
         }
 
+        @Override public void openFolder(@NonNull String folderId, @NonNull View anchor) {
+            if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderFor(anchor, folderId);
+        }
+
+        @Override public void holdFolder(@NonNull String folderId, @NonNull View anchor) {
+            if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderMenuFor(anchor, folderId);
+        }
+
         @Override public void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
             try {
                 startActivity(new Intent(Intent.ACTION_DELETE,
@@ -40527,6 +40535,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (item instanceof com.termux.app.launcher.model.PinnedAppItem
                 && apps.findByRef(((com.termux.app.launcher.model.PinnedAppItem) item).appRef) == null)
                 return true;
+            // A folder's tile previews its apps: one it cannot show yet waits too.
+            if (item instanceof com.termux.app.launcher.model.PinnedFolderItem) {
+                for (com.termux.app.launcher.model.PinnedAppItem member
+                        : ((com.termux.app.launcher.model.PinnedFolderItem) item).apps) {
+                    if (member != null && apps.findByRef(member.appRef) == null) return true;
+                }
+            }
         }
         return false;
     }
@@ -40585,9 +40600,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             List<com.termux.app.controlbar.ControlBarView.PinnedApp> apps = new ArrayList<>();
             com.termux.app.launcher.data.LauncherAppDataProvider provider =
                 com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
-            // Apps only: a folder opens from the dock's own row, which this tracer does not draw.
+            // A dock folder is a tile of its first apps; the bar opens it through the deck host.
             for (com.termux.app.launcher.model.PinnedItem item : com.termux.app.launcher.data
                     .LauncherConfigRepository.getInstance(TermuxActivity.this).loadPinnedItems()) {
+                if (item instanceof com.termux.app.launcher.model.PinnedFolderItem) {
+                    com.termux.app.controlbar.ControlBarView.PinnedApp tile =
+                        com.termux.app.controlbar.DeckFolderTile.pin(
+                            (com.termux.app.launcher.model.PinnedFolderItem) item, provider,
+                            controlBarInk(), getString(R.string.home_folder_default_name));
+                    if (tile == null) continue;
+                    mControlBarPinned.add(null);
+                    apps.add(tile);
+                    continue;
+                }
                 if (!(item instanceof com.termux.app.launcher.model.PinnedAppItem)) continue;
                 com.termux.app.launcher.model.LauncherAppEntry entry =
                     provider.findByRef(((com.termux.app.launcher.model.PinnedAppItem) item).appRef);
@@ -40601,7 +40626,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openPinnedApp(int index) {
-            if (index < 0 || index >= mControlBarPinned.size()) return;
+            if (index < 0 || index >= mControlBarPinned.size() || mControlBarPinned.get(index) == null) return;
             // As the bar's search opens a result: Terminal goes to the terminal open (a new one only
             // when there is none), a Linux app to its window; round 4: every tap opened a Workspace.
             if (mTilingDesktop != null) {
@@ -40613,7 +40638,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
-            if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null) return;
+            if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null
+                || mControlBarPinned.get(index) == null) return;
             mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
         }
 

@@ -107,6 +107,14 @@ public final class ControlBarView extends View {
         }
 
         /**
+         * {@code app}, carried in from Home or the drawer, rested on pin {@code into} and was let go
+         * there: it goes into that pin as a folder. False when it did not.
+         */
+        default boolean onDeckMerge(@NonNull AppRef app, int into) {
+            return false;
+        }
+
+        /**
          * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
          * when the status group's glyphs are shown ({@code glyph} is null where none was touched).
          */
@@ -248,6 +256,8 @@ public final class ControlBarView extends View {
         @Nullable public final String packageName;
         /** The app's catalogue entry, which the App deck's art is rendered from; null draws {@link #icon}. */
         @Nullable public final LauncherAppEntry entry;
+        /** The dock folder this tile opens, its {@link #icon} the folder's preview; null for an app. */
+        @Nullable public final String folderId;
 
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label) {
             this(icon, label, null);
@@ -260,13 +270,29 @@ public final class ControlBarView extends View {
 
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
                          @Nullable String packageName, @Nullable LauncherAppEntry entry) {
+            this(icon, label, packageName, entry, null);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName, @Nullable LauncherAppEntry entry,
+                         @Nullable String folderId) {
             this.icon = icon;
             this.label = label;
             this.packageName = packageName;
             this.entry = entry;
+            this.folderId = folderId;
+        }
+
+        /** The key the pin store knows this pin by ({@link DeckPins#key}); null when unknown. */
+        @Nullable
+        public String key() {
+            if (folderId != null) return DeckPins.folderKey(folderId);
+            return entry != null ? entry.appRef.stableId() : null;
         }
     }
 
+    /** How much a pin armed to take a carried app as a folder grows. */
+    static final float ARMED_SCALE = 1.14f;
     static final float BADGE_HEIGHT_DP = 32f;
     static final float BADGE_ICON_DP = 17f;
     static final float MARK_GAP_DP = 2f;
@@ -1989,7 +2015,13 @@ public final class ControlBarView extends View {
             readingRestT());
         if (mDeckShown) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
-            mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
+            int armed = mDrop.armed();
+            if (armed >= 0) {
+                // A pin armed to take the carried app as a folder grows, as Home's icon does.
+                mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, armed, ARMED_SCALE);
+            } else {
+                mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
+            }
         }
         drawWorkspaceCapsule(canvas, mWorkspaceLeft);
         drawWorkspaceCapsule(canvas, mWorkspaceRight);
@@ -2666,8 +2698,10 @@ public final class ControlBarView extends View {
         @Override public boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
             if (mLiftSource >= 0 || !deckHover(rawX, rawY)) return false;
             int at = mDrop.release();
+            int into = mDrop.mergeTarget();
             // The icons stand where the new pin leaves them: no slide back first.
             endDrop();
+            if (into >= 0) return mListener.onDeckMerge(app, into);
             return at >= 0 && mListener.onDeckInsert(app, at);
         }
     };
@@ -2703,7 +2737,7 @@ public final class ControlBarView extends View {
         }
         // Beside the deck is still the deck: its end slot, and the end that turns the page.
         float x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
-        if (!mDrop.active()) mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1);
+        if (!mDrop.active()) mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, mergeable(-1));
         mDropOver = true;
         long now = android.os.SystemClock.uptimeMillis();
         if (mDrop.hover(x, mDeck.firstSlotLeft, mDeck.targetPx, now)) applyShifts(true);
@@ -2733,7 +2767,7 @@ public final class ControlBarView extends View {
     void beginLift(int index) {
         if (!mDeckShown || index < 0 || index >= mPinned.size()) return;
         mLiftSource = index;
-        mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, index);
+        mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, index, mergeable(index));
         applyShifts(false);
     }
 
@@ -2763,6 +2797,50 @@ public final class ControlBarView extends View {
         java.util.Arrays.fill(mShiftTo, 0f);
         mDeckDrawer.setCarry(null, 0, -1);
         invalidate();
+    }
+
+    /** Whether each pin takes the app carried (pin {@code lifted}, or -1 from outside) as a folder; reused. */
+    @NonNull
+    private boolean[] mergeable(int lifted) {
+        int n = mPinned.size();
+        if (mMergeable.length < n) mMergeable = new boolean[n];
+        // A folder carried takes no folder; an app may go into any other pin (the store says no
+        // to a folder that is full or holds it already).
+        boolean app = lifted < 0 || mPinned.get(lifted).folderId == null;
+        for (int i = 0; i < n; i++) mMergeable[i] = app && i != lifted;
+        return mMergeable;
+    }
+
+    @NonNull private boolean[] mMergeable = new boolean[0];
+
+    /**
+     * The pin a lifted one was let go into as a folder by the last {@link #releaseLifted}, or -1.
+     */
+    int liftedMergeTarget() {
+        return mDrop.mergeTarget();
+    }
+
+    /** The key of the pin at {@code index} ({@link PinnedApp#key}), or null. */
+    @Nullable
+    String pinnedKey(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).key() : null;
+    }
+
+    /** Pin {@code index}'s cell in the bar, as a hold reports it; false when it is not on screen. */
+    boolean pinnedCell(int index, @NonNull Rect out) {
+        int local = index - mPinnedFirst;
+        if (local < 0 || local >= mPinnedCells.size()) return false;
+        RectF cell = mPinnedCells.get(local);
+        int top = Math.round(contentTopPx());
+        out.set(Math.round(cell.left), Math.round(cell.top) + top, Math.round(cell.right),
+            Math.round(cell.bottom) + top);
+        return true;
+    }
+
+    /** The dock folder the pin at {@code index} opens, or null for an app. */
+    @Nullable
+    String pinnedFolderId(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).folderId : null;
     }
 
     /** The carried pin's catalogue entry at {@code index}, or null. */
