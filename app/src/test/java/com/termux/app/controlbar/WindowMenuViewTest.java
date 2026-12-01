@@ -97,8 +97,8 @@ public class WindowMenuViewTest {
         card.showBelow(new View(activity), new Rect(), WindowMenu.subjectOf(stack, a, false, null, bays), "Terminal");
 
         assertEquals("Window size", card.title().toString());
-        assertEquals(Arrays.asList("One third width:false", "Half width:true", "Two thirds width:false",
-            "Full width:false"), card.tileStates());
+        assertEquals(Arrays.asList("One third:false", "Half:true", "Two thirds:false",
+            "Full:false"), card.tileStates());
     }
 
     @Test public void aWindowAtNoPresetMarksNoTile() {
@@ -110,8 +110,8 @@ public class WindowMenuViewTest {
 
         card.showBelow(new View(activity), new Rect(), WindowMenu.subjectOf(stack, a, false), "Terminal");
 
-        assertEquals(Arrays.asList("One third width:false", "Half width:false", "Two thirds width:false",
-            "Full width:false"), card.tileStates());
+        assertEquals(Arrays.asList("One third:false", "Half:false", "Two thirds:false",
+            "Full:false"), card.tileStates());
     }
 
     @Test public void floatAboveTilesIsOneSwitchRowThatTogglesBothWays() {
@@ -170,6 +170,42 @@ public class WindowMenuViewTest {
         face.getLocationInWindow(cardAt);
         assertTrue("the card ends above the bar: " + (cardAt[1] + face.getHeight()) + " > " + barAt[1],
             cardAt[1] + face.getHeight() <= barAt[1]);
+    }
+
+    @Test public void aRailCardDropsItsNameLineOnAScreenTooShortForIt() {
+        assertEquals("Window size", railCardTitle(300));
+    }
+
+    @Test public void aRailCardKeepsItsNameLineWhereItFits() {
+        assertEquals("Terminal", railCardTitle(1600));
+    }
+
+    /** The title of the card opened from a rail cell in a host {@code hostHeight} tall. */
+    private static String railCardTitle(int hostHeight) {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        View bar = new View(activity);
+        root.addView(bar, new android.widget.FrameLayout.LayoutParams(60, ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.Gravity.END));
+        WindowMenuView card = new WindowMenuView(activity, new ReadingCardView.Style() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+            @Override public float cornerRadiusPx() { return 0f; }
+            @Override public int ink() { return 0xFFFFFFFF; }
+        }, new WindowMenuView.Listener() {
+            @Override public void onRow(@NonNull WindowMenu.Row row) { }
+            @Override public void onDismiss() { }
+        });
+        TilingStack stack = TilingStack.empty(1);
+        stack.goTo(Place.workspace(1));
+        long shell = stack.open(WindowSpec.shell(null));
+        View content = root.getRootView();
+        content.measure(View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(hostHeight, View.MeasureSpec.EXACTLY));
+        content.layout(0, 0, 480, hostHeight);
+        assertTrue(card.show(bar, new Rect(0, 20, 60, 90), true, WindowMenu.subjectOf(stack, shell, false),
+            "Terminal"));
+        return String.valueOf(card.title());
     }
 
     private static void layout(@NonNull View root) {

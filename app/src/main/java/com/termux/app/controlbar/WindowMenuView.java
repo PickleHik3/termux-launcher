@@ -144,8 +144,18 @@ public final class WindowMenuView extends FrameLayout {
             // Beside the rail, as tall as it needs: level with the held cell where it can be,
             // slid up to stay on screen, scrolling only when the screen is shorter than it.
             int inner = host.getHeight() - host.getPaddingTop() - host.getPaddingBottom();
+            int room = Math.max(0, inner - 2 * gap);
+            int withName = naturalHeight(width);
+            if (mNamed && !mWindowName.isEmpty()) {
+                // Too short for the name line on top: the card is shown without it.
+                mNamed = false;
+                showRows(subject.rows, false);
+                int withoutName = naturalHeight(width);
+                mNamed = WindowMenuPlace.showsName(withName, withoutName, room);
+                if (mNamed) showRows(subject.rows, false);
+            }
             mScroll.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(Math.max(0, inner - 2 * gap), View.MeasureSpec.AT_MOST));
+                View.MeasureSpec.makeMeasureSpec(room, View.MeasureSpec.AT_MOST));
             int cellTop = bl[1] - hl[1] + cell.top - host.getPaddingTop();
             params.leftMargin = WindowMenuPlace.railLeft(left, right, width, host.getWidth(), gap);
             params.gravity = Gravity.TOP | Gravity.START;
@@ -164,6 +174,13 @@ public final class WindowMenuView extends FrameLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT));
         }
         return true;
+    }
+
+    /** The card's height at {@code width} with all its rows, whatever room it has. */
+    private int naturalHeight(int width) {
+        mScroll.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return mScroll.getMeasuredHeight();
     }
 
     /** The least room the card keeps below an anchor before it opens above it instead, in dp. */
@@ -614,7 +631,7 @@ public final class WindowMenuView extends FrameLayout {
         return context.getString(R.string.window_menu_width_third);
     }
 
-    /** A column width said in words, for a screen reader: One third width, Half width, Two thirds width, Full width. */
+    /** A size tile said in words, for a screen reader: One third, Half, Two thirds, Full. */
     @NonNull
     static String widthWords(@NonNull Context context, float fraction) {
         if (Math.abs(fraction - 1f) < 0.01f) return context.getString(R.string.window_menu_width_full_words);

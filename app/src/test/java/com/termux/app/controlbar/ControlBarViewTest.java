@@ -685,7 +685,7 @@ public class ControlBarViewTest {
                 : node.getActionList()) {
             if (action.getLabel() != null) labels.add(action.getLabel().toString());
         }
-        assertTrue(labels.toString(), labels.containsAll(Arrays.asList("Window menu", "One third width",
+        assertTrue(labels.toString(), labels.containsAll(Arrays.asList("Window menu", "One third",
             "Split side by side", "Move to Home", "Float above tiles", "Rename")));
         assertTrue(view.performMarkActionForTest(1, ControlBarView.MARK_ACTION_BASE + 4));
         assertTrue(view.performMarkActionForTest(1,
