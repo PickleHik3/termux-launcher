@@ -257,6 +257,14 @@ public final class EditModeController {
 
         /** Opens Settings. */
         void openSettings();
+
+        /**
+         * Whether the Global card offers Depth and Shine (#500): Settings › Workspace › Glass
+         * refraction is on, on a phone that can refract ({@code FancierGlassPolicy.depthAndShineOffered}).
+         */
+        default boolean refractionTunable() {
+            return true;
+        }
     }
 
     /** The bar's and the keyboard's outline corners, dp, clamped to half their height. */
@@ -423,6 +431,8 @@ public final class EditModeController {
     @Nullable private View mAsk;
     @Nullable private TextView mAskText;
     @Nullable private View mCustomRows;
+    /** The Global card's Refraction section (Depth and Shine), there only while refraction is on (#500). */
+    @Nullable private View mRefractionRows;
     @Nullable private TextView mGlobalChip;
     @NonNull private final List<Chip> mTintChips = new ArrayList<>();
     @NonNull private final List<Chip> mIconPackChips = new ArrayList<>();
@@ -675,6 +685,7 @@ public final class EditModeController {
         mAsk = null;
         mAskText = null;
         mCustomRows = null;
+        mRefractionRows = null;
         mGlobalChip = null;
         mTintChips.clear();
         mIconPackChips.clear();
@@ -1000,8 +1011,9 @@ public final class EditModeController {
      * The Global card (the prototype's, and the earlier build's, All glass): the Look filmstrip
      * (every shipped Look and Custom
      * in one row, each tile drawn as that glass; a tap wears it at once, or the card asks first
-     * when it would clear own values), Custom's Opacity and Blur while Custom is worn, then Tint
-     * colour (Auto and the wallpaper's colours), Corners, Depth and Shine (app-wide, ADR 0033),
+     * when it would clear own values), Custom look's Opacity, Blur and Tint while Custom is worn,
+     * Shape (Corners and the one Margin, #499), then Tint colour (Auto and the wallpaper's
+     * colours), Depth and Shine (app-wide, ADR 0033),
      * the icon pack, text size and All settings. Like the keyboard's card it stands above the
      * keyboard when that is up, so the keyboard wearing the Look stays in sight; it scrolls past a
      * share of the screen, or past the room above the keyboard.
@@ -1026,17 +1038,55 @@ public final class EditModeController {
         card.addView(mAsk);
         setVisible(mAsk, false);
 
+        // Custom look (#497): the three rows that define Custom, there only while it is worn.
         LinearLayout custom = new LinearLayout(context);
         custom.setOrientation(LinearLayout.VERTICAL);
+        custom.addView(sectionLabel(context, R.string.edit_mode_section_custom));
         for (TerlProperty property : TerlProperty.values()) {
             mRows.add(addSliderRow(context, custom, EditSession.Setting.custom(property), null, null,
                 property.min, property.max, 1, valueTextOf(property),
                 property == TerlProperty.OPACITY ? R.string.edit_mode_opacity : R.string.edit_mode_blur,
                 () -> mHost.looks().customValue(property), true));
         }
+        mRows.add(addSliderRow(context, custom, EditSession.Setting.CUSTOM_TINT, null, null, 0,
+            TerlLookStore.MAX_CUSTOM_TINT, 1, R.string.edit_mode_percent, R.string.edit_mode_tint_amount,
+            () -> mHost.looks().customTint(), true));
         mCustomRows = custom;
         card.addView(custom);
         setVisible(custom, false);
+
+        // Shape (#499): Corners and the one Margin, which belong to every Look; no pick moves them.
+        card.addView(sectionLabel(context, R.string.edit_mode_section_shape));
+        mRows.add(addSliderRow(context, card, EditSession.Setting.CORNERS, null, null, 0,
+            CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
+            () -> mHost.looks().cornerRadiusDp(), true));
+        EditSession.Keyed keyed = windowSettings();
+        if (keyed != null) {
+            mRows.add(addSliderRow(context, card, EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN),
+                null, null, com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP,
+                com.termux.app.controlbar.ControlBarPlacement.MAX_MARGIN_DP, 1, R.string.edit_mode_dp,
+                R.string.edit_mode_margin, () -> keyedNumber(keyed, EditSession.Keyed.MARGIN), true));
+        }
+
+        // Refraction (#500): Depth and Shine are app-wide (ADR 0033), written where the Appearance
+        // editor writes them, and there only while Glass refraction is on (absent, not disabled).
+        LinearLayout refraction = new LinearLayout(context);
+        refraction.setOrientation(LinearLayout.VERTICAL);
+        refraction.addView(sectionLabel(context, R.string.edit_mode_section_refraction));
+        mRows.add(addSliderRow(context, refraction, EditSession.Setting.DEPTH, null, null, 0, 100, 1,
+            R.string.edit_mode_percent, R.string.edit_mode_depth, () -> mHost.looks().depth(), true));
+        mRows.add(addSliderRow(context, refraction, EditSession.Setting.SHINE, null, null, 0, 100, 1,
+            R.string.edit_mode_percent, R.string.edit_mode_shine, () -> mHost.looks().shine(), true));
+        card.addView(refraction);
+        mRefractionRows = refraction;
+        setVisible(refraction, refractionTunable());
+
+        // Reading (#500): Contrast, the one reading control for every surface (ADR 0014).
+        if (keyed != null) {
+            card.addView(sectionLabel(context, R.string.edit_mode_section_reading));
+            card.addView(rowLabel(context, R.string.edit_mode_contrast));
+            card.addView(contrastRow(context));
+        }
 
         // Tint colour: Auto, then a dot in each of the wallpaper's colours (the theme takes its
         // accents only from the wallpaper).
@@ -1054,15 +1104,7 @@ public final class EditModeController {
             mTintChips.add(new Chip(tint, chip));
         }
 
-        mRows.add(addSliderRow(context, card, EditSession.Setting.CORNERS, null, null, 0,
-            CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
-            () -> mHost.looks().cornerRadiusDp(), true));
 
-        // Depth and Shine are app-wide (ADR 0033), written where the Appearance editor writes them.
-        mRows.add(addSliderRow(context, card, EditSession.Setting.DEPTH, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_depth, () -> mHost.looks().depth(), true));
-        mRows.add(addSliderRow(context, card, EditSession.Setting.SHINE, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_shine, () -> mHost.looks().shine(), true));
 
         EditSession.Launcher launcher = mHost.launcher();
         if (launcher != null) {
@@ -2234,8 +2276,7 @@ public final class EditModeController {
 
     /**
      * The Dock card (the control bar, shown as Dock since #482): Opacity and Blur (the bar's own,
-     * with Follow Global), Margin (0 stands
-     * the bar flush with square bottom corners), the reading slot, the rail's side in landscape, and
+     * with Follow Global; its Margin is Global's one Margin since #499), the reading slot, the rail's side in landscape, and
      * the tools each place holds: tap to switch one on or off, hold and drag to reorder.
      */
     @NonNull
@@ -2255,9 +2296,6 @@ public final class EditModeController {
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, card, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
             R.string.edit_mode_blur));
-        mRows.add(addSliderRow(context, card, EditSession.Setting.BAR_MARGIN, null, null,
-            EditSession.Bar.MIN_MARGIN, EditSession.Bar.MAX_MARGIN, 1, R.string.edit_mode_dp,
-            R.string.edit_mode_margin, bar::marginDp));
         mBarReadingSwitch = addSwitchRow(context, card, R.string.edit_mode_reading, on -> {
             if (mSession == null) return;
             mSession.setBarReading(on);
@@ -2383,7 +2421,7 @@ public final class EditModeController {
     /**
      * The Workspace card (#451, the Windows card until #482), one card for every window kind.
      * Window tab: Opacity and Blur (the
-     * windows' own, with Follow Global), Gap, Rim colour and Unfocused dim, each for every window at
+     * windows' own, with Follow Global), Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every window at
      * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
      * written where Settings writes them, so every terminal wears them as the card changes.
      */
@@ -2414,9 +2452,6 @@ public final class EditModeController {
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, window, TerlSurface.WINDOWS, TerlProperty.BLUR,
             R.string.edit_mode_blur));
-        mRows.add(addSliderRow(context, window, EditSession.Setting.keyedNumber(EditSession.Keyed.GAP),
-            null, null, 0, 24, 1, R.string.edit_mode_dp, R.string.edit_mode_gap,
-            () -> keyedNumber(keyed, EditSession.Keyed.GAP)));
         keyedSwitch(context, window, R.string.edit_mode_rim, EditSession.Keyed.RIM, false);
         window.addView(rowLabel(context, R.string.edit_mode_rim_colour));
         window.addView(scrolling(context, choiceRow(context, mRimChips, EditSession.Keyed.RIM_COLOUR,
@@ -2463,12 +2498,6 @@ public final class EditModeController {
         textTab.addView(scrolling(context, fontRow));
         textTab.addView(rowLabel(context, R.string.edit_mode_colour_scheme));
         textTab.addView(scrolling(context, schemeRow(context)));
-        textTab.addView(rowLabel(context, R.string.edit_mode_contrast));
-        textTab.addView(choiceRow(context, mContrastChips, EditSession.Keyed.CONTRAST,
-            new String[] {"softer", "default", "harder"}, new String[] {
-                context.getString(R.string.appearance_contrast_softer),
-                context.getString(R.string.appearance_contrast_default),
-                context.getString(R.string.appearance_contrast_harder)}));
         textTab.addView(rowLabel(context, R.string.edit_mode_cursor));
         textTab.addView(choiceRow(context, mCursorChips, EditSession.Keyed.CURSOR_STYLE,
             new String[] {"block", "bar", "underline"}, new String[] {
@@ -2589,6 +2618,21 @@ public final class EditModeController {
         return row;
     }
 
+    /** Contrast's three choices (#500): Softer, Default and Harder, every surface's reading. */
+    @NonNull
+    private LinearLayout contrastRow(@NonNull Context context) {
+        return choiceRow(context, mContrastChips, EditSession.Keyed.CONTRAST,
+            new String[] {"softer", "default", "harder"}, new String[] {
+                context.getString(R.string.appearance_contrast_softer),
+                context.getString(R.string.appearance_contrast_default),
+                context.getString(R.string.appearance_contrast_harder)});
+    }
+
+    /** Whether the Global card offers Depth and Shine now ({@link LooksHost#refractionTunable}). */
+    private boolean refractionTunable() {
+        return !(mHost instanceof LooksHost) || ((LooksHost) mHost).refractionTunable();
+    }
+
     @NonNull
     private HorizontalScrollView scrolling(@NonNull Context context, @NonNull View row) {
         HorizontalScrollView scroll = new HorizontalScrollView(context);
@@ -2611,7 +2655,6 @@ public final class EditModeController {
         if (mWindowTabChip != null) showChip(mWindowTabChip, !mTextTabShown, accent);
         if (mTextTabChip != null) showChip(mTextTabChip, mTextTabShown, accent);
         for (Chip chip : mRimChips) showKeyedChip(chip, keyed, accent);
-        for (Chip chip : mContrastChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTrailChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mEffectChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mFontChips) showKeyedChip(chip, keyed, accent);
@@ -2687,6 +2730,7 @@ public final class EditModeController {
         if (mGlobalCard == null || mOpenCard != Card.GLOBAL) return;
         String worn = looks.look();
         if (mCustomRows != null) setVisible(mCustomRows, TerlLookStore.CUSTOM.equals(worn));
+        if (mRefractionRows != null) setVisible(mRefractionRows, refractionTunable());
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface,
@@ -2699,7 +2743,7 @@ public final class EditModeController {
         for (LookTile look : mLookTiles) {
             // Custom wears the values in force; a shipped Look its preset's.
             com.termux.app.look.TerlLookSource.Look preset = looks.preset(look.id);
-            int tint = preset != null ? preset.tintPercent : 0;
+            int tint = preset != null ? preset.tintPercent : looks.customTint();
             look.tile.setFill(fill);
             look.tile.setPane(androidx.core.graphics.ColorUtils.blendARGB(pane, accent, tint / 100f),
                 looks.lookValue(look.id, TerlProperty.OPACITY), withAlpha(ink, 0x40));
@@ -2716,6 +2760,8 @@ public final class EditModeController {
             if (TerlLookStore.TINT_AUTO.equals(chip.value)) showChip(chip.view, chosen, accent);
             else showDot(chip.view, tintColour(context, chip.value), chosen, accent);
         }
+        EditSession.Keyed keyed = windowSettings();
+        if (keyed != null) for (Chip chip : mContrastChips) showKeyedChip(chip, keyed, accent);
         EditSession.Launcher launcher = mHost.launcher();
         if (launcher != null) {
             String pack = launcher.iconPack();
@@ -2825,6 +2871,14 @@ public final class EditModeController {
     }
 
     // ---------------------------------------------------------------- small views
+
+    /** A section's heading on a card (Custom look, Shape, Refraction, Reading): smaller and quieter than a row. */
+    @NonNull
+    private TextView sectionLabel(@NonNull Context context, int res) {
+        TextView label = text(context, res, 13, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        label.setPadding(0, dp(16), 0, dp(2));
+        return label;
+    }
 
     @NonNull
     private TextView rowLabel(@NonNull Context context, int res) {

@@ -123,11 +123,8 @@ public class EditModeStripTest {
     private float ride;
 
     private final EditSession.Bar bar = new EditSession.Bar() {
-        int margin = 6;
         boolean reading = true;
         String rail = RAIL_RIGHT;
-        @Override public int marginDp() { return margin; }
-        @Override public void setMarginDp(int dp) { margin = dp; }
         @Override public boolean reading() { return reading; }
         @Override public void setReading(boolean on) { reading = on; }
         @NonNull @Override public String railSide() { return rail; }
@@ -142,7 +139,7 @@ public class EditModeStripTest {
     private final EditSession.Keyed windows = new EditSession.Keyed() {
         final java.util.Map<String, Object> values = new java.util.HashMap<>();
         {
-            values.put(GAP, 8);
+            values.put(MARGIN, 8);
             values.put(UNFOCUSED_DIM, 0);
             values.put(RIM_COLOUR, "accent");
             values.put(CONTRAST, "default");
@@ -534,6 +531,10 @@ public class EditModeStripTest {
         withBar = true;
         controller.open(Card.BAR);
         idle();
+        TextView dockMargin = labelled(layer, label(com.termux.R.string.edit_mode_margin));
+        assertTrue("the Dock has no Margin row (#499)", dockMargin == null || !dockMargin.isShown());
+        controller.openCard(Card.GLOBAL);
+        idle();
         TextView margin = labelled(layer, label(com.termux.R.string.edit_mode_margin));
         assertNotNull(margin);
         View head = (View) margin.getParent();
@@ -543,13 +544,12 @@ public class EditModeStripTest {
         assertEquals(label(com.termux.R.string.terl_settings_copy_as_config),
             menu.getMenu().getItem(0).getTitle().toString());
         assertTrue(menu.getMenu().performIdentifierAction(menu.getMenu().getItem(0).getItemId(), 0));
-        assertEquals(java.util.Collections.singletonList("bar.margin"), copied);
+        assertEquals(java.util.Collections.singletonList("windows.gap"), copied);
     }
 
     /** Review of round 3: the menu was kept after edit mode left, holding the closed card. */
     @Test public void leavingEditModeTakesTheCopyMenuWithIt() {
-        withBar = true;
-        controller.open(Card.BAR);
+        controller.open(Card.GLOBAL);
         idle();
         View head = (View) labelled(layer, label(com.termux.R.string.edit_mode_margin)).getParent();
         assertTrue(head.performLongClick());
@@ -557,7 +557,7 @@ public class EditModeStripTest {
         controller.leave();
         assertNull(controller.copyMenu());
 
-        controller.open(Card.BAR);
+        controller.open(Card.GLOBAL);
         idle();
         head = (View) labelled(layer, label(com.termux.R.string.edit_mode_margin)).getParent();
         assertTrue(head.performLongClick());
@@ -571,9 +571,11 @@ public class EditModeStripTest {
         TextView font = labelled(layer, label(com.termux.R.string.edit_mode_font));
         assertNotNull("the Windows card's Font row is there", font);
         assertFalse(font.isLongClickable());
-        TextView gap = labelled(layer, label(com.termux.R.string.edit_mode_gap));
-        assertNotNull(gap);
-        assertTrue("a row with an id offers it", ((View) gap.getParent()).isLongClickable());
+        TextView gap = labelled(layer, "Gap");
+        assertTrue("the Workspace card has no Gap row (#499)", gap == null || !gap.isShown());
+        TextView dim = labelled(layer, label(com.termux.R.string.edit_mode_unfocused_dim));
+        assertNotNull(dim);
+        assertTrue("a row with an id offers it", ((View) dim.getParent()).isLongClickable());
     }
 
     /** Round 4: the pill's insets took the chips' padding: they ran together and Done was a circle. */

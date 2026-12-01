@@ -16473,6 +16473,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             openSettingsHome();
         }
 
+        // Depth and Shine stand on the Global card only while Glass refraction is on (#500).
+        @Override public boolean refractionTunable() {
+            return com.termux.app.chrome.FancierGlassPolicy.depthAndShineOffered(Build.VERSION.SDK_INT,
+                mPreferences != null && mPreferences.isFancierGlassEnabled());
+        }
+
         @NonNull @Override public List<com.termux.app.editmode.EditOutlines.Window> windowsOnScreen() {
             List<com.termux.app.editmode.EditOutlines.Window> windows = new ArrayList<>();
             if (mTilingDesktop == null) return windows;
@@ -16758,14 +16764,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final com.termux.app.editmode.EditSession.Bar mEditModeBar =
         new com.termux.app.editmode.EditSession.Bar() {
-            @Override public int marginDp() {
-                return controlBarMarginDp();
-            }
-
-            @Override public void setMarginDp(int dp) {
-                if (mPreferences != null) mPreferences.setTerlBarMarginDp(dp);
-            }
-
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTerlBarReadingShown();
             }
@@ -16855,7 +16853,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable @Override public Object get(@NonNull String key) {
                 if (mPreferences == null) return null;
                 switch (key) {
-                    case GAP: return mPreferences.getTerlWindowsGapDp();
+                    case MARGIN: return mPreferences.getTerlMarginDp();
                     case UNFOCUSED_DIM: return mPreferences.getTerlWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTerlWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -16903,7 +16901,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void set(@NonNull String key, @NonNull Object value) {
                 if (mPreferences == null) return;
                 switch (key) {
-                    case GAP: mPreferences.setTerlWindowsGapDp((Integer) value); break;
+                    case MARGIN: mPreferences.setTerlMarginDp((Integer) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTerlWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTerlWindowsRimColour((String) value); break;
                     case CONTRAST:
@@ -17017,9 +17015,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
 
-    /** Whether the Windows or Keyboard card shows the preference {@code key} (beside the window look's). */
+    /** Whether the Windows, Keyboard or Global card shows the preference {@code key} (beside the window look's). */
     private static boolean editModeCardReads(@NonNull String key) {
         return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
+            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_EXTRA_KEYS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
@@ -39046,7 +39045,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mEditMode != null) mEditMode.refreshFromOutside();
                 });
             }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
+            // The one Margin (#499) is the bar's air too.
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBarLayout == null || mControlBar == null) return;
@@ -39057,8 +39057,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             // Any of the bar's settings written from outside shows on the open Dock card.
-            if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
+            if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
@@ -39200,11 +39199,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mControlBarLayout == null ? 0 : mControlBarLayout.topAbovePx();
     }
 
-    /** The control bar's margin in dp ({@code bar.margin}), inside its range. */
+    /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */
     private int controlBarMarginDp() {
-        return com.termux.app.controlbar.ControlBarPlacement.clampMarginDp(mPreferences == null
-            ? com.termux.app.controlbar.ControlBarPlacement.DEFAULT_MARGIN_DP
-            : mPreferences.getTerlBarMarginDp());
+        return com.termux.app.controlbar.ControlBarPlacement.marginDp(mPreferences);
     }
 
     /** The tools each place has stored ({@code bar.tools.*}); the bar's own lists where none is. */

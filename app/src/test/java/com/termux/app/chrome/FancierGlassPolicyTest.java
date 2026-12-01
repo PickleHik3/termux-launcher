@@ -39,4 +39,13 @@ public class FancierGlassPolicyTest {
         assertFalse(FancierGlassPolicy.active(API_32, true, true));
         assertFalse(FancierGlassPolicy.active(API_32, false, false));
     }
+
+    /** #500: Depth and Shine are offered only while the switch is on, on a phone that can refract. */
+    @Test
+    public void depthAndShineAreOfferedOnlyWithTheSwitchOn() {
+        assertTrue(FancierGlassPolicy.depthAndShineOffered(API_33, true));
+        assertFalse("the switch off takes the section away", FancierGlassPolicy.depthAndShineOffered(API_33, false));
+        assertFalse("a phone that cannot refract has no switch and no section",
+            FancierGlassPolicy.depthAndShineOffered(API_32, true));
+    }
 }

@@ -124,13 +124,10 @@ public final class EditSession {
     }
 
     /**
-     * The control bar's settings the Dock card changes beside the look: its margin, the
-     * reading slot, the rail's side in landscape, and the tools each place holds, in order. The
+     * The control bar's settings the Dock card changes beside the look: the reading slot, the rail's side in landscape, and the tools each place holds, in order. The
      * Drawer tool is one of Home's tools. Opacity and Blur are the look store's ({@code control-bar}).
      */
     public interface Bar {
-        int MIN_MARGIN = 0;
-        int MAX_MARGIN = 24;
         /** The places that keep their own tools: {@link #tools} and {@link #setTools}. */
         String PLACE_HOME = "home";
         String PLACE_TERMINAL = "terminal";
@@ -138,12 +135,6 @@ public final class EditSession {
         /** {@link #railSide} and {@link #setRailSide}. */
         String RAIL_RIGHT = "right";
         String RAIL_LEFT = "left";
-
-        /** The margin in dp; 0 stands the bar flush with square bottom corners. */
-        int marginDp();
-
-        /** Writes the margin, clamped, and has the bar follow at once. */
-        void setMarginDp(int dp);
 
         /** Whether the bar's reading slot stands. */
         boolean reading();
@@ -200,15 +191,18 @@ public final class EditSession {
 
     /**
      * The cards' settings outside the look store, read and written by name (#451): the Windows
-     * card's Gap, Rim and Unfocused dim, its Text tab's text, colours, cursor and effects, the
+     * card's Rim and Unfocused dim, the Global card's Margin, its Text tab's text, colours, cursor and effects, the
      * keyboard's extra-keys row, height and key spacing, and the Home card's icon size, monochrome
      * icons and labels. A number is an Integer (a switch is 1 or 0), a choice a String. Each write
      * is made where Settings writes it and has the
      * screen follow at once. See the keys below.
      */
     public interface Keyed {
-        /** Gap between windows, in dp (number). */
-        String GAP = "gap";
+        /**
+         * The one Margin, in dp (number, #499): the gap between windows and the control bar's air
+         * at the screen's edges. Stored where the windows' Gap was, so an install keeps its Gap.
+         */
+        String MARGIN = "margin";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
         /** How much an unfocused window is dimmed, in percent (number). */
@@ -271,11 +265,13 @@ public final class EditSession {
 
     /** One setting a card row changes. */
     public static final class Setting {
-        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
+        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
-            COLUMNS, ROWS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_MARGIN, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
+            COLUMNS, ROWS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX }
 
+        /** Custom's Tint, in percent (#497). */
+        public static final Setting CUSTOM_TINT = new Setting(Kind.CUSTOM_TINT, null, null);
         /** Global's corner radius, in dp. */
         public static final Setting CORNERS = new Setting(Kind.CORNERS, null, null);
         /** The launcher's text size, in percent. */
@@ -300,8 +296,6 @@ public final class EditSession {
         static final Setting LABELS = new Setting(Kind.LABELS, null, null);
         static final Setting PAGE_DOTS = new Setting(Kind.PAGE_DOTS, null, null);
         static final Setting AZ_EDGE = new Setting(Kind.AZ_EDGE, null, null);
-        /** The control bar's margin, in dp. */
-        public static final Setting BAR_MARGIN = new Setting(Kind.BAR_MARGIN, null, null);
         static final Setting BAR_READING = new Setting(Kind.BAR_READING, null, null);
         static final Setting BAR_RAIL = new Setting(Kind.BAR_RAIL, null, null);
         static final Setting BAR_TOOLS_HOME = new Setting(Kind.BAR_TOOLS_HOME, null, null);
@@ -365,16 +359,15 @@ public final class EditSession {
 
         /** Whether it is kept in the look store, whose listeners hear each write. */
         public boolean writesLookStore() {
-            return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CORNERS
-                || kind == Kind.TINT || kind == Kind.DEPTH || kind == Kind.SHINE || kind == Kind.LOOK;
+            return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CUSTOM_TINT
+                || kind == Kind.CORNERS || kind == Kind.TINT || kind == Kind.DEPTH || kind == Kind.SHINE || kind == Kind.LOOK;
         }
 
         /** Whether a slider writes it, a number at a time. */
         private boolean isNumber() {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
-                || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
-                || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
-                || kind == Kind.BAR_MARGIN;
+                || kind == Kind.CUSTOM_TINT || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
+                || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS;
         }
 
         /** The setting as text, for {@link EditSession#save()}. */
@@ -400,6 +393,7 @@ public final class EditSession {
                     case CUSTOM:
                         return parts.length == 2
                             ? new Setting(kind, null, TerlProperty.valueOf(parts[1])) : null;
+                    case CUSTOM_TINT: return CUSTOM_TINT;
                     case CORNERS: return CORNERS;
                     case TINT: return TINT;
                     case DEPTH: return DEPTH;
@@ -416,7 +410,6 @@ public final class EditSession {
                     case LABELS: return LABELS;
                     case PAGE_DOTS: return PAGE_DOTS;
                     case AZ_EDGE: return AZ_EDGE;
-                    case BAR_MARGIN: return BAR_MARGIN;
                     case BAR_READING: return BAR_READING;
                     case BAR_RAIL: return BAR_RAIL;
                     case BAR_TOOLS_HOME: return BAR_TOOLS_HOME;
@@ -507,7 +500,7 @@ public final class EditSession {
         return new EditSession(store, launcher, wallpaper, home, null, null);
     }
 
-    /** Opens a session that also changes the control bar's margin, reading slot, rail side and tools. */
+    /** Opens a session that also changes the control bar's reading slot, rail side and tools. */
     @NonNull
     public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher,
                                     @Nullable Wallpaper wallpaper, @Nullable Home home,
@@ -949,7 +942,6 @@ public final class EditSession {
             case LABELS:
             case PAGE_DOTS:
             case AZ_EDGE: return mHome != null && mHome.available();
-            case BAR_MARGIN:
             case BAR_READING:
             case BAR_RAIL:
             case BAR_TOOLS_HOME:
@@ -969,6 +961,7 @@ public final class EditSession {
                 return mStore.holdsOwn(setting.surface, setting.property)
                     ? (Object) mStore.value(setting.surface, setting.property) : null;
             case CUSTOM: return mStore.customValue(setting.property);
+            case CUSTOM_TINT: return mStore.customTint();
             case CORNERS: return mStore.cornerRadiusDp();
             case TINT: return mStore.tint();
             case DEPTH: return mStore.depth();
@@ -986,7 +979,6 @@ public final class EditSession {
             case LABELS: return mHome == null ? null : mHome.labels();
             case PAGE_DOTS: return mHome == null ? null : (mHome.pageDots() ? 1 : 0);
             case AZ_EDGE: return mHome == null ? null : mHome.azEdge();
-            case BAR_MARGIN: return mBar == null ? null : mBar.marginDp();
             case BAR_READING: return mBar == null ? null : (mBar.reading() ? 1 : 0);
             case BAR_RAIL: return mBar == null ? null : mBar.railSide();
             case BAR_TOOLS_HOME: return mBar == null ? null : mBar.tools(Bar.PLACE_HOME);
@@ -1007,6 +999,7 @@ public final class EditSession {
                 else mStore.setOwn(setting.surface, setting.property, (Integer) value);
                 break;
             case CUSTOM: mStore.setCustomValue(setting.property, (Integer) value); break;
+            case CUSTOM_TINT: mStore.setCustomTint((Integer) value); break;
             case CORNERS: mStore.setCornerRadiusDp((Integer) value); break;
             case TINT: mStore.setTint((String) value); break;
             case DEPTH: mStore.setDepth((Integer) value); break;
@@ -1025,7 +1018,6 @@ public final class EditSession {
             case LABELS: if (mHome != null) mHome.setLabels((String) value); break;
             case PAGE_DOTS: if (mHome != null) mHome.setPageDots((Integer) value != 0); break;
             case AZ_EDGE: if (mHome != null) mHome.setAzEdge((String) value); break;
-            case BAR_MARGIN: if (mBar != null) mBar.setMarginDp((Integer) value); break;
             case BAR_READING: if (mBar != null) mBar.setReading((Integer) value != 0); break;
             case BAR_RAIL: if (mBar != null) mBar.setRailSide((String) value); break;
             case BAR_TOOLS_HOME: if (mBar != null) mBar.setTools(Bar.PLACE_HOME, (String) value); break;
@@ -1047,6 +1039,9 @@ public final class EditSession {
                 || setting.kind == Setting.Kind.SHINE)) {
             return Math.max(0, Math.min(100, (Integer) value));
         }
+        if (value instanceof Integer && setting.kind == Setting.Kind.CUSTOM_TINT) {
+            return Math.max(0, Math.min(TerlLookStore.MAX_CUSTOM_TINT, (Integer) value));
+        }
         if (value instanceof Integer && setting.kind == Setting.Kind.DIM) {
             return Math.max(0, Math.min(100, (Integer) value));
         }
@@ -1055,9 +1050,6 @@ public final class EditSession {
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.ROWS) {
             return Math.max(Home.MIN_ROWS, Math.min(Home.MAX_ROWS, (Integer) value));
-        }
-        if (value instanceof Integer && setting.kind == Setting.Kind.BAR_MARGIN) {
-            return Math.max(Bar.MIN_MARGIN, Math.min(Bar.MAX_MARGIN, (Integer) value));
         }
         return value;
     }

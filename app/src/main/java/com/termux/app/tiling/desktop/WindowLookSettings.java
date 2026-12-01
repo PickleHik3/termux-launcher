@@ -60,7 +60,8 @@ public final class WindowLookSettings implements WindowLook.Source {
         mAppIdOf = appIdOf;
     }
 
-    @Override public int gapDp() { return mPreferences.getTerlWindowsGapDp(); }
+    /** The one Margin (#499), which is also the control bar's air at the screen's edges. */
+    @Override public int gapDp() { return mPreferences.getTerlMarginDp(); }
 
     @Override public int cornerDp() { return mLooks.cornerRadiusDp(); }
 
