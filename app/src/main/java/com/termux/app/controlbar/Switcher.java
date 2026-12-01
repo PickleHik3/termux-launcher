@@ -1,7 +1,6 @@
 package com.termux.app.controlbar;
 
 import android.app.Activity;
-import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
@@ -16,6 +15,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.chrome.surface.PhysicalSurface;
+import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.tiling.Place;
@@ -32,10 +33,11 @@ import java.util.List;
 /**
  * The Switcher (Terl spec B; it replaces the Workspace list), worked from the bar's four-arrow
  * button as a thumb switcher. A quick flick on the button steps at once ({@link #flick}: up and
- * down a place, left and right a window), with a tick and a short hint that fades on its own. A
- * hold brings up the joystick at the thumb with the places as a short column of pills above it and
- * the picked place's windows either side ({@link SwitcherView}, placed by {@link ThumbPills}); each
- * joystick step moves the pick one pill with a tick, and lifting goes there. A mark dragged up off
+ * down a place, left and right a window or, on Home, a page), with a tick and a short hint that
+ * fades on its own. A hold brings up the joystick at the thumb with the navigator's map above it
+ * (#495, {@link SwitcherView} placed by {@link SwitcherMap}): the places up and down, Home's pages
+ * (the Assistant left of Home 1, ADR 0043) and the picked Workspace's windows left and right. Each
+ * joystick step moves the pick one place or one stop with a tick, and lifting goes there. A mark dragged up off
  * the bar opens the same pills in carry mode, stepped by the finger's travel
  * ({@link SwitcherGesture}); a tap on the place badge opens them for a tap. Lifting without a step,
  * lifting back on the bar (carry), Back, Esc and a tap outside all close it without going.
@@ -58,30 +60,15 @@ public final class Switcher {
             return null;
         }
 
-        /** The sheets' glass at {@code radiusPx} for {@code anchor}. */
-        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
-
-        float cornerRadiusPx();
-
-        int ink();
-
         int accent();
 
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
 
-        /** Window {@code windowId}'s picture from the store; null for its glyph and title. */
-        @Nullable default Bitmap picture(long windowId) {
-            return null;
-        }
-
-        /** The Switcher opened: the windows on screen have their pictures taken, one per frame. */
-        default void pictureVisible() {}
-
         /** The picked place, as a predicted landing (live window residency); null when none. */
         default void expectLanding(@Nullable Place place) {}
 
-        /** Whether the AI page is on: it is a place of its own, left of Home 1. */
+        /** Whether the AI page is on: a page of Home, left of Home 1. */
         default boolean aiPageOn() {
             return false;
         }
@@ -129,10 +116,10 @@ public final class Switcher {
     @Nullable private SwitcherView mView;
     @Nullable private SwitcherGesture mGesture;
     @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
+    /** The places as the map reads them, one per row: Home's pages, a Workspace's windows. */
+    @NonNull private SwitcherMap.Row[] mMapRows = new SwitcherMap.Row[0];
     @NonNull private Mode mMode = Mode.JOYSTICK;
     @NonNull private JoystickSteps.Dir mKnob = JoystickSteps.Dir.NONE;
-    /** Whether the AI page stands as a place before Home in the pills, this opening. */
-    private boolean mAi;
     /** The bar's box on screen at the opening, for the cancel band. */
     private final int[] mBarAt = new int[2];
     private int mBarW;
@@ -208,50 +195,59 @@ public final class Switcher {
         room(layer, rail);
         mAnchorX = rawX - mViewAt[0];
         mAnchorY = rawY - mViewAt[1];
-        mAi = ThumbHome.offered(mHost.aiPageOn(), mRows.get(0).isHome());
+        boolean ai = ThumbHome.offered(mHost.aiPageOn(), mRows.get(0).isHome());
         int frontRow = 0;
         for (int i = 0; i < mRows.size(); i++) if (mRows.get(i).front) frontRow = i;
-        boolean aiFront = mAi && mRows.get(frontRow).isHome() && mHost.aiPageFront();
-        int start = ThumbHome.placeOf(frontRow, mAi, aiFront);
-        int places = ThumbHome.places(mRows.size(), mAi);
-        int[] windows = new int[places];
+        boolean aiFront = ai && mRows.get(frontRow).isHome() && mHost.aiPageFront();
+        int places = mRows.size();
+        int[] stops = new int[places];
         int[] focused = new int[places];
+        int[] pages = new int[places];
         for (int i = 0; i < places; i++) {
-            if (ThumbHome.isAi(i, mAi)) {
-                windows[i] = 0;
-                focused[i] = -1;
-                continue;
+            StackOverviewModel.Row row = mRows.get(i);
+            if (row.isHome()) {
+                // Home's stops are its pages: the Assistant, then Home 1 (its pill) and the rest.
+                pages[i] = Math.max(1, stack.homePageCount());
+                SwitcherMap.Row home = SwitcherMap.Row.home(0f, ai, pages[i]);
+                stops[i] = home.stops;
+                focused[i] = home.stopOf(row.front && aiFront ? ThumbHome.AI : row.place.homePage());
+            } else {
+                stops[i] = row.cards.size();
+                focused[i] = focusedIndex(stack, row);
             }
-            StackOverviewModel.Row row = mRows.get(ThumbHome.rowOf(i, mAi));
-            windows[i] = row.cards.size();
-            focused[i] = focusedIndex(stack, row);
         }
         float density = mActivity.getResources().getDisplayMetrics().density;
-        mGesture = new SwitcherGesture(SwitcherGesture.STEP_DP * density, windows, focused, start);
+        mGesture = new SwitcherGesture(SwitcherGesture.STEP_DP * density, stops, focused, frontRow);
         mMode = mode;
         mKnob = JoystickSteps.Dir.NONE;
         SwitcherView view = new SwitcherView(mActivity, new SwitcherView.Style() {
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                return mHost.glass(radiusPx, anchor);
-            }
-            @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
-            @Override public int ink() { return mHost.ink(); }
             @Override public int accent() { return mHost.accent(); }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return mHost.appIcon(appId); }
-            @Nullable @Override public Bitmap picture(long windowId) { return mHost.picture(windowId); }
             @Nullable @Override public com.termux.app.tiling.Bays.Shape bayOf(long windowId) {
                 return mBayOfCard.get(windowId);
             }
         }, new SwitcherView.Listener() {
-            @Override public void onTap(int place, int window) { tapped(place, window); }
+            @Override public void onTap(int place, int stop) { tapped(place, stop); }
             @Override public void onDismiss() { close(); }
         });
+        // The map's rows: the faces' widths first, from the view that draws them.
+        SwitcherMap.Row[] mapRows = new SwitcherMap.Row[places];
+        for (int i = 0; i < places; i++) {
+            mapRows[i] = mRows.get(i).isHome() ? SwitcherMap.Row.home(0f, ai, pages[i])
+                : SwitcherMap.Row.workspace(0f, stops[i]);
+        }
+        view.setPlaces(mRows, mapRows, frontRow, focused[frontRow]);
+        for (int i = 0; i < places; i++) {
+            float content = view.contentPx(i);
+            mapRows[i] = mRows.get(i).isHome() ? SwitcherMap.Row.home(content, ai, pages[i])
+                : SwitcherMap.Row.workspace(content, stops[i]);
+        }
+        mMapRows = mapRows;
         boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
             new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         if (!added) return false;
         mView = view;
-        mHost.pictureVisible();
         if (mOnOpenChanged != null) mOnOpenChanged.run();
         return true;
     }
@@ -373,14 +369,11 @@ public final class Switcher {
         SwitcherGesture gesture = mGesture;
         if (view == null || gesture == null) return;
         int place = gesture.place();
-        StackOverviewModel.Row row = mRows.get(ThumbHome.rowOf(place, mAi));
-        int windows = ThumbHome.isAi(place, mAi) ? 0 : row.cards.size();
         float density = mActivity.getResources().getDisplayMetrics().density;
-        ThumbPills.Layout layout = ThumbPills.place(mRoom[0], mRoom[1], mRoom[2], mRoom[3],
-            mAnchorX, mAnchorY, mMode == Mode.JOYSTICK, ThumbHome.places(mRows.size(), mAi), place,
-            windows, gesture.window(), density);
-        view.bind(mRows, mAi, layout, place, gesture.window(), mKnob);
-        mHost.expectLanding(row.place);
+        SwitcherMap.Layout layout = SwitcherMap.place(mRoom[0], mRoom[1], mRoom[2], mRoom[3],
+            mAnchorX, mAnchorY, mMode == Mode.JOYSTICK, mMapRows, place, gesture.window(), density);
+        view.bind(layout, place, gesture.window(), mKnob);
+        mHost.expectLanding(landing(place, gesture.window()));
     }
 
     private void tick(@Nullable View view) {
@@ -402,8 +395,8 @@ public final class Switcher {
         SwitcherView view = mView;
         if (view == null || mMode != Mode.JOYSTICK) return;
         float density = mActivity.getResources().getDisplayMetrics().density;
-        ThumbPills.knobOffset(rawX - (mAnchorX + mViewAt[0]), rawY - (mAnchorY + mViewAt[1]),
-            ThumbPills.JOY_R_DP * density, mKnobAt);
+        SwitcherMap.knobOffset(rawX - (mAnchorX + mViewAt[0]), rawY - (mAnchorY + mViewAt[1]),
+            SwitcherMap.JOY_R_DP * density, mKnobAt);
         view.setKnobOffset(mKnobAt[0], mKnobAt[1]);
     }
 
@@ -460,19 +453,14 @@ public final class Switcher {
             showHint(bar, rail, pageLabel, centerRawX, centerRawY);
             return;
         }
-        int place = ThumbHome.placeOf(frontRow, ai, aiFront);
-        boolean onAi = ThumbHome.isAi(place, ai);
-        ThumbSteps.Target target = ThumbSteps.of(dir, place, ThumbHome.places(rows.size(), ai),
-            focusedIndex(stack, row), onAi ? 0 : row.cards.size(),
-            i -> ThumbHome.isAi(i, ai) ? -1 : focusedIndex(stack, rows.get(ThumbHome.rowOf(i, ai))));
+        // The places are the rows: the AI page is a page of Home, never a place above it (#495).
+        ThumbSteps.Target target = ThumbSteps.of(dir, frontRow, rows.size(),
+            focusedIndex(stack, row), row.cards.size(), i -> focusedIndex(stack, rows.get(i)));
         if (!target.moved) return;
         tick(bar);
         String label;
-        if (target.placeChanged && ThumbHome.isAi(target.place, ai)) {
-            mHost.goToAiPage();
-            label = mActivity.getString(R.string.switcher_ai_page);
-        } else if (target.placeChanged) {
-            StackOverviewModel.Row placed = rows.get(ThumbHome.rowOf(target.place, ai));
+        if (target.placeChanged) {
+            StackOverviewModel.Row placed = rows.get(target.place);
             mHost.goTo(placed.place);
             label = SwitcherView.label(mActivity, placed);
         } else {
@@ -496,39 +484,34 @@ public final class Switcher {
         mBarH = bar.getHeight();
         layer.getLocationOnScreen(mViewAt);
         room(layer, rail);
+        // A pill like the map's: the shared physical surface, its shadow inside the view's own bounds.
+        PhysicalSurface.Spec spec = PhysicalSurfaceViews.spec(mActivity, PhysicalSurface.Level.RAISED);
         TextView hint = new TextView(mActivity);
         hint.setText(label);
         hint.setSingleLine(true);
         hint.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        hint.setTextColor(mHost.ink());
-        hint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_PX, mActivity.getResources().getDimension(R.dimen.overview_label_text));
+        hint.setTextColor(spec.ink);
+        hint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, SwitcherView.TEXT_SP);
         hint.setGravity(Gravity.CENTER);
         int h = Math.round(HINT_H_DP * density);
-        int pad = Math.round(14f * density);
-        hint.setPadding(pad, 0, pad, 0);
+        int pad = Math.round(SwitcherMap.PILL_PAD_DP * density);
+        int[] insets = PhysicalSurfaceViews.dress(hint, spec, h / 2f, 0);
+        hint.setPadding(insets[0] + pad, insets[1], insets[2] + pad, insets[3]);
         hint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         float maxW = Math.max(h, mRoom[2] - mRoom[0]);
-        hint.setMaxWidth(Math.round(maxW));
-        hint.measure(View.MeasureSpec.makeMeasureSpec(Math.round(maxW), View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-        int w = Math.max(h, hint.getMeasuredWidth());
+        int outW = insets[0] + insets[2];
+        int outH = insets[1] + insets[3];
+        hint.measure(View.MeasureSpec.makeMeasureSpec(Math.round(maxW) + outW, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(h + outH, View.MeasureSpec.EXACTLY));
+        int w = Math.max(h, hint.getMeasuredWidth() - outW);
         float cx = centerRawX - mViewAt[0];
         float left = Math.max(mRoom[0], Math.min(cx - w / 2f, mRoom[2] - w));
-        float bottom = Math.min(mRoom[3], centerRawY - mViewAt[1] - ThumbPills.JOY_GAP_DP * density - h / 2f);
+        float bottom = Math.min(mRoom[3], centerRawY - mViewAt[1] - SwitcherMap.JOY_GAP_DP * density - h / 2f);
         float top = Math.max(mRoom[1], bottom - h);
-        Drawable glass = mHost.glass(h / 2f, hint);
-        if (glass != null) {
-            hint.setBackground(glass);
-        } else {
-            android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable();
-            face.setCornerRadius(h / 2f);
-            face.setColor(SwitcherView.scrim(mHost.ink()));
-            hint.setBackground(face);
-        }
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.LEFT);
-        params.leftMargin = Math.round(left);
-        params.topMargin = Math.round(top);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(w + outW, h + outH, Gravity.TOP | Gravity.LEFT);
+        params.leftMargin = Math.round(left) - insets[0];
+        params.topMargin = Math.round(top) - insets[1];
         if (!WindowLayers.add(mActivity, WindowLayer.SHEETS, hint, params)) return;
         mHint = hint;
         hint.announceForAccessibility(label);
@@ -586,10 +569,14 @@ public final class Switcher {
         int place = gesture.place();
         int window = gesture.window();
         close();
-        // The AI page takes no window.
-        if (!go || place < 0 || place >= ThumbHome.places(mRows.size(), mAi)
-            || ThumbHome.isAi(place, mAi)) return null;
-        StackOverviewModel.Row picked = mRows.get(ThumbHome.rowOf(place, mAi));
+        if (!go || place < 0 || place >= mRows.size()) return null;
+        StackOverviewModel.Row picked = mRows.get(place);
+        if (picked.isHome()) {
+            // Home's stops are pages: the window floats on the picked one; the AI page takes no window.
+            int page = mMapRows[place].pageOf(window);
+            return page == ThumbHome.AI ? null
+                : new Drop(Place.home(page), TilingStack.NO_WINDOW, TilingStack.NO_WINDOW);
+        }
         List<StackOverviewModel.Card> cards = picked.cards;
         long after = window >= 0 && window < cards.size() ? cards.get(window).windowId : TilingStack.NO_WINDOW;
         long before = window >= 0 && window < cards.size() - 1 ? cards.get(window + 1).windowId
@@ -597,27 +584,39 @@ public final class Switcher {
         return new Drop(picked.place, after, before);
     }
 
-    private void tapped(int place, int window) {
+    /** A tap on place {@code place}'s pill ({@code stop} -1) or on stop {@code stop} of its row. */
+    private void tapped(int place, int stop) {
         close();
-        goTo(place, window);
+        goTo(place, stop);
     }
 
-    private void goTo(int place, int window) {
-        if (place < 0 || place >= ThumbHome.places(mRows.size(), mAi)) return;
-        if (ThumbHome.isAi(place, mAi)) {
-            mHost.goToAiPage();
+    /**
+     * Goes to stop {@code stop} of place {@code place}: on Home a page (the pill, -1, is Home 1;
+     * the Assistant is the AI page), on a Workspace a window (-1 for the place itself).
+     */
+    private void goTo(int place, int stop) {
+        if (place < 0 || place >= mRows.size()) return;
+        StackOverviewModel.Row picked = mRows.get(place);
+        if (picked.isHome()) {
+            SwitcherMap.Row home = mMapRows[place];
+            int page = home.pageOf(stop < 0 ? home.pillStop : stop);
+            if (page == ThumbHome.AI) mHost.goToAiPage();
+            else mHost.goTo(Place.home(page));
             return;
         }
-        StackOverviewModel.Row picked = mRows.get(ThumbHome.rowOf(place, mAi));
-        if (window >= 0 && window < picked.cards.size()
-            && mHost.focusWindow(picked.cards.get(window).windowId)) return;
+        if (stop >= 0 && stop < picked.cards.size()
+            && mHost.focusWindow(picked.cards.get(stop).windowId)) return;
         mHost.goTo(picked.place);
     }
 
-    /** A picture arrived for window {@code windowId} while the Switcher is up. */
-    public void pictureArrived(long windowId) {
-        SwitcherView view = mView;
-        if (view != null) view.pictureArrived(windowId, mHost.picture(windowId));
+    /** Where picking stop {@code stop} of place {@code place} lands, for live window residency. */
+    @Nullable
+    private Place landing(int place, int stop) {
+        if (place < 0 || place >= mRows.size()) return null;
+        StackOverviewModel.Row row = mRows.get(place);
+        if (!row.isHome()) return row.place;
+        int page = mMapRows[place].pageOf(stop);
+        return page == ThumbHome.AI ? row.place : Place.home(page);
     }
 
     /** The finger was cancelled. */

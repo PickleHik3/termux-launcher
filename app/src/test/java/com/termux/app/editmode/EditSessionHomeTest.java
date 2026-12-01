@@ -20,6 +20,7 @@ public class EditSessionHomeTest {
     private static final class Fake implements EditSession.Home {
         boolean available = true;
         int columns = 4;
+        int rows = 6;
         String labels = LABEL_DEFAULT;
         boolean dots = true;
         String az = AZ_BOTTOM;
@@ -27,6 +28,8 @@ public class EditSessionHomeTest {
         @Override public boolean available() { return available; }
         @Override public int columns() { return columns; }
         @Override public void setColumns(int c) { columns = Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, c)); }
+        @Override public int rows() { return rows; }
+        @Override public void setRows(int r) { rows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, r)); }
         @NonNull @Override public String labels() { return labels; }
         @Override public void setLabels(@NonNull String size) { labels = size; }
         @Override public boolean pageDots() { return dots; }
@@ -63,6 +66,39 @@ public class EditSessionHomeTest {
         session.set(EditSession.Setting.COLUMNS, 99);
         assertEquals(EditSession.Home.MAX_COLUMNS, fake.columns);
         assertEquals(1, session.changeCount());
+    }
+
+    @Test
+    public void aGridOutsideTheOldChoicesShowsItsRealValues() {
+        fake.columns = 6;
+        fake.rows = 8;
+        EditSession session = begin();
+        // Revert returns to the grid as it stood, not to a rounded choice.
+        session.set(EditSession.Setting.COLUMNS, 3);
+        session.set(EditSession.Setting.ROWS, 3);
+        session.revert();
+        assertEquals(6, fake.columns);
+        assertEquals(8, fake.rows);
+    }
+
+    @Test
+    public void rowsStepFromThreeToTwelveAndRevertRestoresThem() {
+        EditSession session = begin();
+        session.set(EditSession.Setting.ROWS, 99);
+        assertEquals(12, fake.rows);
+        session.set(EditSession.Setting.ROWS, 0);
+        assertEquals(3, fake.rows);
+        session.revert();
+        assertEquals(6, fake.rows);
+    }
+
+    @Test
+    public void aStepIsHeldBetweenTheMinimumAndWhatHomeCanShow() {
+        assertEquals(5, EditModeController.gridStepTarget(4, 1, 3, 12));
+        assertEquals(3, EditModeController.gridStepTarget(3, -1, 3, 12));
+        assertEquals(12, EditModeController.gridStepTarget(12, 1, 3, 12));
+        assertEquals(5, EditModeController.gridStepTarget(5, 1, 3, 5));
+        assertEquals(7, EditModeController.gridStepTarget(7, 0, 3, 7));
     }
 
     @Test

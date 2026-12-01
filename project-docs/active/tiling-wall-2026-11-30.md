@@ -234,10 +234,13 @@ All four steps of the build order, in one branch. Where the build had to choose:
 - **The pill and the tab bar** are drawn inside the window's frame along its top edge (a frame
   clips to its outline), not straddling the border. The pill's resting touch area is 96 x 22 dp
   inside the window (half of the 44 dp tall area); the tab bar is a 26 dp band, 3 dp below the
-  border, and takes no rows. The chevron opens Window size, Split side by side, Split stacked, Send
-  to Workspace (the spec's "Send to another Workspace" was cut short in the card), Float above
-  tiles (or Tile, Pin), Rename; a Linux app keeps its Scale. A tap
-  on a tab group's shown tab opens the same glyphs under the bar.
+  border, and takes no rows. Since #496 a tap on the pill (or on a tab group's shown tab) opens the
+  **window card** directly, no capsule of glyphs first: the name with Rename and Close; Tiled,
+  Maximised, Floating and Full screen as four tiles, one lit; Split beside, Split below, Minimise,
+  Pin to all (a Linux app adds Scale); Send to, a chip per Workspace (its own dimmed), Home and
+  New. The card has no Window size row: a third, a half and two thirds are the gaps' handles and
+  the width keys. Tab with and Stack into column were never offered by the card's rows and stay
+  with the pill's drag (drop on a window's centre or side). Edit look is gone from it.
 - **Bays** replace the column model (`Bays`, `PushPreview`; `AutoPlacement`, `GapPreview` and the
   column ops are gone). The tree is kept in its portrait form and turned when a bay is wider than
   tall. A bay of two left by closing the top window is two columns; the next window becomes its

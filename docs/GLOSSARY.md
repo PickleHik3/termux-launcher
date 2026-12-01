@@ -613,6 +613,17 @@ The field under the dock's apps row that opens the command palette, there when t
 on, with any **Dock design**. It was once a design of its own, Prompt line (until 2026-10-21).
 _Avoid_: Prompt line, Ask, omnibar, search bar
 
+**Status popover**:
+What a tap on the bar's status group (the CPU, RAM and battery glyphs and the weather) opens: one
+popover on the **Physical surface** with a tab per glyph, opening on the glyph tapped. Each tab
+shows two large readings, a line of the last minute (the weather's: the hours ahead) and a few
+facts; a reading the phone does not share is a dash that says so aloud. It opens away from the bar
+(up from a dock at the bottom, down from a bar at the top), never over the keyboard, and closes on
+an outside tap or Back. It reads the status group's own sources, which stop when neither is on
+screen. In code `ReadingCardView` (which it replaced, #494), `StatusPopoverPage`,
+`StatusPopoverPlacement`.
+_Avoid_: telemetry popover, reading card, stats card (the v1 status bar's own card)
+
 **Status swipe**:
 The keyboard swipe's mirror on the top border: down unfolds the status bar, up folds it, on Home as
 in the Terminal. It is there only while the status bar stands along the top and can unfold. The bar has these two forms only (a
@@ -648,11 +659,16 @@ _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control 
 **Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
 mode; a quick flick steps one place (up, down) or one window (left, right) at once with a tick and a
-hint that fades; a hold brings up a joystick under the thumb with floating pills: the places as a
-short column above it, the picked place's windows either side, showing their **window pictures**
-when they have them. Each nudge steps one pill with a tick, lifting goes, Back cancels. A tap on the
-place badge opens the same pills for a tap; a mark dragged up carries its window to a place. It
-replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+hint that fades; a hold brings up a joystick under the thumb with the navigator's map above it
+(#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
+name, the picked one larger with an accent outline; Home's row holds its pages left and right, the
+**AI page** (the Assistant) always left of Home 1 and never a place of its own; the picked
+Workspace's row holds its windows, drawn as the bar's window pips draw them, the showing one in the
+accent. Every pill stands on the physical surface. Each nudge steps one place or one stop with a
+tick, lifting goes, Back cancels. A tap on the place badge opens the same map for a tap; a mark
+dragged up carries its window to a place. It replaced the Workspace list. Spec:
+`project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
+(`SwitcherMap` lays the map out).
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
@@ -663,10 +679,19 @@ aside by a resize stay inside their own bay. Spec: `project-docs/active/tiling-w
 _Avoid_: screen (the phone's display), group (that is a **Tab group**), frame, column
 
 **Window pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
-The thin pill centred on a **window**'s top border, in place of a header. A tap opens it into three
-glyphs, minimize, maximize, close, and a chevron for the window menu; it closes again by itself a
-moment after the last touch. Dragging it picks the window up.
+The thin pill centred on a **window**'s top border, in place of a header. A tap opens the
+**window card** under it, and the pill wears the accent while the card is open (#496). Dragging it
+picks the window up.
 _Avoid_: header, title bar, tab strip, grip, pill (alone)
+
+**Window card** (tiling desktop, #496):
+What a tap on a **window pill** (or a hold on the window's mark in the bar) opens: a raised physical
+surface with the window's name, Rename and a round Close; four state tiles, Tiled, Maximised,
+Floating and Full screen, the window's own lit with the accent; Split beside, Split below, Minimise
+and Pin to all; and Send to, a chip per **Workspace** (the window's own dimmed), Home, and New.
+Close asks first when the window's shell is running a program. Sizes (a third, a half, two thirds)
+are the gaps' handles and the width keys; tabbing and stacking are the pill's drag.
+_Avoid_: window menu, chevron menu, context menu
 
 **Window pip** (tiling desktop, #486):
 A Workspace's mark for one **window** in the control bar: a round pip on one capsule track, in the
@@ -677,6 +702,17 @@ frame with its own tile at its place. The focused window's pip is filled with th
 focuses the window; a hold opens its menu and carries it. Code: `WindowPips`, `TileMiniature`,
 `WindowPipDrawer` in `com.termux.app.controlbar`.
 _Avoid_: miniature (the bays drawn in their real shape, which pips replaced), dot, chip, pill (alone)
+
+**Window state mark** (tiling desktop, #488):
+What a **window** whose program signalled a state wears wherever it is shown: a badge at its frame's
+top right, after its name on a **folded tab**, and on its **window pip**. Needs attention is a bell on
+amber (a solid amber dot on the pip); finished is a tick on green (a green ring on the pip). Needs
+attention is any cause the pane's rim glows for (the bell and the messages that ring it, a blocked
+agent, a progress error, a Linux app's urgency, a command stopped on a question); finished is a
+program reporting done or a command going quiet after a stretch of work while unseen. Focusing the
+window clears both. Code: `WindowStateMark`, `PaneAttention` (`com.termux.app.terminal`),
+`WindowMarkLook`, `WindowMarkPainter` (`com.termux.app.tiling`).
+_Avoid_: badge (alone), dot, notification, status
 
 **Keyboard pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The same pill on the launcher keyboard's top border. A swipe down on it hides the keyboard, a swipe
@@ -699,7 +735,7 @@ _Avoid_: tab group (windows sharing one tile), tab strip, minimised
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time under a thin glass tab
 strip (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
-a tab leaves by being dragged out, by the window menu's Take out, or by leader+G. Tabs switch by a tap
+a tab leaves by being dragged out or by leader+G. Tabs switch by a tap
 or a swipe along the strip, and by leader+Up/Down. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
 _Avoid_: tabbed tile (Dwindle's word), stack (windows top over bottom in a column), tabs (for the group)
 
@@ -1143,8 +1179,8 @@ editing. Every change applies at once and stays; Undo steps back and Revert drop
 edit mode opened. One slider drag is one Undo step, and so are a Revert and a Look pick, so Undo
 brings back what they changed. A setting changed from outside (terl.conf, launcherctl, the Assistant)
 after the session last changed it stays as the outside set it: Undo and Revert leave it alone. A card
-whose surface is hidden brings that surface up while it is open. Its doors: holding empty space on Home, the Edit button in **Overview**, a
-window menu's Edit look, search, and leader+comma; each opens on the card of the thing it came from.
+whose surface is hidden brings that surface up while it is open. Its doors: holding empty space on Home, the Edit button in **Overview**,
+search, and leader+comma; each opens on the card of the thing it came from.
 Its cards are named Global, Wallpaper & colours, Home, Workspace, Dock and Keyboard (#482,
 2026-12-01; the earlier names All glass, Windows, Bar and Control bar are gone). The Workspace card
 holds Opacity, Blur, Gap, Rim colour (an override of the accent) and Unfocused dim; Corners and the

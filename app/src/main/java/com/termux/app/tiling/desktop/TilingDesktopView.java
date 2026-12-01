@@ -36,6 +36,7 @@ import com.termux.R;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.haptics.Haptics;
 import com.termux.app.terminal.HostedFloatSlot;
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Bays;
@@ -45,6 +46,8 @@ import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingLivePolicy;
 import com.termux.app.tiling.WallpaperTap;
+import com.termux.app.tiling.WindowMarkLook;
+import com.termux.app.tiling.WindowMarkPainter;
 import com.termux.app.tiling.navigation.NavigationDrop;
 import com.termux.app.tiling.navigation.NavigationEdgePan;
 import com.termux.app.tiling.navigation.NavigationGesture;
@@ -246,6 +249,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     @NonNull private final Listener mListener;
     @NonNull private final Map<Integer, Page> mPages = new HashMap<>();
+    /** Each window's state mark (#488) that draws, by window id; a window not here wears none. */
+    @NonNull private Map<Long, WindowStateMark> mMarks = Collections.emptyMap();
+    /** Draws the marks' badges on the frames; one for every frame, nothing allocated per frame. */
+    @NonNull private final WindowMarkPainter mMarkPainter = new WindowMarkPainter();
+    @NonNull private final float[] mBadge = new float[4];
     @NonNull private final BorderHold mHold = new BorderHold(true);
     @NonNull private final BorderHoldGlyph mGlyph = new BorderHoldGlyph();
     @NonNull private final HoldEdgeGlow mGlow = new HoldEdgeGlow();
@@ -422,6 +430,41 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The page for the Workspace at {@code level}, made if it is not there. */
     @NonNull
+    /**
+     * Each window's state mark (#488): {@code marks} holds the windows that wear one. Every frame
+     * and folded tab whose mark changed draws again; frames made later read it as they draw.
+     * {@code outside} is a layer of frames this view does not hold (Home's Floats), or null.
+     */
+    void setWindowMarks(@NonNull Map<Long, WindowStateMark> marks, @Nullable ViewGroup outside) {
+        if (marks.equals(mMarks)) return;
+        Map<Long, WindowStateMark> before = mMarks;
+        mMarks = marks;
+        invalidateMarked(this, before, marks);
+        if (outside != null) invalidateMarked(outside, before, marks);
+        for (Page page : mPages.values()) {
+            if (page.mFoldRow != null) page.mFoldRow.setMarks(marks);
+        }
+    }
+
+    /** Window {@code windowId}'s state mark. */
+    @NonNull
+    WindowStateMark markOf(long windowId) {
+        WindowStateMark mark = mMarks.get(windowId);
+        return mark == null ? WindowStateMark.NONE : mark;
+    }
+
+    private static void invalidateMarked(@NonNull ViewGroup group, @NonNull Map<Long, WindowStateMark> before,
+                                         @NonNull Map<Long, WindowStateMark> after) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof WindowFrame) {
+                long id = ((WindowFrame) child).mWindowId;
+                if (before.get(id) != after.get(id)) child.invalidate();
+            }
+            if (child instanceof ViewGroup) invalidateMarked((ViewGroup) child, before, after);
+        }
+    }
+
     /** Whether the page of {@code level} is made already; {@link #pageAt} makes it. */
     boolean hasPage(int level) {
         return mPages.containsKey(level);
@@ -498,6 +541,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (!frame.isShown() || frame.getWidth() <= 0 || frame.getHeight() <= 0) return;
         frame.getLocationOnScreen(at);
         spot.window(windowId, at[0], at[1], at[0] + frame.getWidth(), at[1] + frame.getHeight(), radiusPx);
+    }
+
+    /** The window whose card is open (#496): its pill wears the accent; NO_WINDOW for none. */
+    private long mCardWindow = TilingStack.NO_WINDOW;
+
+    /** Window {@code windowId}'s card opened ({@code open}) or closed: its pill wears the accent while open. */
+    void setCardOpen(long windowId, boolean open) {
+        long next = open ? windowId : mCardWindow == windowId ? TilingStack.NO_WINDOW : mCardWindow;
+        if (next == mCardWindow) return;
+        WindowFrame was = mCardWindow == TilingStack.NO_WINDOW ? null : frameOf(mCardWindow);
+        mCardWindow = next;
+        if (was != null) was.setCardOpen(false);
+        WindowFrame now = next == TilingStack.NO_WINDOW ? null : frameOf(next);
+        if (now != null) now.setCardOpen(true);
     }
 
     /** The frame of window {@code windowId} on any page, or null. */
@@ -2186,7 +2243,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarriedWidth = Math.max(min, (frame == null ? getWidth() : frame.getWidth()) * CARRIED_SCALE);
         mCarriedHeight = Math.max(min, (frame == null ? getHeight() : frame.getHeight()) * CARRIED_SCALE);
         if (frame != null) frame.setAlpha(CARRIED_ALPHA);
-        setHeadersDragging(true);
         mEdgePan.reset();
         Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
         updateDrop();
@@ -2207,7 +2263,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarryWhole = false;
         mDropSlot = -1;
         showDropHint(null, -1, null);
-        setHeadersDragging(false);
         mEdgePan.reset();
         mHandler.removeCallbacks(mEdgeFrame);
         mEdgeFrameQueued = false;
@@ -2291,15 +2346,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             && mHintFrame.mTabBar.setDropHint(-1, null)) mHintFrame.invalidate();
         mHintFrame = frame;
         if (frame != null && frame.mTabBar != null && frame.mTabBar.setDropHint(slot, text)) frame.invalidate();
-    }
-
-    /** Every header's grip brightens while a window or tab is carried. */
-    private void setHeadersDragging(boolean dragging) {
-        for (Page page : mPages.values()) {
-            for (WindowFrame frame : page.mFrames.values()) {
-                if (frame.mTabBar != null && frame.mTabBar.setDragging(dragging)) frame.invalidate();
-            }
-        }
     }
 
     private void scheduleEdgeFrame() {
@@ -2688,6 +2734,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             if (mFoldRow == null) {
                 mFoldRow = new KeyboardFoldRow(getContext(), mListener::onTabPressed);
+                mFoldRow.setMarks(mMarks);
                 mViewport.addView(mFoldRow, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
             }
@@ -3078,6 +3125,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             boolean changed = mTabBar.set(tabs, shown, maximised);
             changed |= mTabBar.setFocused(mFocused);
+            changed |= mTabBar.setCardOpen(shown == mCardWindow);
             if (changed || !mTabBarOn) {
                 mTabBarOn = true;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
@@ -3192,6 +3240,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mVeil.setStyle(Paint.Style.FILL);
             }
             if (hasTabBar()) mTabBar.draw(canvas, getWidth());
+            drawStateMark(canvas);
+        }
+
+        /**
+         * The window's state mark (#488) as a badge at its top right, below a tab bar when it wears
+         * one: a bell on amber when it needs attention, a tick on green when it finished.
+         */
+        private void drawStateMark(@NonNull Canvas canvas) {
+            WindowStateMark mark = markOf(mWindowId);
+            if (!WindowMarkLook.draws(mark)) return;
+            float band = hasTabBar() ? mTabBar.heightPx() : 0f;
+            WindowMarkLook.frameBadge(shownWidth(), band, mDensity, mBadge);
+            mMarkPainter.draw(canvas, mark, mBadge[0], mBadge[1], mBadge[2], mBadge[3], mDensity);
         }
 
         /**
@@ -3444,6 +3505,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 float inset = rim / 2f;
                 canvas.drawRoundRect(inset, inset, w - inset, h - inset, radius, radius, mDragRim);
             }
+        }
+
+        /** This window's card opened or closed: its pill wears the accent while open. */
+        void setCardOpen(boolean open) {
+            if (mTabBar != null && mTabBar.setCardOpen(open)) invalidate();
         }
 
         void setFocusedRim(boolean focused) {

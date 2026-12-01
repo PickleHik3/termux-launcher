@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -121,9 +122,12 @@ public final class ControlBarRows {
         return reading ? ONE_ROW_LINES : ONE_ROW_LINES_NO_READING;
     }
 
+    /** The Assistant mark's {@link Mark#target}: the AI page, left of Home 1 (ADR 0043). */
+    public static final long ASSISTANT = -2L;
+
     /** One mark of the top row. */
     public static final class Mark {
-        /** The window's id on a Workspace; the Home page's index on Home. */
+        /** The window's id on a Workspace; the Home page's index on Home, or {@link #ASSISTANT}. */
         public final long target;
         /** The window's kind; null for a Home page's dot. */
         @Nullable public final WindowKind kind;
@@ -138,6 +142,8 @@ public final class ControlBarRows {
          * window with no tile (minimised, floating, a front without bays) or a Home page's dot.
          */
         public final int tile;
+        /** The window's state (#488), drawn on its pip's top right; none for a Home page's dot. */
+        @NonNull public final WindowStateMark state;
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name) {
             this(target, kind, lit, name, false);
@@ -148,12 +154,23 @@ public final class ControlBarRows {
         }
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int tile) {
+            this(target, kind, lit, name, dim, tile, WindowStateMark.NONE);
+        }
+
+        Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int tile,
+             @NonNull WindowStateMark state) {
             this.target = target;
             this.kind = kind;
             this.lit = lit;
             this.name = name;
             this.dim = dim;
             this.tile = tile;
+            this.state = state;
+        }
+
+        /** Home's mark for the AI page: the Assistant's sparkle before the page numbers. */
+        public boolean isAssistant() {
+            return kind == null && target == ASSISTANT;
         }
 
         @Override
@@ -161,12 +178,13 @@ public final class ControlBarRows {
             if (!(other instanceof Mark)) return false;
             Mark that = (Mark) other;
             return target == that.target && kind == that.kind && lit == that.lit
-                && Objects.equals(name, that.name) && dim == that.dim && tile == that.tile;
+                && Objects.equals(name, that.name) && dim == that.dim && tile == that.tile
+                && state == that.state;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(target, kind, lit, name, dim, tile);
+            return Objects.hash(target, kind, lit, name, dim, tile, state);
         }
     }
 
@@ -254,8 +272,10 @@ public final class ControlBarRows {
         if (front.home) {
             int count = Math.max(1, front.homePageCount);
             int page = Math.max(0, Math.min(count - 1, front.homePage));
-            List<Mark> dots = new ArrayList<>(count);
-            for (int i = 0; i < count; i++) dots.add(new Mark(i, null, i == page, null));
+            List<Mark> dots = new ArrayList<>(count + 1);
+            // The AI page stands left of Home 1 while it is on (ADR 0043), lit when in front.
+            if (front.aiPage) dots.add(new Mark(ASSISTANT, null, front.aiFront, null));
+            for (int i = 0; i < count; i++) dots.add(new Mark(i, null, !front.aiFront && i == page, null));
             List<ControlBarTool> tools = stored == null
                 ? (drawerTool ? HOME_TOOLS_WITH_DRAWER : HOME_TOOLS)
                 : ControlBarToolOrder.resolve(ControlBarToolOrder.Place.HOME, stored.home, drawerTool);
@@ -267,7 +287,8 @@ public final class ControlBarRows {
         TileMiniature tiles = null;
         if (front.bays.isEmpty()) {
             for (ControlBarFront.Window window : front.windows) {
-                marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised));
+                marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised,
+                    -1, window.state));
             }
         } else {
             // A pip per window (#486), in the bays' fill order: each draws the whole tiling with its
@@ -281,13 +302,13 @@ public final class ControlBarRows {
                     ControlBarFront.Window window = byId.get(id);
                     if (window == null || !placed.add(id)) continue;
                     marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                        window.minimised, tiles.tileOf(window.id)));
+                        window.minimised, tiles.tileOf(window.id), window.state));
                 }
             }
             for (ControlBarFront.Window window : front.windows) {
                 if (placed.contains(window.id)) continue;
                 marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                    window.minimised, -1));
+                    window.minimised, -1, window.state));
             }
         }
         // With no window focused the first one's tools stand, as focus falls there.
@@ -312,6 +333,14 @@ public final class ControlBarRows {
             : ControlBarToolOrder.resolve(ControlBarToolOrder.Place.TERMINAL, stored.terminal, false));
         if (!tools.contains(ControlBarTool.NEW_TERMINAL)) tools.add(0, ControlBarTool.NEW_TERMINAL);
         return Collections.unmodifiableList(tools);
+    }
+
+    /** How many of the marks are Home pages' numbers: all of Home's but the Assistant's. */
+    public int homePageMarks() {
+        if (!home) return 0;
+        int n = 0;
+        for (Mark mark : marks) if (!mark.isAssistant()) n++;
+        return n;
     }
 
     /** The lit mark's index, or -1. */
