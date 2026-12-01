@@ -96,6 +96,11 @@ final class WindowPill {
         return new Box(left, top, left + w, top + CAPSULE_HEIGHT_DP * density);
     }
 
+    /** {@code capsule} as whole pixels in {@code out}: what the window menu hangs under and centres on. */
+    static void bounds(@NonNull Box capsule, @NonNull android.graphics.Rect out) {
+        out.set(Math.round(capsule.left), Math.round(capsule.top), Math.round(capsule.right), Math.round(capsule.bottom));
+    }
+
     /** Glyph {@code k}'s centre x in {@code capsule}: the middle of its slot. */
     static float glyphCentre(@NonNull Box capsule, int k) {
         float slot = capsule.width() / GLYPHS.length;
