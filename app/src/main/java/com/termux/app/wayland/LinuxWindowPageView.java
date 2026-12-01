@@ -220,6 +220,53 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
         cornerMask.setCornerMaskFallbackColor(s.wallBehindColor());
     }
 
+    /** True under the Terl desktop: the tile's frame dresses and rounds this page. */
+    boolean isBare() {
+        return bare;
+    }
+
+    /** The mask a tile's frame paints its corners with over a promoted window; built on first ask. */
+    @Nullable private PaneGlassBackdropView frameMask;
+
+    /**
+     * Why a tile's frame cannot paint the wall into its corners from this page's style, or null
+     * when it can: it needs the wall's picture or an opaque wall colour, as the row page's mask.
+     */
+    @Nullable
+    String frameCornerMaskNo() {
+        PaneSurfaceStyle s = style;
+        if (s == null || s.wallBehindFrame() == null && android.graphics.Color.alpha(s.wallBehindColor()) == 0) {
+            return LinuxLayerFrame.CORNERS_NO_WALL;
+        }
+        return null;
+    }
+
+    /**
+     * The corner mask for a tile's frame of radius {@code radiusPx}: the wall behind the frame,
+     * fed as {@link #feedCornerMask} feeds this page's own. Lays out on a change; never from a draw.
+     */
+    @NonNull
+    View frameCornerMask(float radiusPx) {
+        PaneGlassBackdropView m = frameMask;
+        if (m == null) {
+            m = new PaneGlassBackdropView(getContext());
+            m.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            PaneGlass.followLayout(m);
+            frameMask = m;
+        }
+        m.setCornerMaskRadius(Math.max(0f, radiusPx));
+        PaneSurfaceStyle s = style;
+        if (s != null) {
+            if (m.setGlass(s.wallBehindFrame(), s.paneGlassBlurFrameRect(),
+                android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
+                m.invalidateGlassPosition();
+            }
+            m.setParallax(s.wallpaperParallax());
+            m.setCornerMaskFallbackColor(s.wallBehindColor());
+        }
+        return m;
+    }
+
     /** Where the controller puts the bound window's views. */
     @NonNull
     FrameLayout slot() {

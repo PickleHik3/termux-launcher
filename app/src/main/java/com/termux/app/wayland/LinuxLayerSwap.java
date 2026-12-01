@@ -79,6 +79,8 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         void cornerMask(long id, boolean on);
         /** Runs {@link #beforeDraw} before every drawn frame while {@code on} (the frame pipeline's armed step). */
         void armBeforeDraw(boolean on);
+        /** The Linux window that has the keys; 0 for none. */
+        long focusedId();
     }
 
     private static final int IDLE = 0;
@@ -91,6 +93,8 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     private final boolean switchOn;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final LinuxLayerPolicy.Inputs inputs = new LinuxLayerPolicy.Inputs();
+    /** The facts of the window that posted last, beside the focused one's ({@link #check}). */
+    private final LinuxLayerPolicy.Inputs recentInputs = new LinuxLayerPolicy.Inputs();
     /** Windows whose promotion failed: they stay on the TextureView while they live. */
     private final Set<Long> failed = new HashSet<>();
 
@@ -116,6 +120,10 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     private long restId;
     private long restSinceMs;
     private int restFrames;
+    /** Where the resting window stood when its rest began: any move restarts it, or demotes it once promoted. */
+    private final int[] restPose = new int[4];
+    /** The window whose TextureView latched a frame last. */
+    private long recentId;
     private boolean checkPosted;
 
     /** The last answer logged, per the one window it was for: logged again only when it changes. */
@@ -172,13 +180,8 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     /** The window's TextureView latched a frame: the dwell counts it and a check is due. */
     void onTextureFrame(long windowId) {
         if (!switchOn || state != IDLE) return;
-        long now = SystemClock.uptimeMillis();
-        if (windowId != restId) {
-            restId = windowId;
-            restSinceMs = now;
-            restFrames = 0;
-        }
-        restFrames++;
+        recentId = windowId;
+        if (windowId == restId) restFrames++;
         if (!checkPosted) {
             checkPosted = true;
             main.postDelayed(check, LinuxLayerPolicy.DWELL_MS);
@@ -188,8 +191,8 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     /** A fact changed without a frame (opacity, a window over it): demote now if the answer is no. */
     void recheck() {
         if (state == PROMOTING || state == PROMOTED) {
-            boolean ok = host.facts(id, inputs);
-            String no = ok ? LinuxLayerPolicy.firstNo(fill(inputs)) : "gone";
+            String no = answer(id, inputs);
+            if (no == null && !LinuxLayerPolicy.samePose(inputs.pose, restPose)) no = "moved";
             if (no != null) {
                 tell(id, no);
                 demote();
@@ -223,6 +226,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         demoteNow(windowId);
         failed.remove(windowId);
         if (restId == windowId) restId = 0;
+        if (recentId == windowId) recentId = 0;
     }
 
     /** Memory is short: the layer and its buffers go. */
@@ -237,6 +241,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         retireNow();
         failed.clear();
         restId = 0;
+        recentId = 0;
     }
 
     /** A soft demotion for a snapshot: the TextureView's picture is stale while promoted. */
@@ -248,25 +253,53 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
 
     @NonNull
     private LinuxLayerPolicy.Inputs fill(@NonNull LinuxLayerPolicy.Inputs in) {
+        return fill(id, in);
+    }
+
+    @NonNull
+    private LinuxLayerPolicy.Inputs fill(long windowId, @NonNull LinuxLayerPolicy.Inputs in) {
         in.switchOn = switchOn;
         in.sdkOk = Build.VERSION.SDK_INT >= LinuxLayerPolicy.MIN_SDK;
-        in.failed = failed.contains(id);
+        in.failed = failed.contains(windowId);
         return in;
     }
 
+    /** The first "no" for window {@code windowId}, its facts left in {@code in}; null when it may promote. */
+    @Nullable
+    private String answer(long windowId, @NonNull LinuxLayerPolicy.Inputs in) {
+        if (windowId == 0 || !host.facts(windowId, in)) return "gone";
+        return LinuxLayerPolicy.firstNo(fill(windowId, in));
+    }
+
+    /**
+     * The dwell: picks the one window that rests toward its layer ({@link LinuxLayerPolicy#choose}:
+     * the focused window if it may, else the one that posted last) and promotes it once it has
+     * stood still and posted for the dwell. Runs only after frames; nothing runs at rest.
+     */
     private void check() {
         checkPosted = false;
-        if (state != IDLE || restId == 0) return;
+        if (state != IDLE) return;
         long now = SystemClock.uptimeMillis();
-        boolean ok = host.facts(restId, inputs);
-        inputs.switchOn = switchOn;
-        inputs.sdkOk = Build.VERSION.SDK_INT >= LinuxLayerPolicy.MIN_SDK;
-        inputs.failed = failed.contains(restId);
-        tell(restId, ok ? LinuxLayerPolicy.firstNo(inputs) : "gone");
-        if (!ok || !LinuxLayerPolicy.mayPromote(inputs)) {
+        long focused = host.focusedId();
+        String focusedNo = focused == 0 ? "gone" : answer(focused, inputs);
+        long recent = recentId == focused ? 0 : recentId;
+        String recentNo = recent == 0 ? "gone" : answer(recent, recentInputs);
+        long chosen = LinuxLayerPolicy.choose(0, false, focused, focusedNo == null, recent, recentNo == null);
+        // Logged for the chosen window, else for the one the user watches post.
+        long toldFor = chosen != 0 ? chosen : recent != 0 ? recent : focused;
+        if (toldFor != 0) tell(toldFor, toldFor == focused ? focusedNo : recentNo);
+        if (chosen == 0) {
             // Not at rest: the dwell starts over with the next frames.
+            restId = 0;
+            restFrames = 0;
+            return;
+        }
+        int[] pose = (chosen == focused ? inputs : recentInputs).pose;
+        if (chosen != restId || !LinuxLayerPolicy.samePose(pose, restPose)) {
+            restId = chosen;
             restSinceMs = now;
             restFrames = 0;
+            System.arraycopy(pose, 0, restPose, 0, 4);
             return;
         }
         if (LinuxLayerPolicy.dwellDone(now, restSinceMs, restFrames)) promote(restId);
@@ -441,13 +474,15 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         if (state != PROMOTING && state != PROMOTED) return;
         TextureView t = texture;
         SurfaceView s = layer;
-        boolean ok = t != null && s != null && host.facts(id, inputs)
-            && LinuxLayerPolicy.mayPromote(fill(inputs))
-            && s.getLeft() == t.getLeft() && s.getTop() == t.getTop()
-            && s.getRight() == t.getRight() && s.getBottom() == t.getBottom();
-        if (!ok) {
-            tell(id, t == null || s == null || !host.facts(id, inputs) ? "gone"
-                : LinuxLayerPolicy.mayPromote(fill(inputs)) ? "bounds" : LinuxLayerPolicy.firstNo(inputs));
+        String no = t == null || s == null ? "gone" : answer(id, inputs);
+        if (no == null && (s.getLeft() != t.getLeft() || s.getTop() != t.getTop()
+            || s.getRight() != t.getRight() || s.getBottom() != t.getBottom())) {
+            no = "bounds";
+        }
+        // Any move of the window or its ancestors (a slide, a drag, a resize) since it came to rest.
+        if (no == null && !LinuxLayerPolicy.samePose(inputs.pose, restPose)) no = "moved";
+        if (no != null) {
+            tell(id, no);
             demote();
         }
     }

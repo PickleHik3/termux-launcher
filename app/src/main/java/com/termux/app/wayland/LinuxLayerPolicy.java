@@ -48,7 +48,18 @@ final class LinuxLayerPolicy {
         boolean motion;
         /** A promotion of this window already failed: it stays on the TextureView. */
         boolean failed;
+        /** A tile of the Terl desktop (its frame rounds it), not a window of the row or full screen. */
+        boolean tile;
+        /** The whole view is inside the window's visible area, unclipped and unscaled (a tile on the current Workspace). */
+        boolean onScreen;
+        /** Nothing moves, sinks, fades or resizes the tile's frame or its strip ({@link LinuxLayerFrame#layerAtRest}); true off the desktop. */
+        boolean frameAtRest;
+        /** Why the corners cannot be masked, for the log ({@link LinuxLayerFrame#CORNERS_FRAME} and the like); null: just "corners". */
+        @androidx.annotation.Nullable String cornersNo;
+        /** The view's rect in the window, left, top, right, bottom; it must not change while the window rests. */
+        final int[] pose = new int[4];
     }
+
 
     private LinuxLayerPolicy() {}
 
@@ -67,13 +78,35 @@ final class LinuxLayerPolicy {
         if (!in.sdkOk) return "sdk";
         if (in.failed) return "failed";
         if (!in.shown) return "shown";
+        if (!in.onScreen) return "onScreen";
         if (!in.mainWindow) return "mainWindow";
         if (!in.alone) return "alone";
         if (!in.opaque) return "opaque";
         if (!in.plainTransform) return "plainTransform";
-        if (!in.cornersClear && !in.cornerMaskReady) return "corners";
+        if (!in.cornersClear && !in.cornerMaskReady) return in.cornersNo != null ? in.cornersNo : "corners";
         if (in.motion) return "motion";
+        if (!in.frameAtRest) return "frameMotion";
         return null;
+    }
+
+    /** True when two poses ({@link Inputs#pose}) are the same rect: the window has not moved. */
+    static boolean samePose(int[] a, int[] b) {
+        return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
+    }
+
+    /**
+     * Which window rests toward its own layer, at most one: the promoted one while it may stay,
+     * else the focused one if it may, else the one that posted last if it may; 0 for none. A
+     * promoted window is never displaced by another, so the choice does not flap.
+     *
+     * @param promoted the window on (or moving to) its layer, 0 for none
+     */
+    static long choose(long promoted, boolean promotedMay, long focused, boolean focusedMay,
+                       long recent, boolean recentMay) {
+        if (promoted != 0) return promotedMay ? promoted : 0;
+        if (focused != 0 && focusedMay) return focused;
+        if (recent != 0 && recentMay) return recent;
+        return 0;
     }
 
     /**

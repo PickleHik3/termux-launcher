@@ -1181,21 +1181,41 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             if (v == null) return false;
             boolean full = id == fullscreen.fullscreenId();
             View parent = v.getParent() instanceof View ? (View) v.getParent() : null;
-            out.shown = front && service != null && w.surface != null && parent != null
-                && v.isAttachedToWindow() && parent.isShown()
-                && (full || w == shownWindow() && nearFrontOrAttached(v));
+            LinuxWindowPageView tilePage = tilePage(w);
+            LinuxLayerFrame frame = tilePage == null ? null : frameOf(tilePage);
+            boolean tile = frame != null;
+            out.tile = tile;
+            boolean held = service != null && w.surface != null && parent != null
+                && v.isAttachedToWindow() && parent.isShown();
+            out.shown = tile ? held && w.floatShown && v.getParent() == tilePage.slot()
+                : held && front && (full || w == shownWindow() && nearFrontOrAttached(v));
+            // A row window's place is the page's own; a tile must stand whole on the current Workspace.
+            boolean whole = wholeOnScreen(v, out.pose);
+            out.onScreen = !tile || whole;
             out.mainWindow = (w.windowClass == ILinuxWindows.WINDOW_CLASS_MAIN || w.isFixed())
-                && !w.floating && !w.inPane && !w.inFloat && !w.layer && w.parentId == 0
-                && (w.inRow || full) && w.kind() == LinuxWindowMenuItems.Kind.APP
+                && !w.floating && !w.layer && w.parentId == 0
+                && (tile || !w.inPane && !w.inFloat && (w.inRow || full))
+                && w.kind() == LinuxWindowMenuItems.Kind.APP
                 && !WaylandDesktopServer.isRootfulTitle(w.title);
             out.alone = aloneOnScreen(w);
             out.opaque = w.opaque;
             out.plainTransform = v.getScaleX() == 1f && v.getScaleY() == 1f
                 && v.getTranslationX() == 0f && v.getTranslationY() == 0f && v.getRotation() == 0f
                 && v.getRotationX() == 0f && v.getRotationY() == 0f && v.getAlpha() == 1f
-                && (full || page.getAlpha() == 1f);
-            out.cornersClear = full || cornersClear(v);
-            out.cornerMaskReady = !full && v.getParent() == page.slot() && page.cornerMaskReady();
+                && (tile ? opaqueAncestors(v) : full || page.getAlpha() == 1f);
+            out.cornersNo = null;
+            if (tile) {
+                out.cornersClear = tileCornersClear(v, frame);
+                String no = frame.layerCornerMaskRefusal();
+                if (no == null) no = tilePage.frameCornerMaskNo();
+                out.cornerMaskReady = no == null;
+                out.cornersNo = no;
+                out.frameAtRest = frame.layerAtRest();
+            } else {
+                out.cornersClear = full || cornersClear(v);
+                out.cornerMaskReady = !full && v.getParent() == page.slot() && page.cornerMaskReady();
+                out.frameAtRest = true;
+            }
             out.motion = revealed || carry != null || layerStage.motionInFlight();
             return true;
         }
@@ -1239,13 +1259,91 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
 
         @Override
+        public long focusedId() {
+            return focusedId;
+        }
+
+        @Override
         public void cornerMask(long id, boolean on) {
             // Only the page's own window wears it; a full-screen window has no corners to paint.
             Win w = windows.get(id);
+            // Off: the frame that wears a mask lets it go, wherever its window has gone since.
+            LinuxLayerFrame masked = maskedFrame;
+            if (masked != null && !on) {
+                maskedFrame = null;
+                masked.setLayerCornerMask(null);
+            }
+            LinuxWindowPageView tp = w == null ? null : tilePage(w);
+            LinuxLayerFrame frame = tp == null ? null : frameOf(tp);
+            if (frame != null) {
+                // A tile: its frame paints the wall into its corners, when it can.
+                if (on && frame.layerCornerMaskRefusal() == null && tp.frameCornerMaskNo() == null) {
+                    maskedFrame = frame;
+                    frame.setLayerCornerMask(tp.frameCornerMask(frame.layerCornerRadiusPx()));
+                }
+                return;
+            }
             boolean inPage = w != null && w.view != null && w.view.getParent() == page.slot();
             page.setLayerCornerMask(on && inPage);
         }
     };
+
+    /** The tile frame wearing the promoted window's corner mask; null for none. */
+    @Nullable private LinuxLayerFrame maskedFrame;
+
+    /** The bare page a Terl tile shows window {@code w} in; null for any other window. */
+    @Nullable
+    private static LinuxWindowPageView tilePage(@NonNull Win w) {
+        LinuxWindowPageView p = w.paneFrame;
+        return w.inPane && w.inFloat && p != null && p.isBare() ? p : null;
+    }
+
+    /** The frame that rounds {@code tilePage} (a Terl tile's window frame), among its ancestors; null for none. */
+    @Nullable
+    private static LinuxLayerFrame frameOf(@NonNull View tilePage) {
+        for (android.view.ViewParent p = tilePage.getParent(); p != null; p = p.getParent()) {
+            if (p instanceof LinuxLayerFrame) return (LinuxLayerFrame) p;
+        }
+        return null;
+    }
+
+    private final android.graphics.Rect onScreenRect = new android.graphics.Rect();
+
+    /**
+     * True when all of {@code v} shows, unclipped and unscaled, in the window; {@code pose} gets its
+     * rect there (any move of it or its ancestors changes it). No allocation.
+     */
+    private boolean wholeOnScreen(@NonNull View v, @NonNull int[] pose) {
+        android.graphics.Rect r = onScreenRect;
+        boolean any = v.isAttachedToWindow() && v.getGlobalVisibleRect(r);
+        pose[0] = any ? r.left : 0;
+        pose[1] = any ? r.top : 0;
+        pose[2] = any ? r.right : 0;
+        pose[3] = any ? r.bottom : 0;
+        return any && r.width() == v.getWidth() && r.height() == v.getHeight();
+    }
+
+    /** Every ancestor of {@code v} draws at full alpha (a tile's Linux opacity fades its content). */
+    private static boolean opaqueAncestors(@NonNull View v) {
+        for (android.view.ViewParent p = v.getParent(); p instanceof View; p = p.getParent()) {
+            if (((View) p).getAlpha() != 1f) return false;
+        }
+        return true;
+    }
+
+    private final int[] tileXy = new int[2];
+    private final int[] frameXy = new int[2];
+
+    /** The tile's view meets none of its frame's rounded corners. */
+    private boolean tileCornersClear(@NonNull View v, @NonNull LinuxLayerFrame frame) {
+        View f = frame.layerFrameView();
+        v.getLocationInWindow(tileXy);
+        f.getLocationInWindow(frameXy);
+        int l = tileXy[0] - frameXy[0];
+        int t = tileXy[1] - frameXy[1];
+        return LinuxLayerPolicy.clearOfCorners(l, t, l + v.getWidth(), t + v.getHeight(),
+            f.getWidth(), f.getHeight(), frame.layerCornerRadiusPx());
+    }
 
     /** The window's view stands in the Linux page's slot (the page is in front or next to it). */
     private boolean nearFrontOrAttached(@NonNull View v) {
