@@ -157,8 +157,10 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 ## The keyboard follows text fields
 
 Tap a text field on the display and the keyboard comes up; tap anywhere else and it goes away
-again. It is on by default (**Settings → Linux apps → Input → Keyboard pops up**) and it
-works in every touch mode. A tap counts where its click lands: under your finger in Touch and
+again. It is on by default (**Settings → Linux apps → Input → Keyboard pops up**), it
+works in every touch mode, and it covers both displays: the X11 desktop and apps that open
+in their own windows. Turned off, no text field brings the keyboard up; you open it yourself and
+what you type still reaches the field. A tap counts where its click lands: under your finger in Touch and
 Direct, at the pointer in Trackpad.
 
 A keyboard you opened yourself is yours: it stays until you close it, and taps on the desktop
