@@ -865,6 +865,20 @@ public final class LauncherWidgetRepository {
         return true;
     }
 
+    /**
+     * The cell a widget holds in portrait's layout: the one kept aside while landscape wears a
+     * reflow of it on a grid of its own (ADR 0020 §13), else its cell on screen. Null for no such
+     * widget.
+     */
+    @Nullable public synchronized WidgetCellRect portraitCell(int appWidgetId) {
+        LauncherWidgetRecord record = records.get(appWidgetId);
+        if (record == null) return null;
+        OrientationLayout kept = KEPT_ORIENTATION.equals(orientation) ? null
+            : layouts.get(KEPT_ORIENTATION);
+        Placement placed = kept == null ? null : kept.cells.get(appWidgetId);
+        return placed != null ? placed.cell : record.cell;
+    }
+
     /** The orientation whose arrangement wins (ADR 0020 §12): the portrait one. */
     static final String KEPT_ORIENTATION = "portrait";
 

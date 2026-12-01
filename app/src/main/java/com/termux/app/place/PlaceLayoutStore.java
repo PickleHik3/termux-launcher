@@ -433,6 +433,7 @@ public final class PlaceLayoutStore {
         foldIntoLayoutsIfNeeded();
         useLayoutDocumentsIfFolded();
         foldSharedChromeIfNeeded();
+        dropStaleLandscapeGridOnce();
         if (mStore != null) mStore.registerOnSharedPreferenceChangeListener(mChangeListener);
         // A document written outside this store (launcherctl layout set, another view) retires
         // every cached read too: the documents live in their own file, which the listener above
@@ -1681,11 +1682,43 @@ public final class PlaceLayoutStore {
         writeString(orientation, KEY_KEYBOARD_FORM, form.storageValue());
     }
 
+    /**
+     * The widget grid's columns in this orientation (ADR 0020 §13): landscape's own, or
+     * portrait's while landscape has none.
+     */
     public int widgetColumns(@NonNull PlaceOrientation orientation) {
-        return clamp(readGridInt(orientation, KEY_WIDGET_COLUMNS,
+        if (orientation == PlaceOrientation.LANDSCAPE) {
+            int own = ownLandscapeWidgetColumns();
+            if (own > 0) return own;
+        }
+        return clamp(readGridInt(PlaceOrientation.PORTRAIT, KEY_WIDGET_COLUMNS,
                 mPreferences.getAppLauncherWidgetGridColumns()),
             TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS,
             TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS);
+    }
+
+    /** Landscape's own columns, or 0 while they follow portrait's. */
+    public int ownLandscapeWidgetColumns() {
+        int own = ownLandscapeGridInt(KEY_WIDGET_COLUMNS);
+        return own > 0 ? clamp(own, TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS,
+            TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS) : 0;
+    }
+
+    /** Landscape's own rows, or 0 while they follow portrait's. */
+    public int ownLandscapeWidgetRows() {
+        int own = ownLandscapeGridInt(KEY_WIDGET_ROWS);
+        return own > 0 ? clamp(own, TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_ROWS,
+            TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_ROWS) : 0;
+    }
+
+    /** Landscape's columns follow portrait's again. */
+    public void clearLandscapeWidgetColumns() {
+        removeLandscapeGridKey(KEY_WIDGET_COLUMNS);
+    }
+
+    /** Landscape's rows follow portrait's again. */
+    public void clearLandscapeWidgetRows() {
+        removeLandscapeGridKey(KEY_WIDGET_ROWS);
     }
 
     public void setWidgetColumns(@NonNull PlaceOrientation orientation, int columns) {
@@ -1694,8 +1727,13 @@ public final class PlaceLayoutStore {
                 TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS));
     }
 
+    /** The widget grid's rows in this orientation, as {@link #widgetColumns} reads columns. */
     public int widgetRows(@NonNull PlaceOrientation orientation) {
-        return clamp(readGridInt(orientation, KEY_WIDGET_ROWS,
+        if (orientation == PlaceOrientation.LANDSCAPE) {
+            int own = ownLandscapeWidgetRows();
+            if (own > 0) return own;
+        }
+        return clamp(readGridInt(PlaceOrientation.PORTRAIT, KEY_WIDGET_ROWS,
                 mPreferences.getAppLauncherWidgetGridRows()),
             TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_ROWS,
             TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_ROWS);
@@ -2001,10 +2039,52 @@ public final class PlaceLayoutStore {
      */
     @NonNull
     private String gridKey(@NonNull PlaceOrientation orientation, @NonNull String key) {
-        // One grid for both orientations (ADR 0020 §12): the portrait count, read and written
-        // whichever way the screen stands; the landscape copy is no longer read.
+        // Each orientation its own count (ADR 0020 §13). Landscape's is read only where it was
+        // written ({@link #ownLandscapeGridInt}), so it is never seeded from another layout.
+        if (orientation == PlaceOrientation.LANDSCAPE)
+            return layoutKey(LayoutVariant.HOME, PlaceOrientation.LANDSCAPE, key);
         seedIfNeeded(LayoutVariant.HOME, PlaceOrientation.PORTRAIT);
         return layoutKey(LayoutVariant.HOME, PlaceOrientation.PORTRAIT, key);
+    }
+
+    /** Landscape's own count of {@code key}, or 0 where it has none. */
+    private int ownLandscapeGridInt(@NonNull String key) {
+        String landscape = gridKey(PlaceOrientation.LANDSCAPE, key);
+        return mStore != null && mStore.contains(landscape) ? mStore.getInt(landscape, 0) : 0;
+    }
+
+    private void removeLandscapeGridKey(@NonNull String key) {
+        if (mStore == null) return;
+        String landscape = gridKey(PlaceOrientation.LANDSCAPE, key);
+        if (!mStore.contains(landscape)) return;
+        mStore.edit().remove(landscape).apply();
+        mRevision.incrementAndGet();
+    }
+
+    /**
+     * Set once {@link #dropStaleLandscapeGridOnce} has run. While one grid served both
+     * orientations (ADR 0020 §12) a landscape count was never read; one left from before then,
+     * or written by a reset or {@code launcherctl layout set} since, would change what landscape
+     * shows on the first start of a build that reads it again (§13), so it goes once.
+     */
+    @VisibleForTesting static final String KEY_LANDSCAPE_GRID_RESET_DONE =
+        "place_landscape_grid_reset_done";
+
+    /**
+     * Once per install, with the documents in use: drops landscape's widget columns and rows, so
+     * landscape follows portrait and shows the grid it showed before it could hold its own. Waits
+     * for the documents, as the shared chrome fold does.
+     */
+    private void dropStaleLandscapeGridOnce() {
+        if (mStore == null || !documentsInUse()
+            || mStore.getBoolean(KEY_LANDSCAPE_GRID_RESET_DONE, false)) return;
+        SharedPreferences.Editor editor = mStore.edit();
+        for (String key : new String[] {KEY_WIDGET_COLUMNS, KEY_WIDGET_ROWS}) {
+            String landscape = layoutKey(LayoutVariant.HOME, PlaceOrientation.LANDSCAPE, key);
+            if (mStore.contains(landscape)) editor.remove(landscape);
+        }
+        editor.putBoolean(KEY_LANDSCAPE_GRID_RESET_DONE, true).apply();
+        mRevision.incrementAndGet();
     }
 
     private int readGridInt(@NonNull PlaceOrientation orientation, @NonNull String key,

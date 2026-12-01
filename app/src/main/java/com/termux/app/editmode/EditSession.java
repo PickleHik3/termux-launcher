@@ -80,22 +80,55 @@ public final class EditSession {
         /** Whether the launcher has a Home (it has none under Use Terl as Terminal). */
         boolean available();
 
-        /** The grid's columns, {@link #MIN_COLUMNS} to {@link #MAX_COLUMNS}. */
+        /** The portrait grid's columns, {@link #MIN_COLUMNS} to {@link #MAX_COLUMNS}. */
         int columns();
 
         /** Writes the columns, clamped, and has Home follow at once. */
         void setColumns(int columns);
 
-        /** The grid's rows, {@link #MIN_ROWS} to {@link #MAX_ROWS}. */
+        /** The portrait grid's rows, {@link #MIN_ROWS} to {@link #MAX_ROWS}. */
         int rows();
 
         /** Writes the rows, clamped, and has Home follow at once. */
         void setRows(int rows);
 
-        /** The most columns this screen's Home can show; {@link #MAX_COLUMNS} when it has no limit. */
+        /**
+         * Whether the screen stands in landscape, whose grid the card then edits: each
+         * orientation keeps its own columns and rows (ADR 0020 §13).
+         */
+        default boolean landscape() { return false; }
+
+        /** Landscape's own columns, or null while they follow portrait's. */
+        @Nullable default Integer landscapeColumns() { return null; }
+
+        /** Writes landscape's own columns, clamped, or null to follow portrait's again. */
+        default void setLandscapeColumns(@Nullable Integer columns) {}
+
+        /** Landscape's own rows, or null while they follow portrait's. */
+        @Nullable default Integer landscapeRows() { return null; }
+
+        /** Writes landscape's own rows, clamped, or null to follow portrait's again. */
+        default void setLandscapeRows(@Nullable Integer rows) {}
+
+        /** The columns of the orientation in hand: landscape's own, else portrait's. */
+        default int columnsInHand() {
+            Integer own = landscape() ? landscapeColumns() : null;
+            return own != null ? own : columns();
+        }
+
+        /** The rows of the orientation in hand: landscape's own, else portrait's. */
+        default int rowsInHand() {
+            Integer own = landscape() ? landscapeRows() : null;
+            return own != null ? own : rows();
+        }
+
+        /**
+         * The most columns Home can show in the orientation in hand; {@link #MAX_COLUMNS} when
+         * it has no limit.
+         */
         default int maxColumns() { return MAX_COLUMNS; }
 
-        /** The most rows this screen's Home can show; {@link #MAX_ROWS} when it has no limit. */
+        /** The most rows Home can show in the orientation in hand; {@link #MAX_ROWS} when it has no limit. */
         default int maxRows() { return MAX_ROWS; }
 
         /** The label size: {@link #LABEL_SMALL}, {@link #LABEL_DEFAULT} or {@link #LABEL_LARGE}. */
@@ -267,7 +300,7 @@ public final class EditSession {
     public static final class Setting {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
-            COLUMNS, ROWS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
+            COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX }
 
         /** Custom's Tint, in percent (#497). */
@@ -293,6 +326,28 @@ public final class EditSession {
         public static final Setting COLUMNS = new Setting(Kind.COLUMNS, null, null);
         /** Home's grid rows. */
         public static final Setting ROWS = new Setting(Kind.ROWS, null, null);
+        /** Landscape's own grid columns; null while they follow portrait's (ADR 0020 §13). */
+        public static final Setting LANDSCAPE_COLUMNS =
+            new Setting(Kind.LANDSCAPE_COLUMNS, null, null);
+        /** Landscape's own grid rows; null while they follow portrait's. */
+        public static final Setting LANDSCAPE_ROWS = new Setting(Kind.LANDSCAPE_ROWS, null, null);
+
+        /** The columns setting of the orientation the screen stands in. */
+        @NonNull
+        public static Setting columns(boolean landscape) {
+            return landscape ? LANDSCAPE_COLUMNS : COLUMNS;
+        }
+
+        /** The rows setting of the orientation the screen stands in. */
+        @NonNull
+        public static Setting rows(boolean landscape) {
+            return landscape ? LANDSCAPE_ROWS : ROWS;
+        }
+
+        /** Whether it is a grid's columns, either orientation's. */
+        public boolean isGridColumns() {
+            return kind == Kind.COLUMNS || kind == Kind.LANDSCAPE_COLUMNS;
+        }
         static final Setting LABELS = new Setting(Kind.LABELS, null, null);
         static final Setting PAGE_DOTS = new Setting(Kind.PAGE_DOTS, null, null);
         static final Setting AZ_EDGE = new Setting(Kind.AZ_EDGE, null, null);
@@ -367,7 +422,8 @@ public final class EditSession {
         private boolean isNumber() {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
                 || kind == Kind.CUSTOM_TINT || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
-                || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS;
+                || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
+                || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS;
         }
 
         /** The setting as text, for {@link EditSession#save()}. */
@@ -407,6 +463,8 @@ public final class EditSession {
                     case COLOURS: return COLOURS;
                     case COLUMNS: return COLUMNS;
                     case ROWS: return ROWS;
+                    case LANDSCAPE_COLUMNS: return LANDSCAPE_COLUMNS;
+                    case LANDSCAPE_ROWS: return LANDSCAPE_ROWS;
                     case LABELS: return LABELS;
                     case PAGE_DOTS: return PAGE_DOTS;
                     case AZ_EDGE: return AZ_EDGE;
@@ -939,6 +997,8 @@ public final class EditSession {
             case COLOURS: return mWallpaper != null;
             case COLUMNS:
             case ROWS:
+            case LANDSCAPE_COLUMNS:
+            case LANDSCAPE_ROWS:
             case LABELS:
             case PAGE_DOTS:
             case AZ_EDGE: return mHome != null && mHome.available();
@@ -976,6 +1036,8 @@ public final class EditSession {
                 return mWallpaper == null ? null : (mWallpaper.coloursFromWallpaper() ? 1 : 0);
             case COLUMNS: return mHome == null ? null : mHome.columns();
             case ROWS: return mHome == null ? null : mHome.rows();
+            case LANDSCAPE_COLUMNS: return mHome == null ? null : mHome.landscapeColumns();
+            case LANDSCAPE_ROWS: return mHome == null ? null : mHome.landscapeRows();
             case LABELS: return mHome == null ? null : mHome.labels();
             case PAGE_DOTS: return mHome == null ? null : (mHome.pageDots() ? 1 : 0);
             case AZ_EDGE: return mHome == null ? null : mHome.azEdge();
@@ -1015,6 +1077,8 @@ public final class EditSession {
                 break;
             case COLUMNS: if (mHome != null) mHome.setColumns((Integer) value); break;
             case ROWS: if (mHome != null) mHome.setRows((Integer) value); break;
+            case LANDSCAPE_COLUMNS: if (mHome != null) mHome.setLandscapeColumns((Integer) value); break;
+            case LANDSCAPE_ROWS: if (mHome != null) mHome.setLandscapeRows((Integer) value); break;
             case LABELS: if (mHome != null) mHome.setLabels((String) value); break;
             case PAGE_DOTS: if (mHome != null) mHome.setPageDots((Integer) value != 0); break;
             case AZ_EDGE: if (mHome != null) mHome.setAzEdge((String) value); break;
@@ -1045,10 +1109,12 @@ public final class EditSession {
         if (value instanceof Integer && setting.kind == Setting.Kind.DIM) {
             return Math.max(0, Math.min(100, (Integer) value));
         }
-        if (value instanceof Integer && setting.kind == Setting.Kind.COLUMNS) {
+        if (value instanceof Integer && (setting.kind == Setting.Kind.COLUMNS
+                || setting.kind == Setting.Kind.LANDSCAPE_COLUMNS)) {
             return Math.max(Home.MIN_COLUMNS, Math.min(Home.MAX_COLUMNS, (Integer) value));
         }
-        if (value instanceof Integer && setting.kind == Setting.Kind.ROWS) {
+        if (value instanceof Integer && (setting.kind == Setting.Kind.ROWS
+                || setting.kind == Setting.Kind.LANDSCAPE_ROWS)) {
             return Math.max(Home.MIN_ROWS, Math.min(Home.MAX_ROWS, (Integer) value));
         }
         return value;

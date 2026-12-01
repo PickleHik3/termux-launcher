@@ -12597,6 +12597,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomePill.refresh();
         // Layout mode's canvas defaults to the orientation the phone is in, so it turns with it.
         mSurfaceEditor.onPlaceOrientationChanged();
+        // The Home card edits the orientation in hand (ADR 0020 §13): its steppers turn with it.
+        mEditMode.refreshFromOutside();
         scheduleOrientationGeometryPass();
     }
 
@@ -17101,6 +17103,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPreferences.getUseAs());
             }
 
+            // Columns and Rows are portrait's; landscape's own are the landscape ones below
+            // (ADR 0020 §13), and the card edits the orientation the screen stands in.
             @Override public int columns() {
                 PlaceLayoutStore store = placeLayoutStore();
                 return store == null ? MIN_COLUMNS : store.widgetColumns(PlaceOrientation.PORTRAIT);
@@ -17114,7 +17118,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyGridChangeRestorably();
             }
 
-            // One grid for both orientations (ADR 0020 §12): the portrait one is the grid.
             @Override public int rows() {
                 PlaceLayoutStore store = placeLayoutStore();
                 return store == null ? MIN_ROWS : store.widgetRows(PlaceOrientation.PORTRAIT);
@@ -17128,14 +17131,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyGridChangeRestorably();
             }
 
+            @Override public boolean landscape() {
+                return currentPlaceOrientation() == PlaceOrientation.LANDSCAPE;
+            }
+
+            @Nullable @Override public Integer landscapeColumns() {
+                PlaceLayoutStore store = placeLayoutStore();
+                int own = store == null ? 0 : store.ownLandscapeWidgetColumns();
+                return own > 0 ? own : null;
+            }
+
+            @Override public void setLandscapeColumns(@Nullable Integer columns) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                if (columns == null) store.clearLandscapeWidgetColumns();
+                else store.setWidgetColumns(PlaceOrientation.LANDSCAPE,
+                    Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
+                applyGridChangeRestorably();
+            }
+
+            @Nullable @Override public Integer landscapeRows() {
+                PlaceLayoutStore store = placeLayoutStore();
+                int own = store == null ? 0 : store.ownLandscapeWidgetRows();
+                return own > 0 ? own : null;
+            }
+
+            @Override public void setLandscapeRows(@Nullable Integer rows) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                if (rows == null) store.clearLandscapeWidgetRows();
+                else store.setWidgetRows(PlaceOrientation.LANDSCAPE,
+                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                applyGridChangeRestorably();
+            }
+
+            // What the orientation in hand can show: its own caps (ADR 0020 §13).
             @Override public int maxColumns() {
-                return mWidgetPaneController == null ? MAX_COLUMNS
-                    : Math.min(MAX_COLUMNS, mWidgetPaneController.gridCaps().maxColumns);
+                if (mWidgetPaneController == null) return MAX_COLUMNS;
+                com.termux.app.launcher.widget.WidgetGridCaps caps = landscape()
+                    ? mWidgetPaneController.landscapeGridCaps()
+                    : mWidgetPaneController.portraitGridCaps();
+                return Math.min(MAX_COLUMNS, caps.maxColumns);
             }
 
             @Override public int maxRows() {
-                return mWidgetPaneController == null ? MAX_ROWS
-                    : Math.min(MAX_ROWS, mWidgetPaneController.gridCaps().maxRows);
+                if (mWidgetPaneController == null) return MAX_ROWS;
+                com.termux.app.launcher.widget.WidgetGridCaps caps = landscape()
+                    ? mWidgetPaneController.landscapeGridCaps()
+                    : mWidgetPaneController.portraitGridCaps();
+                return Math.min(MAX_ROWS, caps.maxRows);
             }
 
             /** The grid pass, its reflow kept so that stepping back or Revert restores the wall. */
@@ -18633,15 +18677,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceLayoutStore store = placeLayoutStore();
         int keyboardRows = store != null && store.isHomeKeyboardAlwaysOn()
             ? store.homeKeyboardRows() : 0;
-        // One grid and one arrangement for both orientations (ADR 0020 §12, spec §8b): the
-        // portrait grid, and the portrait record set whichever way the screen stands, so a turn
-        // moves no widget and shelves nothing; the landscape copies are no longer picked up.
-        int wantedRows = store != null ? store.widgetRows(PlaceOrientation.PORTRAIT)
-            : layout.widgetRows;
-        int wantedColumns = store != null ? store.widgetColumns(PlaceOrientation.PORTRAIT)
-            : layout.widgetColumns;
+        // Each orientation its own grid, one widget layout (ADR 0020 §13): landscape's count
+        // where it holds one, portrait's where it follows. While both draw the same grid,
+        // landscape wears portrait's layout as it is, under portrait's name, so a turn moves no
+        // widget and an edit made turned sticks. When they differ, landscape is portrait's
+        // layout reflowed into its grid: the repository shelves portrait's on the turn and puts
+        // it back exactly on the turn back.
+        boolean landscape = currentPlaceOrientation() == PlaceOrientation.LANDSCAPE;
+        PlaceOrientation shown = landscape ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
+        int wantedRows = store != null ? store.widgetRows(shown) : layout.widgetRows;
+        int wantedColumns = store != null ? store.widgetColumns(shown) : layout.widgetColumns;
+        if (mWidgetPaneController != null && store != null) {
+            mWidgetPaneController.setOrientationGrids(
+                new com.termux.app.launcher.widget.HomeOrientationGrids(
+                    store.widgetColumns(PlaceOrientation.PORTRAIT),
+                    store.widgetRows(PlaceOrientation.PORTRAIT),
+                    store.ownLandscapeWidgetColumns(), store.ownLandscapeWidgetRows()));
+        }
+        boolean ownLandscapeLayout = landscape && mWidgetPaneController != null
+            && !mWidgetPaneController.landscapeSharesPortraitGrid();
+        PlaceOrientation worn = ownLandscapeLayout
+            ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
         boolean moved = mWidgetHostController.repository().applyOrientation(
-            PlaceOrientation.PORTRAIT.storageValue(), wantedRows - keyboardRows, wantedColumns);
+            worn.storageValue(), wantedRows - keyboardRows, wantedColumns);
         // The stored count is the user's; the wall holds what fits of it, and the pane works that
         // out again whenever the wall changes size. Home's Margin is the grid's rim, so it is
         // part of what fits.
