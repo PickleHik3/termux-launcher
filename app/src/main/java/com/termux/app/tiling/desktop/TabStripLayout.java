@@ -18,6 +18,8 @@ final class TabStripLayout {
     static final float BAR_TOP_DP = 3f;
     /** The room the bar keeps from the window's sides, in dp, clear of its corners. */
     static final float SIDE_DP = 12f;
+    /** The even padding between the bar's capsule row and the tabs inside it, in dp. */
+    static final float ROW_PAD_DP = 3f;
     /** The gap between two tabs, in dp. */
     static final float GAP_DP = 4f;
     /** The narrowest tab that shows its name (glyph and a useful piece of it), in dp at 1× text. */
@@ -80,6 +82,29 @@ final class TabStripLayout {
     /** The bar's room in a window {@code widthPx} wide: from {@link #SIDE_DP} to {@link #SIDE_DP} from its right. */
     static float roomPx(float widthPx, float density) {
         return Math.max(0f, widthPx - 2f * SIDE_DP * density);
+    }
+
+    /**
+     * The tabs' room inside the capsule row, px: {@link #roomPx} less the row's padding on both
+     * sides. The tabs start {@link #SIDE_DP} + {@link #ROW_PAD_DP} from the window's left.
+     */
+    static float tabsRoomPx(float widthPx, float density) {
+        return Math.max(0f, roomPx(widthPx, density) - 2f * ROW_PAD_DP * density);
+    }
+
+    /** The tabs' height inside the row, px: the row's less its padding above and below. */
+    static float tabPx(float density, float fontScale) {
+        return barPx(density, fontScale) - 2f * ROW_PAD_DP * density;
+    }
+
+    /**
+     * The capsule row's width, px: the tabs' content (or their room, when the bar scrolls) and
+     * the padding on both sides; never wider than {@link #roomPx}, so a pane narrower than its
+     * tabs gets a row as wide as the pane's room.
+     */
+    static float rowPx(@NonNull Tabs tabs, float widthPx, float density) {
+        float inner = Math.min(tabs.content, tabsRoomPx(widthPx, density));
+        return Math.min(roomPx(widthPx, density), inner + 2f * ROW_PAD_DP * density);
     }
 
     /** The narrowest named tab, in px: raised with the font scale. */

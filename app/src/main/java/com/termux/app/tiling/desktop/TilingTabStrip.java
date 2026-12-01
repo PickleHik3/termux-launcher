@@ -214,8 +214,8 @@ final class TilingTabStrip {
         mMeasure = mText::measureText;
         Paint.FontMetrics fm = mText.getFontMetrics();
         mBaselineOffset = -(fm.ascent + fm.descent) / 2f;
-        // Minimize is a low line, so it never reads as the menu's chevron beside it.
-        int[] glyphs = {R.drawable.ic_rl_minimise, R.drawable.ic_titlebar_maximise,
+        // Minimize is a dash on the centre line, level with the glyphs beside it.
+        int[] glyphs = {R.drawable.ic_pill_minimise, R.drawable.ic_titlebar_maximise,
             R.drawable.ic_titlebar_close, R.drawable.ic_editor_expand_more};
         for (int i = 0; i < glyphs.length; i++) {
             Drawable d = ContextCompat.getDrawable(context, glyphs[i]);
@@ -280,7 +280,7 @@ final class TilingTabStrip {
             mFit = null;
             return;
         }
-        float room = TabStripLayout.roomPx(width, mDensity);
+        float room = TabStripLayout.tabsRoomPx(width, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(room, n, mShownIndex, mDensity, mFontScale);
         mFit = fit;
         if (mTexts.length != n) {
@@ -316,8 +316,14 @@ final class TilingTabStrip {
         return TabStripLayout.BAR_TOP_DP * mDensity;
     }
 
-    private float roomLeft() {
+    /** The capsule row's left: the room the bar keeps from the window's side. */
+    private float rowLeft() {
         return TabStripLayout.SIDE_DP * mDensity;
+    }
+
+    /** The tabs' left: inside the row, past its padding. */
+    private float roomLeft() {
+        return rowLeft() + TabStripLayout.ROW_PAD_DP * mDensity;
     }
 
     /** The open pill's capsule: under the bar on a tab group, on the border for a single window. */
@@ -351,22 +357,28 @@ final class TilingTabStrip {
     private void drawBar(@NonNull Canvas canvas, int width) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
-        float top = barTop();
-        float bottom = top + TabStripLayout.barPx(mDensity, mFontScale);
+        float rowTop = barTop();
+        float rowBottom = rowTop + TabStripLayout.barPx(mDensity, mFontScale);
+        float edge = EDGE_DP * mDensity;
+        // One capsule behind all the tabs; the tabs stand inside it, a small even padding in.
+        float rowLeft = rowLeft();
+        drawCapsule(canvas, rowLeft, rowTop, rowLeft + TabStripLayout.rowPx(fit, width, mDensity), rowBottom,
+            (rowBottom - rowTop) / 2f, edge);
+        float pad = TabStripLayout.ROW_PAD_DP * mDensity;
+        float top = rowTop + pad;
+        float bottom = rowBottom - pad;
         float radius = (bottom - top) / 2f;
         float left = roomLeft();
-        float room = TabStripLayout.roomPx(width, mDensity);
+        float room = TabStripLayout.tabsRoomPx(width, mDensity);
         float from = mScroll - mSwipeDx;
-        float edge = EDGE_DP * mDensity;
         canvas.save();
-        canvas.clipRect(left, 0f, left + room, bottom + edge);
+        canvas.clipRect(left, 0f, left + room, rowBottom + edge);
         canvas.translate(left - from, 0f);
         for (int i = 0; i < mTabs.size(); i++) {
             float l = fit.lefts[i];
             float r = l + fit.widths[i];
             if (r < from || l > from + room) continue;
             boolean lit = i == mShownIndex;
-            drawCapsule(canvas, l, top, r, bottom, radius, edge);
             if (lit) {
                 mFill.setColor(ColorUtils.setAlphaComponent(mAccent, SELECTED_ALPHA));
                 canvas.drawRoundRect(l, top, r, bottom, radius, radius, mFill);
@@ -384,8 +396,8 @@ final class TilingTabStrip {
         }
         canvas.restore();
         if (mDropText != null) {
-            float after = left + Math.min(fit.content, room) + TabStripLayout.GAP_DP * mDensity;
-            float textRoom = left + room - after;
+            float after = left + Math.min(fit.content, room) + pad + TabStripLayout.GAP_DP * mDensity;
+            float textRoom = left + room + pad - after;
             if (textRoom > 0f) {
                 String shown = mText.measureText(mDropText) <= textRoom ? mDropText
                     : TabLabels.end(mDropText, textRoom, mMeasure);
@@ -628,7 +640,7 @@ final class TilingTabStrip {
                     if (mHost.getParent() != null) mHost.getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 if (mScrolling && fit != null) {
-                    mScroll = TabStripLayout.clampScroll(fit, TabStripLayout.roomPx(mHost.getWidth(), mDensity),
+                    mScroll = TabStripLayout.clampScroll(fit, TabStripLayout.tabsRoomPx(mHost.getWidth(), mDensity),
                         mDownScroll - dx);
                     mHost.invalidate();
                 } else if (mSwiping) {
@@ -827,7 +839,7 @@ final class TilingTabStrip {
             return;
         }
         float left = roomLeft();
-        float room = TabStripLayout.roomPx(width, mDensity);
+        float room = TabStripLayout.tabsRoomPx(width, mDensity);
         float l = Math.max(left, left + fit.lefts[i] - mScroll);
         float r = Math.min(left + room, left + fit.lefts[i] + fit.widths[i] - mScroll);
         if (r <= l) return;
@@ -847,7 +859,7 @@ final class TilingTabStrip {
         ensureLaidOut();
         TabStripLayout.Tabs fit = mFit;
         if (fit == null || i < 0 || i >= mTabs.size()) return false;
-        float s = TabStripLayout.scrollToShow(fit, i, TabStripLayout.roomPx(mHost.getWidth(), mDensity), mScroll);
+        float s = TabStripLayout.scrollToShow(fit, i, TabStripLayout.tabsRoomPx(mHost.getWidth(), mDensity), mScroll);
         if (s == mScroll) return false;
         mScroll = s;
         mHost.invalidate();
