@@ -39143,6 +39143,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // needs it (#428).
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
         mControlBar.attachReadings(new ControlBarReadingHost());
+        android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
+            com.termux.app.window.WindowLayer.CHROME);
+        if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
         applyBarReadingDetail();
         applyBarStatusPlace();
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
@@ -39542,7 +39545,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Hands the dock where status stands (#492): without it, Home's dock is its app row alone. */
     private void applyBarStatusPlace() {
         if (mControlBar == null) return;
-        mControlBar.setStatusInDock(com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace()));
+        mControlBar.setStatusPlace(barStatusPlace());
     }
 
     /** Where status stands (#492), an install from before the Status row read through its Reading switch. */
@@ -39554,9 +39557,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
-        /** The dock's reading slot stands only while status is in the dock. */
+        /** The reading slot stands while status is shown, in the dock or on top. */
         @Override public boolean shown() {
-            return com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace());
+            return com.termux.app.controlbar.StatusPlacement.shown(barStatusPlace());
         }
 
         @NonNull @Override public com.termux.app.controlbar.ReadingKind remembered() {

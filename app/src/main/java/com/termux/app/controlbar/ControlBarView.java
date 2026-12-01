@@ -693,7 +693,8 @@ public final class ControlBarView extends View {
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
-        glyphs.setValues(mValuesShown);
+        // The one glyphs object is shared with the top status bar (#492): only the bar showing it sets its values.
+        if (mReadingShown) glyphs.setValues(mValuesShown);
         if (first && mValuesWanted) place();
         String weather = glyphs.weather();
         float before = readingRowLength(mReadingValue);
@@ -1400,7 +1401,7 @@ public final class ControlBarView extends View {
         // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
         mValuesShown = valuesFit(rows, lines, width - 2f * dp(SIDE_PAD_DP));
         mReadingDrawer.setValuePx(valuePx());
-        if (mGlyphs != null) mGlyphs.setValues(mValuesShown);
+        if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown);
         if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);

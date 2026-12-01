@@ -404,6 +404,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     };
     @Nullable private ReadingSlot mReadings;
     @Nullable private ReadingCardView mReadingCard;
+    /** The top status bar (#492), once {@link #attachTopBar} gave it a layer; status stands there in Top. */
+    @Nullable private TopStatusBarView mTopBar;
+    /** Where status stands ({@link StatusPlacement}); the slot's answers go to the dock or the top bar by it. */
+    @NonNull private String mStatusPlace = StatusPlacement.DOCK;
+    /** The reading slot's last answer, handed again to whichever bar shows status after a move. */
+    private boolean mSlotShown;
+    @Nullable private ReadingValue mSlotValue;
+    @Nullable private ReadingGlyphs mSlotGlyphs;
     @Nullable private Switcher mSwitcher;
     @Nullable private QuickReply mQuickReply;
     /** The mark last held, whose window a carry up moves; -1 for none. */
@@ -824,8 +832,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int visibility = mFull.barShown() || mRaised
             ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
-        // The status group off screen samples nothing unless its popover is open (#494).
-        if (mReadings != null) mReadings.setOnScreen(visibility == View.VISIBLE);
+        syncStatusOnScreen();
         syncAzRow();
         // The keyboard pill stands on a Workspace under a bottom bar that rides the keyboard.
         boolean workspace = mRows != null && !mRows.home;
@@ -875,6 +882,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean homeChanged = mRows == null || mRows.home != rows.home;
         mRows = rows;
         mView.setRows(rows);
+        if (mTopBar != null && rows.home) mTopBar.setRows(rows);
         if (homeChanged) {
             syncAzRow();
             showForState();
@@ -921,6 +929,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void reink() {
         mView.setInks(mHost.ink(), mHost.accent());
         mView.setTint(mTintSource.getAsInt());
+        if (mTopBar != null) mTopBar.setInks(mHost.ink(), mHost.accent());
     }
 
     /**
@@ -936,6 +945,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {
         mView.setInk(ink);
+        if (mTopBar != null) mTopBar.setInk(ink);
     }
 
     /** A crossing's frame: the tint layer {@code tint} over the glass, blended on the ink's share. */
@@ -949,6 +959,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setCornerRadiusPx(radius);
         mView.setInks(mHost.ink(), mHost.accent());
         mView.setTint(mTintSource.getAsInt());
+        if (mTopBar != null) mTopBar.setInks(mHost.ink(), mHost.accent());
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
@@ -1072,7 +1083,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadings != null) return;
         mReadings = new ReadingSlot(mView.getContext(), host, new ReadingSlot.Sink() {
             @Override public void onSlot(boolean shown, @Nullable ReadingValue value) {
-                mView.setReading(shown, value);
+                mSlotShown = shown;
+                mSlotValue = value;
+                pushReading();
             }
 
             @Override public void onAll(@NonNull ReadingSet set) {
@@ -1082,19 +1095,104 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
 
             @Override public void onGlyphs(@NonNull ReadingGlyphs glyphs) {
+                mSlotGlyphs = glyphs;
                 mView.setReadingGlyphs(glyphs);
+                // Last: the bar showing the glyphs decides whether they carry values.
+                if (mTopBar != null) mTopBar.setReadingGlyphs(glyphs);
             }
         });
-        mReadings.setOnScreen(mView.getVisibility() == View.VISIBLE);
+        syncStatusOnScreen();
         mReadings.refresh();
     }
+
+    /** The slot's last answer to the bar that shows status: the dock in Dock, the top bar in Top. */
+    private void pushReading() {
+        mView.setReading(mSlotShown && StatusPlacement.inDock(mStatusPlace), mSlotValue);
+        if (mTopBar == null) return;
+        mTopBar.setReading(mSlotShown && StatusPlacement.TOP.equals(mStatusPlace), mSlotValue);
+        if (mSlotGlyphs != null) mTopBar.setReadingGlyphs(mSlotGlyphs);
+    }
+
+    /**
+     * Shows the top bar where status is on top and Home is in front with the dock shown, and tells
+     * the slot whether the bar showing status is on screen: off screen it samples nothing (#494).
+     */
+    private void syncStatusOnScreen() {
+        boolean dockShown = mView.getVisibility() == View.VISIBLE;
+        if (mTopBar != null) {
+            mTopBar.show(TopStatusBar.shown(mStatusPlace, mRows != null && mRows.home, dockShown));
+        }
+        boolean onScreen = StatusPlacement.inDock(mStatusPlace) ? dockShown
+            : mTopBar != null && mTopBar.getVisibility() == View.VISIBLE;
+        if (mReadings != null) mReadings.setOnScreen(onScreen);
+    }
+
+    /**
+     * Gives status its top bar (#492) in {@code chromeLayer}, the chrome window layer's host: one
+     * capsule across the top, placed under Android's status bar by itself, shown only in Top.
+     */
+    public void attachTopBar(@NonNull android.view.ViewGroup chromeLayer) {
+        if (mTopBar != null) return;
+        TopStatusBarView bar = new TopStatusBarView(mView.getContext(), new TopStatusBarView.Listener() {
+            @Override public void onTopPage(int index) {
+                onMark(index);
+            }
+
+            @Override public void onTopStatus(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
+                if (mReadings == null || mTopBar == null) return;
+                if (mReadings.shownKind().isGlyph()) openStatusCard(mTopBar, cell, glyph);
+                else mReadings.next();
+            }
+        });
+        float density = mView.getResources().getDisplayMetrics().density;
+        android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, StatusPlacement.topBarHeightPx(density),
+            android.view.Gravity.TOP);
+        int side = Math.round(TopStatusBar.SIDE_MARGIN_DP * density);
+        params.leftMargin = side;
+        params.rightMargin = side;
+        bar.setVisibility(View.GONE);
+        chromeLayer.addView(bar, params);
+        mTopBar = bar;
+        bar.setInks(mHost.ink(), mHost.accent());
+        bar.setReadingDetail(mReadingDetail);
+        if (mRows != null && mRows.home) bar.setRows(mRows);
+        pushReading();
+        syncStatusOnScreen();
+    }
+
+    /**
+     * Where status stands ({@code bar.status_place}, #492): in the dock, on top in its own bar, or
+     * hidden. The dock keeps its status row only in Dock; the slot's answer moves to the bar shown.
+     */
+    public void setStatusPlace(@NonNull String place) {
+        String next = StatusPlacement.of(place);
+        boolean moved = !next.equals(mStatusPlace);
+        mStatusPlace = next;
+        setStatusInDock(StatusPlacement.inDock(next));
+        if (!moved) return;
+        pushReading();
+        syncStatusOnScreen();
+        if (!StatusPlacement.shown(next)) closeReadingCard();
+    }
+
+    /** The top status bar, for tests; null before {@link #attachTopBar}. */
+    @Nullable
+    TopStatusBarView topBar() {
+        return mTopBar;
+    }
+
+    /** Whether the indicators want their values, handed to the top bar when it comes. */
+    private boolean mReadingDetail;
 
     /**
      * How the indicators read ({@code bar.reading_detail}, #493): with their values beside them
      * where the dock has the room, else the glyphs alone. The dock's height never moves for it.
      */
     public void setReadingDetail(boolean values) {
+        mReadingDetail = values;
         mView.setReadingDetail(values);
+        if (mTopBar != null) mTopBar.setReadingDetail(values);
     }
 
     /** Apps a page of Home's deck holds (#501): 0 is as many as fit, and never more than fit. */
@@ -1136,7 +1234,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     private boolean isReadingShown() {
-        return mView.readingShown();
+        // Shown somewhere: in the dock, or in the top bar (#492).
+        return mReadings != null ? mSlotShown : mView.readingShown();
     }
 
     /** One system sample, from the activity's sampler. */
@@ -1189,12 +1288,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onReadingHeld(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
+        openStatusCard(mView, cell, glyph);
+    }
+
+    /**
+     * Opens the status popover (#494) from {@code bar}'s {@code cell}, on {@code glyph}'s tab: up
+     * from the dock, down from the top bar (it opens away from the half of the screen it is in).
+     */
+    private void openStatusCard(@NonNull View bar, @NonNull android.graphics.Rect cell,
+                                @Nullable ReadingKind glyph) {
         if (mReadings == null || isReadingCardOpen()) return;
         if (mReadingCard == null) mReadingCard = new ReadingCardView(mView.getContext(), this::closeReadingCard);
         // One popover at a time: it opens fresh on the tab of what was touched.
         mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
         ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind());
-        if (!mReadingCard.show(mView, cell, tab)) return;
+        if (!mReadingCard.show(bar, cell, tab)) return;
         mReadings.setCardOpen(true);
         sheetOpened();
     }
