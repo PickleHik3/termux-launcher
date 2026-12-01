@@ -1190,6 +1190,7 @@
     <string name="palette_terl_hint_open">Open</string>
     <string name="control_bar_handle">Raise the control bar</string>
     <string name="control_bar_window">%1$s, window %2$d of %3$d</string>
+    <string name="control_bar_window_focused">%1$s, focused, window %2$d of %3$d</string>
     <string name="control_bar_home_page">Home page %1$d of %2$d</string>
     <plurals name="control_bar_app_page">
         <item quantity="one">App page %1$d of %2$d</item>

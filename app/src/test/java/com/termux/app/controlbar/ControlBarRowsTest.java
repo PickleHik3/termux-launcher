@@ -98,17 +98,29 @@ public class ControlBarRowsTest {
     }
 
     @Test
-    public void aWorkspacesMarksFollowItsBaysAndCarryTheirPanes() {
+    public void aWorkspacesPipsFollowItsBaysAndPointAtTheirTiles() {
         com.termux.app.tiling.Bays.Shape t = new com.termux.app.tiling.Bays.Shape(new long[] {2, 1},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(win(1, WindowKind.SHELL), win(2, WindowKind.SHELL), win(3, WindowKind.SHELL)), 1)
+            windows(win(1, WindowKind.SHELL), win(2, WindowKind.SHELL), new ControlBarFront.Window(3, WindowKind.SHELL, null, true)), 1)
             .withBays(Collections.singletonList(t)));
         assertEquals("in bay order", 2, rows.marks.get(0).target);
-        assertEquals(0, rows.marks.get(0).bay);
+        assertEquals(2, rows.tiles.count());
+        assertEquals(rows.tiles.tileOf(2), rows.marks.get(0).tile);
+        assertEquals(0f, rows.tiles.top(rows.marks.get(0).tile), 1e-4f);
+        assertEquals(0.5f, rows.tiles.top(rows.marks.get(1).tile), 1e-4f);
         assertTrue(rows.marks.get(1).lit);
-        assertEquals("a window in no bay stands after them, a bay of its own", 1, rows.marks.get(2).bay);
-        assertEquals(2, rows.bayAspects.length);
+        assertEquals("a window in no bay stands after them, with no tile", 3, rows.marks.get(2).target);
+        assertEquals(-1, rows.marks.get(2).tile);
+    }
+
+    @Test
+    public void aFrontWithoutBaysHasNoTiling() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
+            windows(win(1, WindowKind.SHELL)), 1));
+        assertNull(rows.tiles);
+        assertEquals(-1, rows.marks.get(0).tile);
+        assertNull("Home has none", ControlBarRows.of(ControlBarFront.home(2, 0)).tiles);
     }
 
     @Test
