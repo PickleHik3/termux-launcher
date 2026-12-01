@@ -267,3 +267,4 @@ All four steps of the build order, in one branch. Where the build had to choose:
 - **Overview and the Switcher** take the bay as their unit: a card draws its bays; the Switcher
   steps bay to bay and each pill is the bay's tile.
 
+- **A later drag continues a push.** Dragging a gap's handle again after a push carries on with the pushed window whichever way the finger first moves: it undoes the push, reaches home, then shrinks that window as one long drag does (`Bays.beginDrag`). A gap with no push still follows the finger's first movement.
