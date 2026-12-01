@@ -637,6 +637,46 @@ public final class SettingDeclarations {
         .saidAs("show the weather on the bar", "show the memory on the bar").notOffered();
 
     /**
+     * How the dock's indicators read (#493): the glyphs alone, or each with its percentage where
+     * the dock has the room. The Dock card's Indicators row writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_READING_DETAIL = SettingDeclaration.choice(
+        "bar.reading_detail", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_READING_DETAIL,
+        Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
+        Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
+        "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
+        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs");
+
+    /**
+     * How many apps a page of the dock's app row holds (#501); 0 is as many as fit, and a number is
+     * held to what fits. The Dock card's Apps per page writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_APPS_PER_PAGE = SettingDeclaration.integer(
+        "bar.apps_per_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
+        TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE, TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE, SettingRefresh.RESTYLE).described("Apps per page",
+        "How many apps each page of the dock holds; 0 fits as many as the dock has room for.")
+        .saidAs("fewer apps in the dock", "show five apps in the dock");
+
+    /**
+     * Where status stands (#492): in the dock, on top under Android's status bar, or hidden. The
+     * Dock card's Status row writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_STATUS_PLACE = SettingDeclaration.choice(
+        "bar.status_place", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
+        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_DOCK, TERMUX_APP.TERL_BAR_STATUS_TOP, TERMUX_APP.TERL_BAR_STATUS_HIDDEN),
+        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_DOCK, TERMUX_APP.TERL_BAR_STATUS_TOP, TERMUX_APP.TERL_BAR_STATUS_HIDDEN),
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_PLACE, false, SettingRefresh.RESTYLE).described("Status",
+        "Shows the indicators and weather in the dock, in a bar at the top, or not at all.")
+        .saidAs("move the status to the top", "hide the status bar in the dock").notOffered();
+
+    /**
      * Under the Terl desktop, the control bar's margin in dp (#452); 0 stands it flush with square
      * bottom corners. Until the switch-over it is not offered by the Assistant, as
      * {@link #TERL_DESKTOP} is not.
@@ -723,7 +763,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_MARGIN,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, BAR_MARGIN,
             HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

@@ -16763,6 +16763,42 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences != null) mPreferences.setTerlBarMarginDp(dp);
             }
 
+            @Override public int appsPerPage() {
+                return mPreferences == null ? 0 : mPreferences.getTerlBarAppsPerPage();
+            }
+
+            @Override public void setAppsPerPage(int apps) {
+                if (mPreferences == null) return;
+                mPreferences.setTerlBarAppsPerPage(apps);
+                applyBarDeck();
+            }
+
+            @Override public int appsPerPageCapacity() {
+                return mControlBar == null ? 0 : mControlBar.appsPerPageCapacity();
+            }
+
+            @Override public int reflection() {
+                return mPreferences == null ? REFLECTION_DEFAULT
+                    : com.termux.app.dock.PeekGlassPreferences.reflection(mPreferences.getSharedPreferences());
+            }
+
+            @Override public void setReflection(int strength) {
+                if (mPreferences == null) return;
+                com.termux.app.dock.PeekGlassPreferences.setReflection(mPreferences.getSharedPreferences(), strength);
+                applyBarDeck();
+            }
+
+            @NonNull @Override public String readingDetail() {
+                return mPreferences == null ? DETAIL_GLYPHS : mPreferences.getTerlBarReadingDetail();
+            }
+
+            @Override public void setReadingDetail(@NonNull String detail) {
+                if (mPreferences == null) return;
+                mPreferences.setTerlBarReadingDetail(detail);
+                applyBarReadingDetail();
+        applyBarDeck();
+            }
+
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTerlBarReadingShown();
             }
@@ -38893,6 +38929,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // needs it (#428).
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
         mControlBar.attachReadings(new ControlBarReadingHost());
+        applyBarReadingDetail();
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
@@ -38961,11 +38998,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
+                || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mEditMode != null) mEditMode.refreshFromOutside();
                 });
+            }
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
+                || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)) {
+                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
+            }
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)) {
+                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
             }
             // A write to the Reading row's settings turns the slot on or off, or changes its reading.
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
@@ -39259,6 +39306,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar's reading slot reads and asks through the activity (#428). */
+    /** Hands the bar its deck's apps per page and reflection (#501). */
+    private void applyBarDeck() {
+        if (mControlBar == null || mPreferences == null) return;
+        mControlBar.setAppsPerPage(mPreferences.getTerlBarAppsPerPage());
+        mControlBar.setReflection(com.termux.app.dock.PeekGlassPreferences.reflection(
+            mPreferences.getSharedPreferences()));
+    }
+
+    /** Hands the bar how its indicators read ({@code bar.reading_detail}, #493). */
+    private void applyBarReadingDetail() {
+        if (mControlBar == null || mPreferences == null) return;
+        mControlBar.setReadingDetail(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES
+            .equals(mPreferences.getTerlBarReadingDetail()));
+    }
+
     private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
         @Override public boolean shown() {
             return mPreferences == null || mPreferences.isTerlBarReadingShown();

@@ -96,6 +96,13 @@
     <string name="edit_mode_bar_chip">Dock</string>
     <string name="edit_mode_margin">Margin</string>
     <string name="edit_mode_reading">Reading</string>
+    <string name="edit_mode_indicators">Indicators</string>
+    <string name="edit_mode_indicators_glyphs">Glyphs</string>
+    <string name="edit_mode_indicators_values">Values</string>
+    <string name="edit_mode_apps_per_page">Apps per page</string>
+    <string name="edit_mode_apps_per_page_fewer">Fewer apps per page</string>
+    <string name="edit_mode_apps_per_page_more">More apps per page</string>
+    <string name="edit_mode_reflection">Reflection</string>
     <string name="edit_mode_rail_side">Rail side in landscape</string>
     <string name="edit_mode_rail_left">Left</string>
     <string name="edit_mode_rail_right">Right</string>

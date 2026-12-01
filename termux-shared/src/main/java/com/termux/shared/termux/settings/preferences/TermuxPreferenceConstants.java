@@ -1617,6 +1617,37 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_TERL_BAR_READING_KIND = "battery";
 
         /**
+         * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
+         * today's look), or "values", each glyph with its percentage beside it where the dock has
+         * the room; where it has not, the glyphs stand alone.
+         */
+        public static final String KEY_TERL_BAR_READING_DETAIL = "terl_bar_reading_detail";
+        public static final String TERL_BAR_READING_DETAIL_GLYPHS = "glyphs";
+        public static final String TERL_BAR_READING_DETAIL_VALUES = "values";
+        public static final String DEFAULT_VALUE_TERL_BAR_READING_DETAIL = TERL_BAR_READING_DETAIL_GLYPHS;
+
+        /**
+         * How many apps a page of the dock's app row holds (#501): 0, the default and today's
+         * look, is as many as fit; a number is held to what fits the dock on this screen.
+         */
+        public static final String KEY_TERL_BAR_APPS_PER_PAGE = "terl_bar_apps_per_page";
+        public static final int MIN_TERL_BAR_APPS_PER_PAGE = 0;
+        public static final int MAX_TERL_BAR_APPS_PER_PAGE = 12;
+        public static final int DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE = 0;
+
+        /**
+         * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
+         * (one bar under Android's status bar) or "hidden". {@link #KEY_TERL_BAR_STATUS_LAST}
+         * keeps the last place shown, for when Hidden is left.
+         */
+        public static final String KEY_TERL_BAR_STATUS_PLACE = "terl_bar_status_place";
+        public static final String KEY_TERL_BAR_STATUS_LAST = "terl_bar_status_last";
+        public static final String TERL_BAR_STATUS_DOCK = "dock";
+        public static final String TERL_BAR_STATUS_TOP = "top";
+        public static final String TERL_BAR_STATUS_HIDDEN = "hidden";
+        public static final String DEFAULT_VALUE_TERL_BAR_STATUS_PLACE = TERL_BAR_STATUS_DOCK;
+
+        /**
          * Under the Terl desktop, the control bar's margin in dp (#452): its air on the sides and
          * below it. 0 stands the bar flush: full width, on Android's navigation, with square bottom
          * corners.

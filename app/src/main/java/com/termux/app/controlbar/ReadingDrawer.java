@@ -45,6 +45,8 @@ final class ReadingDrawer {
     /** The pill being drawn: the slot's rect, or the morphing one. */
     @NonNull private RectF mPill;
     private float mSpreadT = 1f;
+    /** How far each glyph's cell grows for its value along a row ({@link ReadingDetail#valuePx}); 0 draws glyphs alone. */
+    private float mValuePx;
     /** Where the glyphs were last drawn, for {@link #glyphAt}: their centres, the divider, the weather's line. */
     private float mHitCpuX = Float.NaN;
     private float mHitRamX = Float.NaN;
@@ -99,6 +101,11 @@ final class ReadingDrawer {
         mBatteryOutline = batteryOutline;
         mBatteryBody = batteryBody;
         mBatteryBolt = batteryBolt;
+    }
+
+    /** The values beside the glyphs: each cell {@code valuePx} longer, or 0 for the glyphs alone. Set when the bar is placed. */
+    void setValuePx(float valuePx) {
+        mValuePx = valuePx;
     }
 
     private float dp(float value) {
@@ -193,7 +200,8 @@ final class ReadingDrawer {
         float weatherPx = ReadingGlyphLayout.weatherWidthPx(density, weatherTextPx);
         boolean rail = mKit.form.isRail();
         float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
-        ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT);
+        float valuePx = rail ? 0f : mValuePx;
+        ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT, valuePx);
         float lineWidth = rail ? glyphsWidth : mSpread[ReadingSpread.LINE_WIDTH];
         float weatherLine = size + dp(ReadingGlyphLayout.RAIL_LINE_GAP_DP);
         float block = rail && weatherPx > 0f ? weatherLine + textHeight() : size;
@@ -222,6 +230,18 @@ final class ReadingDrawer {
             glyphs.ramStep(), mRamFill);
         drawBatteryGlyph(canvas, batteryX, cy, size,
             glyphs.batteryStep(), mBatteryFill, glyphs.charging());
+        if (valuePx > 0f) {
+            // Each value in tabular figures, centred in the widest value's box after its glyph.
+            float valueGap = dp(ReadingDetail.VALUE_GAP_DP);
+            float box = valuePx - valueGap;
+            float textTop = cy - textHeight() / 2f;
+            drawValue(canvas, glyphs.cpuText(),
+                cpuX + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f + valueGap + box / 2f, textTop);
+            drawValue(canvas, glyphs.ramText(),
+                ramX + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f + valueGap + box / 2f, textTop);
+            drawValue(canvas, glyphs.batteryText(),
+                batteryX + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f + valueGap + box / 2f, textTop);
+        }
         if (weatherPx <= 0f) return;
         float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
         float left = rail ? mPill.centerX() - weatherPx / 2f : x + mSpread[ReadingSpread.WEATHER_LEFT];
@@ -372,6 +392,15 @@ final class ReadingDrawer {
     /** The percent a step stands for, or {@link ReadingGlyphs#UNKNOWN} (the roles read it as normal). */
     private static int percentOfStep(int step) {
         return ReadingGlyphTone.isUnknown(step) ? ReadingGlyphs.UNKNOWN : step * 100 / ReadingGlyphs.STEPS;
+    }
+
+    /** A glyph's value: {@link #drawReadingText} in tabular figures, so the digits do not jostle. */
+    private void drawValue(@NonNull Canvas canvas, @NonNull String text, float centreX, float top) {
+        String was = mText.getFontFeatureSettings();
+        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
+        mText.setColor(mKit.ink);
+        drawReadingText(canvas, text, centreX, top, 1f);
+        mText.setFontFeatureSettings(was);
     }
 
     /**

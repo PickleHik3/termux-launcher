@@ -1118,6 +1118,29 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mReadings.refresh();
     }
 
+    /**
+     * How the indicators read ({@code bar.reading_detail}, #493): with their values beside them
+     * where the dock has the room, else the glyphs alone. The dock's height never moves for it.
+     */
+    public void setReadingDetail(boolean values) {
+        mView.setReadingDetail(values);
+    }
+
+    /** Apps a page of Home's deck holds (#501): 0 is as many as fit, and never more than fit. */
+    public void setAppsPerPage(int apps) {
+        mView.setAppsPerPage(apps);
+    }
+
+    /** The reflections under the deck's apps, 0 (off) to 100 (#501). */
+    public void setReflection(int strength) {
+        mView.setReflection(strength);
+    }
+
+    /** The most apps a page of Home's deck holds on this screen; 0 before the deck was placed. */
+    public int appsPerPageCapacity() {
+        return mView.appsPerPageCapacity();
+    }
+
     /** {@code bar.reading} or {@code bar.reading_kind} changed: the slot is read again. */
     public void onReadingSettingChanged() {
         if (mReadings == null) return;

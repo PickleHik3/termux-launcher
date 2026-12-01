@@ -892,6 +892,39 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return kind == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_KIND : kind;
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_READING_DETAIL}: glyphs or values. */
+    @NonNull
+    public String getTerlBarReadingDetail() {
+        String detail = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES.equals(detail)
+            ? detail : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS;
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_APPS_PER_PAGE}: 0 is as many as fit. */
+    public int getTerlBarAppsPerPage() {
+        int apps = SharedPreferenceUtils.getInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE,
+            Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, apps));
+    }
+
+    /** Writes {@link #getTerlBarAppsPerPage}. */
+    public void setTerlBarAppsPerPage(int apps) {
+        SharedPreferenceUtils.setInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, apps)), false);
+    }
+
+    /** Writes {@link #getTerlBarReadingDetail}. */
+    public void setTerlBarReadingDetail(@NonNull String detail) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL, detail, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_MARGIN}. */
     public int getTerlBarMarginDp() {
         int margin = SharedPreferenceUtils.getInt(mSharedPreferences,

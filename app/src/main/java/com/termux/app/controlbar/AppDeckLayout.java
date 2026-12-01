@@ -66,10 +66,50 @@ public final class AppDeckLayout {
         return countAt(innerDp, targetDp(innerDp));
     }
 
+    /**
+     * The most apps a page may hold (#501): whole targets no narrower than the compact one, so a
+     * page never fits more apps by shrinking a hit target below what the deck takes today. The
+     * Dock card's Apps per page stops here.
+     */
+    public static int capacity(float innerDp) {
+        return countAt(innerDp, COMPACT_TARGET_DP);
+    }
+
+    /** The apps a page holds for the chosen {@code wanted} (0 or less: as many as fit), never past {@link #capacity}. */
+    public static int perPage(float innerDp, int wanted) {
+        int most = perPage(innerDp);
+        return wanted <= 0 ? most : Math.min(wanted, most);
+    }
+
+    /**
+     * The target for {@code wanted} apps a page: the full 48 dp when that many stand at it, else
+     * the compact 44 dp; as many as fit ({@link #targetDp(float)}) for 0 or less.
+     */
+    public static float targetDp(float innerDp, int wanted) {
+        if (wanted <= 0 || wanted >= perPage(innerDp)) return targetDp(innerDp);
+        return countAt(innerDp, TARGET_DP) >= wanted ? TARGET_DP : COMPACT_TARGET_DP;
+    }
+
     private static int countAt(float innerDp, float targetDp) {
         if (!(innerDp > 0f)) return 0;
         // A hair of slack, so a width that is exactly n targets is not lost to rounding.
         return (int) Math.floor((innerDp + 1e-3f) / targetDp);
+    }
+
+    /**
+     * The Dock card's Apps per page as it reads (#501): the stored choice held to {@code capacity},
+     * or the capacity itself for 0 (as many as fit). At least 1 once the deck was placed.
+     */
+    public static int shownPerPage(int stored, int capacity) {
+        if (capacity <= 0) return Math.max(1, stored);
+        return stored <= 0 ? capacity : Math.max(1, Math.min(stored, capacity));
+    }
+
+    /** What a step of {@code by} from {@link #shownPerPage} stores: held between 1 and {@code capacity}. */
+    public static int stepPerPage(int stored, int by, int capacity) {
+        int next = shownPerPage(stored, capacity) + by;
+        int most = capacity <= 0 ? Math.max(1, next) : capacity;
+        return Math.max(1, Math.min(most, next));
     }
 
     /** How many app pages {@code apps} take at {@code perPage} a page: at least one. */
@@ -112,6 +152,8 @@ public final class AppDeckLayout {
         public float targetPx;
         public float firstSlotLeft;
         public int perPage;
+        /** The most apps a page could hold here ({@link AppDeckLayout#capacity}). */
+        public int capacity;
         public int pages = 1;
         /** The rail's centre line, in the deck's bottom band. */
         public float railCentreY;
@@ -124,6 +166,12 @@ public final class AppDeckLayout {
          */
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int apps, float density) {
+            place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, apps, density, 0);
+        }
+
+        /** {@link #place(float, float, float, float, float, float, int, int, float)} holding {@code wanted} apps a page (0: as many as fit). */
+        public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
+                          float gapPx, int pillCells, int apps, float density, int wanted) {
             float pillWidth = pillCells > 0 ? pillCells * toolPx + 2f * PILL_PAD_DP * density : 0f;
             pillRight = right;
             pillLeft = right - pillWidth;
@@ -136,8 +184,9 @@ public final class AppDeckLayout {
             railCentreY = deckBottom - band / 2f;
             float inner = Math.max(0f, deckRight - deckLeft - 2f * PAD_DP * density);
             float innerDp = density > 0f ? inner / density : 0f;
-            targetPx = targetDp(innerDp) * density;
-            perPage = perPage(innerDp);
+            targetPx = targetDp(innerDp, wanted) * density;
+            perPage = perPage(innerDp, wanted);
+            capacity = capacity(innerDp);
             pages = pageCount(apps, perPage);
             // A full page's targets centred in the deck; a short page fills from the first.
             firstSlotLeft = deckLeft + PAD_DP * density + (inner - perPage * targetPx) / 2f;

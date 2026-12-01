@@ -402,6 +402,8 @@ public final class EditModeController {
     private boolean mEffectsShown;
     @Nullable private android.widget.Switch mBarReadingSwitch;
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
+    /** The Dock card's Indicators choices (#493). */
+    @NonNull private final List<Chip> mDetailChips = new ArrayList<>();
     /** The Dock card's tool rows, by place. */
     @NonNull private final java.util.Map<String, ToolRow> mToolRows = new java.util.LinkedHashMap<>();
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
@@ -429,6 +431,8 @@ public final class EditModeController {
     @Nullable private LinearLayout mIconPackRow;
     /** The Home card's Columns and Rows steppers (null until the card is built). */
     @Nullable private Stepper mColumnStepper;
+    /** The Dock card's Apps per page (#501). */
+    @Nullable private Stepper mAppsStepper;
     @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private android.widget.Switch mLabelsSwitch;
@@ -660,6 +664,8 @@ public final class EditModeController {
         mWindowsChip = null;
         mBarReadingSwitch = null;
         mRailChips.clear();
+        mAppsStepper = null;
+        mDetailChips.clear();
         mToolRows.clear();
         mHomeChip = null;
         mDotsSwitch = null;
@@ -1440,6 +1446,15 @@ public final class EditModeController {
 
     /** One step of Columns or Rows, from the value in force, held to what Home can show. */
     private void step(@NonNull EditSession.Setting setting, int by) {
+        if (setting == EditSession.Setting.BAR_APPS) {
+            // Apps per page: held to what fits the dock on this screen (#501).
+            EditSession.Bar bar = barSettings();
+            if (mSession == null || bar == null) return;
+            mSession.setBarAppsPerPage(com.termux.app.controlbar.AppDeckLayout.stepPerPage(
+                bar.appsPerPage(), by, bar.appsPerPageCapacity()));
+            refresh();
+            return;
+        }
         EditSession.Home home = mHost.home();
         if (mSession == null || home == null) return;
         boolean columns = setting == EditSession.Setting.COLUMNS;
@@ -2251,10 +2266,30 @@ public final class EditModeController {
         EditSession.Bar bar = barSettings();
         if (bar == null) return scroll;
 
+        LinearLayout detail = segmentRow(context, card, R.string.edit_mode_indicators);
+        String[] details = {EditSession.Bar.DETAIL_GLYPHS, EditSession.Bar.DETAIL_VALUES};
+        int[] detailNames = {R.string.edit_mode_indicators_glyphs, R.string.edit_mode_indicators_values};
+        for (int i = 0; i < details.length; i++) {
+            String value = details[i];
+            mDetailChips.add(new Chip(value, addChip(context, detail, context.getString(detailNames[i]),
+                view -> {
+                    if (mSession == null) return;
+                    mSession.setBarReadingDetail(value);
+                    refresh();
+                })));
+        }
+
+        mAppsStepper = addStepperRow(context, card, R.string.edit_mode_apps_per_page,
+            R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
+            EditSession.Setting.BAR_APPS);
+
         mRows.add(addOwnRow(context, card, TerlSurface.CONTROL_BAR, TerlProperty.OPACITY,
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, card, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
             R.string.edit_mode_blur));
+        mRows.add(addSliderRow(context, card, EditSession.Setting.BAR_REFLECTION, null, null,
+            EditSession.Bar.REFLECTION_MIN, EditSession.Bar.REFLECTION_MAX, 5, R.string.edit_mode_percent,
+            R.string.edit_mode_reflection, bar::reflection));
         mRows.add(addSliderRow(context, card, EditSession.Setting.BAR_MARGIN, null, null,
             EditSession.Bar.MIN_MARGIN, EditSession.Bar.MAX_MARGIN, 1, R.string.edit_mode_dp,
             R.string.edit_mode_margin, bar::marginDp));
@@ -2368,6 +2403,10 @@ public final class EditModeController {
             mSettingSwitch = false;
         }
         for (Chip chip : mRailChips) showChip(chip.view, chip.value.equals(bar.railSide()), accent);
+        for (Chip chip : mDetailChips) showChip(chip.view, chip.value.equals(bar.readingDetail()), accent);
+        int capacity = bar.appsPerPageCapacity();
+        int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
+        showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
         for (java.util.Map.Entry<String, ToolRow> entry : mToolRows.entrySet()) {
             String stored = bar.tools(entry.getKey());
             List<String> on = new ArrayList<>();

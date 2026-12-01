@@ -166,6 +166,57 @@ public final class EditSession {
 
         /** Writes the tools {@code place} holds ({@link #tools}'s form) and has the bar follow at once. */
         void setTools(@NonNull String place, @NonNull String tools);
+
+        /** {@link #readingDetail}'s two choices: the glyphs alone, or each with its value. */
+        String DETAIL_GLYPHS = "glyphs";
+        String DETAIL_VALUES = "values";
+
+        /** How the indicators read: {@link #DETAIL_GLYPHS} or {@link #DETAIL_VALUES} (#493). */
+        @NonNull
+        default String readingDetail() {
+            return DETAIL_GLYPHS;
+        }
+
+        /** Writes {@link #readingDetail} and has the bar follow at once. */
+        default void setReadingDetail(@NonNull String detail) {}
+
+        /** Apps a page of the dock holds as chosen (#501): 0 is as many as fit. */
+        default int appsPerPage() {
+            return 0;
+        }
+
+        /** Writes {@link #appsPerPage} and has the bar follow at once. */
+        default void setAppsPerPage(int apps) {}
+
+        /** The most apps a page of the dock holds on this screen; 0 while it is not known. */
+        default int appsPerPageCapacity() {
+            return 0;
+        }
+
+        /** The reflection under the dock's apps, 0 (off) to 100 (#501). */
+        default int reflection() {
+            return REFLECTION_DEFAULT;
+        }
+
+        /** Writes {@link #reflection} and has the bar follow at once. */
+        default void setReflection(int strength) {}
+
+        /**
+         * Where status stands (#492): {@code StatusPlacement.DOCK}, {@code TOP} or {@code HIDDEN};
+         * the host keeps the last place shown for when Hidden is left.
+         */
+        @NonNull
+        default String statusPlace() {
+            return "dock";
+        }
+
+        /** Writes {@link #statusPlace} and has the screen follow at once. */
+        default void setStatusPlace(@NonNull String place) {}
+
+        /** {@link #reflection}'s range and its soft default. */
+        int REFLECTION_MIN = 0;
+        int REFLECTION_MAX = 100;
+        int REFLECTION_DEFAULT = 50;
     }
 
     /** The wallpaper and colour settings the Wallpaper &amp; colours card changes. */
@@ -274,7 +325,7 @@ public final class EditSession {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_MARGIN, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
-            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX }
+            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_REFLECTION, BAR_APPS, BAR_DETAIL }
 
         /** Global's corner radius, in dp. */
         public static final Setting CORNERS = new Setting(Kind.CORNERS, null, null);
@@ -307,6 +358,12 @@ public final class EditSession {
         static final Setting BAR_TOOLS_HOME = new Setting(Kind.BAR_TOOLS_HOME, null, null);
         static final Setting BAR_TOOLS_TERMINAL = new Setting(Kind.BAR_TOOLS_TERMINAL, null, null);
         static final Setting BAR_TOOLS_LINUX = new Setting(Kind.BAR_TOOLS_LINUX, null, null);
+        static final Setting BAR_STATUS = new Setting(Kind.BAR_STATUS, null, null);
+        /** The reflection under the dock's apps (#501). */
+        public static final Setting BAR_REFLECTION = new Setting(Kind.BAR_REFLECTION, null, null);
+        /** Apps a page of the dock holds (#501). */
+        public static final Setting BAR_APPS = new Setting(Kind.BAR_APPS, null, null);
+        static final Setting BAR_DETAIL = new Setting(Kind.BAR_DETAIL, null, null);
 
         @NonNull private final Kind kind;
         @Nullable private final TerlSurface surface;
@@ -374,7 +431,7 @@ public final class EditSession {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
                 || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
                 || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
-                || kind == Kind.BAR_MARGIN;
+                || kind == Kind.BAR_MARGIN || kind == Kind.BAR_APPS || kind == Kind.BAR_REFLECTION;
         }
 
         /** The setting as text, for {@link EditSession#save()}. */
@@ -422,6 +479,10 @@ public final class EditSession {
                     case BAR_TOOLS_HOME: return BAR_TOOLS_HOME;
                     case BAR_TOOLS_TERMINAL: return BAR_TOOLS_TERMINAL;
                     case BAR_TOOLS_LINUX: return BAR_TOOLS_LINUX;
+                    case BAR_STATUS: return BAR_STATUS;
+                    case BAR_REFLECTION: return BAR_REFLECTION;
+                    case BAR_APPS: return BAR_APPS;
+                    case BAR_DETAIL: return BAR_DETAIL;
                     default: return null;
                 }
             } catch (IllegalArgumentException e) {
@@ -643,6 +704,34 @@ public final class EditSession {
         if (!editable(setting)) return;
         reconcile();
         oneStep(setting, value);
+    }
+
+    /** Picks how the dock's indicators read, {@link Bar#DETAIL_GLYPHS} or {@link Bar#DETAIL_VALUES}, as one step. */
+    public void setBarReadingDetail(@NonNull String value) {
+        if (!editable(Setting.BAR_DETAIL)) return;
+        reconcile();
+        oneStep(Setting.BAR_DETAIL, value);
+    }
+
+    /** Sets how many apps a page of the dock holds, 0 for as many as fit, as one step. */
+    public void setBarAppsPerPage(int value) {
+        if (!editable(Setting.BAR_APPS)) return;
+        reconcile();
+        oneStep(Setting.BAR_APPS, value);
+    }
+
+    /** Sets the reflection under the dock's apps, 0 (off) to 100, as one step. */
+    public void setBarReflection(int value) {
+        if (!editable(Setting.BAR_REFLECTION)) return;
+        reconcile();
+        oneStep(Setting.BAR_REFLECTION, value);
+    }
+
+    /** Moves status into the dock, to the top or hides it ({@code StatusPlacement}), as one step. */
+    public void setBarStatusPlace(@NonNull String value) {
+        if (!editable(Setting.BAR_STATUS)) return;
+        reconcile();
+        oneStep(Setting.BAR_STATUS, value);
     }
 
     /** Moves the rail to {@link Bar#RAIL_LEFT} or {@link Bar#RAIL_RIGHT}, as one step. */
@@ -954,7 +1043,11 @@ public final class EditSession {
             case BAR_RAIL:
             case BAR_TOOLS_HOME:
             case BAR_TOOLS_TERMINAL:
-            case BAR_TOOLS_LINUX: return mBar != null;
+            case BAR_TOOLS_LINUX:
+            case BAR_APPS:
+            case BAR_REFLECTION:
+            case BAR_STATUS:
+            case BAR_DETAIL: return mBar != null;
             default: return true;
         }
     }
@@ -992,6 +1085,10 @@ public final class EditSession {
             case BAR_TOOLS_HOME: return mBar == null ? null : mBar.tools(Bar.PLACE_HOME);
             case BAR_TOOLS_TERMINAL: return mBar == null ? null : mBar.tools(Bar.PLACE_TERMINAL);
             case BAR_TOOLS_LINUX: return mBar == null ? null : mBar.tools(Bar.PLACE_LINUX);
+            case BAR_STATUS: return mBar == null ? null : mBar.statusPlace();
+            case BAR_REFLECTION: return mBar == null ? null : mBar.reflection();
+            case BAR_APPS: return mBar == null ? null : mBar.appsPerPage();
+            case BAR_DETAIL: return mBar == null ? null : mBar.readingDetail();
             default: return null;
         }
     }
@@ -1033,6 +1130,10 @@ public final class EditSession {
                 if (mBar != null) mBar.setTools(Bar.PLACE_TERMINAL, (String) value);
                 break;
             case BAR_TOOLS_LINUX: if (mBar != null) mBar.setTools(Bar.PLACE_LINUX, (String) value); break;
+            case BAR_STATUS: if (mBar != null) mBar.setStatusPlace((String) value); break;
+            case BAR_REFLECTION: if (mBar != null) mBar.setReflection((Integer) value); break;
+            case BAR_APPS: if (mBar != null) mBar.setAppsPerPage((Integer) value); break;
+            case BAR_DETAIL: if (mBar != null) mBar.setReadingDetail((String) value); break;
             default: break;
         }
     }
@@ -1055,6 +1156,9 @@ public final class EditSession {
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.ROWS) {
             return Math.max(Home.MIN_ROWS, Math.min(Home.MAX_ROWS, (Integer) value));
+        }
+        if (value instanceof Integer && setting.kind == Setting.Kind.BAR_REFLECTION) {
+            return Math.max(Bar.REFLECTION_MIN, Math.min(Bar.REFLECTION_MAX, (Integer) value));
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.BAR_MARGIN) {
             return Math.max(Bar.MIN_MARGIN, Math.min(Bar.MAX_MARGIN, (Integer) value));

@@ -100,6 +100,9 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_MARGIN, bar, "bar.margin", R.string.edit_mode_margin));
         list.add(new Control(EditSession.Setting.BAR_READING, bar, "bar.reading", R.string.edit_mode_reading));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
+        list.add(new Control(EditSession.Setting.BAR_DETAIL, bar, "bar.reading_detail", R.string.edit_mode_indicators));
+        list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
+        list.add(new Control(EditSession.Setting.BAR_REFLECTION, bar, "dock.reflection", R.string.edit_mode_reflection));
         // Workspace: the Window tab, then the Text tab.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.GAP), win,
             "windows.gap", R.string.edit_mode_gap));
