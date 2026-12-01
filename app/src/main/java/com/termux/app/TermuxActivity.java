@@ -16369,25 +16369,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.launcher.home.HomeHoldMenuView mHomeHoldMenu;
 
     /**
-     * The Home hold menu at the press ({@code rawX}, {@code rawY}, screen pixels): a glass card in
-     * the sheets layer, wearing the sheets' glass through the glass service.
+     * The Home hold menu at the press ({@code rawX}, {@code rawY}, screen pixels): a card on the
+     * physical surface in the sheets layer, in the bar's corners (#484).
      */
     private void showHomeHoldMenu(float rawX, float rawY) {
         View root = findViewById(R.id.activity_termux_root_view);
         if (root == null) return;
         if (mHomeHoldMenu == null) {
             mHomeHoldMenu = new com.termux.app.launcher.home.HomeHoldMenuView(this,
-                new com.termux.app.launcher.home.HomeHoldMenuView.Style() {
-                    @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                        return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
-                    }
-                    @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-                    @Override public int ink() {
-                        return com.google.android.material.color.MaterialColors.getColor(
-                            TermuxActivity.this, com.google.android.material.R.attr.colorOnSurface,
-                            Color.WHITE);
-                    }
-                }, this::onHomeHoldMenuRow);
+                () -> new ControlBarHost().cornerRadiusPx(), this::onHomeHoldMenuRow);
         }
         mHomeHoldMenu.show(root, rawX, rawY);
     }
@@ -16401,6 +16391,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         switch (row) {
             case EDIT:
                 openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
+                break;
+            case ADD_WIDGET:
+                // As Home's actions sheet: the add-widget picker.
+                if (mWidgetPaneController != null) mWidgetPaneController.openPicker();
                 break;
             case NEW_TERMINAL:
                 // As the bar's + tool: a new terminal window on the desktop.
