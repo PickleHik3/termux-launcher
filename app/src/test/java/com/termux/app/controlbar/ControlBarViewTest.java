@@ -50,8 +50,11 @@ public class ControlBarViewTest {
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("held " + index + (cell.width() > 0 && cell.width() < 120 ? " cell" : ""));
             }
-            @Override public void onReading() { heard.add("reading"); }
-            @Override public void onReadingHeld(@NonNull android.graphics.Rect cell) {
+            @Override public void onReading(@androidx.annotation.Nullable ReadingKind glyph) {
+                heard.add("reading" + (glyph == null ? "" : " " + glyph));
+            }
+            @Override public void onReadingHeld(@NonNull android.graphics.Rect cell,
+                                                @androidx.annotation.Nullable ReadingKind glyph) {
                 heard.add("reading held" + (cell.isEmpty() ? " empty" : ""));
             }
             @Override public void onPlaceHeld() { heard.add("place held"); }
@@ -812,6 +815,23 @@ public class ControlBarViewTest {
     @Test public void aTapOnTheReadingSlotAsksForTheNextReading() {
         tap(readingX(), readingY());
         assertEquals(Arrays.asList("reading"), heard);
+    }
+
+    /** #494: the status popover opens on the tab of the glyph tapped. */
+    @Test public void aTapOnAGlyphOfTheStatusGroupNamesThatGlyph() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(42, 60, 80, false, "21°");
+        view.setReadingGlyphs(glyphs);
+        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 96);
+        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(388, 96,
+            android.graphics.Bitmap.Config.ARGB_8888)));
+        android.graphics.RectF zone = view.zoneBounds(ControlBarRows.Zone.READING);
+        tap(zone.left + 1f, readingY());
+        tap(zone.right - 1f, readingY());
+        assertEquals(Arrays.asList("reading CPU", "reading WEATHER"), heard);
     }
 
     @Test public void holdingTheReadingSlotAsksForTheCardAndTheTapThatFollowsIsSpent() {

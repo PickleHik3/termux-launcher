@@ -45,6 +45,12 @@ final class ReadingDrawer {
     /** The pill being drawn: the slot's rect, or the morphing one. */
     @NonNull private RectF mPill;
     private float mSpreadT = 1f;
+    /** Where the glyphs were last drawn, for {@link #glyphAt}: their centres, the divider, the weather's line. */
+    private float mHitCpuX = Float.NaN;
+    private float mHitRamX = Float.NaN;
+    private float mHitBatteryX = Float.NaN;
+    private float mHitDividerX = Float.NaN;
+    private float mHitWeatherTop = Float.NaN;
     @NonNull private final float[] mSpread = new float[ReadingSpread.SIZE];
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons;
     @NonNull private final Text mReadingText;
@@ -110,6 +116,16 @@ final class ReadingDrawer {
         mText.setTypeface(was);
         mText.setTextSize(size);
         return height;
+    }
+
+    /**
+     * The glyph of the cluster at {@code (x, y)}, in the coordinates it was last drawn in; null
+     * before it was drawn.
+     */
+    @Nullable
+    ReadingKind glyphAt(float x, float y) {
+        if (Float.isNaN(mHitCpuX)) return null;
+        return ReadingGlyphHit.kindAt(x, y, mHitCpuX, mHitRamX, mHitBatteryX, mHitDividerX, mHitWeatherTop);
     }
 
     /** Whether the pill shows the glyph cluster for {@code value} and {@code glyphs}. */
@@ -192,6 +208,12 @@ final class ReadingDrawer {
             : x + mSpread[ReadingSpread.RAM_CENTRE];
         float batteryX = rail ? x + dp(ReadingGlyphLayout.CPU_CELL_DP) + gap + dp(ReadingGlyphLayout.RAM_CELL_DP)
             + gap + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f : x + mSpread[ReadingSpread.BATTERY_CENTRE];
+        mHitCpuX = cpuX;
+        mHitRamX = ramX;
+        mHitBatteryX = batteryX;
+        mHitDividerX = !rail && weatherPx > 0f ? x + mSpread[ReadingSpread.DIVIDER_LEFT] : Float.NaN;
+        mHitWeatherTop = rail && weatherPx > 0f
+            ? top + ReadingGlyphLayout.railDividerCentrePx(size, density) : Float.NaN;
         drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cpuX, cy,
             size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
             glyphs.cpuStep(), mCpuFill);
