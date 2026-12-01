@@ -415,6 +415,11 @@ public class WidgetPaneFrameTapTest {
         assertEquals("the page's host hears nothing about the rest",
             Collections.emptyList(), calls.log);
 
+        assertEquals("Widget editing help", String.valueOf(bar.helpButton().getContentDescription()));
+        bar.helpButton().performClick();
+        assertEquals("Help opens what the corner tab's ? opens",
+            Collections.singletonList("help"), calls.log);
+
         page.applyWidgetEditing(false);
         assertEquals(View.GONE, bar.getVisibility());
         assertFalse(page.isGridSizePopupShown());

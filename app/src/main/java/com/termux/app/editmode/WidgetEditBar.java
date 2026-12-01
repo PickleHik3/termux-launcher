@@ -22,8 +22,8 @@ import java.util.Arrays;
 
 /**
  * The edit bar while widgets are being edited (#506): the same strip as the rest of edit mode, with
- * the widget screen's own chips (Add widget, and the grid's size, which opens its wheels) and the
- * Undo, Revert and Done glyphs. It replaces the square toolbar the Widgets page's corner used to
+ * the widget screen's own chips (Add widget, and the grid's size, which opens its wheels), a Help
+ * glyph, and the Undo, Revert and Done glyphs. It replaces the square toolbar the Widgets page's corner used to
  * carry, so nothing that toolbar did is lost. The owner says what each does and how many changes
  * the session holds.
  */
@@ -34,6 +34,8 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         void onAddWidget();
         /** The grid chip: open the grid's size, hanging off {@code chip}. */
         void onGridSize(@NonNull View chip);
+        /** Help: what the old toolbar's ? opened. */
+        void onHelp();
         void onUndo();
         void onRevert();
         void onDone();
@@ -42,6 +44,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     @NonNull private final EditStripLayout mStrip;
     @NonNull private final TextView mAddChip;
     @NonNull private final TextView mGridChip;
+    @NonNull private final EditGlyphButton mHelp;
     @NonNull private final EditGlyphButton mUndo;
     @NonNull private final EditGlyphButton mRevert;
     @NonNull private final EditGlyphButton mDone;
@@ -68,6 +71,11 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mGridChip.setOnClickListener(view -> actions.onGridSize(view));
         mStrip.addView(mGridChip);
 
+        mHelp = new EditGlyphButton(context, R.drawable.ic_rl_help, ink, accent, onAccent);
+        mHelp.dim(true);
+        mHelp.say(context.getString(R.string.widget_edit_help_label));
+        mHelp.setOnClickListener(view -> actions.onHelp());
+        mStrip.addView(mHelp);
         mUndo = new EditGlyphButton(context, R.drawable.ic_edit_bar_undo, ink, accent, onAccent);
         mUndo.setOnClickListener(view -> actions.onUndo());
         mStrip.addView(mUndo);
@@ -77,7 +85,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mDone = new EditGlyphButton(context, R.drawable.ic_edit_bar_done, ink, accent, onAccent);
         mDone.setOnClickListener(view -> actions.onDone());
         mStrip.addView(mDone);
-        mStrip.bind(Arrays.asList(mUndo, mRevert, mDone), null);
+        mStrip.bind(Arrays.asList(mHelp, mUndo, mRevert, mDone), null);
         setChanges(0);
     }
 
@@ -113,6 +121,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
 
     @VisibleForTesting @NonNull public View addChip() { return mAddChip; }
     @VisibleForTesting @NonNull public TextView gridChip() { return mGridChip; }
+    @VisibleForTesting @NonNull public View helpButton() { return mHelp; }
     @VisibleForTesting @NonNull public View undoButton() { return mUndo; }
     @VisibleForTesting @NonNull public View revertButton() { return mRevert; }
     @VisibleForTesting @NonNull public View doneButton() { return mDone; }

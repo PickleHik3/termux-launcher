@@ -74,6 +74,7 @@
     <!-- The widget edit bar's chips: the picker, and the grid's size (read out for TalkBack). -->
     <string name="widget_edit_add_chip">Widget</string>
     <string name="widget_edit_grid_chip_label">Grid, %1$d columns by %2$d rows</string>
+    <string name="widget_edit_help_label">Widget editing help</string>
     <string name="widget_grid_size_separator">\u00d7</string>
     <string name="widget_grid_size_columns">Columns</string>
     <string name="widget_grid_size_rows">Rows</string>

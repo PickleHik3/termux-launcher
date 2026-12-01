@@ -362,6 +362,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
                         if (pane() != null) pane().addWidgetFromEdit();
                     }
                     @Override public void onGridSize(@NonNull View chip) { openGridSizePopup(chip); }
+                    // The old toolbar's ?: the same help overlay the corner tab's ? opens.
+                    @Override public void onHelp() { if (mHost != null) mHost.showHelpOverlay(); }
                     @Override public void onUndo() { if (pane() != null) pane().undoWidgetEdit(); }
                     @Override public void onRevert() {
                         if (pane() != null) pane().revertWidgetEdit();
