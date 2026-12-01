@@ -39552,8 +39552,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private String barStatusPlace() {
         if (mPreferences == null) return com.termux.app.controlbar.StatusPlacement.DOCK;
-        return com.termux.app.controlbar.StatusPlacement.resolve(
-            mPreferences.getTerlBarStatusPlaceStored(), mPreferences.isTerlBarReadingShown());
+        return com.termux.app.controlbar.StatusPlacement.of(mPreferences.getTerlBarStatusPlace());
     }
 
     private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
