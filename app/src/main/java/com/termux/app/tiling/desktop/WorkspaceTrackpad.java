@@ -18,8 +18,16 @@ import com.termux.view.TerminalView;
  * {@link CursorShapePolicy}); this applies them. A terminal under the cursor gets
  * {@link TerminalView#workspacePointer}; any other window's content gets mouse events, the path a
  * real mouse takes (a Linux window's pointer, the Display's cursor). A hold on a window's top bar
- * lifts it through the desktop's own carry. Nothing is allocated per move: synthetic events are
- * obtained and recycled, the scene is refilled on a finger's down only.
+ * lifts it through the desktop's own carry.
+ *
+ * <p>On the Workspace's chrome (a pill or tab bar, a gap, a Float's strip, edges or corner, the
+ * air round the windows) the left button is a finger: its press opens a pointer touch
+ * ({@link Desk#pointerTouch}) that the desktop hands through its own views, so every surface keeps
+ * its own handling and timers; the cursor's moves are its moves and the release its lift. A right
+ * click there does at once what a long press does: a pill or tab is picked up (and put down by the
+ * next click), a gap or the air steps as a held edge does. A sideways two-finger scroll there pans
+ * the columns the way navigation mode's pan does. Nothing is allocated per move: synthetic events
+ * are obtained and recycled, the scene is refilled on a finger's down only.
  */
 final class WorkspaceTrackpad implements TrackpadGesture.Sink {
 
@@ -37,8 +45,27 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         /** What a press at window-local x on window {@code windowId}'s top bar lands on ({@link TabStripLayout#ON_TAB} …). */
         int headerPartAt(long windowId, float localX);
 
-        /** A click on window {@code windowId}'s top bar at window-local ({@code x}, {@code y}), as a tap there. */
-        void clickHeader(long windowId, float x, float y, long time);
+        /**
+         * One event of the pointer touch on the chrome: {@code action} is a {@link MotionEvent}
+         * action (down, move, up or cancel), at the cursor ({@code x}, {@code y}), handed through the
+         * desktop's views as a single finger's.
+         */
+        void pointerTouch(int action, float x, float y, long time);
+
+        /** Whether a press on a window's body is the desktop's (edit mode's tap) rather than its content's. */
+        boolean windowsTakeTaps();
+
+        /** A right click on a gap or the air at ({@code x}, {@code y}): what a hold there does, at once. */
+        void longPressAt(float x, float y);
+
+        /** A sideways scroll over the chrome: the columns pan by {@code dx} px, as navigation mode's pan. */
+        void panColumns(float dx, long time);
+
+        /** The scroll that panned the columns ended: they settle as a released pan does. */
+        void panColumnsEnded(long time);
+
+        /** Whether the desktop carries a window (a carry a pointer touch started included). */
+        boolean carrying();
 
         /** Lifts window {@code windowId} by its top bar at window-local x, the cursor at ({@code x}, {@code y}); true when carried. */
         boolean pickUp(long windowId, float localX, float x, float y);
@@ -80,16 +107,29 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     private long mHovered = CursorTarget.NO_WINDOW;
     private long mPressedOn = CursorTarget.NO_WINDOW;
     private int mPressedButton;
-    private boolean mPressedHeader;
     private long mDownTime;
     private boolean mCarrying;
+    /** The carry was picked up by a right click: the next click puts it down. */
+    private boolean mClickCarry;
+    /** A pointer touch on the chrome is open (the left button went down there and is held). */
+    private boolean mStream;
+    /** What the open pointer touch went down on, for its shape while it lasts. */
+    @NonNull private CursorTarget.Part mStreamPart = CursorTarget.Part.NONE;
+    private boolean mStreamGrabbable;
+    /** A two-finger scroll over the chrome is panning the columns. */
+    private boolean mPanning;
+    /** The target the shape was last chosen for: over chrome it is chosen again only when this changes. */
+    @Nullable private CursorTarget.Part mShapePart;
+    private long mShapeWindow = CursorTarget.NO_WINDOW;
+    private boolean mShapeGrabbable;
+    private boolean mShapeCarrying;
+    private boolean mShapePressed;
 
     WorkspaceTrackpad(@NonNull Desk desk, @NonNull WorkspaceCursor cursor) {
         mDesk = desk;
         mCursor = cursor;
         float density = cursor.getResources().getDisplayMetrics().density;
         mGesture.configure(ViewConfiguration.get(cursor.getContext()).getScaledTouchSlop(), 16f * density);
-        mScene.minHeaderPx = 24f * density;
         mProps[0].id = 0;
         mProps[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
     }
@@ -99,7 +139,10 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         if (mActive == active) return;
         mActive = active;
         if (!active) {
-            mGesture.event(TrackpadGesture.CANCEL, 0, 0f, 0f, 0f, 0f, SystemClock.uptimeMillis(), this);
+            long now = SystemClock.uptimeMillis();
+            cancelStream(now);
+            if (mClickCarry) endCarry(false);
+            mGesture.event(TrackpadGesture.CANCEL, 0, 0f, 0f, 0f, 0f, now, this);
             mCursor.removeCallbacks(mHold);
             leaveHovered(SystemClock.uptimeMillis());
         } else {
@@ -156,6 +199,8 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
                 break;
             case MotionEvent.ACTION_CANCEL:
                 action = TrackpadGesture.CANCEL;
+                // The touch the chrome was given is given up, not lifted.
+                cancelStream(time);
                 break;
             default:
                 return;
@@ -173,6 +218,25 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         mGesture.holdDue(SystemClock.uptimeMillis(), this);
     }
 
+    /** Puts the cursor at desktop ({@code x}, {@code y}) over the scene on screen now: where a test starts it. */
+    void warpForTest(float x, float y) {
+        mDesk.fillScene(mScene);
+        mGesture.warpTo(x, y);
+        mCursor.moveTo(mGesture.x(), mGesture.y());
+        refreshShape();
+    }
+
+    /** The cursor moves to ({@code x}, {@code y}) as a finger would move it there. */
+    void moveForTest(float x, float y, long time) {
+        mGesture.warpTo(x, y);
+        moved(mGesture.x(), mGesture.y(), time);
+    }
+
+    @NonNull
+    CursorShape shapeForTest() {
+        return mCursor.shape();
+    }
+
     // ---- TrackpadGesture.Sink ---------------------------------------------------------------------
 
     @Override
@@ -182,16 +246,22 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             mDesk.carryMoved(x, y);
             return;
         }
+        if (mStream) {
+            // The held button drags what it went down on, wherever the cursor goes.
+            mDesk.pointerTouch(MotionEvent.ACTION_MOVE, x, y, time);
+            applyShape();
+            return;
+        }
         CursorTarget.at(mScene, x, y, mTarget);
         if (mTarget.windowId != mHovered) leaveHovered(time);
-        if (mPressedOn != CursorTarget.NO_WINDOW && !mPressedHeader) {
+        if (mPressedOn != CursorTarget.NO_WINDOW) {
             // A held button drags in the window it went down in, wherever the cursor goes.
             send(mPressedOn, TerminalView.POINTER_MOVE, mPressedButton, x, y, time);
         } else if (mTarget.part == CursorTarget.Part.BODY) {
             mHovered = mTarget.windowId;
             send(mTarget.windowId, TerminalView.POINTER_MOVE, 0, x, y, time);
         }
-        refreshShape();
+        applyShape();
     }
 
     @Override
@@ -199,34 +269,103 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         float x = mGesture.x();
         float y = mGesture.y();
         if (down) {
+            if (mClickCarry) {
+                // A window picked up by a right click: any click puts it down at the cursor.
+                endCarry(true);
+                return;
+            }
             CursorTarget.at(mScene, x, y, mTarget);
-            if (mTarget.windowId == CursorTarget.NO_WINDOW) return;
+            if (CursorTarget.isChrome(mTarget.part) || mDesk.windowsTakeTaps()) {
+                pressChrome(button, x, y, time);
+                return;
+            }
             mPressedOn = mTarget.windowId;
             mPressedButton = button;
-            mPressedHeader = mTarget.part == CursorTarget.Part.HEADER;
             mDownTime = time;
             mDesk.pressWindow(mTarget.windowId);
-            if (mPressedHeader) {
-                if (button == TrackpadGesture.LEFT) mDesk.clickHeader(mTarget.windowId, mTarget.localX, mTarget.localY, time);
-            } else {
-                send(mTarget.windowId, TerminalView.POINTER_DOWN, button, x, y, time);
-            }
+            send(mTarget.windowId, TerminalView.POINTER_DOWN, button, x, y, time);
         } else {
+            if (mStream && button == TrackpadGesture.LEFT) {
+                mStream = false;
+                mDesk.pointerTouch(MotionEvent.ACTION_UP, x, y, time);
+                refreshShape();
+                return;
+            }
             long on = mPressedOn;
-            boolean header = mPressedHeader;
             mPressedOn = CursorTarget.NO_WINDOW;
-            mPressedHeader = false;
-            if (on != CursorTarget.NO_WINDOW && !header) send(on, TerminalView.POINTER_UP, button, x, y, time);
+            if (on != CursorTarget.NO_WINDOW) send(on, TerminalView.POINTER_UP, button, x, y, time);
         }
         refreshShape();
     }
 
+    /**
+     * A button went down on the chrome (or, in edit mode, anywhere): the left opens the pointer
+     * touch, the right does what a long press there does.
+     */
+    private void pressChrome(int button, float x, float y, long time) {
+        if (button == TrackpadGesture.LEFT) {
+            mStream = true;
+            mStreamPart = mTarget.part;
+            mStreamGrabbable = grabbable();
+            mDesk.pointerTouch(MotionEvent.ACTION_DOWN, x, y, time);
+        } else if (button == TrackpadGesture.RIGHT && !mDesk.windowsTakeTaps()) {
+            switch (mTarget.part) {
+                case HEADER:
+                    // A pill's or a tab's long press lifts its window: the cursor carries it to the next click.
+                    if (grabbable()) {
+                        mCarrying = mDesk.pickUp(mTarget.windowId, mTarget.localX, x, y);
+                        mClickCarry = mCarrying;
+                    }
+                    break;
+                case GAP_EW:
+                case GAP_NS:
+                case NONE:
+                    mDesk.longPressAt(x, y);
+                    break;
+                default:
+                    // A Float's strip, edges and corner have no long press.
+                    break;
+            }
+        }
+        refreshShape();
+    }
+
+    /** Over a header in {@link #mTarget}, whether a press there picks up: a tab or the grip. */
+    private boolean grabbable() {
+        if (mTarget.part != CursorTarget.Part.HEADER) return false;
+        int on = mDesk.headerPartAt(mTarget.windowId, mTarget.localX);
+        return on == TabStripLayout.ON_TAB || on == TabStripLayout.ON_GRIP;
+    }
+
+    /** The open pointer touch, if any, is given up (the mode went off, the finger was cancelled). */
+    private void cancelStream(long time) {
+        if (!mStream) return;
+        mStream = false;
+        mDesk.pointerTouch(MotionEvent.ACTION_CANCEL, mGesture.x(), mGesture.y(), time);
+    }
+
     @Override
     public void scroll(float dx, float dy, long time) {
+        if (mPanning) {
+            if (dx == 0f && dy == 0f) {
+                mPanning = false;
+                mDesk.panColumnsEnded(time);
+            } else if (dx != 0f) {
+                mDesk.panColumns(dx, time);
+            }
+            return;
+        }
         float x = mGesture.x();
         float y = mGesture.y();
         CursorTarget.at(mScene, x, y, mTarget);
-        if (mTarget.part != CursorTarget.Part.BODY) return;
+        if (mTarget.part != CursorTarget.Part.BODY) {
+            // Over the chrome only a sideways scroll does anything: it pans the columns.
+            if (dx != 0f) {
+                mPanning = true;
+                mDesk.panColumns(dx, time);
+            }
+            return;
+        }
         long id = mTarget.windowId;
         flushMove();
         View view = mDesk.contentOf(id);
@@ -239,6 +378,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
 
     @Override
     public boolean hold(float x, float y, long time) {
+        if (mCarrying) return false;
         CursorTarget.at(mScene, x, y, mTarget);
         if (mTarget.part != CursorTarget.Part.HEADER) return false;
         int on = mDesk.headerPartAt(mTarget.windowId, mTarget.localX);
@@ -251,7 +391,13 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     @Override
     public void holdEnded(boolean drop, long time) {
         if (!mCarrying) return;
+        endCarry(drop);
+    }
+
+    /** The cursor's carry ends: dropped at the cursor, or put back. */
+    private void endCarry(boolean drop) {
         mCarrying = false;
+        mClickCarry = false;
         mDesk.carryEnded(drop, mGesture.x(), mGesture.y());
         mDesk.fillScene(mScene);
         refreshShape();
@@ -261,25 +407,42 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
 
     /** The shape for what is under the cursor now; the view redraws only when it changes. */
     private void refreshShape() {
+        CursorTarget.at(mScene, mGesture.x(), mGesture.y(), mTarget);
+        applyShape();
+    }
+
+    /**
+     * The shape for {@link #mTarget} (or, while a pointer touch is open, for what it went down on).
+     * Over the chrome it is chosen again only when the target changes; over a terminal each move
+     * asks whether a link lies under the cursor.
+     */
+    private void applyShape() {
         float x = mGesture.x();
         float y = mGesture.y();
-        CursorTarget.at(mScene, x, y, mTarget);
-        long id = mTarget.windowId;
+        CursorTarget.Part part = mStream ? mStreamPart : mTarget.part;
+        long id = mStream ? CursorTarget.NO_WINDOW : mTarget.windowId;
+        boolean grabbable = mStream ? mStreamGrabbable : grabbable();
+        boolean carrying = mCarrying || mDesk.carrying();
+        boolean pressed = mGesture.pressed();
+        if (part != CursorTarget.Part.BODY && part == mShapePart && id == mShapeWindow
+            && grabbable == mShapeGrabbable && carrying == mShapeCarrying && pressed == mShapePressed) return;
+        mShapePart = part;
+        mShapeWindow = id;
+        mShapeGrabbable = grabbable;
+        mShapeCarrying = carrying;
+        mShapePressed = pressed;
         CursorShapePolicy.Content content = id == CursorTarget.NO_WINDOW ? CursorShapePolicy.Content.OTHER
             : mDesk.isTerminal(id) ? CursorShapePolicy.Content.TERMINAL
             : mDesk.isLinux(id) ? CursorShapePolicy.Content.LINUX : CursorShapePolicy.Content.OTHER;
-        boolean onHandle = mTarget.part == CursorTarget.Part.HEADER
-            && mDesk.headerPartAt(id, mTarget.localX) == TabStripLayout.ON_GRIP;
         boolean link = false;
-        if (content == CursorShapePolicy.Content.TERMINAL && mTarget.part == CursorTarget.Part.BODY) {
+        if (content == CursorShapePolicy.Content.TERMINAL && part == CursorTarget.Part.BODY) {
             View view = mDesk.contentOf(id);
             if (view instanceof TerminalView && toView(view, x, y)) {
                 link = ((TerminalView) view).workspacePointerOverLink(mCoords[0].x, mCoords[0].y);
             }
         }
         // Linux clients' own cursor shapes are not reported by the host yet: null keeps the default.
-        mCursor.setShape(CursorShapePolicy.choose(mTarget.part, onHandle, content, link, null, mCarrying,
-            mGesture.pressed()));
+        mCursor.setShape(CursorShapePolicy.choose(part, grabbable, content, link, null, carrying, pressed));
     }
 
     /** The cursor left the window it hovered: a window that is not a terminal hears a leave. */
@@ -348,7 +511,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         mMoveId = CursorTarget.NO_WINDOW;
         View view = mDesk.contentOf(id);
         if (view == null || view instanceof TerminalView) return;
-        if (mPressedOn == id && !mPressedHeader) {
+        if (mPressedOn == id) {
             dispatchTouch(view, MotionEvent.ACTION_MOVE, mMoveX, mMoveY, mMoveButton, mMoveTime);
         } else {
             dispatchGeneric(view, MotionEvent.ACTION_HOVER_MOVE, mMoveX, mMoveY, 0f, 0f, mMoveTime);

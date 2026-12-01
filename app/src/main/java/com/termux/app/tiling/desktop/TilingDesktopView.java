@@ -223,6 +223,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     static final float FLOAT_CORNER_DP = 32f;
     /** The band along a Float's sides and bottom that moves it, as its name strip does, in dp. */
     static final float FLOAT_EDGE_DP = 12f;
+    /** A cursor's scroll whose fingers rested this long before they lifted throws nothing, in ms. */
+    static final long PAN_STILL_MS = 100L;
     /** The focused window's rim, in dp. */
     static final float RIM_DP = 2f;
     /** How long a move between places takes, in ms. */
@@ -728,19 +730,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     // ---- touch: the border hold ------------------------------------------------------------------
 
+    /**
+     * Workspace Trackpad mode: a finger on a window moves the cursor, to the gesture's end. Its
+     * events go to the trackpad before the view tree sees them, so the tree's touch targets belong
+     * to the pointer touch the cursor hands through it ({@link #pointerTouch}) alone; that one,
+     * dispatched from inside the finger's, passes straight through.
+     */
     @Override
-    public boolean onInterceptTouchEvent(MotionEvent ev) {
-        // Workspace Trackpad mode: a finger on a window moves the cursor, to the gesture's end.
-        if (mTrackpadTouch) return true;
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && mTrackpad != null && mTrackpad.isActive()
-            && mMotion == null) {
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        WorkspaceTrackpad trackpad = mTrackpad;
+        if (mPointerDispatching || trackpad == null) return super.dispatchTouchEvent(ev);
+        int action = ev.getActionMasked();
+        if (!mTrackpadTouch && action == MotionEvent.ACTION_DOWN && trackpad.isActive() && mMotion == null) {
             boolean overFloat = floatAt(ev.getX(), ev.getY());
             TilingInput.Zone.Kind kind = overFloat ? TilingInput.Zone.Kind.CONTENT : zoneAt(ev.getX(), ev.getY()).kind;
-            if (TrackpadRouting.owner(true, overFloat, kind) == TrackpadRouting.Owner.TRACKPAD) {
-                mTrackpadTouch = true;
-                return true;
-            }
+            mTrackpadTouch = TrackpadRouting.owner(true, overFloat, kind) == TrackpadRouting.Owner.TRACKPAD;
         }
+        if (!mTrackpadTouch) return super.dispatchTouchEvent(ev);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mTrackpadTouch = false;
+        trackpad.onTouch(ev);
+        return true;
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
         // Navigation mode: windows take no input, every touch is the mode's.
         if (mNavigating) return true;
         if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return mTracking;
@@ -850,6 +863,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** A carry is being started by the cursor: navigation going on for it does not set the mode aside. */
     private boolean mTrackpadPicking;
     @NonNull private final int[] mTrackpadAt = new int[2];
+    /** The cursor's pointer touch on the chrome is open: a single finger's, down at the cursor ({@link #pointerTouch}). */
+    private boolean mPointerStream;
+    /** The pointer touch is being handed through the views now: the trackpad leaves it alone. */
+    private boolean mPointerDispatching;
+    private long mPointerDownTime;
+    @NonNull private final MotionEvent.PointerProperties[] mPointerProps = {new MotionEvent.PointerProperties()};
+    @NonNull private final MotionEvent.PointerCoords[] mPointerCoords = {new MotionEvent.PointerCoords()};
+    @NonNull private final int[] mPointerOnScreen = new int[2];
+    /** A sideways scroll of the cursor's is panning the columns; its last step's speed in px/s, for the settle. */
+    private boolean mPointerPanning;
+    private float mPointerPanVelocity;
+    private long mPointerPanAt;
+    /** An edge's touch strip, in the edges' coordinates: refilled for each edge while the scene is made. */
+    @NonNull private final float[] mEdgeStrip = new float[4];
+    /** A frame's pill and tab bar touch rectangles, while the scene is made. */
+    @NonNull private final float[] mHeaderRects = new float[8];
+    @NonNull private final List<FloatFrame> mSceneFloats = new ArrayList<>();
 
     /** The mode is on and not set aside (the desktop decides); navigation mode sets it aside here. */
     void setTrackpad(boolean on) {
@@ -862,9 +892,66 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return mTrackpad == null || mTrackpad.idle();
     }
 
-    /** Whether the cursor is starting or running a carry, which navigation mode serves. */
+    /**
+     * Whether the cursor is starting or running a carry, which navigation mode serves: its own, or
+     * one its pointer touch started on a pill or tab (that touch carries it to its lift).
+     */
     boolean trackpadCarrying() {
-        return mTrackpadPicking || (mTrackpad != null && mTrackpad.carrying());
+        return mTrackpadPicking || mPointerStream || (mTrackpad != null && mTrackpad.carrying());
+    }
+
+    /** The mode's hands, once it has been on (for tests). */
+    @Nullable
+    WorkspaceTrackpad trackpad() {
+        return mTrackpad;
+    }
+
+    /** Whether a sideways scroll of the cursor's is panning the columns: the controller shows them where it slid. */
+    boolean pointerPanning() {
+        return mPointerPanning;
+    }
+
+    /**
+     * One event of the cursor's pointer touch on the chrome, at desktop ({@code x}, {@code y}):
+     * handed through this view as a single finger's, so the border hold, a gap's drag and double
+     * tap, a pill's tap and hold, a Float's strip and corner, edit mode's tap all take it as their
+     * own. Its raw position is the screen's, as a real finger's is: a frame that moves under the
+     * drag (a Float) reads the same raw travel. Allocation-free past the event itself, which is
+     * recycled.
+     */
+    private void pointerTouch(int action, float x, float y, long time) {
+        if (action == MotionEvent.ACTION_DOWN) {
+            mPointerStream = true;
+            mPointerDownTime = time;
+        } else if (!mPointerStream) {
+            return;
+        }
+        getLocationOnScreen(mPointerOnScreen);
+        float sx = mPointerOnScreen[0];
+        float sy = mPointerOnScreen[1];
+        MotionEvent.PointerProperties props = mPointerProps[0];
+        props.clear();
+        props.id = 0;
+        props.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords coords = mPointerCoords[0];
+        coords.clear();
+        coords.x = x + sx;
+        coords.y = y + sy;
+        coords.pressure = 1f;
+        coords.size = 1f;
+        MotionEvent event = MotionEvent.obtain(mPointerDownTime, time, action, 1, mPointerProps, mPointerCoords,
+            0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+        // Obtained on the screen and moved into this view: raw stays the screen's.
+        event.offsetLocation(-sx, -sy);
+        boolean nested = mPointerDispatching;
+        mPointerDispatching = true;
+        try {
+            dispatchTouchEvent(event);
+        } finally {
+            mPointerDispatching = nested;
+            event.recycle();
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mPointerStream = false;
     }
 
     private void applyTrackpad() {
@@ -893,45 +980,70 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             getLocationInWindow(mTrackpadAt);
             int dx = mTrackpadAt[0];
             int dy = mTrackpadAt[1];
+            scene.floatStripPx = NAME_STRIP_DP * mDensity;
+            scene.floatEdgePx = FLOAT_EDGE_DP * mDensity;
+            scene.floatCornerPx = FLOAT_CORNER_DP * mDensity;
             Page front = mPages.get(Math.round(mPosition));
-            int firstTile = scene.windows;
             if (front != null) {
-                for (WindowFrame frame : front.mFrames.values()) addFrame(scene, frame, dx, dy, false);
+                for (WindowFrame frame : front.mFrames.values()) addFrame(scene, frame, dx, dy);
+                addEdges(scene, front);
+                addFloats(scene, front.mFloats, dx, dy);
             }
-            int tiles = scene.windows;
-            // The gaps between neighbouring tiles: a cursor over one shows it resizes.
-            float reach = 3f * GAP_DP * mDensity;
-            for (int i = firstTile; i < tiles; i++) {
-                for (int j = firstTile; j < tiles; j++) {
-                    if (i == j) continue;
-                    float top = Math.max(scene.tops[i], scene.tops[j]);
-                    float bottom = Math.min(scene.bottoms[i], scene.bottoms[j]);
-                    float gapX = scene.lefts[j] - scene.rights[i];
-                    if (gapX >= 0f && gapX <= reach && bottom > top) {
-                        scene.addGap(scene.rights[i], top, scene.lefts[j], bottom, true);
-                    }
-                    float left = Math.max(scene.lefts[i], scene.lefts[j]);
-                    float right = Math.min(scene.rights[i], scene.rights[j]);
-                    float gapY = scene.tops[j] - scene.bottoms[i];
-                    if (gapY >= 0f && gapY <= reach && right > left) {
-                        scene.addGap(left, scene.bottoms[i], right, scene.tops[j], false);
-                    }
-                }
-            }
-            if (front != null) {
-                for (FloatFrame floating : front.mFloats.mFrames.values()) addFrame(scene, floating.mContent, dx, dy, true);
-            }
-            for (FloatFrame floating : mPinned.mFrames.values()) addFrame(scene, floating.mContent, dx, dy, true);
+            // The pinned layer is looked at first by a finger's press: it stands over the page's.
+            addFloats(scene, mPinned, dx, dy);
         }
 
-        private void addFrame(@NonNull CursorTarget.Scene scene, @NonNull WindowFrame frame, int dx, int dy,
-                              boolean isFloat) {
+        /** A tile and where its pill or tab bar takes a press ({@link TilingTabStrip#touchRects}). */
+        private void addFrame(@NonNull CursorTarget.Scene scene, @NonNull WindowFrame frame, int dx, int dy) {
             if (!frame.isShown() || frame.getWidth() <= 0) return;
             frame.getLocationInWindow(mTrackpadAt);
             float l = mTrackpadAt[0] - dx;
             float t = mTrackpadAt[1] - dy;
-            float header = frame.hasTabBar() ? frame.mTabBar.heightPx() : isFloat ? NAME_STRIP_DP * mDensity : 0f;
-            scene.addWindow(frame.mWindowId, l, t, l + frame.getWidth(), t + frame.getHeight(), header, isFloat);
+            scene.addWindow(frame.mWindowId, l, t, l + frame.getWidth(), t + frame.getHeight());
+            if (!frame.hasTabBar()) return;
+            int n = frame.mTabBar.touchRects(frame.getWidth(), mHeaderRects, 0);
+            for (int i = 0; i < n; i++) {
+                scene.addHeader(frame.mWindowId, l + mHeaderRects[i * 4], t + mHeaderRects[i * 4 + 1],
+                    l + mHeaderRects[i * 4 + 2], t + mHeaderRects[i * 4 + 3], l, t);
+            }
+        }
+
+        /** The edges' touch strips on {@code front}, as {@link #zoneAt} finds them, inside its room. */
+        private void addEdges(@NonNull CursorTarget.Scene scene, @NonNull Page front) {
+            Rect room = roomOf(front);
+            float scroll = -front.mStrip.getTranslationX();
+            float stripPx = TilingInput.GAP_STRIP_DP * mDensity;
+            float top = Math.max(room.top, mInsetTop);
+            float bottom = Math.min(room.bottom, getHeight() - mInsetBottom);
+            for (com.termux.app.tiling.Bays.Edge edge : front.mEdges) {
+                TilingInput.edgeStrip(edge, stripPx, mEdgeStrip);
+                float l = Math.max(room.left, room.left + mEdgeStrip[0] - scroll);
+                float r = Math.min(room.right, room.left + mEdgeStrip[2] - scroll);
+                float t = Math.max(top, room.top + mEdgeStrip[1]);
+                float b = Math.min(bottom, room.top + mEdgeStrip[3]);
+                if (r > l && b > t) scene.addGap(l, t, r, b, !edge.horizontal);
+            }
+        }
+
+        /** {@code layer}'s Floats, the one a press finds first (the higher Z, then the later child) added last. */
+        private void addFloats(@NonNull CursorTarget.Scene scene, @NonNull FloatLayer layer, int dx, int dy) {
+            if (layer.mHost.getVisibility() != VISIBLE) return;
+            mSceneFloats.clear();
+            for (int i = 0; i < layer.mHost.getChildCount(); i++) {
+                View child = layer.mHost.getChildAt(i);
+                if (!(child instanceof FloatFrame) || child.getVisibility() != VISIBLE) continue;
+                FloatFrame frame = (FloatFrame) child;
+                if (layer.mFrames.get(frame.mWindowId) == frame && frame.getWidth() > 0) mSceneFloats.add(frame);
+            }
+            // Stable: equal Z keeps the children's order.
+            java.util.Collections.sort(mSceneFloats, (a, b) -> Float.compare(a.getZ(), b.getZ()));
+            for (FloatFrame frame : mSceneFloats) {
+                frame.getLocationInWindow(mTrackpadAt);
+                float l = mTrackpadAt[0] - dx;
+                float t = mTrackpadAt[1] - dy;
+                scene.addFloat(frame.mWindowId, l, t, l + frame.getWidth(), t + frame.getHeight());
+            }
+            mSceneFloats.clear();
         }
 
         @Override
@@ -959,18 +1071,54 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         @Override
-        public void clickHeader(long windowId, float x, float y, long time) {
-            WindowFrame frame = frameOf(windowId);
-            if (frame == null || !frame.hasTabBar()) return;
-            MotionEvent down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0);
-            MotionEvent up = MotionEvent.obtain(time, time, MotionEvent.ACTION_UP, x, y, 0);
-            try {
-                frame.dispatchTouchEvent(down);
-                frame.dispatchTouchEvent(up);
-            } finally {
-                down.recycle();
-                up.recycle();
+        public void pointerTouch(int action, float x, float y, long time) {
+            TilingDesktopView.this.pointerTouch(action, x, y, time);
+        }
+
+        @Override
+        public boolean windowsTakeTaps() {
+            return mWindowTap != null;
+        }
+
+        @Override
+        public void longPressAt(float x, float y) {
+            if (mNavigating || mMotion != null || floatAt(x, y)) return;
+            TilingInput.Zone zone = zoneAt(x, y);
+            if (zone.kind == TilingInput.Zone.Kind.CONTENT || zone.side == BorderDrag.Border.NONE
+                || !mListener.canStep(zone)) return;
+            // The step a held edge fires when its beat runs out, with its tick.
+            Haptics.tick(TilingDesktopView.this, HapticFeedbackConstants.LONG_PRESS);
+            mListener.onEdgeHold(zone);
+        }
+
+        @Override
+        public void panColumns(float dx, long time) {
+            if (!mPointerPanning) {
+                mPointerPanning = true;
+                mPointerPanVelocity = 0f;
+                // A slide still running stops where it is drawn, as under a navigation pan's finger.
+                Page front = mPages.get(Math.round(mPosition));
+                if (front != null) front.stopStrip();
+            } else if (time > mPointerPanAt) {
+                mPointerPanVelocity = dx * 1000f / (time - mPointerPanAt);
             }
+            mPointerPanAt = time;
+            panBy(dx, 0f);
+        }
+
+        @Override
+        public void panColumnsEnded(long time) {
+            if (!mPointerPanning) return;
+            mPointerPanning = false;
+            // Fingers that rested before they lifted threw nothing.
+            float speed = time - mPointerPanAt > PAN_STILL_MS ? 0f : mPointerPanVelocity;
+            // The pan's own settle, at the fingers' speed (the content moved against them).
+            settle(-speed, 0f);
+        }
+
+        @Override
+        public boolean carrying() {
+            return mCarried != NavigationDrop.NO_WINDOW;
         }
 
         @Override
@@ -1058,12 +1206,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
-        if (mTrackpadTouch && mTrackpad != null) {
-            int action = ev.getActionMasked();
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mTrackpadTouch = false;
-            mTrackpad.onTouch(ev);
-            return true;
-        }
         if (mNavigating) return onNavigationTouch(ev);
         if (mWallpaperTap != null) watchForWallpaperTap(ev);
         switch (ev.getActionMasked()) {
@@ -3648,12 +3790,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** What a press at ({@code x}, {@code y}) drags: the corner sizes, the name strip and the edges move. */
         private int dragAt(float x, float y) {
-            float corner = FLOAT_CORNER_DP * mDensity;
-            float edge = FLOAT_EDGE_DP * mDensity;
-            if (x >= getWidth() - corner && y >= getHeight() - corner) return DRAG_RESIZE;
-            if (y < NAME_STRIP_DP * mDensity) return DRAG_MOVE;
-            if (x < edge || x >= getWidth() - edge || y >= getHeight() - edge) return DRAG_MOVE;
-            return DRAG_NONE;
+            // The rule the Workspace cursor reads too, so its shape tells what a press here does.
+            switch (CursorTarget.floatPartAt(getWidth(), getHeight(), x, y, NAME_STRIP_DP * mDensity,
+                FLOAT_EDGE_DP * mDensity, FLOAT_CORNER_DP * mDensity)) {
+                case FLOAT_CORNER:
+                    return DRAG_RESIZE;
+                case FLOAT_EDGE:
+                    return DRAG_MOVE;
+                default:
+                    return DRAG_NONE;
+            }
         }
 
         @SuppressLint("ClickableViewAccessibility")

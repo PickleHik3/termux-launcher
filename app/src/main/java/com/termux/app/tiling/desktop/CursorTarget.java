@@ -5,26 +5,33 @@ import androidx.annotation.NonNull;
 import java.util.Arrays;
 
 /**
- * Which window and which part of it lie under the Workspace cursor (Workspace Trackpad mode):
- * Floats first (the last added is drawn on top), then the gaps between tiles, then the tiles. The
- * view fills a {@link Scene} with what is on screen, in its own px, and reads the answer into a
- * {@link Result} it keeps; nothing is allocated per look-up.
+ * Which window and which part of it lie under the Workspace cursor (Workspace Trackpad mode), in
+ * the order a finger's press finds them: Floats first (the last added is drawn on top) with their
+ * strip, edges and corner, then the tiles' pills and tab bars, then the gaps between windows, then
+ * the tiles. The view fills a {@link Scene} with what is on screen, in its own px, from the same
+ * rules its touch uses (a Float's {@link #floatPartAt}, a tab strip's touch rectangles, the edges'
+ * strips); the press and the cursor's shape both read the answer from here. Nothing is allocated
+ * per look-up.
  */
 final class CursorTarget {
 
     static final long NO_WINDOW = -1L;
 
     enum Part {
-        /** Nothing: the air round the windows. */
+        /** Nothing: the air round the windows, the ground between them. */
         NONE,
         /** A window's content. */
         BODY,
-        /** A window's top bar (its name strip or tab strip), at least {@link Scene#minHeaderPx} tall. */
+        /** A window's pill or tab bar, where its tab strip takes the press. */
         HEADER,
-        /** A gap between columns: dragging it resizes sideways. */
+        /** A gap between side-by-side windows: dragging it resizes sideways. */
         GAP_EW,
         /** A gap between stacked windows: dragging it resizes up and down. */
-        GAP_NS
+        GAP_NS,
+        /** A Float's name strip or edge band: dragging it moves the Float. */
+        FLOAT_EDGE,
+        /** A Float's sizing corner (bottom right): dragging it resizes the Float. */
+        FLOAT_CORNER
     }
 
     /** What is on screen, reused between look-ups. */
@@ -35,21 +42,31 @@ final class CursorTarget {
         float[] tops = new float[8];
         float[] rights = new float[8];
         float[] bottoms = new float[8];
-        float[] headers = new float[8];
-        boolean[] floating = new boolean[8];
+        int floats;
+        long[] floatIds = new long[4];
+        float[] floatRects = new float[16];
+        int headers;
+        long[] headerIds = new long[8];
+        float[] headerRects = new float[32];
+        /** Each header rectangle's window's top-left corner, for the window-local answer. */
+        float[] headerOrigins = new float[16];
         int gaps;
         float[] gapRects = new float[16];
         boolean[] gapSideways = new boolean[4];
-        /** The least a top bar's hit area is tall, in px. */
-        float minHeaderPx;
+        /** A Float's name strip height, edge band and sizing corner, in px. */
+        float floatStripPx;
+        float floatEdgePx;
+        float floatCornerPx;
 
         void clear() {
             windows = 0;
+            floats = 0;
+            headers = 0;
             gaps = 0;
         }
 
-        /** A window at {@code l, t, r, b} with a top bar {@code headerPx} tall (0: none). */
-        void addWindow(long id, float l, float t, float r, float b, float headerPx, boolean isFloat) {
+        /** A tile at {@code l, t, r, b}. */
+        void addWindow(long id, float l, float t, float r, float b) {
             if (windows == ids.length) growWindows();
             int i = windows++;
             ids[i] = id;
@@ -57,22 +74,49 @@ final class CursorTarget {
             tops[i] = t;
             rights[i] = r;
             bottoms[i] = b;
-            headers[i] = headerPx;
-            floating[i] = isFloat;
         }
 
-        /** A gap's strip; {@code sideways} for a gap between columns. */
+        /** A Float's whole frame (strip, edges and content) at {@code l, t, r, b}, over every Float added before. */
+        void addFloat(long id, float l, float t, float r, float b) {
+            if (floats == floatIds.length) {
+                floatIds = Arrays.copyOf(floatIds, floats * 2);
+                floatRects = Arrays.copyOf(floatRects, floats * 8);
+            }
+            int i = floats++;
+            floatIds[i] = id;
+            put(floatRects, i, l, t, r, b);
+        }
+
+        /** Where window {@code id}'s tab strip takes a press, its frame's top-left at ({@code ox}, {@code oy}). */
+        void addHeader(long id, float l, float t, float r, float b, float ox, float oy) {
+            if (headers == headerIds.length) {
+                headerIds = Arrays.copyOf(headerIds, headers * 2);
+                headerRects = Arrays.copyOf(headerRects, headers * 8);
+                headerOrigins = Arrays.copyOf(headerOrigins, headers * 4);
+            }
+            int i = headers++;
+            headerIds[i] = id;
+            put(headerRects, i, l, t, r, b);
+            headerOrigins[i * 2] = ox;
+            headerOrigins[i * 2 + 1] = oy;
+        }
+
+        /** A gap's strip; {@code sideways} for a gap between side-by-side windows. */
         void addGap(float l, float t, float r, float b, boolean sideways) {
             if (gaps == gapSideways.length) {
                 gapRects = Arrays.copyOf(gapRects, gapRects.length * 2);
                 gapSideways = Arrays.copyOf(gapSideways, gapSideways.length * 2);
             }
             int i = gaps++;
-            gapRects[i * 4] = l;
-            gapRects[i * 4 + 1] = t;
-            gapRects[i * 4 + 2] = r;
-            gapRects[i * 4 + 3] = b;
+            put(gapRects, i, l, t, r, b);
             gapSideways[i] = sideways;
+        }
+
+        private static void put(@NonNull float[] rects, int i, float l, float t, float r, float b) {
+            rects[i * 4] = l;
+            rects[i * 4 + 1] = t;
+            rects[i * 4 + 2] = r;
+            rects[i * 4 + 3] = b;
         }
 
         private void growWindows() {
@@ -82,8 +126,6 @@ final class CursorTarget {
             tops = Arrays.copyOf(tops, n);
             rights = Arrays.copyOf(rights, n);
             bottoms = Arrays.copyOf(bottoms, n);
-            headers = Arrays.copyOf(headers, n);
-            floating = Arrays.copyOf(floating, n);
         }
     }
 
@@ -91,7 +133,7 @@ final class CursorTarget {
     static final class Result {
         long windowId = NO_WINDOW;
         @NonNull Part part = Part.NONE;
-        /** The cursor in the window's own px (from its top-left corner). */
+        /** The cursor in the window's own px (from its frame's top-left; a Float's body from its content's). */
         float localX;
         float localY;
 
@@ -105,29 +147,65 @@ final class CursorTarget {
 
     private CursorTarget() {}
 
+    /** Whether a press on {@code part} lands on the Workspace's chrome rather than a window's content. */
+    static boolean isChrome(@NonNull Part part) {
+        return part != Part.BODY;
+    }
+
     static void at(@NonNull Scene scene, float x, float y, @NonNull Result out) {
-        for (int i = scene.windows - 1; i >= 0; i--) {
-            if (scene.floating[i] && hitWindow(scene, i, x, y, out)) return;
+        float[] f = scene.floatRects;
+        for (int i = scene.floats - 1; i >= 0; i--) {
+            float l = f[i * 4];
+            float t = f[i * 4 + 1];
+            float r = f[i * 4 + 2];
+            float b = f[i * 4 + 3];
+            if (!inside(x, y, l, t, r, b)) continue;
+            Part part = floatPartAt(r - l, b - t, x - l, y - t, scene.floatStripPx, scene.floatEdgePx,
+                scene.floatCornerPx);
+            // A Float's body is its content's: from the content's corner, under the strip.
+            float localY = part == Part.BODY ? y - t - scene.floatStripPx : y - t;
+            out.set(scene.floatIds[i], part, x - l, localY);
+            return;
         }
-        float[] r = scene.gapRects;
+        float[] h = scene.headerRects;
+        for (int i = 0; i < scene.headers; i++) {
+            if (inside(x, y, h[i * 4], h[i * 4 + 1], h[i * 4 + 2], h[i * 4 + 3])) {
+                out.set(scene.headerIds[i], Part.HEADER, x - scene.headerOrigins[i * 2],
+                    y - scene.headerOrigins[i * 2 + 1]);
+                return;
+            }
+        }
+        float[] g = scene.gapRects;
         for (int i = 0; i < scene.gaps; i++) {
-            if (x >= r[i * 4] && x < r[i * 4 + 2] && y >= r[i * 4 + 1] && y < r[i * 4 + 3]) {
+            if (inside(x, y, g[i * 4], g[i * 4 + 1], g[i * 4 + 2], g[i * 4 + 3])) {
                 out.set(NO_WINDOW, scene.gapSideways[i] ? Part.GAP_EW : Part.GAP_NS, 0f, 0f);
                 return;
             }
         }
         for (int i = 0; i < scene.windows; i++) {
-            if (!scene.floating[i] && hitWindow(scene, i, x, y, out)) return;
+            if (inside(x, y, scene.lefts[i], scene.tops[i], scene.rights[i], scene.bottoms[i])) {
+                out.set(scene.ids[i], Part.BODY, x - scene.lefts[i], y - scene.tops[i]);
+                return;
+            }
         }
         out.set(NO_WINDOW, Part.NONE, 0f, 0f);
     }
 
-    private static boolean hitWindow(@NonNull Scene s, int i, float x, float y, @NonNull Result out) {
-        if (x < s.lefts[i] || x >= s.rights[i] || y < s.tops[i] || y >= s.bottoms[i]) return false;
-        float lx = x - s.lefts[i];
-        float ly = y - s.tops[i];
-        boolean header = s.headers[i] > 0f && ly < Math.max(s.headers[i], s.minHeaderPx);
-        out.set(s.ids[i], header ? Part.HEADER : Part.BODY, lx, ly);
-        return true;
+    /**
+     * What a press at ({@code x}, {@code y}) in a Float {@code width} × {@code height} px lands on:
+     * the corner sizes it, the name strip and the edge band move it, the rest is its content.
+     * The Float's own touch asks this too, so the cursor and a finger agree.
+     */
+    @NonNull
+    static Part floatPartAt(float width, float height, float x, float y, float stripPx, float edgePx,
+                            float cornerPx) {
+        if (x >= width - cornerPx && y >= height - cornerPx) return Part.FLOAT_CORNER;
+        if (y < stripPx) return Part.FLOAT_EDGE;
+        if (x < edgePx || x >= width - edgePx || y >= height - edgePx) return Part.FLOAT_EDGE;
+        return Part.BODY;
+    }
+
+    private static boolean inside(float x, float y, float l, float t, float r, float b) {
+        return x >= l && x < r && y >= t && y < b;
     }
 }

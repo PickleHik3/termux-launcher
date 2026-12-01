@@ -2012,7 +2012,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     @Override
     public void onNavigationMoved() {
-        if (mDestroyed || !mNavigating) return;
+        // Navigation mode's pan, or the Workspace cursor's sideways scroll over the chrome (its same pan).
+        if (mDestroyed || !(mNavigating || mView.pointerPanning())) return;
         // A pan under the finger: renders build views, nothing is decided until it settles.
         mPanning = true;
         int centre = liveCentre();
@@ -2844,7 +2845,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             TilingWindow fullScreen = mStack.fullScreenWindow(number);
             page.setViewport(fullScreen != null);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
-            float slid = mNavigating && fullScreen == null ? mView.panScroll(number) : Float.NaN;
+            float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
+                ? mView.panScroll(number) : Float.NaN;
             Bays.Arranged arranged = Bays.arrange(state, metrics);
             float scroll = Float.isNaN(slid) ? arranged.scroll : slid;
             ScrollingLayoutPolicy.Layout layout = fullScreen != null
