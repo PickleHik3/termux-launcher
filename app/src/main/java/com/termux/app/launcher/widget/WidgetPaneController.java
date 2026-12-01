@@ -3406,6 +3406,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * kept pinned for this launcher so it stays when the app stops offering it.
      */
     private boolean putDown(@NonNull HomeAppDrop drop, int page, @NonNull WidgetCellRect cell) {
+        java.util.List<LauncherWidgetRecord.FolderApp> folder = drop.folder();
+        if (folder != null) {
+            // A dock folder carried off Terl's App deck: it becomes a Home folder.
+            return widgets.repository().addFolderAt(drop.label, folder, page, cell) != null;
+        }
         HomeAppDrop.Shortcut shortcut = drop.shortcut();
         if (shortcut == null) return widgets.addAppAt(drop.app, drop.label, page, cell) != null;
         LauncherWidgetRecord placed = widgets.addShortcutAt(shortcut.packageName,

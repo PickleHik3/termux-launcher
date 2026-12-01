@@ -484,6 +484,24 @@ public final class LauncherWidgetRepository {
     }
 
     /**
+     * Puts a folder named {@code name} holding {@code apps} on Home at {@code cell} of
+     * {@code page}, as {@link #addAppAt} puts an app (a dock folder moved to Home). One commit.
+     * Returns the folder as stored, or null when the page is not there, the cell is taken or off
+     * the grid, or the write failed, with nothing changed.
+     */
+    @Nullable
+    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
+                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                                         int page, @NonNull WidgetCellRect cell) {
+        if (page < 0 || page >= pageCount || apps.isEmpty()) return null;
+        LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
+            new ArrayList<>(apps), cell, page);
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(record.appWidgetId, record);
+        return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
+    }
+
+    /**
      * Drops the app icon {@code draggedId} on {@code targetId} ({@link HomeFolderPolicy}): onto
      * another app icon, the two become one folder in the target's cell, under the target's key (so
      * a turned screen's shelved layout still places it), named after the dropped app ({@code fallbackName} when it has no label); onto a folder, the app
