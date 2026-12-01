@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The developer's decisions of 2026-11-28 on the All glass and Home cards, through the real
+ * The developer's decisions of 2026-11-28 on the Global (then All glass) and Home cards, through the real
  * controller on a 360 dp wide screen: the filmstrip holds only the shipped Looks and Custom, each
  * drawn as its glass, in one row that never scrolls; Tint offers Auto and the wallpaper's colours;
  * Depth, Shine, the icon weight and All settings stand on the card; the Home card has Grid columns
@@ -84,6 +84,8 @@ public class EditModeLooksCardsTest {
         @Override public boolean available() { return true; }
         @Override public int columns() { return columns; }
         @Override public void setColumns(int count) { columns = count; }
+        @Override public int rows() { return 6; }
+        @Override public void setRows(int count) { }
         @NonNull @Override public String labels() { return LABEL_DEFAULT; }
         @Override public void setLabels(@NonNull String size) { }
         @Override public boolean pageDots() { return false; }
@@ -348,8 +350,8 @@ public class EditModeLooksCardsTest {
         idle();
         SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
         SeekBar shine = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_shine));
-        assertNotNull("Depth is on the All glass card", depth);
-        assertNotNull("Shine is on the All glass card", shine);
+        assertNotNull("Depth is on the Global card", depth);
+        assertNotNull("Shine is on the Global card", shine);
         assertEquals(looks.depth(), depth.getProgress());
         assertEquals(looks.shine(), shine.getProgress());
         SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(depth).getOnSeekBarChangeListener();
@@ -396,13 +398,18 @@ public class EditModeLooksCardsTest {
     @Test public void theHomeCardHasGridColumnsLabelsIconSizeAndMonochrome() {
         controller.open(Card.HOME);
         idle();
-        for (String count : new String[] {"3", "4", "5"}) assertNotNull(count + " columns", find(layer, count));
-        assertNull("no column count beyond the prototype's", find(layer, "6"));
-        assertTrue(find(layer, "4").isSelected());
-        find(layer, "5").performClick();
+        assertNotNull("fewer columns", find(layer, "Fewer columns"));
+        assertNotNull("more columns", find(layer, "More columns"));
+        assertNotNull("fewer rows", find(layer, "Fewer rows"));
+        assertNotNull("more rows", find(layer, "More rows"));
+        assertNull("no chip choice of 3 / 4 / 5 any more", find(layer, "5"));
+        find(layer, "More columns").performClick();
         idle();
         assertEquals(5, columns);
-        assertTrue(find(layer, "5").isSelected());
+        find(layer, "Fewer columns").performClick();
+        find(layer, "Fewer columns").performClick();
+        idle();
+        assertEquals(3, columns);
 
         Switch labels = findByDescription(layer, Switch.class, label(R.string.edit_mode_labels));
         assertNotNull("Labels is a switch", labels);

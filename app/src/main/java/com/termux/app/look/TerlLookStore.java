@@ -35,7 +35,7 @@ public interface TerlLookStore {
     String TINT_PRIMARY = TERMUX_APP.GLASS_TINT_HUE_PRIMARY;
     String TINT_SECONDARY = TERMUX_APP.GLASS_TINT_HUE_SECONDARY;
     String TINT_TERTIARY = TERMUX_APP.GLASS_TINT_HUE_TERTIARY;
-    /** Every Tint colour, in the order the All glass card offers them: Auto, then the dots. */
+    /** Every Tint colour, in the order the Global card offers them: Auto, then the dots. */
     List<String> TINTS = Collections.unmodifiableList(
         Arrays.asList(TINT_AUTO, TINT_PRIMARY, TINT_SECONDARY, TINT_TERTIARY));
     /**

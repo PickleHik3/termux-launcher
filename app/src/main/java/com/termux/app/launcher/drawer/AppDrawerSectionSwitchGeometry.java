@@ -27,6 +27,14 @@ public final class AppDrawerSectionSwitchGeometry {
     /** What the padding gives way to, before a label is shortened, when the width is capped. */
     public static final float COMPACT_PADDING_DP = 4f;
 
+    /**
+     * Terl's capsule's switch: 44dp tall with the lit segment 3dp inside, 14dp either side of a
+     * label, as the drawer board draws it.
+     */
+    public static final float CAPSULE_HEIGHT_DP = AppDrawerCapsuleLayout.CONTROL_DP;
+    public static final float CAPSULE_INSET_DP = 3f;
+    public static final float CAPSULE_PADDING_DP = 14f;
+
     /** One solved layout; reused, written by {@link #compute}. */
     public static final class Layout {
         public float width;
@@ -52,10 +60,16 @@ public final class AppDrawerSectionSwitchGeometry {
      */
     public static void compute(@NonNull Layout out, float appsLabelPx, float categoriesLabelPx,
                                float density, float maxWidthPx, boolean rtl) {
-        float inset = BODY_INSET_DP * density;
+        compute(out, appsLabelPx, categoriesLabelPx, density, maxWidthPx, rtl, false);
+    }
+
+    /** As above; {@code capsule} solves the capsule switch's sizes ({@link #CAPSULE_HEIGHT_DP}). */
+    public static void compute(@NonNull Layout out, float appsLabelPx, float categoriesLabelPx,
+                               float density, float maxWidthPx, boolean rtl, boolean capsule) {
+        float inset = (capsule ? CAPSULE_INSET_DP : BODY_INSET_DP) * density;
         float labelA = Math.max(0f, appsLabelPx);
         float labelB = Math.max(0f, categoriesLabelPx);
-        float padding = SEGMENT_PADDING_DP * density;
+        float padding = (capsule ? CAPSULE_PADDING_DP : SEGMENT_PADDING_DP) * density;
         if (maxWidthPx > 0f) {
             float room = maxWidthPx - 2f * inset - labelA - labelB;
             float compact = COMPACT_PADDING_DP * density;
@@ -71,7 +85,7 @@ public final class AppDrawerSectionSwitchGeometry {
         float segmentA = labelA + 2f * padding;
         float segmentB = labelB + 2f * padding;
         out.padding = padding;
-        out.height = HEIGHT_DP * density;
+        out.height = (capsule ? CAPSULE_HEIGHT_DP : HEIGHT_DP) * density;
         out.width = 2f * inset + segmentA + segmentB;
         out.capsuleTop = inset;
         out.capsuleBottom = out.height - inset;

@@ -22,6 +22,15 @@ public enum TerlProperty {
         return Math.max(min, Math.min(max, value));
     }
 
+    /**
+     * The number this property keeps for {@code value}: within its range, and for Blur on its
+     * nearest stop ({@link TerlBlurStops}), so a Blur stored before the stops reads as one.
+     */
+    public int fit(int value) {
+        int clamped = clamp(value);
+        return this == BLUR ? TerlBlurStops.snap(clamped) : clamped;
+    }
+
     @Nullable
     static TerlProperty ofSlug(@NonNull String slug) {
         for (TerlProperty property : values()) if (property.slug.equals(slug)) return property;
