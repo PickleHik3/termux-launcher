@@ -532,6 +532,28 @@ public class TilingDesktopTest {
         assertEquals("the bottom window slid with it", at[1] + 100f, seen[1], 3f);
     }
 
+    @Test public void theRestHandlesAreDrawnByTheStripSoTheyFollowItsSlide() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        assertFalse("an edge lies between the rows", page.mEdges.isEmpty());
+        com.termux.app.tiling.Bays.Edge edge = page.mEdges.get(0);
+        int x = Math.round((edge.left + edge.right) / 2f);
+        int y = Math.round((edge.top + edge.bottom) / 2f);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+            page.mStrip.getWidth(), page.mStrip.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+
+        // The strip's own draw carries the handle, in its own coordinates, whatever it is translated by.
+        page.mStrip.setTranslationX(-300f);
+        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        assertTrue("the strip draws the handle", android.graphics.Color.alpha(bitmap.getPixel(x, y)) != 0);
+
+        bitmap.eraseColor(android.graphics.Color.TRANSPARENT);
+        page.setHandlesShown(false);
+        page.mStrip.draw(new android.graphics.Canvas(bitmap));
+        assertEquals("hidden while an edge is dragged", 0, android.graphics.Color.alpha(bitmap.getPixel(x, y)));
+    }
+
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------
 
     private static boolean tool(TilingDesktop desktop, String name) {
