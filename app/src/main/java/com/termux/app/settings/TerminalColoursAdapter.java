@@ -20,7 +20,7 @@ import java.util.Locale;
 /**
  * The terminals' colour scheme as a setting ({@code terminal.colours}): Wallpaper colours, the
  * user's own colors.properties, or a built-in scheme. Choosing a scheme writes colors.properties,
- * so it answers through an adapter over {@link TerminalColours}, and every door (the Windows card,
+ * so it answers through an adapter over {@link TerminalColours}, and every door (the Workspace card,
  * launcherctl, terl.conf) gets the same file. Its refresh rebuilds the window, whose chrome palette
  * follows the scheme.
  */

@@ -31,6 +31,18 @@ public class SheetGlassTest {
         return grid;
     }
 
+    /** #498: Terl's glass wears its Blur stop's grain, whatever grain Global's v1 slot keeps. */
+    @Test
+    public void terlGlassCarriesItsBlurStopsGrain() {
+        ElementGlass global = SheetGlass.global(global(70));
+        for (int blur : new int[] {0, 5, 12, 25, 36}) {
+            GlassStack.Spec spec = SheetGlass.terlSpec(global, 24f, null, blur, 60);
+            assertEquals(blur, spec.blurRadiusDp);
+            assertEquals(com.termux.app.look.TerlBlurStops.grainPercent(blur), spec.grainPercent);
+        }
+        assertEquals(0, SheetGlass.terlSpec(global, 24f, null, 0, 60).grainPercent);
+    }
+
     @Test
     public void theFloorIsOneProvisionalSixtyPercent() {
         assertEquals(60, SheetGlass.OPACITY_FLOOR_PERCENT);

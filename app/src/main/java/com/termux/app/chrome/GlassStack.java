@@ -128,6 +128,13 @@ public final class GlassStack {
                 sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent));
         }
 
+        /** This glass with its grain at {@code percent}, 0 to 100. */
+        @NonNull public Spec withGrain(int percent) {
+            return carry(new Spec(blurRadiusDp, tintAlpha, Math.max(0, Math.min(100, percent)),
+                cornerRadiusPx, rim, look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent,
+                tintColor, band, tintStrengthPercent));
+        }
+
         /** This glass with its tint at {@code alpha}, 0..1. */
         @NonNull public Spec withTintAlpha(float alpha) {
             return carry(new Spec(blurRadiusDp, alpha, grainPercent, cornerRadiusPx, rim, look, seams,

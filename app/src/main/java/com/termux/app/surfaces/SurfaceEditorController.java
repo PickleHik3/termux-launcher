@@ -1043,7 +1043,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         return mScreen;
     }
 
-    /** An element's name in a row's source, All glass for none. */
+    /** An element's name in a row's source, Global for none. */
     @NonNull
     private CharSequence elementName(@Nullable com.termux.shared.termux.settings.preferences.LookGrid.Element element) {
         if (element == null)

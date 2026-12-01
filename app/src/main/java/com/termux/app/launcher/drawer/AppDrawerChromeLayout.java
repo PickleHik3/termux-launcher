@@ -1,6 +1,7 @@
 package com.termux.app.launcher.drawer;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * The drawer's chrome stacked, pure: the section switch (Default only), the search bar, and the
@@ -74,10 +75,32 @@ public final class AppDrawerChromeLayout {
                 bottomInsetPx, heightPx, buttonAtLeft, collapsed, false);
         }
 
+        /**
+         * Terl's sheet: the keyboard's top in this view's coordinates
+         * ({@link AppDrawerCapsuleLayout#NO_KEYBOARD} when it is down), the switch's own width and
+         * whether a query shows (the clear button then stands where the switch was).
+         */
+        public final int keyboardTopPx;
+        public final int switchWidthPx;
+        public final boolean queryShown;
+
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
                      int heightPx, boolean buttonAtLeft, boolean collapsed,
                      boolean switchAtBottom) {
+            this(density, availableWidthPx, switchShown, switchHeightPx, searchAtBottom,
+                bottomInsetPx, heightPx, buttonAtLeft, collapsed, switchAtBottom,
+                AppDrawerCapsuleLayout.NO_KEYBOARD, 0, false);
+        }
+
+        public Input(float density, int availableWidthPx, boolean switchShown,
+                     int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
+                     int heightPx, boolean buttonAtLeft, boolean collapsed,
+                     boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
+                     boolean queryShown) {
+            this.keyboardTopPx = keyboardTopPx;
+            this.switchWidthPx = Math.max(0, switchWidthPx);
+            this.queryShown = queryShown;
             this.switchAtBottom = switchAtBottom && searchAtBottom;
             this.heightPx = Math.max(0, heightPx);
             this.buttonAtLeft = buttonAtLeft;
@@ -135,6 +158,15 @@ public final class AppDrawerChromeLayout {
          * so no row ever shows under the chips (round 3, the keyboard up).
          */
         public final boolean listClearsBand;
+        /**
+         * Terl's sheet's one capsule ({@link AppDrawerCapsuleLayout}): the search bar is the
+         * capsule, the switch stands inside it at its right end. Null everywhere else.
+         */
+        @Nullable public final AppDrawerCapsuleLayout.Result capsule;
+        /** The switch's margin from the right edge; zero unless it stands in the capsule. */
+        public final int switchRightMarginPx;
+        /** The no-results line's margin above the bottom edge; zero unless in the capsule's sheet. */
+        public final int noResultsBottomMarginPx;
 
         Result(int sideMarginPx, int switchTopPx, int switchHeightPx, int switchMaxWidthPx,
                int searchTopPx, int searchHeightPx, int searchWidthPx, int searchBottomMarginPx,
@@ -142,6 +174,22 @@ public final class AppDrawerChromeLayout {
                int barLeftPx, int barTopPx, int buttonLeftPx, int buttonTopPx,
                int buttonSizePx, int restInsetPx, int foldBandPx, int switchBottomMarginPx,
                boolean listClearsBand) {
+            this(sideMarginPx, switchTopPx, switchHeightPx, switchMaxWidthPx, searchTopPx,
+                searchHeightPx, searchWidthPx, searchBottomMarginPx, contentTopPx, contentBottomPx,
+                innerBottomInsetPx, barLeftPx, barTopPx, buttonLeftPx, buttonTopPx, buttonSizePx,
+                restInsetPx, foldBandPx, switchBottomMarginPx, listClearsBand, null, 0, 0);
+        }
+
+        Result(int sideMarginPx, int switchTopPx, int switchHeightPx, int switchMaxWidthPx,
+               int searchTopPx, int searchHeightPx, int searchWidthPx, int searchBottomMarginPx,
+               int contentTopPx, int contentBottomPx, int innerBottomInsetPx,
+               int barLeftPx, int barTopPx, int buttonLeftPx, int buttonTopPx,
+               int buttonSizePx, int restInsetPx, int foldBandPx, int switchBottomMarginPx,
+               boolean listClearsBand, @Nullable AppDrawerCapsuleLayout.Result capsule,
+               int switchRightMarginPx, int noResultsBottomMarginPx) {
+            this.capsule = capsule;
+            this.switchRightMarginPx = switchRightMarginPx;
+            this.noResultsBottomMarginPx = noResultsBottomMarginPx;
             this.listClearsBand = listClearsBand;
             this.switchBottomMarginPx = switchBottomMarginPx;
             this.restInsetPx = restInsetPx;
@@ -178,6 +226,7 @@ public final class AppDrawerChromeLayout {
         int searchWidth = searchWidthPx(betweenMargins, in.density);
         int gap = px(SEARCH_TO_CONTENT_DP, in.density);
         int switchGap = px(SWITCH_TO_SEARCH_DP, in.density);
+        if (in.switchAtBottom) return resolveCapsule(in, side, betweenMargins);
         boolean switchDown = in.switchShown && in.switchAtBottom;
         int switchTop = in.switchShown && !switchDown ? top : 0;
         int topChrome = in.switchShown && !switchDown ? top + switchHeight + switchGap : top;
@@ -211,6 +260,41 @@ public final class AppDrawerChromeLayout {
             searchWidth, 0, contentTop, 0, inner, barLeft, topChrome,
             buttonLeft, buttonTop, searchHeight, in.bottomInsetPx, 0, 0, false);
     }
+
+    /**
+     * Terl's sheet: the search bar is the one capsule, laid out by {@link AppDrawerCapsuleLayout}
+     * and answered here in the stack's terms, so the content view applies it on the same paths.
+     * The capsule never folds (its button is its own place); the list ends above it.
+     */
+    @NonNull
+    private static Result resolveCapsule(@NonNull Input in, int side, int betweenMargins) {
+        // Before the first layout the height is unknown: solve against a tall stand-in, so every
+        // margin from the bottom is already right, and leave the keyboard out of it.
+        boolean known = in.heightPx > 0;
+        int height = known ? in.heightPx : UNKNOWN_HEIGHT_PX;
+        int keyboardTop = known ? in.keyboardTopPx : AppDrawerCapsuleLayout.NO_KEYBOARD;
+        AppDrawerCapsuleLayout.Control control = in.queryShown
+            ? AppDrawerCapsuleLayout.Control.CLEAR
+            : in.switchShown ? AppDrawerCapsuleLayout.Control.SWITCH
+            : AppDrawerCapsuleLayout.Control.NONE;
+        AppDrawerCapsuleLayout.Result c = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(in.density, 0, 0, in.availableWidthPx, height,
+                keyboardTop, px(AppDrawerCapsuleLayout.HEIGHT_DP, in.density), control,
+                in.switchWidthPx));
+        int searchBottom = height - c.capsuleBottomPx;
+        int contentBottom = height - c.gridBottomPx;
+        int barTop = known ? c.capsuleTopPx : 0;
+        int controlHeight = c.controlBottomPx - c.controlTopPx;
+        int switchMax = AppDrawerCapsuleLayout.switchMaxWidthPx(c.capsuleWidthPx(), in.density);
+        return new Result(side, 0, controlHeight, Math.min(betweenMargins, switchMax), 0,
+            c.capsuleHeightPx(), c.capsuleWidthPx(), searchBottom, c.gridTopPx, contentBottom, 0,
+            c.capsuleLeftPx, barTop, c.capsuleLeftPx, barTop, c.capsuleHeightPx(), 0,
+            contentBottom, height - c.controlBottomPx, true, c,
+            in.availableWidthPx - c.controlRightPx, height - c.noResultsBottomPx);
+    }
+
+    /** The stand-in height {@link #resolveCapsule} solves against before the first layout. */
+    private static final int UNKNOWN_HEIGHT_PX = 1 << 20;
 
     /**
      * Where the bar is at one fold fraction: the pill view stays laid out as the full bar and is

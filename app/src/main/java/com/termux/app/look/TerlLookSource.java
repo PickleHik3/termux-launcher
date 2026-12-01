@@ -36,7 +36,7 @@ public interface TerlLookSource {
         public Look(@NonNull String id, int opacity, int blur, int bendDp, int shine, int tintPercent) {
             this.id = id;
             this.opacity = TerlProperty.OPACITY.clamp(opacity);
-            this.blur = TerlProperty.BLUR.clamp(blur);
+            this.blur = TerlProperty.BLUR.fit(blur);
             this.bendDp = Math.max(0, Math.min(GlassMaterial.MAX_BEND_DP, bendDp));
             this.shine = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine));
             this.tintPercent = Math.max(0, Math.min(100, tintPercent));

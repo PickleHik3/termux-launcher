@@ -179,7 +179,7 @@ public final class EditOutlines {
      * The outlines for {@code scene} with {@code open} the card open (null at rest), bottom to top:
      * the screen's frame, Home or the windows, the bar, the keyboard. A surface that is not in
      * sight (no Home in front, no bar, the keyboard down) has none; a window is clipped to the
-     * screen and left out when nothing of it shows. The Windows card lights every window.
+     * screen and left out when nothing of it shows. The Workspace card lights every window.
      */
     @NonNull
     public static List<Outline> of(@NonNull Scene scene, @NonNull Labels labels,

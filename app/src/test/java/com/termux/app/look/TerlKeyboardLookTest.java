@@ -29,9 +29,22 @@ public class TerlKeyboardLookTest {
         store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 33);
         store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 4);
         assertEquals(33, look.opacityPercent(71));
-        assertEquals(4, look.blurDp(18));
+        // 4 dp is kept on its nearest stop, 5 dp.
+        assertEquals(5, look.blurDp(18));
         assertFalse(look.opacityFollowsDock(true));
         assertEquals(100, look.stackAlphaPercent(64));
+    }
+
+    @Test
+    public void theGrainMovesWithTheKeyboardsBlurStopWhileSwitchedOn() {
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 36);
+        assertEquals(18, look.grainPercent(18));
+        on = true;
+        assertEquals(TerlBlurStops.grainPercent(36), look.grainPercent(18));
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 0);
+        assertEquals(0, look.grainPercent(18));
+        store.followGlobal(TerlSurface.KEYBOARD, TerlProperty.BLUR);
+        assertEquals(TerlBlurStops.grainPercent(store.global(TerlProperty.BLUR)), look.grainPercent(18));
     }
 
     @Test
