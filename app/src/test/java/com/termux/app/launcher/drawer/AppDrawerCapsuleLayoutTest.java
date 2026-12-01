@@ -1,0 +1,171 @@
+package com.termux.app.launcher.drawer;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+/** Terl's sheet's one capsule: search on the left, the switch or the clear button on the right. */
+public class AppDrawerCapsuleLayoutTest {
+
+    private static final float D = 2.75f;
+
+    private static int px(float dp) {
+        return Math.round(dp * D);
+    }
+
+    private static AppDrawerCapsuleLayout.Result solve(int width, int height, int keyboardTop,
+                                                       AppDrawerCapsuleLayout.Control control,
+                                                       int switchWidth) {
+        return AppDrawerCapsuleLayout.resolve(new AppDrawerCapsuleLayout.Input(D, 0, 0, width,
+            height, keyboardTop, px(56f), control, switchWidth));
+    }
+
+    /** The board: 56dp tall, 12dp from the sheet's sides and bottom. */
+    @Test public void theCapsuleStands12dpInFromTheSheetsSidesAndBottom() {
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertEquals(px(12f), r.capsuleLeftPx);
+        assertEquals(px(374f) - px(12f), r.capsuleRightPx);
+        assertEquals(px(776f) - px(12f), r.capsuleBottomPx);
+        assertEquals(px(56f), r.capsuleHeightPx());
+    }
+
+    /** The switch at the right end, 6dp in, 44dp tall and centred; the field runs up to it. */
+    @Test public void theSwitchSitsAtTheRightEndAndTheFieldTakesTheRest() {
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertEquals(r.capsuleRightPx - px(6f), r.controlRightPx);
+        assertEquals(px(170f), r.controlRightPx - r.controlLeftPx);
+        assertEquals(px(44f), r.controlBottomPx - r.controlTopPx);
+        assertEquals(r.capsuleTopPx + (px(56f) - px(44f)) / 2, r.controlTopPx);
+        assertEquals(r.capsuleLeftPx, r.fieldLeftPx);
+        assertEquals(r.controlLeftPx - px(6f), r.fieldRightPx);
+    }
+
+    /** While a query shows, the clear button takes the switch's place: a 44dp circle. */
+    @Test public void aQueryPutsTheRoundClearButtonWhereTheSwitchWas() {
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.CLEAR, px(170f));
+        assertEquals(px(44f), r.controlRightPx - r.controlLeftPx);
+        assertEquals(px(44f), r.controlBottomPx - r.controlTopPx);
+        assertEquals(r.capsuleRightPx - px(6f), r.controlRightPx);
+        assertEquals(r.controlLeftPx - px(6f), r.fieldRightPx);
+    }
+
+    /** No sections and nothing typed: the field runs to the padding. */
+    @Test public void withNoControlTheFieldRunsToThePadding() {
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.NONE, px(170f));
+        assertEquals(r.controlLeftPx, r.controlRightPx);
+        assertEquals(r.capsuleRightPx - px(6f), r.fieldRightPx);
+    }
+
+    /** The switch row is gone: the grid runs from the content top to 12dp above the capsule. */
+    @Test public void theGridRunsFromTheTopToAboveTheCapsule() {
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertEquals(px(12f), r.gridTopPx);
+        assertEquals(r.capsuleTopPx - px(12f), r.gridBottomPx);
+        // What the two stacked controls (46dp bar, 8dp, 40dp switch, 10dp, 16dp inset) held.
+        int stacked = px(16f) + px(46f) + px(10f) + px(40f) + px(8f);
+        assertTrue("the grid gains the switch row's height",
+            px(776f) - r.gridBottomPx < stacked);
+    }
+
+    /** Keyboard up: the capsule stands 12dp above its top, never under it; the grid ends above. */
+    @Test public void theKeyboardsTopIsTheFloorTheCapsuleStandsOn() {
+        int keyboardTop = px(500f);
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f), keyboardTop,
+            AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertEquals(keyboardTop - px(12f), r.capsuleBottomPx);
+        assertTrue(r.capsuleBottomPx <= keyboardTop);
+        assertTrue(r.gridBottomPx < r.capsuleTopPx);
+        assertTrue("the grid above keeps room to scroll", r.gridBottomPx - r.gridTopPx > px(200f));
+    }
+
+    /** A keyboard below the sheet's bottom (the sheet already shortened) changes nothing. */
+    @Test public void aKeyboardBelowTheSheetLeavesTheCapsuleAtTheSheetsBottom() {
+        AppDrawerCapsuleLayout.Result down = solve(px(374f), px(420f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.CLEAR, 0);
+        AppDrawerCapsuleLayout.Result up = solve(px(374f), px(420f), px(428f),
+            AppDrawerCapsuleLayout.Control.CLEAR, 0);
+        assertEquals(down.capsuleBottomPx, up.capsuleBottomPx);
+        assertEquals(px(420f) - px(12f), up.capsuleBottomPx);
+    }
+
+    /** Keyboard down again: back at the sheet's bottom. */
+    @Test public void keyboardDownReturnsTheCapsuleToTheSheetsBottom() {
+        AppDrawerCapsuleLayout.Result up = solve(px(374f), px(776f), px(500f),
+            AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        AppDrawerCapsuleLayout.Result down = solve(px(374f), px(776f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertTrue(up.capsuleBottomPx < down.capsuleBottomPx);
+        assertEquals(px(776f) - px(12f), down.capsuleBottomPx);
+    }
+
+    /** A sheet with an offset origin keeps every edge relative to it. */
+    @Test public void theSheetsBoundsAreTheFrame() {
+        AppDrawerCapsuleLayout.Result r = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(D, 100, 200, 100 + px(374f), 200 + px(776f),
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f),
+                AppDrawerCapsuleLayout.Control.SWITCH, px(170f)));
+        assertEquals(100 + px(12f), r.capsuleLeftPx);
+        assertEquals(200 + px(776f) - px(12f), r.capsuleBottomPx);
+        assertEquals(200 + px(12f), r.gridTopPx);
+    }
+
+    /** A sheet too short for the capsule keeps it inside, at the top. */
+    @Test public void aTinySheetKeepsTheCapsuleInside() {
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(40f), px(20f),
+            AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertEquals(px(12f), r.capsuleTopPx);
+        assertTrue(r.gridBottomPx >= r.gridTopPx);
+    }
+
+    /**
+     * 360dp phone (the sheet 8dp in on each side) at 1.3x font: the switch's labels grow, the cap
+     * keeps the field at least 120dp, and the parts never overlap or leave the capsule.
+     */
+    @Test public void fitsAt360dpAnd13xFontScale() {
+        int sheet = px(344f);
+        // "Apps" and "Categories" at 14sp x 1.3 with 14dp padding each side, measured generously.
+        int natural = px(6f + 48f + 28f + 110f + 28f);
+        AppDrawerCapsuleLayout.Result r = solve(sheet, px(700f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, natural);
+        assertTrue(r.fieldRightPx - r.fieldLeftPx >= px(120f) - 1);
+        assertTrue(r.controlLeftPx > r.fieldRightPx);
+        assertTrue(r.controlLeftPx >= r.capsuleLeftPx);
+        assertTrue(r.controlRightPx <= r.capsuleRightPx);
+        assertEquals(AppDrawerCapsuleLayout.switchMaxWidthPx(r.capsuleWidthPx(), D),
+            r.controlRightPx - r.controlLeftPx);
+    }
+
+    /** The cap leaves the field its minimum, the gap and the right padding. */
+    @Test public void switchCapIsTheWidthLessTheFieldsMinimum() {
+        int width = px(320f);
+        assertEquals(width - px(120f) - px(6f) - px(6f),
+            AppDrawerCapsuleLayout.switchMaxWidthPx(width, D));
+        assertEquals(0, AppDrawerCapsuleLayout.switchMaxWidthPx(px(100f), D));
+    }
+
+    /** No results: the line stands above the capsule. */
+    @Test public void theNoResultsLineStandsAboveTheCapsule() {
+        AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f), px(500f),
+            AppDrawerCapsuleLayout.Control.CLEAR, 0);
+        assertEquals(r.capsuleTopPx - px(28f), r.noResultsBottomPx);
+    }
+
+    /** A few results rest on the capsule; a long list starts at the top and scrolls. */
+    @Test public void resultsRestOnTheCapsuleUntilTheyFillTheGrid() {
+        int list = 1000;
+        assertEquals(1000 - 2 * 250,
+            AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 2, 250f));
+        assertEquals(1000 - 10 - 250,
+            AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 10, 1, 250f));
+        assertEquals(30, AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 9, 250f));
+        assertEquals(30, AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 4, 250f));
+        assertEquals("no rows: the empty grid keeps nothing to rest",
+            1000, AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 0, 250f));
+    }
+}
