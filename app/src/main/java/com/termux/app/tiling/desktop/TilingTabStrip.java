@@ -738,7 +738,9 @@ final class TilingTabStrip {
     /** Presses control {@code k}, which is {@code button}. */
     void press(@NonNull Button button, int k) {
         Rect anchor = new Rect();
-        controlBounds(k, anchor);
+        // The window menu centres on the pill, not on the ⋯ glyph that opened it.
+        if (button == Button.MORE) WindowPill.bounds(capsule(mHost.getWidth()), anchor);
+        else controlBounds(k, anchor);
         mHost.getLocationOnScreen(mOnScreen);
         anchor.offset(mOnScreen[0], mOnScreen[1]);
         mListener.onButton(mShown, button, anchor);

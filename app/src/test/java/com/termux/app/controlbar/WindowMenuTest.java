@@ -158,53 +158,56 @@ public class WindowMenuTest {
         assertEquals(Arrays.asList(1f / 3f, 0.5f, 2f / 3f, 1f), widths);
     }
 
-    private static com.termux.app.tiling.Bays.Shape shape(long[] ids, float... panes) {
-        return new com.termux.app.tiling.Bays.Shape(ids, panes, 0.6f);
+    private static final com.termux.app.tiling.Bays.Metrics PHONE = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+
+    /** Windows {@code ids} opened one by one, each focused as it opens: 3 is a T's bottom row. */
+    private static com.termux.app.tiling.Bays.State opened(long... ids) {
+        com.termux.app.tiling.Bays.State state = null;
+        for (int i = 0; i < ids.length; i++) {
+            List<long[]> tiles = new ArrayList<>();
+            for (int k = 0; k <= i; k++) tiles.add(new long[] {ids[k]});
+            state = com.termux.app.tiling.Bays.sync(tiles, state, ids[i], PHONE);
+        }
+        return state;
     }
 
-    @Test
-    public void aPaneTakingAThirdOfItsBayStandsAtAThird() {
-        // The gap between panes takes a little: a third is a touch under a third.
-        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
-            shape(new long[] {1, 2}, 0f, 0f, 0.32f, 1f, 0.34f, 0f, 1f, 1f));
-
-        assertEquals(1f / 3f, WindowMenu.sizeOf(bays, 1), 0f);
-        assertEquals(2f / 3f, WindowMenu.sizeOf(bays, 2), 0f);
-    }
-
-    @Test
-    public void aStackedPaneStandsAtItsShareOfTheHeight() {
-        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
-            shape(new long[] {1, 2}, 0f, 0f, 1f, 0.49f, 0f, 0.51f, 1f, 1f));
-
-        assertEquals(0.5f, WindowMenu.sizeOf(bays, 2), 0f);
+    private static float sizeOf(com.termux.app.tiling.Bays.State state, long id) {
+        return WindowMenu.sizeOf(com.termux.app.tiling.Bays.shapes(state, PHONE), id);
     }
 
     @Test
     public void aWholeBayIsFull() {
-        assertEquals(1f, WindowMenu.sizeOf(Arrays.asList(shape(new long[] {1}, 0f, 0f, 1f, 1f)), 1), 0f);
+        assertEquals(1f, sizeOf(opened(1), 1), 0f);
     }
 
     @Test
-    public void aSizeThatMatchesNoPresetIsNone() {
-        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
-            shape(new long[] {1, 2}, 0f, 0f, 0.4f, 1f, 0.42f, 0f, 1f, 1f));
-
-        assertEquals(WindowMenu.NO_SIZE, WindowMenu.sizeOf(bays, 1), 0f);
+    public void aTilesTapLeavesTheWindowMarkedAtThatTileInEveryShape() {
+        // The marked tile is the one whose tap would change nothing: a T's bottom row (the report), its
+        // top window (a height there) and stacked windows.
+        for (long[] ids : new long[][] {{1, 2}, {1, 2, 3}}) {
+            for (long id : ids) {
+                for (float tile : new float[] {1f / 3f, 0.5f, 2f / 3f}) {
+                    com.termux.app.tiling.Bays.State set = com.termux.app.tiling.Bays.withSize(opened(ids), id, tile, PHONE);
+                    assertEquals("window " + id + " of " + ids.length + " set to " + tile, tile, sizeOf(set, id), 0f);
+                }
+            }
+        }
     }
 
     @Test
-    public void aPaneSplitBothWaysIsNone() {
-        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
-            shape(new long[] {1, 2, 3}, 0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 0.5f, 0.5f, 0.5f, 1f, 1f));
+    public void aBottomPaneOfATAtAHalfIsMarkedHalf() {
+        assertEquals(0.5f, sizeOf(opened(1, 2, 3), 3), 0f);
+        assertEquals(0.5f, sizeOf(opened(1, 2, 3), 2), 0f);
+    }
 
-        assertEquals(WindowMenu.NO_SIZE, WindowMenu.sizeOf(bays, 2), 0f);
+    @Test
+    public void aShareThatMatchesNoPresetIsNone() {
+        assertEquals(WindowMenu.NO_SIZE, sizeOf(com.termux.app.tiling.Bays.withSize(opened(1, 2), 1, 0.4f, PHONE), 1), 0f);
     }
 
     @Test
     public void aWindowInNoBayIsNone() {
-        assertEquals(WindowMenu.NO_SIZE, WindowMenu.sizeOf(Arrays.asList(shape(new long[] {1}, 0f, 0f, 1f, 1f)), 9),
-            0f);
+        assertEquals(WindowMenu.NO_SIZE, WindowMenu.sizeOf(com.termux.app.tiling.Bays.shapes(opened(1), PHONE), 9), 0f);
     }
 
     @Test
@@ -213,7 +216,8 @@ public class WindowMenuTest {
         long a = stack.open(SHELL);
         stack.open(SHELL);
         List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
-            shape(new long[] {a, a + 1}, 0f, 0f, 0.49f, 1f, 0.51f, 0f, 1f, 1f));
+            new com.termux.app.tiling.Bays.Shape(new long[] {a, a + 1},
+                new float[] {0f, 0f, 0.49f, 1f, 0.51f, 0f, 1f, 1f}, 0.6f, a, new float[] {0.5f, 0.5f}));
 
         assertEquals(0.5f, WindowMenu.subjectOf(stack, a, false, null, bays).size, 0f);
         stack.setFloat(a, true);
