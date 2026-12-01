@@ -13,18 +13,16 @@ import com.termux.R;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
 
-import java.util.List;
-
 /**
  * The root of Terl's Settings, built into Settings' own root page while the Terl desktop switch is
- * on: the search field first (waiting for a tap, a Changed chip beside it), then the groups (Home,
- * Workspace, AI, Keyboard &amp; input, System), then the Changed filter. v1's root stays as it
+ * on: the search field first (waiting for a tap, the full width), then the Edit Home &amp; looks door and the groups (Home,
+ * Workspace, AI, Keyboard &amp; input, System). The Changed list lives under System. v1's root stays as it
  * was with the switch off.
  */
 public final class TerlSettingsRoot {
 
-    /** The Changed row's key on the root. */
-    static final String KEY_CHANGED = "terl_changed";
+    /** The Edit Home &amp; looks row's key on the root. */
+    static final String KEY_EDIT = "terl_edit_home";
 
     @NonNull private final PreferenceFragmentCompat mFragment;
     @NonNull private final TerlSearchResults mSearch;
@@ -51,6 +49,19 @@ public final class TerlSettingsRoot {
         groups.setKey("terl_groups");
         groups.setPersistent(false);
         screen.addPreference(groups);
+        // The first row opens edit mode at rest, as the Home menu's Edit Home & looks does.
+        Preference edit = new Preference(context);
+        edit.setKey(KEY_EDIT);
+        edit.setPersistent(false);
+        edit.setIcon(R.drawable.ic_ms_palette);
+        edit.setTitle(R.string.home_hold_menu_edit);
+        edit.setSummary(R.string.terl_settings_edit_summary);
+        edit.setOnPreferenceClickListener(clicked -> {
+            fragment.startActivity(com.termux.app.fragments.settings.termux.SettingsEditorDoors
+                .editModeIntent(context, com.termux.app.editmode.EditModeDoor.AT_REST));
+            return true;
+        });
+        groups.addPreference(edit);
         for (TerlSettingsTree.Group group : TerlSettingsTree.groups()) {
             if (!TerlSettings.shows(context, group)) continue;
             Preference row = new Preference(context);
@@ -63,22 +74,6 @@ public final class TerlSettingsRoot {
             groups.addPreference(row);
         }
 
-        PreferenceCategory filters = new PreferenceCategory(context);
-        filters.setKey("terl_filters");
-        filters.setPersistent(false);
-        screen.addPreference(filters);
-        Preference changed = new Preference(context);
-        changed.setKey(KEY_CHANGED);
-        changed.setPersistent(false);
-        changed.setIcon(R.drawable.ic_symbol_restart);
-        changed.setTitle(R.string.terl_settings_changed_title);
-        changed.setFragment(TerlChangedFragment.class.getName());
-        filters.addPreference(changed);
-
-        // The Changed chip beside the field (the prototype's) opens the same filter as its row.
-        search.setChip(context.getString(R.string.terl_settings_changed_title),
-            () -> fragment.onPreferenceTreeClick(changed));
-
         fragment.setPreferenceScreen(screen);
         SettingsLayoutUtils.applyRootLayout(fragment);
         TerlSettingsRoot root = new TerlSettingsRoot(fragment, TerlSearchResults.attach(fragment, search));
@@ -86,18 +81,10 @@ public final class TerlSettingsRoot {
         return root;
     }
 
-    /** The counts and notes that move while Settings is away: Changed, Home is off. */
+    /** The counts and notes that move while Settings is away: Home is off. */
     public void refresh() {
         Context context = mFragment.getContext();
         if (context == null) return;
-        Preference changed = mFragment.findPreference(KEY_CHANGED);
-        if (changed != null) {
-            List<TerlChanged.Setting> settings = TerlChanged.changed(TerlSettings.registry(context),
-                id -> TerlSettings.shows(context, id));
-            changed.setSummary(settings.isEmpty() ? context.getString(R.string.terl_settings_changed_none)
-                : context.getResources().getQuantityString(R.plurals.terl_settings_changed_count,
-                    settings.size(), settings.size()));
-        }
         Preference home = mFragment.findPreference(TerlSettingsTree.Group.HOME.key);
         if (home != null) {
             home.setSummary(TerlSettings.homeIsOff(context) ? R.string.terl_settings_home_off
