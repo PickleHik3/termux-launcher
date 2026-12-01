@@ -1,0 +1,51 @@
+package com.termux.app.controlbar;
+
+import android.graphics.Rect;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.widget.HomeAppDrop;
+import com.termux.app.notice.TerminalDress;
+
+/**
+ * What the App deck needs from the activity to lift a pinned app off it ({@link DeckCarry}): Home
+ * to put it down on, where the Remove and Uninstall targets stand, and the held app's menu to put
+ * away. Given to the bar with {@link ControlBar#setDeckHost}; without one a lift has no Home.
+ */
+public interface DeckHost {
+
+    /** No activity: nothing to put a lifted app down on. */
+    DeckHost NONE = new DeckHost() { };
+
+    /** Home, to put an app lifted off the deck down on; null where there is none. */
+    @Nullable
+    default HomeAppDrop.Target homeAppDropTarget() {
+        return null;
+    }
+
+    /** Where the Remove and Uninstall targets stand while an app is lifted, on screen. */
+    default boolean dropTargetBand(@NonNull Rect outOnScreen) {
+        return false;
+    }
+
+    /** What the terminal is wearing, for those targets to wear the notice pill's dress. */
+    @Nullable
+    default TerminalDress.Source dropTargetDress() {
+        return null;
+    }
+
+    /** Whether a lifted app's targets come up without moving. */
+    default boolean liftReducedMotion() {
+        return false;
+    }
+
+    /** The held pinned app's menu goes: the icon was lifted off the deck. */
+    default void dismissAppMenu() {
+    }
+
+    /** Asks the system to uninstall {@code app}, let go over Uninstall. */
+    default void requestUninstall(@NonNull AppRef app) {
+    }
+}
