@@ -17,36 +17,36 @@ public class WeatherIconsTest {
         0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77,
         80, 81, 82, 85, 86, 95, 96, 99};
 
-    /** code, day name, night name: the accepted table, by the drawables' file names. */
+    /** code, condition: the pack's manifest.json, each code its own picture. */
     private static final Object[][] TABLE = {
-        {0, "clear_day", "clear_night"},
-        {1, "mainly_clear_day", "mainly_clear_night"},
-        {2, "partly_cloudy_day", "partly_cloudy_night"},
-        {3, "overcast", "overcast"},
-        {45, "fog_day", "fog_night"},
-        {48, "overcast_rime_fog", "overcast_rime_fog"},
-        {51, "partly_cloudy_day_drizzle", "partly_cloudy_night_drizzle"},
-        {53, "partly_cloudy_day_drizzle", "partly_cloudy_night_drizzle"},
-        {55, "overcast_day_drizzle", "overcast_night_drizzle"},
-        {56, "partly_cloudy_day_sleet", "partly_cloudy_night_sleet"},
-        {57, "partly_cloudy_day_sleet", "partly_cloudy_night_sleet"},
-        {61, "overcast_day_rain", "overcast_night_rain"},
-        {63, "overcast_day_rain", "overcast_night_rain"},
-        {65, "overcast_day_rain_heavy", "overcast_night_rain_heavy"},
-        {66, "overcast_day_sleet", "overcast_night_sleet"},
-        {67, "overcast_day_sleet", "overcast_night_sleet"},
-        {71, "overcast_day_snow", "overcast_night_snow"},
-        {73, "overcast_day_snow", "overcast_night_snow"},
-        {75, "overcast_day_snow_heavy", "overcast_night_snow_heavy"},
-        {77, "snowflake", "snowflake"},
-        {80, "partly_cloudy_day_rain", "partly_cloudy_night_rain"},
-        {81, "partly_cloudy_day_rain", "partly_cloudy_night_rain"},
-        {82, "partly_cloudy_day_rain_heavy", "partly_cloudy_night_rain_heavy"},
-        {85, "partly_cloudy_day_snow", "partly_cloudy_night_snow"},
-        {86, "partly_cloudy_day_snow_heavy", "partly_cloudy_night_snow_heavy"},
-        {95, "thunderstorms_day", "thunderstorms_night"},
-        {96, "thunderstorms_day_hail", "thunderstorms_night_hail"},
-        {99, "thunderstorms_day_hail", "thunderstorms_night_hail"},
+        {0, "clear"},
+        {1, "mainly_clear"},
+        {2, "partly_cloudy"},
+        {3, "overcast"},
+        {45, "fog"},
+        {48, "rime_fog"},
+        {51, "light_drizzle"},
+        {53, "moderate_drizzle"},
+        {55, "dense_drizzle"},
+        {56, "light_freezing_drizzle"},
+        {57, "dense_freezing_drizzle"},
+        {61, "slight_rain"},
+        {63, "moderate_rain"},
+        {65, "heavy_rain"},
+        {66, "light_freezing_rain"},
+        {67, "heavy_freezing_rain"},
+        {71, "slight_snow"},
+        {73, "moderate_snow"},
+        {75, "heavy_snow"},
+        {77, "snow_grains"},
+        {80, "slight_rain_showers"},
+        {81, "moderate_rain_showers"},
+        {82, "violent_rain_showers"},
+        {85, "slight_snow_showers"},
+        {86, "heavy_snow_showers"},
+        {95, "thunderstorm"},
+        {96, "thunderstorm_slight_hail"},
+        {99, "thunderstorm_heavy_hail"},
     };
 
     private static Path drawable(String file) {
@@ -55,58 +55,64 @@ public class WeatherIconsTest {
     }
 
     @Test
-    public void everyWmoCodeMapsToTheAcceptedPictureByDayAndNight() {
+    public void everyWmoCodeMapsToItsConditionByDayAndNight() {
         for (Object[] row : TABLE) {
             int code = (Integer) row[0];
-            assertEquals("day " + code, row[1], WeatherIcons.forCode(code, true).name);
-            assertEquals("night " + code, row[2], WeatherIcons.forCode(code, false).name);
+            assertEquals("day " + code, row[1] + "_day", WeatherIcons.forCode(code, true).name);
+            assertEquals("night " + code, row[1] + "_night", WeatherIcons.forCode(code, false).name);
         }
         for (int code : WMO_CODES) {
             boolean covered = false;
             for (Object[] row : TABLE) covered |= (Integer) row[0] == code;
             assertTrue("code " + code + " unpinned", covered);
         }
+        assertEquals(WMO_CODES.length, TABLE.length);
     }
 
     @Test
-    public void everyIconHasAShippedLayerAndEachNamedLayerShips() {
+    public void everyIconHasALayerAndEachNamedLayerShips() {
+        String[] roles = {"neutral", "sun", "moon", "bolt", "rain", "snow", "ice"};
         for (int code : WMO_CODES) {
             for (boolean isDay : new boolean[] {true, false}) {
                 WeatherIcons.Icon icon = WeatherIcons.forCode(code, isDay);
-                assertTrue("code " + code + " has no layer", icon.base != 0 || icon.accent != 0);
-                if (icon.base != 0) {
-                    assertTrue(icon.name, Files.exists(drawable("ic_rl_wx_" + icon.name + "_base.xml")));
+                boolean any = false;
+                for (int role = 0; role < WeatherIcons.ROLE_COUNT; role++) {
+                    if (icon.layer(role) == 0) continue;
+                    any = true;
+                    assertTrue(icon.name + " " + roles[role], Files.exists(
+                        drawable("ic_wx_" + icon.name + "_" + roles[role] + ".xml")));
                 }
-                if (icon.accent != 0) {
-                    assertTrue(icon.name,
-                        Files.exists(drawable("ic_rl_wx_" + icon.name + "_accent.xml")));
-                }
+                assertTrue("code " + code + " has no layer", any);
             }
         }
     }
 
     @Test
-    public void anUnknownCodeIsNotAvailableRatherThanCloudy() {
+    public void anUnknownCodeIsUnavailableRatherThanCloudy() {
         assertSame(WeatherIcons.NOT_AVAILABLE, WeatherIcons.forCode(-1, true));
-        assertSame(WeatherIcons.NOT_AVAILABLE, WeatherIcons.forCode(1234, false));
-        assertEquals("not_available", WeatherIcons.NOT_AVAILABLE.name);
-        assertNotEquals(WeatherIcons.OVERCAST.name, WeatherIcons.NOT_AVAILABLE.name);
+        assertSame(WeatherIcons.UNAVAILABLE_NIGHT, WeatherIcons.forCode(1234, false));
+        assertEquals("unavailable_day", WeatherIcons.NOT_AVAILABLE.name);
+        assertNotEquals(WeatherIcons.OVERCAST_DAY.name, WeatherIcons.NOT_AVAILABLE.name);
     }
 
     @Test
-    public void aPictureWithoutASunOrMoonHasNoAccentAndClearSkiesHaveNoBase() {
-        assertEquals(0, WeatherIcons.OVERCAST.accent);
-        assertEquals(0, WeatherIcons.WIND.accent);
-        assertEquals(0, WeatherIcons.CLEAR_DAY.base);
-        assertNotEquals(0, WeatherIcons.CLEAR_DAY.accent);
-        assertNotEquals(0, WeatherIcons.THUNDERSTORMS_DAY.accent);
+    public void aPictureCarriesOnlyTheRolesItDraws() {
+        assertEquals(0, WeatherIcons.WIND.layer(WeatherIcons.SUN));
+        assertNotEquals(0, WeatherIcons.OVERCAST_DAY.layer(WeatherIcons.SUN));
+        assertEquals(0, WeatherIcons.CLEAR_DAY.layer(WeatherIcons.NEUTRAL));
+        assertNotEquals(0, WeatherIcons.CLEAR_DAY.layer(WeatherIcons.SUN));
+        assertNotEquals(0, WeatherIcons.CLEAR_NIGHT.layer(WeatherIcons.MOON));
+        assertNotEquals(0, WeatherIcons.THUNDERSTORM_DAY.layer(WeatherIcons.BOLT));
+        assertNotEquals(0, WeatherIcons.SLIGHT_RAIN_DAY.layer(WeatherIcons.RAIN));
+        assertNotEquals(0, WeatherIcons.SLIGHT_SNOW_DAY.layer(WeatherIcons.SNOW));
+        assertNotEquals(0, WeatherIcons.WIND.layer(WeatherIcons.NEUTRAL));
     }
 
     @Test
     public void aKeyFindsItsIconAndNothingElseDoes() {
         assertSame(WeatherIcons.WIND, WeatherIcons.forKey(WeatherIcons.WIND.key));
         assertNotNull(WeatherIcons.forKey(WeatherIcons.forCode(61, false).key));
-        assertNull(WeatherIcons.forKey(""));
+        assertNull(WeatherIcons.forKey(""));
         assertNull(WeatherIcons.forKey(WeatherIcons.KEY_PREFIX + "nope"));
     }
 }

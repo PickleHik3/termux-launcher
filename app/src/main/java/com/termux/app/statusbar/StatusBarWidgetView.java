@@ -222,7 +222,10 @@ public final class StatusBarWidgetView extends LinearLayout implements TextScale
 
     /** Re-tints the weather's two layers with the ink and accent {@link #applyColors} settled on. */
     private void tintWeather(@ColorInt int ink, @ColorInt int accent) {
-        if (mWeatherShown != null && mWeatherIcon != null) mWeatherIcon.set(mWeatherShown, ink, accent);
+        if (mWeatherShown != null && mWeatherIcon != null) {
+            mWeatherIcon.set(mWeatherShown,
+                WeatherPalette.of(WeatherPalette.Mode.QUIET, accent, ink, accent));
+        }
     }
 
     /**

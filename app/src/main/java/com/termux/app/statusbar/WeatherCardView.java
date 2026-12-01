@@ -64,6 +64,8 @@ public final class WeatherCardView extends LinearLayout {
     private final int mOnSurfaceVariant;
     private final int mPrimary;
     private final int mTertiary;
+    /** The sky pictures' colours by role: neutral in the muted ink, the rest by what they are. */
+    @NonNull private final WeatherPalette mSkyPalette;
     private final int mPanel;
 
     private final Paint mGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -110,7 +112,9 @@ public final class WeatherCardView extends LinearLayout {
             ContextCompat.getColor(context, R.color.termux_primary));
         mTertiary = MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorTertiary, mPrimary);
-        mPanel = MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorSurfacePanel,
+        mSkyPalette = WeatherPalette.of(WeatherPalette.Mode.FULL, mPrimary, mOnSurfaceVariant,
+            mPrimary);
+        mPanel =MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorSurfacePanel,
             ContextCompat.getColor(context, R.color.termux_surface_panel));
 
         // ---- header: place, and the Day / Week toggle
@@ -335,7 +339,7 @@ public final class WeatherCardView extends LinearLayout {
         mRangeLine.setText(rangeLine(weather));
 
         mCurrentDrawable.set(WeatherIcons.forCode(weather.currentCode, weather.currentIsDay),
-            mOnSurface, mPrimary);
+            mSkyPalette);
 
         bindStats(weather);
         bindFooter(weather);
@@ -413,19 +417,20 @@ public final class WeatherCardView extends LinearLayout {
      */
     private void bindStats(@NonNull WeatherController.Weather weather) {
         boolean any = false;
-        any |= bindStat(mWindValue, WeatherIcons.WIND, Double.isNaN(weather.windKmh) ? null
+        any |= bindStat(mWindValue, WeatherIcons.WIND, WeatherIcons.NEUTRAL, Double.isNaN(weather.windKmh) ? null
             : getContext().getString(R.string.weather_card_stat_wind_value,
                 Math.round(weather.windKmh)));
-        any |= bindStat(mHumidityValue, WeatherIcons.HUMIDITY, Double.isNaN(weather.humidityPct) ? null
+        any |= bindStat(mHumidityValue, WeatherIcons.HUMIDITY, WeatherIcons.RAIN, Double.isNaN(weather.humidityPct) ? null
             : Math.round(weather.humidityPct) + "%");
         int rain = nextHourPrecipProb();
-        any |= bindStat(mRainValue, WeatherIcons.DROP, rain < 0 ? null : rain + "%");
-        any |= bindStat(mUvValue, WeatherIcons.UV, Double.isNaN(weather.uvIndexMax) ? null
+        any |= bindStat(mRainValue, WeatherIcons.DROP, WeatherIcons.RAIN, rain < 0 ? null : rain + "%");
+        any |= bindStat(mUvValue, WeatherIcons.UV, WeatherIcons.SUN, Double.isNaN(weather.uvIndexMax) ? null
             : String.valueOf(Math.round(weather.uvIndexMax)));
         mStatsRow.setVisibility(any ? VISIBLE : GONE);
     }
 
-    private boolean bindStat(@NonNull TextView value, @NonNull WeatherIcons.Icon icon,
+    /** One stat; its icon is drawn in the sky palette's colour for {@code role}. */
+    private boolean bindStat(@NonNull TextView value, @NonNull WeatherIcons.Icon icon, int role,
                              @Nullable String text) {
         View cell = (View) value.getParent();
         if (text == null) {
@@ -437,7 +442,7 @@ public final class WeatherCardView extends LinearLayout {
         if (value.getTag() != icon) {
             value.setTag(icon);
             WeatherIconDrawable drawable = new WeatherIconDrawable(getContext());
-            drawable.set(icon, ColorUtils.setAlphaComponent(mOnSurface, 230), mPrimary);
+            drawable.set(icon, WeatherPalette.solid(mSkyPalette.color(role)));
             drawable.setBounds(0, 0, dp(STAT_ICON_DP), dp(STAT_ICON_DP));
             value.setCompoundDrawablesRelative(drawable, null, null, null);
             value.setCompoundDrawablePadding(dp(4));
@@ -583,9 +588,7 @@ public final class WeatherCardView extends LinearLayout {
         ImageView glyph = new ImageView(getContext());
         glyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         WeatherIconDrawable sky = new WeatherIconDrawable(getContext());
-        sky.set(WeatherIcons.forCode(day.code, true),
-            today ? mOnSurface : ColorUtils.setAlphaComponent(mOnSurface, 179),
-            today ? mTertiary : mPrimary);
+        sky.set(WeatherIcons.forCode(day.code, true), mSkyPalette);
         glyph.setImageDrawable(sky);
         row.addView(glyph, new LayoutParams(dp(WEEK_ICON_DP), dp(WEEK_ICON_DP)));
         LayoutParams skyParams = (LayoutParams) glyph.getLayoutParams();
@@ -600,7 +603,10 @@ public final class WeatherCardView extends LinearLayout {
         row.addView(low, new LayoutParams(dp(32), LayoutParams.WRAP_CONTENT));
 
         WeatherRangeBarView bar = new WeatherRangeBarView(getContext());
-        bar.setColors(ColorUtils.setAlphaComponent(mOnSurface, 23), mPrimary, mTertiary);
+        double weekMax = weekMin + span;
+        bar.setColors(ColorUtils.setAlphaComponent(mOnSurface, 23),
+            WeatherPalette.temperature(day.minC, weekMin, weekMax, mPrimary, mOnSurfaceVariant),
+            WeatherPalette.temperature(day.maxC, weekMin, weekMax, mPrimary, mOnSurfaceVariant));
         bar.setRange((float) ((day.minC - weekMin) / span), (float) ((day.maxC - weekMin) / span));
         LayoutParams barParams = new LayoutParams(0, dp(5), 1f);
         barParams.setMarginStart(dp(10));

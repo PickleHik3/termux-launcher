@@ -65,64 +65,73 @@ public class WeatherIconDrawableTest {
 
     private static Recording rec(Drawable layer) { return (Recording) layer; }
 
-    @Test
-    public void theBaseTakesTheInkAndTheAccentTakesTheAccent() {
-        WeatherIconDrawable drawable = drawable();
-        WeatherIcons.Icon icon = WeatherIcons.forCode(61, true);
-        drawable.set(icon, INK, ACCENT);
-        assertEquals(icon.base, rec(drawable.baseLayer()).res);
-        assertEquals(INK, rec(drawable.baseLayer()).tint);
-        assertEquals(icon.accent, rec(drawable.accentLayer()).res);
-        assertEquals(WeatherIconDrawable.legibleAccent(ACCENT, drawable.inkTint()),
-            rec(drawable.accentLayer()).tint);
-        assertEquals(INK, drawable.inkTint());
-        assertEquals(WeatherIconDrawable.legibleAccent(ACCENT, INK), drawable.accentTint());
+    private static WeatherPalette quiet(int ink) {
+        return WeatherPalette.of(WeatherPalette.Mode.QUIET, ACCENT, ink, ACCENT);
     }
 
     @Test
-    public void aFlipOfTheInkRetintsWithoutReloadingTheLayers() {
+    public void eachLayerTakesItsRolesColour() {
+        WeatherIconDrawable drawable = drawable();
+        WeatherIcons.Icon icon = WeatherIcons.forCode(95, true);
+        WeatherPalette palette = WeatherPalette.of(WeatherPalette.Mode.FULL, ACCENT, INK, ACCENT);
+        drawable.set(icon, palette);
+        for (int role = 0; role < WeatherIcons.ROLE_COUNT; role++) {
+            Drawable layer = drawable.layerOf(role);
+            if (icon.layer(role) == 0) {
+                assertNull(layer);
+                continue;
+            }
+            assertEquals(icon.layer(role), rec(layer).res);
+            assertEquals(palette.color(role), rec(layer).tint);
+        }
+    }
+
+    @Test
+    public void aNewPaletteRetintsWithoutReloadingTheLayers() {
         WeatherIconDrawable drawable = drawable();
         WeatherIcons.Icon icon = WeatherIcons.forCode(95, false);
-        drawable.set(icon, INK, ACCENT);
-        Drawable base = drawable.baseLayer();
+        drawable.set(icon, quiet(INK));
+        Drawable neutral = drawable.layerOf(WeatherIcons.NEUTRAL);
         int loads = loaded.size();
-        drawable.set(icon, 0xFFEEEEEE, ACCENT);
-        assertSame(base, drawable.baseLayer());
+        drawable.set(icon, quiet(0xFFEEEEEE));
+        assertSame(neutral, drawable.layerOf(WeatherIcons.NEUTRAL));
         assertEquals(loads, loaded.size());
-        assertEquals(0xFFEEEEEE, rec(drawable.baseLayer()).tint);
-        assertEquals(WeatherIconDrawable.legibleAccent(ACCENT, drawable.inkTint()),
-            rec(drawable.accentLayer()).tint);
+        assertEquals(0xFFEEEEEE, rec(neutral).tint);
+        assertEquals(quiet(0xFFEEEEEE).color(WeatherIcons.BOLT),
+            rec(drawable.layerOf(WeatherIcons.BOLT)).tint);
     }
 
     @Test
     public void aMissingLayerIsSkippedAndTheOthersAreDrawn() {
         WeatherIconDrawable drawable = drawable();
-        drawable.set(WeatherIcons.CLEAR_DAY, INK, ACCENT);
-        assertNull(drawable.baseLayer());
-        assertEquals(WeatherIconDrawable.legibleAccent(ACCENT, drawable.inkTint()),
-            rec(drawable.accentLayer()).tint);
-        drawable.set(WeatherIcons.OVERCAST, INK, ACCENT);
-        assertNull(drawable.accentLayer());
-        assertEquals(INK, rec(drawable.baseLayer()).tint);
+        drawable.set(WeatherIcons.CLEAR_DAY, quiet(INK));
+        assertNull(drawable.layerOf(WeatherIcons.NEUTRAL));
+        assertEquals(WeatherIconDrawable.legibleAccent(ACCENT, INK),
+            rec(drawable.layerOf(WeatherIcons.SUN)).tint);
+        drawable.set(WeatherIcons.WIND, quiet(INK));
+        assertNull(drawable.layerOf(WeatherIcons.SUN));
+        assertEquals(INK, rec(drawable.layerOf(WeatherIcons.NEUTRAL)).tint);
     }
 
     @Test
-    public void bothLayersAreDrawnWhenTheIconHasBoth() {
+    public void everyLayerIsDrawnWhenTheIconHasThem() {
         WeatherIconDrawable drawable = drawable();
-        drawable.set(WeatherIcons.forCode(80, true), INK, ACCENT);
+        WeatherIcons.Icon icon = WeatherIcons.forCode(80, true);
+        drawable.set(icon, quiet(INK));
         drawable.draw(new Canvas());
-        assertEquals(1, rec(drawable.baseLayer()).draws);
-        assertEquals(1, rec(drawable.accentLayer()).draws);
+        for (int role = 0; role < WeatherIcons.ROLE_COUNT; role++) {
+            if (icon.layer(role) != 0) assertEquals(1, rec(drawable.layerOf(role)).draws);
+        }
     }
 
     @Test
-    public void aViewsOwnSingleTintCannotFlattenTheTwoLayers() {
+    public void aViewsOwnSingleTintCannotFlattenTheLayers() {
         WeatherIconDrawable drawable = drawable();
-        drawable.set(WeatherIcons.forCode(80, true), INK, ACCENT);
+        drawable.set(WeatherIcons.forCode(80, true), quiet(INK));
         drawable.setTintList(ColorStateList.valueOf(0xFF00FF00));
-        assertEquals(INK, rec(drawable.baseLayer()).tint);
-        assertEquals(WeatherIconDrawable.legibleAccent(ACCENT, drawable.inkTint()),
-            rec(drawable.accentLayer()).tint);
+        assertEquals(INK, rec(drawable.layerOf(WeatherIcons.NEUTRAL)).tint);
+        assertEquals(WeatherIconDrawable.legibleAccent(ACCENT, INK),
+            rec(drawable.layerOf(WeatherIcons.SUN)).tint);
         assertTrue(drawable.getOpacity() == PixelFormat.TRANSLUCENT);
     }
 
@@ -169,9 +178,10 @@ public class WeatherIconDrawableTest {
     @Test
     public void theDrawnAccentIsTheLegibleOneAndKeepsItsAlpha() {
         WeatherIconDrawable drawable = drawable();
-        drawable.set(WeatherIcons.CLEAR_NIGHT, 0xFFF5F5F5, DARK_PURPLE);
+        drawable.set(WeatherIcons.CLEAR_NIGHT,
+            WeatherPalette.of(WeatherPalette.Mode.QUIET, DARK_PURPLE, 0xFFF5F5F5, DARK_PURPLE));
         assertEquals(WeatherIconDrawable.legibleAccent(DARK_PURPLE, 0xFFF5F5F5),
-            rec(drawable.accentLayer()).tint);
+            rec(drawable.layerOf(WeatherIcons.MOON)).tint);
         assertEquals(0x80, WeatherIconDrawable.legibleAccent(0x804A3B7C, 0xFFF5F5F5) >>> 24);
     }
 }
