@@ -120,8 +120,9 @@ final class TabStripLayout {
     /**
      * {@code count} tabs in {@code roomPx}, tab {@code shown} selected. Every tab is named and
      * shares the room equally while each keeps the named width ({@code room >= n·E + (n−1)·G});
-     * below that the others shrink to icons and the shown one takes the rest. Named widths stop at
-     * {@link #EXPANDED_MAX_DP}; the shown tab never outgrows the room.
+     * below that the others shrink to icons and the shown one takes the rest, down to an icon (the
+     * bar scrolls only then). Named widths stop at
+     * {@link #EXPANDED_MAX_DP}.
      */
     @NonNull
     static Tabs tabs(float roomPx, int count, int shown, float density, float fontScale) {
@@ -147,9 +148,10 @@ final class TabStripLayout {
             }
         } else {
             float others = (n - 1) * (c + g);
-            // Too narrow for them all, the shown tab keeps the named width (the bar scrolls), but
-            // never more than the room: it is never cut.
-            float selected = room >= e + others ? Math.min(room - others, max) : Math.min(e, room);
+            // Too narrow for them all: the others keep their icon's width and the shown tab takes
+            // what is left, its name shortening down to its own icon. Only when even icons do not
+            // fit does the bar scroll.
+            float selected = Math.min(Math.max(room - others, c), max);
             for (int i = 0; i < n; i++) {
                 widths[i] = i == sel ? selected : c;
                 expanded[i] = i == sel;
