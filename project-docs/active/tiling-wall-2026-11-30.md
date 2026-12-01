@@ -259,6 +259,14 @@ All four steps of the build order, in one branch. Where the build had to choose:
   The two swipes did compete (emulator: a swipe up on a pill in the bar's margin went home), so
   with the keyboard down a Workspace's row keeps 18 dp more under it and the whole pill stands
   there. Over the keyboard the bar keeps only its margin, with the pill centred on it. Pong owed.
+- **Fold into tabs** (#487). Settings › Workspace › When the keyboard opens: Stay in place (the
+  default, the cover above) or Fold into tabs. Folded, the focused window takes the whole room
+  above a 36 dp row of tabs just above the dock; every other window is one tab, numbered by its
+  place in the Workspace, hidden at its own size so its content neither resizes nor restarts. A
+  tap on a tab focuses its window and the fold is worked out again. `KeyboardFold` decides it at
+  every render from the keyboard-down layout and stores nothing, so the keyboard closing gives
+  back the tiling exactly. One window, or a maximised one, keeps today's room. A tab group folds
+  as its shown window. Pong owed.
 - **The bar.** One row on a Workspace: chip, miniatures (each bay at its aspect, 32 dp tall), New
   window, Mouse mode for a Linux window, Navigation, Search. A Workspace's bar shows no readings.
   Not built: a hold on the miniatures opening Overview (it still opens the window's menu and
