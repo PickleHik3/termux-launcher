@@ -614,7 +614,7 @@ public final class WindowMenuView extends FrameLayout {
         return context.getString(R.string.window_menu_width_third);
     }
 
-    /** A column width said in words, for a screen reader: One third width, Half width, Two thirds width, Full width. */
+    /** A size tile said in words, for a screen reader: One third, Half, Two thirds, Full. */
     @NonNull
     static String widthWords(@NonNull Context context, float fraction) {
         if (Math.abs(fraction - 1f) < 0.01f) return context.getString(R.string.window_menu_width_full_words);

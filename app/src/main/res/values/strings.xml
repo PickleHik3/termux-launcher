@@ -1241,10 +1241,10 @@
     <string name="window_menu_width_half">½</string>
     <string name="window_menu_width_two_thirds">⅔</string>
     <string name="window_menu_width_full">Full</string>
-    <string name="window_menu_width_third_words">One third width</string>
-    <string name="window_menu_width_half_words">Half width</string>
-    <string name="window_menu_width_two_thirds_words">Two thirds width</string>
-    <string name="window_menu_width_full_words">Full width</string>
+    <string name="window_menu_width_third_words">One third</string>
+    <string name="window_menu_width_half_words">Half</string>
+    <string name="window_menu_width_two_thirds_words">Two thirds</string>
+    <string name="window_menu_width_full_words">Full</string>
     <string name="window_menu_full_screen">Full screen</string>
     <string name="window_menu_leave_full_screen">Leave full screen</string>
     <string name="window_menu_minimise">Minimise</string>

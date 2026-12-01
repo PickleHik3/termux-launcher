@@ -97,8 +97,8 @@ public class WindowMenuViewTest {
         card.showBelow(new View(activity), new Rect(), WindowMenu.subjectOf(stack, a, false, null, bays), "Terminal");
 
         assertEquals("Window size", card.title().toString());
-        assertEquals(Arrays.asList("One third width:false", "Half width:true", "Two thirds width:false",
-            "Full width:false"), card.tileStates());
+        assertEquals(Arrays.asList("One third:false", "Half:true", "Two thirds:false",
+            "Full:false"), card.tileStates());
     }
 
     @Test public void aWindowAtNoPresetMarksNoTile() {
@@ -110,8 +110,8 @@ public class WindowMenuViewTest {
 
         card.showBelow(new View(activity), new Rect(), WindowMenu.subjectOf(stack, a, false), "Terminal");
 
-        assertEquals(Arrays.asList("One third width:false", "Half width:false", "Two thirds width:false",
-            "Full width:false"), card.tileStates());
+        assertEquals(Arrays.asList("One third:false", "Half:false", "Two thirds:false",
+            "Full:false"), card.tileStates());
     }
 
     @Test public void floatAboveTilesIsOneSwitchRowThatTogglesBothWays() {
