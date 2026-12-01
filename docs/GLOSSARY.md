@@ -388,7 +388,8 @@ _Tiling desktop (decided 2026-11-27, not built): Terl's own messages are a small
 
 **Orientation**:
 Portrait or landscape. The shared layout has one version per orientation (and per layout variant,
-see Minimal mode); appearance is never per orientation.
+see Minimal mode); appearance is never per orientation. Home's grid has its own columns and rows per
+orientation, while its widgets keep one layout (ADR 0020 §13).
 
 **Control bar** (tiling desktop, decided 2026-11-27, built; the code's name for the **Dock**):
 The launcher's one bar at the bottom of every place, Home included, riding on the keyboard when it
