@@ -37,6 +37,12 @@ upstream is committed here.
     surface's client holds a live wl_touch. smithay keeps that list private; the host reads it at
     each touch sequence's first down and drives the pointer instead for a client without one
     (`src/touch_pointer.rs`; gpui clients bind only keyboard and pointer).
+- Patch: `patches/smithay-0.7.0-toplevel-icon-destroy.patch`.
+  - `wayland/xdg_toplevel_icon.rs`: `xdg_toplevel_icon_v1.destroy` removes the icon's buffer
+    destruction hooks at once. Upstream removes them in `destroyed`, which runs after the rest
+    of the client's batch, so a client that destroys the icon and then its buffer in one flush
+    (Chromium on Wayland) was dropped with `no_buffer`. On a version bump, check whether
+    upstream's `Request::Destroy` does this before dropping the patch.
 - Refresh: bump the version and sha256 in the script, re-cut the patch against the new tree
   (`diff -u` of the two files, paths `a/` and `b/`), rename it to the new version, run the script
   and `cargo test`. The `.patched` stamp re-applies the patch when its text changes.

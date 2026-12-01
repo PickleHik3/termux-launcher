@@ -1,0 +1,16 @@
+--- a/src/wayland/xdg_toplevel_icon.rs
++++ b/src/wayland/xdg_toplevel_icon.rs
+@@ -368,7 +368,12 @@
+                 });
+                 data.add_buffer(buffer.clone(), scale, shm);
+             }
+-            Request::Destroy => {}
++            Request::Destroy => {
++                // Upstream removes the hooks only in `destroyed`, which runs after the rest of
++                // the client's batch: a client that destroys the icon and then its buffer in one
++                // flush (Chromium) was dropped with no_buffer, though the protocol allows it.
++                data.unregister_all_hooks();
++            }
+             _ => unreachable!(),
+         }
+     }
