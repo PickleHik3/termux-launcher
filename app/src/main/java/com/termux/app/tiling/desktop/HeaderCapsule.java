@@ -1,6 +1,6 @@
 package com.termux.app.tiling.desktop;
 
-import com.termux.app.chrome.SheetGlass;
+import com.termux.app.look.TerlGlass;
 
 /**
  * The window header's capsules as the look has them: their corner is the window's, concentric
@@ -24,7 +24,7 @@ final class HeaderCapsule {
 
     /** A capsule's ground alpha (0..255) for the Windows Opacity, floored like a sheet's. */
     static int groundAlpha(int windowsOpacityPercent) {
-        int percent = Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, Math.min(100, windowsOpacityPercent));
+        int percent = Math.max(TerlGlass.SHEETS_OPACITY_FLOOR_PERCENT, Math.min(100, windowsOpacityPercent));
         return Math.round(percent * 255f / 100f);
     }
 }
