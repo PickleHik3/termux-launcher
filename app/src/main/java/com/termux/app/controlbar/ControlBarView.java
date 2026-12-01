@@ -376,11 +376,15 @@ public final class ControlBarView extends View {
     @NonNull private final RectF mWorkspaceLeft = new RectF();
     @NonNull private final RectF mWorkspaceRight = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
-    /** The room the marks' row has, from {@link #mStripLeft}: the marks and the air after them. */
+    /** The room the marks' strip has, from {@link #mStripStart}: the marks and the air after them. */
     private float mStripRoom;
-    private float mStripLeft;
-    private float mTopRowTop;
-    private float mTopRowBottom;
+    /** Where the strip starts along its line: x along a row, y down the rail. */
+    private float mStripStart;
+    /** The band the strip stands in across its line: the row's top and bottom, or the rail's left and right. */
+    private float mStripBandFrom;
+    private float mStripBandTo;
+    /** Whether the strip runs down the rail (a Workspace's miniatures in landscape) rather than along a row. */
+    private boolean mStripRail;
     @NonNull private final List<RectF> mToolCells = new ArrayList<>();
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
     @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
@@ -1056,8 +1060,9 @@ public final class ControlBarView extends View {
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
-        mTopRowTop = 0f;
-        mTopRowBottom = 0f;
+        mStripBandFrom = 0f;
+        mStripBandTo = 0f;
+        mStripRail = false;
         mDeckShown = false;
         mPinnedFirst = 0;
         mWorkspaceLeft.setEmpty();
@@ -1069,7 +1074,11 @@ public final class ControlBarView extends View {
         if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);
-            float tool = Math.min(dp(TOOL_DP), Math.max(0f, width - 2 * dp(ControlBarPlacement.PAD_DP)));
+            // The rail's inner breadth, between its padding: the band its miniatures stand in.
+            float inner = Math.max(0f, width - 2 * dp(ControlBarPlacement.PAD_DP));
+            float tool = Math.min(dp(TOOL_DP), inner);
+            mStripBandFrom = (width - inner) / 2f;
+            mStripBandTo = mStripBandFrom + inner;
             for (List<ControlBarRows.Zone> line : lines) {
                 placeLine(rows, line, true, width / 2f, tool, pad, height - pad);
             }
@@ -1088,8 +1097,8 @@ public final class ControlBarView extends View {
             float row = !tall ? shared : dp(i == 0 ? ControlBarPlacement.topRowDp()
                 : ControlBarPlacement.bottomRowDp(place));
             if (lines.get(i).contains(ControlBarRows.Zone.MARKS)) {
-                mTopRowTop = top;
-                mTopRowBottom = top + row;
+                mStripBandFrom = top;
+                mStripBandTo = top + row;
             }
             if (tall && i == 1 && deckForm(rows)) {
                 placeDeckLine(rows, lines.get(i), top, top + row, side, width - side);
@@ -1215,8 +1224,10 @@ public final class ControlBarView extends View {
             case PLACE: return new RectF(mBadge);
             case READING: return new RectF(mReading);
             case MARKS:
-                return mStrip.count() == 0 ? new RectF() : new RectF(mStripLeft + mStrip.cellStart(0),
-                    mTopRowTop, mStripLeft + mStrip.cellEnd(0), mTopRowBottom);
+                if (mStrip.count() == 0) return new RectF();
+                RectF first = new RectF();
+                stripCell(0, first);
+                return first;
             case TOOLS:
                 if (!mPinnedCells.isEmpty()) return new RectF(mPinnedCells.get(0));
                 for (int i = 0; i < mToolOrder.size(); i++) {
@@ -1346,10 +1357,12 @@ public final class ControlBarView extends View {
                 if (vertical) return dp(READING_RAIL_DP);
                 return readingRowLength(mReadingValue);
             case MARKS:
-                // A Workspace's miniatures before its tools: their own packed length, at most half the row.
+                // A Workspace's miniatures before its tools: their own packed length, at most half
+                // the line (the row's width, the rail's height).
                 if (rows.bayAspects == null) return tool;
-                return Math.min(getWidth() / 2f, MarkDrawer.bayStrip(rows, dp(MINIATURE_HEIGHT_DP), dp(BAY_GAP_DP),
-                    Float.MAX_VALUE).packedLength());
+                float line = vertical ? contentHeightPx() : getWidth();
+                return Math.min(line / 2f, MarkDrawer.bayStrip(rows, miniatureAcross(), dp(BAY_GAP_DP),
+                    Float.MAX_VALUE, vertical).packedLength());
             default: return tool;
         }
     }
@@ -1398,19 +1411,20 @@ public final class ControlBarView extends View {
                     mToolOrder.add(ControlBarTool.SEARCH);
                     break;
                 case MARKS:
-                    // Marks run along a row (the two rows' top); a rail has none.
-                    if (vertical) break;
-                    // Placed before the line's filling zone (a Workspace's tools), its own cell; else
+                    // Marks run along a row (the two rows' top, a Workspace's one row) or down a
+                    // Workspace's rail. Placed before the line's filling zone (a Workspace's tools), its own cell; else
                     // the room left between the zones packed from each end.
-                    float stripFrom = i < fill && cells[i] != null ? cells[i].left : cursor;
-                    float stripTo = i < fill && cells[i] != null ? cells[i].right : limit;
-                    mStripLeft = stripFrom;
+                    boolean own = i < fill && cells[i] != null;
+                    float stripFrom = own ? (vertical ? cells[i].top : cells[i].left) : cursor;
+                    float stripTo = own ? (vertical ? cells[i].bottom : cells[i].right) : limit;
+                    mStripStart = stripFrom;
                     mStripRoom = Math.max(0f, stripTo - stripFrom);
+                    mStripRail = vertical;
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     if (rows.bayAspects != null) {
                         // A Workspace's bays as miniatures in their real shape (ADR 0048).
-                        mStrip = MarkDrawer.bayStrip(rows, dp(MINIATURE_HEIGHT_DP), dp(BAY_GAP_DP), mStripRoom);
+                        mStrip = MarkDrawer.bayStrip(rows, miniatureAcross(), dp(BAY_GAP_DP), mStripRoom, vertical);
                         break;
                     }
                     float cell = rows.home ? mMarks.segmentCellPx(rows.marks.size()) : dp(MARK_WIDTH_DP);
@@ -1537,7 +1551,7 @@ public final class ControlBarView extends View {
         ControlBarRows rows = mRows;
         if (rows == null) return;
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
-        mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, mTopRowTop, mTopRowBottom, mCarried);
+        mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried);
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
             readingRestT());
         if (mDeckShown) {
@@ -1659,10 +1673,10 @@ public final class ControlBarView extends View {
                 mDownTime = event.getEventTime();
                 mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
                     && y >= mDeck.deckTop && y <= mDeck.deckBottom;
-                if (mStrip.count() > 0 && y >= mTopRowTop && y <= mTopRowBottom
-                        && mSlide.down(mStrip, x - mStripLeft)) {
+                if (mStrip.count() > 0 && inStripBand(x, y)
+                        && mSlide.down(mStrip, alongStrip(x, y))) {
                     mTouch = TOUCH_MARKS;
-                    mTouchIndex = mStrip.indexAt(x - mStripLeft, rowFraction(y));
+                    mTouchIndex = mStrip.indexAt(alongStrip(x, y), acrossFraction(x, y));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (onMarkRow(x, y)) {
@@ -1764,8 +1778,10 @@ public final class ControlBarView extends View {
                 // A slide up anywhere else on the bar (the four-arrow button kept its finger
                 // above) is the quick reply's: armed past the slop, it opens once it has travelled
                 // far enough up. Search's slide is the A-Z rail's alone, even when the rail cannot rise.
+                // Down the rail a slide up the miniatures is their own slide, never the quick reply's.
+                boolean railStrip = mStripRail && (mTouch == TOUCH_MARKS || mTouch == TOUCH_MARK_ROW);
                 if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
-                        && mTouch != TOUCH_NONE && !mDownOnSearch && replyClaims()) {
+                        && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip && replyClaims()) {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
@@ -1791,15 +1807,19 @@ public final class ControlBarView extends View {
                     startPaging(x);
                     return true;
                 }
-                if (mTouch == TOUCH_MARK_ROW && kind == BarGesture.Kind.OTHER) {
-                    // Sideways past the slop: one window along, once; the finger is spent.
+                if (mTouch == TOUCH_MARK_ROW && (kind == BarGesture.Kind.OTHER
+                        || railStrip && kind == BarGesture.Kind.SLIDE_UP)) {
+                    // Along the strip past the slop (sideways on a row, up or down the rail): one
+                    // window along, once; the finger is spent.
                     removeCallbacks(mHold);
                     mTouch = TOUCH_NONE;
-                    if (Math.abs(x - mDownX) >= Math.abs(y - mDownY)) stepMark(x > mDownX ? 1 : -1);
+                    float along = mStripRail ? y - mDownY : x - mDownX;
+                    float across = mStripRail ? x - mDownX : y - mDownY;
+                    if (Math.abs(along) >= Math.abs(across)) stepMark(along > 0f ? 1 : -1);
                     return true;
                 }
                 if (mTouch == TOUCH_MARKS) {
-                    int index = mSlide.move(x - mStripLeft);
+                    int index = mSlide.move(alongStrip(x, y));
                     // A slide along the marks is no hold.
                     if (mSlide.sliding()) removeCallbacks(mHold);
                     // A minimised window's mark is passed over: only a tap shows it again (#425).
@@ -1868,7 +1888,7 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_MARKS) {
                     // A swipe that reached no other mark (from the row's last one outward, say)
                     // still goes one window along its way.
-                    int swipe = mSlide.swipe(x - mStripLeft);
+                    int swipe = mSlide.swipe(alongStrip(x, y));
                     int tap = mSlide.up();
                     if (tap >= 0) mListener.onMark(tap);
                     else if (swipe != 0) stepMark(swipe);
@@ -2020,12 +2040,14 @@ public final class ControlBarView extends View {
             mListener.onMarkDragStart(mCarriedIndex);
             invalidate();
         }
-        if (mLifted || y < -mTouchSlop) {
+        // Off the bar toward the windows: up from a row, out either side of the rail.
+        boolean off = mStripRail ? x < -mTouchSlop || x > getWidth() + mTouchSlop : y < -mTouchSlop;
+        if (mLifted || off) {
             mLifted = true;
             mListener.onMarkLifted(event.getRawX(), event.getRawY());
             return;
         }
-        int onto = mStrip.nearestIndex(x - mStripLeft);
+        int onto = mStrip.nearestIndex(alongStrip(x, y));
         if (onto < 0 || onto == mCarriedIndex || onto == mReorderAsked) return;
         mReorderAsked = onto;
         mListener.onMarkReorder(mCarriedIndex, onto);
@@ -2063,8 +2085,9 @@ public final class ControlBarView extends View {
     /** Mark {@code index}'s cell in view coordinates, whole pixels. */
     @NonNull
     Rect markCell(int index) {
-        return new Rect(Math.round(mStripLeft + mStrip.cellStart(index)), Math.round(mTopRowTop),
-            Math.round(mStripLeft + mStrip.cellEnd(index)), Math.round(mTopRowBottom));
+        RectF cell = new RectF();
+        stripCell(index, cell);
+        return new Rect(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right), Math.round(cell.bottom));
     }
 
     /** Tool {@code tool}'s cell in view coordinates, whole pixels; null when the bar does not show it. */
@@ -2340,18 +2363,46 @@ public final class ControlBarView extends View {
         return context.getString(R.string.workspace_list_unnamed, rows.workspaceNumber);
     }
 
-    /** Where {@code y} stands in a bay miniature's height (0 its top, 1 its bottom), for the pane under a finger. */
-    private float rowFraction(float y) {
-        float height = Math.min(dp(MINIATURE_HEIGHT_DP), mTopRowBottom - mTopRowTop);
-        float top = (mTopRowTop + mTopRowBottom) / 2f - height / 2f;
-        return height <= 0f ? 0.5f : Math.max(0f, Math.min(1f, (y - top) / height));
+    /** A miniature's breadth across the strip's band ({@link MarkDrawer#miniatureAcrossPx}). */
+    private float miniatureAcross() {
+        return MarkDrawer.miniatureAcrossPx(mStripBandTo - mStripBandFrom, mKit.density);
+    }
+
+    /** How far along the strip ({@code x}, {@code y}) is from its start: x along a row, y down the rail. */
+    private float alongStrip(float x, float y) {
+        return (mStripRail ? y : x) - mStripStart;
+    }
+
+    /** Whether ({@code x}, {@code y}) is in the strip's band across its line. */
+    private boolean inStripBand(float x, float y) {
+        float across = mStripRail ? x : y;
+        return across >= mStripBandFrom && across <= mStripBandTo;
+    }
+
+    /**
+     * Where ({@code x}, {@code y}) stands across a bay miniature (0 its top on a row or its left
+     * down the rail, 1 the other side), for the pane under a finger.
+     */
+    private float acrossFraction(float x, float y) {
+        float breadth = miniatureAcross();
+        float from = (mStripBandFrom + mStripBandTo) / 2f - breadth / 2f;
+        float across = mStripRail ? x : y;
+        return breadth <= 0f ? 0.5f : Math.max(0f, Math.min(1f, (across - from) / breadth));
+    }
+
+    /** Mark {@code index}'s cell in view coordinates: its span along the strip, the band across it. */
+    private void stripCell(int index, @NonNull RectF out) {
+        float a = mStripStart + mStrip.cellStart(index);
+        float b = mStripStart + mStrip.cellEnd(index);
+        if (mStripRail) out.set(mStripBandFrom, a, mStripBandTo, b);
+        else out.set(a, mStripBandFrom, b, mStripBandTo);
     }
 
     /** The virtual node under {@code (x, y)}, or {@link ExploreByTouchHelper#INVALID_ID}. */
     int virtualViewAt(float x, float y) {
         if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
-        if (mStrip.count() > 0 && y >= mTopRowTop && y <= mTopRowBottom) {
-            int mark = mStrip.indexAt(x - mStripLeft, rowFraction(y));
+        if (mStrip.count() > 0 && inStripBand(x, y)) {
+            int mark = mStrip.indexAt(alongStrip(x, y), acrossFraction(x, y));
             if (mark >= 0) return mark;
         }
         if (!mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
@@ -2434,8 +2485,9 @@ public final class ControlBarView extends View {
         if (id >= APP_BASE) return id - APP_BASE < mPinnedCells.size() ? mPinnedCells.get(id - APP_BASE) : null;
         if (id >= TOOL_BASE) return id - TOOL_BASE < mToolCells.size() ? mToolCells.get(id - TOOL_BASE) : null;
         if (id < 0 || id >= mStrip.count()) return null;
-        return new RectF(mStripLeft + mStrip.cellStart(id), mTopRowTop, mStripLeft + mStrip.cellEnd(id),
-            mTopRowBottom);
+        RectF cell = new RectF();
+        stripCell(id, cell);
+        return cell;
     }
 
     /**
@@ -2654,8 +2706,9 @@ public final class ControlBarView extends View {
 
     /** The marks' row on a Workspace, beside the marks themselves: where a sideways swipe steps. */
     private boolean onMarkRow(float x, float y) {
-        return mRows != null && !mRows.home && mStrip.count() > 0 && y >= mTopRowTop && y <= mTopRowBottom
-            && x >= mStripLeft && x <= mStripLeft + mStripRoom;
+        if (mRows == null || mRows.home || mStrip.count() == 0 || !inStripBand(x, y)) return false;
+        float along = alongStrip(x, y);
+        return along >= 0f && along <= mStripRoom;
     }
 
     /** Goes to the window one along from the focused one, {@code direction} 1 right or -1 left. */

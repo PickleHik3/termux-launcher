@@ -88,6 +88,16 @@ public class ControlBarRowsTest {
     }
 
     @Test
+    public void aWorkspacesRailHoldsWhatItsOneRowHoldsFromTopToBottom() {
+        assertEquals(ControlBarRows.lines(ControlBarForm.ONE_ROW, true, false),
+            ControlBarRows.lines(ControlBarForm.RAIL, true, false));
+        assertTrue(ControlBarRows.lines(ControlBarForm.RAIL, true, false).get(0)
+            .contains(ControlBarRows.Zone.MARKS));
+        assertFalse("Home's rail is unchanged", ControlBarRows.lines(ControlBarForm.RAIL, true, true).get(0)
+            .contains(ControlBarRows.Zone.MARKS));
+    }
+
+    @Test
     public void aWorkspacesMarksFollowItsBaysAndCarryTheirPanes() {
         com.termux.app.tiling.Bays.Shape t = new com.termux.app.tiling.Bays.Shape(new long[] {2, 1},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);

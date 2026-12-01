@@ -7,8 +7,9 @@ package com.termux.app.controlbar;
  * Workspace bar): a cell per bay in its real shape, each mark its window's pane in it; a tap picks
  * the pane under the finger ({@link #indexAt(float, float)}) and a slide moves between bays
  * ({@link #indexAt(float)}: a bay stands for its lit window, else its first). Positions run from
- * the strip's start; the view maps them to x. Built only when the marks or the length change,
- * never per draw.
+ * the strip's start along it, x on a row and y down the rail ({@link #bays(int[], float[], float[],
+ * int, float, float, float, boolean)}); fractions across it are a pane's top and bottom on a row,
+ * its left and right on the rail. Built only when the marks or the length change, never per draw.
  */
 public final class MarkStrip {
 
@@ -61,22 +62,34 @@ public final class MarkStrip {
         mStandsFor = standsFor;
     }
 
+    /** {@link #bays(int[], float[], float[], int, float, float, float, boolean)} along a row. */
+    @androidx.annotation.NonNull
+    public static MarkStrip bays(@androidx.annotation.NonNull int[] bayOf, @androidx.annotation.NonNull float[] panes,
+                                 @androidx.annotation.NonNull float[] aspects, int litMark, float acrossPx,
+                                 float gapPx, float lengthPx) {
+        return bays(bayOf, panes, aspects, litMark, acrossPx, gapPx, lengthPx, false);
+    }
+
     /**
      * A Workspace's miniatures: mark {@code i} stands in bay {@code bayOf[i]} at its pane
      * ({@code panes}, left, top, right, bottom per mark, as fractions of the bay); each bay is
-     * {@code cellHeightPx} tall at its {@code aspects} entry, {@code gapPx} apart, all narrowed alike
-     * past {@code lengthPx}. {@code litMark} is the focused window's mark, or -1.
+     * {@code acrossPx} across the strip and as long along it as its {@code aspects} entry (width
+     * over height) gives, {@code gapPx} apart, all shortened alike past {@code lengthPx}. Along a
+     * row the height is the fixed side; down the rail ({@code rail}) the width is, so a rail's
+     * strip is a row's strip of the same bays turned a quarter. {@code litMark} is the focused
+     * window's mark, or -1.
      */
     @androidx.annotation.NonNull
     public static MarkStrip bays(@androidx.annotation.NonNull int[] bayOf, @androidx.annotation.NonNull float[] panes,
-                                 @androidx.annotation.NonNull float[] aspects, int litMark, float cellHeightPx,
-                                 float gapPx, float lengthPx) {
+                                 @androidx.annotation.NonNull float[] aspects, int litMark, float acrossPx,
+                                 float gapPx, float lengthPx, boolean rail) {
         int n = aspects.length;
         float gap = Math.max(0f, gapPx);
         float[] widths = new float[n];
         float sum = 0f;
         for (int b = 0; b < n; b++) {
-            widths[b] = Math.max(0f, cellHeightPx * aspects[b]);
+            float along = rail ? (aspects[b] > 0f ? acrossPx / aspects[b] : 0f) : acrossPx * aspects[b];
+            widths[b] = Math.max(0f, along);
             sum += widths[b];
         }
         float room = Math.max(0f, lengthPx) - gap * Math.max(0, n - 1);
@@ -96,7 +109,17 @@ public final class MarkStrip {
             if (b < 0 || b >= n) continue;
             if (standsFor[b] == NONE || i == litMark) standsFor[b] = i;
         }
-        return new MarkStrip(bayOf.clone(), panes.clone(), start, end, standsFor, gap);
+        // Kept as (along start, across start, along end, across end): down the rail, turned.
+        float[] along = panes.clone();
+        if (rail) {
+            for (int i = 0; i + 3 < along.length; i += 4) {
+                along[i] = panes[i + 1];
+                along[i + 1] = panes[i];
+                along[i + 2] = panes[i + 3];
+                along[i + 3] = panes[i + 2];
+            }
+        }
+        return new MarkStrip(bayOf.clone(), along, start, end, standsFor, gap);
     }
 
     /** Whether the cells are a Workspace's bays ({@link #bays}). */
@@ -121,12 +144,16 @@ public final class MarkStrip {
         return mBayOf == null ? -1 : mBayOf[index];
     }
 
-    /** Mark {@code index}'s pane's top and bottom, as fractions of the row; 0 and 1 for plain cells. */
-    public float paneTop(int index) {
+    /**
+     * Where mark {@code index}'s pane starts across the strip, as a fraction of its miniature's
+     * breadth: its top on a row, its left down the rail; 0 for plain cells.
+     */
+    public float acrossStart(int index) {
         return mPanes == null ? 0f : mPanes[index * 4 + 1];
     }
 
-    public float paneBottom(int index) {
+    /** Where mark {@code index}'s pane ends across the strip ({@link #acrossStart}); 1 for plain cells. */
+    public float acrossEnd(int index) {
         return mPanes == null ? 1f : mPanes[index * 4 + 3];
     }
 
@@ -174,10 +201,11 @@ public final class MarkStrip {
     }
 
     /**
-     * The mark under ({@code x}, {@code yFraction} of the row's height): on bays the pane there,
-     * else the mark the bay stands for; on plain cells as {@link #indexAt(float)}.
+     * The mark under ({@code x} along the strip, {@code across} as a fraction of a miniature's
+     * breadth, {@link #acrossStart}): on bays the pane there, else the mark the bay stands for; on
+     * plain cells as {@link #indexAt(float)}.
      */
-    public int indexAt(float x, float yFraction) {
+    public int indexAt(float x, float across) {
         int at = indexAt(x);
         if (at == NONE || mBayOf == null) return at;
         int b = mBayOf[at];
@@ -185,8 +213,8 @@ public final class MarkStrip {
         float u = width <= 0f ? 0f : (x - mBayStart[b]) / width;
         for (int i = 0; i < mCount; i++) {
             if (mBayOf[i] != b) continue;
-            if (u >= mPanes[i * 4] && u <= mPanes[i * 4 + 2] && yFraction >= mPanes[i * 4 + 1]
-                && yFraction <= mPanes[i * 4 + 3]) return i;
+            if (u >= mPanes[i * 4] && u <= mPanes[i * 4 + 2] && across >= mPanes[i * 4 + 1]
+                && across <= mPanes[i * 4 + 3]) return i;
         }
         return at;
     }

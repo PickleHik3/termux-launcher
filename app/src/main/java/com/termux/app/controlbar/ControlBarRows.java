@@ -84,8 +84,9 @@ public final class ControlBarRows {
         Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.NAVIGATION,
             Zone.SEARCH)));
     /**
-     * A Workspace's one row (spec "The tiling wall"): the chip, the bays' miniatures right after it,
-     * the tools, navigation and search; no readings (Android's own bar shows them).
+     * A Workspace's one row (spec "The tiling wall"), and its rail with the same stacked: the chip,
+     * the bays' miniatures right after it, the tools, navigation and search; no readings (Android's
+     * own bar shows them).
      */
     private static final List<List<Zone>> WORKSPACE_ROW_LINES = Collections.singletonList(
         Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.MARKS, Zone.TOOLS, Zone.NAVIGATION,
@@ -103,14 +104,14 @@ public final class ControlBarRows {
 
     /**
      * {@link #lines(ControlBarForm, boolean)} for the place in front: a Workspace's one row is its
-     * chip, miniatures, tools, navigation and search, with no readings; down the rail its chip and
-     * tools. A Workspace is never in two rows ({@link ControlBarForm#of(boolean, boolean, boolean,
-     * boolean, boolean)}).
+     * chip, miniatures, tools, navigation and search, with no readings, and its rail holds the same
+     * from top to bottom. A Workspace is never in two rows ({@link ControlBarForm#of(boolean,
+     * boolean, boolean, boolean, boolean)}).
      */
     @NonNull
     public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home) {
         if (home || form == ControlBarForm.TWO_ROWS) return lines(form, reading);
-        return form.isRail() ? ONE_ROW_LINES_NO_READING : WORKSPACE_ROW_LINES;
+        return WORKSPACE_ROW_LINES;
     }
 
     /** {@link #lines(ControlBarForm)}, without the reading slot when {@code reading} is false. */

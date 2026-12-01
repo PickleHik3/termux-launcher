@@ -86,9 +86,13 @@ final class MarkDrawer {
     static final float MINIATURE_INSET_DP = 2f;
     static final float MINIATURE_CORNER_DP = 4f;
 
-    /** {@code rows}' bays as a strip of miniatures {@code heightPx} tall, {@code gapPx} apart, in {@code lengthPx}. */
+    /**
+     * {@code rows}' bays as a strip of miniatures {@code acrossPx} across it, {@code gapPx} apart,
+     * in {@code lengthPx}: along a row, or down the rail when {@code rail} ({@link MarkStrip#bays}).
+     */
     @NonNull
-    static MarkStrip bayStrip(@NonNull ControlBarRows rows, float heightPx, float gapPx, float lengthPx) {
+    static MarkStrip bayStrip(@NonNull ControlBarRows rows, float acrossPx, float gapPx, float lengthPx,
+                              boolean rail) {
         float[] aspects = rows.bayAspects == null ? new float[0] : rows.bayAspects;
         int n = rows.marks.size();
         int[] bayOf = new int[n];
@@ -101,35 +105,44 @@ final class MarkDrawer {
             System.arraycopy(pane, 0, panes, i * 4, 4);
             if (mark.lit) lit = i;
         }
-        return MarkStrip.bays(bayOf, panes, aspects, lit, heightPx, gapPx, lengthPx);
+        return MarkStrip.bays(bayOf, panes, aspects, lit, acrossPx, gapPx, lengthPx, rail);
+    }
+
+    /** A miniature's breadth across a strip whose band is {@code bandPx} across: the design's, or the band. */
+    static float miniatureAcrossPx(float bandPx, float density) {
+        return Math.max(0f, Math.min(ControlBarView.MINIATURE_HEIGHT_DP * density, bandPx));
+    }
+
+    /** Sets the scratch rect from a span along the strip and one across it. */
+    private void setScratch(boolean rail, float alongFrom, float acrossFrom, float alongTo, float acrossTo) {
+        if (rail) mScratch.set(acrossFrom, alongFrom, acrossTo, alongTo);
+        else mScratch.set(alongFrom, acrossFrom, alongTo, acrossTo);
     }
 
     /**
      * A Workspace's miniatures: each bay's outline, each window's pane in it, the focused one in the
-     * accent, the carried one stronger, a minimised one dim. Drawn from the strip the view placed.
+     * accent, the carried one stronger, a minimised one dim. Drawn from the strip the view placed,
+     * along a row or down the rail.
      */
     private void drawBays(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
-                          float stripLeft, float topRowTop, float topRowBottom, long carried) {
-        float centre = (topRowTop + topRowBottom) / 2f;
-        float height = Math.min(dp(ControlBarView.MINIATURE_HEIGHT_DP), topRowBottom - topRowTop);
-        float top = centre - height / 2f;
+                          float stripStart, float bandFrom, float bandTo, boolean rail, long carried) {
+        float centre = (bandFrom + bandTo) / 2f;
+        float breadth = miniatureAcrossPx(bandTo - bandFrom, mKit.density);
+        float from = centre - breadth / 2f;
         float inset = dp(MINIATURE_INSET_DP);
         float corner = dp(MINIATURE_CORNER_DP);
         mFill.setStyle(Paint.Style.STROKE);
         mFill.setStrokeWidth(dp(1f));
         mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, 64));
         for (int b = 0; b < strip.bayCount(); b++) {
-            mScratch.set(stripLeft + strip.bayStart(b), top, stripLeft + strip.bayEnd(b), top + height);
+            setScratch(rail, stripStart + strip.bayStart(b), from, stripStart + strip.bayEnd(b), from + breadth);
             canvas.drawRoundRect(mScratch, corner, corner, mFill);
         }
         mFill.setStyle(Paint.Style.FILL);
         for (int i = 0; i < strip.count(); i++) {
             ControlBarRows.Mark mark = rows.marks.get(i);
-            float l = stripLeft + strip.cellStart(i);
-            float r = stripLeft + strip.cellEnd(i);
-            float t = top + strip.paneTop(i) * height;
-            float bottom = top + strip.paneBottom(i) * height;
-            mScratch.set(l + inset, t + inset, r - inset, bottom - inset);
+            setScratch(rail, stripStart + strip.cellStart(i) + inset, from + strip.acrossStart(i) * breadth + inset,
+                stripStart + strip.cellEnd(i) - inset, from + strip.acrossEnd(i) * breadth - inset);
             if (mScratch.width() <= 0f || mScratch.height() <= 0f) continue;
             int ink;
             if (mark.target == carried) ink = ColorUtils.setAlphaComponent(mKit.accent, 230);
@@ -142,11 +155,16 @@ final class MarkDrawer {
         }
     }
 
-    /** The marks in the top row, from the strip the view placed; {@code carried} is the held mark's window, or -1. */
+    /**
+     * The marks, from the strip the view placed: from {@code stripLeft} along it, in the band from
+     * {@code topRowTop} to {@code topRowBottom} across it; down the rail ({@code rail}) the strip
+     * runs in y and the band is in x (a Workspace's marks; Home's page numbers stay on a row).
+     * {@code carried} is the held mark's window, or -1.
+     */
     void drawMarks(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
-                   float stripLeft, float topRowTop, float topRowBottom, long carried) {
+                   float stripLeft, float topRowTop, float topRowBottom, boolean rail, long carried) {
         if (strip.isBays()) {
-            drawBays(canvas, rows, strip, stripLeft, topRowTop, topRowBottom, carried);
+            drawBays(canvas, rows, strip, stripLeft, topRowTop, topRowBottom, rail, carried);
             return;
         }
         float centre = (topRowTop + topRowBottom) / 2f;
@@ -160,7 +178,7 @@ final class MarkDrawer {
                 drawSegment(canvas, i, l, r, centre, topRowBottom - topRowTop, mark.lit);
                 continue;
             }
-            mScratch.set(l, centre - markHeight / 2f, r, centre + markHeight / 2f);
+            setScratch(rail, l, centre - markHeight / 2f, r, centre + markHeight / 2f);
             if (mark.lit || mark.target == carried) {
                 // The carried mark wears the accent as the lit one does, a little stronger.
                 mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, mark.target == carried ? 110 : 61));
