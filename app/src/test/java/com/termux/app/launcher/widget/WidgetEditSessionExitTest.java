@@ -166,6 +166,78 @@ public class WidgetEditSessionExitTest {
         assertEquals(0, fixture.repository.get(1).page);
     }
 
+    // The edit bar's Undo and Revert (#506): both keep the session open, and the bar's count follows.
+
+    @Test public void undoPutsBackOnlyTheLastChangeAndEditingGoesOn() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        assertEquals(0, fixture.pane.widgetEditChanges());
+        fixture.dragWidgetTo(new WidgetCellRect(0, 0, 1, 1), new WidgetCellRect(1, 0, 2, 1));
+        fixture.layout();
+        fixture.dragWidgetTo(new WidgetCellRect(1, 0, 2, 1), new WidgetCellRect(2, 0, 3, 1));
+        fixture.layout();
+        assertEquals(2, fixture.pane.widgetEditChanges());
+
+        fixture.pane.undoWidgetEdit();
+
+        assertTrue("still editing", fixture.pane.widgetEditActive());
+        assertEquals(new WidgetCellRect(1, 0, 2, 1), fixture.repository.get(1).cell);
+        assertEquals(1, fixture.pane.widgetEditChanges());
+    }
+
+    @Test public void revertPutsEverythingBackAndEditingGoesOn() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        fixture.dragWidgetTo(new WidgetCellRect(0, 0, 1, 1), new WidgetCellRect(1, 0, 2, 1));
+        fixture.layout();
+        fixture.dragWidgetTo(new WidgetCellRect(1, 0, 2, 1), new WidgetCellRect(2, 0, 3, 1));
+        fixture.layout();
+
+        fixture.pane.revertWidgetEdit();
+
+        assertTrue("still editing", fixture.pane.widgetEditActive());
+        assertEquals(new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+        assertEquals(0, fixture.pane.widgetEditChanges());
+        assertEquals("the host heard the session open, and nothing more", List.of(true),
+            fixture.announced);
+    }
+
+    @Test public void aPressThatMovesNothingIsNotAChange() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        fixture.dragWidgetTo(new WidgetCellRect(0, 0, 1, 1), new WidgetCellRect(0, 0, 1, 1));
+        assertEquals(0, fixture.pane.widgetEditChanges());
+    }
+
+    /** The pill's bin takes only the selected widget; its neighbour stays where it was. */
+    @Test public void theBinRemovesOnlyThisWidget() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1), 0);
+        fixture.put(2, new WidgetCellRect(3, 4, 4, 5), 0);
+        fixture.renderAndLayout();
+        fixture.controller.menuEditWidgets();
+        fixture.layout();
+        WidgetEditOverlayView overlay = fixture.pane.widgetEditOverlay();
+        android.graphics.RectF bin = overlay.binBounds();
+
+        fixture.dispatch(MotionEvent.ACTION_DOWN, bin.centerX(), bin.centerY(), 0L);
+        fixture.dispatch(MotionEvent.ACTION_UP, bin.centerX(), bin.centerY(), 40L);
+
+        assertEquals(1, fixture.repository.records().size());
+        assertEquals(new WidgetCellRect(3, 4, 4, 5), fixture.repository.get(2).cell);
+    }
+
     private static final class Fixture {
         final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         final LauncherWidgetRepository repository;
@@ -226,7 +298,7 @@ public class WidgetEditSessionExitTest {
             dispatch(MotionEvent.ACTION_UP, end.centerX(), end.centerY(), 40L);
         }
 
-        private void dispatch(int action, float x, float y, long time) {
+        void dispatch(int action, float x, float y, long time) {
             MotionEvent event = MotionEvent.obtain(0L, time, action, x, y, 0);
             pane.widgetEditOverlay().dispatchTouchEvent(event);
             event.recycle();

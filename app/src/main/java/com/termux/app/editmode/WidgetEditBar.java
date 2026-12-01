@@ -1,0 +1,187 @@
+package com.termux.app.editmode;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.TextView;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
+
+import com.google.android.material.color.MaterialColors;
+import com.termux.R;
+
+import java.util.Arrays;
+
+/**
+ * The edit bar while widgets are being edited (#506): the same strip as the rest of edit mode, with
+ * the widget screen's own chips (Add widget, and the grid's size, which opens its wheels), a Help
+ * glyph, and the Undo, Revert and Done glyphs. It replaces the square toolbar the Widgets page's corner used to
+ * carry, so nothing that toolbar did is lost. The owner says what each does and how many changes
+ * the session holds.
+ */
+public final class WidgetEditBar extends android.widget.FrameLayout {
+
+    /** What the bar's chips and glyphs do. */
+    public interface Actions {
+        void onAddWidget();
+        /** The grid chip: open the grid's size, hanging off {@code chip}. */
+        void onGridSize(@NonNull View chip);
+        /** Help: what the old toolbar's ? opened. */
+        void onHelp();
+        void onUndo();
+        void onRevert();
+        void onDone();
+    }
+
+    @NonNull private final EditStripLayout mStrip;
+    @NonNull private final TextView mAddChip;
+    @NonNull private final TextView mGridChip;
+    @NonNull private final EditGlyphButton mHelp;
+    @NonNull private final EditGlyphButton mUndo;
+    @NonNull private final EditGlyphButton mRevert;
+    @NonNull private final EditGlyphButton mDone;
+    private int mChanges = -1;
+
+    public WidgetEditBar(@NonNull Context context, @NonNull Actions actions) {
+        super(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        mStrip = new EditStripLayout(context);
+        mStrip.setPadding(dp(density, 16), dp(density, 4), dp(density, 4), dp(density, 4));
+        mStrip.setBackground(panel(context, dp(density, EditModeController.TOUCH_DP)));
+        mStrip.setClickable(true);
+        addView(mStrip, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
+        int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+
+        mAddChip = chip(context, R.drawable.ic_rl_add, ink, density);
+        mAddChip.setText(R.string.widget_edit_add_chip);
+        mAddChip.setContentDescription(context.getString(R.string.widget_add));
+        mAddChip.setOnClickListener(view -> actions.onAddWidget());
+        mStrip.addView(mAddChip);
+        mGridChip = chip(context, R.drawable.ic_rl_grid, ink, density);
+        mGridChip.setOnClickListener(view -> actions.onGridSize(view));
+        mStrip.addView(mGridChip);
+
+        mHelp = new EditGlyphButton(context, R.drawable.ic_rl_help, ink, accent, onAccent);
+        mHelp.dim(true);
+        mHelp.say(context.getString(R.string.widget_edit_help_label));
+        mHelp.setOnClickListener(view -> actions.onHelp());
+        mStrip.addView(mHelp);
+        mUndo = new EditGlyphButton(context, R.drawable.ic_edit_bar_undo, ink, accent, onAccent);
+        mUndo.setOnClickListener(view -> actions.onUndo());
+        mStrip.addView(mUndo);
+        mRevert = new EditGlyphButton(context, R.drawable.ic_edit_bar_revert, ink, accent, onAccent);
+        mRevert.setOnClickListener(view -> actions.onRevert());
+        mStrip.addView(mRevert);
+        mDone = new EditGlyphButton(context, R.drawable.ic_edit_bar_done, ink, accent, onAccent);
+        mDone.setOnClickListener(view -> actions.onDone());
+        mStrip.addView(mDone);
+        mStrip.bind(Arrays.asList(mHelp, mUndo, mRevert, mDone), null);
+        setChanges(0);
+    }
+
+    /** The grid chip reads the grid's size: columns by rows. */
+    public void setGrid(int columns, int rows) {
+        Context context = getContext();
+        String text = context.getString(R.string.widget_grid_size_tab, columns, rows);
+        if (text.contentEquals(mGridChip.getText())) return;
+        mGridChip.setText(text);
+        mGridChip.setContentDescription(
+            context.getString(R.string.widget_edit_grid_chip_label, columns, rows));
+    }
+
+    /**
+     * How many changes the session holds: Undo and Revert are live from the first, and Done fills
+     * and counts them, as edit mode's own bar does.
+     */
+    public void setChanges(int changes) {
+        if (changes == mChanges) return;
+        mChanges = changes;
+        android.content.res.Resources res = getResources();
+        boolean any = changes > 0;
+        mUndo.dim(any);
+        mUndo.say(res.getString(any ? R.string.edit_mode_undo_label : R.string.edit_mode_undo_label_none));
+        mRevert.dim(any);
+        mRevert.say(any ? res.getQuantityString(R.plurals.edit_mode_revert_label, changes, changes)
+            : res.getString(R.string.edit_mode_revert_label_none));
+        if (any) mDone.fill(); else mDone.ring(false);
+        mDone.badge(changes);
+        mDone.say(any ? res.getQuantityString(R.plurals.edit_mode_done_label, changes, changes)
+            : res.getString(R.string.edit_mode_done_label_none));
+    }
+
+    @VisibleForTesting @NonNull public View addChip() { return mAddChip; }
+    @VisibleForTesting @NonNull public TextView gridChip() { return mGridChip; }
+    @VisibleForTesting @NonNull public View helpButton() { return mHelp; }
+    @VisibleForTesting @NonNull public View undoButton() { return mUndo; }
+    @VisibleForTesting @NonNull public View revertButton() { return mRevert; }
+    @VisibleForTesting @NonNull public View doneButton() { return mDone; }
+
+    /** Whether Undo and Revert are live. */
+    @VisibleForTesting public boolean canUndo() { return mUndo.isEnabled(); }
+
+    /** Done's badge, "" while there is nothing to count. */
+    @VisibleForTesting @NonNull public CharSequence doneBadge() { return mDone.badgeText(); }
+
+    /** A plain strip chip, as edit mode's own: a glyph and a word in a pill of the ink's faint fill. */
+    @NonNull
+    private static TextView chip(@NonNull Context context, @DrawableRes int glyph, int ink,
+                                 float density) {
+        TextView chip = new TextView(context);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        chip.setTextColor(ink);
+        chip.setGravity(Gravity.CENTER);
+        chip.setSingleLine(true);
+        chip.setMinHeight(dp(density, EditModeController.TOUCH_DP + 8));
+        Drawable icon = context.getDrawable(glyph);
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setTint(ink);
+            int size = dp(density, 16);
+            icon.setBounds(0, 0, size, size);
+            chip.setCompoundDrawablesRelative(icon, null, null, null);
+            chip.setCompoundDrawablePadding(dp(density, 6));
+        }
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(dp(density, EditModeController.STRIP_PILL_DP) / 2f);
+        pill.setColor((ink & 0x00FFFFFF) | (EditModeController.STRIP_PILL_FILL_ALPHA << 24));
+        int vertical = Math.max(0, (dp(density, EditModeController.TOUCH_DP + 8)
+            - dp(density, EditModeController.STRIP_PILL_DP)) / 2);
+        int gap = dp(density, EditModeController.STRIP_CHIP_GAP_DP);
+        chip.setBackground(new RippleDrawable(ColorStateList.valueOf((ink & 0x00FFFFFF) | (0x33 << 24)),
+            new InsetDrawable(pill, gap, vertical, gap, vertical), null));
+        // A background with insets puts its own padding on the view: the text keeps the pill's room.
+        int pad = gap + dp(density, EditModeController.STRIP_CHIP_PAD_DP);
+        chip.setPadding(pad, 0, pad, 0);
+        return chip;
+    }
+
+    /** The edit bar's panel: the Appearance editor's sheet fill, outlined in dark themes. */
+    @NonNull
+    private static GradientDrawable panel(@NonNull Context context, float radius) {
+        boolean dark = com.termux.app.surfaces.EditorSheetFill.dark(context);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setCornerRadius(radius);
+        fill.setColor(MaterialColors.getColor(context,
+            com.termux.app.surfaces.EditorSheetFill.fill(dark), 0));
+        if (dark) {
+            fill.setStroke(Math.round(context.getResources().getDisplayMetrics().density),
+                MaterialColors.getColor(context,
+                    com.google.android.material.R.attr.colorOutlineVariant, 0));
+        }
+        return fill;
+    }
+
+    private static int dp(float density, int value) {
+        return Math.round(value * density);
+    }
+}

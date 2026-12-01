@@ -47,10 +47,16 @@ public final class WidgetPaneView extends FrameLayout
     public interface Listener {
         /** The horizontal page swipe committed; the coordinator re-renders onto this page. */
         void onPageChangeRequested(int page);
-        /** The tick on the page's border tab: keep the layout and close edit mode. */
+        /** The edit bar's Done: keep the layout and close edit mode. */
         default void onWidgetEditCommit() { }
-        /** The cross: put the layout back as it was when edit mode opened, and close. */
+        /** Put the layout back as it was when edit mode opened, and close. */
         default void onWidgetEditDiscard() { }
+        /** The edit bar's Undo: the session's last change goes back. */
+        default void onWidgetEditUndo() { }
+        /** The edit bar's Revert: the layout goes back as edit mode found it; editing goes on. */
+        default void onWidgetEditRevert() { }
+        /** The edit bar's Add widget chip. */
+        default void onWidgetEditAddWidget() { }
         /** The + on the page's border tab: another page, and the pane turns to it. */
         default void onWidgetAddPage() { }
         /**
@@ -679,38 +685,12 @@ public final class WidgetPaneView extends FrameLayout
         if (editOverlay == null) {
             editOverlay = new WidgetEditOverlayView(getContext());
             editOverlay.setId(R.id.widget_edit_overlay);
-            editOverlay.setReservedArea(overlayReservedArea());
             addView(editOverlay, new LayoutParams(LayoutParams.MATCH_PARENT,
                 LayoutParams.MATCH_PARENT));
         } else if (indexOfChild(editOverlay) != getChildCount() - 1) {
             com.termux.app.window.WindowLayers.raiseWithin(editOverlay);
         }
         return editOverlay;
-    }
-
-    /**
-     * What the page's frame draws over the edit chrome for the whole session — its editing tab —
-     * in this view's coordinates. The edit chips keep clear of it.
-     */
-    public void setWidgetEditReservedArea(@Nullable WidgetEditOverlayView.ReservedArea area) {
-        editReservedArea = area;
-        if (editOverlay != null) editOverlay.setReservedArea(overlayReservedArea());
-    }
-
-    /** The reserved area moved into the overlay's own coordinates, read fresh on every ask. */
-    @Nullable private WidgetEditOverlayView.ReservedArea overlayReservedArea() {
-        WidgetEditOverlayView.ReservedArea area = editReservedArea;
-        if (area == null) return null;
-        return out -> {
-            if (!area.fill(out)) return false;
-            if (editOverlay != null) out.offset(-editOverlay.getLeft(), -editOverlay.getTop());
-            return true;
-        };
-    }
-
-    /** Redraws the edit chrome, for a frame whose tab changed size or place under it. */
-    public void invalidateWidgetEditChrome() {
-        if (editOverlay != null) editOverlay.invalidate();
     }
 
     public void hideWidgetEditOverlay() {
@@ -994,14 +974,51 @@ public final class WidgetPaneView extends FrameLayout
         enterFromSide(direction, 0f, 0f);
     }
 
-    /** The commit and discard buttons on the page's own border tab, relayed to the coordinator. */
+    /** The edit bar's Done, relayed to the coordinator: keep the layout and close. */
     public void commitWidgetEdit() {
         if (listener != null) listener.onWidgetEditCommit();
     }
 
+    /** Put the layout back as the session found it, and close. */
     public void discardWidgetEdit() {
         if (listener != null) listener.onWidgetEditDiscard();
     }
+
+    /** The edit bar's Undo: the last change the session made goes back. */
+    public void undoWidgetEdit() {
+        if (listener != null) listener.onWidgetEditUndo();
+    }
+
+    /** The edit bar's Revert: every change the session made goes back, and editing goes on. */
+    public void revertWidgetEdit() {
+        if (listener != null) listener.onWidgetEditRevert();
+    }
+
+    /** The edit bar's Add widget chip: the widget picker. */
+    public void addWidgetFromEdit() {
+        if (listener != null) listener.onWidgetEditAddWidget();
+    }
+
+    /** How many changes the open session holds; what Undo, Revert and Done count. */
+    public int widgetEditChanges() { return widgetEditChanges; }
+
+    /**
+     * The coordinator's count of the session's changes; the edit bar's watcher hears every change
+     * of it.
+     */
+    public void setWidgetEditChanges(int changes) {
+        if (widgetEditChanges == changes) return;
+        widgetEditChanges = changes;
+        if (widgetEditWatcher != null) widgetEditWatcher.run();
+    }
+
+    /** Told whenever {@link #widgetEditChanges()} moves; the edit bar redresses its glyphs. */
+    public void setWidgetEditWatcher(@Nullable Runnable watcher) {
+        widgetEditWatcher = watcher;
+    }
+
+    private int widgetEditChanges;
+    @Nullable private Runnable widgetEditWatcher;
 
     /** The + on the page's border tab, relayed the same way. */
     public void addWidgetPage() {
@@ -1021,7 +1038,6 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     private WidgetEditOverlayView editOverlay;
-    @Nullable private WidgetEditOverlayView.ReservedArea editReservedArea;
 
     public void render(@NonNull LauncherWidgetRepository repository,
                        @NonNull LauncherWidgetHostController.Capability capability) {

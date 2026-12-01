@@ -298,7 +298,7 @@ public final class EditModeController {
     private static final int OUTLINE_RADIUS_DP = 12;
     private static final int CARD_RADIUS_DP = 24;
     private static final int GAP_DP = 12;
-    private static final int TOUCH_DP = 40;
+    static final int TOUCH_DP = 40;
     private static final int MARKER_DP = 12;
     private static final float DISABLED_ALPHA = 0.38f;
     /** A Look tile's height and the room between two tiles, dp. */

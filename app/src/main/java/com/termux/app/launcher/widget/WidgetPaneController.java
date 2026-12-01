@@ -280,6 +280,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public void onPageChangeRequested(int page) { turnByUser(page); }
             @Override public void onWidgetEditCommit() { commitEditSession(); }
             @Override public void onWidgetEditDiscard() { discardEditSession(); }
+            @Override public void onWidgetEditUndo() { undoEditSession(); }
+            @Override public void onWidgetEditRevert() { revertEditSession(); }
+            @Override public void onWidgetEditAddWidget() {
+                // The new widget lands where the picker puts it; the session keeps what it did.
+                commitEditSession();
+                openPicker();
+            }
             @Override public void onWidgetAddPage() { menuAddPage(); }
             @Override public void onFreeAreaVerticalSwipe(boolean up) {
                 host.onHomePaletteSwipe(up);
@@ -1490,7 +1497,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private static final float MERGE_TARGET_SCALE = HomeFolderPolicy.MERGE_TARGET_SCALE;
     private final int[] paneLocation = new int[2];
 
-    /** The layout as the edit session found it; the cross on the border tab puts it back. */
+    /**
+     * The layout at one moment of the edit session: where it began (Revert puts it back), and
+     * before each change since (Undo puts back the last).
+     */
     private static final class EditSnapshot {
         @NonNull final List<LauncherWidgetRecord> records;
         final int pageCount;
@@ -1502,9 +1512,52 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             this.pageCount = pageCount;
             this.freshPages = freshPages;
         }
+
+        /** Whether {@code other} holds every widget on the same page and cells, and the same pages. */
+        boolean sameLayout(@NonNull EditSnapshot other) {
+            if (pageCount != other.pageCount || records.size() != other.records.size()) return false;
+            java.util.Map<Integer, LauncherWidgetRecord> theirs = new java.util.HashMap<>();
+            for (LauncherWidgetRecord record : other.records) theirs.put(record.appWidgetId, record);
+            for (LauncherWidgetRecord mine : records) {
+                LauncherWidgetRecord their = theirs.get(mine.appWidgetId);
+                if (their == null || their.page != mine.page || !their.cell.equals(mine.cell)) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     @Nullable private EditSnapshot editSnapshot;
+    /** The layout before each change the session made, oldest first: Undo takes the last. */
+    private final List<EditSnapshot> editHistory = new ArrayList<>();
+    /** The layout when the gesture under way began; a change once it ends is one step of history. */
+    @Nullable private EditSnapshot gestureMark;
+
+    @NonNull private EditSnapshot layoutNow() {
+        LauncherWidgetRepository repository = widgets.repository();
+        return new EditSnapshot(repository.records(), repository.pageCount(),
+            repository.freshPages());
+    }
+
+    /** A move or resize begins: remember the layout it starts from. */
+    private void markGesture() {
+        if (gestureMark == null) gestureMark = layoutNow();
+    }
+
+    /** The gesture ended: if it changed the layout, that is one more step Undo can take back. */
+    private void settleGesture() {
+        EditSnapshot mark = gestureMark;
+        gestureMark = null;
+        if (mark == null || edit == null) return;
+        if (!mark.sameLayout(layoutNow())) editHistory.add(mark);
+        publishEditChanges();
+    }
+
+    /** Tells the pane (and so the edit bar) how many changes the session holds. */
+    private void publishEditChanges() {
+        pane.setWidgetEditChanges(editHistory.size());
+    }
 
     private final WidgetEditOverlayView.Listener overlayListener =
         new WidgetEditOverlayView.Listener() {
@@ -1518,6 +1571,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             @Override public void onMoveDragEnd(boolean canceled) {
                 if (edit != null) endMoveDrag(canceled);
+                settleGesture();
             }
             @Override public void onResizeDrag(@NonNull WidgetEditPolicy.Handle handle,
                                                int desiredEdgePx) {
@@ -1525,9 +1579,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             @Override public void onResizeDragEnd() {
                 if (edit != null) endResizeDrag();
+                settleGesture();
             }
             @Override public void onRemove() {
                 if (edit == null) return;
+                // Only this widget goes: its ID is handed back to Android, and the provider's
+                // app and its data are left alone.
                 int appWidgetId = edit.appWidgetId;
                 exitEditMode();
                 host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
@@ -1621,6 +1678,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId),
             record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
+        overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
+        WidgetGridDefinition definition = metrics.definition();
+        overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
+            definition.columns, definition.rows);
         syncEditSession();
         return true;
     }
@@ -1692,27 +1753,54 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearDisplacementPreview(false);
         edit = null;
         editSnapshot = null;
+        editHistory.clear();
+        gestureMark = null;
+        publishEditChanges();
         iconLiftSession = false;
         pane.hideWidgetEditOverlay();
         syncEditSession();
     }
 
-    /** The tick on the page's border tab. Every change is already saved, so this only closes. */
+    /** The edit bar's Done. Every change is already saved, so this only closes. */
     void commitEditSession() {
         if (edit == null) return;
         exitEditMode();
     }
 
     /**
-     * The cross. Everything the session moved, resized or carried to another page goes back where
-     * it was, pages and all. A widget dropped in the bin does not come back: it was handed to
-     * Android the moment it was dropped, and nothing here still holds it.
+     * Put the layout back as the session found it and close. Everything the session moved, resized
+     * or carried to another page goes back where it was, pages and all.
      */
     void discardEditSession() {
         if (edit == null) return;
         EditSnapshot snapshot = editSnapshot;
         exitEditMode();
-        if (snapshot == null) return;
+        if (snapshot != null) restoreLayout(snapshot);
+    }
+
+    /** The edit bar's Undo: the layout as it stood before the session's last change. */
+    void undoEditSession() {
+        if (edit == null || editHistory.isEmpty()) return;
+        EditSnapshot last = editHistory.remove(editHistory.size() - 1);
+        publishEditChanges();
+        restoreLayout(last);
+    }
+
+    /** The edit bar's Revert: the layout as the session found it; the session stays open. */
+    void revertEditSession() {
+        if (edit == null || editSnapshot == null || editHistory.isEmpty()) return;
+        editHistory.clear();
+        publishEditChanges();
+        restoreLayout(editSnapshot);
+    }
+
+    /**
+     * Puts every widget still here back where {@code snapshot} had it, pages and all, and draws the
+     * page again (which brings an open session's chrome back at its widget's new bounds). A widget
+     * dropped in the bin does not come back: it was handed to Android the moment it was dropped,
+     * and nothing here still holds it.
+     */
+    private void restoreLayout(@NonNull EditSnapshot snapshot) {
         LauncherWidgetRepository repository = widgets.repository();
         // Room for the pages the snapshot knew about before anything is put back on them.
         repository.setPages(Math.max(repository.pageCount(), snapshot.pageCount),
@@ -1750,6 +1838,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void beginMoveDrag(float rawX, float rawY) {
         LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
         if (record == null) { exitEditMode(); return; }
+        markGesture();
         edit.dragStartRawX = rawX;
         edit.dragStartRawY = rawY;
         edit.dragStartBounds = pane.grid().metrics().boundsFor(record.cell);
@@ -3321,11 +3410,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             || handle == WidgetEditPolicy.Handle.RIGHT;
         int gridEdgePx = horizontal ? desiredEdgePx - pane.grid().getLeft()
             : desiredEdgePx - pane.grid().getTop();
+        markGesture();
         edit.resizeCandidate = WidgetEditPolicy.resize(pane.grid().metrics(),
             widgets.repository().recordsOnPage(record.page), edit.appWidgetId, record.cell,
             handle, gridEdgePx, edit.minColumnSpan, edit.minRowSpan,
             edit.maxColumnSpan, edit.maxRowSpan);
         pane.widgetEditOverlay().setFrameBounds(paneBounds(edit.resizeCandidate.rect));
+        pane.widgetEditOverlay().setSpan(edit.resizeCandidate.rect.columnSpan(),
+            edit.resizeCandidate.rect.rowSpan());
         previewDisplacement(edit.resizeCandidate.displaced);
         showRefusal(edit.resizeCandidate.refusedBy, record.page);
     }
@@ -3362,7 +3454,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         clearDisplacementPreview(true);
-        if (record != null) pane.widgetEditOverlay().setFrameBounds(paneBounds(record.cell));
+        if (record != null) {
+            pane.widgetEditOverlay().setFrameBounds(paneBounds(record.cell));
+            pane.widgetEditOverlay().setSpan(record.cell.columnSpan(), record.cell.rowSpan());
+        }
     }
 
     @NonNull private Rect paneBounds(@NonNull WidgetCellRect rect) {
