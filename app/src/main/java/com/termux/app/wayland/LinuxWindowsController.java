@@ -459,7 +459,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             /** But for the launcher's: a leader chord, or one the user bound (AppWindowStrokes). */
             @Override
             public boolean yieldsToBindings(@NonNull android.view.KeyEvent chord) {
-                return com.termux.app.leader.AppWindowStrokes.launcherKeyboardChordOffered(chord);
+                return com.termux.app.terminal.TerminalKeyBindingResolver.offersKeyboardChordOverAppWindow(chord);
             }
         };
 

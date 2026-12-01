@@ -660,6 +660,18 @@ public final class TerminalKeyBindingResolver {
         return (exact != null && exact.configured) || (prefix != null && prefix.configured);
     }
 
+    /**
+     * A chord from the launcher's keyboard while an app window (the Display, a Linux window) has
+     * the keys: whether it goes to the binding table first ({@code AppWindowStrokes}). Only with
+     * the Terl desktop on; off it the app keeps every chord, as it always has.
+     */
+    public static boolean offersKeyboardChordOverAppWindow(@NonNull KeyEvent chord) {
+        if (!terlTableInForce()) return false;
+        TerminalKeyBindingResolver resolver = getInstance();
+        return com.termux.app.leader.AppWindowStrokes.offeredToLauncher(resolver.isLeaderStroke(chord),
+            true, resolver.userBinds(chord, TerminalActionDispatcher.getInstance().actionContext()));
+    }
+
     /** Whether the user's bindings file changes anything: maps, unmaps, modes or a leader. */
     public boolean hasCustomisedBindings() {
         return config.filePresent && (!config.mappings.isEmpty()

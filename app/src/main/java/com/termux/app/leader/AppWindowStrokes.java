@@ -1,12 +1,5 @@
 package com.termux.app.leader;
 
-import android.view.KeyEvent;
-
-import androidx.annotation.NonNull;
-
-import com.termux.app.terminal.TerminalActionDispatcher;
-import com.termux.app.terminal.TerminalKeyBindingResolver;
-
 /**
  * Whether a stroke belongs to the launcher while an app window (the X11 Display or a Linux
  * window) has the keys, rather than to the app. The app keeps its whole keyboard but for two
@@ -38,17 +31,5 @@ public final class AppWindowStrokes {
                                             boolean userBound) {
         if (leaderStroke) return true;
         return overAppWindow && userBound;
-    }
-
-    /**
-     * A chord from the launcher's keyboard while an app window has the keys: whether it goes to
-     * the binding table first. Only with the Terl desktop on; off it the app keeps every chord,
-     * as it always has.
-     */
-    public static boolean launcherKeyboardChordOffered(@NonNull KeyEvent chord) {
-        if (!TerminalKeyBindingResolver.terlTableInForce()) return false;
-        TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
-        return offeredToLauncher(resolver.isLeaderStroke(chord), true,
-            resolver.userBinds(chord, TerminalActionDispatcher.getInstance().actionContext()));
     }
 }
