@@ -245,4 +245,39 @@ public class HomeFolderPolicyTest {
         assertEquals(2, HomeFolderPolicy.indexOf(apps, apps.get(2).stableId()));
         assertEquals(-1, HomeFolderPolicy.indexOf(apps, app("Other").stableId()));
     }
+
+    // ---- canPutBack: an app carried out flies back in only onto what its removal left ----------
+
+    @Test public void aFolderStillHoldingTheOthersInOrderTakesTheAppBack() {
+        LauncherWidgetRecord before = folder(-5, app("a"), app("b"), app("c"));
+        LauncherWidgetRecord now = folder(-5, app("a"), app("c"));
+        assertTrue(HomeFolderPolicy.canPutBack(before, now, app("b").stableId()));
+    }
+
+    @Test public void aFolderChangedSinceDoesNotTakeItBack() {
+        LauncherWidgetRecord before = folder(-5, app("a"), app("b"), app("c"));
+        assertFalse("reordered", HomeFolderPolicy.canPutBack(before,
+            folder(-5, app("c"), app("a")), app("b").stableId()));
+        assertFalse("grown", HomeFolderPolicy.canPutBack(before,
+            folder(-5, app("a"), app("c"), app("d")), app("b").stableId()));
+        LauncherWidgetRecord moved = LauncherWidgetRecord.folder(-5, "Tools",
+            Arrays.asList(app("a"), app("c")), new WidgetCellRect(1, 0, 2, 1), 0);
+        assertFalse("moved", HomeFolderPolicy.canPutBack(before, moved, app("b").stableId()));
+        assertFalse("gone", HomeFolderPolicy.canPutBack(before, null, app("b").stableId()));
+    }
+
+    @Test public void aFolderDissolvedToTheLastAppsIconTakesItBack() {
+        LauncherWidgetRecord before = folder(-5, app("a"), app("b"));
+        assertTrue(HomeFolderPolicy.canPutBack(before, icon(-5, "a"), app("b").stableId()));
+        assertFalse("another app's icon",
+            HomeFolderPolicy.canPutBack(before, icon(-5, "z"), app("b").stableId()));
+        assertFalse("nothing there", HomeFolderPolicy.canPutBack(before, null,
+            app("b").stableId()));
+    }
+
+    @Test public void anAppNotInTheFolderOrNoFolderIsNeverPutBack() {
+        LauncherWidgetRecord before = folder(-5, app("a"), app("b"));
+        assertFalse(HomeFolderPolicy.canPutBack(before, icon(-5, "a"), app("x").stableId()));
+        assertFalse(HomeFolderPolicy.canPutBack(icon(-5, "a"), null, app("a").stableId()));
+    }
 }

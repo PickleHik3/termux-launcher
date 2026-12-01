@@ -191,6 +191,50 @@ public final class HomeFolderPolicy {
     }
 
     /**
+     * Whether the folder {@code before} can come back as it was, with the app {@code stableId}
+     * in its old place, given what now stands under the folder's key: what taking that app out
+     * left ({@link #remove}) and nothing since. FOLDER: a folder holding exactly the remaining
+     * apps in order; ICON: the last app's own icon; GONE: nothing. In each case in the folder's
+     * cell and page. Used to fly an app carried out of a folder back in when its drop lands
+     * nowhere.
+     */
+    public static boolean canPutBack(@NonNull LauncherWidgetRecord before,
+                                     @Nullable LauncherWidgetRecord now,
+                                     @NonNull String stableId) {
+        if (!before.isFolder()) return false;
+        Removal removal = remove(before.folderApps(), stableId);
+        switch (removal.outcome) {
+            case GONE:
+                return now == null;
+            case ICON: {
+                if (now == null || !samePlace(before, now)) return false;
+                FolderApp app = entryOf(now);
+                return app != null && removal.lastApp != null
+                    && app.stableId().equals(removal.lastApp.stableId());
+            }
+            case FOLDER: {
+                if (now == null || !now.isFolder() || !samePlace(before, now)) return false;
+                List<FolderApp> apps = now.folderApps();
+                if (apps.size() != removal.remaining.size()) return false;
+                for (int i = 0; i < apps.size(); i++) {
+                    if (!apps.get(i).stableId().equals(removal.remaining.get(i).stableId())) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            case MISSING:
+            default:
+                return false;
+        }
+    }
+
+    private static boolean samePlace(@NonNull LauncherWidgetRecord a,
+                                     @NonNull LauncherWidgetRecord b) {
+        return a.page == b.page && a.cell.equals(b.cell);
+    }
+
+    /**
      * A folder name as stored: {@code requested} trimmed and capped at the dock's limit, or
      * {@code fallback} when nothing is left of it.
      */

@@ -1170,10 +1170,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * rules settle what is left, as Remove from folder does) and goes on as an icon lifted off
      * Home, so the drop does everything a Home drag's does: a cell, another icon or folder after
      * the rest, another page at the edges, the dock, Remove or Uninstall. The icon is placed as
-     * Remove from folder places it, the page in front first, and that is where a drop that lands
-     * nowhere leaves it. While it is carried the finger's events come from the popup's cell
-     * ({@link HomeFolderPopup.Callbacks#onDragOutMove}), and the icon's own cell stays hidden, as
-     * a widget's does while it crosses pages. False, with nothing changed, when Home is busy with
+     * Remove from folder places it, the page in front first; a drop that lands nowhere (a
+     * cancel, a refused drop) flies it back into the folder at its old place
+     * ({@link #flyBackIntoFolder}). While it is carried the finger's events come from the popup's
+     * cell ({@link HomeFolderPopup.Callbacks#onDragOutMove}), and the icon's own cell stays
+     * hidden, as a widget's does while it crosses pages. False, with nothing changed, when Home is busy with
      * another drag or the app could not be taken out.
      */
     private boolean carryOutOfFolder(int folderId, @NonNull String stableId,
@@ -1181,6 +1182,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (layoutLocked || edit != null || carry != null || appDrop != null || hold != null) {
             return false;
         }
+        LauncherWidgetRecord before = widgets.repository().get(folderId);
         LauncherWidgetRecord placed = widgets.removeFromFolder(folderId, stableId, currentPage);
         LauncherWidgetRecord record = placed == null ? null
             : widgets.repository().get(placed.appWidgetId);
@@ -1213,6 +1215,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.turn.page = currentPage;
         folderCarryId = record.appWidgetId;
         folderCarrySource = source;
+        folderReturn = before == null ? null
+            : new FolderReturn(before, record.appWidgetId, stableId);
         Rect carried = new Rect(home);
         carried.offset(Math.round(rawX - edit.dragStartRawX), Math.round(rawY - edit.dragStartRawY));
         pane.widgetDragLayer().lift(source, carried);
@@ -1222,6 +1226,47 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.lifted = true;
         overlay.setDragging(true);
         moveDrag(rawX, rawY);
+        return true;
+    }
+
+    /** A folder as it stood before an app was carried out of it, to fly the app back into. */
+    private static final class FolderReturn {
+        @NonNull final LauncherWidgetRecord before;
+        final int placedId;
+        @NonNull final String stableId;
+
+        FolderReturn(@NonNull LauncherWidgetRecord before, int placedId, @NonNull String stableId) {
+            this.before = before;
+            this.placedId = placedId;
+            this.stableId = stableId;
+        }
+    }
+
+    /** Set while an app carried out of a folder is held; cleared when the session ends. */
+    @Nullable private FolderReturn folderReturn;
+
+    /**
+     * The carried app goes back into its folder at its old place, and the folder comes back if
+     * taking the app out dissolved it; the picture flies onto the folder's cell. False, with
+     * nothing done, when the folder has changed since and cannot be put back.
+     */
+    private boolean flyBackIntoFolder(@NonNull FolderReturn back, boolean lifted) {
+        if (!widgets.restoreFolder(back.before, back.placedId, back.stableId)) return false;
+        folderReturn = null;
+        pane.widgetEditOverlay().clearRefusal();
+        if (lifted) returnDraggedCell(back.placedId);
+        clearDisplacementPreview(false);
+        edit.turn.createdPage = -1;
+        trimPages();
+        LauncherWidgetRecord folder = widgets.repository().get(back.before.appWidgetId);
+        if (folder != null) currentPage = folder.page;
+        clampCurrentPage();
+        render();
+        exitEditMode(false);
+        if (lifted) {
+            pane.widgetDragLayer().drop(folder == null ? null : paneBounds(folder.cell),
+                !host.reducedMotion());
+        }
         return true;
     }
 
@@ -1893,6 +1938,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         syncNewPageCue(null);
         folderCarryId = 0;
         folderCarrySource = null;
+        folderReturn = null;
         pane.hideWidgetEditOverlay();
         syncEditSession();
     }
@@ -2374,6 +2420,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!canceled && record != null && candidate != null && candidate.valid
             && (crossed || !candidate.rect.equals(record.cell))) {
             committed = commitMove(record, candidate, target);
+        }
+        // An app carried out of a folder that lands nowhere flies back into it (ADR 0015 §5).
+        boolean settledHere = committed || (!canceled && record != null && candidate != null
+            && candidate.valid && !crossed && candidate.rect.equals(record.cell));
+        FolderReturn back = folderReturn;
+        if (!settledHere && back != null && back.placedId == appWidgetId
+            && flyBackIntoFolder(back, lifted)) {
+            return;
         }
         // Dropped over a page with no room for it: the widget goes home, and so does the page.
         boolean blocked = crossed && !committed && !canceled;
