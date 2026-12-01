@@ -2229,6 +2229,27 @@ public final class SuggestionBarView extends GridLayout
     }
 
     /** The App menu for an app held on the Terl bar: the bar's own rows, not the drawer's. */
+    /**
+     * Terl's App deck: dock folder {@code folderId}'s apps in the dock's folder popup over
+     * {@code anchor} (tap to open, hold for the App menu, the title renames). False when the
+     * store no longer holds it.
+     */
+    public boolean showDockFolderFor(@NonNull View anchor, @NonNull String folderId) {
+        refreshPinnedItemsFromRepository();
+        PinnedFolderItem folder = resolveLatestFolder(folderId);
+        if (folder == null) return false;
+        showFolderPopup(folder, anchor);
+        return true;
+    }
+
+    /** Terl's App deck: dock folder {@code folderId}'s menu (Rename, Choose apps, Delete) over {@code anchor}. */
+    public void showDockFolderMenuFor(@NonNull View anchor, @NonNull String folderId) {
+        dismissShortcutsPopup();
+        refreshPinnedItemsFromRepository();
+        PinnedFolderItem folder = resolveLatestFolder(folderId);
+        if (folder != null) showFolderContextPopup(folder, -1, anchor);
+    }
+
     public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry) {
         dismissShortcutsPopup();
         AppMenuContext menu = new AppMenuContext(entry, anchor, -1, null, null);

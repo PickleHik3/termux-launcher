@@ -937,7 +937,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
-                app.packageName, app.entry));
+                app.packageName, app.entry, app.folderId));
         }
         mView.setPinnedApps(apps);
     }
@@ -1084,12 +1084,26 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onPinnedApp(int index) {
+        String folder = mView.pinnedFolderId(index);
+        if (folder != null) {
+            // A dock folder's tile: its apps in a popup over the tile.
+            android.graphics.Rect cell = new android.graphics.Rect();
+            if (mView.pinnedCell(index, cell)) {
+                mDeckHost.openFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell));
+            }
+            return;
+        }
         mHost.openPinnedApp(index);
         used();
     }
 
     @Override
     public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
+        String folder = mView.pinnedFolderId(index);
+        if (folder != null) {
+            mDeckHost.holdFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell));
+            return;
+        }
         mHost.holdPinnedApp(index, new PinnedCellAnchor(mView.getContext(), mView, cell));
     }
 
@@ -1114,10 +1128,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mDeckCarry.insert(app, at);
     }
 
+    @Override
+    public boolean onDeckMerge(@NonNull com.termux.app.launcher.model.AppRef app, int into) {
+        return mDeckCarry.merge(app, into);
+    }
+
     /** Gives the App deck what a pinned app lifted off it needs: Home, the drop targets, the menu. */
     public void setDeckHost(@NonNull DeckHost host) {
+        mDeckHost = host;
         mDeckCarry.setHost(host);
     }
+
+    /** What the App deck asks of the activity: a dock folder's popup and menu among it. */
+    @NonNull private DeckHost mDeckHost = DeckHost.NONE;
 
     /**
      * The App deck as a place to put down an app carried in from Home or the drawer (Terl's dock);
