@@ -123,7 +123,19 @@ public final class ControlBarPlacement {
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
                                     boolean azRow) {
-        return thicknessDp(form, place) + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
+        return thicknessDp(form, place, azRow, true);
+    }
+
+    /**
+     * {@link #thicknessDp(ControlBarForm, Place, boolean)} with status's place (#492): a two-row
+     * Home dock without status in it is its app row alone
+     * ({@link StatusPlacement#homeDockThicknessDp}); every other form and place is untouched.
+     */
+    public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
+                                    boolean azRow, boolean statusInDock) {
+        float rows = form == ControlBarForm.TWO_ROWS && place == Place.HOME
+            ? StatusPlacement.homeDockThicknessDp(statusInDock) : thicknessDp(form, place);
+        return rows + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
     }
 
     /** Whether {@code form} carries the letters' row it is asked to: a rail stands on a side, never. */

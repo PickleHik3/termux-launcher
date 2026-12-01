@@ -111,9 +111,25 @@ public final class ControlBarRows {
      */
     @NonNull
     public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home) {
+        return lines(form, reading, home, true);
+    }
+
+    /**
+     * {@link #lines(ControlBarForm, boolean, boolean)} with status's place (#492): on Home, two
+     * rows without status in the dock keep only their bottom row (the app row, navigator and
+     * search); the status row, Home's pages with it, stands in the top bar or nowhere.
+     */
+    @NonNull
+    public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home,
+                                         boolean statusInDock) {
+        if (home && form == ControlBarForm.TWO_ROWS && !statusInDock) return HOME_APP_ROW_LINES;
         if (home || form == ControlBarForm.TWO_ROWS) return lines(form, reading);
         return WORKSPACE_ROW_LINES;
     }
+
+    /** Home's two rows without the status row: the bottom row alone. */
+    private static final List<List<Zone>> HOME_APP_ROW_LINES =
+        Collections.singletonList(TWO_ROW_LINES.get(1));
 
     /** {@link #lines(ControlBarForm)}, without the reading slot when {@code reading} is false. */
     @NonNull

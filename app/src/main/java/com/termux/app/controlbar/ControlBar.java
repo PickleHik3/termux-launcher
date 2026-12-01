@@ -731,7 +731,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void startRaise() {
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
-            : ControlBarPlacement.thicknessDp(mView.form(), place()) * mView.getResources().getDisplayMetrics().density;
+            : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock())
+                * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.
         if (reduced || mView.form().isRail() || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
@@ -1104,6 +1105,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The reflections under the deck's apps, 0 (off) to 100 (#501). */
     public void setReflection(int strength) {
         mView.setReflection(strength);
+    }
+
+    /**
+     * Whether status stands in the dock (#492). Without it Home's dock is its app row alone and
+     * stands lower; the pages read the bar's top again through the layout.
+     */
+    public void setStatusInDock(boolean inDock) {
+        if (inDock == mView.statusInDock()) return;
+        mView.setStatusInDock(inDock);
+        // A change of thickness, which the layout hears as it hears the letters' row.
+        if (mAzRowListener != null) mAzRowListener.run();
+    }
+
+    /** Whether status stands in the dock (#492). */
+    public boolean statusInDock() {
+        return mView.statusInDock();
     }
 
     /** The most apps a page of Home's deck holds on this screen; 0 before the deck was placed. */

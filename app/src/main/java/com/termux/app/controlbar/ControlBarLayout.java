@@ -681,8 +681,9 @@ public final class ControlBarLayout {
         ControlBarPlacement.Place place = mBar.place();
         // A row's room is the morph's (one owner with the outline the bar draws); a rail's its width.
         ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
-        if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked()));
-        return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked()));
+        if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked(),
+            mBar.statusInDock()));
+        return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked(), mBar.statusInDock()));
     }
 
     /**

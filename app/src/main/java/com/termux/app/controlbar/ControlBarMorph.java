@@ -78,7 +78,13 @@ public final class ControlBarMorph {
      */
     public static float roomDp(@NonNull State state, @NonNull ControlBarPlacement.Place place,
                                boolean azRow) {
-        return ControlBarPlacement.thicknessDp(state.form(), place, azRow);
+        return roomDp(state, place, azRow, true);
+    }
+
+    /** {@link #roomDp(State, ControlBarPlacement.Place, boolean)} with status's place (#492). */
+    public static float roomDp(@NonNull State state, @NonNull ControlBarPlacement.Place place,
+                               boolean azRow, boolean statusInDock) {
+        return ControlBarPlacement.thicknessDp(state.form(), place, azRow, statusInDock);
     }
 
     /**

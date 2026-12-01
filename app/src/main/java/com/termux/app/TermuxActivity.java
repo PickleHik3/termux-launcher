@@ -39144,6 +39144,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
         mControlBar.attachReadings(new ControlBarReadingHost());
         applyBarReadingDetail();
+        applyBarStatusPlace();
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
@@ -39238,6 +39239,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     .KEY_TERL_BAR_STATUS_PLACE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBar != null) mControlBar.onReadingSettingChanged();
+                    applyBarStatusPlace();
                 });
             }
         };
@@ -39348,7 +39350,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Math.round(controlBarMarginDp() * density),
             Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
-                    : mControlBar.place()) * density));
+                    : mControlBar.place(), false,
+                com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace())) * density));
     }
 
     /**
@@ -39534,6 +39537,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setReadingDetail(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES
             .equals(mPreferences.getTerlBarReadingDetail()));
+    }
+
+    /** Hands the dock where status stands (#492): without it, Home's dock is its app row alone. */
+    private void applyBarStatusPlace() {
+        if (mControlBar == null) return;
+        mControlBar.setStatusInDock(com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace()));
     }
 
     /** Where status stands (#492), an install from before the Status row read through its Reading switch. */

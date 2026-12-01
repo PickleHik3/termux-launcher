@@ -726,6 +726,22 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
+    /** Whether status stands in the dock (#492); without it Home's two rows are the app row alone. */
+    private boolean mStatusInDock = true;
+
+    /** Moves status in or out of the dock: Home's top row comes or goes, and the bar's height with it. */
+    void setStatusInDock(boolean inDock) {
+        if (inDock == mStatusInDock) return;
+        mStatusInDock = inDock;
+        place();
+        requestLayout();
+        invalidate();
+    }
+
+    boolean statusInDock() {
+        return mStatusInDock;
+    }
+
     /** The reflections' strength under the deck's apps, 0 (off) to 100 (#501); never moves a bound. */
     void setReflection(int strength) {
         mDeckDrawer.setReflectionStrength(strength);
@@ -1379,7 +1395,8 @@ public final class ControlBarView extends View {
         mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
-        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home);
+        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home,
+            mStatusInDock);
         // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
         mValuesShown = valuesFit(rows, lines, width - 2f * dp(SIDE_PAD_DP));
         mReadingDrawer.setValuePx(valuePx());
