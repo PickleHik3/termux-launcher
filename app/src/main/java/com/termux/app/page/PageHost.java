@@ -34,10 +34,10 @@ public interface PageHost {
 
     /** A host that does nothing. */
     /**
-     * Whether a Linux app's text field raises the keyboard when it takes focus (the "keyboard
+     * Whether a text field in a Linux app or a pane's program raises the keyboard when it takes focus (the "keyboard
      * pops up" setting), read at each field focus so a change applies from the next one.
      */
-    default boolean linuxFieldsRaiseKeyboard() { return true; }
+    default boolean fieldsRaiseKeyboard() { return true; }
 
     PageHost NONE = (page, focused) -> { };
 }

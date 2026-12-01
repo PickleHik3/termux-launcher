@@ -2486,7 +2486,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
         PageHost pages = host.pageHost();
         applyTextField(textFields.focused(id, holdsKeys(id), pages.launcherKeyboard(), pages.keyboardUp(),
-            pages.linuxFieldsRaiseKeyboard()));
+            pages.fieldsRaiseKeyboard()));
     }
 
     /** Whether window {@code id} takes the launcher's keys now: the interceptor's own test. */
