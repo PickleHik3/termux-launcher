@@ -33971,6 +33971,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return terminalDressSource();
                 }
                 // A Home icon dragged onto the dock goes into its pinned row.
+                @Override public boolean multiPickOn() { return isTerlDesktopOn(); }
                 @Override @Nullable public com.termux.app.dock.DockDrop dockDrop() {
                     if (isTerlDesktopOn()) return mControlBar == null ? null : mControlBar.dockDrop();
                     return mSuggestionBarView == null ? null : mSuggestionBarView.dockDrop();

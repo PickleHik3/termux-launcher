@@ -1266,6 +1266,39 @@ public final class LauncherWidgetRepository {
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
+    /**
+     * One commit for a drop that moves several Home items at once (a multi-pick, or its Undo): the
+     * records {@code remove} go, {@code put} are stored under their own keys, and Home has
+     * {@code nextPageCount} pages (more when the drop spilled onto new pages). All or nothing.
+     * Only app icons, folders and built-ins are removed this way; a widget's host id is not
+     * released here.
+     */
+    public synchronized boolean replaceRecords(@NonNull Collection<Integer> remove,
+                                               @NonNull Collection<LauncherWidgetRecord> put,
+                                               int nextPageCount) {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        for (Integer id : remove) {
+            LauncherWidgetRecord gone = next.get(id);
+            if (gone != null && !gone.isApp() && !gone.isFolder() && !gone.isBuiltin()) {
+                return false;
+            }
+            next.remove(id);
+        }
+        for (LauncherWidgetRecord record : put) {
+            LauncherWidgetRecord existing = records.get(record.appWidgetId);
+            // An icon may become a folder under its own key (a merge) and back (its Undo); a
+            // widget's id stays its provider's.
+            boolean items = existing != null && (existing.isApp() || existing.isFolder())
+                && (record.isApp() || record.isFolder());
+            if (existing != null && !items && (!existing.provider.equals(record.provider)
+                || existing.profileSerial != record.profileSerial)) {
+                return false;
+            }
+            next.put(record.appWidgetId, record);
+        }
+        return commitValidated(next, pending, grid, Math.max(1, nextPageCount), revision + 1);
+    }
+
     public synchronized boolean removeRecord(int appWidgetId) {
         if (!records.containsKey(appWidgetId)) return true;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
