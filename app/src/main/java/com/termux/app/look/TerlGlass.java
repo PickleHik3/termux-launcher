@@ -1,0 +1,68 @@
+package com.termux.app.look;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.chrome.SheetGlass;
+
+/**
+ * The one resolver every Terl glass takes its numbers from (the control bar, the sheets, windows,
+ * the bar's palette): the Terl look in, what a surface wears out. Nothing here reads v1's look
+ * grid. A surface wears its own Opacity and Blur only where {@link TerlSurface#acceptsOwn}
+ * allows it, else the Look's; the sheets' Opacity is floored at {@link SheetGlass#OPACITY_FLOOR_PERCENT};
+ * the Home widgets never hold an own value and get no floor. Grain is the Blur stop's, and the
+ * Tint colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
+ */
+public final class TerlGlass {
+
+    private TerlGlass() { }
+
+    /** What one surface wears now. */
+    public static final class Worn {
+        /** The tint's opacity, percent (a sheet's already floored). */
+        public final int opacityPercent;
+        /** The Blur radius, dp: one of Frost's stops. */
+        public final int blurDp;
+        /** The grain, percent: the Blur stop's. */
+        public final int grainPercent;
+        /** The Tint colour's hue name ({@link TerlLookStore#TINTS}), or null for Auto. */
+        @Nullable public final String tintHue;
+        /** How much of the accent the glass mixes in, percent. */
+        public final int tintAmountPercent;
+        /** Global's corner radius, dp. */
+        public final int cornersDp;
+        /** The material's own rim: always on under Terl. */
+        public final boolean rim;
+
+        Worn(int opacityPercent, int blurDp, int grainPercent, @Nullable String tintHue,
+             int tintAmountPercent, int cornersDp, boolean rim) {
+            this.opacityPercent = opacityPercent;
+            this.blurDp = blurDp;
+            this.grainPercent = grainPercent;
+            this.tintHue = tintHue;
+            this.tintAmountPercent = tintAmountPercent;
+            this.cornersDp = cornersDp;
+            this.rim = rim;
+        }
+    }
+
+    /** A sheet's opacity from the Look's: at or above the sheets' floor. */
+    public static int sheetOpacityPercent(int lookPercent) {
+        return Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, lookPercent);
+    }
+
+    /** What {@code surface} wears under {@code look}. */
+    @NonNull
+    public static Worn resolve(@NonNull TerlSurface surface, @NonNull TerlLookStore look) {
+        // Own values only where the surface may hold one; the Look's number otherwise.
+        int opacity = surface.acceptsOwn ? look.value(surface, TerlProperty.OPACITY)
+            : look.global(TerlProperty.OPACITY);
+        int blur = surface.acceptsOwn ? look.value(surface, TerlProperty.BLUR)
+            : look.global(TerlProperty.BLUR);
+        if (surface == TerlSurface.SHEETS) opacity = sheetOpacityPercent(opacity);
+        String tint = look.tint();
+        String hue = TerlLookStore.tintAmountPercent(tint) == 0 ? null : tint;
+        return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), hue,
+            look.tintAmountPercent(), look.cornerRadiusDp(), true);
+    }
+}
