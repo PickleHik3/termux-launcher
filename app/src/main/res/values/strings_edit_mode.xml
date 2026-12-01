@@ -44,6 +44,8 @@
     <string name="edit_mode_tint_tertiary">Wallpaper colour 3</string>
     <string name="edit_mode_section_custom">Custom look</string>
     <string name="edit_mode_section_shape">Shape</string>
+    <string name="edit_mode_section_refraction">Refraction</string>
+    <string name="edit_mode_section_reading">Reading</string>
     <string name="edit_mode_tint_amount">Tint</string>
     <string name="edit_mode_depth">Depth</string>
     <string name="edit_mode_shine">Shine</string>

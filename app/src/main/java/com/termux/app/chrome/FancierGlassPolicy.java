@@ -49,6 +49,15 @@ public final class FancierGlassPolicy {
         return flippable(sdkInt, managedWallpaperOnScreen) && toggleOn;
     }
 
+    /**
+     * Whether edit mode's Global card offers Depth and Shine (#500): the switch is on, on a phone
+     * that can refract. The wallpaper is left out on purpose: the values are kept for when it is
+     * one set from the launcher again. Off, the section is absent, not disabled.
+     */
+    public static boolean depthAndShineOffered(int sdkInt, boolean toggleOn) {
+        return offered(sdkInt) && toggleOn;
+    }
+
     /** Why the glass does not refract now, as the editor tells the user. */
     public enum Off {
         /** It refracts. */

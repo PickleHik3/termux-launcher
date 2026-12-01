@@ -16470,6 +16470,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             openSettingsHome();
         }
 
+        // Depth and Shine stand on the Global card only while Glass refraction is on (#500).
+        @Override public boolean refractionTunable() {
+            return com.termux.app.chrome.FancierGlassPolicy.depthAndShineOffered(Build.VERSION.SDK_INT,
+                mPreferences != null && mPreferences.isFancierGlassEnabled());
+        }
+
         @NonNull @Override public List<com.termux.app.editmode.EditOutlines.Window> windowsOnScreen() {
             List<com.termux.app.editmode.EditOutlines.Window> windows = new ArrayList<>();
             if (mTilingDesktop == null) return windows;
@@ -17006,9 +17012,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
 
-    /** Whether the Windows or Keyboard card shows the preference {@code key} (beside the window look's). */
+    /** Whether the Windows, Keyboard or Global card shows the preference {@code key} (beside the window look's). */
     private static boolean editModeCardReads(@NonNull String key) {
         return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
+            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_EXTRA_KEYS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)

@@ -77,6 +77,8 @@ public class EditModeLooksCardsTest {
         return bitmap;
     }
     private boolean settingsOpened;
+    /** Settings › Workspace › Glass refraction, as the host reads it. */
+    private boolean refraction = true;
     private final Map<String, Object> keyed = new HashMap<>();
     private int columns = 4;
 
@@ -158,6 +160,7 @@ public class EditModeLooksCardsTest {
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
             @Override public void openSettings() { settingsOpened = true; }
+            @Override public boolean refractionTunable() { return refraction; }
         });
     }
 
@@ -410,6 +413,49 @@ public class EditModeLooksCardsTest {
             if (found != null) return found;
         }
         return null;
+    }
+
+    /** #500: Depth and Shine stand in a Refraction section only while Glass refraction is on. */
+    @Test public void refractionIsAbsentWhileGlassRefractionIsOff() {
+        refraction = false;
+        controller.open(Card.GLOBAL);
+        idle();
+        assertNull(labelled(layer, label(R.string.edit_mode_section_refraction)));
+        assertNull("no Depth row, not even a disabled one",
+            findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth)));
+        assertNull(findByDescription(layer, SeekBar.class, label(R.string.edit_mode_shine)));
+        refraction = true;
+        controller.refreshFromOutside();
+        idle();
+        assertNotNull(labelled(layer, label(R.string.edit_mode_section_refraction)));
+        SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
+        assertNotNull("Depth comes back with the switch", depth);
+        assertTrue("Refraction stands below Shape", screenTop(depth)
+            > screenTop(findByDescription(layer, SeekBar.class, label(R.string.edit_mode_margin))));
+    }
+
+    /** #500: Contrast is Global's, under Reading, the one reading control; the Workspace card has none. */
+    @Test public void contrastIsTheGlobalCardsReadingControl() {
+        controller.open(Card.GLOBAL);
+        idle();
+        assertNotNull(labelled(layer, label(R.string.edit_mode_section_reading)));
+        View harder = find(layer, label(R.string.appearance_contrast_harder));
+        assertNotNull("Softer, Default, Harder stand on the Global card", harder);
+        assertNotNull(find(layer, label(R.string.appearance_contrast_softer)));
+        View standard = find(layer, label(R.string.appearance_contrast_default));
+        assertTrue("Default is lit at first", standard.isSelected());
+        harder.performClick();
+        idle();
+        assertEquals("harder", keyed.get(EditSession.Keyed.CONTRAST));
+        assertTrue(harder.isSelected());
+        assertFalse(standard.isSelected());
+        controller.openCard(Card.WINDOWS);
+        idle();
+        View text = find(layer, label(R.string.edit_mode_tab_text));
+        if (text != null) text.performClick();
+        idle();
+        assertNull("the Workspace card's Text tab has no Contrast row",
+            labelled(layer, label(R.string.edit_mode_contrast)));
     }
 
     @Test public void tintOffersAutoAndTheWallpapersColours() {

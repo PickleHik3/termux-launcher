@@ -81,6 +81,9 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.TINT, global, TerlLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));
+        // Reading (#500): Contrast, the one reading control for every surface.
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), global,
+            "terminal.contrast", R.string.edit_mode_contrast));
         list.add(new Control(EditSession.Setting.ICON_PACK, global, null, R.string.edit_mode_icon_pack));
         Control textSize = new Control(EditSession.Setting.TEXT_SIZE, global, "text.size", R.string.edit_mode_text_size);
         textSize.alsoOn = win;
@@ -112,8 +115,6 @@ public final class EditModeControls {
             "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,
             R.string.edit_mode_font));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), win,
-            "terminal.contrast", R.string.edit_mode_contrast));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CURSOR_TRAIL), win, null,
             R.string.edit_mode_cursor_trail));
         // The row shows dp; its config line is the registry's, in px (as terl.conf has always had it).

@@ -257,6 +257,14 @@ public final class EditModeController {
 
         /** Opens Settings. */
         void openSettings();
+
+        /**
+         * Whether the Global card offers Depth and Shine (#500): Settings › Workspace › Glass
+         * refraction is on, on a phone that can refract ({@code FancierGlassPolicy.depthAndShineOffered}).
+         */
+        default boolean refractionTunable() {
+            return true;
+        }
     }
 
     /** The bar's and the keyboard's outline corners, dp, clamped to half their height. */
@@ -423,6 +431,8 @@ public final class EditModeController {
     @Nullable private View mAsk;
     @Nullable private TextView mAskText;
     @Nullable private View mCustomRows;
+    /** The Global card's Refraction section (Depth and Shine), there only while refraction is on (#500). */
+    @Nullable private View mRefractionRows;
     @Nullable private TextView mGlobalChip;
     @NonNull private final List<Chip> mTintChips = new ArrayList<>();
     @NonNull private final List<Chip> mIconPackChips = new ArrayList<>();
@@ -674,6 +684,7 @@ public final class EditModeController {
         mAsk = null;
         mAskText = null;
         mCustomRows = null;
+        mRefractionRows = null;
         mGlobalChip = null;
         mTintChips.clear();
         mIconPackChips.clear();
@@ -1055,6 +1066,26 @@ public final class EditModeController {
                 R.string.edit_mode_margin, () -> keyedNumber(keyed, EditSession.Keyed.MARGIN), true));
         }
 
+        // Refraction (#500): Depth and Shine are app-wide (ADR 0033), written where the Appearance
+        // editor writes them, and there only while Glass refraction is on (absent, not disabled).
+        LinearLayout refraction = new LinearLayout(context);
+        refraction.setOrientation(LinearLayout.VERTICAL);
+        refraction.addView(sectionLabel(context, R.string.edit_mode_section_refraction));
+        mRows.add(addSliderRow(context, refraction, EditSession.Setting.DEPTH, null, null, 0, 100, 1,
+            R.string.edit_mode_percent, R.string.edit_mode_depth, () -> mHost.looks().depth(), true));
+        mRows.add(addSliderRow(context, refraction, EditSession.Setting.SHINE, null, null, 0, 100, 1,
+            R.string.edit_mode_percent, R.string.edit_mode_shine, () -> mHost.looks().shine(), true));
+        card.addView(refraction);
+        mRefractionRows = refraction;
+        setVisible(refraction, refractionTunable());
+
+        // Reading (#500): Contrast, the one reading control for every surface (ADR 0014).
+        if (keyed != null) {
+            card.addView(sectionLabel(context, R.string.edit_mode_section_reading));
+            card.addView(rowLabel(context, R.string.edit_mode_contrast));
+            card.addView(contrastRow(context));
+        }
+
         // Tint colour: Auto, then a dot in each of the wallpaper's colours (the theme takes its
         // accents only from the wallpaper).
         LinearLayout tints = inlineRow(context, card, R.string.edit_mode_tint);
@@ -1072,11 +1103,6 @@ public final class EditModeController {
         }
 
 
-        // Depth and Shine are app-wide (ADR 0033), written where the Appearance editor writes them.
-        mRows.add(addSliderRow(context, card, EditSession.Setting.DEPTH, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_depth, () -> mHost.looks().depth(), true));
-        mRows.add(addSliderRow(context, card, EditSession.Setting.SHINE, null, null, 0, 100, 1,
-            R.string.edit_mode_percent, R.string.edit_mode_shine, () -> mHost.looks().shine(), true));
 
         EditSession.Launcher launcher = mHost.launcher();
         if (launcher != null) {
@@ -2404,12 +2430,6 @@ public final class EditModeController {
         textTab.addView(scrolling(context, fontRow));
         textTab.addView(rowLabel(context, R.string.edit_mode_colour_scheme));
         textTab.addView(scrolling(context, schemeRow(context)));
-        textTab.addView(rowLabel(context, R.string.edit_mode_contrast));
-        textTab.addView(choiceRow(context, mContrastChips, EditSession.Keyed.CONTRAST,
-            new String[] {"softer", "default", "harder"}, new String[] {
-                context.getString(R.string.appearance_contrast_softer),
-                context.getString(R.string.appearance_contrast_default),
-                context.getString(R.string.appearance_contrast_harder)}));
         textTab.addView(rowLabel(context, R.string.edit_mode_cursor));
         textTab.addView(choiceRow(context, mCursorChips, EditSession.Keyed.CURSOR_STYLE,
             new String[] {"block", "bar", "underline"}, new String[] {
@@ -2530,6 +2550,21 @@ public final class EditModeController {
         return row;
     }
 
+    /** Contrast's three choices (#500): Softer, Default and Harder, every surface's reading. */
+    @NonNull
+    private LinearLayout contrastRow(@NonNull Context context) {
+        return choiceRow(context, mContrastChips, EditSession.Keyed.CONTRAST,
+            new String[] {"softer", "default", "harder"}, new String[] {
+                context.getString(R.string.appearance_contrast_softer),
+                context.getString(R.string.appearance_contrast_default),
+                context.getString(R.string.appearance_contrast_harder)});
+    }
+
+    /** Whether the Global card offers Depth and Shine now ({@link LooksHost#refractionTunable}). */
+    private boolean refractionTunable() {
+        return !(mHost instanceof LooksHost) || ((LooksHost) mHost).refractionTunable();
+    }
+
     @NonNull
     private HorizontalScrollView scrolling(@NonNull Context context, @NonNull View row) {
         HorizontalScrollView scroll = new HorizontalScrollView(context);
@@ -2552,7 +2587,6 @@ public final class EditModeController {
         if (mWindowTabChip != null) showChip(mWindowTabChip, !mTextTabShown, accent);
         if (mTextTabChip != null) showChip(mTextTabChip, mTextTabShown, accent);
         for (Chip chip : mRimChips) showKeyedChip(chip, keyed, accent);
-        for (Chip chip : mContrastChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTrailChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mEffectChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mFontChips) showKeyedChip(chip, keyed, accent);
@@ -2628,6 +2662,7 @@ public final class EditModeController {
         if (mGlobalCard == null || mOpenCard != Card.GLOBAL) return;
         String worn = looks.look();
         if (mCustomRows != null) setVisible(mCustomRows, TerlLookStore.CUSTOM.equals(worn));
+        if (mRefractionRows != null) setVisible(mRefractionRows, refractionTunable());
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface,
@@ -2657,6 +2692,8 @@ public final class EditModeController {
             if (TerlLookStore.TINT_AUTO.equals(chip.value)) showChip(chip.view, chosen, accent);
             else showDot(chip.view, tintColour(context, chip.value), chosen, accent);
         }
+        EditSession.Keyed keyed = windowSettings();
+        if (keyed != null) for (Chip chip : mContrastChips) showKeyedChip(chip, keyed, accent);
         EditSession.Launcher launcher = mHost.launcher();
         if (launcher != null) {
             String pack = launcher.iconPack();
