@@ -6,9 +6,10 @@ import androidx.annotation.Nullable;
 import com.termux.app.editmode.EditModeController.Card;
 
 /**
- * Edit mode's strip chips (Keyboard, All glass, Wallpaper, Home, Bar, Windows): each opens its own
+ * Edit mode's strip chips (Keyboard, Global, Wallpaper, Home, Dock, Workspace): each opens its own
  * card, over whatever card is open, so the chips stand beside an open card too; the open card's
- * chip is lit. The Bar and Windows chips stand only where there is a bar or windows.
+ * chip is lit. The Dock and Workspace chips stand only where there is a bar or windows. The names
+ * are #482's (2026-12-01): All glass, Bar and Windows before it.
  *
  * <p>Pure.
  */
@@ -19,7 +20,7 @@ public final class EditStripChips {
     /**
      * Whether {@code chip}'s chip shows: every card's chip stands whatever card is open and whether
      * or not its surface is on screen (the Keyboard's with the keyboard up too, review of round 2),
-     * wherever its surface can be edited ({@code available}: the bar's card has a bar, the Windows
+     * wherever its surface can be edited ({@code available}: the Dock card has a bar, the Workspace
      * card windows).
      */
     public static boolean shown(@NonNull Card chip, boolean available) {
