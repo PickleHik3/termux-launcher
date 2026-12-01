@@ -787,10 +787,13 @@ public final class AppDrawerContentView extends FrameLayout
         mDragOverlay.setVisibility(INVISIBLE);
         addView(mDragOverlay, new LayoutParams(LayoutParams.MATCH_PARENT,
             LayoutParams.MATCH_PARENT));
-        // The lists span the card and the chrome floats over them: the switch, then the capsule,
-        // stand last in Z so rows scroll under both.
-        com.termux.app.window.WindowLayers.raiseWithin(mSectionSwitch);
+        // The lists span the card and the chrome floats over them: the capsule, then its controls,
+        // stand last in Z so rows scroll under them. In Terl's capsule the switch and the clear
+        // button sit inside the pill's rect, so they stand above the pill (and the glass laid
+        // under it), or the pill covers them.
         com.termux.app.window.WindowLayers.raiseWithin(mPill);
+        com.termux.app.window.WindowLayers.raiseWithin(mSectionSwitch);
+        com.termux.app.window.WindowLayers.raiseWithin(mClearButton);
         applyViewType();
     }
 
