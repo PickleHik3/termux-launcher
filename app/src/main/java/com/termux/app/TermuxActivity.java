@@ -2758,6 +2758,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mImeRide.onInsets(insetsCompat.isVisible(Type.ime()));
             hideRestoredSystemImeIfUnasked(insetsCompat.isVisible(Type.ime()));
             mMaximise.noteBars(insetsCompat.isVisible(Type.statusBars()));
+            // In Top, Home starts below the top status bar's band, which the status bar and the
+            // cutout place (#492); posted out of the dispatch, and the wall sets it only when it moved.
+            v.post(this::applyHomeTopInset);
             androidx.core.graphics.Insets gestures = insetsCompat.getInsets(Type.systemGestures());
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
             int mandatory = insetsCompat.getInsets(Type.mandatorySystemGestures()).bottom;
