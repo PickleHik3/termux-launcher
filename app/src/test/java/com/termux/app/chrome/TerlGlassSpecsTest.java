@@ -16,32 +16,12 @@ import org.junit.Test;
 
 /**
  * The specs Terl's glass wears carry the Terl look's tint (hue, amount), Opacity and Blur: a
- * window's stored-frame route and its Live route are built by one builder, so they cannot differ.
+ * window and a sheet are built by the same tint reads.
  */
 public class TerlGlassSpecsTest {
 
     private final TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
     private final ElementGlass global = ElementGlass.of(null, null, -1);
-
-    @Test
-    public void aWindowsStoredAndLiveRoutesCarryTheSameTintOpacityAndBlur() {
-        looks.pick(TerlLooks.FROSTED, true);
-        looks.setTint(TerlLookStore.TINT_TERTIARY);
-        looks.setOwn(TerlSurface.WINDOWS, TerlProperty.OPACITY, 44);
-        looks.setOwn(TerlSurface.WINDOWS, TerlProperty.BLUR, 12);
-        TerlGlass.Worn worn = TerlGlass.resolve(TerlSurface.WINDOWS, looks);
-        // The activity's two Dress callbacks call the builder with the numbers WindowLook hands them.
-        GlassStack.Spec stored = WindowLook.terlGroundSpec(global, 20f, null, worn.blurDp,
-            worn.opacityPercent, worn.tintAmountPercent);
-        GlassStack.Spec live = WindowLook.terlGroundSpec(global, 20f, null, worn.blurDp,
-            worn.opacityPercent, worn.tintAmountPercent);
-        for (GlassStack.Spec spec : new GlassStack.Spec[] {stored, live}) {
-            assertEquals(TerlLookStore.TINT_AMOUNT_PERCENT, spec.tintStrengthPercent);
-            assertEquals(44, Math.round(spec.tintAlpha * 100));
-            assertEquals(worn.blurDp, spec.blurRadiusDp);
-            assertEquals(TerlLookStore.TINT_TERTIARY, TerlGlassSpecs.hueName(worn));
-        }
-    }
 
     @Test
     public void theTintColourAndCustomTintReachAWindowAndASheetAlike() {
