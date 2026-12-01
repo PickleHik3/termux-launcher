@@ -30,6 +30,16 @@ public final class AppDeckGeometry {
 
     /** Draw-time opacity of a reflection; never baked in, so the caller can fade it. */
     public static final float REFLECTION_ALPHA = 0.35f;
+
+    /**
+     * The reflection's opacity for the Dock card's Reflection, 0 (off) to 100 (full), #501: the
+     * default ({@code PeekGlassGeometry.REFLECTION_DEFAULT}, 50) is today's soft glint,
+     * {@link #REFLECTION_ALPHA}; full is twice that.
+     */
+    public static float reflectionAlpha(int strength) {
+        int clamped = Math.max(0, Math.min(100, strength));
+        return REFLECTION_ALPHA * clamped / 50f;
+    }
     /** Reflection height as a share of the icon's. */
     public static final float REFLECTION_HEIGHT = 0.5f;
     public static final float REFLECTION_GAP_DP = 2f;

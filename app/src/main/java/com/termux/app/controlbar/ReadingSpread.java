@@ -37,9 +37,14 @@ public final class ReadingSpread {
 
     /** The line's length at {@code t}: three cells, two gaps, and the weather behind its divider. */
     public static float lineWidthPx(float density, float weatherPx, float t) {
+        return lineWidthPx(density, weatherPx, t, 0f);
+    }
+
+    /** {@link #lineWidthPx(float, float, float)} with each glyph's cell {@code valuePx} longer for its value ({@link ReadingDetail}). */
+    public static float lineWidthPx(float density, float weatherPx, float t, float valuePx) {
         float gap = gapDp(t) * density;
         float cells = (ReadingGlyphLayout.CPU_CELL_DP + ReadingGlyphLayout.RAM_CELL_DP
-            + ReadingGlyphLayout.BATTERY_CELL_DP) * density + 2f * gap;
+            + ReadingGlyphLayout.BATTERY_CELL_DP) * density + 3f * valuePx + 2f * gap;
         if (weatherPx <= 0f) return cells;
         return cells + 2f * gap + ReadingGlyphLayout.DIVIDER_DP * density + weatherPx;
     }
@@ -49,7 +54,13 @@ public final class ReadingSpread {
      * end when that is longer. The line always fits inside it.
      */
     public static float pillWidthPx(float designPx, float density, float weatherPx, float t, float padPx) {
-        return Math.max(designPx, lineWidthPx(density, weatherPx, t) + 2f * padPx);
+        return pillWidthPx(designPx, density, weatherPx, t, padPx, 0f);
+    }
+
+    /** {@link #pillWidthPx(float, float, float, float, float)} with the values' {@code valuePx} per glyph. */
+    public static float pillWidthPx(float designPx, float density, float weatherPx, float t, float padPx,
+                                    float valuePx) {
+        return Math.max(designPx, lineWidthPx(density, weatherPx, t, valuePx) + 2f * padPx);
     }
 
     /**
@@ -62,16 +73,25 @@ public final class ReadingSpread {
 
     /** Writes the cells' places at {@code t} into {@code out} (length {@link #SIZE}), from the line's left edge. */
     public static void layout(@NonNull float[] out, float density, float weatherPx, float t) {
+        layout(out, density, weatherPx, t, 0f);
+    }
+
+    /**
+     * {@link #layout(float[], float, float, float)} with each glyph's cell {@code valuePx} longer:
+     * the glyph keeps the cell's start and its value stands after it.
+     */
+    public static void layout(@NonNull float[] out, float density, float weatherPx, float t, float valuePx) {
         float gap = gapDp(t) * density;
         float cpu = ReadingGlyphLayout.CPU_CELL_DP * density;
         float ram = ReadingGlyphLayout.RAM_CELL_DP * density;
         float battery = ReadingGlyphLayout.BATTERY_CELL_DP * density;
         out[CPU_CENTRE] = cpu / 2f;
-        out[RAM_CENTRE] = cpu + gap + ram / 2f;
-        float batteryLeft = cpu + gap + ram + gap;
+        float ramLeft = cpu + valuePx + gap;
+        out[RAM_CENTRE] = ramLeft + ram / 2f;
+        float batteryLeft = ramLeft + ram + valuePx + gap;
         out[BATTERY_CENTRE] = batteryLeft + battery / 2f;
-        out[DIVIDER_LEFT] = batteryLeft + battery + gap;
+        out[DIVIDER_LEFT] = batteryLeft + battery + valuePx + gap;
         out[WEATHER_LEFT] = out[DIVIDER_LEFT] + ReadingGlyphLayout.DIVIDER_DP * density + gap;
-        out[LINE_WIDTH] = lineWidthPx(density, weatherPx, t);
+        out[LINE_WIDTH] = lineWidthPx(density, weatherPx, t, valuePx);
     }
 }

@@ -105,6 +105,20 @@ public class ControlBarTest {
         assertEquals(Collections.emptyList(), calls);
     }
 
+    /** #485: the Assistant mark before Home 1 goes to the AI page; the numbers to their pages. */
+    @Test public void theAssistantMarkGoesToTheAiPage() {
+        front = Place.home(0);
+        bar.setAiPage(new ControlBar.AiPage() {
+            @Override public boolean on() { return true; }
+            @Override public boolean front() { return false; }
+            @Override public void show() { calls.add("ai"); }
+        });
+        bar.onFrontChanged();
+        bar.onMark(0);
+        bar.onMark(1);
+        assertEquals(Arrays.asList("ai", "home 0"), calls);
+    }
+
     @Test public void holdingTheBarOpensOverview() {
         bar.onBarHeld();
         assertEquals(Collections.singletonList("overview"), calls);
@@ -136,10 +150,6 @@ public class ControlBarTest {
         }
         @Override public boolean toggleFloat(long windowId) { calls.add("float " + windowId); return true; }
         @Override public boolean togglePin(long windowId) { calls.add("pin " + windowId); return true; }
-        @Override public boolean setColumnWidth(long windowId, float fraction) {
-            calls.add("width " + windowId + " " + fraction);
-            return true;
-        }
         @Override public boolean setFullScreen(long windowId, boolean fullScreen) {
             calls.add((fullScreen ? "full screen " : "leave full screen ") + windowId);
             return true;
@@ -154,16 +164,15 @@ public class ControlBarTest {
             calls.add("move " + windowId + " " + place);
             return true;
         }
-        @Override public boolean joinTab(long windowId, long targetId) { calls.add("tab " + windowId + " " + targetId); return true; }
-        @Override public boolean stack(long windowId, long targetId) { calls.add("stack " + windowId + " " + targetId); return true; }
-        @Override public boolean separate(long windowId) { calls.add("separate " + windowId); return true; }
         @Override public void close(long windowId) { calls.add("close " + windowId); }
-        @Override public void editLook(long windowId) { calls.add("editLook " + windowId); }
         @Override public boolean split(long windowId, boolean beside) {
             calls.add("split " + windowId + (beside ? " beside" : " stacked"));
             return true;
         }
         @Override public void rename(long windowId) { calls.add("rename " + windowId); }
+        @Override public void cardShown(long windowId, boolean open) {
+            calls.add((open ? "card open " : "card closed ") + windowId);
+        }
         @Override public boolean reorder(long windowId, long targetId) {
             calls.add("reorder " + windowId + " " + targetId);
             return true;
@@ -181,13 +190,27 @@ public class ControlBarTest {
         return new long[] {shell, app};
     }
 
-    @Test public void eachMenuRowGoesToItsWindowsAction() {
+    @Test public void eachCardPartGoesToItsWindowsAction() {
         long[] w = twoWindows();
         WindowMenu.Subject menu = WindowMenu.subjectOf(stack, w[1], true);
         for (WindowMenu.Row row : menu.flat()) bar.onWindowMenuRow(w[1], row);
-        assertEquals(Arrays.asList("width 2 0.33333334", "width 2 0.5", "width 2 0.6666667", "width 2 1.0",
-            "split 2 beside", "split 2 stacked", "move 2 Workspace 2", "move 2 Home page 1", "float 2", "rename 2",
-            "scale 2"), calls);
+        // The fake stack does not change under the calls: each state tile steps from Tiled.
+        assertEquals(Arrays.asList("rename 2", "maximise 2", "float 2", "full screen 2",
+            "split 2 beside", "split 2 stacked", "minimise 2", "float 2", "pin 2", "scale 2",
+            "move 2 Home page 1", "move 2 Workspace 2", "close 2"), calls);
+    }
+
+    @Test public void aStateTileTakesTheStepsFromWhereTheWindowStands() {
+        long[] w = twoWindows();
+        stack.setFloat(w[1], true);
+        bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).states.get(1));
+        assertEquals("a Float tiles, then maximises", Arrays.asList("float 2", "maximise 2"), calls);
+    }
+
+    @Test public void theLitTileDoesNothing() {
+        long[] w = twoWindows();
+        bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).states.get(0));
+        assertEquals(Collections.emptyList(), calls);
     }
 
     @Test public void aHeldMarkFocusesItsWindowFirst() {
@@ -209,7 +232,7 @@ public class ControlBarTest {
         twoWindows();
         assertEquals(WindowMenu.subjectOf(stack, 1, true).flat().size(), bar.markActions(0).size());
         bar.onMarkAction(0, bar.markActions(0).get(0));
-        assertEquals(Collections.singletonList("width 1 0.33333334"), calls);
+        assertEquals(Collections.singletonList("rename 1"), calls);
     }
 
     @Test public void aCarriedMarkReordersOntoAnotherMarksWindow() {
@@ -222,14 +245,14 @@ public class ControlBarTest {
     @Test public void restoreFromTheMenuGoesToTheWindowAsATapDoes() {
         long[] w = twoWindows();
         stack.setMinimised(w[1], true);
-        bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).rows.get(0));
+        bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).actions.get(2));
         assertEquals(Collections.singletonList("focus " + w[1]), calls);
     }
 
     @Test public void aMenuRowFromStaleRowsIsSpentAndTheRowsAreReadAgain() {
         long[] w = twoWindows();
         WindowMenu.Subject shown = WindowMenu.subjectOf(stack, w[1], true);
-        WindowMenu.Row move = shown.moveRows.get(0);
+        WindowMenu.Row move = shown.sendTo.get(1);
         // A Workspace comes under the card's numbers before the tap.
         stack.moveWindow(w[0], Place.workspace(2));
         windows = stack.workspace(1).windows();
@@ -237,7 +260,7 @@ public class ControlBarTest {
         assertEquals(false, bar.chooseFromMenu(w[1], shown, move));
         assertEquals(Collections.emptyList(), calls);
         assertEquals(true, bar.chooseFromMenu(w[1], WindowMenu.subjectOf(stack, w[1], true),
-            WindowMenu.subjectOf(stack, w[1], true).rows.get(0)));
+            WindowMenu.subjectOf(stack, w[1], true).actions.get(0)));
     }
 
     @Test public void withoutTheListALiftedMarkMovesNothing() {

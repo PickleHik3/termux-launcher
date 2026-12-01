@@ -41,6 +41,9 @@ import com.termux.R;
  */
 public final class AppDrawerSearchPillView extends View {
 
+    /** The focus outline's width: the board's 1.5dp accent ring. */
+    private static final float FOCUS_STROKE_DP = 1.5f;
+
     /** The pill's two taps. Both are display-surface reports; the pill changes nothing itself. */
     public interface Callbacks {
 
@@ -102,6 +105,15 @@ public final class AppDrawerSearchPillView extends View {
     private boolean mGlassShown;
     /** True while a DOWN that landed on the clear affordance is still live. */
     private boolean mClearPressed;
+    /**
+     * Terl's one capsule: the switch or the round clear button (views of their own) stand at the
+     * right end, so the text keeps {@link #mTrailingReservePx} clear and the pill draws no clear
+     * glyph and takes no clear tap of its own.
+     */
+    private boolean mCapsule;
+    private float mTrailingReservePx;
+    /** The field has the keyboard: the accent outline (the capsule's only). */
+    private boolean mFocusOutline;
 
     public AppDrawerSearchPillView(@NonNull Context context) {
         super(context);
@@ -142,6 +154,43 @@ public final class AppDrawerSearchPillView extends View {
 
     public boolean hasQuery() {
         return !mQuery.isEmpty();
+    }
+
+    /**
+     * Stands as Terl's one capsule: the text ends {@code trailingReservePx} before the right edge,
+     * where the switch or the clear button stands, and the pill keeps no clear of its own.
+     */
+    public void setCapsule(boolean capsule, float trailingReservePx) {
+        float reserve = capsule ? Math.max(0f, trailingReservePx) : 0f;
+        if (mCapsule == capsule && mTrailingReservePx == reserve) return;
+        mCapsule = capsule;
+        mTrailingReservePx = reserve;
+        invalidate();
+    }
+
+    /** The capsule wears the accent outline while the field has the keyboard. */
+    public void setFocusOutline(boolean shown) {
+        if (mFocusOutline == shown) return;
+        mFocusOutline = shown;
+        invalidate();
+    }
+
+    public boolean isFocusOutlineShown() {
+        return mFocusOutline;
+    }
+
+    /** The ink the capsule's text is drawn in: solved on the glass, else the scheme's. */
+    public int inkColor() {
+        if (mGlassShown && Color.alpha(mInk) != 0) return mInk;
+        return MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface,
+            ContextCompat.getColor(getContext(), R.color.termux_on_surface));
+    }
+
+    /** The accent the caret, the focus outline and the switch's lit segment wear. */
+    public int accentColor() {
+        if (mGlassShown && Color.alpha(mAccent) != 0) return mAccent;
+        return MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary,
+            ContextCompat.getColor(getContext(), R.color.termux_primary));
     }
 
     /**
@@ -220,16 +269,9 @@ public final class AppDrawerSearchPillView extends View {
         float width = getWidth();
         float height = getHeight();
         if (width <= 0f || height <= 0f) return;
-        int onSurface = MaterialColors.getColor(this,
-            com.google.android.material.R.attr.colorOnSurface,
-            ContextCompat.getColor(getContext(), R.color.termux_on_surface));
-        int accent = MaterialColors.getColor(this,
-            androidx.appcompat.R.attr.colorPrimary,
-            ContextCompat.getColor(getContext(), R.color.termux_primary));
-
         // On glass the ink is the one solved on the ground; without it, the scheme's.
-        if (mGlassShown && Color.alpha(mInk) != 0) onSurface = mInk;
-        if (mGlassShown && Color.alpha(mAccent) != 0) accent = mAccent;
+        int onSurface = inkColor();
+        int accent = accentColor();
         float radius = resolveRadiusPx();
         float inset = mStroke.getStrokeWidth() * 0.5f;
         float left = drawnLeft();
@@ -249,8 +291,18 @@ public final class AppDrawerSearchPillView extends View {
             mFill.setColor(ColorUtils.setAlphaComponent(onSurface, FILL_ALPHA));
             canvas.drawRoundRect(mBounds, radius, radius, mFill);
         }
-        mStroke.setColor(ColorUtils.setAlphaComponent(onSurface, STROKE_ALPHA));
-        canvas.drawRoundRect(mBounds, radius, radius, mStroke);
+        if (mFocusOutline) {
+            float ring = Math.max(1f, FOCUS_STROKE_DP * mDensity);
+            float half = ring * 0.5f;
+            mBounds.set(left + half, half, right - half, height - half);
+            mStroke.setStrokeWidth(ring);
+            mStroke.setColor(accent);
+            canvas.drawRoundRect(mBounds, radius, radius, mStroke);
+            mStroke.setStrokeWidth(Math.max(1f, mDensity));
+        } else {
+            mStroke.setColor(ColorUtils.setAlphaComponent(onSurface, STROKE_ALPHA));
+            canvas.drawRoundRect(mBounds, radius, radius, mStroke);
+        }
 
         float padH = PAD_H_DP * mDensity;
         mText.setTextSize(TEXT_SP * mScaledDensity);
@@ -258,7 +310,7 @@ public final class AppDrawerSearchPillView extends View {
         float baseline = (height * 0.5f) - ((metrics.ascent + metrics.descent) * 0.5f);
         // Leading search glyph at half strength, then the query/hint after a small gap.
         mText.setTextSize(SEARCH_GLYPH_SP * mScaledDensity);
-        mText.setColor(ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
+        mText.setColor(mFocusOutline ? accent : ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
         float glyphWidth = mText.measureText(SEARCH_GLYPH);
         // The glyph rides from the leading edge to the middle of the capsule as it folds.
         float glyphX = left + padH + fold * (((right - left) - glyphWidth) * 0.5f - padH);
@@ -266,7 +318,8 @@ public final class AppDrawerSearchPillView extends View {
         float glyphAdvance = glyphWidth + GLYPH_TO_TEXT_DP * mDensity;
         mText.setTextSize(TEXT_SP * mScaledDensity);
         float textLeft = glyphX + glyphAdvance;
-        float textRight = right - padH - (hasQuery() ? clearWidthPx() : 0f);
+        float textRight = mCapsule ? right - Math.max(padH, mTrailingReservePx)
+            : right - padH - (hasQuery() ? clearWidthPx() : 0f);
         float available = Math.max(0f, textRight - textLeft);
 
         if (!hasQuery()) {
@@ -275,7 +328,7 @@ public final class AppDrawerSearchPillView extends View {
             if (hintFade <= 0f) return;
             mText.setColor(ColorUtils.setAlphaComponent(onSurface,
                 Math.round(HINT_ALPHA * hintFade)));
-            canvas.drawText(ellipsizeStart(mHint, available), textLeft, baseline, mText);
+            canvas.drawText(ellipsizeEnd(mHint, available), textLeft, baseline, mText);
             return;
         }
 
@@ -290,6 +343,8 @@ public final class AppDrawerSearchPillView extends View {
         canvas.drawRect(caretX, baseline + metrics.ascent * 0.86f, caretX + Math.max(1f, mDensity),
             baseline + (metrics.descent * 0.6f), mFill);
 
+        // The capsule's clear button is a view of its own, with its own spoken label.
+        if (mCapsule) return;
         mText.setColor(ColorUtils.setAlphaComponent(onSurface, CLEAR_ALPHA));
         mText.setTextSize(CLEAR_GLYPH_SP * mScaledDensity);
         float clearWidth = mText.measureText(CLEAR_GLYPH);
@@ -298,6 +353,16 @@ public final class AppDrawerSearchPillView extends View {
 
     private float clearWidthPx() {
         return CLEAR_TOUCH_DP * mDensity;
+    }
+
+    /** Cuts an over-long hint at its end, where a cut reads as one. */
+    @NonNull
+    private String ellipsizeEnd(@NonNull String text, float available) {
+        if (available <= 0f || text.isEmpty()) return "";
+        if (mText.measureText(text) <= available) return text;
+        int end = text.length();
+        while (end > 0 && mText.measureText(text.substring(0, end) + "…") > available) end--;
+        return end == 0 ? "" : text.substring(0, end) + "…";
     }
 
     /** Keeps the tail of an over-long query visible: what was typed last is what is being read. */
@@ -342,6 +407,7 @@ public final class AppDrawerSearchPillView extends View {
     }
 
     private boolean isOverClear(float x) {
+        if (mCapsule) return false;
         return x >= drawnRight() - clearWidthPx();
     }
 

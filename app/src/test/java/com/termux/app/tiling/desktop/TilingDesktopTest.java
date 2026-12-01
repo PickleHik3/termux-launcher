@@ -588,7 +588,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         desktop.focusWindow(1);
-        assertTrue(desktop.setWindowWidth(1, 0.5f));
+        // Two thirds, then back to a half.
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_PREVIOUS));
         desktop.focusWindow(2);
         idle();
         int half = bounds(frame(desktop, 1))[2];
@@ -2632,20 +2634,6 @@ public class TilingDesktopTest {
         assertEquals("side by side, two columns", 2, desktop.stack().workspace(1).groups().size());
     }
 
-    @Test public void aThirdFromTheMenuSetsTheWindowToAThirdOfItsSplit() {
-        TilingDesktop desktop = twoRows();
-        int[] half = bounds(frame(desktop, 1));
-        int[] other = bounds(frame(desktop, 2));
-        float gap = other[1] - (half[1] + half[3]);
-
-        assertTrue(desktop.setWindowWidth(1, 1f / 3f));
-        idle();
-
-        int[] third = bounds(frame(desktop, 1));
-        assertEquals((half[3] + other[3]) / 3f, third[3], 2f);
-        assertTrue(gap > 0f);
-    }
-
     @Test public void theFullScreenToolTogglesAndHomeHasNone() {
         TilingDesktop desktop = start();
         assertFalse(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN));
@@ -3797,8 +3785,10 @@ public class TilingDesktopTest {
         assertEquals(1f, frame(desktop, 1).getAlpha(), 0.001f);
     }
 
-    @Test public void aClickOnAPillOpensItAsATapDoes() {
+    @Test public void aClickOnAPillOpensItsCardAsATapDoes() {
         TilingDesktop desktop = twoRows();
+        java.util.List<Long> opened = new java.util.ArrayList<>();
+        desktop.setWindowMenuOpener((id, anchor) -> opened.add(id));
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
         TilingDesktopView.WindowFrame top = frame(desktop, 1);
         int[] at = inRoot(top);
@@ -3811,8 +3801,24 @@ public class TilingDesktopTest {
         idle();
 
         assertEquals("the pill's own tap took the window", 1, desktop.stack().focusedWindowId());
-        assertEquals("and opened it: its controls stand where the pill was", TabStripLayout.ON_CONTROL,
-            top.mTabBar.partAt(top.getWidth() / 2f));
+        assertEquals("and opened its card (#496)", java.util.Collections.singletonList(1L), opened);
+    }
+
+    @Test public void aPillWearsTheAccentWhileItsCardIsOpen() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        assertFalse(top.mTabBar.cardOpen());
+
+        desktop.setWindowCardOpen(1, true);
+        assertTrue("open: the pill wears the accent", top.mTabBar.cardOpen());
+        assertFalse(frame(desktop, 2).mTabBar.cardOpen());
+
+        desktop.setWindowCardOpen(2, true);
+        assertFalse("another window's card took over", top.mTabBar.cardOpen());
+        assertTrue(frame(desktop, 2).mTabBar.cardOpen());
+
+        desktop.setWindowCardOpen(2, false);
+        assertFalse(frame(desktop, 2).mTabBar.cardOpen());
     }
 
     @Test public void aSidewaysScrollOverTheChromePansTheColumns() {

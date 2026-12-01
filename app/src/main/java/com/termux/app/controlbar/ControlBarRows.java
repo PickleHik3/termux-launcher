@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -85,7 +86,7 @@ public final class ControlBarRows {
             Zone.SEARCH)));
     /**
      * A Workspace's one row (spec "The tiling wall"), and its rail with the same stacked: the chip,
-     * the bays' miniatures right after it, the tools, navigation and search; no readings (Android's
+     * the window pips right after it, the tools, navigation and search; no readings (Android's
      * own bar shows them).
      */
     private static final List<List<Zone>> WORKSPACE_ROW_LINES = Collections.singletonList(
@@ -104,15 +105,31 @@ public final class ControlBarRows {
 
     /**
      * {@link #lines(ControlBarForm, boolean)} for the place in front: a Workspace's one row is its
-     * chip, miniatures, tools, navigation and search, with no readings, and its rail holds the same
+     * chip, window pips, tools, navigation and search, with no readings, and its rail holds the same
      * from top to bottom. A Workspace is never in two rows ({@link ControlBarForm#of(boolean,
      * boolean, boolean, boolean, boolean)}).
      */
     @NonNull
     public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home) {
+        return lines(form, reading, home, true);
+    }
+
+    /**
+     * {@link #lines(ControlBarForm, boolean, boolean)} with status's place (#492): on Home, two
+     * rows without status in the dock keep only their bottom row (the app row, navigator and
+     * search); the status row, Home's pages with it, stands in the top bar or nowhere.
+     */
+    @NonNull
+    public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home,
+                                         boolean statusInDock) {
+        if (home && form == ControlBarForm.TWO_ROWS && !statusInDock) return HOME_APP_ROW_LINES;
         if (home || form == ControlBarForm.TWO_ROWS) return lines(form, reading);
         return WORKSPACE_ROW_LINES;
     }
+
+    /** Home's two rows without the status row: the bottom row alone. */
+    private static final List<List<Zone>> HOME_APP_ROW_LINES =
+        Collections.singletonList(TWO_ROW_LINES.get(1));
 
     /** {@link #lines(ControlBarForm)}, without the reading slot when {@code reading} is false. */
     @NonNull
@@ -121,9 +138,12 @@ public final class ControlBarRows {
         return reading ? ONE_ROW_LINES : ONE_ROW_LINES_NO_READING;
     }
 
+    /** The Assistant mark's {@link Mark#target}: the AI page, left of Home 1 (ADR 0043). */
+    public static final long ASSISTANT = -2L;
+
     /** One mark of the top row. */
     public static final class Mark {
-        /** The window's id on a Workspace; the Home page's index on Home. */
+        /** The window's id on a Workspace; the Home page's index on Home, or {@link #ASSISTANT}. */
         public final long target;
         /** The window's kind; null for a Home page's dot. */
         @Nullable public final WindowKind kind;
@@ -133,28 +153,40 @@ public final class ControlBarRows {
         @Nullable public final String name;
         /** A minimised window's mark, drawn dimmed (#425). */
         public final boolean dim;
-        /** The bay its miniature stands in, or -1 (Home's dots, a front without bays). */
-        public final int bay;
-        /** Its pane in that bay, as fractions (left, top, right, bottom); null without a bay. */
-        @Nullable final float[] pane;
+        /**
+         * Its tile in the rows' {@link ControlBarRows#tiles}, which its pip draws filled; -1 for a
+         * window with no tile (minimised, floating, a front without bays) or a Home page's dot.
+         */
+        public final int tile;
+        /** The window's state (#488), drawn on its pip's top right; none for a Home page's dot. */
+        @NonNull public final WindowStateMark state;
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name) {
             this(target, kind, lit, name, false);
         }
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim) {
-            this(target, kind, lit, name, dim, -1, null);
+            this(target, kind, lit, name, dim, -1);
         }
 
-        Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int bay,
-             @Nullable float[] pane) {
+        Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int tile) {
+            this(target, kind, lit, name, dim, tile, WindowStateMark.NONE);
+        }
+
+        Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int tile,
+             @NonNull WindowStateMark state) {
             this.target = target;
             this.kind = kind;
             this.lit = lit;
             this.name = name;
             this.dim = dim;
-            this.bay = bay;
-            this.pane = pane;
+            this.tile = tile;
+            this.state = state;
+        }
+
+        /** Home's mark for the AI page: the Assistant's sparkle before the page numbers. */
+        public boolean isAssistant() {
+            return kind == null && target == ASSISTANT;
         }
 
         @Override
@@ -162,13 +194,13 @@ public final class ControlBarRows {
             if (!(other instanceof Mark)) return false;
             Mark that = (Mark) other;
             return target == that.target && kind == that.kind && lit == that.lit
-                && Objects.equals(name, that.name) && dim == that.dim && bay == that.bay
-                && Arrays.equals(pane, that.pane);
+                && Objects.equals(name, that.name) && dim == that.dim && tile == that.tile
+                && state == that.state;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(target, kind, lit, name, dim, bay) * 31 + Arrays.hashCode(pane);
+            return Objects.hash(target, kind, lit, name, dim, tile, state);
         }
     }
 
@@ -184,8 +216,11 @@ public final class ControlBarRows {
      */
     @Nullable public final String placeName;
     @NonNull public final List<Mark> marks;
-    /** Each bay's width over its height, the marks' {@link Mark#bay} its index; null without bays. */
-    @Nullable public final float[] bayAspects;
+    /**
+     * A Workspace's whole tiling, which every window's pip draws with its own {@link Mark#tile}
+     * filled (#486); null on Home or a front without bays.
+     */
+    @Nullable public final TileMiniature tiles;
     /** The tools for what is in front, before {@link #trailing}. */
     @NonNull public final List<ControlBarTool> tools;
     /** {@link #TRAILING}. */
@@ -203,9 +238,9 @@ public final class ControlBarRows {
     }
 
     private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
-                           @Nullable String placeName, @NonNull List<Mark> marks, @Nullable float[] bayAspects,
+                           @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
                            @NonNull List<ControlBarTool> tools) {
-        this.bayAspects = bayAspects;
+        this.tiles = tiles;
         this.placeName = placeName;
         this.home = home;
         this.workspaceNumber = workspaceNumber;
@@ -225,7 +260,7 @@ public final class ControlBarRows {
         List<ControlBarTool> first = new ArrayList<>(tools.size() + 1);
         first.add(tool);
         for (ControlBarTool other : tools) if (other != tool) first.add(other);
-        return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, bayAspects,
+        return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, tiles,
             Collections.unmodifiableList(first));
     }
 
@@ -253,8 +288,10 @@ public final class ControlBarRows {
         if (front.home) {
             int count = Math.max(1, front.homePageCount);
             int page = Math.max(0, Math.min(count - 1, front.homePage));
-            List<Mark> dots = new ArrayList<>(count);
-            for (int i = 0; i < count; i++) dots.add(new Mark(i, null, i == page, null));
+            List<Mark> dots = new ArrayList<>(count + 1);
+            // The AI page stands left of Home 1 while it is on (ADR 0043), lit when in front.
+            if (front.aiPage) dots.add(new Mark(ASSISTANT, null, front.aiFront, null));
+            for (int i = 0; i < count; i++) dots.add(new Mark(i, null, !front.aiFront && i == page, null));
             List<ControlBarTool> tools = stored == null
                 ? (drawerTool ? HOME_TOOLS_WITH_DRAWER : HOME_TOOLS)
                 : ControlBarToolOrder.resolve(ControlBarToolOrder.Place.HOME, stored.home, drawerTool);
@@ -263,45 +300,37 @@ public final class ControlBarRows {
         List<Mark> marks = new ArrayList<>(front.windows.size());
         WindowKind focusedKind = null;
         for (ControlBarFront.Window window : front.windows) if (window.id == front.focusedId) focusedKind = window.kind;
-        float[] aspects = null;
+        TileMiniature tiles = null;
         if (front.bays.isEmpty()) {
             for (ControlBarFront.Window window : front.windows) {
-                marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised));
+                marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised,
+                    -1, window.state));
             }
         } else {
-            // The bays' miniatures (ADR 0048): each window's pane in its bay, in fill order; a window
-            // in no bay (minimised) stands after them as a dimmed bay of its own.
+            // A pip per window (#486), in the bays' fill order: each draws the whole tiling with its
+            // own tile filled; a window with no tile (minimised, floating) stands after them.
+            tiles = TileMiniature.of(front.bays);
             java.util.Map<Long, ControlBarFront.Window> byId = new java.util.HashMap<>();
             for (ControlBarFront.Window window : front.windows) byId.put(window.id, window);
-            List<Float> ratios = new ArrayList<>();
             java.util.Set<Long> placed = new java.util.HashSet<>();
             for (com.termux.app.tiling.Bays.Shape shape : front.bays) {
-                int bay = ratios.size();
-                boolean any = false;
-                for (int i = 0; i < shape.ids.length; i++) {
-                    ControlBarFront.Window window = byId.get(shape.ids[i]);
-                    if (window == null) continue;
-                    any = true;
-                    placed.add(window.id);
+                for (long id : shape.ids) {
+                    ControlBarFront.Window window = byId.get(id);
+                    if (window == null || !placed.add(id)) continue;
                     marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                        window.minimised, bay, Arrays.copyOfRange(shape.panes, i * 4, i * 4 + 4)));
+                        window.minimised, tiles.tileOf(window.id), window.state));
                 }
-                if (any) ratios.add(shape.aspect);
             }
-            float alone = front.bays.isEmpty() ? 0.5f : front.bays.get(0).aspect;
             for (ControlBarFront.Window window : front.windows) {
                 if (placed.contains(window.id)) continue;
                 marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                    window.minimised, ratios.size(), new float[] {0f, 0f, 1f, 1f}));
-                ratios.add(alone);
+                    window.minimised, -1, window.state));
             }
-            aspects = new float[ratios.size()];
-            for (int i = 0; i < aspects.length; i++) aspects[i] = ratios.get(i);
         }
         // With no window focused the first one's tools stand, as focus falls there.
         if (focusedKind == null && !front.windows.isEmpty()) focusedKind = front.windows.get(0).kind;
         return new ControlBarRows(false, front.workspaceNumber, front.mainKind, front.workspaceName,
-            marks, aspects, toolsFor(focusedKind, stored));
+            marks, tiles, toolsFor(focusedKind, stored));
     }
 
     /**
@@ -322,6 +351,14 @@ public final class ControlBarRows {
         return Collections.unmodifiableList(tools);
     }
 
+    /** How many of the marks are Home pages' numbers: all of Home's but the Assistant's. */
+    public int homePageMarks() {
+        if (!home) return 0;
+        int n = 0;
+        for (Mark mark : marks) if (!mark.isAssistant()) n++;
+        return n;
+    }
+
     /** The lit mark's index, or -1. */
     public int litIndex() {
         for (int i = 0; i < marks.size(); i++) if (marks.get(i).lit) return i;
@@ -334,7 +371,7 @@ public final class ControlBarRows {
         ControlBarRows that = (ControlBarRows) other;
         return home == that.home && workspaceNumber == that.workspaceNumber
             && badgeKind == that.badgeKind && java.util.Objects.equals(placeName, that.placeName)
-            && marks.equals(that.marks) && tools.equals(that.tools) && Arrays.equals(bayAspects, that.bayAspects);
+            && marks.equals(that.marks) && tools.equals(that.tools) && Objects.equals(tiles, that.tiles);
     }
 
     @Override

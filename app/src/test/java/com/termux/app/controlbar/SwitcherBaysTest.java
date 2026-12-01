@@ -70,9 +70,6 @@ public class SwitcherBaysTest {
                 stack.focusWindow(windowId);
                 return true;
             }
-            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
-            @Override public float cornerRadiusPx() { return 0f; }
-            @Override public int ink() { return 0xFFFFFFFF; }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });

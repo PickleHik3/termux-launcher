@@ -42,8 +42,9 @@ public class EditModeControlsTest {
 
     @Test
     public void everyRowAndItsCard() {
-        assertEquals(EditModeController.Card.BAR, EditModeControls.cardOf("bar.margin"));
-        assertEquals(EditModeController.Card.WINDOWS, EditModeControls.cardOf("windows.gap"));
+        assertNull("the Dock has no Margin of its own (#499)", EditModeControls.cardOf("bar.margin"));
+        assertEquals("the one Margin is Global's (#499)",
+            EditModeController.Card.GLOBAL, EditModeControls.cardOf("windows.gap"));
         assertEquals(EditModeController.Card.HOME, EditModeControls.cardOf("home.az_edge"));
         assertEquals(EditModeController.Card.HOME,
             EditModeControls.of(EditSession.Setting.COLUMNS).card);
@@ -148,7 +149,7 @@ public class EditModeControlsTest {
 
     @org.junit.Test public void aRowsTitleNamesItsControlsRegistryId() {
         org.junit.Assert.assertEquals("windows.rim_colour", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_rim_colour));
-        org.junit.Assert.assertEquals("bar.reading", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_reading));
+        org.junit.Assert.assertEquals("bar.status_place", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_status));
         org.junit.Assert.assertNull("Font has no config line", EditModeControls.idOfTitle(com.termux.R.string.edit_mode_font));
         org.junit.Assert.assertNull(EditModeControls.idOfTitle(0));
     }

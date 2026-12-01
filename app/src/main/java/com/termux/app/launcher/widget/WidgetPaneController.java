@@ -280,6 +280,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             @Override public void onPageChangeRequested(int page) { turnByUser(page); }
             @Override public void onWidgetEditCommit() { commitEditSession(); }
             @Override public void onWidgetEditDiscard() { discardEditSession(); }
+            @Override public void onWidgetEditUndo() { undoEditSession(); }
+            @Override public void onWidgetEditRevert() { revertEditSession(); }
+            @Override public void onWidgetEditAddWidget() {
+                // The new widget lands where the picker puts it; the session keeps what it did.
+                commitEditSession();
+                openPicker();
+            }
             @Override public void onWidgetAddPage() { menuAddPage(); }
             @Override public void onFreeAreaVerticalSwipe(boolean up) {
                 host.onHomePaletteSwipe(up);
@@ -345,13 +352,58 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * cells go, so this is the answer for the wheels and the apply.
      */
     @NonNull public WidgetGridCaps gridCaps() {
-        // The screen in its portrait form, not the wall as measured: one grid for both
-        // orientations (ADR 0020 §12), so neither a turn nor a keyboard or sheet shrinking the
-        // wall changes the caps, and nothing reflows. The cells get shorter or narrower instead.
-        // Nor does the icon step: the caps keep room for the largest step's dock.
-        // Turned, the configuration's short side has the status bar and the cutout taken off it,
-        // which is less than the portrait width and would cut a column; so the screen is the one
-        // last read while portrait, and the caps are the portrait caps to the column.
+        // Portrait's caps upright; turned, landscape's on an axis landscape holds its own count
+        // and portrait's on one that follows portrait (ADR 0020 §13), so a landscape that never
+        // set its own draws the grid it always drew.
+        if (orientationGrids == null) return portraitGridCaps();
+        return orientationGrids.drawCaps(isLandscape(), portraitGridCaps(), landscapeGridCaps());
+    }
+
+    /**
+     * The caps of the portrait grid. The screen in its portrait form, not the wall as measured,
+     * so neither a turn nor a keyboard or sheet shrinking the wall changes the caps, and nothing
+     * reflows. The cells get shorter or narrower instead. Nor does the icon step: the caps keep
+     * room for the largest step's dock.
+     */
+    @NonNull public WidgetGridCaps portraitGridCaps() {
+        return WidgetGridCaps.forPortraitWall(portraitScreen(), gridEdgeDp);
+    }
+
+    /** The caps of landscape's own grid, from the same screen turned (ADR 0020 §13). */
+    @NonNull public WidgetGridCaps landscapeGridCaps() {
+        return WidgetGridCaps.forLandscapeWall(portraitScreen(), gridEdgeDp);
+    }
+
+    /**
+     * Home's grid in each orientation, as the store holds it (ADR 0020 §13); null until the
+     * activity's first grid pass, when the portrait caps hold the grid on screen.
+     */
+    @Nullable private HomeOrientationGrids orientationGrids;
+
+    /**
+     * The grids the caps and both orientations' widget sizes are worked out for. The grid on
+     * screen is still put on the wall by {@link #applyWantedGrid}.
+     */
+    public void setOrientationGrids(@Nullable HomeOrientationGrids grids) {
+        orientationGrids = grids;
+    }
+
+    /**
+     * Whether landscape draws the grid portrait does, so it wears portrait's widget layout as it
+     * is; true until the grids are known.
+     */
+    public boolean landscapeSharesPortraitGrid() {
+        return orientationGrids == null
+            || orientationGrids.landscapeSharesPortrait(portraitGridCaps(), landscapeGridCaps());
+    }
+
+    /**
+     * The screen in its portrait form. Turned, the configuration's short side has the status bar
+     * and the cutout taken off it, which is less than the portrait width and would cut a column;
+     * so the screen is the one last read while portrait, and the caps are the portrait caps to
+     * the column.
+     */
+    @NonNull private WidgetGridCaps.PortraitScreen portraitScreen() {
         android.content.res.Configuration config = pane.getResources().getConfiguration();
         WidgetGridCaps.PortraitScreen current = new WidgetGridCaps.PortraitScreen(
             config.screenWidthDp, config.screenHeightDp, statusBarDp(),
@@ -362,7 +414,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (portrait && config.screenWidthDp > 0 && config.screenHeightDp > 0) {
             lastPortraitScreen = current;
         }
-        return WidgetGridCaps.forPortraitWall(screen, gridEdgeDp);
+        return screen;
     }
 
     /**
@@ -418,9 +470,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         float density = res.getDisplayMetrics().density;
         if (config.screenWidthDp <= 0 || config.screenHeightDp <= 0 || density <= 0f) return null;
         WidgetGridDefinition grid = widgets.repository().gridDefinition();
+        int columns = grid.columns, rows = grid.rows + keyboardRows;
+        HomeOrientationGrids grids = orientationGrids;
+        if (grids == null) {
+            return new WidgetOrientationCells.Geometry(config.screenWidthDp,
+                config.screenHeightDp, statusBarDp(), appIcons.style().iconDp, gridEdgeDp,
+                columns, rows, density);
+        }
+        // The orientation on screen as laid out; the other as its grid will be drawn (§13).
+        boolean landscape = isLandscape();
+        WidgetGridCaps portraitCaps = portraitGridCaps(), landscapeCaps = landscapeGridCaps();
+        int otherColumns = grids.drawnColumns(!landscape, portraitCaps, landscapeCaps);
+        int otherRows = grids.drawnRows(!landscape, portraitCaps, landscapeCaps);
         return new WidgetOrientationCells.Geometry(config.screenWidthDp, config.screenHeightDp,
-            statusBarDp(), appIcons.style().iconDp, gridEdgeDp, grid.columns,
-            grid.rows + keyboardRows, density);
+            statusBarDp(), appIcons.style().iconDp, gridEdgeDp,
+            landscape ? otherColumns : columns, landscape ? otherRows : rows,
+            landscape ? columns : otherColumns, landscape ? rows : otherRows, density);
     }
 
     /**
@@ -463,6 +528,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         applyWantedGrid(rows, columns, takenRows);
     }
 
+    /** Set around a change the edit mode's Columns and Rows make: its wall comes back on Revert. */
+    private boolean restorableGridChange;
+
+    /**
+     * Runs {@code change} (a grid pass) so that the wall it reflows is kept, as a cap's cut is,
+     * and returns exactly when the grid is stepped back or the edit is reverted.
+     */
+    public void restorableGridChange(@NonNull Runnable change) {
+        restorableGridChange = true;
+        try {
+            change.run();
+        } finally {
+            restorableGridChange = false;
+        }
+    }
+
     /**
      * The same, with {@code takenRows} of the capped grid given to an always-on keyboard
      * ({@code LauncherWidgetRepository#shrinkGridRows}): the grid is applied that much shorter on
@@ -480,7 +561,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // it stood instead of keeping the reflow.
         int cappedRows = caps.clampRows(rows);
         int cappedColumns = caps.clampColumns(columns);
-        boolean capped = cappedRows < rows || cappedColumns < columns;
+        boolean capped = cappedRows < rows || cappedColumns < columns || restorableGridChange;
         widgets.applyGrid(cappedRows - keyboardRows, cappedColumns, capped);
     }
 
@@ -1416,7 +1497,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private static final float MERGE_TARGET_SCALE = HomeFolderPolicy.MERGE_TARGET_SCALE;
     private final int[] paneLocation = new int[2];
 
-    /** The layout as the edit session found it; the cross on the border tab puts it back. */
+    /**
+     * The layout at one moment of the edit session: where it began (Revert puts it back), and
+     * before each change since (Undo puts back the last).
+     */
     private static final class EditSnapshot {
         @NonNull final List<LauncherWidgetRecord> records;
         final int pageCount;
@@ -1428,9 +1512,52 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             this.pageCount = pageCount;
             this.freshPages = freshPages;
         }
+
+        /** Whether {@code other} holds every widget on the same page and cells, and the same pages. */
+        boolean sameLayout(@NonNull EditSnapshot other) {
+            if (pageCount != other.pageCount || records.size() != other.records.size()) return false;
+            java.util.Map<Integer, LauncherWidgetRecord> theirs = new java.util.HashMap<>();
+            for (LauncherWidgetRecord record : other.records) theirs.put(record.appWidgetId, record);
+            for (LauncherWidgetRecord mine : records) {
+                LauncherWidgetRecord their = theirs.get(mine.appWidgetId);
+                if (their == null || their.page != mine.page || !their.cell.equals(mine.cell)) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     @Nullable private EditSnapshot editSnapshot;
+    /** The layout before each change the session made, oldest first: Undo takes the last. */
+    private final List<EditSnapshot> editHistory = new ArrayList<>();
+    /** The layout when the gesture under way began; a change once it ends is one step of history. */
+    @Nullable private EditSnapshot gestureMark;
+
+    @NonNull private EditSnapshot layoutNow() {
+        LauncherWidgetRepository repository = widgets.repository();
+        return new EditSnapshot(repository.records(), repository.pageCount(),
+            repository.freshPages());
+    }
+
+    /** A move or resize begins: remember the layout it starts from. */
+    private void markGesture() {
+        if (gestureMark == null) gestureMark = layoutNow();
+    }
+
+    /** The gesture ended: if it changed the layout, that is one more step Undo can take back. */
+    private void settleGesture() {
+        EditSnapshot mark = gestureMark;
+        gestureMark = null;
+        if (mark == null || edit == null) return;
+        if (!mark.sameLayout(layoutNow())) editHistory.add(mark);
+        publishEditChanges();
+    }
+
+    /** Tells the pane (and so the edit bar) how many changes the session holds. */
+    private void publishEditChanges() {
+        pane.setWidgetEditChanges(editHistory.size());
+    }
 
     private final WidgetEditOverlayView.Listener overlayListener =
         new WidgetEditOverlayView.Listener() {
@@ -1444,6 +1571,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             @Override public void onMoveDragEnd(boolean canceled) {
                 if (edit != null) endMoveDrag(canceled);
+                settleGesture();
             }
             @Override public void onResizeDrag(@NonNull WidgetEditPolicy.Handle handle,
                                                int desiredEdgePx) {
@@ -1451,9 +1579,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             }
             @Override public void onResizeDragEnd() {
                 if (edit != null) endResizeDrag();
+                settleGesture();
             }
             @Override public void onRemove() {
                 if (edit == null) return;
+                // Only this widget goes: its ID is handed back to Android, and the provider's
+                // app and its data are left alone.
                 int appWidgetId = edit.appWidgetId;
                 exitEditMode();
                 host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
@@ -1547,6 +1678,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.setListener(overlayListener);
         overlay.show(paneBounds(record.cell), horizontal, vertical, editableOutlines(appWidgetId),
             record.isBuiltin() ? builtins.hasSettings(record) : widgets.canReconfigure(appWidgetId));
+        overlay.setSpan(record.cell.columnSpan(), record.cell.rowSpan());
+        WidgetGridDefinition definition = metrics.definition();
+        overlay.setGrid(paneBounds(new WidgetCellRect(0, 0, definition.columns, definition.rows)),
+            definition.columns, definition.rows);
         syncEditSession();
         return true;
     }
@@ -1618,27 +1753,54 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearDisplacementPreview(false);
         edit = null;
         editSnapshot = null;
+        editHistory.clear();
+        gestureMark = null;
+        publishEditChanges();
         iconLiftSession = false;
         pane.hideWidgetEditOverlay();
         syncEditSession();
     }
 
-    /** The tick on the page's border tab. Every change is already saved, so this only closes. */
+    /** The edit bar's Done. Every change is already saved, so this only closes. */
     void commitEditSession() {
         if (edit == null) return;
         exitEditMode();
     }
 
     /**
-     * The cross. Everything the session moved, resized or carried to another page goes back where
-     * it was, pages and all. A widget dropped in the bin does not come back: it was handed to
-     * Android the moment it was dropped, and nothing here still holds it.
+     * Put the layout back as the session found it and close. Everything the session moved, resized
+     * or carried to another page goes back where it was, pages and all.
      */
     void discardEditSession() {
         if (edit == null) return;
         EditSnapshot snapshot = editSnapshot;
         exitEditMode();
-        if (snapshot == null) return;
+        if (snapshot != null) restoreLayout(snapshot);
+    }
+
+    /** The edit bar's Undo: the layout as it stood before the session's last change. */
+    void undoEditSession() {
+        if (edit == null || editHistory.isEmpty()) return;
+        EditSnapshot last = editHistory.remove(editHistory.size() - 1);
+        publishEditChanges();
+        restoreLayout(last);
+    }
+
+    /** The edit bar's Revert: the layout as the session found it; the session stays open. */
+    void revertEditSession() {
+        if (edit == null || editSnapshot == null || editHistory.isEmpty()) return;
+        editHistory.clear();
+        publishEditChanges();
+        restoreLayout(editSnapshot);
+    }
+
+    /**
+     * Puts every widget still here back where {@code snapshot} had it, pages and all, and draws the
+     * page again (which brings an open session's chrome back at its widget's new bounds). A widget
+     * dropped in the bin does not come back: it was handed to Android the moment it was dropped,
+     * and nothing here still holds it.
+     */
+    private void restoreLayout(@NonNull EditSnapshot snapshot) {
         LauncherWidgetRepository repository = widgets.repository();
         // Room for the pages the snapshot knew about before anything is put back on them.
         repository.setPages(Math.max(repository.pageCount(), snapshot.pageCount),
@@ -1676,6 +1838,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void beginMoveDrag(float rawX, float rawY) {
         LauncherWidgetRecord record = widgets.repository().get(edit.appWidgetId);
         if (record == null) { exitEditMode(); return; }
+        markGesture();
         edit.dragStartRawX = rawX;
         edit.dragStartRawY = rawY;
         edit.dragStartBounds = pane.grid().metrics().boundsFor(record.cell);
@@ -3247,11 +3410,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             || handle == WidgetEditPolicy.Handle.RIGHT;
         int gridEdgePx = horizontal ? desiredEdgePx - pane.grid().getLeft()
             : desiredEdgePx - pane.grid().getTop();
+        markGesture();
         edit.resizeCandidate = WidgetEditPolicy.resize(pane.grid().metrics(),
             widgets.repository().recordsOnPage(record.page), edit.appWidgetId, record.cell,
             handle, gridEdgePx, edit.minColumnSpan, edit.minRowSpan,
             edit.maxColumnSpan, edit.maxRowSpan);
         pane.widgetEditOverlay().setFrameBounds(paneBounds(edit.resizeCandidate.rect));
+        pane.widgetEditOverlay().setSpan(edit.resizeCandidate.rect.columnSpan(),
+            edit.resizeCandidate.rect.rowSpan());
         previewDisplacement(edit.resizeCandidate.displaced);
         showRefusal(edit.resizeCandidate.refusedBy, record.page);
     }
@@ -3288,7 +3454,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         clearDisplacementPreview(true);
-        if (record != null) pane.widgetEditOverlay().setFrameBounds(paneBounds(record.cell));
+        if (record != null) {
+            pane.widgetEditOverlay().setFrameBounds(paneBounds(record.cell));
+            pane.widgetEditOverlay().setSpan(record.cell.columnSpan(), record.cell.rowSpan());
+        }
     }
 
     @NonNull private Rect paneBounds(@NonNull WidgetCellRect rect) {

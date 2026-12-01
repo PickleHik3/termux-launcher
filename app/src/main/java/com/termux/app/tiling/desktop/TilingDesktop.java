@@ -18,8 +18,10 @@ import com.termux.R;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.PushPreview;
+import com.termux.app.tiling.KeyboardFold;
 import com.termux.app.tiling.KeyboardRoom;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
@@ -179,6 +181,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
         }
+    }
+
+    /** Where the windows' state marks (#488) come from; the activity lends one. */
+    public interface MarkSource {
+        /** {@code shell}'s state mark, as the terminal's signalling holds it. */
+        @NonNull WindowStateMark shellMark(@NonNull TerminalSession shell);
+
+        /** Linux host window {@code linuxId}'s state mark: an app asking for the user. */
+        @NonNull WindowStateMark linuxMark(long linuxId);
+
+        /**
+         * The desktop rendered: the window the user looks at may have changed, and with it what is
+         * acknowledged. The source answers with {@link #refreshMarks}, coalesced.
+         */
+        void marksMayHaveChanged();
     }
 
     /**
@@ -488,6 +505,88 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return !mStack.current().isHome();
     }
 
+    /** The Workspace last in front (by number, as it stood then), 0 before any was. */
+    private int mLastWorkspace;
+
+    /** The Workspace last in front, or 0 when none has been; it may since have gone or renumbered. */
+    public int lastWorkspace() {
+        return mLastWorkspace;
+    }
+
+    /** How many Workspaces there are, the waiting one included. */
+    public int workspaceCount() {
+        return mStack.workspaceCount();
+    }
+
+    /** Whether Workspace {@code number} holds a window; with {@code terminal}, a terminal window. */
+    public boolean workspaceHolds(int number, boolean terminal) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null || workspace.isEmpty()) return false;
+        if (!terminal) return true;
+        for (TilingWindow window : workspace.windows()) if (window.kind() == WindowKind.SHELL) return true;
+        return false;
+    }
+
+    // ---- state marks (#488) ----------------------------------------------------------------------
+
+    /** The windows wearing a state mark, by id, as {@link #refreshMarks} last read them. */
+    @NonNull private Map<Long, WindowStateMark> mMarks = Collections.emptyMap();
+    @Nullable private MarkSource mMarkSource;
+
+    /** Where the windows' state marks come from (#488); null for none, and every window wears none. */
+    public void setMarkSource(@Nullable MarkSource source) {
+        mMarkSource = source;
+    }
+
+    /** Window {@code windowId}'s state mark (#488), as {@link #refreshMarks} last read it. */
+    @NonNull
+    public WindowStateMark windowMark(long windowId) {
+        WindowStateMark mark = mMarks.get(windowId);
+        return mark == null ? WindowStateMark.NONE : mark;
+    }
+
+    /**
+     * Reads every window's state mark again from the host (a shell's from its pane, a Linux app's
+     * from its host window): the frames and folded tabs that changed draw again, and the control
+     * bar is told, so its pips follow. Nothing happens when no mark changed.
+     */
+    public void refreshMarks() {
+        if (mDestroyed) return;
+        MarkSource source = mMarkSource;
+        Map<Long, WindowStateMark> marks = new HashMap<>();
+        if (source != null) {
+            for (Map.Entry<Long, String> e : mShells.entrySet()) {
+                TerminalSession shell = mHost.liveShell(e.getValue());
+                WindowStateMark mark = shell == null ? WindowStateMark.NONE : source.shellMark(shell);
+                if (mark != WindowStateMark.NONE) marks.put(e.getKey(), mark);
+            }
+        }
+        for (Map.Entry<Long, Long> e : source == null ? Collections.<Map.Entry<Long, Long>>emptySet()
+                : mLinux.entrySet()) {
+            WindowStateMark mark = source.linuxMark(e.getValue());
+            if (mark != WindowStateMark.NONE) marks.put(e.getKey(), mark);
+        }
+        if (marks.equals(mMarks)) return;
+        mMarks = marks;
+        mView.setWindowMarks(marks, mHost.homeFloatLayer());
+        FrontListener listener = mFrontListener;
+        if (listener != null) listener.onFrontChanged();
+    }
+
+    /**
+     * The shell of the window the user is looking at: the focused one of the Workspace in front, a
+     * shell shown (not minimised); null on Home or for another kind. Whether the launcher itself is
+     * on screen is the host's to add.
+     */
+    @Nullable
+    public TerminalSession seenShell() {
+        if (!isWorkspaceInFront()) return null;
+        long id = mStack.focusedWindowId();
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (window == null || window.isMinimised()) return null;
+        return windowShell(id);
+    }
+
     /**
      * The kind of the window in front, or null on Home and in an empty Workspace: the control bar
      * shows a kind's own tools from it.
@@ -773,25 +872,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mView.isResizingGap()) endDragOnChange();
         if (!mStack.setMaximised(windowId, !window.isMaximised())) return false;
         focusChanged();
-        return true;
-    }
-
-    /**
-     * The window menu's Window size: tile {@code windowId} of the Workspace in front takes
-     * {@code fraction} of its split (a third, a half, two thirds), or with 1 pushes its neighbour
-     * aside ({@link Bays#withSize}); false when nothing changed.
-     */
-    public boolean setWindowWidth(long windowId, float fraction) {
-        if (mDestroyed) return false;
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        Bays.State state = workspace == null ? null : mBays.get(workspace);
-        if (state == null) return false;
-        if (mView.isResizingGap()) endDragOnChange();
-        Bays.State next = Bays.withSize(state, windowId, fraction, metrics());
-        if (next == state) return false;
-        mBays.put(workspace, next);
-        render();
-        scheduleSave();
         return true;
     }
 
@@ -2268,6 +2348,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mMenuOpener = opener;
     }
 
+    /** Window {@code windowId}'s card opened ({@code open}) or closed (#496): its pill wears the accent while open. */
+    public void setWindowCardOpen(long windowId, boolean open) {
+        if (mDestroyed) return;
+        mView.setCardOpen(windowId, open);
+    }
+
     @Override
     public void onWindowButton(long windowId, @NonNull TilingTabStrip.Button button,
                                @NonNull android.graphics.Rect anchor) {
@@ -2774,6 +2860,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     private void placeChanged() {
+        Place front = mStack.current();
+        if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
         noteFocusForPictures();
         // Home sets the trackpad aside; a Workspace in front resumes it.
         applyTrackpadMode();
@@ -2834,11 +2922,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mPictures.trim(level);
     }
 
-    /** Hears each picture as it arrives (an open Switcher shows it). */
-    public void setPictureArrival(@Nullable java.util.function.LongConsumer arrival) {
-        mPictures.setArrival(arrival);
-    }
-
     // ---- rendering -------------------------------------------------------------------------------
 
     /**
@@ -2896,10 +2979,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
             // Keyboard up (ADR 0048 §6): laid out for the room with it down, the focused window takes
-            // the room above it and the others are covered, not resized.
-            KeyboardRoom.Covered covered = fullScreen != null || viewport.height <= mRoom.height() + 0.5f ? null
-                : KeyboardRoom.over(shown, state.focused, scroll, mRoom.width(), mRoom.height(),
-                    viewport.gap, mDensity);
+            // the room above it and the others are covered, not resized; or, folding (#487), they
+            // fold into tabs above the dock. Worked out per render and never stored, so keyboard
+            // down gives back the layout as laid out.
+            KeyboardFold.Arranged covered = fullScreen != null ? null
+                : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
+                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity);
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldBays(number, layout, scroll, viewport.width);
@@ -2909,8 +2994,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
             page.setCovers(covered == null ? Collections.<Long, KeyboardRoom.Shown>emptyMap() : covered.covers);
+            page.setFoldTabs(covered == null ? Collections.<KeyboardFold.Tab>emptyList() : covered.tabs,
+                foldTabsOf(covered));
             // Each bay clips its own windows; the edges between them carry the handles (ADR 0048).
-            boolean bayed = fullScreen == null && maxed == layout;
+            // Folded, the focused window stands over every bay.
+            boolean bayed = fullScreen == null && maxed == layout && (covered == null || !covered.folded());
             Map<Long, Integer> bayOf = new HashMap<>();
             if (bayed) for (Bays.Placed p : arranged.placed) bayOf.put(p.id, p.bay);
             page.setBays(arranged.bays, bayOf, bayed && covered == null ? arranged.edges
@@ -2957,6 +3045,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (TilingDesktopView.WindowFrame frame : liveFrames.values()) frame.syncTerminalInset();
         sizeShownTerminalsSoon(liveFrames.keySet());
         applyFocus();
+        MarkSource markSource = mMarkSource;
+        if (markSource != null) markSource.marksMayHaveChanged();
         FrontListener listener = mFrontListener;
         if (listener != null) listener.onFrontChanged();
     }
@@ -3334,6 +3424,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return tabs;
     }
 
+    /** The folded windows' tabs (#487), each named as its header tab is; empty when nothing folds. */
+    @NonNull
+    private Map<Long, TilingTabStrip.Tab> foldTabsOf(@Nullable KeyboardFold.Arranged arranged) {
+        if (arranged == null || !arranged.folded()) return Collections.emptyMap();
+        Map<Long, TilingTabStrip.Tab> tabs = new HashMap<>();
+        for (KeyboardFold.Tab tab : arranged.tabs) {
+            TilingWindow window = mStack.window(tab.windowId);
+            if (window != null) tabs.put(tab.windowId, headerTab(window));
+        }
+        return tabs;
+    }
+
     /**
      * Window {@code window}'s tab: a terminal says its program's title while one runs, else its
      * folder ({@link TabLabels}); a window the user named, and every other kind, says its name.
@@ -3396,6 +3498,58 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mKeyboardUp = up;
     }
 
+    /**
+     * How much of the room the keyboard's move (#490) is taking before the room itself changes:
+     * while the launcher keyboard opens the windows are arranged for the room it lands on from the
+     * move's first frame, so windows that fold into tabs fold during the rise, not after it. 0 at
+     * rest and while it closes.
+     */
+    private float mKeyboardMoveRisePx;
+
+    /**
+     * The launcher keyboard begins to move ({@code controlbar/KeyboardMove}): opening, the windows are
+     * arranged now for the room {@code risePx} shorter that it lands on, the focused one resized
+     * once; closing ({@code risePx} 0) they keep what they have until the room gives it back.
+     */
+    public void beginKeyboardMove(float risePx, int travelPx) {
+        mKeyboardMoveTravelPx = Math.max(0, travelPx);
+        float rise = Math.max(0f, risePx);
+        if (mKeyboardMoveRisePx == rise) return;
+        mKeyboardMoveRisePx = rise;
+        if (!mDestroyed) render();
+    }
+
+    /** The keyboard's height the running move travels over, px; 0 at rest. */
+    private int mKeyboardMoveTravelPx;
+
+    /**
+     * One frame of the keyboard's move: the row of tabs stands {@code riseLeftPx} below its place
+     * at the keyboard-up rest, on the keyboard's top ({@code KeyboardMove#riseLeftPx}).
+     */
+    public void keyboardMoveFrame(float riseLeftPx) {
+        if (mDestroyed || !mView.hasPage(currentLevel())) return;
+        TilingDesktopView.Page page = mView.pageAt(currentLevel());
+        page.setFoldRowOffset(Math.max(0f, riseLeftPx));
+        // Every window's visible bottom, strips and slivers included, ends on the keyboard's top:
+        // a clip, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
+        page.setKeyboardEdge(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
+            mKeyboardMoveTravelPx, riseLeftPx));
+    }
+
+    /** The keyboard's move landed: the room the windows read is the room the view has again. */
+    public void endKeyboardMove() {
+        if (mDestroyed) return;
+        if (mView.hasPage(currentLevel())) {
+            TilingDesktopView.Page page = mView.pageAt(currentLevel());
+            page.setFoldRowOffset(0f);
+            page.setKeyboardEdge(Float.NaN);
+        }
+        mKeyboardMoveTravelPx = 0;
+        if (mKeyboardMoveRisePx == 0f) return;
+        mKeyboardMoveRisePx = 0f;
+        render();
+    }
+
     /** The window menu's Rename: asks for {@code windowId}'s name and gives it; an empty one takes its own title back. */
     public void renameWindowAsked(long windowId) {
         TilingWindow window = mStack.window(windowId);
@@ -3412,12 +3566,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 if (listener != null) listener.onFrontChanged();
             }
         });
-    }
-
-    /** A window's name as its tab and its menu rows show it (the Tab with list). */
-    @NonNull
-    public String tabTitle(@NonNull TilingWindow window) {
-        return tabName(window);
     }
 
     /** A tab's short name: the window's own, its shell's title, else its kind's. */

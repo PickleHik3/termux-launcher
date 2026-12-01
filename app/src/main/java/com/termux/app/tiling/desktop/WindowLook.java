@@ -65,6 +65,12 @@ public final class WindowLook {
 
         /** The app id of Linux window {@code linuxId}; empty while unknown. */
         @NonNull String appIdOf(long linuxId);
+
+        /** What the other windows do when the keyboard opens (#487): fold into tabs unless set. */
+        @NonNull
+        default com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+            return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
+        }
     }
 
     /** The rim colours by name; {@code accent} first. A test holds the list to the declaration's. */
@@ -83,11 +89,15 @@ public final class WindowLook {
         @NonNull @Override public String appIdOf(long linuxId) { return ""; }
     };
 
-    /** Every number the frames wear, as text: equal when nothing about the windows' look changed. */
+    /**
+     * Every number the frames wear, and what the keyboard does to them, as text: equal when nothing
+     * about the windows' look changed.
+     */
     @NonNull
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
-            + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("");
+            + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
+            + look.keyboardMode();
     }
 
     public static int clampOpacity(int percent) {
@@ -160,6 +170,8 @@ public final class WindowLook {
     public static com.termux.app.chrome.GlassStack.Spec groundSpec(
             @NonNull com.termux.app.chrome.GlassStack.Spec global, int blurDp, int tintPercent) {
         return global.withBlur(Math.max(0, blurDp))
+            // The grain moves with Blur: the stop's (#498).
+            .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(Math.max(0, blurDp)))
             .withTintAlpha(Math.max(0, Math.min(100, tintPercent)) / 100f)
             .withRim(false).withOwnOutline(true);
     }

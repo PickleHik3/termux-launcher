@@ -76,12 +76,15 @@ public final class ControlBarView extends View {
         default void onPinnedAppHeld(int index, @NonNull Rect cell) {
         }
 
-        /** A tap on the reading slot: the next reading. */
-        default void onReading() {
+        /**
+         * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
+         * when the status group's glyphs are shown ({@code glyph} is null where none was touched).
+         */
+        default void onReading(@Nullable ReadingKind glyph) {
         }
 
-        /** A hold on the reading slot, whose pill is {@code cell} in the bar: the card of every reading. */
-        default void onReadingHeld(@NonNull Rect cell) {
+        /** A hold on the reading slot, whose pill is {@code cell} in the bar: the status popover. */
+        default void onReadingHeld(@NonNull Rect cell, @Nullable ReadingKind glyph) {
         }
 
         /** A hold on the place badge (a Workspace's number and icon): its menu. */
@@ -236,11 +239,7 @@ public final class ControlBarView extends View {
 
     static final float BADGE_HEIGHT_DP = 32f;
     static final float BADGE_ICON_DP = 17f;
-    static final float MARK_WIDTH_DP = 32f;
     static final float MARK_GAP_DP = 2f;
-    /** A Workspace's bay miniature's height and the gap between two, in dp (ADR 0048). */
-    static final float MINIATURE_HEIGHT_DP = 32f;
-    static final float BAY_GAP_DP = 6f;
     /** How far a lit tool's disc stands in from its target in a Workspace's capsule, in dp. */
     static final float WORKSPACE_LIT_INSET_DP = 4f;
     static final float TOOL_DP = 40f;
@@ -259,6 +258,8 @@ public final class ControlBarView extends View {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     @NonNull private final MarkDrawer mMarks;
+    /** A Workspace's window pips (#486). */
+    @NonNull private final WindowPipDrawer mPips;
     @NonNull private final PlaceDrawer mPlace;
     @NonNull private final ReadingDrawer mReadingDrawer;
     /** The reading pill's text for the form and width, which the drawer draws and layout measures. */
@@ -351,6 +352,12 @@ public final class ControlBarView extends View {
     @Nullable private ReadingValue mReadingValue;
     /** The glyph cluster's numbers: the slot's one object, read at draw; null until it tells. */
     @Nullable private ReadingGlyphs mGlyphs;
+    /** Whether the indicators want their values beside them ({@code bar.reading_detail}, #493). */
+    private boolean mValuesWanted;
+    /** Whether the values stand now: wanted, and the pill holding them fits its line ({@link ReadingDetail}). */
+    private boolean mValuesShown;
+    /** The widest value's width in tabular figures at the reading's size; measured when placed. */
+    private float mValueTextPx;
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
     @NonNull private String mWeatherMeasured = "";
@@ -383,7 +390,7 @@ public final class ControlBarView extends View {
     /** The band the strip stands in across its line: the row's top and bottom, or the rail's left and right. */
     private float mStripBandFrom;
     private float mStripBandTo;
-    /** Whether the strip runs down the rail (a Workspace's miniatures in landscape) rather than along a row. */
+    /** Whether the strip runs down the rail (a Workspace's window pips in landscape) rather than along a row. */
     private boolean mStripRail;
     @NonNull private final List<RectF> mToolCells = new ArrayList<>();
     @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
@@ -396,6 +403,8 @@ public final class ControlBarView extends View {
     /** The bottom row is Home's App deck and tools pill (two rows, on Home, with pinned apps). */
     private boolean mDeckShown;
     @NonNull private final DeckDrawer mDeckDrawer;
+    /** Apps a deck page holds as the Dock card chose (#501); 0 is as many as fit. */
+    private int mAppsPerPage;
     @NonNull private final DeckArtFeed mArtFeed;
     /** The app page in front, kept across every way back to Home but a home press. */
     private int mAppPage;
@@ -419,6 +428,12 @@ public final class ControlBarView extends View {
     @Nullable private ValueAnimator mPressAnimator;
     @Nullable private ValueAnimator mPageAnimator;
     @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
+    /** An app page settling after a swipe: emphasized decelerate (board "Motion", #485). */
+    @NonNull private final PathInterpolator mPageEase = new PathInterpolator(
+        CubicCurve.EMPHASIZED_DECELERATE.x1(), CubicCurve.EMPHASIZED_DECELERATE.y1(),
+        CubicCurve.EMPHASIZED_DECELERATE.x2(), CubicCurve.EMPHASIZED_DECELERATE.y2());
+    /** Home's pages pill's accent thumb (#485): it travels to the page in front. */
+    @NonNull private final PillThumb mPillThumb = new PillThumb();
     /** Reflections drawn: off under battery saver and the system's contrast asks. */
     private boolean mReflections = true;
     @NonNull private final BuiltinWidgetGlass.SystemWatch mSystemWatch;
@@ -458,6 +473,8 @@ public final class ControlBarView extends View {
     private static final int TOUCH_TOOL = 2;
     private static final int TOUCH_PINNED = 3;
     private static final int TOUCH_READING = 4;
+    /** The status glyph the touch on the reading slot went down on; null for none (#494). */
+    @Nullable private ReadingKind mReadingGlyph;
     private static final int TOUCH_BADGE = 5;
     /** The press began on the place badge. */
     private boolean mDownOnBadge;
@@ -516,10 +533,11 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.GPU, icon(R.drawable.ic_ms_developer_board));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
-        mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_ms_cloud));
+        mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
-        mMarks = new MarkDrawer(mKit, mKindIcons, mTools);
+        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
+        mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
@@ -584,7 +602,8 @@ public final class ControlBarView extends View {
         if (rows.equals(mRows)) return;
         // Home and a Workspace are two states: the parts fade over the morph between them.
         boolean placeChanged = mRows == null || mRows.home != rows.home;
-        if (placeChanged) snapshotForMorph();
+        if (placeChanged) beginPlaceMove();
+        moveThumb(mRows, rows);
         mRows = rows;
         if (placeChanged) retargetMorph(true);
         place();
@@ -596,10 +615,45 @@ public final class ControlBarView extends View {
         return mRows;
     }
 
+    /**
+     * Home's page in front changed in the same pill: its thumb travels there on the emphasized
+     * curve, or cross-fades with animation off or reduced motion (#485). A new pill (Home came,
+     * a page or the AI page came or went) or a bar not on screen stands it there at once.
+     */
+    private void moveThumb(@Nullable ControlBarRows before, @NonNull ControlBarRows after) {
+        int lit = after.home ? after.litIndex() : -1;
+        boolean samePill = before != null && before.home && after.home
+            && before.marks.size() == after.marks.size()
+            && before.homePageMarks() == after.homePageMarks();
+        if (!samePill || !isAttachedToWindow() || getHeight() <= 0) {
+            mPillThumb.snap(lit);
+            return;
+        }
+        Context context = getContext();
+        boolean fade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
+            ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
+        long duration = PillThumb.durationMs(fade, com.termux.app.AnimationSpeed.multiplier(context));
+        if (mPillThumb.retarget(lit, android.view.animation.AnimationUtils.currentAnimationTimeMillis(),
+                fade, duration)) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    /** Home's pill thumb, for tests. */
+    @NonNull
+    PillThumb pillThumb() {
+        return mPillThumb;
+    }
+
     /** The bar's shape; nothing happens when it is the one shown. */
     public void setForm(@NonNull ControlBarForm form) {
         if (form == mKit.form) return;
-        snapshotForMorph();
+        // The form that follows a place change (a Workspace is one row) is part of that move: its
+        // leaving parts stay the ones recorded as it began.
+        if (form.isRail() || !placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+            mPlaceStartMs = -1L;
+            snapshotForMorph();
+        }
         mKit.form = form;
         retargetMorph(true);
         place();
@@ -637,7 +691,11 @@ public final class ControlBarView extends View {
      * is placed again only when the temperature's text changes its length.
      */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
+        boolean first = mGlyphs == null;
         mGlyphs = glyphs;
+        // The one glyphs object is shared with the top status bar (#492): only the bar showing it sets its values.
+        if (mReadingShown) glyphs.setValues(mValuesShown);
+        if (first && mValuesWanted) place();
         String weather = glyphs.weather();
         float before = readingRowLength(mReadingValue);
         if (!weather.equals(mWeatherMeasured)) {
@@ -646,6 +704,117 @@ public final class ControlBarView extends View {
         }
         if (readingRowLength(mReadingValue) != before) place();
         invalidate();
+    }
+
+    /**
+     * Whether the indicators want their values beside them (#493). A wish: the bar places again and
+     * shows them only where the pill holding them fits its line; the bar's height never moves.
+     */
+    void setReadingDetail(boolean values) {
+        if (values == mValuesWanted) return;
+        mValuesWanted = values;
+        place();
+        invalidate();
+    }
+
+    /** Apps a deck page holds (#501): 0 is as many as fit; never past what fits. Places again when it moved. */
+    void setAppsPerPage(int apps) {
+        int wanted = Math.max(0, apps);
+        if (wanted == mAppsPerPage) return;
+        mAppsPerPage = wanted;
+        place();
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
+    /** Whether status stands in the dock (#492); without it Home's two rows are the app row alone. */
+    private boolean mStatusInDock = true;
+
+    /** Moves status in or out of the dock: Home's top row comes or goes, and the bar's height with it. */
+    void setStatusInDock(boolean inDock) {
+        if (inDock == mStatusInDock) return;
+        mStatusInDock = inDock;
+        place();
+        requestLayout();
+        invalidate();
+    }
+
+    boolean statusInDock() {
+        return mStatusInDock;
+    }
+
+    /** The reflections' strength under the deck's apps, 0 (off) to 100 (#501); never moves a bound. */
+    void setReflection(int strength) {
+        mDeckDrawer.setReflectionStrength(strength);
+        invalidate();
+    }
+
+    /** The most apps a deck page holds here as last placed; 0 before the deck was placed. */
+    int appsPerPageCapacity() {
+        return mDeck.capacity;
+    }
+
+    /** Whether the values stand beside the glyphs now. */
+    boolean valuesShown() {
+        return mValuesShown;
+    }
+
+    /** How far each glyph's cell grows for its value now; 0 while the glyphs stand alone. */
+    private float valuePx() {
+        return ReadingDetail.valuePx(mValuesShown, dp(1f), mValueTextPx);
+    }
+
+    /**
+     * Decides whether the values stand ({@link ReadingDetail#showValues}): along a row, on the line
+     * holding the reading, when the pill with values at its compact spread fits what the line's
+     * other zones and its filling zone's wanted length leave.
+     */
+    private boolean valuesFit(@NonNull ControlBarRows rows, @NonNull List<List<ControlBarRows.Zone>> lines,
+                              float linePx) {
+        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()) return false;
+        mValueTextPx = valueTextWidth();
+        float density = dp(1f);
+        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
+        float pill = ReadingSpread.pillWidthPx(design, density,
+            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), 1f, dp(ReadingPill.END_PAD_DP),
+            ReadingDetail.valuePx(true, density, mValueTextPx));
+        float tool = dp(TOOL_DP);
+        for (List<ControlBarRows.Zone> line : lines) {
+            if (!line.contains(ControlBarRows.Zone.READING)) continue;
+            int fill = line.lastIndexOf(ControlBarRows.Zone.TOOLS);
+            if (fill < 0) fill = line.lastIndexOf(ControlBarRows.Zone.MARKS);
+            float others = 0f;
+            float fillWant = 0f;
+            for (int i = 0; i < line.size(); i++) {
+                ControlBarRows.Zone zone = line.get(i);
+                if (zone == ControlBarRows.Zone.READING) continue;
+                if (i == fill) fillWant = fillWantPx(rows, zone, tool);
+                else others += zoneLength(rows, zone, false, tool);
+            }
+            return ReadingDetail.showValues(true, false, pill,
+                ReadingDetail.roomPx(linePx, others, fillWant, line.size(), dp(INNER_GAP_DP)));
+        }
+        return false;
+    }
+
+    /** What a line's filling zone wants along a row: Home's page segments packed, or every tool. */
+    private float fillWantPx(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone, float tool) {
+        if (zone == ControlBarRows.Zone.MARKS) {
+            int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+            float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP));
+        }
+        int count = rows.tools.size();
+        return count <= 0 ? 0f : count * tool + (count - 1) * dp(INNER_GAP_DP);
+    }
+
+    /** The widest value ({@link ReadingDetail#WIDEST}) at the reading's size, in tabular figures. */
+    private float valueTextWidth() {
+        String was = mKit.text.getFontFeatureSettings();
+        mKit.text.setFontFeatureSettings(ReadingDetail.TABULAR);
+        float width = readingTextWidth(ReadingDetail.WIDEST);
+        mKit.text.setFontFeatureSettings(was);
+        return width;
     }
 
     /** Whether the pill shows the glyph cluster now. */
@@ -723,6 +892,7 @@ public final class ControlBarView extends View {
     }
 
     public void setInks(int ink, int accent) {
+        refreshSchemeRoles();
         if (mKit.ink == ink && mKit.accent == accent) return;
         boolean accentChanged = mKit.accent != accent;
         mKit.ink = ink;
@@ -734,6 +904,22 @@ public final class ControlBarView extends View {
             askBead();
             mDeckDrawer.invalidateContent();
         }
+        invalidate();
+    }
+
+    /**
+     * Reads the scheme's tertiary and secondary from the bar's theme, which carries the launcher
+     * scheme's palette (wallpaper colours included) when it is active, for the memory and battery
+     * glyph fills (#491). Falls back to the kit's defaults where the theme has none.
+     */
+    private void refreshSchemeRoles() {
+        int tertiary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorTertiary, mKit.tertiary);
+        int secondary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorSecondary, mKit.secondary);
+        if (tertiary == mKit.tertiary && secondary == mKit.secondary) return;
+        mKit.tertiary = tertiary;
+        mKit.secondary = secondary;
         invalidate();
     }
 
@@ -800,7 +986,8 @@ public final class ControlBarView extends View {
     public void setAzBandPx(int px) {
         int band = Math.max(0, px);
         if (band == mAzBandPx) return;
-        snapshotForMorph();
+        // Home's A–Z row comes and goes with Home: part of the place move, whose record stands.
+        if (!placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) snapshotForMorph();
         mAzBandPx = band;
         retargetMorph(true);
         place();
@@ -893,9 +1080,12 @@ public final class ControlBarView extends View {
             mMorph = new ControlBarMorph.Run(target);
         } else {
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
+            boolean moving = placeMoving(now);
             boolean jump = !isAttachedToWindow() || getHeight() <= 0
-                || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext());
-            mMorph.retarget(target, now, jump);
+                || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
+                || (moving && mPlaceFade);
+            // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
+            mMorph.retarget(target, now, jump, moving ? PlaceMorph.CURVE : null);
             if (jump) endMorphDrawing();
             if (!mMorph.doneAt(now)) postMorphFrame();
         }
@@ -933,6 +1123,10 @@ public final class ControlBarView extends View {
 
     /** The row's top in the view, px: the cells stand bottom-anchored in the state's room. */
     float contentTopPx() {
+        // Between Home and a Workspace the rows ride the outline's top (PlaceMorph).
+        if (mSnapShown && placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+            return PlaceMorph.rowTopPx(getHeight(), outlineHeightPx());
+        }
         return ControlBarCrossfade.nodeTopPx(getHeight(), mRoomPx);
     }
 
@@ -995,6 +1189,7 @@ public final class ControlBarView extends View {
 
     /** Lands any morph at once: the fail-safe when frames stop (detached). */
     private void landMorph() {
+        mPlaceStartMs = -1L;
         if (mMorphAnimator != null) mMorphAnimator.cancel();
         if (mMorph == null) return;
         boolean was = !mMorph.doneAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
@@ -1005,7 +1200,138 @@ public final class ControlBarView extends View {
     }
 
     private void endMorphDrawing() {
+        // A place move keeps its leaving parts to its own end (its fade outlasts a jumped height).
+        if (placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) return;
         mSnapShown = false;
+    }
+
+    // ---- one dock between Home and a Workspace (PlaceMorph, #489) ------------------------------
+
+    /** When the move between Home and a Workspace began, on the animation clock, ms; -1 for none. */
+    private long mPlaceStartMs = -1L;
+    /** Whether the move is a short cross-fade in place (Animation speed off, Reduce motion). */
+    private boolean mPlaceFade;
+    /** Whether the leaving pill's track and thumb are the move's to draw ({@link #mFromTrack}). */
+    private boolean mPlaceFrom;
+    /** The leaving pill's track and thumb, the arriving one's, and the one drawn now, in room px. */
+    @NonNull private final float[] mFromTrack = new float[4];
+    @NonNull private final float[] mFromThumb = new float[4];
+    @NonNull private final float[] mToTrack = new float[4];
+    @NonNull private final float[] mToThumb = new float[4];
+    @NonNull private final float[] mPillNow = new float[4];
+    @NonNull private final float[] mPillAlong = new float[2];
+    @NonNull private final RectF mPillRect = new RectF();
+    @NonNull private final Paint mPlaceThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** What drawContent's pill draws: its own track and thumb, and its lit pip's share of the on-accent ink. */
+    private boolean mPillChrome = true;
+    private float mPillLitInk = 1f;
+
+    /** Whether the move between Home and a Workspace runs at {@code now}. */
+    boolean placeMoving(long now) {
+        return mPlaceStartMs >= 0L && PlaceMorph.runningAt(now - mPlaceStartMs, mPlaceFade);
+    }
+
+    /**
+     * Home came in front or went (#489): one dock changes height in place. What it shows now is
+     * recorded once to fade out; the pill's track and thumb are left out of the record, for the
+     * move to draw one of each from this pill to the next. A rail, a bar not on screen or a first
+     * front have no move.
+     */
+    private void beginPlaceMove() {
+        mPlaceStartMs = -1L;
+        if (mRows == null || mKit.form.isRail()) {
+            snapshotForMorph();
+            return;
+        }
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        Context context = getContext();
+        mPlaceFade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
+            ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
+        mPlaceFrom = !mPlaceFade && pillNow(mFromTrack, mFromThumb, now);
+        mPillChrome = !mPlaceFrom;
+        mPillLitInk = 1f;
+        try {
+            snapshotForMorph();
+        } finally {
+            mPillChrome = true;
+        }
+        if (!mSnapShown) return;
+        mPlaceStartMs = now;
+        postInvalidateOnAnimation();
+    }
+
+    /** The pill the bar shows now, its track and thumb in room px; false with none to move. */
+    private boolean pillNow(@NonNull float[] track, @NonNull float[] thumb, long now) {
+        ControlBarRows rows = mRows;
+        if (rows == null || mStripRail) return false;
+        if (rows.home) {
+            return PlaceMorph.pagesPill(mStrip, mStripStart, mStripBandFrom, mStripBandTo,
+                mPillThumb.slotAt(now), mKit.density, track, thumb, mPillAlong);
+        }
+        return PlaceMorph.windowPill(mStrip, rows.marks.size(), mStripStart, mStripBandFrom, mStripBandTo,
+            rows.litIndex(), mKit.density, track, thumb);
+    }
+
+    /**
+     * A frame of the move: the rows ride the outline's top; one pill track and one accent thumb go
+     * from the leaving pill's to the arriving one's, the leaving parts (recorded once) fade out
+     * over it and the arriving ones fade in. Without an arriving pill the leaving track and thumb
+     * fade with their parts.
+     */
+    @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.Q)
+    private void drawPlaceMove(@NonNull android.graphics.RecordingCanvas canvas, long now) {
+        long elapsed = now - mPlaceStartMs;
+        boolean fade = mPlaceFade;
+        float progress = PlaceMorph.progress(elapsed, fade);
+        float leavingAlpha = PlaceMorph.leavingAlpha(elapsed, fade);
+        boolean travels = mPlaceFrom && pillNow(mToTrack, mToThumb, now);
+        int save = canvas.save();
+        canvas.translate(0f, PlaceMorph.rowTopPx(getHeight(), outlineHeightPx()));
+        if (travels) {
+            PlaceMorph.lerp(mFromTrack, mToTrack, progress, mPillNow);
+            drawPillTrack(canvas, mPillNow);
+            PlaceMorph.lerp(mFromThumb, mToThumb, progress, mPillNow);
+            drawPillThumb(canvas, mPillNow);
+        } else if (mPlaceFrom && leavingAlpha > 0f) {
+            int layer = canvas.saveLayerAlpha(mFromTrack[0], mFromTrack[1], mFromTrack[2], mFromTrack[3],
+                Math.round(255f * leavingAlpha));
+            drawPillTrack(canvas, mFromTrack);
+            drawPillThumb(canvas, mFromThumb);
+            canvas.restoreToCount(layer);
+        }
+        android.graphics.RenderNode leaving = (android.graphics.RenderNode) mSnapNode;
+        leaving.setAlpha(leavingAlpha);
+        canvas.drawRenderNode(leaving);
+        if (mFreshNode == null) mFreshNode = new android.graphics.RenderNode("control-bar-arriving");
+        android.graphics.RenderNode arriving = (android.graphics.RenderNode) mFreshNode;
+        int room = Math.max(1, contentHeightPx());
+        arriving.setPosition(0, 0, getWidth(), room);
+        android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
+        mPillChrome = !travels;
+        mPillLitInk = travels ? PlaceMorph.CURVE.at(progress) : 1f;
+        try {
+            drawContent(fresh);
+        } finally {
+            mPillChrome = true;
+            mPillLitInk = 1f;
+            arriving.endRecording();
+        }
+        arriving.setAlpha(PlaceMorph.arrivingAlpha(elapsed, fade));
+        canvas.drawRenderNode(arriving);
+        canvas.restoreToCount(save);
+    }
+
+    private void drawPillTrack(@NonNull Canvas canvas, @NonNull float[] edges) {
+        mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
+        mKit.capsule.draw(canvas, mPillRect, mPillRect.height() / 2f, mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
+    }
+
+    private void drawPillThumb(@NonNull Canvas canvas, @NonNull float[] edges) {
+        mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
+        float corner = PlaceMorph.cornerPx(mPillRect.width(), mPillRect.height());
+        mPlaceThumbPaint.setColor(mKit.accent);
+        canvas.drawRoundRect(mPillRect, corner, corner, mPlaceThumbPaint);
     }
 
     /**
@@ -1070,11 +1396,16 @@ public final class ControlBarView extends View {
         mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
-        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home);
+        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home,
+            mStatusInDock);
+        // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
+        mValuesShown = valuesFit(rows, lines, width - 2f * dp(SIDE_PAD_DP));
+        mReadingDrawer.setValuePx(valuePx());
+        if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown);
         if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);
-            // The rail's inner breadth, between its padding: the band its miniatures stand in.
+            // The rail's inner breadth, between its padding: the band its window pips stand in.
             float inner = Math.max(0f, width - 2 * dp(ControlBarPlacement.PAD_DP));
             float tool = Math.min(dp(TOOL_DP), inner);
             mStripBandFrom = (width - inner) / 2f;
@@ -1170,7 +1501,7 @@ public final class ControlBarView extends View {
             if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
         }
         mDeck.place(start + leading * (tool + gap), end, rowTop, rowBottom, tool, gap, pillCells,
-            mPinned.size(), mKit.density);
+            mPinned.size(), mKit.density, mAppsPerPage);
         float cy = mDeck.iconCentreY;
         float at = start;
         for (ControlBarTool each : rows.tools) {
@@ -1292,7 +1623,8 @@ public final class ControlBarView extends View {
     private float readingPillWidthPx(float designPx, float t) {
         float density = dp(1f);
         return ReadingSpread.pillWidthPx(designPx, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP));
+            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
+            valuePx());
     }
 
     /**
@@ -1357,12 +1689,11 @@ public final class ControlBarView extends View {
                 if (vertical) return dp(READING_RAIL_DP);
                 return readingRowLength(mReadingValue);
             case MARKS:
-                // A Workspace's miniatures before its tools: their own packed length, at most half
-                // the line (the row's width, the rail's height).
-                if (rows.bayAspects == null) return tool;
+                // A Workspace's pips before its tools: their own packed length, at most half the
+                // line (the row's width, the rail's height).
+                if (rows.home) return tool;
                 float line = vertical ? contentHeightPx() : getWidth();
-                return Math.min(line / 2f, MarkDrawer.bayStrip(rows, miniatureAcross(), dp(BAY_GAP_DP),
-                    Float.MAX_VALUE, vertical).packedLength());
+                return Math.min(line / 2f, WindowPips.packedPx(rows.marks.size(), pipCell(), dp(MARK_GAP_DP)));
             default: return tool;
         }
     }
@@ -1422,12 +1753,8 @@ public final class ControlBarView extends View {
                     mStripRail = vertical;
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
-                    if (rows.bayAspects != null) {
-                        // A Workspace's bays as miniatures in their real shape (ADR 0048).
-                        mStrip = MarkDrawer.bayStrip(rows, miniatureAcross(), dp(BAY_GAP_DP), mStripRoom, vertical);
-                        break;
-                    }
-                    float cell = rows.home ? mMarks.segmentCellPx(rows.marks.size()) : dp(MARK_WIDTH_DP);
+                    // A Workspace's window pips are round, as tall as the Home pages' track (#486).
+                    float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
                     mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
                     break;
                 case TOOLS:
@@ -1501,6 +1828,19 @@ public final class ControlBarView extends View {
             canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
         }
         if (mRows == null) return;
+        if (mPlaceStartMs >= 0L) {
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+            if (mSnapShown && placeMoving(now) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+                    && canvas instanceof android.graphics.RecordingCanvas) {
+                drawPlaceMove((android.graphics.RecordingCanvas) canvas, now);
+                // The move runs on its own clock (a jumped height has no animator): the next frame.
+                postInvalidateOnAnimation();
+                return;
+            }
+            // The move is over: its record goes, and the bar draws as at rest from here.
+            mPlaceStartMs = -1L;
+            mSnapShown = false;
+        }
         float top = contentTopPx();
         if (mSnapShown && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
                 && canvas instanceof android.graphics.RecordingCanvas) {
@@ -1551,7 +1891,16 @@ public final class ControlBarView extends View {
         ControlBarRows rows = mRows;
         if (rows == null) return;
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
-        mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (rows.home) {
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
+                mPillChrome, mPillLitInk);
+            // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
+            if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
+        } else {
+            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
+                mPillChrome, mPillLitInk);
+        }
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
             readingRestT());
         if (mDeckShown) {
@@ -1676,7 +2025,7 @@ public final class ControlBarView extends View {
                 if (mStrip.count() > 0 && inStripBand(x, y)
                         && mSlide.down(mStrip, alongStrip(x, y))) {
                     mTouch = TOUCH_MARKS;
-                    mTouchIndex = mStrip.indexAt(alongStrip(x, y), acrossFraction(x, y));
+                    mTouchIndex = mStrip.indexAt(alongStrip(x, y));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (onMarkRow(x, y)) {
@@ -1707,6 +2056,9 @@ public final class ControlBarView extends View {
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (!mReading.isEmpty() && mReading.contains(x, y)) {
                     mTouch = TOUCH_READING;
+                    // The glyph under the finger is the popover's tab (#494).
+                    mReadingGlyph = ReadingDrawer.glyphsShown(mReadingValue, mGlyphs)
+                        ? mReadingDrawer.glyphAt(x, y) : null;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
                     // Home's badge too: its tap opens the Workspace list (review of round 3).
@@ -1778,7 +2130,7 @@ public final class ControlBarView extends View {
                 // A slide up anywhere else on the bar (the four-arrow button kept its finger
                 // above) is the quick reply's: armed past the slop, it opens once it has travelled
                 // far enough up. Search's slide is the A-Z rail's alone, even when the rail cannot rise.
-                // Down the rail a slide up the miniatures is their own slide, never the quick reply's.
+                // Down the rail a slide up the window pips is their own slide, never the quick reply's.
                 boolean railStrip = mStripRail && (mTouch == TOUCH_MARKS || mTouch == TOUCH_MARK_ROW);
                 if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
                         && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip && replyClaims()) {
@@ -1900,7 +2252,7 @@ public final class ControlBarView extends View {
                     mListener.onPinnedApp(mPinnedFirst + index);
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onReading();
+                    mListener.onReading(mReadingGlyph);
                 } else if (touch == TOUCH_BADGE && mListEnabled) {
                     // A tap on the Workspace chip opens the Workspace list, which stays for a tap.
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -2012,7 +2364,7 @@ public final class ControlBarView extends View {
         if (mTouch == TOUCH_READING) {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            mListener.onReadingHeld(readingCell());
+            mListener.onReadingHeld(readingCell(), mReadingGlyph);
             return;
         }
         if (mTouch != TOUCH_PINNED || mTouchIndex < 0) return;
@@ -2252,7 +2604,7 @@ public final class ControlBarView extends View {
         if (animator != null) return animator;
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
-        animator.setInterpolator(mEase);
+        animator.setInterpolator(mPageEase);
         // The fraction, not the boxed value: a frame allocates nothing.
         animator.addUpdateListener(a -> {
             mPagePos = mPageFrom + (mPageTo - mPageFrom) * a.getAnimatedFraction();
@@ -2363,9 +2715,9 @@ public final class ControlBarView extends View {
         return context.getString(R.string.workspace_list_unnamed, rows.workspaceNumber);
     }
 
-    /** A miniature's breadth across the strip's band ({@link MarkDrawer#miniatureAcrossPx}). */
-    private float miniatureAcross() {
-        return MarkDrawer.miniatureAcrossPx(mStripBandTo - mStripBandFrom, mKit.density);
+    /** A window pip's cell along the strip, square across its band ({@link WindowPips#cellPx}). */
+    private float pipCell() {
+        return WindowPips.cellPx(mStripBandTo - mStripBandFrom, mKit.density);
     }
 
     /** How far along the strip ({@code x}, {@code y}) is from its start: x along a row, y down the rail. */
@@ -2377,17 +2729,6 @@ public final class ControlBarView extends View {
     private boolean inStripBand(float x, float y) {
         float across = mStripRail ? x : y;
         return across >= mStripBandFrom && across <= mStripBandTo;
-    }
-
-    /**
-     * Where ({@code x}, {@code y}) stands across a bay miniature (0 its top on a row or its left
-     * down the rail, 1 the other side), for the pane under a finger.
-     */
-    private float acrossFraction(float x, float y) {
-        float breadth = miniatureAcross();
-        float from = (mStripBandFrom + mStripBandTo) / 2f - breadth / 2f;
-        float across = mStripRail ? x : y;
-        return breadth <= 0f ? 0.5f : Math.max(0f, Math.min(1f, (across - from) / breadth));
     }
 
     /** Mark {@code index}'s cell in view coordinates: its span along the strip, the band across it. */
@@ -2402,7 +2743,7 @@ public final class ControlBarView extends View {
     int virtualViewAt(float x, float y) {
         if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
         if (mStrip.count() > 0 && inStripBand(x, y)) {
-            int mark = mStrip.indexAt(alongStrip(x, y), acrossFraction(x, y));
+            int mark = mStrip.indexAt(alongStrip(x, y));
             if (mark >= 0) return mark;
         }
         if (!mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
@@ -2447,11 +2788,17 @@ public final class ControlBarView extends View {
         }
         if (id < 0 || id >= mStrip.count()) return null;
         ControlBarRows.Mark mark = rows.marks.get(id);
+        if (mark.isAssistant()) return context.getString(R.string.control_bar_assistant_page);
         if (mark.kind == null) {
-            return context.getString(R.string.control_bar_home_page, id + 1, rows.marks.size());
+            return context.getString(R.string.control_bar_home_page, (int) mark.target + 1, rows.homePageMarks());
         }
         String name = mark.name != null && !mark.name.isEmpty() ? mark.name : context.getString(kindLabel(mark.kind));
-        return context.getString(R.string.control_bar_window, name, id + 1, rows.marks.size());
+        String label = context.getString(mark.lit ? R.string.control_bar_window_focused : R.string.control_bar_window,
+            name, id + 1, rows.marks.size());
+        if (mark.state == com.termux.app.terminal.WindowStateMark.NONE) return label;
+        return context.getString(R.string.window_state_spoken, label, context.getString(
+            mark.state == com.termux.app.terminal.WindowStateMark.FINISHED
+                ? R.string.window_state_finished : R.string.window_state_attention));
     }
 
     /** Runs node {@code id}'s tap; false for an id with no node. */
@@ -2467,7 +2814,7 @@ public final class ControlBarView extends View {
             mListener.onListHeldOpen();
             return true;
         }
-        if (id == READING_NODE) mListener.onReading();
+        if (id == READING_NODE) mListener.onReading(null);
         else if (id >= APP_BASE) mListener.onPinnedApp(mPinnedFirst + id - APP_BASE);
         else if (id >= TOOL_BASE) mListener.onTool(mToolOrder.get(id - TOOL_BASE));
         else mListener.onMark(id);
@@ -2665,7 +3012,7 @@ public final class ControlBarView extends View {
             }
             if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && id == READING_NODE
                     && !mReading.isEmpty()) {
-                mListener.onReadingHeld(readingCell());
+                mListener.onReadingHeld(readingCell(), null);
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }

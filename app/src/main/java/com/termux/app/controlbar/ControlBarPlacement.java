@@ -31,11 +31,17 @@ public final class ControlBarPlacement {
     public static final float HOME_HEIGHT_DP = 2 * PAD_DP + ROW_DP + HOME_BOTTOM_ROW_DP;
     /** A Workspace's two-row bar: its padding and both rows, in dp (104). */
     public static final float WORKSPACE_HEIGHT_DP = 2 * PAD_DP + ROW_DP + WORKSPACE_BOTTOM_ROW_DP;
-    /** The margin's default, in dp: the air between the bar and the screen's sides and what it stands on. */
-    public static final int DEFAULT_MARGIN_DP = 6;
-    /** The margin's range, in dp ({@code bar.margin}). */
-    public static final int MIN_MARGIN_DP = 0;
-    public static final int MAX_MARGIN_DP = 24;
+    /**
+     * The margin's default, in dp: the air between the bar and the screen's sides and what it
+     * stands on. The bar's margin is the one Margin (#499), so its default is the Gap's.
+     */
+    public static final int DEFAULT_MARGIN_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP;
+    /** The margin's range, in dp ({@code windows.gap}, the one Margin). */
+    public static final int MIN_MARGIN_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP;
+    public static final int MAX_MARGIN_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP;
 
     /** One row and its padding, in dp: the one-row bar's height and the rail's width. */
     public static final float ONE_ROW_DP = ROW_DP + 2 * PAD_DP;
@@ -80,6 +86,15 @@ public final class ControlBarPlacement {
     }
 
     /**
+     * The bar's margin in dp: the one Margin (#499), the same number the windows keep between
+     * them, inside its range; {@link #DEFAULT_MARGIN_DP} without preferences.
+     */
+    public static int marginDp(
+            @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
+        return clampMarginDp(preferences == null ? DEFAULT_MARGIN_DP : preferences.getTerlMarginDp());
+    }
+
+    /**
      * Whether a margin stands the bar flush: full width, on Android's navigation, with square
      * bottom corners.
      */
@@ -108,7 +123,19 @@ public final class ControlBarPlacement {
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
                                     boolean azRow) {
-        return thicknessDp(form, place) + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
+        return thicknessDp(form, place, azRow, true);
+    }
+
+    /**
+     * {@link #thicknessDp(ControlBarForm, Place, boolean)} with status's place (#492): a two-row
+     * Home dock without status in it is its app row alone
+     * ({@link StatusPlacement#homeDockThicknessDp}); every other form and place is untouched.
+     */
+    public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
+                                    boolean azRow, boolean statusInDock) {
+        float rows = form == ControlBarForm.TWO_ROWS && place == Place.HOME
+            ? StatusPlacement.homeDockThicknessDp(statusInDock) : thicknessDp(form, place);
+        return rows + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
     }
 
     /** Whether {@code form} carries the letters' row it is asked to: a rail stands on a side, never. */
@@ -226,6 +253,29 @@ public final class ControlBarPlacement {
             : keyboardTopPx < 0 ? rowsTopPx : Math.min(rowsTopPx, keyboardTopPx);
         if (top < 0) return 0;
         return Math.min(Math.max(0, heightPx), top);
+    }
+
+    /**
+     * How far down from the window's top the top status bar's band reaches (#492), px: the bar's
+     * top ({@link StatusPlacement#topBarTopPx}), its height and the same gap again below it; 0
+     * when status is not on top. Read once per place or insets change, never per frame.
+     */
+    public static int statusTopBandPx(boolean statusOnTop, int statusBarPx, int cutoutBottomPx, float density) {
+        if (!statusOnTop) return 0;
+        return StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density)
+            + StatusPlacement.topBarHeightPx(density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
+    }
+
+    /**
+     * A Home page's top inset with the top status bar's band ({@link #statusTopBandPx}) over it:
+     * its own inset, or, where the band reaches further below the page's top
+     * ({@code pageTopInWindowPx}), down to the band, so every widget keeps its cell and nothing
+     * sits under the bar. With no band it is exactly its own.
+     */
+    public static int homeTopInsetPx(int ownInsetPx, int statusBandPx, int pageTopInWindowPx) {
+        int own = Math.max(0, ownInsetPx);
+        if (statusBandPx <= 0) return own;
+        return Math.max(own, statusBandPx - Math.max(0, pageTopInWindowPx));
     }
 
     /** A page's bottom inset {@code pageInsetPx} with the bar standing in it: never under the bar. */

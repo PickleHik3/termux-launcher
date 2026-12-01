@@ -69,8 +69,12 @@
         <item quantity="one">%1$d widget</item>
         <item quantity="other">%1$d widgets</item>
     </plurals>
-    <!-- The grid-size tab on the Widgets page while a widget is being edited: columns by rows. -->
+    <!-- A size in widget cells, columns by rows: the grid chip on the widget edit bar, a selected widget's size chip. -->
     <string name="widget_grid_size_tab">%1$d \u00d7 %2$d</string>
+    <!-- The widget edit bar's chips: the picker, and the grid's size (read out for TalkBack). -->
+    <string name="widget_edit_add_chip">Widget</string>
+    <string name="widget_edit_grid_chip_label">Grid, %1$d columns by %2$d rows</string>
+    <string name="widget_edit_help_label">Widget editing help</string>
     <string name="widget_grid_size_separator">\u00d7</string>
     <string name="widget_grid_size_columns">Columns</string>
     <string name="widget_grid_size_rows">Rows</string>
@@ -1044,6 +1048,8 @@
     <string name="app_drawer_search_no_results_label">NO RESULTS</string>
     <string name="app_drawer_search_no_results_title">No apps matched</string>
     <string name="app_drawer_search_no_results_body">Try a shorter word, or search the web instead.</string>
+    <string name="app_drawer_search_clear">Clear search</string>
+    <string name="app_drawer_capsule_no_results">No apps match</string>
     <string name="app_drawer_page_description">Page %1$d of %2$d</string>
     <string name="settings_launcher_search_header">Search</string>
     <string name="settings_app_search_prefix_title">App search prefix</string>
@@ -1178,7 +1184,7 @@
     <string name="status_widget_needs_shizuku_guide">Read the guide</string>
     <string name="status_widget_needs_shizuku_connect">Connect</string>
     <string name="status_widget_needs_shizuku_enable_anyway">Enable anyway</string>
-    <string name="control_bar_description">Control bar</string>
+    <string name="control_bar_description">Dock</string>
     <string name="palette_terl_all_apps">All apps</string>
     <string name="palette_terl_edit_look">Edit look</string>
     <string name="palette_terl_edit_look_hint">Change how Terl looks</string>
@@ -1190,7 +1196,13 @@
     <string name="palette_terl_hint_open">Open</string>
     <string name="control_bar_handle">Raise the control bar</string>
     <string name="control_bar_window">%1$s, window %2$d of %3$d</string>
+    <string name="control_bar_window_focused">%1$s, focused, window %2$d of %3$d</string>
+    <!-- A window's state mark (#488), spoken after its label on its pip, folded tab and frame. -->
+    <string name="window_state_spoken">%1$s, %2$s</string>
+    <string name="window_state_attention">needs attention</string>
+    <string name="window_state_finished">finished</string>
     <string name="control_bar_home_page">Home page %1$d of %2$d</string>
+    <string name="control_bar_assistant_page">Assistant page</string>
     <plurals name="control_bar_app_page">
         <item quantity="one">App page %1$d of %2$d</item>
         <item quantity="other">App page %1$d of %2$d</item>
@@ -1202,6 +1214,8 @@
     <string name="control_bar_workspace_menu">Workspace menu</string>
     <string name="control_bar_workspace_list">Workspace list</string>
     <string name="control_bar_switcher">Switcher</string>
+    <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
+    <string name="switcher_new_workspace">New</string>
     <string name="quick_reply">Quick reply</string>
     <string name="quick_reply_sent">Sent</string>
     <string name="quick_reply_not_sent">Couldn\'t send. Try again.</string>
@@ -1229,52 +1243,33 @@
     <string name="control_bar_reading_media">Media</string>
     <string name="control_bar_reading_charging">Charging</string>
     <string name="control_bar_reading_card">Readings</string>
+    <string name="control_bar_top_status">Home pages and status</string>
     <string name="control_bar_reading_no_media">Nothing playing</string>
-    <string name="window_menu_description">Window menu for %1$s</string>
-    <string name="window_menu_float">Float above tiles</string>
-    <string name="window_menu_tile">Tile</string>
-    <string name="window_menu_pin">Pin to every Workspace</string>
-    <string name="window_menu_unpin">Unpin</string>
-    <string name="window_menu_float_and_pin">Float and pin</string>
-    <string name="window_menu_width">Window size</string>
-    <string name="window_menu_width_third">⅓</string>
-    <string name="window_menu_width_half">½</string>
-    <string name="window_menu_width_two_thirds">⅔</string>
-    <string name="window_menu_width_full">Full</string>
-    <string name="window_menu_width_third_words">One third</string>
-    <string name="window_menu_width_half_words">Half</string>
-    <string name="window_menu_width_two_thirds_words">Two thirds</string>
-    <string name="window_menu_width_full_words">Full</string>
-    <string name="window_menu_full_screen">Full screen</string>
-    <string name="window_menu_leave_full_screen">Leave full screen</string>
+    <string name="window_menu_description">Window card for %1$s</string>
+    <string name="window_card_state_tiled">Tiled</string>
+    <string name="window_card_state_maximised">Maximised</string>
+    <string name="window_card_state_floating">Floating</string>
+    <string name="window_card_state_full_screen">Full screen</string>
+    <string name="window_card_split_beside">Split beside</string>
+    <string name="window_card_split_below">Split below</string>
+    <string name="window_card_pin_all">Pin to all</string>
+    <string name="window_card_pin_all_description">Pin to every Workspace</string>
+    <string name="window_card_send_to">Send to</string>
+    <string name="window_card_send_to_place">Send to %1$s</string>
+    <string name="window_card_here">%1$s, the window is here</string>
+    <string name="window_card_named_workspace">Workspace %1$d, %2$s</string>
+    <string name="window_card_close">Close window</string>
     <string name="window_menu_minimise">Minimise</string>
     <string name="window_menu_restore">Restore</string>
-    <string name="window_menu_maximise">Maximise</string>
-    <string name="window_menu_unmaximise">Restore size</string>
     <string name="window_menu_scale">Scale</string>
-    <string name="window_menu_split_beside">Split side by side</string>
-    <string name="window_menu_split_stacked">Split stacked</string>
     <string name="window_menu_rename">Rename</string>
     <string name="window_menu_rename_title">Window name</string>
     <string name="control_bar_keyboard_pill">Keyboard. Swipe up to show it, down to put it away</string>
     <string name="control_bar_keyboard_pill_show">Show keyboard</string>
     <string name="control_bar_keyboard_pill_hide">Put keyboard away</string>
-    <string name="window_menu_move_list">Send to Workspace</string>
-    <string name="window_menu_tab_list">Tab with…</string>
-    <string name="window_menu_stack_list">Stack into column</string>
-    <string name="window_menu_take_out_tabs">Take out of tabs</string>
-    <string name="window_menu_take_out_stack">Take out of stack</string>
-    <string name="window_menu_edit_look">Edit look</string>
-    <string name="window_menu_close">Close</string>
-    <string name="window_menu_back">Back</string>
     <string name="window_menu_workspace">Workspace %1$d</string>
-    <string name="window_menu_named_workspace">%1$d · %2$s</string>
     <string name="window_menu_new_workspace">New Workspace</string>
     <string name="window_menu_home">Home</string>
-    <string name="window_menu_move_to">Move to %1$s</string>
-    <string name="window_menu_window_mark">%1$d · %2$s</string>
-    <string name="window_menu_tab_with">Tab with %1$s</string>
-    <string name="window_menu_stack_with">Stack with %1$s</string>
     <string name="terl_conf_not_applied">terl.conf not applied</string>
     <string name="terl_conf_too_large">terl.conf is too large to read</string>
     <string name="notice_tap_to_open">tap to open</string>

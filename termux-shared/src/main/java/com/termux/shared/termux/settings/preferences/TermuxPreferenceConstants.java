@@ -183,7 +183,7 @@ public final class TermuxPreferenceConstants {
 
         public static final int MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 2;
 
-        public static final int MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 8;
+        public static final int MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 12;
 
         public static final String KEY_APP_LAUNCHER_WIDGET_GRID_ROWS = "app_launcher_widget_grid_rows";
 
@@ -1617,18 +1617,46 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_TERL_BAR_READING_KIND = "battery";
 
         /**
-         * Under the Terl desktop, the control bar's margin in dp (#452): its air on the sides and
-         * below it. 0 stands the bar flush: full width, on Android's navigation, with square bottom
-         * corners.
+         * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
+         * today's look), or "values", each glyph with its percentage beside it where the dock has
+         * the room; where it has not, the glyphs stand alone.
          */
-        public static final String KEY_TERL_BAR_MARGIN = "terl_bar_margin";
-        public static final int MIN_TERL_BAR_MARGIN = 0;
-        public static final int MAX_TERL_BAR_MARGIN = 24;
-        public static final int DEFAULT_VALUE_TERL_BAR_MARGIN = 6;
+        public static final String KEY_TERL_BAR_READING_DETAIL = "terl_bar_reading_detail";
+        public static final String TERL_BAR_READING_DETAIL_GLYPHS = "glyphs";
+        public static final String TERL_BAR_READING_DETAIL_VALUES = "values";
+        public static final String DEFAULT_VALUE_TERL_BAR_READING_DETAIL = TERL_BAR_READING_DETAIL_GLYPHS;
 
         /**
-         * Under the Terl desktop, the windows' look (#423), every kind alike: the gap between
-         * windows in dp, the focused window's rim (on, in the accent unless a colour is chosen),
+         * How many apps a page of the dock's app row holds (#501): 0, the default and today's
+         * look, is as many as fit; a number is held to what fits the dock on this screen.
+         */
+        public static final String KEY_TERL_BAR_APPS_PER_PAGE = "terl_bar_apps_per_page";
+        public static final int MIN_TERL_BAR_APPS_PER_PAGE = 0;
+        public static final int MAX_TERL_BAR_APPS_PER_PAGE = 12;
+        public static final int DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE = 0;
+
+        /**
+         * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
+         * (one bar under Android's status bar) or "hidden". {@link #KEY_TERL_BAR_STATUS_LAST}
+         * keeps the last place shown, for when Hidden is left.
+         */
+        public static final String KEY_TERL_BAR_STATUS_PLACE = "terl_bar_status_place";
+        public static final String KEY_TERL_BAR_STATUS_LAST = "terl_bar_status_last";
+        public static final String TERL_BAR_STATUS_DOCK = "dock";
+        public static final String TERL_BAR_STATUS_TOP = "top";
+        public static final String TERL_BAR_STATUS_HIDDEN = "hidden";
+        public static final String DEFAULT_VALUE_TERL_BAR_STATUS_PLACE = TERL_BAR_STATUS_DOCK;
+
+        /**
+         * Retired (#499): the control bar's own margin. The one Margin, {@link #KEY_TERL_WINDOWS_GAP},
+         * is the bar's air now; this key is no longer read, and the upgrade to Terl drops it.
+         */
+        public static final String KEY_TERL_BAR_MARGIN = "terl_bar_margin";
+
+        /**
+         * Under the Terl desktop, the windows' look (#423), every kind alike: the one Margin in dp
+         * (#499: the gap between windows and the control bar's air at the screen's edges; 0 stands
+         * the bar flush with square bottom corners), the focused window's rim (on, in the accent unless a colour is chosen),
          * how much an unfocused window is dimmed in percent, and a Linux window's opacity in
          * percent (per app on the app's page; this is the one every app without its own follows).
          */
@@ -1648,6 +1676,16 @@ public final class TermuxPreferenceConstants {
         public static final int MIN_TERL_LINUX_OPACITY = 20;
         public static final int MAX_TERL_LINUX_OPACITY = 100;
         public static final int DEFAULT_VALUE_TERL_LINUX_OPACITY = 100;
+
+        /**
+         * Under the Terl desktop, what the other windows of a tiled Workspace do when the keyboard
+         * opens (#487, {@code windows.keyboard}): {@code fold} (the default) folds them into tabs
+         * above the dock while it is up; {@code stay} keeps them in place, covered.
+         */
+        public static final String KEY_TERL_WINDOWS_KEYBOARD = "terl_windows_keyboard";
+        public static final String TERL_WINDOWS_KEYBOARD_STAY = "stay";
+        public static final String TERL_WINDOWS_KEYBOARD_FOLD = "fold";
+        public static final String DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD = TERL_WINDOWS_KEYBOARD_FOLD;
 
         /**
          * Under the Terl desktop, the tools the control bar's bottom row holds for Home, a

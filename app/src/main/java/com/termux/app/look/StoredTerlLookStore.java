@@ -21,6 +21,8 @@ public final class StoredTerlLookStore implements TerlLookStore {
     static final String KEY_LOOK = PREFIX + "id";
     static final String KEY_CORNERS = PREFIX + "corners";
     static final String KEY_TINT = PREFIX + "tint";
+    /** Custom's Tint amount (#497), beside Custom's Opacity and Blur ({@code custom.<property>}). */
+    static final String KEY_CUSTOM_TINT = PREFIX + "custom.tint";
     /** The Depth position last set, kept while it still writes the stored thickness. */
     static final String KEY_DEPTH_SET = PREFIX + "depth_set";
     static final String KEY_BEND = PREFIX + "bend";
@@ -127,6 +129,7 @@ public final class StoredTerlLookStore implements TerlLookStore {
 
     @Override
     public int tintAmountPercent() {
+        if (CUSTOM.equals(look())) return customTint();
         String tint = tint();
         if (!TINT_AUTO.equals(tint)) return TerlLookStore.tintAmountPercent(tint);
         TerlLookSource.Look worn = preset(look());
@@ -212,7 +215,7 @@ public final class StoredTerlLookStore implements TerlLookStore {
     @Override
     public int value(@NonNull TerlSurface surface, @NonNull TerlProperty property) {
         if (holdsOwn(surface, property)) {
-            return property.clamp(store.getInt(ownKey(surface, property), property.min));
+            return property.fit(store.getInt(ownKey(surface, property), property.min));
         }
         return global(property);
     }
@@ -231,7 +234,7 @@ public final class StoredTerlLookStore implements TerlLookStore {
     @Override
     public boolean setOwn(@NonNull TerlSurface surface, @NonNull TerlProperty property, int value) {
         if (!surface.acceptsOwn) return false;
-        store.putInt(ownKey(surface, property), property.clamp(value));
+        store.putInt(ownKey(surface, property), property.fit(value));
         return true;
     }
 
@@ -246,12 +249,28 @@ public final class StoredTerlLookStore implements TerlLookStore {
         TerlLookSource.Look first = find(lookIds().get(0));
         int fallback = first == null ? property.min
             : property == TerlProperty.OPACITY ? first.opacity : first.blur;
-        return property.clamp(store.getInt(customKey(property), fallback));
+        return property.fit(store.getInt(customKey(property), fallback));
     }
 
     @Override
     public void setCustomValue(@NonNull TerlProperty property, int value) {
-        store.putInt(customKey(property), property.clamp(value));
+        store.putInt(customKey(property), property.fit(value));
+    }
+
+    @Override
+    public int customTint() {
+        // A fresh Custom starts as the first Look, as its Opacity and Blur do.
+        TerlLookSource.Look first = find(lookIds().get(0));
+        return clampTint(store.getInt(KEY_CUSTOM_TINT, first == null ? 0 : first.tintPercent));
+    }
+
+    @Override
+    public void setCustomTint(int percent) {
+        store.putInt(KEY_CUSTOM_TINT, clampTint(percent));
+    }
+
+    private static int clampTint(int percent) {
+        return Math.max(0, Math.min(MAX_CUSTOM_TINT, percent));
     }
 
     @Override

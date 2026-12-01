@@ -90,8 +90,8 @@ public class WidgetGridCapsTest {
     @Test
     public void landscapeSwapsWhatEachAxisCanHold() {
         WidgetGridCaps landscape = WidgetGridCaps.forWall(673f, 386f, 0f);
-        // Ten would fit; the settings range's own ceiling (8) still applies.
-        assertEquals(TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS, landscape.maxColumns);
+        // Ten fit, under the settings range's own ceiling (12).
+        assertEquals(10, landscape.maxColumns);
         assertEquals(6, landscape.maxRows);
     }
 
@@ -167,5 +167,31 @@ public class WidgetGridCapsTest {
         assertEquals(5, WidgetGridCaps.forWall(411f, 760f, 48f).maxColumns);
         assertEquals("the double inset's caps", 3,
             WidgetGridCaps.forWall(411f - 2f * 48f, 760f, 48f).maxColumns);
+    }
+
+    /** ADR 0020 §13: landscape's own grid is capped by the turned walls, from the same screen. */
+    @Test
+    public void landscapeCapsAreTheTurnedPhonesWallsWithTheSideBarAtTheLargestStep() {
+        float w = 411f, h = 860f, status = 24f;
+        WidgetGridCaps turned = WidgetGridCaps.forLandscapeWall(w, h, status, SEEDED_MARGIN_DP);
+        float[] walls = WidgetOrientationCells.wallsDp(new WidgetOrientationCells.Geometry(w, h,
+            status, WidgetGridCaps.largestIconStepDp(), SEEDED_MARGIN_DP, 1, 1, 1f));
+        assertEquals(WidgetGridCaps.forWall(walls[2], walls[3], SEEDED_MARGIN_DP), turned);
+        WidgetGridCaps upright = WidgetGridCaps.forPortraitWall(w, h, status, SEEDED_MARGIN_DP);
+        assertTrue("wider turned", turned.maxColumns > upright.maxColumns);
+        assertTrue("shorter turned", turned.maxRows < upright.maxRows);
+        // Either way round, the same screen gives the same caps.
+        assertEquals(turned, WidgetGridCaps.forLandscapeWall(h, w, status, SEEDED_MARGIN_DP));
+        assertEquals(turned, WidgetGridCaps.forLandscapeWall(
+            new WidgetGridCaps.PortraitScreen(w, h, status, 0L), SEEDED_MARGIN_DP));
+    }
+
+    @Test
+    public void aTabletTurnedKeepsItsDockAlongTheBottom() {
+        float w = 800f, h = 1280f, status = 24f;
+        WidgetGridCaps turned = WidgetGridCaps.forLandscapeWall(w, h, status, 0f);
+        float tall = w - status
+            - WidgetGridCaps.portraitDockChromeDp(WidgetGridCaps.largestIconStepDp());
+        assertEquals(WidgetGridCaps.forWall(h, tall, 0f), turned);
     }
 }

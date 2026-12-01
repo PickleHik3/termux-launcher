@@ -892,31 +892,52 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return kind == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_KIND : kind;
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_MARGIN}. */
-    public int getTerlBarMarginDp() {
-        int margin = SharedPreferenceUtils.getInt(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_MARGIN);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_MARGIN,
-            Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_MARGIN, margin));
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_READING_DETAIL}: glyphs or values. */
+    @NonNull
+    public String getTerlBarReadingDetail() {
+        String detail = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES.equals(detail)
+            ? detail : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS;
     }
 
-    /** Writes the margin, clamped ({@link #getTerlBarMarginDp}). */
-    public void setTerlBarMarginDp(int dp) {
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_APPS_PER_PAGE}: 0 is as many as fit. */
+    public int getTerlBarAppsPerPage() {
+        int apps = SharedPreferenceUtils.getInt(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE,
+            Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, apps));
+    }
+
+    /** Writes {@link #getTerlBarAppsPerPage}. */
+    public void setTerlBarAppsPerPage(int apps) {
         SharedPreferenceUtils.setInt(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_MARGIN,
-                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_MARGIN, dp)), false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, apps)), false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_GAP}. */
-    public int getTerlWindowsGapDp() {
+    /** Writes {@link #getTerlBarReadingDetail}. */
+    public void setTerlBarReadingDetail(@NonNull String detail) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL, detail, false);
+    }
+
+    /**
+     * The one Margin in dp (#499): the gap between windows and the control bar's air at the
+     * screen's edges. Kept under the windows' Gap key, so an install keeps its Gap. See
+     * {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_GAP}.
+     */
+    public int getTerlMarginDp() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP);
         return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v));
     }
 
-    public void setTerlWindowsGapDp(int v) {
+    /** Writes the one Margin, clamped ({@link #getTerlMarginDp}). */
+    public void setTerlMarginDp(int v) {
         SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP,
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v)), false);
     }
@@ -943,6 +964,16 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setTerlLinuxOpacity(int v) {
         SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_LINUX_OPACITY,
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_LINUX_OPACITY, v)), false);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_KEYBOARD}: {@code stay} or {@code fold}. */
+    @NonNull
+    public String getTerlWindowsKeyboard() {
+        String v = SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY.equals(v)
+            ? TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY
+            : TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD;
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_RIM}. */
@@ -1012,6 +1043,60 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     public void setTerlWindowsRimShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_RIM, on, false);
+    }
+
+    /**
+     * The stored status place ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_STATUS_PLACE}),
+     * or null when this install never chose one (it then follows {@link #isTerlBarReadingShown}).
+     */
+    @Nullable
+    public String getTerlBarStatusPlaceStored() {
+        if (mSharedPreferences == null
+            || !mSharedPreferences.contains(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE))
+            return null;
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_PLACE, false);
+    }
+
+    /**
+     * Where status stands: the stored place, anything unknown read as the dock. An install that
+     * never chose one keeps what its Reading switch said ({@link #isTerlBarReadingShown}: off is
+     * hidden, on the dock), and that place is written down on this first read, so the settings
+     * registry ({@code launcherctl config get bar.status_place}) reads the place the screen shows.
+     */
+    @NonNull
+    public String getTerlBarStatusPlace() {
+        String stored = getTerlBarStatusPlaceStored();
+        if (stored != null) {
+            String place = stored.trim().toLowerCase(java.util.Locale.ROOT);
+            return TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_TOP.equals(place)
+                || TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place)
+                ? place : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_DOCK;
+        }
+        String place = isTerlBarReadingShown() ? TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_DOCK
+            : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN;
+        if (mSharedPreferences != null) {
+            mSharedPreferences.edit()
+                .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, place).apply();
+        }
+        return place;
+    }
+
+    /** The last place status was shown before Hidden, or null when none was kept. */
+    @Nullable
+    public String getTerlBarStatusLast() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, null, false);
+    }
+
+    /** Writes the status place and the last place shown, together. */
+    public void setTerlBarStatusPlace(@NonNull String place, @NonNull String lastShown) {
+        if (mSharedPreferences == null) return;
+        mSharedPreferences.edit()
+            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, place)
+            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, lastShown)
+            .apply();
     }
 
     /** Writes the reading slot's switch ({@link #isTerlBarReadingShown}). */

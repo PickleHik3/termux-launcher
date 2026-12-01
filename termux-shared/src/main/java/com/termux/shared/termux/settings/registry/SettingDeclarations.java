@@ -611,15 +611,16 @@ public final class SettingDeclarations {
             "the keys are in the wrong place");
 
     /**
-     * Under the Terl desktop, whether the control bar's reading slot stands (#428); on by default.
-     * Its row comes with the Control bar card (#452); until the switch-over it is not offered by
-     * the Assistant, as {@link #TERL_DESKTOP} is not.
+     * The old Reading switch (#428), kept so scripts and terl.conf lines still work: an alias of
+     * {@link #BAR_STATUS_PLACE} (#492) that {@code SettingAliases} reads and writes. Off hides
+     * status and keeps its last place; on puts it back there; it reads off exactly while status is
+     * hidden. Not offered by the Assistant, as {@link #TERL_DESKTOP} is not.
      */
     @NonNull
     public static final SettingDeclaration BAR_READING = SettingDeclaration.bool(
         "bar.reading", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_READING,
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING, SettingRefresh.RESTYLE).described("Reading",
-        "Shows one reading (CPU, GPU, memory, battery, weather or media) at the end of the bar's top row.")
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING, SettingRefresh.RESTYLE).described("Status shown",
+        "Shows status where it last stood, or hides it. Status says where.")
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
     /**
@@ -637,25 +638,82 @@ public final class SettingDeclarations {
         .saidAs("show the weather on the bar", "show the memory on the bar").notOffered();
 
     /**
-     * Under the Terl desktop, the control bar's margin in dp (#452); 0 stands it flush with square
-     * bottom corners. Until the switch-over it is not offered by the Assistant, as
-     * {@link #TERL_DESKTOP} is not.
+     * How the dock's indicators read (#493): the glyphs alone, or each with its percentage where
+     * the dock has the room. The Dock card's Indicators row writes it.
      */
     @NonNull
-    public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
-        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_MARGIN,
-        TERMUX_APP.MIN_TERL_BAR_MARGIN, TERMUX_APP.MAX_TERL_BAR_MARGIN, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_MARGIN, SettingRefresh.RESTYLE).described("Margin",
-        "The air around the control bar, in dp. 0 stands it flush with the screen's edges.")
-        .saidAs("make the bar flush", "the bar floats too far from the edge").notOffered();
+    public static final SettingDeclaration BAR_READING_DETAIL = SettingDeclaration.choice(
+        "bar.reading_detail", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_READING_DETAIL,
+        Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
+        Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
+        "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
+        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
+        .notOffered();
 
-    /** Under the Terl desktop, the gap between windows in dp (#423). Not offered until the switch-over. */
+    /**
+     * How many apps a page of the dock's app row holds (#501); 0 is as many as fit, and a number is
+     * held to what fits. The Dock card's Apps per page writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_APPS_PER_PAGE = SettingDeclaration.integer(
+        "bar.apps_per_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
+        TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE, TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE, SettingRefresh.RESTYLE).described("Apps per page",
+        "How many apps each page of the dock holds; 0 fits as many as the dock has room for.")
+        .saidAs("fewer apps in the dock", "show five apps in the dock").notOffered();
+
+    /**
+     * Where status stands (#492): in the dock, on top under Android's status bar, or hidden. The
+     * Dock card's Status row writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_STATUS_PLACE = SettingDeclaration.choice(
+        "bar.status_place", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
+        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_DOCK, TERMUX_APP.TERL_BAR_STATUS_TOP, TERMUX_APP.TERL_BAR_STATUS_HIDDEN),
+        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_DOCK, TERMUX_APP.TERL_BAR_STATUS_TOP, TERMUX_APP.TERL_BAR_STATUS_HIDDEN),
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_PLACE, false, SettingRefresh.RESTYLE).described("Status",
+        "Shows the indicators and weather in the dock, in a bar at the top, or not at all.")
+        .saidAs("move the status to the top", "hide the status bar in the dock").notOffered();
+
+    /**
+     * The strength of the reflection under the dock's apps (#501), 0 (off) to 100; 50 is the soft
+     * glint the dock has always had. The Dock card's Reflection slider writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration DOCK_REFLECTION = SettingDeclaration.integer(
+        "dock.reflection", SettingDeclaration.Store.APP_PREFERENCES, "dock_peek_reflection",
+        0, 100, 5, 50, SettingRefresh.RESTYLE).described("Reflection",
+        "How strongly the dock's apps reflect below them, from off to full.")
+        .saidAs("turn off the reflection under the dock", "make the dock's reflection stronger");
+
+    /**
+     * Under the Terl desktop, the one Margin in dp (#499; the windows' Gap of #423, whose id and key
+     * it keeps): the air between windows and between the control bar and the screen's edges; 0
+     * stands the bar flush. Not offered until the switch-over.
+     */
     @NonNull
     public static final SettingDeclaration WINDOWS_GAP = SettingDeclaration.integer(
         "windows.gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
         TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Gap",
-        "The air between windows, in dp.").saidAs("windows are too close together").notOffered();
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        "The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush.")
+        .saidAs("windows are too close together", "make the bar flush",
+            "the bar floats too far from the edge").notOffered();
+
+    /**
+     * The control bar's own margin before #499 folded it into the one Margin: a retired id that
+     * {@code SettingAliases} answers as {@link #WINDOWS_GAP}, so an old terl.conf or Copy as config
+     * line still applies. Not in {@link #ALL}: nothing lists, exports or offers it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
+        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
+        TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        "The same Margin as windows.gap.").notOffered();
 
     /** Whether the focused window wears a rim (#423). */
     @NonNull
@@ -695,6 +753,22 @@ public final class SettingDeclarations {
         "How see-through Linux windows are, in percent. An app's own page can set its own.")
         .saidAs("make Linux windows see-through").notOffered();
 
+    /**
+     * What the other windows of a tiled Workspace do when the keyboard opens (#487): fold into
+     * tabs above the dock while it is up (the default), or stay in place. Not offered until the
+     * switch-over.
+     */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.choice(
+        "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD,
+        Arrays.asList("stay", "fold"),
+        Arrays.asList(TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY, TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD),
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD, false, SettingRefresh.RESTYLE)
+        .described("When the keyboard opens",
+            "Whether the other windows stay where they are or fold into tabs, giving the window you type in the room.")
+        .saidAs("the keyboard squashes my windows", "windows get too small when I type",
+            "fold the other windows when typing").notOffered();
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
@@ -707,10 +781,11 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_MARGIN,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
             HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, LINUX_OPACITY,
+            WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT));
 

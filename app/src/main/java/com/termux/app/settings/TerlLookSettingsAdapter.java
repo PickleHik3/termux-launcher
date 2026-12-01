@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Terl's look model as registry ids (ADR 0041), over {@link TerlLookStore}: {@code look} (the
- * Look), {@code look.corners}, {@code look.tint}, {@code look.custom.<property>} and the own value
+ * Look), {@code look.corners}, {@code look.tint}, {@code look.custom.<property>}, {@code look.custom.tint} and the own value
  * of each surface that may hold one ({@code look.control-bar.opacity}, {@code look.keyboard.blur},
  * {@code look.windows.*}), which can {@code follow} Global. A write lands in the store, whose
  * listeners the screen and an edit mode session already watch, so it shows at once and an open
@@ -39,7 +39,7 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
     /** Whether {@code id} is one this adapter answers for (a shape check, no I/O). */
     public static boolean claims(@NonNull String id) {
         return TerlLookIds.LOOK.equals(id) || TerlLookIds.CORNERS.equals(id)
-            || TerlLookIds.TINT.equals(id)
+            || TerlLookIds.TINT.equals(id) || TerlLookIds.CUSTOM_TINT.equals(id)
             || TerlLookIds.parseCustom(id) != null
             || TerlLookIds.parseOwn(id) != null;
     }
@@ -67,18 +67,36 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
                 SettingRefresh.LISTENER).described("Tint colour",
                 "Which of the wallpaper's colours tints the glass, or none.");
         }
+        if (TerlLookIds.CUSTOM_TINT.equals(id)) {
+            return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id, 0,
+                TerlLookStore.MAX_CUSTOM_TINT, 1, 0, SettingRefresh.LISTENER).described("Custom tint",
+                "How much of the tint colour every surface mixes in while Custom is the Look, in percent.");
+        }
         TerlProperty custom = TerlLookIds.parseCustom(id);
         if (custom != null) {
             return range(id, custom).described("Custom " + custom.slug,
-                "The " + custom.slug + " Custom gives all glass while it is the Look.");
+                "The " + custom.slug + " Custom gives every surface while it is the Look."
+                    + stopsNote(custom));
         }
         TerlLookStore.OwnValue own = TerlLookIds.parseOwn(id);
         if (own == null) return null;
-        String surface = own.surface == TerlSurface.CONTROL_BAR ? "Control bar"
-            : own.surface == TerlSurface.KEYBOARD ? "Keyboard" : "Windows";
+        String surface = own.surface == TerlSurface.CONTROL_BAR ? "Dock"
+            : own.surface == TerlSurface.KEYBOARD ? "Keyboard" : "Workspace";
         return range(id, own.property).described(surface + " " + own.property.slug,
             "The " + surface.toLowerCase(java.util.Locale.ROOT) + "'s own " + own.property.slug
-                + "; until you set one it follows the Look.");
+                + "; until you set one it follows the Look." + stopsNote(own.property));
+    }
+
+    /** Blur keeps the nearest of its eight stops (#498); a number between them is not kept. */
+    @NonNull
+    private static String stopsNote(@NonNull TerlProperty property) {
+        if (property != TerlProperty.BLUR) return "";
+        StringBuilder stops = new StringBuilder();
+        for (int stop = 0; stop < com.termux.app.look.TerlBlurStops.COUNT; stop++) {
+            if (stop > 0) stops.append(", ");
+            stops.append(com.termux.app.look.TerlBlurStops.blurDpOf(stop));
+        }
+        return " It keeps the nearest of its eight stops: " + stops + ".";
     }
 
     @NonNull
@@ -96,6 +114,7 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
         ids.add(TerlLookIds.CORNERS);
         ids.add(TerlLookIds.TINT);
         for (TerlProperty property : TerlProperty.values()) ids.add(TerlLookIds.ofCustom(property));
+        ids.add(TerlLookIds.CUSTOM_TINT);
         for (TerlSurface surface : TerlSurface.values()) {
             if (!surface.acceptsOwn) continue;
             for (TerlProperty property : TerlProperty.values()) ids.add(TerlLookIds.of(surface, property));
@@ -115,6 +134,7 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
         if (TerlLookIds.LOOK.equals(id)) return mStore.look();
         if (TerlLookIds.CORNERS.equals(id)) return String.valueOf(mStore.cornerRadiusDp());
         if (TerlLookIds.TINT.equals(id)) return mStore.tint();
+        if (TerlLookIds.CUSTOM_TINT.equals(id)) return String.valueOf(mStore.customTint());
         TerlProperty custom = TerlLookIds.parseCustom(id);
         if (custom != null) return String.valueOf(mStore.customValue(custom));
         TerlLookStore.OwnValue own = TerlLookIds.parseOwn(id);
@@ -201,6 +221,8 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
             mStore.setCornerRadiusDp(Integer.parseInt(text));
         } else if (TerlLookIds.TINT.equals(id)) {
             mStore.setTint(text);
+        } else if (TerlLookIds.CUSTOM_TINT.equals(id)) {
+            mStore.setCustomTint(Integer.parseInt(text));
         } else {
             TerlProperty custom = TerlLookIds.parseCustom(id);
             if (custom != null) {

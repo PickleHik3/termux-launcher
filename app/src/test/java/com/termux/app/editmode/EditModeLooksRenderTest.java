@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Renders the All glass and Home cards at 360 dp over a wallpaper-like frame, in the dark theme
+ * Renders the Global (then All glass) and Home cards at 360 dp over a wallpaper-like frame, in the dark theme
  * and under the Black overlay, and checks the filmstrip's tiles draw as different glass. The
  * pictures land in {@code ~/.cache/terl-visual/terl-looks} when that folder exists, for a look.
  */
@@ -82,6 +82,8 @@ public class EditModeLooksRenderTest {
             @Override public boolean available() { return true; }
             @Override public int columns() { return 4; }
             @Override public void setColumns(int count) { }
+            @Override public int rows() { return 6; }
+            @Override public void setRows(int count) { }
             @NonNull @Override public String labels() { return LABEL_DEFAULT; }
             @Override public void setLabels(@NonNull String size) { }
             @Override public boolean pageDots() { return true; }

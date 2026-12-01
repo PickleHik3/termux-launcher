@@ -20,13 +20,16 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Drawer item | `terl.drawer_tool` | false, true | true | Shows the drawer's button in Home's bottom row. |
 | Show the control bar in the drawer | `terl.bar_in_drawer` | false, true | false | Keeps the control bar under the app drawer while it is open. |
 | Rail side | `bar.rail_side` | right, left | right | Which side of the screen the control bar stands down in landscape. |
-| Reading | `bar.reading` | false, true | true | Shows one reading (CPU, GPU, memory, battery, weather or media) at the end of the bar's top row. |
+| Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
 | Reading shown | `bar.reading_kind` | cpu, gpu, ram, battery, weather, media | battery | Which reading stands at the end of the bar's top row. |
-| Margin | `bar.margin` | 0 to 24 | 6 | The air around the control bar, in dp. 0 stands it flush with the screen's edges. |
-| Gap | `windows.gap` | 0 to 24 | 8 | The air between windows, in dp. |
+| Indicators | `bar.reading_detail` | glyphs, values | glyphs | Shows the processor, memory and battery as glyphs, or with their percentage beside them. |
+| Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
+| Status | `bar.status_place` | dock, top, hidden | dock | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
+| Margin | `windows.gap` | 0 to 24 | 8 | The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush. |
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Rim colour | `windows.rim_colour` | accent, white, red, orange, green, blue | accent | The colour of the focused window's rim. Accent follows the Tint. |
 | Unfocused dim | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows without the keys are darkened, in percent. |
+| When the keyboard opens | `windows.keyboard` | stay, fold | fold | Whether the other windows stay where they are or fold into tabs, giving the window you type in the room. |
 | Terminal font size | `terminal.font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large the terminal's text is, in pixels. |
 | Compact font size | `terminal.compact_font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large text is in Compact windows; until you set one it follows the terminal's. |
 | Scratchpad font size | `terminal.scratchpad_font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large text is in the scratchpad; until you set one it follows the terminal's. |
@@ -65,6 +68,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Quick reply swipe | `home.quick_reply_swipe` | false, true | true | Swipe up on an app icon that has a notification to reply from the dock. |
 | Keyboard when the drawer opens | `drawer.search_on_open` | false, true | false | Opens the keyboard as soon as the app drawer opens. |
 | Most-used apps page | `drawer.most_used_page` | false, true | false | Adds a drawer page ranked by how often you open each app. |
+| Reflection | `dock.reflection` | 0 to 100 | 50 | How strongly the dock's apps reflect below them, from off to full. |
 | A–Z letters | `home.az_edge` | off, left, right, bottom | off | Where Home's A–Z letters stand: off, or along the left, right or bottom edge. |
 | Page dots | `home.page_dots` | false, true | false | Shows a row of Home's pages under the Home grid, beside the control bar's dots. |
 | Labels | `home.labels` | false, true | true | Shows the names under Home's icons and folders. |

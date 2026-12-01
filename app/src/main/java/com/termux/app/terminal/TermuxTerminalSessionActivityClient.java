@@ -786,6 +786,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (current != null) mProgramStatusAlerts.retainCurrent(session, current.getProgramStatus());
         if (current != null) mSignals.programStatus(session, raised, current.getProgramStatus());
         if (raised.isEmpty()) return;
+        // Done finishes the pane's window (#488: its tick); running again unfinishes it.
+        TerminalPaneController panes = mHost.paneController();
+        if (panes != null) {
+            for (com.termux.terminal.ProgramStatus record : raised) {
+                Boolean finished = WindowStateMark.finishedBy(record.state);
+                if (finished != null) panes.setPaneFinished(session, finished);
+            }
+        }
         boolean inFront = mHost.isVisible() && mHost.isTerminalShowing()
             && session == mHost.currentSession();
         if (inFront) return;

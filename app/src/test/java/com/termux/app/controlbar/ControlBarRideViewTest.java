@@ -349,11 +349,7 @@ public class ControlBarRideViewTest {
             calls.add("move " + windowId + " " + place);
             return true;
         }
-        @Override public boolean joinTab(long windowId, long targetId) { calls.add("tab " + windowId + " " + targetId); return true; }
-        @Override public boolean stack(long windowId, long targetId) { calls.add("stack " + windowId + " " + targetId); return true; }
-        @Override public boolean separate(long windowId) { calls.add("separate " + windowId); return true; }
         @Override public void close(long windowId) { calls.add("close " + windowId); }
-        @Override public void editLook(long windowId) { calls.add("editLook " + windowId); }
         @Override public boolean reorder(long windowId, long targetId) {
             calls.add("reorder " + windowId + " " + targetId);
             return true;

@@ -39,4 +39,12 @@ public class ReadingFormatTest {
         assertEquals("", media.compact());
         assertEquals("", media.full());
     }
+
+    @Test
+    public void aRealZeroIsAReadingAndAnUnknownOneIsNeverZero() {
+        assertEquals("0%", ReadingFormat.percent(ReadingKind.CPU, 0).full());
+        assertNull(ReadingFormat.percent(ReadingKind.RAM, ReadingGlyphs.UNKNOWN));
+        assertNull(ReadingFormat.battery(""));
+        assertNull(ReadingFormat.battery("-1%"));
+    }
 }

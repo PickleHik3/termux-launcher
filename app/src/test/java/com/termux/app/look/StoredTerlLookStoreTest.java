@@ -70,7 +70,44 @@ public class StoredTerlLookStoreTest {
         assertEquals(100, store.value(TerlSurface.WINDOWS, TerlProperty.OPACITY));
         assertEquals(0, store.value(TerlSurface.WINDOWS, TerlProperty.BLUR));
         store.setCustomValue(TerlProperty.BLUR, 99);
-        assertEquals(48, store.customValue(TerlProperty.BLUR));
+        // Past the last stop: the last stop.
+        assertEquals(TerlBlurStops.blurDpOf(TerlBlurStops.COUNT - 1), store.customValue(TerlProperty.BLUR));
+    }
+
+    @Test
+    public void blurIsWrittenOnItsNearestStop() {
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.BLUR, 30);
+        assertEquals(31, store.value(TerlSurface.CONTROL_BAR, TerlProperty.BLUR));
+        store.setCustomValue(TerlProperty.BLUR, 13);
+        assertEquals(12, store.customValue(TerlProperty.BLUR));
+        // Opacity has no stops.
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY, 33);
+        assertEquals(33, store.value(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY));
+    }
+
+    @Test
+    public void aBlurStoredBeforeTheStopsReadsAsItsNearestStop() {
+        // An install that kept any number of dp: it reads as the stop nearest it, no more than one
+        // stop from what it showed, and the stored number is left as it is.
+        for (int dp = TerlProperty.BLUR.min; dp <= TerlProperty.BLUR.max; dp++) {
+            backing.putInt(StoredTerlLookStore.PREFIX + "own.keyboard.blur", dp);
+            backing.putInt(StoredTerlLookStore.PREFIX + "custom.blur", dp);
+            store.pick(TerlLookStore.CUSTOM, true);
+            backing.putInt(StoredTerlLookStore.PREFIX + "own.keyboard.blur", dp);
+            int seen = store.value(TerlSurface.KEYBOARD, TerlProperty.BLUR);
+            assertEquals(TerlBlurStops.snap(dp), seen);
+            assertEquals(TerlBlurStops.snap(dp), store.global(TerlProperty.BLUR));
+            // Never more than one stop from what it showed (TerlBlurStopsTest holds the nearness).
+            assertEquals(TerlBlurStops.stopOf(dp), TerlBlurStops.stopOf(seen));
+            assertEquals(dp, backing.getInt(StoredTerlLookStore.PREFIX + "own.keyboard.blur", -1));
+        }
+    }
+
+    @Test
+    public void everyShippedLookSitsOnAStop() {
+        for (TerlLookSource.Look look : TerlLooks.shipped().looks()) {
+            assertEquals(look.id, TerlBlurStops.snap(look.blur), look.blur);
+        }
     }
 
     @Test
@@ -113,7 +150,7 @@ public class StoredTerlLookStoreTest {
         assertFalse(asked.applied);
         assertEquals(2, asked.clears.size());
         assertEquals("look.control-bar.blur", asked.clears.get(0).id());
-        assertEquals(30, asked.clears.get(0).value);
+        assertEquals(31, asked.clears.get(0).value);
         assertEquals("look.windows.opacity", asked.clears.get(1).id());
         assertEquals(before, store.look());
         assertTrue(store.holdsOwn(TerlSurface.CONTROL_BAR, TerlProperty.BLUR));
@@ -355,5 +392,61 @@ public class StoredTerlLookStoreTest {
         assertEquals(33, store.value(TerlSurface.KEYBOARD, TerlProperty.OPACITY));
         store.wear("no-such-look");
         assertEquals(TerlLooks.SOLID, store.look());
+    }
+
+    /** #497: Custom's Tint starts as the first Look's blend and keeps within 0 to 100. */
+    @Test
+    public void customTintStartsAsTheFirstLooksBlendAndIsClamped() {
+        TerlLookSource.Look first = TerlLooks.shipped().looks().get(0);
+        assertEquals(first.tintPercent, store.customTint());
+        store.setCustomTint(140);
+        assertEquals(100, store.customTint());
+        store.setCustomTint(-3);
+        assertEquals(0, store.customTint());
+        assertEquals("look.custom.tint", TerlLookIds.CUSTOM_TINT);
+    }
+
+    /** #497: Custom's Tint is the blend every glass mixes while Custom is worn, whatever the colour. */
+    @Test
+    public void customTintIsTheBlendWhileCustomIsWorn() {
+        store.setCustomTint(35);
+        store.pick(TerlLooks.CLEAR, true);
+        assertEquals("a named Look mixes its own blend", 0, store.tintAmountPercent());
+        store.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(35, store.tintAmountPercent());
+        store.setTint(TerlLookStore.TINT_SECONDARY);
+        assertEquals("a colour takes Custom's amount under Custom", 35, store.tintAmountPercent());
+        store.setCustomTint(0);
+        assertEquals(0, store.tintAmountPercent());
+    }
+
+    /** #497: Custom away and back brings Opacity, Blur and Tint back exactly. */
+    @Test
+    public void customComesBackWholeAfterAnotherLook() {
+        store.setCustomValue(TerlProperty.OPACITY, 34);
+        store.setCustomValue(TerlProperty.BLUR, TerlBlurStops.blurDpOf(4));
+        store.setCustomTint(35);
+        store.pick(TerlLookStore.CUSTOM, true);
+        store.pick(TerlLooks.TINTED, true);
+        store.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(34, store.global(TerlProperty.OPACITY));
+        assertEquals(TerlBlurStops.blurDpOf(4), store.global(TerlProperty.BLUR));
+        assertEquals(35, store.tintAmountPercent());
+    }
+
+    /** #497: no Look pick, nor wearing one, ever writes Custom's numbers. */
+    @Test
+    public void applyingALookNeverChangesCustom() {
+        store.setCustomValue(TerlProperty.OPACITY, 34);
+        store.setCustomValue(TerlProperty.BLUR, TerlBlurStops.blurDpOf(4));
+        store.setCustomTint(35);
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 80);
+        for (String id : store.lookIds()) {
+            store.pick(id, true);
+            store.wear(id);
+            assertEquals(id, 34, store.customValue(TerlProperty.OPACITY));
+            assertEquals(id, TerlBlurStops.blurDpOf(4), store.customValue(TerlProperty.BLUR));
+            assertEquals(id, 35, store.customTint());
+        }
     }
 }

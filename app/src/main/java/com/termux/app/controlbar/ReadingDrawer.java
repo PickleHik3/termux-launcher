@@ -45,6 +45,14 @@ final class ReadingDrawer {
     /** The pill being drawn: the slot's rect, or the morphing one. */
     @NonNull private RectF mPill;
     private float mSpreadT = 1f;
+    /** How far each glyph's cell grows for its value along a row ({@link ReadingDetail#valuePx}); 0 draws glyphs alone. */
+    private float mValuePx;
+    /** Where the glyphs were last drawn, for {@link #glyphAt}: their centres, the divider, the weather's line. */
+    private float mHitCpuX = Float.NaN;
+    private float mHitRamX = Float.NaN;
+    private float mHitBatteryX = Float.NaN;
+    private float mHitDividerX = Float.NaN;
+    private float mHitWeatherTop = Float.NaN;
     @NonNull private final float[] mSpread = new float[ReadingSpread.SIZE];
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons;
     @NonNull private final Text mReadingText;
@@ -62,6 +70,9 @@ final class ReadingDrawer {
     private int mRamFill;
     private int mBatteryFill;
     private int mFillAccent;
+    private int mFillTertiary;
+    private int mFillSecondary;
+    private boolean mFillCharging;
     private boolean mFillDark;
     private int mFillCpuStep = -2;
     private int mFillRamStep = -2;
@@ -92,6 +103,11 @@ final class ReadingDrawer {
         mBatteryBolt = batteryBolt;
     }
 
+    /** The values beside the glyphs: each cell {@code valuePx} longer, or 0 for the glyphs alone. Set when the bar is placed. */
+    void setValuePx(float valuePx) {
+        mValuePx = valuePx;
+    }
+
     private float dp(float value) {
         return mKit.dp(value);
     }
@@ -107,6 +123,16 @@ final class ReadingDrawer {
         mText.setTypeface(was);
         mText.setTextSize(size);
         return height;
+    }
+
+    /**
+     * The glyph of the cluster at {@code (x, y)}, in the coordinates it was last drawn in; null
+     * before it was drawn.
+     */
+    @Nullable
+    ReadingKind glyphAt(float x, float y) {
+        if (Float.isNaN(mHitCpuX)) return null;
+        return ReadingGlyphHit.kindAt(x, y, mHitCpuX, mHitRamX, mHitBatteryX, mHitDividerX, mHitWeatherTop);
     }
 
     /** Whether the pill shows the glyph cluster for {@code value} and {@code glyphs}. */
@@ -174,7 +200,8 @@ final class ReadingDrawer {
         float weatherPx = ReadingGlyphLayout.weatherWidthPx(density, weatherTextPx);
         boolean rail = mKit.form.isRail();
         float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
-        ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT);
+        float valuePx = rail ? 0f : mValuePx;
+        ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT, valuePx);
         float lineWidth = rail ? glyphsWidth : mSpread[ReadingSpread.LINE_WIDTH];
         float weatherLine = size + dp(ReadingGlyphLayout.RAIL_LINE_GAP_DP);
         float block = rail && weatherPx > 0f ? weatherLine + textHeight() : size;
@@ -189,6 +216,12 @@ final class ReadingDrawer {
             : x + mSpread[ReadingSpread.RAM_CENTRE];
         float batteryX = rail ? x + dp(ReadingGlyphLayout.CPU_CELL_DP) + gap + dp(ReadingGlyphLayout.RAM_CELL_DP)
             + gap + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f : x + mSpread[ReadingSpread.BATTERY_CENTRE];
+        mHitCpuX = cpuX;
+        mHitRamX = ramX;
+        mHitBatteryX = batteryX;
+        mHitDividerX = !rail && weatherPx > 0f ? x + mSpread[ReadingSpread.DIVIDER_LEFT] : Float.NaN;
+        mHitWeatherTop = rail && weatherPx > 0f
+            ? top + ReadingGlyphLayout.railDividerCentrePx(size, density) : Float.NaN;
         drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cpuX, cy,
             size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
             glyphs.cpuStep(), mCpuFill);
@@ -197,6 +230,18 @@ final class ReadingDrawer {
             glyphs.ramStep(), mRamFill);
         drawBatteryGlyph(canvas, batteryX, cy, size,
             glyphs.batteryStep(), mBatteryFill, glyphs.charging());
+        if (valuePx > 0f) {
+            // Each value in tabular figures, centred in the widest value's box after its glyph.
+            float valueGap = dp(ReadingDetail.VALUE_GAP_DP);
+            float box = valuePx - valueGap;
+            float textTop = cy - textHeight() / 2f;
+            drawValue(canvas, glyphs.cpuText(),
+                cpuX + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f + valueGap + box / 2f, textTop);
+            drawValue(canvas, glyphs.ramText(),
+                ramX + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f + valueGap + box / 2f, textTop);
+            drawValue(canvas, glyphs.batteryText(),
+                batteryX + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f + valueGap + box / 2f, textTop);
+        }
         if (weatherPx <= 0f) return;
         float weatherIcon = dp(ReadingGlyphLayout.WEATHER_ICON_DP);
         float left = rail ? mPill.centerX() - weatherPx / 2f : x + mSpread[ReadingSpread.WEATHER_LEFT];
@@ -250,6 +295,18 @@ final class ReadingDrawer {
         outline.setBounds(mIconBounds);
         outline.setTint(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
         outline.draw(canvas);
+        if (ReadingGlyphTone.isUnknown(step)) drawDash(canvas, left, top, s, bodyTop, bodyBottom);
+    }
+
+    /** The neutral dash of an unknown reading: a short ink bar across the middle of the body. */
+    private void drawDash(@NonNull Canvas canvas, int left, int top, int s, float bodyTop,
+                          float bodyBottom) {
+        float cy = top + s * (bodyTop + bodyBottom) / 2f;
+        float half = s * ReadingGlyphLayout.DASH_HALF_WIDTH;
+        float thick = s * ReadingGlyphLayout.DASH_THICKNESS / 2f;
+        mScratch.set(left + s / 2f - half, cy - thick, left + s / 2f + half, cy + thick);
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
+        canvas.drawRoundRect(mScratch, thick, thick, mFill);
     }
 
     /**
@@ -282,6 +339,9 @@ final class ReadingDrawer {
         outline.setBounds(mIconBounds);
         outline.setTint(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
         outline.draw(canvas);
+        if (ReadingGlyphTone.isUnknown(step)) {
+            drawDash(canvas, left, top, s, ReadingGlyphLayout.BATTERY_BODY_TOP, ReadingGlyphLayout.BATTERY_BODY_BOTTOM);
+        }
         if (charging && mBatteryBolt != null) {
             // On the fill the bolt wears the pill's backing, the ink's opposite; over the track the ink.
             int boltCol = left + Math.round(ReadingGlyphLayout.BATTERY_BOLT_CENTRE * s);
@@ -302,25 +362,45 @@ final class ReadingDrawer {
     }
 
     /**
-     * Works the three fills' colours out again when the accent, the polarity or a glyph's step
-     * moved; otherwise the last ones stand. The polarity is the ink's: pale ink is a dark bar.
+     * Works the three fills' colours out again when a scheme colour, the polarity, a glyph's step or
+     * the charging mark moved; otherwise the last ones stand. The polarity is the ink's: pale ink is
+     * a dark bar. Each glyph wears its own scheme role (primary, tertiary, secondary); only a warning
+     * or critical level turns it amber or red ({@link ReadingGlyphTone}).
      */
     private void resolveFills(@NonNull ReadingGlyphs glyphs) {
         boolean dark = ReadingPill.paleShare(mKit.ink) >= 0.5f;
-        if (dark == mFillDark && mKit.accent == mFillAccent && glyphs.cpuStep() == mFillCpuStep
-            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep) return;
+        if (dark == mFillDark && mKit.accent == mFillAccent && mKit.tertiary == mFillTertiary
+            && mKit.secondary == mFillSecondary && glyphs.cpuStep() == mFillCpuStep
+            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep
+            && glyphs.charging() == mFillCharging) return;
         mFillDark = dark;
         mFillAccent = mKit.accent;
+        mFillTertiary = mKit.tertiary;
+        mFillSecondary = mKit.secondary;
+        mFillCharging = glyphs.charging();
         mFillCpuStep = glyphs.cpuStep();
         mFillRamStep = glyphs.ramStep();
         mFillBatteryStep = glyphs.batteryStep();
-        mCpuFill = ReadingGlyphColor.fill(percentOfStep(mFillCpuStep), mKit.accent, dark);
-        mRamFill = ReadingGlyphColor.fill(percentOfStep(mFillRamStep), mKit.accent, dark);
-        mBatteryFill = ReadingGlyphColor.batteryFill(percentOfStep(mFillBatteryStep), mKit.accent, dark);
+        mCpuFill = ReadingGlyphColor.fill(
+            ReadingGlyphTone.loadRole(percentOfStep(mFillCpuStep)), mKit.accent, dark);
+        mRamFill = ReadingGlyphColor.fill(
+            ReadingGlyphTone.loadRole(percentOfStep(mFillRamStep)), mKit.tertiary, dark);
+        mBatteryFill = ReadingGlyphColor.fill(
+            ReadingGlyphTone.batteryRole(percentOfStep(mFillBatteryStep), mFillCharging), mKit.secondary, dark);
     }
 
-    private static float percentOfStep(int step) {
-        return Math.max(0, step) * 100f / ReadingGlyphs.STEPS;
+    /** The percent a step stands for, or {@link ReadingGlyphs#UNKNOWN} (the roles read it as normal). */
+    private static int percentOfStep(int step) {
+        return ReadingGlyphTone.isUnknown(step) ? ReadingGlyphs.UNKNOWN : step * 100 / ReadingGlyphs.STEPS;
+    }
+
+    /** A glyph's value: {@link #drawReadingText} in tabular figures, so the digits do not jostle. */
+    private void drawValue(@NonNull Canvas canvas, @NonNull String text, float centreX, float top) {
+        String was = mText.getFontFeatureSettings();
+        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
+        mText.setColor(mKit.ink);
+        drawReadingText(canvas, text, centreX, top, 1f);
+        mText.setFontFeatureSettings(was);
     }
 
     /**

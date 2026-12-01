@@ -25,7 +25,7 @@ public class EditSessionKeyedTest {
         final Map<String, Object> values = new HashMap<>();
 
         Fake() {
-            values.put(GAP, 8);
+            values.put(MARGIN, 8);
             values.put(UNFOCUSED_DIM, 0);
             values.put(RIM_COLOUR, "accent");
             values.put(CONTRAST, "default");
@@ -46,17 +46,17 @@ public class EditSessionKeyedTest {
     }
 
     @Test
-    public void gapAppliesAtOnceAndOneDragIsOneStep() {
+    public void marginAppliesAtOnceAndOneDragIsOneStep() {
         EditSession session = begin();
-        EditSession.Setting gap = EditSession.Setting.keyedNumber(EditSession.Keyed.GAP);
+        EditSession.Setting gap = EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN);
         session.dragStarted(gap);
         session.set(gap, 12);
         session.set(gap, 20);
-        assertEquals(20, fake.values.get(EditSession.Keyed.GAP));
+        assertEquals(20, fake.values.get(EditSession.Keyed.MARGIN));
         session.dragEnded(gap);
         assertEquals(1, session.changeCount());
         session.undo();
-        assertEquals(8, fake.values.get(EditSession.Keyed.GAP));
+        assertEquals(8, fake.values.get(EditSession.Keyed.MARGIN));
         assertFalse(session.canUndo());
     }
 
@@ -101,7 +101,7 @@ public class EditSessionKeyedTest {
     public void withoutTheSeamNothingIsWritten() {
         EditSession session = EditSession.begin(store);
         session.setKeyedChoice(EditSession.Keyed.RIM_COLOUR, "red");
-        session.set(EditSession.Setting.keyedNumber(EditSession.Keyed.GAP), 3);
+        session.set(EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN), 3);
         assertEquals(0, session.changeCount());
         assertEquals("accent", fake.values.get(EditSession.Keyed.RIM_COLOUR));
     }

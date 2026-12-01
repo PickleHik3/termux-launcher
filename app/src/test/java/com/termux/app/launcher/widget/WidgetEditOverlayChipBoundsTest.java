@@ -21,153 +21,102 @@ import static org.junit.Assert.assertTrue;
 public class WidgetEditOverlayChipBoundsTest {
     private static final int PANE = 400;
 
-    @Test public void edgeCellsTuckTheChipInsideTheirFrame() {
+    // The selected widget's chrome (#506): its pill never leaves the pane, the bin and the gear are
+    // its two buttons, the handles take a 48 dp square, and the size chip reads the span.
+
+    @Test public void thePillStaysInsideThePaneForEdgeCells() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        // The grid's edge padding is all that separates an outermost cell from the pane rim.
-        int pad = px(activity, 8f);
-
-        Rect topRight = new Rect(PANE / 2, pad, PANE - pad, PANE / 2);
-        overlay.show(topRight, true, true);
-        assertChipInsidePane(overlay);
-        assertChipInsideFrame(overlay, topRight);
-
-        Rect topLeft = new Rect(pad, pad, PANE / 2, PANE / 2);
-        overlay.show(topLeft, true, true);
-        assertChipInsidePane(overlay);
-        assertTrue(overlay.chipCenterY() - overlay.chipRadius() >= topLeft.top);
-
-        Rect bottomRight = new Rect(PANE / 2, PANE / 2, PANE - pad, PANE - pad);
-        overlay.show(bottomRight, true, true);
-        assertChipInsidePane(overlay);
-        assertChipInsideFrame(overlay, bottomRight);
+        int pad = px(activity, 6f);
+        Rect[] frames = {
+            new Rect(PANE / 2, pad, PANE - pad, PANE / 2),
+            new Rect(pad, pad, PANE / 2, PANE / 2),
+            new Rect(PANE / 2, PANE / 2, PANE - pad, PANE - pad),
+            new Rect(pad, pad, PANE - pad, PANE - pad),
+        };
+        for (Rect frame : frames) {
+            overlay.show(frame, true, true, java.util.Collections.emptyList(), true);
+            overlay.setSpan(2, 2);
+            assertInsidePane(overlay.pillBounds());
+            assertInsidePane(overlay.sizeChipBounds());
+        }
     }
 
-    @Test public void interiorCellKeepsTheCornerAnchor() {
+    @Test public void anInteriorWidgetWearsItsPillAboveItsEnd() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        float inset = 2f * activity.getResources().getDisplayMetrics().density;
-
-        Rect interior = new Rect(PANE / 4, PANE / 4, PANE / 2, PANE / 2);
+        Rect interior = new Rect(PANE / 4, PANE / 2, PANE / 2 + PANE / 4, PANE - px(activity, 8f));
         overlay.show(interior, true, true);
-
-        assertEquals(interior.right - inset, overlay.chipCenterX(), 0.01f);
-        assertEquals(interior.top + inset, overlay.chipCenterY(), 0.01f);
+        android.graphics.RectF pill = overlay.pillBounds();
+        assertTrue("above the frame", pill.bottom <= interior.top);
+        assertEquals(interior.right + px(activity, WidgetEditChrome.RING_OFFSET_DP), pill.right, 1f);
     }
 
-    @Test public void aTopRowFrameWearsTheChipOnItsLeft() {
+    @Test public void theBinAndTheGearAreThePillsTwoButtons() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        float radius = overlay.chipRadius();
-        float inset = 2f * activity.getResources().getDisplayMetrics().density;
-        int pad = px(activity, 6f);
-
-        // The page's own grid-size tab comes out of the top-right corner and stays out for the
-        // whole edit session, so a top-row widget's remove chip cannot live under it.
-        Rect topRow = new Rect(pad, pad, PANE - pad, PANE / 2);
-        overlay.show(topRow, true, true);
-
-        assertEquals(topRow.left + radius + inset, overlay.chipCenterX(), 0.01f);
-        assertTrue("clear of the frame's right edge, where the tab is",
-            overlay.chipCenterX() + radius < topRow.right / 2f);
-        assertChipInsidePane(overlay);
-    }
-
-    @Test public void theCogSitsInwardOfTheRemoveChipOnWhicheverSideItTook() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        int pad = px(activity, 6f);
-
-        Rect topRow = new Rect(pad, pad, PANE - pad, PANE / 2);
-        overlay.show(topRow, true, true, java.util.Collections.emptyList(), true);
-        assertTrue("a left-hung chip puts the cog to its right",
-            overlay.settingsCenterX() > overlay.chipCenterX());
-        assertEquals(overlay.chipCenterY(), overlay.settingsCenterY(), 0.01f);
-
-        Rect interior = new Rect(PANE / 4, PANE / 4, PANE / 2, PANE / 2);
-        overlay.show(interior, true, true, java.util.Collections.emptyList(), true);
-        assertTrue("a right-hung chip puts the cog to its left",
-            overlay.settingsCenterX() < overlay.chipCenterX());
-
-        overlay.show(interior, true, true);
-        assertFalse("a provider with no settings gets no cog", overlay.hasSettingsChip());
-    }
-
-    // The editing tab ("4 x 5 / tick / cross / ?") is out of the top-trailing corner for the whole
-    // session and takes the taps under it, so the chips of a widget there must clear it.
-
-    @Test public void aTopRightCellsChipsDropBelowTheEditingTab() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        int pad = px(activity, 6f);
-        Rect tab = new Rect(PANE - px(activity, 150f), 0, PANE, px(activity, 32f));
-        overlay.setReservedArea(out -> { out.set(tab); return true; });
-
-        // One column at the top right, the clock in the developer's screenshot.
-        Rect clock = new Rect(PANE - px(activity, 60f), pad, PANE - pad, PANE / 2);
         RecordingListener listener = new RecordingListener();
         overlay.setListener(listener);
-        overlay.show(clock, true, true, java.util.Collections.emptyList(), true);
+        Rect interior = new Rect(PANE / 4, PANE / 2, PANE / 2 + PANE / 4, PANE - px(activity, 8f));
 
-        assertClearOf(tab, overlay.chipCenterX(), overlay.chipCenterY(), overlay.chipRadius());
-        assertClearOf(tab, overlay.settingsCenterX(), overlay.settingsCenterY(),
-            overlay.chipRadius());
-        assertEquals("the pair stays on one row", overlay.chipCenterY(),
-            overlay.settingsCenterY(), 0.01f);
-        assertTrue("still on the widget", overlay.chipCenterY() < clock.bottom);
-        assertChipInsidePane(overlay);
-
-        tap(overlay, overlay.chipCenterX(), overlay.chipCenterY());
+        overlay.show(interior, true, true, java.util.Collections.emptyList(), true);
+        android.graphics.RectF bin = overlay.binBounds();
+        android.graphics.RectF gear = overlay.settingsBounds();
+        assertTrue("the gear comes first, the bin last", gear.right <= bin.left);
+        tap(overlay, bin.centerX(), bin.centerY());
         assertEquals(1, listener.removes);
-        tap(overlay, overlay.settingsCenterX(), overlay.settingsCenterY());
+        assertEquals(0, listener.configures);
+        tap(overlay, gear.centerX(), gear.centerY());
         assertEquals(1, listener.configures);
+        assertEquals("a tap on the gear removes nothing", 1, listener.removes);
+
+        overlay.show(interior, true, true);
+        assertFalse("a provider with no settings gets no gear", overlay.hasSettingsChip());
+        bin = overlay.binBounds();
+        tap(overlay, bin.centerX(), bin.centerY());
+        assertEquals(2, listener.removes);
     }
 
-    @Test public void aTopRowCellPartlyUnderTheTabDropsItsWholePair() {
+    @Test public void aHandleIsGrabbedFromItsFortyEightDpSquare() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        int pad = px(activity, 6f);
-        Rect tab = new Rect(PANE - px(activity, 150f), 0, PANE, px(activity, 32f));
-        overlay.setReservedArea(out -> { out.set(tab); return true; });
+        RecordingListener listener = new RecordingListener();
+        overlay.setListener(listener);
+        Rect frame = new Rect(PANE / 4, PANE / 4, PANE / 2 + PANE / 4, PANE / 2 + PANE / 4);
+        overlay.show(frame, true, true);
+        float ring = px(activity, WidgetEditChrome.RING_OFFSET_DP);
+        // 20 dp out from the ring and 20 dp along it: well off the 7 x 30 dp bar, inside the square.
+        float x = frame.left - ring - px(activity, 20f);
+        float y = frame.centerY() + px(activity, 20f);
+        assertTrue(overlay.wantsPoint(x, y));
+        drag(overlay, x, y, x - 10f, y);
+        assertEquals(WidgetEditPolicy.Handle.LEFT, listener.resized);
 
-        // The battery: its left-hung remove chip is clear, but the cog beside it is under the tab.
-        Rect battery = new Rect(tab.left - px(activity, 40f), pad, tab.left + px(activity, 40f),
-            PANE / 2);
-        overlay.show(battery, true, true, java.util.Collections.emptyList(), true);
-
-        assertClearOf(tab, overlay.chipCenterX(), overlay.chipCenterY(), overlay.chipRadius());
-        assertClearOf(tab, overlay.settingsCenterX(), overlay.settingsCenterY(),
-            overlay.chipRadius());
-        assertEquals(overlay.chipCenterY(), overlay.settingsCenterY(), 0.01f);
+        listener.resized = null;
+        float far = frame.left - ring - px(activity, 26f);
+        drag(overlay, far, frame.centerY(), far - 10f, frame.centerY());
+        assertEquals("past the square is not the handle", null, listener.resized);
     }
 
-    @Test public void chipsTheTabDoesNotCoverStayWhereTheyWere() {
+    @Test public void theSizeChipReadsTheSpanItIsGiven() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        int pad = px(activity, 6f);
-        Rect topRow = new Rect(pad, pad, PANE - pad, PANE / 2);
-        Rect interior = new Rect(PANE / 4, PANE / 4, PANE / 2, PANE / 2);
+        overlay.show(new Rect(PANE / 4, PANE / 2, PANE / 2, PANE - 20), true, true);
+        overlay.setSpan(3, 3);
+        assertEquals("3 \u00d7 3", overlay.sizeLabel());
+        float narrow = overlay.sizeChipBounds().width();
+        overlay.setSpan(12, 3);
+        assertEquals("12 \u00d7 3", overlay.sizeLabel());
+        assertTrue(overlay.sizeChipBounds().width() > narrow);
+    }
 
-        overlay.show(topRow, true, true, java.util.Collections.emptyList(), true);
-        float topX = overlay.chipCenterX(), topY = overlay.chipCenterY();
-        overlay.show(interior, true, true, java.util.Collections.emptyList(), true);
-        float interiorX = overlay.chipCenterX(), interiorY = overlay.chipCenterY();
-
-        Rect tab = new Rect(PANE - px(activity, 150f), 0, PANE, px(activity, 32f));
-        overlay.setReservedArea(out -> { out.set(tab); return true; });
-        overlay.show(topRow, true, true, java.util.Collections.emptyList(), true);
-        assertEquals(topX, overlay.chipCenterX(), 0.01f);
-        assertEquals(topY, overlay.chipCenterY(), 0.01f);
-        overlay.show(interior, true, true, java.util.Collections.emptyList(), true);
-        assertEquals(interiorX, overlay.chipCenterX(), 0.01f);
-        assertEquals(interiorY, overlay.chipCenterY(), 0.01f);
-
-        // A tab that has gone away reserves nothing.
-        Rect clock = new Rect(PANE - px(activity, 60f), pad, PANE - pad, PANE / 2);
-        overlay.setReservedArea(out -> false);
-        overlay.show(clock, true, true);
-        assertEquals(clock.top + overlay.chipRadius() + 2f
-            * activity.getResources().getDisplayMetrics().density, overlay.chipCenterY(), 0.01f);
+    @Test public void theGridShowsADotOnEveryCrossing() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetEditOverlayView overlay = laidOutOverlay(activity);
+        overlay.setGrid(new Rect(0, 0, PANE, PANE), 6, 8);
+        assertEquals(7 * 9, overlay.gridDotCount());
+        overlay.setGrid(new Rect(), 6, 8);
+        assertEquals(0, overlay.gridDotCount());
     }
 
     // A move or resize the page refuses tints the widgets that would not make room.
@@ -208,10 +157,20 @@ public class WidgetEditOverlayChipBoundsTest {
         assertTrue("leaving edit mode takes the tint with it", overlay.refusalBounds().isEmpty());
     }
 
-    private static void assertClearOf(Rect area, float x, float y, float radius) {
-        boolean overlaps = x + radius > area.left && x - radius < area.right
-            && y + radius > area.top && y - radius < area.bottom;
-        assertFalse("chip at " + x + "," + y + " is under " + area, overlaps);
+    private static void drag(View view, float x, float y, float toX, float toY) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + 20,
+            android.view.MotionEvent.ACTION_MOVE, toX, toY, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 40,
+            android.view.MotionEvent.ACTION_UP, toX, toY, 0);
+        view.dispatchTouchEvent(down);
+        view.dispatchTouchEvent(move);
+        view.dispatchTouchEvent(up);
+        down.recycle();
+        move.recycle();
+        up.recycle();
     }
 
     private static void tap(View view, float x, float y) {
@@ -228,10 +187,13 @@ public class WidgetEditOverlayChipBoundsTest {
 
     private static final class RecordingListener implements WidgetEditOverlayView.Listener {
         int removes, configures;
+        WidgetEditPolicy.Handle resized;
         @Override public void onMoveDragStart(float rawX, float rawY) {}
         @Override public void onMoveDragMove(float rawX, float rawY) {}
         @Override public void onMoveDragEnd(boolean canceled) {}
-        @Override public void onResizeDrag(WidgetEditPolicy.Handle handle, int desiredEdgePx) {}
+        @Override public void onResizeDrag(WidgetEditPolicy.Handle handle, int desiredEdgePx) {
+            resized = handle;
+        }
         @Override public void onResizeDragEnd() {}
         @Override public void onRemove() { removes++; }
         @Override public void onConfigure() { configures++; }
@@ -247,16 +209,9 @@ public class WidgetEditOverlayChipBoundsTest {
         return overlay;
     }
 
-    private static void assertChipInsidePane(WidgetEditOverlayView overlay) {
-        float radius = overlay.chipRadius();
-        assertTrue(overlay.chipCenterX() - radius >= 0f);
-        assertTrue(overlay.chipCenterX() + radius <= PANE);
-        assertTrue(overlay.chipCenterY() - radius >= 0f);
-        assertTrue(overlay.chipCenterY() + radius <= PANE);
-    }
-
-    private static void assertChipInsideFrame(WidgetEditOverlayView overlay, Rect frame) {
-        assertTrue(overlay.chipCenterX() + overlay.chipRadius() <= frame.right);
+    private static void assertInsidePane(android.graphics.RectF rect) {
+        assertTrue(rect + " inside the pane", rect.left >= 0f && rect.top >= 0f
+            && rect.right <= PANE && rect.bottom <= PANE);
     }
 
     private static int px(Activity activity, float dp) {
