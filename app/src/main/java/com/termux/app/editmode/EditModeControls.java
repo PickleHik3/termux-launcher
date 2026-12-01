@@ -115,8 +115,11 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.PAGE_DOTS, home, "home.page_dots", R.string.edit_mode_page_dots));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, "home.az_edge", R.string.edit_mode_az));
         // Dock (the control bar's card).
-        list.add(new Control(EditSession.Setting.BAR_READING, bar, "bar.reading", R.string.edit_mode_reading));
+        list.add(new Control(EditSession.Setting.BAR_STATUS, bar, "bar.status_place", R.string.edit_mode_status));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
+        list.add(new Control(EditSession.Setting.BAR_DETAIL, bar, "bar.reading_detail", R.string.edit_mode_indicators));
+        list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
+        list.add(new Control(EditSession.Setting.BAR_REFLECTION, bar, "dock.reflection", R.string.edit_mode_reflection));
         // Workspace: the Window tab, then the Text tab.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.RIM), win,
             "windows.rim", R.string.edit_mode_rim));

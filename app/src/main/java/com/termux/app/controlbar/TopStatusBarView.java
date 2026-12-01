@@ -1,0 +1,401 @@
+package com.termux.app.controlbar;
+
+import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.WindowInsets;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+
+import com.termux.R;
+import com.termux.app.tiling.WindowKind;
+import com.termux.app.ReducedMotion;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * The top status bar (#492): one capsule under Android's status bar with Home's pages pill at its
+ * start and the indicators and weather at its end; no clock, media or notification icons. It draws
+ * with its own kit, strip and thumb and the dock's drawers ({@link PagePill} through
+ * {@link MarkDrawer}, {@link ReadingDrawer}); what it shows comes from {@link ControlBar}, which
+ * hands it the dock's rows and the one reading slot's answers. Its place is {@link TopStatusBar}'s.
+ * Nothing repaints at rest; setters place rects only and never ask for a layout.
+ */
+@SuppressLint("ViewConstructor")
+final class TopStatusBarView extends View {
+
+    /** What a tap on the bar asks. */
+    interface Listener {
+        /** Pip {@code index} of Home's pages pill was tapped. */
+        void onTopPage(int index);
+
+        /** The indicators were tapped, on {@code glyph} (null between them), in {@code cell}. */
+        void onTopStatus(@NonNull Rect cell, @Nullable ReadingKind glyph);
+    }
+
+    @NonNull private final Listener mListener;
+    @NonNull private final BarDrawKit mKit;
+    @NonNull private final PillThumb mThumb = new PillThumb();
+    @NonNull private final MarkDrawer mMarks;
+    @NonNull private final ReadingDrawer mReadingDrawer;
+    @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
+    @NonNull private final RectF mBar = new RectF();
+    @NonNull private final RectF mReading = new RectF();
+    @NonNull private final Rect mReadingCell = new Rect();
+    @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
+    private float mStripLeft;
+    @Nullable private ControlBarRows mRows;
+    @Nullable private ReadingValue mValue;
+    @Nullable private ReadingGlyphs mGlyphs;
+    private boolean mReadingShown;
+    private boolean mValuesWanted;
+    private boolean mValuesShown;
+    private float mValueTextPx;
+    private float mWeatherTextPx;
+    @NonNull private String mWeatherMeasured = "";
+    private float mDownX;
+    private float mDownY;
+    private boolean mDownOn;
+    private final float mSlop;
+
+    @NonNull private final ReadingDrawer.Text mText = new ReadingDrawer.Text() {
+        @NonNull @Override public String shown() {
+            ReadingValue value = mValue;
+            return value == null ? "" : value.full();
+        }
+
+        @Override public float scale(@NonNull String text) {
+            return 1f;
+        }
+
+        @Override public float width(@NonNull String text) {
+            return readingTextWidth(text);
+        }
+    };
+
+    TopStatusBarView(@NonNull Context context, @NonNull Listener listener) {
+        super(context);
+        mListener = listener;
+        mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
+        mKit.fontScale = getResources().getConfiguration().fontScale;
+        mKit.text.setTypeface(mKit.labelFace);
+        mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
+        Map<WindowKind, Drawable> kindIcons = new EnumMap<>(WindowKind.class);
+        kindIcons.put(WindowKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
+        mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
+        mReadingIcons.put(ReadingKind.GPU, icon(R.drawable.ic_ms_developer_board));
+        mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
+        mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
+        mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
+        mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
+        // The bar has no tools; the drawer is only how pips and readings draw their icons.
+        ToolDrawer tools = new ToolDrawer(mKit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
+            new ArrayList<>(), new ArrayList<>());
+        mMarks = new MarkDrawer(mKit, kindIcons, tools, mThumb);
+        mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mText, tools,
+            icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
+            icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
+            icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
+            icon(R.drawable.ic_reading_battery_bolt));
+        setContentDescription(context.getString(R.string.control_bar_top_status));
+    }
+
+    @Nullable
+    private Drawable icon(@DrawableRes int id) {
+        Drawable drawable = ContextCompat.getDrawable(getContext(), id);
+        return drawable == null ? null : drawable.mutate();
+    }
+
+    private float dp(float value) {
+        return mKit.dp(value);
+    }
+
+    // ---- what the controller sets ----------------------------------------------------------------
+
+    /** Home's rows, for its pages pill; nothing happens when they are the ones shown. */
+    void setRows(@NonNull ControlBarRows rows) {
+        if (rows.equals(mRows)) return;
+        moveThumb(mRows, rows);
+        mRows = rows;
+        place();
+        invalidate();
+    }
+
+    /** The reading slot's answer: {@code shown} false leaves the bar its pages alone. */
+    void setReading(boolean shown, @Nullable ReadingValue value) {
+        if (shown == mReadingShown && java.util.Objects.equals(value, mValue)) return;
+        mReadingShown = shown;
+        mValue = value;
+        place();
+        invalidate();
+    }
+
+    /** The glyphs changed ({@link ReadingSlot.Sink#onGlyphs}); placed again when the weather's text moved. */
+    void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
+        boolean first = mGlyphs == null;
+        mGlyphs = glyphs;
+        String weather = glyphs.weather();
+        if (first || !weather.equals(mWeatherMeasured)) {
+            mWeatherMeasured = weather;
+            mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
+            place();
+        } else if (mReadingShown) {
+            glyphs.setValues(mValuesShown);
+        }
+        invalidate();
+    }
+
+    /** Whether the indicators want their values (#493): a wish the bar's own room answers. */
+    void setReadingDetail(boolean values) {
+        if (values == mValuesWanted) return;
+        mValuesWanted = values;
+        place();
+        invalidate();
+    }
+
+    /** The dock's inks: {@code ink} for marks and glyphs, {@code accent} for what is lit. */
+    void setInks(int ink, int accent) {
+        refreshSchemeRoles();
+        if (mKit.ink == ink && mKit.accent == accent) return;
+        mKit.ink = ink;
+        mKit.accent = accent;
+        mKit.capsuleBacking = ReadingPill.backingColor(ink);
+        invalidate();
+    }
+
+    /** The ink alone, on a crossing's frames. */
+    void setInk(int ink) {
+        if (mKit.ink == ink) return;
+        mKit.ink = ink;
+        mKit.capsuleBacking = ReadingPill.backingColor(ink);
+        invalidate();
+    }
+
+    /** Shows or hides the bar; nothing happens when it already is. */
+    void show(boolean shown) {
+        int visibility = shown ? VISIBLE : GONE;
+        if (getVisibility() != visibility) setVisibility(visibility);
+    }
+
+    boolean valuesShown() {
+        return mValuesShown;
+    }
+
+    /** The indicators' cell, in the bar's coordinates, where the popover anchors. */
+    @NonNull
+    Rect readingCell() {
+        mReading.roundOut(mReadingCell);
+        return mReadingCell;
+    }
+
+    private void refreshSchemeRoles() {
+        mKit.tertiary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorTertiary, mKit.tertiary);
+        mKit.secondary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorSecondary, mKit.secondary);
+    }
+
+    // ---- placing ---------------------------------------------------------------------------------
+
+    /** Where the bar stands: below Android's status bar and cutout, wherever the keyboard is. */
+    @NonNull
+    @Override
+    public WindowInsets onApplyWindowInsets(@NonNull WindowInsets insets) {
+        follow(insets);
+        return super.onApplyWindowInsets(insets);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        WindowInsets insets = getRootWindowInsets();
+        if (insets != null) follow(insets);
+    }
+
+    private void follow(@NonNull WindowInsets insets) {
+        int status = Math.max(insets.getStableInsetTop(), insets.getSystemWindowInsetTop());
+        int cutout = 0;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && insets.getDisplayCutout() != null) {
+            cutout = insets.getDisplayCutout().getSafeInsetTop();
+        }
+        int layerTop = 0;
+        if (getParent() instanceof View) {
+            int[] at = new int[2];
+            ((View) getParent()).getLocationInWindow(at);
+            layerTop = at[1];
+        }
+        float top = TopStatusBar.topInLayerPx(status, cutout, layerTop, mKit.density);
+        if (getTranslationY() != top) setTranslationY(top);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        place();
+    }
+
+    /** The bar's rects: the pages pill from the start, the indicators' pill at the end. */
+    private void place() {
+        int width = getWidth();
+        int height = getHeight();
+        mBar.set(0f, 0f, width, height);
+        float pad = dp(TopStatusBar.PAD_DP);
+        ControlBarRows rows = mRows;
+        int shown = rows == null || !rows.home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+        float cell = rows == null ? 0f : mMarks.segmentCellPx(rows.homePageMarks());
+        float gap = dp(ControlBarView.MARK_GAP_DP);
+        float pages = WindowPips.packedPx(shown, cell, gap);
+        mValuesShown = false;
+        float pill = 0f;
+        if (mReadingShown && mValue != null) {
+            float density = dp(1f);
+            float design = dp(ControlBarView.READING_COMPACT_DP);
+            if (ReadingDrawer.glyphsShown(mValue, mGlyphs)) {
+                mValueTextPx = valueTextWidth();
+                float weather = ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx);
+                float valuesPill = ReadingSpread.pillWidthPx(design, density, weather, 1f,
+                    dp(ReadingPill.END_PAD_DP), ReadingDetail.valuePx(true, density, mValueTextPx));
+                mValuesShown = TopStatusBar.showValues(mValuesWanted, valuesPill, width, pages, density);
+                float valuePx = ReadingDetail.valuePx(mValuesShown, density, mValueTextPx);
+                pill = ReadingSpread.pillWidthPx(design, density, weather, 1f, dp(ReadingPill.END_PAD_DP), valuePx);
+                mReadingDrawer.setValuePx(valuePx);
+                if (mGlyphs != null) mGlyphs.setValues(mValuesShown);
+            } else {
+                String text = mValue.full();
+                pill = ReadingPill.rowLengthPx(design, dp(ControlBarView.READING_ICON_DP), dp(3f),
+                    text.isEmpty() ? 0f : readingTextWidth(text), dp(ReadingPill.END_PAD_DP));
+            }
+        }
+        float pillHeight = PageSegments.heightPx(height, mKit.density);
+        float top = PageSegments.top(height / 2f, pillHeight);
+        float readingRight = width - pad;
+        float readingLeft = Math.max(pad, readingRight - pill);
+        mReading.set(readingLeft, top, pill > 0f ? readingRight : readingLeft, top + pillHeight);
+        if (pill <= 0f) mReading.setEmpty();
+        mStripLeft = pad;
+        float room = Math.max(0f, (pill > 0f ? readingLeft - dp(TopStatusBar.GAP_DP) : width - pad) - pad);
+        mStrip = new MarkStrip(shown, cell, gap, room);
+    }
+
+    /** {@code text}'s width at the reading's size and face. */
+    private float readingTextWidth(@NonNull String text) {
+        Paint paint = mKit.text;
+        float size = paint.getTextSize();
+        Typeface face = paint.getTypeface();
+        paint.setTypeface(mKit.readingFace);
+        paint.setTextSize(mKit.sp(BarType.READING_SP));
+        float width = paint.measureText(text);
+        paint.setTypeface(face);
+        paint.setTextSize(size);
+        return width;
+    }
+
+    /** The widest value ({@link ReadingDetail#WIDEST}) at the reading's size, in tabular figures. */
+    private float valueTextWidth() {
+        String was = mKit.text.getFontFeatureSettings();
+        mKit.text.setFontFeatureSettings(ReadingDetail.TABULAR);
+        float width = readingTextWidth(ReadingDetail.WIDEST);
+        mKit.text.setFontFeatureSettings(was);
+        return width;
+    }
+
+    /** Home's page changed in the same pill: the thumb travels there; else it stands there at once. */
+    private void moveThumb(@Nullable ControlBarRows before, @NonNull ControlBarRows after) {
+        int lit = after.home ? after.litIndex() : -1;
+        boolean samePill = before != null && before.home && after.home
+            && before.marks.size() == after.marks.size()
+            && before.homePageMarks() == after.homePageMarks();
+        if (!samePill || !isAttachedToWindow() || getVisibility() != VISIBLE || getHeight() <= 0) {
+            mThumb.snap(lit);
+            return;
+        }
+        Context context = getContext();
+        boolean fade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
+            ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
+        long duration = PillThumb.durationMs(fade, com.termux.app.AnimationSpeed.multiplier(context));
+        if (mThumb.retarget(lit, android.view.animation.AnimationUtils.currentAnimationTimeMillis(),
+                fade, duration)) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------------
+
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
+        if (mBar.isEmpty()) return;
+        // The same capsule as the dock's track, one unbroken bar.
+        mKit.capsule.draw(canvas, mBar, mBar.height() / 2f, mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
+        ControlBarRows rows = mRows;
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (rows != null && mStrip.count() > 0) {
+            mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, 0f, getHeight(), now, true, 0f);
+            if (mThumb.movingAt(now)) postInvalidateOnAnimation();
+        }
+        if (!mReading.isEmpty()) {
+            mReadingDrawer.drawReading(canvas, mValue, mGlyphs, mWeatherTextPx, mReading, 1f);
+        }
+    }
+
+    // ---- touch -----------------------------------------------------------------------------------
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(@NonNull MotionEvent event) {
+        float x = event.getX();
+        float y = event.getY();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mDownX = x;
+                mDownY = y;
+                mDownOn = pageAt(x) != MarkStrip.NONE || mReading.contains(x, y);
+                return mDownOn;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.abs(x - mDownX) > mSlop || Math.abs(y - mDownY) > mSlop) mDownOn = false;
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (!mDownOn) return true;
+                mDownOn = false;
+                int page = pageAt(x);
+                if (page != MarkStrip.NONE) {
+                    mListener.onTopPage(page);
+                } else if (mReading.contains(x, y)) {
+                    mListener.onTopStatus(readingCell(), mReadingDrawer.glyphAt(x, y));
+                }
+                performClick();
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                mDownOn = false;
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    @Override
+    public boolean performClick() {
+        return super.performClick();
+    }
+
+    /** The pip under {@code x}, or {@link MarkStrip#NONE}. */
+    private int pageAt(float x) {
+        return mStrip.count() <= 0 ? MarkStrip.NONE : mStrip.indexAt(x - mStripLeft);
+    }
+}

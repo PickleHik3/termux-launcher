@@ -352,6 +352,12 @@ public final class ControlBarView extends View {
     @Nullable private ReadingValue mReadingValue;
     /** The glyph cluster's numbers: the slot's one object, read at draw; null until it tells. */
     @Nullable private ReadingGlyphs mGlyphs;
+    /** Whether the indicators want their values beside them ({@code bar.reading_detail}, #493). */
+    private boolean mValuesWanted;
+    /** Whether the values stand now: wanted, and the pill holding them fits its line ({@link ReadingDetail}). */
+    private boolean mValuesShown;
+    /** The widest value's width in tabular figures at the reading's size; measured when placed. */
+    private float mValueTextPx;
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
     @NonNull private String mWeatherMeasured = "";
@@ -397,6 +403,8 @@ public final class ControlBarView extends View {
     /** The bottom row is Home's App deck and tools pill (two rows, on Home, with pinned apps). */
     private boolean mDeckShown;
     @NonNull private final DeckDrawer mDeckDrawer;
+    /** Apps a deck page holds as the Dock card chose (#501); 0 is as many as fit. */
+    private int mAppsPerPage;
     @NonNull private final DeckArtFeed mArtFeed;
     /** The app page in front, kept across every way back to Home but a home press. */
     private int mAppPage;
@@ -683,7 +691,11 @@ public final class ControlBarView extends View {
      * is placed again only when the temperature's text changes its length.
      */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
+        boolean first = mGlyphs == null;
         mGlyphs = glyphs;
+        // The one glyphs object is shared with the top status bar (#492): only the bar showing it sets its values.
+        if (mReadingShown) glyphs.setValues(mValuesShown);
+        if (first && mValuesWanted) place();
         String weather = glyphs.weather();
         float before = readingRowLength(mReadingValue);
         if (!weather.equals(mWeatherMeasured)) {
@@ -692,6 +704,117 @@ public final class ControlBarView extends View {
         }
         if (readingRowLength(mReadingValue) != before) place();
         invalidate();
+    }
+
+    /**
+     * Whether the indicators want their values beside them (#493). A wish: the bar places again and
+     * shows them only where the pill holding them fits its line; the bar's height never moves.
+     */
+    void setReadingDetail(boolean values) {
+        if (values == mValuesWanted) return;
+        mValuesWanted = values;
+        place();
+        invalidate();
+    }
+
+    /** Apps a deck page holds (#501): 0 is as many as fit; never past what fits. Places again when it moved. */
+    void setAppsPerPage(int apps) {
+        int wanted = Math.max(0, apps);
+        if (wanted == mAppsPerPage) return;
+        mAppsPerPage = wanted;
+        place();
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
+    /** Whether status stands in the dock (#492); without it Home's two rows are the app row alone. */
+    private boolean mStatusInDock = true;
+
+    /** Moves status in or out of the dock: Home's top row comes or goes, and the bar's height with it. */
+    void setStatusInDock(boolean inDock) {
+        if (inDock == mStatusInDock) return;
+        mStatusInDock = inDock;
+        place();
+        requestLayout();
+        invalidate();
+    }
+
+    boolean statusInDock() {
+        return mStatusInDock;
+    }
+
+    /** The reflections' strength under the deck's apps, 0 (off) to 100 (#501); never moves a bound. */
+    void setReflection(int strength) {
+        mDeckDrawer.setReflectionStrength(strength);
+        invalidate();
+    }
+
+    /** The most apps a deck page holds here as last placed; 0 before the deck was placed. */
+    int appsPerPageCapacity() {
+        return mDeck.capacity;
+    }
+
+    /** Whether the values stand beside the glyphs now. */
+    boolean valuesShown() {
+        return mValuesShown;
+    }
+
+    /** How far each glyph's cell grows for its value now; 0 while the glyphs stand alone. */
+    private float valuePx() {
+        return ReadingDetail.valuePx(mValuesShown, dp(1f), mValueTextPx);
+    }
+
+    /**
+     * Decides whether the values stand ({@link ReadingDetail#showValues}): along a row, on the line
+     * holding the reading, when the pill with values at its compact spread fits what the line's
+     * other zones and its filling zone's wanted length leave.
+     */
+    private boolean valuesFit(@NonNull ControlBarRows rows, @NonNull List<List<ControlBarRows.Zone>> lines,
+                              float linePx) {
+        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()) return false;
+        mValueTextPx = valueTextWidth();
+        float density = dp(1f);
+        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
+        float pill = ReadingSpread.pillWidthPx(design, density,
+            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), 1f, dp(ReadingPill.END_PAD_DP),
+            ReadingDetail.valuePx(true, density, mValueTextPx));
+        float tool = dp(TOOL_DP);
+        for (List<ControlBarRows.Zone> line : lines) {
+            if (!line.contains(ControlBarRows.Zone.READING)) continue;
+            int fill = line.lastIndexOf(ControlBarRows.Zone.TOOLS);
+            if (fill < 0) fill = line.lastIndexOf(ControlBarRows.Zone.MARKS);
+            float others = 0f;
+            float fillWant = 0f;
+            for (int i = 0; i < line.size(); i++) {
+                ControlBarRows.Zone zone = line.get(i);
+                if (zone == ControlBarRows.Zone.READING) continue;
+                if (i == fill) fillWant = fillWantPx(rows, zone, tool);
+                else others += zoneLength(rows, zone, false, tool);
+            }
+            return ReadingDetail.showValues(true, false, pill,
+                ReadingDetail.roomPx(linePx, others, fillWant, line.size(), dp(INNER_GAP_DP)));
+        }
+        return false;
+    }
+
+    /** What a line's filling zone wants along a row: Home's page segments packed, or every tool. */
+    private float fillWantPx(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone, float tool) {
+        if (zone == ControlBarRows.Zone.MARKS) {
+            int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+            float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP));
+        }
+        int count = rows.tools.size();
+        return count <= 0 ? 0f : count * tool + (count - 1) * dp(INNER_GAP_DP);
+    }
+
+    /** The widest value ({@link ReadingDetail#WIDEST}) at the reading's size, in tabular figures. */
+    private float valueTextWidth() {
+        String was = mKit.text.getFontFeatureSettings();
+        mKit.text.setFontFeatureSettings(ReadingDetail.TABULAR);
+        float width = readingTextWidth(ReadingDetail.WIDEST);
+        mKit.text.setFontFeatureSettings(was);
+        return width;
     }
 
     /** Whether the pill shows the glyph cluster now. */
@@ -1273,7 +1396,12 @@ public final class ControlBarView extends View {
         mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
-        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home);
+        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home,
+            mStatusInDock);
+        // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
+        mValuesShown = valuesFit(rows, lines, width - 2f * dp(SIDE_PAD_DP));
+        mReadingDrawer.setValuePx(valuePx());
+        if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown);
         if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);
@@ -1373,7 +1501,7 @@ public final class ControlBarView extends View {
             if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
         }
         mDeck.place(start + leading * (tool + gap), end, rowTop, rowBottom, tool, gap, pillCells,
-            mPinned.size(), mKit.density);
+            mPinned.size(), mKit.density, mAppsPerPage);
         float cy = mDeck.iconCentreY;
         float at = start;
         for (ControlBarTool each : rows.tools) {
@@ -1495,7 +1623,8 @@ public final class ControlBarView extends View {
     private float readingPillWidthPx(float designPx, float t) {
         float density = dp(1f);
         return ReadingSpread.pillWidthPx(designPx, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP));
+            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
+            valuePx());
     }
 
     /**

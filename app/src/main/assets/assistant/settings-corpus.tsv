@@ -42,6 +42,10 @@ terl.bar_in_drawer	Show the control bar in the drawer. Keeps the control bar und
 bar.rail_side	Rail side. Which side of the screen the control bar stands down in landscape. People say: move the bar to the left in landscape; put the rail on the other side
 bar.reading	Reading. Shows one reading (CPU, GPU, memory, battery, weather or media) at the end of the bar's top row. People say: show the battery on the bar; hide the reading on the bar
 bar.reading_kind	Reading shown. Which reading stands at the end of the bar's top row. People say: show the weather on the bar; show the memory on the bar
+bar.reading_detail	Indicators. Shows the processor, memory and battery as glyphs, or with their percentage beside them. People say: show the battery percentage in the dock; show numbers beside the dock's glyphs
+bar.apps_per_page	Apps per page. How many apps each page of the dock holds; 0 fits as many as the dock has room for. People say: fewer apps in the dock; show five apps in the dock
+bar.status_place	Status. Shows the indicators and weather in the dock, in a bar at the top, or not at all. People say: move the status to the top; hide the status bar in the dock
+dock.reflection	Reflection. How strongly the dock's apps reflect below them, from off to full. People say: turn off the reflection under the dock; make the dock's reflection stronger
 home.az_edge	A–Z letters. Where Home's A–Z letters stand: off, or along the left, right or bottom edge. People say: show the alphabet on Home; put the letters on the right
 home.page_dots	Page dots. Shows a row of Home's pages under the Home grid, beside the control bar's dots. People say: show the page dots on Home; hide the page row
 home.labels	Labels. Shows the names under Home's icons and folders. People say: hide the app names on Home; show the names under the icons; no text under the icons

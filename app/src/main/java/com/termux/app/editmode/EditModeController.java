@@ -435,8 +435,11 @@ public final class EditModeController {
     @Nullable private View mEffectsBox;
     @Nullable private TextView mEffectsHeader;
     private boolean mEffectsShown;
-    @Nullable private android.widget.Switch mBarReadingSwitch;
+    /** The Dock card's Status choices (#492). */
+    @NonNull private final List<Chip> mStatusChips = new ArrayList<>();
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
+    /** The Dock card's Indicators choices (#493). */
+    @NonNull private final List<Chip> mDetailChips = new ArrayList<>();
     /** The Dock card's tool rows, by place. */
     @NonNull private final java.util.Map<String, ToolRow> mToolRows = new java.util.LinkedHashMap<>();
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
@@ -466,6 +469,8 @@ public final class EditModeController {
     @Nullable private LinearLayout mIconPackRow;
     /** The Home card's Columns and Rows steppers (null until the card is built). */
     @Nullable private Stepper mColumnStepper;
+    /** The Dock card's Apps per page (#501). */
+    @Nullable private Stepper mAppsStepper;
     @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private android.widget.Switch mLabelsSwitch;
@@ -752,8 +757,10 @@ public final class EditModeController {
         mEffectsShown = false;
         mBarChip = null;
         mWindowsChip = null;
-        mBarReadingSwitch = null;
+        mStatusChips.clear();
         mRailChips.clear();
+        mAppsStepper = null;
+        mDetailChips.clear();
         mToolRows.clear();
         mHomeChip = null;
         mDotsSwitch = null;
@@ -1635,6 +1642,15 @@ public final class EditModeController {
      * starts from portrait's while landscape follows it.
      */
     private void step(@NonNull EditSession.Setting setting, int by) {
+        if (setting == EditSession.Setting.BAR_APPS) {
+            // Apps per page: held to what fits the dock on this screen (#501).
+            EditSession.Bar bar = barSettings();
+            if (mSession == null || bar == null) return;
+            mSession.setBarAppsPerPage(com.termux.app.controlbar.AppDeckLayout.stepPerPage(
+                bar.appsPerPage(), by, bar.appsPerPageCapacity()));
+            refresh();
+            return;
+        }
         EditSession.Home home = mHost.home();
         if (mSession == null || home == null) return;
         boolean columns = setting == EditSession.Setting.COLUMNS;
@@ -2442,7 +2458,7 @@ public final class EditModeController {
 
     /**
      * The Dock card (the control bar, shown as Dock since #482): Opacity and Blur (the bar's own,
-     * with Follow Global; its Margin is Global's one Margin since #499), the reading slot, the rail's side in landscape, and
+     * with Follow Global; its Margin is Global's one Margin since #499), where status stands, the rail's side in landscape, and
      * the tools each place holds: tap to switch one on or off, hold and drag to reorder.
      */
     @NonNull
@@ -2458,15 +2474,46 @@ public final class EditModeController {
         EditSession.Bar bar = barSettings();
         if (bar == null) return scroll;
 
+        // Status first (#492): in the dock, on top, or hidden; one of the three.
+        LinearLayout status = segmentRow(context, card, R.string.edit_mode_status);
+        String[] statusPlaces = {com.termux.app.controlbar.StatusPlacement.DOCK,
+            com.termux.app.controlbar.StatusPlacement.TOP, com.termux.app.controlbar.StatusPlacement.HIDDEN};
+        int[] statusNames = {R.string.edit_mode_status_dock, R.string.edit_mode_status_top,
+            R.string.edit_mode_status_hidden};
+        for (int i = 0; i < statusPlaces.length; i++) {
+            String value = statusPlaces[i];
+            mStatusChips.add(new Chip(value, addChip(context, status, context.getString(statusNames[i]),
+                view -> {
+                    if (mSession == null) return;
+                    mSession.setBarStatusPlace(value);
+                    refresh();
+                })));
+        }
+
+        LinearLayout detail = segmentRow(context, card, R.string.edit_mode_indicators);
+        String[] details = {EditSession.Bar.DETAIL_GLYPHS, EditSession.Bar.DETAIL_VALUES};
+        int[] detailNames = {R.string.edit_mode_indicators_glyphs, R.string.edit_mode_indicators_values};
+        for (int i = 0; i < details.length; i++) {
+            String value = details[i];
+            mDetailChips.add(new Chip(value, addChip(context, detail, context.getString(detailNames[i]),
+                view -> {
+                    if (mSession == null) return;
+                    mSession.setBarReadingDetail(value);
+                    refresh();
+                })));
+        }
+
+        mAppsStepper = addStepperRow(context, card, R.string.edit_mode_apps_per_page,
+            R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
+            EditSession.Setting.BAR_APPS);
+
         mRows.add(addOwnRow(context, card, TerlSurface.CONTROL_BAR, TerlProperty.OPACITY,
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, card, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
             R.string.edit_mode_blur));
-        mBarReadingSwitch = addSwitchRow(context, card, R.string.edit_mode_reading, on -> {
-            if (mSession == null) return;
-            mSession.setBarReading(on);
-            refresh();
-        });
+        mRows.add(addSliderRow(context, card, EditSession.Setting.BAR_REFLECTION, null, null,
+            EditSession.Bar.REFLECTION_MIN, EditSession.Bar.REFLECTION_MAX, 5, R.string.edit_mode_percent,
+            R.string.edit_mode_reflection, bar::reflection));
 
         card.addView(rowLabel(context, R.string.edit_mode_rail_side));
         LinearLayout rail = new LinearLayout(context);
@@ -2559,19 +2606,17 @@ public final class EditModeController {
         }
     }
 
-    /** The Dock card as the settings hold it: the reading switch, the rail's side, the tools. */
+    /** The Dock card as the settings hold it: the status place, the rail's side, the tools. */
     private void refreshBar(int accent) {
         EditSession.Bar bar = barSettings();
         if (bar == null || mOpenCard != Card.BAR) return;
-        mSettingSwitch = true;
-        try {
-            if (mBarReadingSwitch != null && mBarReadingSwitch.isChecked() != bar.reading()) {
-                mBarReadingSwitch.setChecked(bar.reading());
-            }
-        } finally {
-            mSettingSwitch = false;
-        }
+        String place = com.termux.app.controlbar.StatusPlacement.of(bar.statusPlace());
+        for (Chip chip : mStatusChips) showChip(chip.view, chip.value.equals(place), accent);
         for (Chip chip : mRailChips) showChip(chip.view, chip.value.equals(bar.railSide()), accent);
+        for (Chip chip : mDetailChips) showChip(chip.view, chip.value.equals(bar.readingDetail()), accent);
+        int capacity = bar.appsPerPageCapacity();
+        int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
+        showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
         for (java.util.Map.Entry<String, ToolRow> entry : mToolRows.entrySet()) {
             String stored = bar.tools(entry.getKey());
             List<String> on = new ArrayList<>();

@@ -2758,6 +2758,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mImeRide.onInsets(insetsCompat.isVisible(Type.ime()));
             hideRestoredSystemImeIfUnasked(insetsCompat.isVisible(Type.ime()));
             mMaximise.noteBars(insetsCompat.isVisible(Type.statusBars()));
+            // In Top, Home starts below the top status bar's band, which the status bar and the
+            // cutout place (#492); posted out of the dispatch, and the wall sets it only when it moved.
+            v.post(this::applyHomeTopInset);
             androidx.core.graphics.Insets gestures = insetsCompat.getInsets(Type.systemGestures());
             // The full-screen handle stands above Android's bottom gesture, which no app can claim.
             int mandatory = insetsCompat.getInsets(Type.mandatorySystemGestures()).bottom;
@@ -16796,12 +16799,61 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final com.termux.app.editmode.EditSession.Bar mEditModeBar =
         new com.termux.app.editmode.EditSession.Bar() {
+            @Override public int appsPerPage() {
+                return mPreferences == null ? 0 : mPreferences.getTerlBarAppsPerPage();
+            }
+
+            @Override public void setAppsPerPage(int apps) {
+                if (mPreferences == null) return;
+                mPreferences.setTerlBarAppsPerPage(apps);
+                applyBarDeck();
+            }
+
+            @Override public int appsPerPageCapacity() {
+                return mControlBar == null ? 0 : mControlBar.appsPerPageCapacity();
+            }
+
+            @Override public int reflection() {
+                return mPreferences == null ? REFLECTION_DEFAULT
+                    : com.termux.app.dock.PeekGlassPreferences.reflection(mPreferences.getSharedPreferences());
+            }
+
+            @Override public void setReflection(int strength) {
+                if (mPreferences == null) return;
+                com.termux.app.dock.PeekGlassPreferences.setReflection(mPreferences.getSharedPreferences(), strength);
+                applyBarDeck();
+            }
+
+            @NonNull @Override public String readingDetail() {
+                return mPreferences == null ? DETAIL_GLYPHS : mPreferences.getTerlBarReadingDetail();
+            }
+
+            @Override public void setReadingDetail(@NonNull String detail) {
+                if (mPreferences == null) return;
+                mPreferences.setTerlBarReadingDetail(detail);
+                applyBarReadingDetail();
+        applyBarDeck();
+            }
+
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTerlBarReadingShown();
             }
 
             @Override public void setReading(boolean on) {
                 if (mPreferences != null) mPreferences.setTerlBarReadingShown(on);
+            }
+
+            @NonNull @Override public String statusPlace() {
+                return barStatusPlace();
+            }
+
+            @Override public void setStatusPlace(@NonNull String place) {
+                if (mPreferences == null) return;
+                String next = com.termux.app.controlbar.StatusPlacement.of(place);
+                mPreferences.setTerlBarStatusPlace(next, com.termux.app.controlbar.StatusPlacement
+                    .lastShown(next, mPreferences.getTerlBarStatusLast()));
+                // bar.reading keeps saying whether status shows anywhere.
+                mPreferences.setTerlBarReadingShown(com.termux.app.controlbar.StatusPlacement.shown(next));
             }
 
             @NonNull @Override public String railSide() {
@@ -20082,9 +20134,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Terminal's bar; its top border, where the status swipe starts, is at the bar's foot.
         if (mPaneWallController != null) {
             PlaceLayout home = homePlaceLayout();
-            mPaneWallController.wall().setHomeTopInsetPx(home == null ? 0
-                : com.termux.app.place.PageTopInsets.homeTopInsetPx(reaches, barShown, home,
-                    metrics));
+            mHomeOwnTopInsetPx = home == null ? 0
+                : com.termux.app.place.PageTopInsets.homeTopInsetPx(reaches, barShown, home, metrics);
+            applyHomeTopInset();
         }
         // The side stacks ride up with the canvas; they start back at the bar's edge.
         boolean overlays = reachPx > 0;
@@ -39129,6 +39181,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // needs it (#428).
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
         mControlBar.attachReadings(new ControlBarReadingHost());
+        android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
+            com.termux.app.window.WindowLayer.CHROME);
+        if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
+        applyBarReadingDetail();
+        applyBarStatusPlace();
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
@@ -39197,19 +39254,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Any of the bar's settings written from outside shows on the open Dock card.
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
+                || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mEditMode != null) mEditMode.refreshFromOutside();
                 });
             }
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
+                || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)) {
+                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
+            }
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)) {
+                mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
+            }
             // A write to the Reading row's settings turns the slot on or off, or changes its reading.
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_TERL_BAR_READING.equals(key)
                 || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                    .KEY_TERL_BAR_READING_KIND.equals(key)) {
+                    .KEY_TERL_BAR_READING_KIND.equals(key)
+                || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .KEY_TERL_BAR_STATUS_PLACE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBar != null) mControlBar.onReadingSettingChanged();
+                    applyBarStatusPlace();
                 });
             }
         };
@@ -39320,7 +39391,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Math.round(controlBarMarginDp() * density),
             Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
-                    : mControlBar.place()) * density));
+                    : mControlBar.place(), false,
+                com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace())) * density));
     }
 
     /**
@@ -39493,9 +39565,66 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar's reading slot reads and asks through the activity (#428). */
+    /** Hands the bar its deck's apps per page and reflection (#501). */
+    private void applyBarDeck() {
+        if (mControlBar == null || mPreferences == null) return;
+        mControlBar.setAppsPerPage(mPreferences.getTerlBarAppsPerPage());
+        mControlBar.setReflection(com.termux.app.dock.PeekGlassPreferences.reflection(
+            mPreferences.getSharedPreferences()));
+    }
+
+    /** Hands the bar how its indicators read ({@code bar.reading_detail}, #493). */
+    private void applyBarReadingDetail() {
+        if (mControlBar == null || mPreferences == null) return;
+        mControlBar.setReadingDetail(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES
+            .equals(mPreferences.getTerlBarReadingDetail()));
+    }
+
+    /** Hands the dock where status stands (#492): without it, Home's dock is its app row alone. */
+    private void applyBarStatusPlace() {
+        if (mControlBar == null) return;
+        mControlBar.setStatusPlace(barStatusPlace());
+        applyHomeTopInset();
+    }
+
+    /** Home's own top inset (PageTopInsets.homeTopInsetPx), as the arrangement last read it. */
+    private int mHomeOwnTopInsetPx;
+
+    /**
+     * Home's top inset: its own, and in Top down to the top status bar's band (#492), so every
+     * widget keeps its cell below the bar. Set once per arrangement or place change.
+     */
+    private void applyHomeTopInset() {
+        if (mPaneWallController == null) return;
+        View wall = mPaneWallController.wall();
+        int band = 0;
+        int pageTop = 0;
+        android.view.WindowInsets insets = wall.getRootWindowInsets();
+        if (insets != null && com.termux.app.controlbar.StatusPlacement.TOP.equals(barStatusPlace())) {
+            int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+            band = com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true,
+                Math.max(insets.getStableInsetTop(), insets.getSystemWindowInsetTop()), cutout,
+                getResources().getDisplayMetrics().density);
+            int[] at = new int[2];
+            wall.getLocationInWindow(at);
+            pageTop = at[1] + wall.getPaddingTop();
+        }
+        mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
+            .homeTopInsetPx(mHomeOwnTopInsetPx, band, pageTop));
+    }
+
+    /** Where status stands (#492), an install from before the Status row read through its Reading switch. */
+    @NonNull
+    private String barStatusPlace() {
+        if (mPreferences == null) return com.termux.app.controlbar.StatusPlacement.DOCK;
+        return com.termux.app.controlbar.StatusPlacement.of(mPreferences.getTerlBarStatusPlace());
+    }
+
     private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
+        /** The reading slot stands while status is shown, in the dock or on top. */
         @Override public boolean shown() {
-            return mPreferences == null || mPreferences.isTerlBarReadingShown();
+            return com.termux.app.controlbar.StatusPlacement.shown(barStatusPlace());
         }
 
         @NonNull @Override public com.termux.app.controlbar.ReadingKind remembered() {

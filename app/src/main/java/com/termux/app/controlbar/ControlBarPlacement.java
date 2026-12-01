@@ -123,7 +123,19 @@ public final class ControlBarPlacement {
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
                                     boolean azRow) {
-        return thicknessDp(form, place) + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
+        return thicknessDp(form, place, azRow, true);
+    }
+
+    /**
+     * {@link #thicknessDp(ControlBarForm, Place, boolean)} with status's place (#492): a two-row
+     * Home dock without status in it is its app row alone
+     * ({@link StatusPlacement#homeDockThicknessDp}); every other form and place is untouched.
+     */
+    public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
+                                    boolean azRow, boolean statusInDock) {
+        float rows = form == ControlBarForm.TWO_ROWS && place == Place.HOME
+            ? StatusPlacement.homeDockThicknessDp(statusInDock) : thicknessDp(form, place);
+        return rows + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
     }
 
     /** Whether {@code form} carries the letters' row it is asked to: a rail stands on a side, never. */
@@ -241,6 +253,29 @@ public final class ControlBarPlacement {
             : keyboardTopPx < 0 ? rowsTopPx : Math.min(rowsTopPx, keyboardTopPx);
         if (top < 0) return 0;
         return Math.min(Math.max(0, heightPx), top);
+    }
+
+    /**
+     * How far down from the window's top the top status bar's band reaches (#492), px: the bar's
+     * top ({@link StatusPlacement#topBarTopPx}), its height and the same gap again below it; 0
+     * when status is not on top. Read once per place or insets change, never per frame.
+     */
+    public static int statusTopBandPx(boolean statusOnTop, int statusBarPx, int cutoutBottomPx, float density) {
+        if (!statusOnTop) return 0;
+        return StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density)
+            + StatusPlacement.topBarHeightPx(density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
+    }
+
+    /**
+     * A Home page's top inset with the top status bar's band ({@link #statusTopBandPx}) over it:
+     * its own inset, or, where the band reaches further below the page's top
+     * ({@code pageTopInWindowPx}), down to the band, so every widget keeps its cell and nothing
+     * sits under the bar. With no band it is exactly its own.
+     */
+    public static int homeTopInsetPx(int ownInsetPx, int statusBandPx, int pageTopInWindowPx) {
+        int own = Math.max(0, ownInsetPx);
+        if (statusBandPx <= 0) return own;
+        return Math.max(own, statusBandPx - Math.max(0, pageTopInWindowPx));
     }
 
     /** A page's bottom inset {@code pageInsetPx} with the bar standing in it: never under the bar. */

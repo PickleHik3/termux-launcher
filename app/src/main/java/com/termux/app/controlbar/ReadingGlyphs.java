@@ -25,6 +25,13 @@ public final class ReadingGlyphs {
     private boolean mCharging;
     @NonNull private String mWeather = "";
 
+    /** Whether the values beside the glyphs are drawn ({@link ReadingDetail}): a whole percent then counts as drawn. */
+    private boolean mValues;
+    /** The values as drawn, written when their number changes (never per frame). */
+    @NonNull private String mCpuText = ReadingDetail.text(UNKNOWN);
+    @NonNull private String mRamText = ReadingDetail.text(UNKNOWN);
+    @NonNull private String mBatteryText = ReadingDetail.text(UNKNOWN);
+
     private int mCpuStep = UNKNOWN;
     private int mRamStep = UNKNOWN;
     private int mBatteryStep = UNKNOWN;
@@ -47,7 +54,11 @@ public final class ReadingGlyphs {
         int ramStep = stepOf(ram);
         int batteryStep = stepOf(battery);
         boolean changed = cpuStep != mCpuStep || ramStep != mRamStep || batteryStep != mBatteryStep
-            || charging != mCharging || !text.equals(mWeather);
+            || charging != mCharging || !text.equals(mWeather)
+            || (mValues && (cpu != mCpu || ram != mRam || battery != mBattery));
+        if (cpu != mCpu) mCpuText = ReadingDetail.text(cpu);
+        if (ram != mRam) mRamText = ReadingDetail.text(ram);
+        if (battery != mBattery) mBatteryText = ReadingDetail.text(battery);
         mCpu = cpu;
         mRam = ram;
         mBattery = battery;
@@ -58,6 +69,21 @@ public final class ReadingGlyphs {
         mBatteryStep = batteryStep;
         return changed;
     }
+
+    /**
+     * Whether the values beside the glyphs are drawn now: while they are, {@link #update} answers
+     * true for any whole percent that moved, not only a step.
+     */
+    public void setValues(boolean values) {
+        mValues = values;
+    }
+
+    public boolean values() { return mValues; }
+
+    /** The values as drawn ("23%", or a dash while unknown). */
+    @NonNull public String cpuText() { return mCpuText; }
+    @NonNull public String ramText() { return mRamText; }
+    @NonNull public String batteryText() { return mBatteryText; }
 
     public int cpu() { return mCpu; }
     public int ram() { return mRam; }

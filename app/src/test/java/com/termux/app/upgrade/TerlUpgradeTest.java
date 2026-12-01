@@ -86,6 +86,28 @@ public class TerlUpgradeTest {
         editor.commit();
     }
 
+    /**
+     * #492: an install from before the Status row whose Reading switch was off reads Hidden, and
+     * the registry ({@code launcherctl config get bar.status_place}) reads the same place.
+     */
+    @Test
+    public void aStatusPlaceNeverChosenFollowsTheReadingSwitchInTheRegistryToo() {
+        store.edit().remove(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE)
+            .putBoolean(TERMUX_APP.KEY_TERL_BAR_READING, false).commit();
+        assertEquals(TERMUX_APP.TERL_BAR_STATUS_HIDDEN, prefs.getTerlBarStatusPlace());
+        assertEquals(TERMUX_APP.TERL_BAR_STATUS_HIDDEN, SettingDeclarations.BAR_STATUS_PLACE
+            .storedChoiceOrDefault(store.getString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, null)));
+
+        store.edit().remove(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE)
+            .putBoolean(TERMUX_APP.KEY_TERL_BAR_READING, true).commit();
+        assertEquals(TERMUX_APP.TERL_BAR_STATUS_DOCK, prefs.getTerlBarStatusPlace());
+
+        // A chosen place wins over the old switch.
+        store.edit().putString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.TERL_BAR_STATUS_TOP)
+            .putBoolean(TERMUX_APP.KEY_TERL_BAR_READING, false).commit();
+        assertEquals(TERMUX_APP.TERL_BAR_STATUS_TOP, prefs.getTerlBarStatusPlace());
+    }
+
     @Test
     public void anUpgradedInstallKeepsItsBehaviourAndStartsTheLookFresh() throws IOException {
         File autosave = write(TerminalWorkspaceStore.AUTOSAVE_FILE);

@@ -1243,6 +1243,7 @@
     <string name="control_bar_reading_media">Media</string>
     <string name="control_bar_reading_charging">Charging</string>
     <string name="control_bar_reading_card">Readings</string>
+    <string name="control_bar_top_status">Home pages and status</string>
     <string name="control_bar_reading_no_media">Nothing playing</string>
     <string name="window_menu_description">Window card for %1$s</string>
     <string name="window_card_state_tiled">Tiled</string>
