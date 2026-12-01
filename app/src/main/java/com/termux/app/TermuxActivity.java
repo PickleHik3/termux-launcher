@@ -2132,8 +2132,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public boolean androidKeyboardEnabled() {
                 return mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled();
             }
-            @Override public boolean isDisplayWindowInFront() {
-                return TermuxActivity.this.isDisplayWindowInFront();
+            @Override public boolean isDisplayTypingTargetInFront() {
+                return TermuxActivity.this.isDisplayTypingTargetInFront(
+                    isDisplayWindowInFront());
             }
             @Nullable @Override public com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard inAppKeyboard() {
                 return mInAppKeyboard;
@@ -25327,7 +25328,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Whether the settled place is the display window, with a display attached to type into. */
     private boolean isDisplayWindowTyping() {
-        return settledWallPage() == com.termux.app.page.PageKind.DISPLAY && mDisplayServer.controller() != null
+        return isDisplayTypingTargetInFront(settledWallPage() == com.termux.app.page.PageKind.DISPLAY)
+            && mDisplayServer.controller() != null
             && mPaneWallController != null && mPaneWallController.displayWindow() != null;
     }
 
@@ -31707,7 +31709,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * true when it did, so a caller that would hand it to a terminal pane leaves it be.
      */
     private boolean returnFocusToDisplayWindow() {
-        if (settledWallPage() != com.termux.app.page.PageKind.DISPLAY) return false;
+        if (!isDisplayTypingTargetInFront(settledWallPage() == com.termux.app.page.PageKind.DISPLAY)) return false;
         com.termux.x11.LorieView display = mDisplayKeys.displayView();
         if (display == null) return false;
         display.requestFocus();
@@ -31823,8 +31825,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean isDisplayKeyHolderShowing() {
         View focus = getCurrentFocus();
         return focus instanceof com.termux.x11.LorieView && focus.isShown()
-            && (isDisplayWindowInFront() || (mTilingDesktop != null
-                && mTilingDesktop.frontKind() == com.termux.app.tiling.WindowKind.DISPLAY));
+            && isDisplayTypingTargetInFront(isDisplayWindowInFront());
+    }
+
+    /**
+     * Whether a Display is the typing target in front: the wall's Display place ({@code
+     * wallOnDisplay}) or Terl's Display window in front. The one answer the keyboard's route, its
+     * room band, the typing claim and the focus hand-back read ({@link
+     * com.termux.app.x11.DisplayTypingTarget}).
+     */
+    private boolean isDisplayTypingTargetInFront(boolean wallOnDisplay) {
+        return com.termux.app.x11.DisplayTypingTarget.inFront(wallOnDisplay,
+            mTilingDesktop == null ? null : mTilingDesktop.frontKind());
     }
 
     /**

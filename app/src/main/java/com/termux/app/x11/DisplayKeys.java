@@ -19,7 +19,8 @@ public final class DisplayKeys {
         @Nullable X11PaneFrame displayFrame();
         /** The setting that gives the Display place the phone's keyboard. */
         boolean androidKeyboardEnabled();
-        boolean isDisplayWindowInFront();
+        /** A Display is the typing target in front: the wall's page or Terl's window. */
+        boolean isDisplayTypingTargetInFront();
         /** The launcher's own keyboard; null before it is built. */
         @Nullable TermuxInAppKeyboard inAppKeyboard();
         /** Mouse mode's touchpad owns the keyboard frame. */
@@ -55,7 +56,7 @@ public final class DisplayKeys {
     private com.termux.app.x11.DisplayKeyboardRoute.Target keyboardRoute() {
         return com.termux.app.x11.DisplayKeyboardRoute.decide(
             mHost.androidKeyboardEnabled(),
-            mHost.isDisplayWindowInFront(), mDisplayServer.isRunning(),
+            mHost.isDisplayTypingTargetInFront(), mDisplayServer.isRunning(),
             mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isEnabled());
     }
 
