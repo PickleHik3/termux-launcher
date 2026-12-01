@@ -34,6 +34,9 @@ Decided 2026-11-24:
 
 7. **The old display stays, behind a switch.** Settings offers the two backends by name, **X11
    Display** and **Wayland Display**; nothing is removed until the developer says so.
+   Since 2026-12-01 the picker reads "Linux apps open in": **Windows** (Wayland Display) and
+   **Single screen** (X11 Display); see
+   [how Linux apps open](linux-apps-open-in-2026-12-01.md).
 8. **Whole desktop sessions are in the first release** of Wayland Display.
 9. **32-bit phones if it is cheap.** Build the 32-bit ABIs; drop them without further asking if
    they cost real code or time.
