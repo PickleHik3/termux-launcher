@@ -20,7 +20,6 @@ import androidx.fragment.app.Fragment;
 
 import com.termux.R;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
-import com.termux.app.fragments.settings.terl.TerlChangedFragment;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 
@@ -37,8 +36,7 @@ import org.robolectric.annotation.GraphicsMode;
 
 /**
  * Round 5: Terl's Settings opens on its search field with the keyboard down until the field is
- * tapped, and a Changed chip beside the field reaches the Changed filter (#453), as the
- * prototype's root.
+ * tapped, and Edit Home &amp; looks is its first row (#507).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -93,16 +91,30 @@ public class TerlSettingsRootLandingTest {
     }
 
     @Test
-    public void theChangedChipOpensTheChangedFilter() {
+    public void theRootHasNoChangedChipAndTheFieldTakesTheFullWidth() {
         SettingsActivity activity = open();
         Fragment root = shown(activity);
         View chip = root.getView().findViewById(R.id.settings_search_chip);
-        assertNotNull(chip);
-        assertEquals(View.VISIBLE, chip.getVisibility());
-        assertEquals(activity.getString(R.string.terl_settings_changed_title), ((TextView) chip).getText().toString());
-        assertTrue(chip.performClick());
-        idle(activity);
-        assertTrue("the chip reaches the Changed filter", shown(activity) instanceof TerlChangedFragment);
+        assertTrue("no Changed chip", chip == null || chip.getVisibility() == View.GONE);
+        androidx.preference.PreferenceFragmentCompat page = (androidx.preference.PreferenceFragmentCompat) root;
+        assertEquals(null, page.findPreference("terl_changed"));
+        assertEquals(null, page.findPreference("terl_filters"));
+    }
+
+    @Test
+    public void editHomeAndLooksIsTheFirstRowAndOpensEditMode() {
+        SettingsActivity activity = open();
+        androidx.preference.PreferenceFragmentCompat page = (androidx.preference.PreferenceFragmentCompat) shown(activity);
+        androidx.preference.PreferenceGroup groups = (androidx.preference.PreferenceGroup) page.findPreference("terl_groups");
+        androidx.preference.Preference first = groups.getPreference(0);
+        assertEquals("terl_edit_home", first.getKey());
+        assertEquals(activity.getString(R.string.home_hold_menu_edit), first.getTitle().toString());
+        assertTrue(first.getSummary().length() > 0);
+        first.getOnPreferenceClickListener().onPreferenceClick(first);
+        Intent started = shadowOf(activity).getNextStartedActivity();
+        assertNotNull(started);
+        assertEquals(com.termux.app.editmode.EditModeDoor.AT_REST,
+            started.getStringExtra(com.termux.app.editmode.EditModeDoor.EXTRA_CARD));
     }
 
     /** With the switch off v1's root shows no chip. */
