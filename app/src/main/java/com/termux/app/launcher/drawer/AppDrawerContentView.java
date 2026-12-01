@@ -172,8 +172,11 @@ public final class AppDrawerContentView extends FrameLayout
         if (mSwitchAtBottom == enabled) return;
         mSwitchAtBottom = enabled;
         mSectionSwitch.setCapsuleStyle(enabled);
-        // The capsule never folds into the round button: its switch lives in it.
-        if (enabled && (mSearchCollapsed || mSearchFold > 0f)) setSearchCollapsed(false, false);
+        // The capsule folds to its centred pill, the bar to the corner button: a change of
+        // place starts whole.
+        if (mSearchCollapsed || mSearchFold > 0f) setSearchCollapsed(false, false);
+        // Off the sheet the stacked switch never fades with the fold.
+        if (!enabled && mSectionSwitch.getAlpha() != 1f) mSectionSwitch.setAlpha(1f);
         bindNoResultsText();
         applyViewType();
     }
@@ -186,7 +189,17 @@ public final class AppDrawerContentView extends FrameLayout
     public void setKeyboardTopPx(int keyboardTopPx) {
         if (mKeyboardTopPx == keyboardTopPx) return;
         mKeyboardTopPx = keyboardTopPx;
-        if (mSwitchAtBottom) applySectionSwitchLayout();
+        if (!mSwitchAtBottom) return;
+        // The capsule is whole while its keyboard is up.
+        if (capsuleKeyboardUp()) {
+            unfoldSearch(AppDrawerSearchCollapsePolicy.Event.KEYBOARD_SHOWN, true);
+        }
+        applySectionSwitchLayout();
+    }
+
+    /** Terl's capsule has a keyboard standing under it: it does not fold. */
+    private boolean capsuleKeyboardUp() {
+        return mSwitchAtBottom && mKeyboardTopPx != AppDrawerCapsuleLayout.NO_KEYBOARD;
     }
 
     /** The keyboard's top, see {@link #setKeyboardTopPx}. */
@@ -1216,7 +1229,8 @@ public final class AppDrawerContentView extends FrameLayout
         if (mGrid.getPaddingBottom() != listPadding) {
             mGrid.setPadding(0, mGrid.getPaddingTop(), 0, listPadding);
         }
-        int listBottom = r.foldBandPx > 0 && !r.listClearsBand ? 0 : r.contentBottomPx;
+        int listBottom = r.foldBandPx > 0 && !r.listClearsBand ? r.listBottomMarginPx
+            : r.contentBottomPx;
         setBottomMargin(mGrid, listBottom);
         setBottomMargin(mColumn, r.contentBottomPx);
         setBottomMargin(mCategoryView, listBottom);
@@ -1283,6 +1297,19 @@ public final class AppDrawerContentView extends FrameLayout
         AppDrawerChromeLayout.morph(r, mSearchFold, mSearchMorph);
         mPill.applyMorph(mSearchFold, mSearchMorph);
         applySearchGlassMorph();
+        applyCapsuleSwitchFold();
+    }
+
+    /**
+     * Terl's capsule's switch fades as the capsule narrows, gone by the fold the hint is gone by;
+     * folded it is not drawn and takes no tap over the pill. Alpha and INVISIBLE only (no layout);
+     * a switch laid away (GONE) is left alone.
+     */
+    private void applyCapsuleSwitchFold() {
+        if (!mSwitchAtBottom || mSectionSwitch.getVisibility() == GONE) return;
+        float alpha = 1f - Math.min(1f, mSearchFold / AppDrawerSearchPillView.HINT_FADE_END_FOLD);
+        if (mSectionSwitch.getAlpha() != alpha) mSectionSwitch.setAlpha(alpha);
+        setVisibilityIfChanged(mSectionSwitch, alpha > 0f ? VISIBLE : INVISIBLE);
     }
 
     /** The round button parks away from the A-Z strip: on the strip's far side, else the end side. */
@@ -1296,11 +1323,9 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** Folds the bar as the user browses; a list that fits never does (nothing would unfold it). */
     private void foldSearchForBrowse(boolean scrollable) {
-        // Terl's capsule holds the switch too: it stays whole.
-        if (mSwitchAtBottom) return;
         setSearchCollapsed(AppDrawerSearchCollapsePolicy.collapsedAfter(mSearchCollapsed,
             AppDrawerSearchCollapsePolicy.Event.SCROLL_STARTED, scrollable, hasQuery(),
-            mEditModel.isEditing()), true);
+            mEditModel.isEditing(), capsuleKeyboardUp()), true);
     }
 
     /** Unfolds the bar for {@code event}; the policy keeps it full while a query shows or editing. */
@@ -1396,7 +1421,7 @@ public final class AppDrawerContentView extends FrameLayout
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(mDensity, getWidth(),
             shown, switchHeight, mSearchAtBottom, mBottomInsetPx, getHeight(),
             searchButtonAtLeft(), mSearchCollapsed, mSwitchAtBottom, mKeyboardTopPx, switchWidth,
-            hasQuery()));
+            hasQuery(), mSwitchAtBottom ? mPill.foldedWidthPx() : 0));
     }
 
     /** Settings › Search bar at the bottom; read once per open. */
@@ -1478,6 +1503,7 @@ public final class AppDrawerContentView extends FrameLayout
         boolean differs = section != mSection;
         mSection = section;
         if (differs) {
+            unfoldCapsuleForSection();
             // The presented type changed: lower start, the strip and the grid's pickup follow it.
             applyViewType();
             applyPickupEnabled();
@@ -1549,7 +1575,13 @@ public final class AppDrawerContentView extends FrameLayout
         } else {
             swapPresentation(mViewType, section);
         }
+        unfoldCapsuleForSection();
         if (notify && mCallbacks != null) mCallbacks.onSectionChanged(section);
+    }
+
+    /** Terl's capsule comes back whole on Apps / Categories; the bar elsewhere keeps its fold. */
+    private void unfoldCapsuleForSection() {
+        if (mSwitchAtBottom) unfoldSearch(AppDrawerSearchCollapsePolicy.Event.SECTION_CHANGED, true);
     }
 
     public void setViewType(@NonNull AppDrawerViewType viewType) {
@@ -4451,6 +4483,12 @@ public final class AppDrawerContentView extends FrameLayout
     @NonNull
     AppDrawerSectionSwitchView getSectionSwitch() {
         return mSectionSwitch;
+    }
+
+    /** Browses as a dragged list's full row does: the fold's way in for the tests. */
+    @androidx.annotation.VisibleForTesting
+    void browseForTest() {
+        foldSearchForBrowse(true);
     }
 
     /** @return Terl's capsule's round clear button */

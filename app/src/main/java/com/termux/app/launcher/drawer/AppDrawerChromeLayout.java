@@ -83,6 +83,8 @@ public final class AppDrawerChromeLayout {
         public final int keyboardTopPx;
         public final int switchWidthPx;
         public final boolean queryShown;
+        /** Terl's sheet: the folded pill's content width ({@link AppDrawerCapsuleLayout.Input}). */
+        public final int foldedWidthPx;
 
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
@@ -98,6 +100,17 @@ public final class AppDrawerChromeLayout {
                      int heightPx, boolean buttonAtLeft, boolean collapsed,
                      boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
                      boolean queryShown) {
+            this(density, availableWidthPx, switchShown, switchHeightPx, searchAtBottom,
+                bottomInsetPx, heightPx, buttonAtLeft, collapsed, switchAtBottom, keyboardTopPx,
+                switchWidthPx, queryShown, 0);
+        }
+
+        public Input(float density, int availableWidthPx, boolean switchShown,
+                     int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
+                     int heightPx, boolean buttonAtLeft, boolean collapsed,
+                     boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
+                     boolean queryShown, int foldedWidthPx) {
+            this.foldedWidthPx = Math.max(0, foldedWidthPx);
             this.keyboardTopPx = keyboardTopPx;
             this.switchWidthPx = Math.max(0, switchWidthPx);
             this.queryShown = queryShown;
@@ -154,10 +167,16 @@ public final class AppDrawerChromeLayout {
         public final int switchBottomMarginPx;
         /**
          * The list ends above the bottom band ({@link #contentBottomPx}) rather than running under
-         * it: Terl's sheet, whose chips and search stand under the list as the prototype has them,
-         * so no row ever shows under the chips (round 3, the keyboard up).
+         * it. No layout sets it now: Terl's capsule floats over its list as the bar at the bottom
+         * does, its glass showing the rows, and its end padding ({@link #foldBandPx}) lets the last
+         * row rest above it.
          */
         public final boolean listClearsBand;
+        /**
+         * The list's own margin above the bottom edge while it runs under a bar at the bottom: zero,
+         * or in Terl's sheet the keyboard's top when the keyboard stands over the sheet.
+         */
+        public final int listBottomMarginPx;
         /**
          * Terl's sheet's one capsule ({@link AppDrawerCapsuleLayout}): the search bar is the
          * capsule, the switch stands inside it at its right end. Null everywhere else.
@@ -177,7 +196,7 @@ public final class AppDrawerChromeLayout {
             this(sideMarginPx, switchTopPx, switchHeightPx, switchMaxWidthPx, searchTopPx,
                 searchHeightPx, searchWidthPx, searchBottomMarginPx, contentTopPx, contentBottomPx,
                 innerBottomInsetPx, barLeftPx, barTopPx, buttonLeftPx, buttonTopPx, buttonSizePx,
-                restInsetPx, foldBandPx, switchBottomMarginPx, listClearsBand, null, 0, 0);
+                restInsetPx, foldBandPx, switchBottomMarginPx, listClearsBand, null, 0, 0, 0);
         }
 
         Result(int sideMarginPx, int switchTopPx, int switchHeightPx, int switchMaxWidthPx,
@@ -186,7 +205,8 @@ public final class AppDrawerChromeLayout {
                int barLeftPx, int barTopPx, int buttonLeftPx, int buttonTopPx,
                int buttonSizePx, int restInsetPx, int foldBandPx, int switchBottomMarginPx,
                boolean listClearsBand, @Nullable AppDrawerCapsuleLayout.Result capsule,
-               int switchRightMarginPx, int noResultsBottomMarginPx) {
+               int switchRightMarginPx, int noResultsBottomMarginPx, int listBottomMarginPx) {
+            this.listBottomMarginPx = listBottomMarginPx;
             this.capsule = capsule;
             this.switchRightMarginPx = switchRightMarginPx;
             this.noResultsBottomMarginPx = noResultsBottomMarginPx;
@@ -264,7 +284,8 @@ public final class AppDrawerChromeLayout {
     /**
      * Terl's sheet: the search bar is the one capsule, laid out by {@link AppDrawerCapsuleLayout}
      * and answered here in the stack's terms, so the content view applies it on the same paths.
-     * The capsule never folds (its button is its own place); the list ends above it.
+     * As the bar at the bottom, it floats over a list that runs to the sheet's floor, the band
+     * its end padding; it folds into the centred pill ({@link #morph}), not the corner button.
      */
     @NonNull
     private static Result resolveCapsule(@NonNull Input in, int side, int betweenMargins) {
@@ -280,17 +301,18 @@ public final class AppDrawerChromeLayout {
         AppDrawerCapsuleLayout.Result c = AppDrawerCapsuleLayout.resolve(
             new AppDrawerCapsuleLayout.Input(in.density, 0, 0, in.availableWidthPx, height,
                 keyboardTop, px(AppDrawerCapsuleLayout.HEIGHT_DP, in.density), control,
-                in.switchWidthPx));
+                in.switchWidthPx, in.foldedWidthPx));
         int searchBottom = height - c.capsuleBottomPx;
         int contentBottom = height - c.gridBottomPx;
+        int listBottom = height - c.listBottomPx;
         int barTop = known ? c.capsuleTopPx : 0;
         int controlHeight = c.controlBottomPx - c.controlTopPx;
         int switchMax = AppDrawerCapsuleLayout.switchMaxWidthPx(c.capsuleWidthPx(), in.density);
         return new Result(side, 0, controlHeight, Math.min(betweenMargins, switchMax), 0,
             c.capsuleHeightPx(), c.capsuleWidthPx(), searchBottom, c.gridTopPx, contentBottom, 0,
             c.capsuleLeftPx, barTop, c.capsuleLeftPx, barTop, c.capsuleHeightPx(), 0,
-            contentBottom, height - c.controlBottomPx, true, c,
-            in.availableWidthPx - c.controlRightPx, height - c.noResultsBottomPx);
+            c.listBottomPx - c.gridBottomPx, height - c.controlBottomPx, false, c,
+            in.availableWidthPx - c.controlRightPx, height - c.noResultsBottomPx, listBottom);
     }
 
     /** The stand-in height {@link #resolveCapsule} solves against before the first layout. */
@@ -311,10 +333,20 @@ public final class AppDrawerChromeLayout {
     /**
      * The bar at {@code fraction} (0 the full bar, 1 the round button), written into {@code out}.
      * The capsule keeps the edge nearest its corner and narrows toward it, so the glyph rides to
-     * the middle of the circle; the view slides in a straight line to the corner.
+     * the middle of the circle; the view slides in a straight line to the corner. Terl's capsule
+     * stays where it is and narrows from both ends to its centred folded pill.
      */
     public static void morph(@NonNull Result r, float fraction, @NonNull Morph out) {
         float f = Math.max(0f, Math.min(1f, fraction));
+        AppDrawerCapsuleLayout.Result capsule = r.capsule;
+        if (capsule != null) {
+            out.translationX = 0f;
+            out.translationY = 0f;
+            out.drawnLeft = f * (capsule.foldedLeftPx - capsule.capsuleLeftPx);
+            out.drawnRight = capsule.capsuleWidthPx()
+                - f * (capsule.capsuleRightPx - capsule.foldedRightPx);
+            return;
+        }
         float width = r.searchWidthPx;
         float narrow = Math.max(0f, width - r.buttonSizePx);
         boolean toRight = r.buttonLeftPx > r.barLeftPx;

@@ -6,7 +6,9 @@ package com.termux.app.launcher.drawer;
  * row of its grid within that drag and the fling it throws ({@link #browsedARow}), or a page strip
  * or the A-Z index is dragged. It unfolds when the list is back at its top, when the button is
  * tapped, when a query is typed, when edit mode starts and whenever the drawer opens. A query
- * showing, or edit mode, always keeps the full bar.
+ * showing, or edit mode, always keeps the full bar. Terl's capsule folds the same way into its
+ * centred pill, and also unfolds on a section change or as its keyboard comes up, which, while up,
+ * keeps it whole.
  */
 final class AppDrawerSearchCollapsePolicy {
 
@@ -26,7 +28,11 @@ final class AppDrawerSearchCollapsePolicy {
         /** Edit mode started. */
         EDIT_STARTED,
         /** The drawer was opened. */
-        DRAWER_OPENED
+        DRAWER_OPENED,
+        /** Terl's capsule: Apps and Categories swapped. */
+        SECTION_CHANGED,
+        /** Terl's capsule: the keyboard came up under it. */
+        KEYBOARD_SHOWN
     }
 
     private AppDrawerSearchCollapsePolicy() {}
@@ -48,7 +54,16 @@ final class AppDrawerSearchCollapsePolicy {
      */
     static boolean collapsedAfter(boolean collapsed, Event event, boolean scrollable,
                                   boolean hasQuery, boolean editing) {
-        if (hasQuery || editing) return false;
+        return collapsedAfter(collapsed, event, scrollable, hasQuery, editing, false);
+    }
+
+    /**
+     * The same, with {@code keyboardHolds}: Terl's capsule, whose keyboard is up, stays whole as a
+     * query keeps it whole.
+     */
+    static boolean collapsedAfter(boolean collapsed, Event event, boolean scrollable,
+                                  boolean hasQuery, boolean editing, boolean keyboardHolds) {
+        if (hasQuery || editing || keyboardHolds) return false;
         if (event == Event.SCROLL_STARTED) return collapsed || scrollable;
         return false;
     }

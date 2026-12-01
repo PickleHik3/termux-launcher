@@ -6,8 +6,13 @@ import androidx.annotation.NonNull;
  * Terl's drawer sheet's one capsule, pure: the search field on the left and, on the right, the
  * section switch (Default only) or, while a query shows, the round clear button. The
  * capsule stands {@link #EDGE_DP} in from the sheet's sides and bottom, or {@link #EDGE_DP} above
- * the keyboard's top when that is higher, and the grid runs from the sheet's top to
- * {@link #TO_CONTENT_DP} above the capsule, so no row is ever under it or under the keyboard.
+ * the keyboard's top when that is higher. The list runs from the sheet's top down to its floor
+ * (the sheet's bottom, or the keyboard's top), so rows scroll under the capsule's glass; its end
+ * padding lets the last row rest {@link #TO_CONTENT_DP} above the capsule ({@link Result#gridBottomPx}).
+ *
+ * <p>Browsing folds the capsule into a centred search pill as tall as the capsule
+ * ({@link Result#foldedLeftPx}, {@link Result#foldedRightPx}): as wide as the pill's folded content
+ * (magnifier and short hint), never narrower than a circle nor wider than the capsule.
  *
  * <p>Everything is in pixels in the sheet's own coordinates (the drawer content view's), solved
  * where the sheet, the keyboard or the query changes and never per frame. The views only apply
@@ -60,10 +65,20 @@ public final class AppDrawerCapsuleLayout {
         @NonNull public final Control control;
         /** The switch's own width (its labels at their padding); capped by {@link #switchMaxWidthPx}. */
         public final int switchWidthPx;
+        /** The folded pill's content width (magnifier, short hint, padding); 0 folds to a circle. */
+        public final int foldedWidthPx;
 
         public Input(float density, int sheetLeftPx, int sheetTopPx, int sheetRightPx,
                      int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
                      @NonNull Control control, int switchWidthPx) {
+            this(density, sheetLeftPx, sheetTopPx, sheetRightPx, sheetBottomPx, keyboardTopPx,
+                capsuleHeightPx, control, switchWidthPx, 0);
+        }
+
+        public Input(float density, int sheetLeftPx, int sheetTopPx, int sheetRightPx,
+                     int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
+                     @NonNull Control control, int switchWidthPx, int foldedWidthPx) {
+            this.foldedWidthPx = Math.max(0, foldedWidthPx);
             this.density = density;
             this.sheetLeftPx = sheetLeftPx;
             this.sheetTopPx = sheetTopPx;
@@ -90,9 +105,17 @@ public final class AppDrawerCapsuleLayout {
         /** The field: from the capsule's left to the gap before the control (or the padding). */
         public final int fieldLeftPx;
         public final int fieldRightPx;
-        /** The grid's rect: the sheet's width, from its content top to above the capsule. */
+        /**
+         * Where the grid's rows start, and where its last row rests at the end of its scroll:
+         * {@link #TO_CONTENT_DP} above the capsule.
+         */
         public final int gridTopPx;
         public final int gridBottomPx;
+        /** The list's own bottom: the sheet's floor (its bottom, or the keyboard's top). */
+        public final int listBottomPx;
+        /** The folded pill: centred on the capsule, its height, from here to there. */
+        public final int foldedLeftPx;
+        public final int foldedRightPx;
         /** The no-results line's bottom. */
         public final int noResultsBottomPx;
         @NonNull public final Control control;
@@ -100,7 +123,11 @@ public final class AppDrawerCapsuleLayout {
         Result(int capsuleLeftPx, int capsuleTopPx, int capsuleRightPx, int capsuleBottomPx,
                int controlLeftPx, int controlTopPx, int controlRightPx, int controlBottomPx,
                int fieldLeftPx, int fieldRightPx, int gridTopPx, int gridBottomPx,
+               int listBottomPx, int foldedLeftPx, int foldedRightPx,
                int noResultsBottomPx, @NonNull Control control) {
+            this.listBottomPx = listBottomPx;
+            this.foldedLeftPx = foldedLeftPx;
+            this.foldedRightPx = foldedRightPx;
             this.capsuleLeftPx = capsuleLeftPx;
             this.capsuleTopPx = capsuleTopPx;
             this.capsuleRightPx = capsuleRightPx;
@@ -179,10 +206,15 @@ public final class AppDrawerCapsuleLayout {
         }
 
         int gridBottom = Math.max(contentTop, top - px(TO_CONTENT_DP, in.density));
+        // The list reaches the floor (rows pass under the capsule), never under the keyboard.
+        int listBottom = Math.max(gridBottom, floor);
         int noResultsBottom = top - px(NO_RESULTS_ABOVE_DP, in.density);
+        int capsuleWidth = right - left;
+        int foldedWidth = Math.min(capsuleWidth, Math.max(in.capsuleHeightPx, in.foldedWidthPx));
+        int foldedLeft = left + (capsuleWidth - foldedWidth) / 2;
         return new Result(left, top, right, bottom, controlLeft, controlTop, controlRight,
             controlTop + controlSize, left, Math.max(left, fieldRight), contentTop, gridBottom,
-            noResultsBottom, in.control);
+            listBottom, foldedLeft, foldedLeft + foldedWidth, noResultsBottom, in.control);
     }
 
     /**
