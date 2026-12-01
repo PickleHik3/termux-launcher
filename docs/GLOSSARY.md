@@ -613,6 +613,17 @@ The field under the dock's apps row that opens the command palette, there when t
 on, with any **Dock design**. It was once a design of its own, Prompt line (until 2026-10-21).
 _Avoid_: Prompt line, Ask, omnibar, search bar
 
+**Status popover**:
+What a tap on the bar's status group (the CPU, RAM and battery glyphs and the weather) opens: one
+popover on the **Physical surface** with a tab per glyph, opening on the glyph tapped. Each tab
+shows two large readings, a line of the last minute (the weather's: the hours ahead) and a few
+facts; a reading the phone does not share is a dash that says so aloud. It opens away from the bar
+(up from a dock at the bottom, down from a bar at the top), never over the keyboard, and closes on
+an outside tap or Back. It reads the status group's own sources, which stop when neither is on
+screen. In code `ReadingCardView` (which it replaced, #494), `StatusPopoverPage`,
+`StatusPopoverPlacement`.
+_Avoid_: telemetry popover, reading card, stats card (the v1 status bar's own card)
+
 **Status swipe**:
 The keyboard swipe's mirror on the top border: down unfolds the status bar, up folds it, on Home as
 in the Terminal. It is there only while the status bar stands along the top and can unfold. The bar has these two forms only (a
@@ -648,11 +659,16 @@ _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control 
 **Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
 mode; a quick flick steps one place (up, down) or one window (left, right) at once with a tick and a
-hint that fades; a hold brings up a joystick under the thumb with floating pills: the places as a
-short column above it, the picked place's windows either side, showing their **window pictures**
-when they have them. Each nudge steps one pill with a tick, lifting goes, Back cancels. A tap on the
-place badge opens the same pills for a tap; a mark dragged up carries its window to a place. It
-replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+hint that fades; a hold brings up a joystick under the thumb with the navigator's map above it
+(#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
+name, the picked one larger with an accent outline; Home's row holds its pages left and right, the
+**AI page** (the Assistant) always left of Home 1 and never a place of its own; the picked
+Workspace's row holds its windows, drawn as the bar's window pips draw them, the showing one in the
+accent. Every pill stands on the physical surface. Each nudge steps one place or one stop with a
+tick, lifting goes, Back cancels. A tap on the place badge opens the same map for a tap; a mark
+dragged up carries its window to a place. It replaced the Workspace list. Spec:
+`project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
+(`SwitcherMap` lays the map out).
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):

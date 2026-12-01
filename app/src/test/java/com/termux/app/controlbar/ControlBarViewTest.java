@@ -50,8 +50,11 @@ public class ControlBarViewTest {
             @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("held " + index + (cell.width() > 0 && cell.width() < 120 ? " cell" : ""));
             }
-            @Override public void onReading() { heard.add("reading"); }
-            @Override public void onReadingHeld(@NonNull android.graphics.Rect cell) {
+            @Override public void onReading(@androidx.annotation.Nullable ReadingKind glyph) {
+                heard.add("reading" + (glyph == null ? "" : " " + glyph));
+            }
+            @Override public void onReadingHeld(@NonNull android.graphics.Rect cell,
+                                                @androidx.annotation.Nullable ReadingKind glyph) {
                 heard.add("reading held" + (cell.isEmpty() ? " empty" : ""));
             }
             @Override public void onPlaceHeld() { heard.add("place held"); }
@@ -96,6 +99,30 @@ public class ControlBarViewTest {
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 388, 96);
+    }
+
+    /**
+     * #485: on screen, Home's page in front changing in the same pill sets the accent thumb
+     * travelling there; a pill that changed (the AI page's Assistant mark came) stands it there.
+     */
+    @Test public void homesThumbTravelsToThePageInFrontAndStandsOnANewPill() {
+        activity.setContentView(view);
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 120);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        assertEquals(0, view.pillThumb().lit());
+        org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
+
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1)));
+        assertEquals(1, view.pillThumb().lit());
+        assertTrue(view.pillThumb().movingAt(now));
+        org.junit.Assert.assertFalse(view.pillThumb().movingAt(now + PillThumb.TRAVEL_MS));
+
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1, true, false)));
+        assertEquals(2, view.pillThumb().lit());
+        org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
     }
 
     /** Mark {@code index}'s centre at mdpi: window pips are 28dp cells 2dp apart after the badge. */
@@ -812,6 +839,23 @@ public class ControlBarViewTest {
     @Test public void aTapOnTheReadingSlotAsksForTheNextReading() {
         tap(readingX(), readingY());
         assertEquals(Arrays.asList("reading"), heard);
+    }
+
+    /** #494: the status popover opens on the tab of the glyph tapped. */
+    @Test public void aTapOnAGlyphOfTheStatusGroupNamesThatGlyph() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(42, 60, 80, false, "21°");
+        view.setReadingGlyphs(glyphs);
+        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 96);
+        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(388, 96,
+            android.graphics.Bitmap.Config.ARGB_8888)));
+        android.graphics.RectF zone = view.zoneBounds(ControlBarRows.Zone.READING);
+        tap(zone.left + 1f, readingY());
+        tap(zone.right - 1f, readingY());
+        assertEquals(Arrays.asList("reading CPU", "reading WEATHER"), heard);
     }
 
     @Test public void holdingTheReadingSlotAsksForTheCardAndTheTapThatFollowsIsSpent() {

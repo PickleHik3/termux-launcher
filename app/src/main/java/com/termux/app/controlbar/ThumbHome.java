@@ -2,9 +2,10 @@ package com.termux.app.controlbar;
 
 /**
  * Home's side of the thumb switcher (Terl spec B), pure. Home has pages: the AI page to the left
- * of Home 1 while it is on (ADR 0043), then Home's own pages. In the pills the AI page is a place
- * of its own above Home; a left or right flick on Home steps along the pages the way it steps a
- * Workspace's windows, and stops at the ends.
+ * of Home 1 while it is on (ADR 0043), then Home's own pages. The AI page is a page of Home, never
+ * a place of its own (#495): the navigator's map draws it left of Home 1 ({@link SwitcherMap}),
+ * and a left or right flick on Home steps along the pages the way it steps a Workspace's windows,
+ * stopping at the ends.
  *
  * <p>A page is named by an int: {@link #AI}, or Home's page index from 0.
  */
@@ -16,30 +17,9 @@ public final class ThumbHome {
     private ThumbHome() {
     }
 
-    /** Whether the AI page is among the places: it is on, and the first row is Home. */
+    /** Whether the AI page stands in Home's row: it is on, and the first row is Home. */
     public static boolean offered(boolean aiOn, boolean firstRowIsHome) {
         return aiOn && firstRowIsHome;
-    }
-
-    /** How many places the pills hold: the rows, and the AI page before them when {@code ai}. */
-    public static int places(int rows, boolean ai) {
-        return ai ? rows + 1 : rows;
-    }
-
-    /** Whether place {@code place} of the pills is the AI page. */
-    public static boolean isAi(int place, boolean ai) {
-        return ai && place == 0;
-    }
-
-    /** The stack's row that place {@code place} reads its windows and look from; the AI page reads Home's. */
-    public static int rowOf(int place, boolean ai) {
-        return ai ? Math.max(0, place - 1) : place;
-    }
-
-    /** The place of row {@code row}; Home's row (0) is the AI page's when {@code aiFront}. */
-    public static int placeOf(int row, boolean ai, boolean aiFront) {
-        if (!ai) return row;
-        return row == 0 && aiFront ? 0 : row + 1;
     }
 
     /**

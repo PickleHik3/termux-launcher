@@ -90,8 +90,8 @@ public class WidgetGridCapsTest {
     @Test
     public void landscapeSwapsWhatEachAxisCanHold() {
         WidgetGridCaps landscape = WidgetGridCaps.forWall(673f, 386f, 0f);
-        // Ten would fit; the settings range's own ceiling (8) still applies.
-        assertEquals(TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS, landscape.maxColumns);
+        // Ten fit, under the settings range's own ceiling (12).
+        assertEquals(10, landscape.maxColumns);
         assertEquals(6, landscape.maxRows);
     }
 

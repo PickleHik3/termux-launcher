@@ -17109,7 +17109,41 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (store == null) return;
                 store.setWidgetColumns(PlaceOrientation.PORTRAIT,
                     Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
-                applyWidgetGridPreference();
+                applyGridChangeRestorably();
+            }
+
+            // One grid for both orientations (ADR 0020 §12): the portrait one is the grid.
+            @Override public int rows() {
+                PlaceLayoutStore store = placeLayoutStore();
+                return store == null ? MIN_ROWS : store.widgetRows(PlaceOrientation.PORTRAIT);
+            }
+
+            @Override public void setRows(int rows) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                store.setWidgetRows(PlaceOrientation.PORTRAIT,
+                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                applyGridChangeRestorably();
+            }
+
+            @Override public int maxColumns() {
+                return mWidgetPaneController == null ? MAX_COLUMNS
+                    : Math.min(MAX_COLUMNS, mWidgetPaneController.gridCaps().maxColumns);
+            }
+
+            @Override public int maxRows() {
+                return mWidgetPaneController == null ? MAX_ROWS
+                    : Math.min(MAX_ROWS, mWidgetPaneController.gridCaps().maxRows);
+            }
+
+            /** The grid pass, its reflow kept so that stepping back or Revert restores the wall. */
+            private void applyGridChangeRestorably() {
+                if (mWidgetPaneController == null) {
+                    applyWidgetGridPreference();
+                } else {
+                    mWidgetPaneController.restorableGridChange(
+                        TermuxActivity.this::applyWidgetGridPreference);
+                }
             }
 
             @NonNull @Override public String labels() {
@@ -29955,6 +29989,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.setLanding(new com.termux.app.wall.WallLanding() {
             @Override public void landed(
                     @NonNull com.termux.app.page.PageKind page) {
+                // At rest the pill agrees with the page in front, whatever the commit read (#485).
+                if (mControlBar != null) mControlBar.onFrontChanged();
                 if (MotionLog.enabled) {
                     MotionLog.log("wall-page-settled", "page=" + page);
                     mMotionInvariantHandler.removeCallbacks(mMotionInvariantTick);
@@ -29986,6 +30022,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.page.PageKind page) {
                 // A page change by any other means puts the key's page bar away.
                 if (mPageBar != null) mPageBar.close();
+                // Onto or off the AI page: the bar's pages pill thumb sets off now (#485).
+                if (mControlBar != null) mControlBar.onFrontChanged();
                 // A landing still waiting for its post lands before the page changes again.
                 flushLandedFrameSettle();
                 // One window-bar refresh for the whole change, however many syncs ask.
@@ -31938,6 +31976,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The AI page (ADR 0043) from Settings, terl.conf or launcherctl: placed and laid out.
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_AI_PAGE.equals(key)) {
                 if (mPaneWallController != null) mPaneWallController.refreshPages();
+                // The bar's pages pill gains or drops the Assistant mark (#485).
+                if (mControlBar != null) mControlBar.onFrontChanged();
                 return;
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_X11_DISPLAY_AUTOSTART.equals(key)) {
@@ -35515,20 +35555,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (place == null) mDesktop.clearExpectedLanding();
             else mDesktop.expectLanding(com.termux.app.tiling.TilingLivePolicy.level(place));
         }
-        @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
-            return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
-        }
-        @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        @Override public int ink() { return new ControlBarHost().ink(); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Nullable @Override public android.graphics.drawable.Drawable appIcon(@NonNull String appId) {
             com.termux.app.x11.X11WindowIconResolver icons = displayWindowIcons();
             Bitmap icon = icons == null ? null : icons.iconFor(appId);
             return icon == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), icon);
         }
-        @Nullable @Override public Bitmap picture(long windowId) { return mDesktop.pictureOf(windowId); }
-        @Override public void pictureVisible() { mDesktop.pictureVisible(); }
     }
 
     /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
@@ -38780,6 +38812,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
         mControlBar.setTintSource(this::controlBarTint);
+        // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
+        mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
+            @Override public boolean on() {
+                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+            }
+
+            @Override public boolean front() {
+                return mPaneWallController != null
+                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+            }
+
+            @Override public void show() {
+                if (on()) terlAiPageHost().goToPage();
+            }
+        });
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);
         if (v1DockBackdrop != null) releaseV1DockGlass(v1DockBackdrop);
@@ -38850,7 +38897,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
-        mTilingDesktop.setPictureArrival(id -> { if (mControlBar != null) mControlBar.onPictureArrived(id); });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->

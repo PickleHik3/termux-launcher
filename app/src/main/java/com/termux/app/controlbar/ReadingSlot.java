@@ -79,9 +79,14 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     @Nullable private ReadingValue mWeatherValue;
     @NonNull private String mWeatherText = "";
 
+    /** What the status popover reads beyond the slot's numbers, from the same sources (#494). */
+    @NonNull private final ReadingDetails mDetails = new ReadingDetails();
+
     @NonNull private ReadingKind mChosen = ReadingKind.DEFAULT;
     private boolean mOn;
     private boolean mFront = true;
+    /** Whether the status group is on screen (the bar shown, not hidden or under a sheet). */
+    private boolean mOnScreen = true;
     private boolean mCard;
     private boolean mObservingMedia;
     @Nullable private ReadingValue mDrawn;
@@ -98,6 +103,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
             if (!mRunning.contains(ReadingKind.BATTERY)) return;
             mCharging = state.kind() == BatteryChipState.Kind.CHARGING;
             mSet.put(ReadingKind.BATTERY, ReadingFormat.battery(state.text()));
+            details(state);
             changed();
         });
     }
@@ -122,7 +128,18 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         changed();
     }
 
-    /** The card of every reading opened or closed; it wants every source while it is open. */
+    /**
+     * The status group came on screen or went off it (the bar hidden, or under the drawer's sheet).
+     * Off screen it runs no source unless the popover is open, so polling stops when both are gone.
+     */
+    public void setOnScreen(boolean onScreen) {
+        if (mOnScreen == onScreen) return;
+        mOnScreen = onScreen;
+        sync();
+        changed();
+    }
+
+    /** The status popover opened or closed; it wants every source while it is open. */
     public void setCardOpen(boolean open) {
         if (mCard == open) return;
         mCard = open;
@@ -151,6 +168,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
                 : StatusBarStatSmoother.UNKNOWN, nowMs);
             mSet.put(ReadingKind.GPU, ReadingFormat.percent(ReadingKind.GPU, mGpu.publishedPercent()));
         }
+        if (mSamplerWanted) mDetails.onStats(stats, nowMs);
         sync();
         changed();
     }
@@ -158,6 +176,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     /** The weather controller answered. */
     public void onWeather(@NonNull WeatherController.Weather weather) {
         if (!mRunning.contains(ReadingKind.WEATHER)) return;
+        mDetails.weather = weather;
         mSet.put(ReadingKind.WEATHER, ReadingFormat.weather(weather.valid, weather.currentC, mHost.fahrenheit()));
         changed();
     }
@@ -189,6 +208,22 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         return mSet;
     }
 
+    /** Whether the weather is shown in Fahrenheit. */
+    public boolean fahrenheit() {
+        return mHost.fahrenheit();
+    }
+
+    /** What the status popover reads: the last sample, the battery, the weather and their lines. */
+    @NonNull
+    public ReadingDetails details() {
+        return mDetails;
+    }
+
+    private void details(@NonNull BatteryChipState state) {
+        mDetails.onBattery(state.percent(), state.temperatureTenths(), state.charging(),
+            state.kind() == BatteryChipState.Kind.FULL);
+    }
+
     // ---- sources ---------------------------------------------------------------------------------
 
     /**
@@ -200,6 +235,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private boolean wants(@NonNull ReadingKind kind) {
         if (!mOn || !mFront) return false;
         if (mCard) return true;
+        if (!mOnScreen) return false;
         ReadingKind shown = mSet.effective(mChosen);
         // The glyph cluster shows CPU, RAM, battery and weather together: all four sources run.
         return shown == kind || (shown.isGlyph() && kind.isGlyph());
@@ -252,6 +288,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
                 mGpu.reset();
                 mMemory.reset();
             }
+            // A stopped sampler's lines end there: a later run starts them afresh, never across a gap.
+            if (!stats && mSamplerWanted) mDetails.samplerStopped();
             mSamplerWanted = stats;
             mHardwareWanted = hardware;
             mCardWanted = fast;
@@ -261,6 +299,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         if (battery && mBattery.latest() != BatteryChipState.UNKNOWN) {
             mCharging = mBattery.latest().kind() == BatteryChipState.Kind.CHARGING;
             mSet.put(ReadingKind.BATTERY, ReadingFormat.battery(mBattery.latest().text()));
+            details(mBattery.latest());
         }
         if (media != mObservingMedia) {
             mObservingMedia = media;

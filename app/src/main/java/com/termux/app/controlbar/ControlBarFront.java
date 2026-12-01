@@ -64,6 +64,10 @@ public final class ControlBarFront {
     @Nullable final String workspaceName;
     /** The Workspace's bays as its miniatures draw them (ADR 0048); empty on Home or unknown. */
     @NonNull final List<com.termux.app.tiling.Bays.Shape> bays;
+    /** The AI page is on: it stands left of Home 1 (ADR 0043). Home only. */
+    final boolean aiPage;
+    /** The AI page is the page in front. Home only, and only while {@link #aiPage}. */
+    final boolean aiFront;
 
     private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
                             @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId) {
@@ -80,6 +84,16 @@ public final class ControlBarFront {
     private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
                             @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId,
                             @Nullable String workspaceName, @NonNull List<com.termux.app.tiling.Bays.Shape> bays) {
+        this(home, homePageCount, homePage, workspaceNumber, mainKind, windows, focusedId, workspaceName, bays,
+            false, false);
+    }
+
+    private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
+                            @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId,
+                            @Nullable String workspaceName, @NonNull List<com.termux.app.tiling.Bays.Shape> bays,
+                            boolean aiPage, boolean aiFront) {
+        this.aiPage = home && aiPage;
+        this.aiFront = this.aiPage && aiFront;
         this.bays = Collections.unmodifiableList(new ArrayList<>(bays));
         this.workspaceName = workspaceName == null || workspaceName.trim().isEmpty() ? null : workspaceName.trim();
         this.home = home;
@@ -94,7 +108,17 @@ public final class ControlBarFront {
     /** Home, showing page {@code page} (from 0) of {@code pageCount}. */
     @NonNull
     public static ControlBarFront home(int pageCount, int page) {
-        return new ControlBarFront(true, pageCount, page, 0, null, Collections.emptyList(), -1);
+        return home(pageCount, page, false, false);
+    }
+
+    /**
+     * Home, showing page {@code page} (from 0) of {@code pageCount}, with the AI page left of
+     * Home 1 while {@code aiPage} (ADR 0043), in front when {@code aiFront}.
+     */
+    @NonNull
+    public static ControlBarFront home(int pageCount, int page, boolean aiPage, boolean aiFront) {
+        return new ControlBarFront(true, pageCount, page, 0, null, Collections.emptyList(), -1, null,
+            Collections.<com.termux.app.tiling.Bays.Shape>emptyList(), aiPage, aiFront);
     }
 
     /**

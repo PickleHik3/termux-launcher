@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The status popover (#494): a tab per reading of the status group. -->
+    <string name="status_popover">Status</string>
+    <string name="status_popover_tab">%1$s tab</string>
+
+    <string name="status_popover_in_use">In use</string>
+    <string name="status_popover_temperature">Temperature</string>
+    <string name="status_popover_free">Free</string>
+    <string name="status_popover_charge">Charge</string>
+    <string name="status_popover_now">Now</string>
+    <string name="status_popover_feels_like">Feels like</string>
+    <string name="status_popover_cores">Cores</string>
+    <string name="status_popover_top_speed">Top speed</string>
+    <string name="status_popover_graphics">Graphics</string>
+    <string name="status_popover_used">Used</string>
+    <string name="status_popover_total">Total</string>
+    <string name="status_popover_status">Status</string>
+    <string name="status_popover_humidity">Humidity</string>
+    <string name="status_popover_place">Place</string>
+
+    <string name="status_popover_charging">Charging</string>
+    <string name="status_popover_on_battery">On battery</string>
+    <string name="status_popover_full">Full</string>
+
+    <!-- Spoken for a dash: why the reading has no value. -->
+    <string name="status_popover_not_exposed">%1$s: this phone does not share it</string>
+    <string name="status_popover_not_yet">%1$s: not read yet</string>
+
+    <string name="status_popover_seconds_ago">%1$d s ago</string>
+    <string name="status_popover_minute_ago">1 min ago</string>
+    <string name="status_popover_line_now">Now</string>
+    <string name="status_popover_hours_ahead">In %1$d h</string>
+    <string name="status_popover_line_past">%1$s over the last minute</string>
+    <string name="status_popover_line_forecast">Temperature over the next %1$d hours</string>
+    <string name="status_popover_line_empty">No readings yet</string>
+</resources>

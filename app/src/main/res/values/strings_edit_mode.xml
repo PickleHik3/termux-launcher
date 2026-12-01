@@ -75,7 +75,12 @@
     <string name="edit_mode_home_chip">Home</string>
     <string name="edit_mode_home_off">Home is off</string>
     <string name="edit_mode_home_change">Change</string>
-    <string name="edit_mode_columns">Grid columns</string>
+    <string name="edit_mode_columns">Columns</string>
+    <string name="edit_mode_rows">Rows</string>
+    <string name="edit_mode_columns_fewer">Fewer columns</string>
+    <string name="edit_mode_columns_more">More columns</string>
+    <string name="edit_mode_rows_fewer">Fewer rows</string>
+    <string name="edit_mode_rows_more">More rows</string>
     <string name="edit_mode_labels">Labels</string>
     <string name="edit_mode_icon_size">Icon size</string>
     <string name="edit_mode_icon_size_s">S</string>
