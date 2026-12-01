@@ -121,6 +121,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     /** The last answer logged, per the one window it was for: logged again only when it changes. */
     private long toldId;
     @Nullable private String toldNo;
+    private static final String TOLD_PROMOTED = "promoted";
 
     private final Runnable check = this::check;
     private final Runnable promoteBackstop = this::promoteFailed;
@@ -187,7 +188,12 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     /** A fact changed without a frame (opacity, a window over it): demote now if the answer is no. */
     void recheck() {
         if (state == PROMOTING || state == PROMOTED) {
-            if (!host.facts(id, inputs) || !LinuxLayerPolicy.mayPromote(fill(inputs))) demote();
+            boolean ok = host.facts(id, inputs);
+            String no = ok ? LinuxLayerPolicy.firstNo(fill(inputs)) : "gone";
+            if (no != null) {
+                tell(id, no);
+                demote();
+            }
         }
     }
 
@@ -202,6 +208,9 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         t.setVisibility(View.INVISIBLE);
         counter(1);
         Log.i(LOG_TAG, "layer: window " + id + " promoted");
+        // The next answer for it, whatever it is, is news again.
+        toldId = id;
+        toldNo = TOLD_PROMOTED;
     }
 
     /** Window {@code windowId} is about to move, be reparented or hidden: back to its TextureView now. */
@@ -267,7 +276,11 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     private void promote(long windowId) {
         TextureView t = host.textureOf(windowId);
         if (t == null || !(t.getParent() instanceof FrameLayout)
-            || !(t.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
+            || !(t.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
+            if (switchOn) Log.i(LOG_TAG, "layer: window " + windowId + " not promoted: "
+                + (t == null ? "no TextureView" : "its parent is not a FrameLayout"));
+            return;
+        }
         FrameLayout parent = (FrameLayout) t.getParent();
         retireNow();
         SurfaceView s;
@@ -278,7 +291,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
             s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             host.dressLayer(windowId, s);
         } catch (RuntimeException e) {
-            Log.w(LOG_TAG, "layer: no SurfaceView for window " + windowId, e);
+            Log.w(LOG_TAG, "layer: window " + windowId + " not promoted: no SurfaceView", e);
             failed.add(windowId);
             return;
         }
@@ -440,14 +453,16 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     }
 
     /**
-     * Logs why window {@code windowId} is not on its own layer, only with the switch on and only
-     * when the answer changed ({@code no} null: it may be).
+     * Logs why window {@code windowId} is not on its own layer, or that it may be ({@code no}
+     * null: it rests until the dwell is done), only with the switch on and only when the answer
+     * changed.
      */
     private void tell(long windowId, @Nullable String no) {
         if (!switchOn || windowId == toldId && no == toldNo) return;
         toldId = windowId;
         toldNo = no;
         if (no != null) Log.i(LOG_TAG, "layer: window " + windowId + " not promoted: " + no);
+        else Log.i(LOG_TAG, "layer: window " + windowId + " may promote; waiting out the dwell");
     }
 
     @Override
