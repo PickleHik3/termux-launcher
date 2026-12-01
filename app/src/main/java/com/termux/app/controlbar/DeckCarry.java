@@ -37,7 +37,7 @@ import java.util.List;
 final class DeckCarry {
 
     @NonNull private final ControlBarView mView;
-    @NonNull private final ControlBar.Host mHost;
+    @NonNull private DeckHost mHost = DeckHost.NONE;
     @NonNull private final Runnable mRefresh;
     @Nullable private IconCarry mCarry;
     @Nullable private HomeAppDrop mDrop;
@@ -51,10 +51,13 @@ final class DeckCarry {
     /** Home was following the icon when it was let go: a refusal there is Home's to explain. */
     private boolean mHomeHad;
 
-    DeckCarry(@NonNull ControlBarView view, @NonNull ControlBar.Host host, @NonNull Runnable refresh) {
+    DeckCarry(@NonNull ControlBarView view, @NonNull Runnable refresh) {
         mView = view;
-        mHost = host;
         mRefresh = refresh;
+    }
+
+    void setHost(@NonNull DeckHost host) {
+        mHost = host;
     }
 
     boolean carrying() {

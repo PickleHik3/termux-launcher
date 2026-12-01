@@ -273,35 +273,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
-        /** Home, to put an app lifted off the App deck down on; null where there is none. */
-        @Nullable
-        default com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
-            return null;
-        }
-
-        /** Where the Remove and Uninstall targets stand while an app is lifted off the deck, on screen. */
-        default boolean dropTargetBand(@NonNull android.graphics.Rect outOnScreen) {
-            return false;
-        }
-
-        /** What the terminal is wearing, for those targets to wear the notice pill's dress. */
-        @Nullable
-        default com.termux.app.notice.TerminalDress.Source dropTargetDress() {
-            return null;
-        }
-
-        /** Whether a lifted app's targets come up without moving. */
-        default boolean liftReducedMotion() {
-            return false;
-        }
-
-        /** The held pinned app's menu goes: the icon was lifted off the deck. */
-        default void dismissAppMenu() {
-        }
-
-        /** Asks the system to uninstall {@code app}, let go over Uninstall. */
-        default void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
-        }
 
         /**
          * Who hears the keyboard pill: a swipe up shows the launcher's keyboard, down puts it away
@@ -462,7 +433,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHost = host;
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
-        mDeckCarry = new DeckCarry(mView, host, this::refreshPinnedApps);
+        mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
         mKeyboardPill = new KeyboardPillView(context, new KeyboardPill.Listener() {
             @Override public void onSwiped(@NonNull KeyboardPill.Swipe swipe) {
@@ -1141,6 +1112,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public boolean onDeckInsert(@NonNull com.termux.app.launcher.model.AppRef app, int at) {
         return mDeckCarry.insert(app, at);
+    }
+
+    /** Gives the App deck what a pinned app lifted off it needs: Home, the drop targets, the menu. */
+    public void setDeckHost(@NonNull DeckHost host) {
+        mDeckCarry.setHost(host);
     }
 
     /**

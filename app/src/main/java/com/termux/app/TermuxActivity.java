@@ -23353,6 +23353,40 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** A pinned app lifted off Terl's App deck: Home takes it as it takes one from v1's dock. */
+    private final com.termux.app.controlbar.DeckHost mDeckHost = new com.termux.app.controlbar.DeckHost() {
+        @Nullable @Override
+        public com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
+            return mWidgetPaneController == null ? null : mHomeAppDropTarget;
+        }
+
+        @Override public boolean dropTargetBand(@NonNull android.graphics.Rect out) {
+            return TermuxActivity.this.dropTargetBand(out);
+        }
+
+        @Nullable @Override public TerminalDress.Source dropTargetDress() {
+            return terminalDressSource();
+        }
+
+        @Override public boolean liftReducedMotion() {
+            return isReducedMotionEnabled();
+        }
+
+        @Override public void dismissAppMenu() {
+            if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
+        }
+
+        @Override public void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
+            try {
+                startActivity(new Intent(Intent.ACTION_DELETE,
+                    android.net.Uri.parse("package:" + app.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException e) {
+                Logger.logDebug(LOG_TAG, "uninstall intent failed for " + app.packageName);
+            }
+        }
+    };
+
     /**
      * Home's end of an app dragged out of the drawer: the drawer closes under the finger, the wall
      * turns to Home, and Home's pane takes the drag over and puts the icon on its grid.
@@ -39357,6 +39391,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }));
         mControlBar.setTintSource(this::controlBarTint);
+        // The App deck is the dock: a pinned app lifted off it goes to Home or the targets.
+        mControlBar.setDeckHost(mDeckHost);
         // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
         mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
             @Override public boolean on() {
@@ -40552,38 +40588,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
             if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null) return;
             mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
-        }
-
-        // A pinned app lifted off the App deck: Home takes it as it takes one from v1's dock.
-        @Nullable @Override
-        public com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
-            return mWidgetPaneController == null ? null : mHomeAppDropTarget;
-        }
-
-        @Override public boolean dropTargetBand(@NonNull android.graphics.Rect out) {
-            return TermuxActivity.this.dropTargetBand(out);
-        }
-
-        @Nullable @Override public TerminalDress.Source dropTargetDress() {
-            return terminalDressSource();
-        }
-
-        @Override public boolean liftReducedMotion() {
-            return isReducedMotionEnabled();
-        }
-
-        @Override public void dismissAppMenu() {
-            if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
-        }
-
-        @Override public void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
-            try {
-                startActivity(new Intent(Intent.ACTION_DELETE,
-                    android.net.Uri.parse("package:" + app.packageName))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (RuntimeException e) {
-                Logger.logDebug(LOG_TAG, "uninstall intent failed for " + app.packageName);
-            }
         }
 
         @Override public void openSearch() {
