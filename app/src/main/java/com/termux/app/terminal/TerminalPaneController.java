@@ -733,7 +733,11 @@ public class TerminalPaneController {
         mHostView = hostView;
         mInflater = inflater;
         mInteractionOverlay = new PaneInteractionOverlay();
-        mPaneAttention.setListener(id -> repaintAttentionBorders());
+        mPaneAttention.setListener(id -> {
+            repaintAttentionBorders();
+            Runnable marks = mPaneMarkListener;
+            if (marks != null) marks.run();
+        });
         mMotionOverlay = new PaneMotionOverlayView(hostView.getContext());
         mMotionOverlay.setCursorTargetProvider(this::provideCursorTarget);
         // Fractional float bounds only become pixels against the live host size, so a rotation or
@@ -7152,6 +7156,42 @@ public class TerminalPaneController {
         if (id < 1) return;
         if (on && pane == getActiveSession() && mHost.isTerminalPlaceOnScreen()) return;
         mPaneAttention.set(id, cause, on);
+    }
+
+    /**
+     * Mark {@code pane} finished, or not (#488): its program reported done, or its command ended
+     * while unseen; running again unfinishes it. A pane already focused on screen has nothing to
+     * report, so finishing it is ignored, as {@link #setPaneAttention} ignores a request.
+     */
+    public void setPaneFinished(@NonNull TerminalSession pane, boolean on) {
+        int id = pane.getPid();
+        if (id < 1) return;
+        if (on && pane == getActiveSession() && mHost.isTerminalPlaceOnScreen()) return;
+        mPaneAttention.setFinished(id, on);
+    }
+
+    /** {@code pane}'s state mark (#488): needs attention, finished, or none. */
+    @NonNull
+    public WindowStateMark paneMark(@NonNull TerminalSession pane) {
+        int id = pane.getPid();
+        return id < 1 ? WindowStateMark.NONE : mPaneAttention.mark(id);
+    }
+
+    /**
+     * The user is looking at {@code pane} where the Terminal's own focus rule does not see it (a
+     * Terl window focused in the Workspace in front): what it asked for and a finish are
+     * acknowledged, as focusing a pane on screen acknowledges them.
+     */
+    public void acknowledgePane(@NonNull TerminalSession pane) {
+        int id = pane.getPid();
+        if (id > 0) mPaneAttention.clear(id);
+    }
+
+    /** Told after any pane's state mark changed (#488); null for none. Main thread. */
+    @Nullable private Runnable mPaneMarkListener;
+
+    public void setPaneMarkListener(@Nullable Runnable listener) {
+        mPaneMarkListener = listener;
     }
 
     /** Forget attention for panes that no longer exist. */

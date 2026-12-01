@@ -666,6 +666,17 @@ focuses the window; a hold opens its menu and carries it. Code: `WindowPips`, `T
 `WindowPipDrawer` in `com.termux.app.controlbar`.
 _Avoid_: miniature (the bays drawn in their real shape, which pips replaced), dot, chip, pill (alone)
 
+**Window state mark** (tiling desktop, #488):
+What a **window** whose program signalled a state wears wherever it is shown: a badge at its frame's
+top right, after its name on a **folded tab**, and on its **window pip**. Needs attention is a bell on
+amber (a solid amber dot on the pip); finished is a tick on green (a green ring on the pip). Needs
+attention is any cause the pane's rim glows for (the bell and the messages that ring it, a blocked
+agent, a progress error, a Linux app's urgency, a command stopped on a question); finished is a
+program reporting done or a command going quiet after a stretch of work while unseen. Focusing the
+window clears both. Code: `WindowStateMark`, `PaneAttention` (`com.termux.app.terminal`),
+`WindowMarkLook`, `WindowMarkPainter` (`com.termux.app.tiling`).
+_Avoid_: badge (alone), dot, notification, status
+
 **Keyboard pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The same pill on the launcher keyboard's top border. A swipe down on it hides the keyboard, a swipe
 up shows it, whatever the number of windows.
