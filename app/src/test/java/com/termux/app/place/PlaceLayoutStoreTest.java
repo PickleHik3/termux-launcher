@@ -281,6 +281,54 @@ public class PlaceLayoutStoreTest {
         assertEquals(2, layout.widgetRows);
     }
 
+    /** ADR 0020 §13: landscape keeps its own grid, and follows portrait's until it has one. */
+    @Test
+    public void landscapeFollowsPortraitsGridUntilItHoldsItsOwn() {
+        PlaceLayoutStore store = store();
+        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 5);
+        store.setWidgetRows(PlaceOrientation.PORTRAIT, 6);
+        assertEquals(0, store.ownLandscapeWidgetColumns());
+        assertEquals(0, store.ownLandscapeWidgetRows());
+        assertEquals(5, store.widgetColumns(PlaceOrientation.LANDSCAPE));
+        assertEquals(6, store.widgetRows(PlaceOrientation.LANDSCAPE));
+
+        store.setWidgetColumns(PlaceOrientation.LANDSCAPE, 8);
+        assertEquals(8, store.ownLandscapeWidgetColumns());
+        assertEquals(8, store.widgetColumns(PlaceOrientation.LANDSCAPE));
+        assertEquals("rows still follow portrait", 6, store.widgetRows(PlaceOrientation.LANDSCAPE));
+        assertEquals("portrait is not touched", 5, store.widgetColumns(PlaceOrientation.PORTRAIT));
+        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 4);
+        assertEquals(8, store().widgetColumns(PlaceOrientation.LANDSCAPE));
+
+        store.clearLandscapeWidgetColumns();
+        assertEquals(0, store.ownLandscapeWidgetColumns());
+        assertEquals(4, store.widgetColumns(PlaceOrientation.LANDSCAPE));
+    }
+
+    /**
+     * An upgrade shows no change: a landscape count left in the Home document while one grid
+     * served both orientations was never read, and goes once, so landscape follows portrait.
+     */
+    @Test
+    public void aStaleLandscapeGridIsDroppedOnceOnUpgrade() {
+        PlaceLayoutStore store = store();
+        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 4);
+        store.setWidgetRows(PlaceOrientation.PORTRAIT, 5);
+        prefs.edit().putInt("layout.home.landscape.widget_columns", 7)
+            .putInt("layout.home.landscape.widget_rows", 3)
+            .remove(PlaceLayoutStore.KEY_LANDSCAPE_GRID_RESET_DONE).commit();
+
+        PlaceLayoutStore upgraded = store();
+        assertEquals(0, upgraded.ownLandscapeWidgetColumns());
+        assertEquals(0, upgraded.ownLandscapeWidgetRows());
+        assertEquals(4, upgraded.widgetColumns(PlaceOrientation.LANDSCAPE));
+        assertEquals(5, upgraded.widgetRows(PlaceOrientation.LANDSCAPE));
+
+        // Once: a landscape grid set after the upgrade stays.
+        upgraded.setWidgetColumns(PlaceOrientation.LANDSCAPE, 7);
+        assertEquals(7, store().widgetColumns(PlaceOrientation.LANDSCAPE));
+    }
+
     @Test
     public void clearingPutsOneOrientationBackAndLeavesTheOtherAlone() {
         PlaceLayoutStore store = store();
