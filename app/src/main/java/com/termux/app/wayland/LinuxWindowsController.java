@@ -1197,6 +1197,17 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             out.cornersClear = full || cornersClear(v);
             out.cornerMaskReady = !full && v.getParent() == page.slot() && page.cornerMaskReady();
             out.motion = revealed || carry != null || layerStage.motionInFlight();
+            if (layer.switchOn()) {
+                // [DEBUG-lw] temporary: which part of shown holds.
+                out.debugShown = (front ? 1 : 0) | (service != null ? 1 << 1 : 0)
+                    | (w.surface != null ? 1 << 2 : 0) | (parent != null ? 1 << 3 : 0)
+                    | (v.isAttachedToWindow() ? 1 << 4 : 0) | (parent != null && parent.isShown() ? 1 << 5 : 0)
+                    | (full ? 1 << 6 : 0) | (w == shownWindow() ? 1 << 7 : 0)
+                    | (nearFrontOrAttached(v) ? 1 << 8 : 0) | (w.inRow ? 1 << 9 : 0)
+                    | (w.inPane ? 1 << 10 : 0) | (w.inFloat ? 1 << 11 : 0)
+                    | (id == boundId ? 1 << 12 : 0) | (nearFront ? 1 << 13 : 0)
+                    | (w.paneFrame != null ? 1 << 14 : 0);
+            }
             return true;
         }
 

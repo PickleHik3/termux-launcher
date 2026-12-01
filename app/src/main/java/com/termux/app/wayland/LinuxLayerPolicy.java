@@ -48,6 +48,8 @@ final class LinuxLayerPolicy {
         boolean motion;
         /** A promotion of this window already failed: it stays on the TextureView. */
         boolean failed;
+        /** [DEBUG-lw] temporary: the parts of {@link #shown}, one bit each (see the controller's facts). */
+        int debugShown;
     }
 
     private LinuxLayerPolicy() {}
