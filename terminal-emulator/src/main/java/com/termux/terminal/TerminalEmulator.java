@@ -375,9 +375,11 @@ public final class TerminalEmulator {
      * How long a synchronized update may hold the screen. The hold is a promise the program has to
      * keep, and a program that dies, blocks or simply forgets between "begin" and "end" would
      * otherwise freeze the pane for good; after this long the held frame is delivered and the mode
-     * is treated as ended, which is the bounded hold kitty applies for the same reason.
+     * is treated as ended, which is the bounded hold kitty applies for the same reason. A second, as
+     * in Ghostty: a frame carrying a picture over a slow link (terminal-browser over SSH) takes
+     * longer than a short hold, and the hold running out paints the gap between frames.
      */
-    static final long SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS = 150;
+    static final long SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS = 1000;
 
     /** Overridable so tests need not sleep for {@link #SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS}. */
     private long mSynchronizedUpdateTimeoutMillis = SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS;
@@ -1209,7 +1211,7 @@ public final class TerminalEmulator {
         return Math.max(0, mSynchronizedUpdateDeadline - System.currentTimeMillis());
     }
 
-    /** Visible for tests, which must not sleep out a real 150 ms hold. */
+    /** Visible for tests, which must not sleep out a real one-second hold. */
     void setSynchronizedUpdateTimeoutMillisForTests(long timeoutMillis) {
         mSynchronizedUpdateTimeoutMillis = timeoutMillis;
     }

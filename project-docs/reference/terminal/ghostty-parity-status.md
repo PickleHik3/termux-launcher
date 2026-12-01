@@ -9,7 +9,7 @@ and the merge, which is theirs to make.
 
 ## The yardstick
 
-Parity means the Fast engine (libghostty-vt 1.0.0, pinned) gives the reply first-party Ghostty
+Parity means the Fast engine (libghostty-vt 1.0.2, pinned; its probes were run on 1.0.0) gives the reply first-party Ghostty
 1.4.0 gives to every query it answers. It is proven by a **probe**: one script run in real
 Ghostty and in a Fast pane, and the diff of the two result files.
 

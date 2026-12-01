@@ -480,17 +480,59 @@ final class KittyGraphicsProtocol {
 
     /**
      * kitty only deletes a {@code t=t} file whose path carries the protocol marker and sits in a
-     * temporary directory. On Android the platform temporary
-     * directory is the package's own {@code files/usr/tmp} — what {@code $TMPDIR} points at inside
-     * the app's shell — so it counts alongside the desktop's {@code /tmp} and {@code /dev/shm}.
+     * temporary directory: the desktop's {@code /tmp} and {@code /dev/shm}, this process's
+     * temporary directories, and {@link #protocolTempRoot()}.
      */
     private static boolean isProtocolTempFile(File file) {
-        String path = file.getPath();
+        return isProtocolTempFile(file.getPath(), protocolTempRoot());
+    }
+
+    /** {@link #isProtocolTempFile(File)} for a canonical path, with the app's root given. */
+    static boolean isProtocolTempFile(String path, @Nullable String root) {
         if (!path.contains("tty-graphics-protocol")) return false;
         return isUnder(path, "/tmp") || isUnder(path, "/dev/shm")
             || isUnder(path, System.getenv("TMPDIR"))
             || isUnder(path, System.getProperty("java.io.tmpdir"))
-            || path.contains("/files/usr/tmp/");
+            || isUnder(path, root);
+    }
+
+    /**
+     * Where a program's {@code t=t} files are trusted besides {@code /tmp} and {@code /dev/shm}:
+     * the app's own files directory, which holds the prefix (its {@code usr/tmp} is the shell's
+     * default {@code $TMPDIR}) and the home, so a shell that points {@code $TMPDIR} into the home
+     * (a fish config's {@code ~/.tmp}) is trusted too. The Fast core hands it to Ghostty as its one
+     * temporary directory, which Ghostty otherwise refuses a file outside of; the Standard core
+     * deletes only files under it. Only the pane's own program can name a path, and it runs as
+     * the app's user, so trusting the whole tree gives it nothing it could not do itself.
+     * Canonical; null when there is no such directory.
+     */
+    @Nullable
+    static String protocolTempRoot() {
+        return TempRoot.PATH;
+    }
+
+    private static final class TempRoot {
+        static final String PATH = protocolTempRoot(System.getProperty("java.io.tmpdir"), System.getenv("TMPDIR"));
+    }
+
+    /**
+     * {@link #protocolTempRoot()} from the app's cache directory (the app's {@code java.io.tmpdir},
+     * beside its {@code files}) and {@code $TMPDIR} as the fallback.
+     */
+    @Nullable
+    static String protocolTempRoot(@Nullable String appCacheDir, @Nullable String tmpdir) {
+        File dir = null;
+        if (appCacheDir != null && !appCacheDir.isEmpty()) {
+            File parent = new File(appCacheDir).getParentFile();
+            if (parent != null) dir = new File(parent, "files");
+        }
+        if ((dir == null || !dir.isDirectory()) && tmpdir != null && !tmpdir.isEmpty()) dir = new File(tmpdir);
+        if (dir == null || !dir.isDirectory()) return null;
+        try {
+            return dir.getCanonicalPath();
+        } catch (IOException | SecurityException e) {
+            return null;
+        }
     }
 
     private static boolean isUnder(String path, @Nullable String root) {

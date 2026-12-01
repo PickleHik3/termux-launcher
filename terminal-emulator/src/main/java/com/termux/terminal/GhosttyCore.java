@@ -515,25 +515,10 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
         GhosttyNative.nativeKittySetup(mHandle, KittyImageStore.MAX_STORED_BYTES, tempDir);
     }
 
-    /**
-     * The directory {@code t=t} files may come from: the shell's {@code $TMPDIR}, else the
-     * prefix's tmp beside the app's cache directory (where the shell's {@code $TMPDIR} points), as
-     * a canonical path; null when neither exists.
-     */
+    /** The directory {@code t=t} files may come from ({@link KittyGraphicsProtocol#protocolTempRoot()}), or null. */
     static byte[] protocolTempDir() {
-        try {
-            String tmp = System.getenv("TMPDIR");
-            java.io.File dir = tmp != null && !tmp.isEmpty() ? new java.io.File(tmp) : null;
-            if (dir == null || !dir.isDirectory()) {
-                String cache = System.getProperty("java.io.tmpdir");
-                java.io.File parent = cache == null ? null : new java.io.File(cache).getParentFile();
-                dir = parent == null ? null : new java.io.File(parent, "files/usr/tmp");
-            }
-            if (dir == null || !dir.isDirectory()) return null;
-            return dir.getCanonicalPath().getBytes(StandardCharsets.UTF_8);
-        } catch (java.io.IOException | SecurityException e) {
-            return null;
-        }
+        String root = KittyGraphicsProtocol.protocolTempRoot();
+        return root == null ? null : root.getBytes(StandardCharsets.UTF_8);
     }
 
     @Override

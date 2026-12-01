@@ -104,7 +104,7 @@ public class WeatherWidgetModelTest {
         assertEquals(WeatherIcons.CLEAR_DAY.key, WeatherWidgetModel.glyph(0, true));
         assertEquals(WeatherIcons.CLEAR_NIGHT.key, WeatherWidgetModel.glyph(0, false));
         assertEquals(WeatherIcons.PARTLY_CLOUDY_NIGHT.key, WeatherWidgetModel.glyph(2, false));
-        assertEquals(WeatherIcons.OVERCAST_NIGHT_RAIN.key, WeatherWidgetModel.glyph(61, false));
+        assertEquals(WeatherIcons.SLIGHT_RAIN_NIGHT.key, WeatherWidgetModel.glyph(61, false));
         assertNotEquals(WeatherWidgetModel.glyph(0, true), WeatherWidgetModel.glyph(0, false));
         assertSame(WeatherIcons.CLEAR_DAY, WeatherIcons.forKey(WeatherWidgetModel.glyph(0, true)));
     }
