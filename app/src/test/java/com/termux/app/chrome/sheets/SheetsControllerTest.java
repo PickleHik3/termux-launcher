@@ -229,6 +229,15 @@ public class SheetsControllerTest {
     }
 
     @Test
+    public void underTerlTheHomeGestureOpensTheBarsPaletteThroughItsOwnKeyboard() {
+        mHost.terl = true;
+        mHost.raises = true;
+        mSheets.openHomePalette(false);
+        assertEquals("the Home keyboard is not raised", 0, mHost.keyboardRaises);
+        assertEquals("the bar's door raises its own", 1, mHost.barKeyboardRaises);
+    }
+
+    @Test
     public void thePaletteTileRestylesTheDockOncePerChangeOfItsStoredValue() {
         mHost.preferences = com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
             .build(mHost.activity, false);
@@ -291,6 +300,8 @@ public class SheetsControllerTest {
         final List<Boolean> promptUnderPalette = new ArrayList<>();
         boolean raises;
         int keyboardRaises;
+        boolean terl;
+        int barKeyboardRaises;
         boolean hasBar;
         int dockRestyles;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences;
@@ -342,6 +353,13 @@ public class SheetsControllerTest {
         @Override public void applyDisplayFrameDecision(@NonNull com.termux.app.x11.DisplayFrameContentPolicy.Decision decision) { }
         @NonNull @Override public com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost() {
             return proxy(com.termux.app.terminal.TerminalCommandPaletteController.Host.class);
+        }
+        @NonNull @Override public com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() {
+            return new com.termux.app.terminal.CommandPaletteTerlHost() {
+                @Override public boolean desktopOn() { return terl; }
+                // Raised, so the palette waits a frame for it and needs no views here.
+                @Override public boolean raiseKeyboard() { barKeyboardRaises++; return true; }
+            };
         }
         @NonNull @Override public com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost() {
             return proxy(com.termux.app.terminal.CommandPaletteHomeHost.class);

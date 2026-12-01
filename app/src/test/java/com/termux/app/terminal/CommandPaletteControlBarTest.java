@@ -178,6 +178,102 @@ public class CommandPaletteControlBarTest {
         assertTrue("and stays inside the room above the bar", target(palette) <= anchor);
     }
 
+    @Test
+    public void underTerlTheSpaceBarSwipeOpensTheBarsPaletteAndASecondOnePutsItAway() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        RecordingTerlHost terl = new RecordingTerlHost();
+        terl.desktop = true;
+        palette.setTerlHost(terl);
+
+        // The space-bar swipe, the chords and the context menu all come through here
+        // (TerminalActionDispatcher's app.command_palette).
+        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+
+        assertTrue(palette.isOpen());
+        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
+        assertEquals(CommandPaletteTerlSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
+
+        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        assertFalse(palette.isOpen());
+        palette.dismissImmediately();
+    }
+
+    @Test
+    public void underTerlTheHomeDoorsOpenTheBarsPaletteWithWhatWasTyped() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        RecordingTerlHost terl = new RecordingTerlHost();
+        terl.desktop = true;
+        palette.setTerlHost(terl);
+
+        palette.openFromField("fi", true);
+        assertTrue(palette.isOpen());
+        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
+        assertEquals("fi", palette.query());
+        palette.dismissImmediately();
+
+        palette.showHomeOverlay(false);
+        assertTrue(palette.isOpen());
+        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
+        palette.dismissImmediately();
+
+        assertTrue(palette.openHomeWithTypedText("g"));
+        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
+        assertEquals("g", palette.query());
+        palette.dismissImmediately();
+    }
+
+    @Test
+    public void offTerlEachDoorKeepsItsOwnPalette() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        palette.setTerlHost(new RecordingTerlHost());
+
+        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+
+        assertTrue(palette.isOpen());
+        assertEquals(CommandPaletteContext.TERMINAL, context(palette));
+        palette.dismissImmediately();
+    }
+
+    @Test
+    public void overATerminalTheTerminalsRowsAreListedAndOverTheDisplayTheyAreNot() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        RecordingTerlHost terl = new RecordingTerlHost();
+        terl.desktop = true;
+        terl.front = CommandPaletteDoor.Front.TERMINAL;
+        palette.setTerlHost(terl);
+
+        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        assertTrue("a terminal pane in front lists the terminal's own actions",
+            terminalOnlyRows(palette) > 0);
+        palette.dismissImmediately();
+
+        terl.front = CommandPaletteDoor.Front.DISPLAY;
+        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        assertTrue(palette.isOpen());
+        assertEquals("nothing over the Display acts on the hidden terminal", 0,
+            terminalOnlyRows(palette));
+        palette.dismissImmediately();
+    }
+
+    private static int terminalOnlyRows(TerminalCommandPaletteController palette) {
+        List<CommandPaletteFilter.Entry> entries = ReflectionHelpers.getField(palette, "mEntries");
+        int count = 0;
+        for (CommandPaletteFilter.Entry entry : entries) {
+            com.termux.launcherctl.LauncherToolRegistry.ToolMetadata tool =
+                com.termux.launcherctl.LauncherToolRegistry.getInstance().getTool(entry.toolName);
+            if (tool != null && tool.terminalOnly) count++;
+        }
+        return count;
+    }
+
+    private static CommandPaletteContext context(TerminalCommandPaletteController palette) {
+        return ReflectionHelpers.getField(palette, "mContext");
+    }
+
     private static float target(TerminalCommandPaletteController palette) {
         Object spring = ReflectionHelpers.getField(palette, "mHeight");
         return ReflectionHelpers.<Float>getField(spring, "target");
@@ -198,6 +294,8 @@ public class CommandPaletteControlBarTest {
     }
 
     private static final class RecordingTerlHost implements CommandPaletteTerlHost {
+        boolean desktop;
+        CommandPaletteDoor.Front front = CommandPaletteDoor.Front.OTHER;
         boolean raises;
         int lowers;
         int drawers;
@@ -206,6 +304,10 @@ public class CommandPaletteControlBarTest {
         final List<String> opened = new ArrayList<>();
 
         @Override public boolean raiseKeyboard() { return raises; }
+
+        @Override public boolean desktopOn() { return desktop; }
+
+        @NonNull @Override public CommandPaletteDoor.Front front() { return front; }
 
         @Override public void lowerKeyboard() { lowers++; }
 

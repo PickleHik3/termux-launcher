@@ -30,4 +30,41 @@ public class CommandPaletteBarKeyboardTest {
     public void thePhonesOwnKeysNeedNoKeyboard() {
         assertEquals(Raise.NONE, CommandPaletteBarKeyboard.raise(false, false, false, true, false));
     }
+
+    private static final CommandPaletteDoor.Front DISPLAY = CommandPaletteDoor.Front.DISPLAY;
+
+    @Test
+    public void overTheDisplayThePhonesKeyboardIsRaisedOverItsViewNeverTheTerminals() {
+        assertEquals(Raise.DISPLAY_SYSTEM,
+            CommandPaletteBarKeyboard.raise(DISPLAY, true, true, false, false, false, false));
+        assertEquals("already up over the Display: it types into the palette as it is", Raise.NONE,
+            CommandPaletteBarKeyboard.raise(DISPLAY, true, true, false, false, false, true));
+        assertEquals(Raise.NONE,
+            CommandPaletteBarKeyboard.raise(DISPLAY, true, false, false, false, true, false));
+    }
+
+    @Test
+    public void overTheDisplayOnTheLaunchersKeyboardItIsThatOne() {
+        assertEquals(Raise.IN_APP,
+            CommandPaletteBarKeyboard.raise(DISPLAY, false, true, false, false, false, false));
+        assertEquals(Raise.NONE,
+            CommandPaletteBarKeyboard.raise(DISPLAY, false, true, true, false, false, false));
+    }
+
+    @Test
+    public void overTheDisplayWithNoKeyboardOfItsOwnNothingAimsAtTheHiddenTerminal() {
+        assertEquals(Raise.NONE,
+            CommandPaletteBarKeyboard.raise(DISPLAY, false, false, false, false, false, false));
+    }
+
+    @Test
+    public void overATerminalTheRuleIsUnchanged() {
+        for (CommandPaletteDoor.Front front : new CommandPaletteDoor.Front[] {
+            CommandPaletteDoor.Front.TERMINAL, CommandPaletteDoor.Front.OTHER}) {
+            assertEquals(Raise.SYSTEM,
+                CommandPaletteBarKeyboard.raise(front, true, false, false, false, false, false));
+            assertEquals(Raise.IN_APP,
+                CommandPaletteBarKeyboard.raise(front, true, true, false, false, false, false));
+        }
+    }
 }

@@ -15,10 +15,37 @@ public final class CommandPaletteBarKeyboard {
         /** The launcher's keyboard. */
         IN_APP,
         /** The system keyboard, typing through the terminal view (the overlay's code points). */
-        SYSTEM
+        SYSTEM,
+        /**
+         * The phone's keyboard over the Display's own view, as the Display raises it: what it
+         * types is offered to the palette before X ({@code TermuxActivity.textLeftAfterOpenLayer}),
+         * so the hidden terminal is never its target and the Display keeps the focus.
+         */
+        DISPLAY_SYSTEM
     }
 
     private CommandPaletteBarKeyboard() {}
+
+    /**
+     * Over a terminal (or anything but the Display): the rule below. Over the Display the
+     * palette types on the keyboard the Display uses ({@link com.termux.app.x11.DisplayKeyboardRoute}):
+     * the phone's keyboard over its view when the Display takes it, else the launcher's, else
+     * none (its keys alone); never the system keyboard aimed at the terminal hidden behind it.
+     *
+     * @param front              the window in front
+     * @param displayTakesSystemIme the Display is typed into with the phone's keyboard
+     */
+    @NonNull
+    public static Raise raise(@NonNull CommandPaletteDoor.Front front, boolean displayTakesSystemIme,
+                              boolean inAppEnabled, boolean inAppVisible, boolean yieldsToHardware,
+                              boolean hardwareKeys, boolean systemImeVisible) {
+        if (front != CommandPaletteDoor.Front.DISPLAY)
+            return raise(inAppEnabled, inAppVisible, yieldsToHardware, hardwareKeys, systemImeVisible);
+        if (displayTakesSystemIme)
+            return hardwareKeys || systemImeVisible ? Raise.NONE : Raise.DISPLAY_SYSTEM;
+        if (inAppEnabled) return inAppVisible || yieldsToHardware ? Raise.NONE : Raise.IN_APP;
+        return Raise.NONE;
+    }
 
     /**
      * @param inAppEnabled  the launcher's keyboard is on

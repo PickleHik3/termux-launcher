@@ -28411,6 +28411,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // -------------------------------------------------------------- the sheets' own Hosts (still the activity's)
         @Override public @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost() { return new CommandPaletteActivityHost(); }
         @Override public @NonNull com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost() { return new PaletteHomeHost(); }
+        @Override public @NonNull com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() { return new BarPaletteHost(); }
         @Override public @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() { return new TerminalSheetHost(); }
         @Override public @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() { return new AppDrawerHost(); }
         @Override public @Nullable com.termux.app.launcher.drawer.AppDrawerController.AppDrawerDockChoreographyTarget dockChoreographyTarget() { return mSuggestionBarView; }
@@ -39900,6 +39901,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The control bar's search raised the system keyboard, which it puts away again. */
     private boolean mBarPaletteRaisedIme;
+    /** The control bar's search raised the phone's keyboard over the Display's view. */
+    private boolean mBarPaletteRaisedDisplayIme;
     /** Super under Terl: a tap, the card's hold, its chords (ADR 0042). */
     @NonNull private final com.termux.app.leader.SuperKeys mSuperKeys =
         new com.termux.app.leader.SuperKeys();
@@ -40009,10 +40012,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @NonNull
     private com.termux.app.terminal.TerminalCommandPaletteController barPalette() {
-        com.termux.app.terminal.TerminalCommandPaletteController palette =
-            mSheets.getCommandPaletteController();
-        palette.setTerlHost(new BarPaletteHost());
-        return palette;
+        // Its Terl host is installed when the palette is built (newPaletteTerlHost).
+        return mSheets.getCommandPaletteController();
     }
 
     /** The command palette, when it is open; null otherwise. */
@@ -40096,9 +40097,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSheets.openAppDrawerFromHome();
         }
 
-        @Override public boolean terminalInFront() {
-            return mTilingDesktop != null
-                && mTilingDesktop.frontKind() == com.termux.app.tiling.WindowKind.SHELL;
+        @Override public boolean desktopOn() {
+            return mTilingDesktop != null && mControlBar != null;
+        }
+
+        @NonNull @Override public com.termux.app.terminal.CommandPaletteDoor.Front front() {
+            com.termux.app.tiling.WindowKind kind =
+                mTilingDesktop == null ? null : mTilingDesktop.frontKind();
+            if (kind == com.termux.app.tiling.WindowKind.SHELL)
+                return com.termux.app.terminal.CommandPaletteDoor.Front.TERMINAL;
+            if (kind == com.termux.app.tiling.WindowKind.DISPLAY)
+                return com.termux.app.terminal.CommandPaletteDoor.Front.DISPLAY;
+            return com.termux.app.terminal.CommandPaletteDoor.Front.OTHER;
         }
 
         @Override public boolean barOnScreen(@NonNull Rect out) {
@@ -40136,10 +40146,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean raiseKeyboard() {
             boolean inApp = isInAppKeyboardEnabled() && mInAppKeyboard != null;
             // Only a keyboard raised here is put away with the palette: one already up stays.
-            switch (com.termux.app.terminal.CommandPaletteBarKeyboard.raise(inApp,
+            // Over the Display it is the keyboard the Display types on.
+            switch (com.termux.app.terminal.CommandPaletteBarKeyboard.raise(front(),
+                mDisplayKeys.displayTakesSystemKeyboard(), inApp,
                 inApp && mInAppKeyboard.isVisible(), inApp && mInAppKeyboard.yieldsToHardwareKeyboard(),
                 getResources().getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS,
                 isImeVisible())) {
+                case DISPLAY_SYSTEM:
+                    // Over the Display's view, which keeps the focus: what the phone's keyboard
+                    // types is offered to the palette before X (textLeftAfterOpenLayer).
+                    if (!mDisplayKeys.applyDisplaySystemKeyboard(true)) return false;
+                    mBarPaletteRaisedDisplayIme = true;
+                    mBarPaletteRaisedIme = true;
+                    return true;
                 case IN_APP:
                     mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                         .ShowReason.TEXT_ENTRY);
@@ -40161,6 +40180,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void lowerKeyboard() {
+            if (mBarPaletteRaisedDisplayIme) {
+                // Down as the Display's keyboard key puts it down; the Display keeps its focus.
+                mBarPaletteRaisedDisplayIme = false;
+                mBarPaletteRaisedIme = false;
+                if (!mDisplayKeys.applyDisplaySystemKeyboard(false)) mDisplayKeys.hideDisplaySystemKeyboard();
+                return;
+            }
             if (mBarPaletteRaisedIme) {
                 mBarPaletteRaisedIme = false;
                 View target = getCurrentFocus() != null ? getCurrentFocus() : getTerminalView();
