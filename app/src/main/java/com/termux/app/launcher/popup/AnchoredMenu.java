@@ -620,7 +620,7 @@ public final class AnchoredMenu {
             int alpha = AnchoredMenuGeometry.clamp(
                 Math.max(theme.opacityPercent(), spec.minimumOpacityPercent), 0, 100);
             int overlayColor = (((int) (255f * (alpha / 100f))) << 24)
-                | (spec.tintBase & 0x00FFFFFF);
+                | (theme.plateTint(spec.tintBase) & 0x00FFFFFF);
             MaterialShapeDrawable plate = M3.surface(host.getContext(),
                 com.google.android.material.R.attr.shapeAppearanceCornerMedium, overlayColor);
             plate.setStroke(host.getResources().getDimension(

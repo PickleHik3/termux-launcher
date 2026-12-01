@@ -378,7 +378,7 @@ public final class BuiltinWidgetStyle {
 
     /** The Look's Corners in px, which every built-in widget's card is cut at. */
     public static float lookCornerRadiusPx(@NonNull Context context) {
-        return com.termux.app.chrome.LookGlassSpec.cornerRadiusDp(
+        return com.termux.app.chrome.SheetLook.widgetCornersDp(
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
                 context, false)) * context.getResources().getDisplayMetrics().density;
     }
