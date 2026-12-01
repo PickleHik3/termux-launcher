@@ -194,6 +194,22 @@ One rule per control:
   with Opacity, Blur and Corners like the window under them. Lose: a little legibility at a clear Look. (b) Keep a
   solid capsule and only follow Corners. **Recommend (a)**; HDR already calls them "glass circle" buttons.
 
+### Taken overnight (2026-12-02), for the developer to confirm
+
+The developer was away; the orchestrating session took these so the build could proceed. Each is one commit
+and reverts cleanly.
+
+- **OPEN-1: (b), keep ADR 0031 §4.** "Home's pages have no wallpaper dim" is a recorded decision, so it was not
+  undone overnight. The row says what it does ("Dim behind windows") instead of doing nothing silently. Option
+  (a) stays on the table.
+- **OPEN-2: deferred, no change.** Sheet insets are layout in the drawer and palette, which the launcher-basics
+  session is changing tonight.
+- **OPEN-3: a variant of (a).** Capsules take the Windows Opacity (at the sheets' 60% floor) and concentric
+  Corners, but no glass of their own: they sit on the window's glass, which is already blurred, so a second
+  sample would add GPU work and show nothing new.
+- **Live refraction for sheets and windows (S2)** is built on its own branch and not merged until it is measured on
+  pong: it adds a refraction program to every Live sheet and window.
+
 ---
 
 ## 5. Build plan
