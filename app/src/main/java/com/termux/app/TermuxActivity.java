@@ -16834,7 +16834,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences == null) return;
                 mPreferences.setTerlBarReadingDetail(detail);
                 applyBarReadingDetail();
-        applyBarDeck();
             }
 
             @Override public boolean reading() {
@@ -39407,6 +39406,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
         applyBarReadingDetail();
         applyBarStatusPlace();
+        // The stored Apps per page and Reflection (#501), from the first frame after each start.
+        applyBarDeck();
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
