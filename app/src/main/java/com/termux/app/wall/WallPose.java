@@ -18,6 +18,8 @@ public final class WallPose {
     public static final int SINK = 1 << 2;
     /** The Terminal page went fully off screen, or came back. */
     public static final int OFF_SCREEN = 1 << 3;
+    /** A Linux window started or stopped standing over the Terminal page. */
+    public static final int COVERED = 1 << 4;
 
     /** Hears the pose change; {@code changed} holds the bits of what moved. */
     public interface Reader {
@@ -28,6 +30,7 @@ public final class WallPose {
     private float mRimAlpha = 1f;
     private float mSinkScale = 1f;
     private boolean mOffScreen;
+    private boolean mCovered;
 
     /** Signed distance from the current page's rest, in px. */
     public float offsetPx() { return mOffsetPx; }
@@ -40,6 +43,11 @@ public final class WallPose {
 
     /** Whether the Terminal page is fully off screen. */
     public boolean terminalOffScreen() { return mOffScreen; }
+
+    /** Whether a Linux window stands over the Terminal page, so its panes cannot be seen. */
+    public boolean terminalCovered() { return mCovered; }
+
+    void setTerminalCovered(boolean covered) { mCovered = covered; }
 
     void setOffsetPx(float offsetPx) { mOffsetPx = offsetPx; }
 

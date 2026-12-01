@@ -95,6 +95,7 @@ final class GhosttyNative {
     static final int MODE_SYNCHRONIZED_OUTPUT = 1 << 13;     // 2026
     static final int MODE_PASTE_EVENTS = 1 << 14;            // 5522
     static final int MODE_MOUSE_X10 = 1 << 15;               // 9
+    static final int MODE_REPORT_VISIBILITY = 1 << 16;       // 2033
 
     /** Cursor shapes in {@link #STATE_CURSOR_STYLE}. */
     static final int CURSOR_BAR = 0;
@@ -271,6 +272,9 @@ final class GhosttyNative {
      * scheme changed while that mode is set, else null.
      */
     static native byte[] nativeSetColorScheme(long handle, boolean dark);
+
+    /** Store whether the pane can be seen; returns the CSI ? 999 report when it changed under mode 2033, else null. */
+    static native byte[] nativeSetVisible(long handle, boolean visible);
 
     /** Set the TERM name XTGETTCAP TN answers with (1 to 128 bytes). */
     static native void nativeSetTerminfoName(long handle, byte[] name);

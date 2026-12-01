@@ -56,6 +56,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -2823,6 +2824,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         // Live window residency: the places that hold views are the centre's ring with its band
         // and dwell, worked out here, at a render, never per frame.
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));
+        mAwayNow.clear();
         Set<Integer> heldLevels = mResidency.holdLevels(mHasHome ? 0 : 1, count);
         mHeldLevels = heldLevels;
         Set<Integer> liveLevels = new HashSet<>();
@@ -2915,6 +2917,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mNavRenderedScroll = mView.panScroll(liveCentre);
         renderFloats(liveLevels, liveFrames);
         applyResidency();
+        tellScreenedAway();
         bindWindows(liveFrames);
         for (TilingDesktopView.WindowFrame frame : liveFrames.values()) frame.syncTerminalInset();
         sizeShownTerminalsSoon(liveFrames.keySet());
@@ -3067,6 +3070,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
             float across = TilingLivePolicy.screensAway(placement.left, placement.right, scroll, width);
             float distance = Math.max(levelDistance, across);
+            if (across > 0f) mAwayNow.add(placement.windowId);
             boolean landing = landingLevel && across <= GlassResidency.ENTER_SCREENS;
             boolean holds = mResidency.holdsWindow(placement.windowId, distance, landing);
             if (holds) held.add(placement.windowId);
@@ -3094,6 +3098,34 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 WindowResidency.effectAreaPx(placement.width(), placement.height(), margin), level, holds);
         }
         return held;
+    }
+
+    /** Windows whose column stands wholly off the screen at this render (filled by {@link #heldBays}). */
+    @NonNull private final Set<Long> mAwayNow = new HashSet<>();
+    /** The windows whose panes were told their column is off screen, until a render says otherwise. */
+    @NonNull private final Set<Long> mAwayTold = new HashSet<>();
+
+    /**
+     * A shell window whose column is wholly off the screen cannot be seen, though its view stays
+     * attached and VISIBLE in the wide row: its program is told so (TerminalView#setPaneHiddenBy).
+     * Decided at a render, never per frame; the view compares before it reports, so asking again
+     * costs nothing and a view built after its window went away still hears it.
+     */
+    private void tellScreenedAway() {
+        TerminalPaneController panes = mHost.panes();
+        if (panes == null) return;
+        for (Iterator<Long> it = mAwayTold.iterator(); it.hasNext(); ) {
+            long id = it.next();
+            if (mAwayNow.contains(id)) continue;
+            it.remove();
+            TerminalView view = panes.getViewForSession(shellOf(id));
+            if (view != null) view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TERL_COLUMN, false);
+        }
+        for (long id : mAwayNow) {
+            mAwayTold.add(id);
+            TerminalView view = panes.getViewForSession(shellOf(id));
+            if (view != null) view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TERL_COLUMN, true);
+        }
     }
 
     /** The glass service's owner of the windows' routes. */

@@ -117,6 +117,11 @@ public final class PaneWallLayout extends ViewGroup
          */
         default void onTerminalOffScreenChanged(boolean offScreen) { }
         /**
+         * A Linux window just came to stand over the Terminal page, or went. The page stays where
+         * it is (at alpha 0 while covered), so this is what tells its panes they cannot be seen.
+         */
+        default void onTerminalCoverChanged(boolean covered) { }
+        /**
          * Whether {@code page} tips like a plank ({@link PlankTilt}) under a border drag — Fancier
          * Glass, with the phone animating. Asked as the drag claims the finger, for the page the
          * wall rests on and each page beside it, since the page arriving tips too.
@@ -672,7 +677,9 @@ public final class PaneWallLayout extends ViewGroup
         if (old != null && old.getParent() == this) removeView(old);
         if (old != null) mSlides.remove(old);
         mTerminalCover = cover;
+        boolean wasShown = mTerminalCoverShown;
         mTerminalCoverShown = false;
+        if (wasShown && mListener != null) mListener.onTerminalCoverChanged(false);
         if (cover != null) {
             if (cover.getParent() instanceof ViewGroup) ((ViewGroup) cover.getParent()).removeView(cover);
             cover.setVisibility(GONE);
@@ -688,6 +695,7 @@ public final class PaneWallLayout extends ViewGroup
         boolean now = shown && mTerminalCover != null;
         if (now == mTerminalCoverShown) return;
         mTerminalCoverShown = now;
+        if (mListener != null) mListener.onTerminalCoverChanged(now);
         applyPagePositions();
     }
 
