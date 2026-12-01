@@ -5,6 +5,7 @@
     <!-- The menu a hold on empty Home opens. -->
     <string name="home_hold_menu_description">Home menu</string>
     <string name="home_hold_menu_edit">Edit Home &amp; looks</string>
+    <string name="home_hold_menu_edit_pages">Edit pages</string>
     <string name="home_hold_menu_add_widget">Add widget</string>
     <string name="home_hold_menu_new_terminal">New terminal</string>
     <string name="home_hold_menu_wallpaper">Wallpaper</string>
