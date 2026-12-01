@@ -40,7 +40,7 @@ terl.extra_keys	Extra keys row. Shows a row of extra keys above the keyboard, fo
 terl.drawer_tool	Drawer item. Shows the drawer's button in Home's bottom row. People say: show the drawer button; hide the drawer button
 terl.bar_in_drawer	Show the control bar in the drawer. Keeps the control bar under the app drawer while it is open. People say: keep the bar when the drawer is open; the drawer hides the control bar; make the drawer full height
 bar.rail_side	Rail side. Which side of the screen the control bar stands down in landscape. People say: move the bar to the left in landscape; put the rail on the other side
-bar.reading	Reading. Shows one reading (CPU, GPU, memory, battery, weather or media) at the end of the bar's top row. People say: show the battery on the bar; hide the reading on the bar
+bar.reading	Status shown. Shows status where it last stood, or hides it. Status says where. People say: show the battery on the bar; hide the reading on the bar
 bar.reading_kind	Reading shown. Which reading stands at the end of the bar's top row. People say: show the weather on the bar; show the memory on the bar
 bar.reading_detail	Indicators. Shows the processor, memory and battery as glyphs, or with their percentage beside them. People say: show the battery percentage in the dock; show numbers beside the dock's glyphs
 bar.apps_per_page	Apps per page. How many apps each page of the dock holds; 0 fits as many as the dock has room for. People say: fewer apps in the dock; show five apps in the dock

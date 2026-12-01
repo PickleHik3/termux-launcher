@@ -20,7 +20,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Drawer item | `terl.drawer_tool` | false, true | true | Shows the drawer's button in Home's bottom row. |
 | Show the control bar in the drawer | `terl.bar_in_drawer` | false, true | false | Keeps the control bar under the app drawer while it is open. |
 | Rail side | `bar.rail_side` | right, left | right | Which side of the screen the control bar stands down in landscape. |
-| Reading | `bar.reading` | false, true | true | Shows one reading (CPU, GPU, memory, battery, weather or media) at the end of the bar's top row. |
+| Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
 | Reading shown | `bar.reading_kind` | cpu, gpu, ram, battery, weather, media | battery | Which reading stands at the end of the bar's top row. |
 | Indicators | `bar.reading_detail` | glyphs, values | glyphs | Shows the processor, memory and battery as glyphs, or with their percentage beside them. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
