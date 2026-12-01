@@ -168,4 +168,47 @@ public class AppDrawerCapsuleLayoutTest {
         assertEquals("no rows: the empty grid keeps nothing to rest",
             1000, AppDrawerCapsuleLayout.resultsTopPaddingPx(list, 30, 0, 0, 250f));
     }
+
+    /**
+     * Browsing folds the capsule into a pill centred on it, as tall as it and as wide as its folded
+     * content; never narrower than a circle, never wider than the capsule.
+     */
+    @Test public void theFoldedPillIsCentredOnTheCapsuleAndAsTallAsIt() {
+        AppDrawerCapsuleLayout.Result r = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
+                px(170f), px(110f)));
+        assertEquals(px(110f), r.foldedRightPx - r.foldedLeftPx);
+        assertEquals(r.foldedLeftPx - r.capsuleLeftPx, r.capsuleRightPx - r.foldedRightPx, 1);
+
+        AppDrawerCapsuleLayout.Result none = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
+                px(170f), 0));
+        assertEquals("a circle at least", px(56f), none.foldedRightPx - none.foldedLeftPx);
+
+        AppDrawerCapsuleLayout.Result wide = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
+                px(170f), px(600f)));
+        assertEquals("the capsule at most", wide.capsuleLeftPx, wide.foldedLeftPx);
+        assertEquals(wide.capsuleRightPx, wide.foldedRightPx);
+    }
+
+    /**
+     * The list runs to the sheet's floor so rows pass under the capsule's glass; the last row
+     * rests 12dp above it. With the keyboard up the floor is the keyboard's top.
+     */
+    @Test public void theListRunsUnderTheCapsuleToTheSheetsFloor() {
+        AppDrawerCapsuleLayout.Result down = solve(px(374f), px(776f),
+            AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertEquals(px(776f), down.listBottomPx);
+        assertTrue(down.listBottomPx > down.capsuleBottomPx);
+        assertEquals(down.capsuleTopPx - px(12f), down.gridBottomPx);
+
+        AppDrawerCapsuleLayout.Result up = solve(px(374f), px(776f), px(420f),
+            AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
+        assertEquals("never under the keyboard", px(420f), up.listBottomPx);
+        assertEquals(up.capsuleTopPx - px(12f), up.gridBottomPx);
+    }
 }

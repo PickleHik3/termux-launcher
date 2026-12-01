@@ -56,4 +56,22 @@ public class AppDrawerSearchCollapsePolicyTest {
         assertFalse(AppDrawerSearchCollapsePolicy.browsedARow(0, 0));
         assertTrue(AppDrawerSearchCollapsePolicy.browsedARow(1, 0));
     }
+
+    /** Terl's capsule stays whole while its keyboard is up, as it does for a query. */
+    @Test public void theCapsulesKeyboardKeepsItWhole() {
+        assertFalse(AppDrawerSearchCollapsePolicy.collapsedAfter(false, Event.SCROLL_STARTED,
+            true, false, false, true));
+        assertFalse(AppDrawerSearchCollapsePolicy.collapsedAfter(true, Event.SCROLL_STARTED,
+            true, false, false, true));
+        assertTrue(AppDrawerSearchCollapsePolicy.collapsedAfter(false, Event.SCROLL_STARTED,
+            true, false, false, false));
+    }
+
+    /** A section change or the keyboard coming up unfolds the capsule. */
+    @Test public void aSectionChangeOrTheKeyboardUnfoldsTheCapsule() {
+        assertFalse(AppDrawerSearchCollapsePolicy.collapsedAfter(true, Event.SECTION_CHANGED,
+            true, false, false, false));
+        assertFalse(AppDrawerSearchCollapsePolicy.collapsedAfter(true, Event.KEYBOARD_SHOWN,
+            true, false, false, false));
+    }
 }

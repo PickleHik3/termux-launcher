@@ -79,8 +79,12 @@ public final class AppDrawerSearchPillView extends View {
     private static final int HINT_ALPHA = 0x6B;
     private static final int CLEAR_ALPHA = 0x8C;
     private static final int GLYPH_ALPHA = 0x80;
-    /** The hint is fully faded by this fold fraction, well before the capsule is too narrow. */
-    private static final float HINT_FADE_END_FOLD = 0.4f;
+    /**
+     * The hint is fully faded by this fold fraction, well before the capsule is too narrow; Terl's
+     * capsule's switch is gone by then too, and its folded pill's short hint fades in over the
+     * same span at the fold's end.
+     */
+    static final float HINT_FADE_END_FOLD = 0.4f;
 
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -92,6 +96,8 @@ public final class AppDrawerSearchPillView extends View {
     @Nullable private Callbacks mCallbacks;
     @NonNull private String mQuery = "";
     @NonNull private String mHint = "";
+    /** Terl's folded pill's hint, shorter than the bar's. */
+    @NonNull private final String mFoldedHint;
     private int mCaret;
     /** The fold fraction and drawn edges {@link #applyMorph} last set; 0 is the full bar. */
     private float mFold;
@@ -130,6 +136,7 @@ public final class AppDrawerSearchPillView extends View {
         // Weight 500 per the mock's query text.
         mText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         mHint = context.getString(R.string.app_drawer_search_hint);
+        mFoldedHint = context.getString(R.string.app_drawer_search_folded_hint);
         // The same name for the full bar and the round button it folds into.
         setContentDescription(mHint);
     }
@@ -166,6 +173,19 @@ public final class AppDrawerSearchPillView extends View {
         mCapsule = capsule;
         mTrailingReservePx = reserve;
         invalidate();
+    }
+
+    /**
+     * Terl's folded pill's content width: the padding at both ends, the magnifier and the short
+     * hint, at the current font scale. Read where the chrome is solved, never per frame.
+     */
+    public int foldedWidthPx() {
+        float padH = PAD_H_DP * mDensity;
+        mText.setTextSize(SEARCH_GLYPH_SP * mScaledDensity);
+        float glyph = mText.measureText(SEARCH_GLYPH);
+        mText.setTextSize(TEXT_SP * mScaledDensity);
+        float hint = mText.measureText(mFoldedHint);
+        return (int) Math.ceil(2f * padH + glyph + GLYPH_TO_TEXT_DP * mDensity + hint);
     }
 
     /** The capsule wears the accent outline while the field has the keyboard. */
@@ -312,15 +332,39 @@ public final class AppDrawerSearchPillView extends View {
         mText.setTextSize(SEARCH_GLYPH_SP * mScaledDensity);
         mText.setColor(mFocusOutline ? accent : ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
         float glyphWidth = mText.measureText(SEARCH_GLYPH);
-        // The glyph rides from the leading edge to the middle of the capsule as it folds.
-        float glyphX = left + padH + fold * (((right - left) - glyphWidth) * 0.5f - padH);
+        // The glyph rides from the leading edge to the middle of the capsule as it folds; in
+        // Terl's capsule it keeps the narrowing leading edge, the short hint beside it.
+        float glyphX = mCapsule ? left + padH
+            : left + padH + fold * (((right - left) - glyphWidth) * 0.5f - padH);
         canvas.drawText(SEARCH_GLYPH, glyphX, baseline, mText);
         float glyphAdvance = glyphWidth + GLYPH_TO_TEXT_DP * mDensity;
         mText.setTextSize(TEXT_SP * mScaledDensity);
         float textLeft = glyphX + glyphAdvance;
-        float textRight = mCapsule ? right - Math.max(padH, mTrailingReservePx)
+        // Folding, the capsule's switch fades away and its reserve with it.
+        float textRight = mCapsule
+            ? right - (padH + (1f - fold) * Math.max(0f, mTrailingReservePx - padH))
             : right - padH - (hasQuery() ? clearWidthPx() : 0f);
         float available = Math.max(0f, textRight - textLeft);
+
+        if (!hasQuery() && mCapsule && fold > 0f) {
+            // The bar's hint fades out and the folded pill's short one in, each cut by a clip (no
+            // string is made per frame).
+            float out = 1f - Math.min(1f, fold / HINT_FADE_END_FOLD);
+            float in = Math.max(0f, (fold - (1f - HINT_FADE_END_FOLD)) / HINT_FADE_END_FOLD);
+            int save = canvas.save();
+            canvas.clipRect(textLeft, 0f, Math.max(textLeft, textRight), height);
+            if (out > 0f) {
+                mText.setColor(ColorUtils.setAlphaComponent(onSurface, Math.round(HINT_ALPHA * out)));
+                canvas.drawText(mHint, textLeft, baseline, mText);
+            }
+            if (in > 0f) {
+                mText.setColor(ColorUtils.setAlphaComponent(onSurface,
+                    Math.round(HINT_ALPHA * Math.min(1f, in))));
+                canvas.drawText(mFoldedHint, textLeft, baseline, mText);
+            }
+            canvas.restoreToCount(save);
+            return;
+        }
 
         if (!hasQuery()) {
             // Gone before the capsule is too narrow for it.

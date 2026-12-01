@@ -323,26 +323,64 @@ public class AppDrawerChromeLayoutTest {
     }
 
     /**
-     * Round 3: with the keyboard up the chips stood over the icons. Terl's sheet ends its list
-     * above the capsule (the prototype's column); v1's capsule still floats over a list that runs
-     * to the card's edge.
+     * Terl's capsule floats over its list as the bar at the bottom does, so rows show through its
+     * glass: the list runs to the sheet's bottom and keeps the band as end padding, so its last
+     * row rests above the capsule. (Round 3 had it end above the capsule; the developer asked for
+     * true glass on 12-01.)
      */
-    @Test public void terlsSheetEndsTheListAboveItsChipsAndSearch() {
-        AppDrawerChromeLayout.Result raised = AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(
+    @Test public void terlsCapsuleFloatsOverItsList() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(
             2f, 1080, true, 100, true, 900, 2000, false, false, true));
-        assertTrue(raised.listClearsBand);
-        assertEquals("the list's bottom is the band's top, above the chips",
-            raised.foldBandPx, raised.contentBottomPx);
-        assertTrue(raised.contentBottomPx >= raised.switchBottomMarginPx + raised.switchHeightPx);
+        assertFalse(r.listClearsBand);
+        assertEquals("to the sheet's bottom", 0, r.listBottomMarginPx);
+        assertEquals("the band: the capsule, its edge and the gap above it",
+            r.contentBottomPx, r.foldBandPx);
+        assertTrue(r.foldBandPx >= r.searchBottomMarginPx + r.searchHeightPx);
         assertFalse("v1's bar at the bottom floats over its list", sheet(false, true).listClearsBand);
         assertFalse(sheet(true, false).listClearsBand);
     }
 
-    /** Review of round 3: the categories and a search's results show no switch; the sheet still clears its band. */
-    @Test public void terlsSheetClearsItsBandInViewsWithNoSwitch() {
+    /** The categories and a search's results show no switch; the list still runs under. */
+    @Test public void terlsCapsuleFloatsInViewsWithNoSwitch() {
         AppDrawerChromeLayout.Result results = AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(
             2f, 1080, false, 100, true, 40, 2000, false, false, true));
-        assertTrue(results.listClearsBand);
+        assertFalse(results.listClearsBand);
         assertEquals(results.foldBandPx, results.contentBottomPx);
+    }
+
+    /** Keyboard up: the list ends at the keyboard's top, its band measured from there. */
+    @Test public void terlsListEndsAtTheKeyboardsTop() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, 1200, 300, false));
+        assertEquals(2000 - 1200, r.listBottomMarginPx);
+        assertEquals(r.contentBottomPx - r.listBottomMarginPx, r.foldBandPx);
+        assertEquals(24 + 112 + 24, r.foldBandPx);
+    }
+
+    /**
+     * The capsule folds in place into a centred pill: no slide, both ends narrowing, the folded
+     * pill's own width at the fold's end.
+     */
+    @Test public void terlsCapsuleFoldsToACentredPill() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false, 220));
+        AppDrawerChromeLayout.Morph m = new AppDrawerChromeLayout.Morph();
+        AppDrawerChromeLayout.morph(r, 0f, m);
+        assertEquals(0f, m.translationX, 0f);
+        assertEquals(0f, m.translationY, 0f);
+        assertEquals(0f, m.drawnLeft, 0f);
+        assertEquals(r.searchWidthPx, m.drawnRight, 0f);
+
+        AppDrawerChromeLayout.morph(r, 1f, m);
+        assertEquals(0f, m.translationX, 0f);
+        assertEquals(0f, m.translationY, 0f);
+        assertEquals(220f, m.drawnRight - m.drawnLeft, 0f);
+        float middle = r.barLeftPx + (m.drawnLeft + m.drawnRight) / 2f;
+        assertEquals(1080 / 2f, middle, 1f);
+
+        AppDrawerChromeLayout.morph(r, 0.5f, m);
+        assertEquals((r.searchWidthPx - 220) / 2f, m.drawnRight - m.drawnLeft - 220, 1f);
     }
 }
