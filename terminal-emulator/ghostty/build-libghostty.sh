@@ -13,9 +13,9 @@
 # Needs: zig 0.17.x, curl, sha256sum, and the NDK (ANDROID_NDK_HOME, or the SDK's ndk/<version>).
 set -euo pipefail
 
-VERSION=1.0.0
-SRC_SHA256=4a6ef758be721923e1969e7b81b443dcc92d8dd3fb5a39600c03a8817a753676
-DEPS_SHA256=4d5ea5e448e4c7ea8fb55ccbaa8668f2a97d44f438cee831e2b7ecd162d85c29
+VERSION=1.0.2
+SRC_SHA256=1dcafa8a3357f3a6bbf4f2696e61de611400c5469518716793dfffd35f008b3e
+DEPS_SHA256=c56156dbea82fdf71f13bf0d704cdf4393b6a04208d7f9691e0d7f60c7f9ca4d
 BASE_URL="https://release.files.ghostty.org/libghostty-vt/$VERSION"
 API_LEVEL=26
 
