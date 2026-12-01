@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Renders the All glass and Home cards at 360 dp over a wallpaper-like frame, in the dark theme
+ * Renders the Global (then All glass) and Home cards at 360 dp over a wallpaper-like frame, in the dark theme
  * and under the Black overlay, and checks the filmstrip's tiles draw as different glass. The
  * pictures land in {@code ~/.cache/terl-visual/terl-looks} when that folder exists, for a look.
  */

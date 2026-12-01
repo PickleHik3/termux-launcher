@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The developer's decisions of 2026-11-28 on the All glass and Home cards, through the real
+ * The developer's decisions of 2026-11-28 on the Global (then All glass) and Home cards, through the real
  * controller on a 360 dp wide screen: the filmstrip holds only the shipped Looks and Custom, each
  * drawn as its glass, in one row that never scrolls; Tint offers Auto and the wallpaper's colours;
  * Depth, Shine, the icon weight and All settings stand on the card; the Home card has Grid columns
@@ -348,8 +348,8 @@ public class EditModeLooksCardsTest {
         idle();
         SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
         SeekBar shine = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_shine));
-        assertNotNull("Depth is on the All glass card", depth);
-        assertNotNull("Shine is on the All glass card", shine);
+        assertNotNull("Depth is on the Global card", depth);
+        assertNotNull("Shine is on the Global card", shine);
         assertEquals(looks.depth(), depth.getProgress());
         assertEquals(looks.shine(), shine.getProgress());
         SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(depth).getOnSeekBarChangeListener();
