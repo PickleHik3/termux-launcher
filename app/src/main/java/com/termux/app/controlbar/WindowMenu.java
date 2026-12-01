@@ -230,20 +230,17 @@ public final class WindowMenu {
     static final float SIZE_TOLERANCE = 0.03f;
 
     /**
-     * The preset window {@code id} stands at, read from its pane in the bays' miniatures (home
-     * shapes, never pushes): its share of the bay across the one axis it is split on. A pane split
-     * on both axes, or one whose share matches no preset, is {@link #NO_SIZE}.
+     * The preset window {@code id} stands at: the one whose tap would leave it as it is. A tile
+     * sets the window's part of the split it sits in (along whichever axis that split runs, so
+     * the top window of a T sets a height), which the home shapes carry as {@link Bays.Shape#shares}.
+     * A window pushed or at a share that matches no preset is {@link #NO_SIZE}; the bay's only
+     * window is Full.
      */
     static float sizeOf(@NonNull List<Bays.Shape> bays, long id) {
         for (Bays.Shape bay : bays) {
             for (int i = 0; i < bay.ids.length; i++) {
-                if (bay.ids[i] != id || bay.panes.length < i * 4 + 4) continue;
-                float wide = bay.panes[i * 4 + 2] - bay.panes[i * 4];
-                float tall = bay.panes[i * 4 + 3] - bay.panes[i * 4 + 1];
-                boolean wholeWide = wide >= 1f - SIZE_TOLERANCE;
-                boolean wholeTall = tall >= 1f - SIZE_TOLERANCE;
-                if (!wholeWide && !wholeTall) return NO_SIZE;
-                float share = wholeWide ? tall : wide;
+                if (bay.ids[i] != id || i >= bay.shares.length) continue;
+                float share = bay.shares[i];
                 for (float preset : WIDTHS) if (Math.abs(share - preset) <= SIZE_TOLERANCE) return preset;
                 return NO_SIZE;
             }
