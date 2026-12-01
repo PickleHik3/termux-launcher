@@ -3,7 +3,7 @@ package com.termux.app.look;
 import androidx.annotation.NonNull;
 
 /**
- * The in-app keyboard's Opacity, Blur, Tint colour and key corners while the Terl desktop is switched on: the keyboard wears
+ * The in-app keyboard's Opacity, Blur (with its grain), Tint colour and key corners while the Terl desktop is switched on: the keyboard wears
  * Terl's Keyboard look ({@link TerlLookStore#value}), its own value or Global's, painted as its own
  * material. Switched off, v1's numbers pass through untouched, so v1's look plumbing stays as it is.
  *
@@ -33,6 +33,12 @@ public final class TerlKeyboardLook {
     /** The keyboard's blur radius in dp. */
     public int blurDp(int v1) {
         return worn() ? mStore.value(TerlSurface.KEYBOARD, TerlProperty.BLUR) : v1;
+    }
+
+    /** The keyboard's grain in percent: under Terl its Blur stop's, which it moves with. */
+    public int grainPercent(int v1) {
+        return worn() ? TerlBlurStops.grainPercent(mStore.value(TerlSurface.KEYBOARD, TerlProperty.BLUR))
+            : v1;
     }
 
     /** The keyboard's tint opacity in percent. */

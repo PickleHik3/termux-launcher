@@ -127,10 +127,18 @@ Display is in every build, CI's included, unless it is made with `-Pwayland=fals
 _Avoid_: backend (in copy), Termux:X11, compositor (in copy)
 
 **Dock**:
-The band of chrome that carries the pinned-apps row, the A–Z index and the extra keys, along the
-bottom by default. There is one dock for both halves of the wall, dressed by one **Dock design**;
-only the Terminal's carries the extra keys. Its shape follows the **Style**. Its rows may stand under
-the keyboard instead of over it. Not the same as the Layout editor's restore tray, which holds elements that are put away.
+Two things have worn the word. Under the Terl desktop (ADR 0038; the user-facing name Dock since
+#482, 2026-12-01), the Dock is what the code calls the **control bar**: the launcher's one bar at
+the bottom of every place, Home included, riding on the keyboard when it is up — see
+**Control bar**.
+Before Terl (the v1 dock, `app/dock/`, `dock/DockLayoutPolicy`), the Dock was the band of chrome
+that carried the pinned-apps row, the A–Z index and the extra keys along the bottom, one for both
+halves of the wall, dressed by one **Dock design**; only the Terminal's carried the extra keys. Its
+shape followed the **Style**, and its rows might stand under the keyboard instead of over it. Which
+one a word means: the v1 dock is gone while the Terl desktop is on (no pinned-apps row apart from
+Home's tools, no A–Z index in a band, no extra-keys row under it), so in anything a user reads the
+word is Terl's bar. The v1 sense survives only in code and in the older docs below.
+Not the same as the Layout editor's restore tray, which holds elements that are put away.
 _Avoid_: taskbar, nav bar, hotseat
 _ADR 0030 (accepted, not yet built): the dock's rows belong to a **side** and travel with it, riding the keyboard's top; the glass slab stays with the shared stack and only blends. Floating follows the same rule with its own card geometry._
 
@@ -190,7 +198,15 @@ _Control bar refinement (decided 2026-11-29, not built): superseded for the empt
 **Section switch**:
 The centred capsule at the top of the **Default drawer** with the two section names; a smaller
 capsule rides under the selected one, following the swipe. In code `AppDrawerSectionSwitchView`.
+In Terl's drawer sheet it stands inside the **drawer capsule** instead.
 _Avoid_: pill (the dictation pill), tabs, toggle
+
+**Drawer capsule**:
+Terl's drawer sheet's one capsule at the sheet's bottom: the search field on the left, the
+**section switch** on the right, or a round clear button while a query shows. It rides above the
+keyboard when one is up. In code `AppDrawerCapsuleLayout` (where it stands), drawn by the search
+pill with the switch and `AppDrawerCapsuleClearView` laid in it.
+_Avoid_: search bar (the stacked drawer's), toggle
 
 **App menu**:
 The card a long press on an app icon opens, on the dock, on Home or in the drawer: grouped rows
@@ -374,7 +390,7 @@ _Tiling desktop (decided 2026-11-27, not built): Terl's own messages are a small
 Portrait or landscape. The shared layout has one version per orientation (and per layout variant,
 see Minimal mode); appearance is never per orientation.
 
-**Control bar** (tiling desktop, decided 2026-11-27, not built; name provisional):
+**Control bar** (tiling desktop, decided 2026-11-27, built; the code's name for the **Dock**):
 The launcher's one bar at the bottom of every place, Home included, riding on the keyboard when it
 is up. It holds where you are (the Workspace number and a **mark** per window; slide along them to
 change window, tap the place for the **Switcher**, hold for **Overview**), the tools for what is in
@@ -383,7 +399,11 @@ launcher's status row and, by default, the extra-keys row; Android's own status 
 and keeps the clock and notifications.
 Two rows: where you are (the marks) on top, the tools (Home's pinned apps) below; one row while
 typing, and always under the Terminal launcher mode. In landscape it is a rail down one side.
-_Avoid_: dock, status bar, taskbar, waybar
+The word on screen and in the docs is **Dock** (ADR 0038's name was provisional until #482, decided
+2026-12-01): edit mode's chip, card and outline label say Dock, and so does what a screen reader
+calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarView`,
+`TerlSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
+_Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
 _Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. There is no Docked or Floating choice._
 _Tiling desktop (decided 2026-11-27, not built): app icons carry a notification dot (no count) here, on Home, in the drawer and in search; holding an icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
@@ -593,6 +613,17 @@ The field under the dock's apps row that opens the command palette, there when t
 on, with any **Dock design**. It was once a design of its own, Prompt line (until 2026-10-21).
 _Avoid_: Prompt line, Ask, omnibar, search bar
 
+**Status popover**:
+What a tap on the bar's status group (the CPU, RAM and battery glyphs and the weather) opens: one
+popover on the **Physical surface** with a tab per glyph, opening on the glyph tapped. Each tab
+shows two large readings, a line of the last minute (the weather's: the hours ahead) and a few
+facts; a reading the phone does not share is a dash that says so aloud. It opens away from the bar
+(up from a dock at the bottom, down from a bar at the top), never over the keyboard, and closes on
+an outside tap or Back. It reads the status group's own sources, which stop when neither is on
+screen. In code `ReadingCardView` (which it replaced, #494), `StatusPopoverPage`,
+`StatusPopoverPlacement`.
+_Avoid_: telemetry popover, reading card, stats card (the v1 status bar's own card)
+
 **Status swipe**:
 The keyboard swipe's mirror on the top border: down unfolds the status bar, up folds it, on Home as
 in the Terminal. It is there only while the status bar stands along the top and can unfold. The bar has these two forms only (a
@@ -628,11 +659,16 @@ _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control 
 **Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
 mode; a quick flick steps one place (up, down) or one window (left, right) at once with a tick and a
-hint that fades; a hold brings up a joystick under the thumb with floating pills: the places as a
-short column above it, the picked place's windows either side, showing their **window pictures**
-when they have them. Each nudge steps one pill with a tick, lifting goes, Back cancels. A tap on the
-place badge opens the same pills for a tap; a mark dragged up carries its window to a place. It
-replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+hint that fades; a hold brings up a joystick under the thumb with the navigator's map above it
+(#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
+name, the picked one larger with an accent outline; Home's row holds its pages left and right, the
+**AI page** (the Assistant) always left of Home 1 and never a place of its own; the picked
+Workspace's row holds its windows, drawn as the bar's window pips draw them, the showing one in the
+accent. Every pill stands on the physical surface. Each nudge steps one place or one stop with a
+tick, lifting goes, Back cancels. A tap on the place badge opens the same map for a tap; a mark
+dragged up carries its window to a place. It replaced the Workspace list. Spec:
+`project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
+(`SwitcherMap` lays the map out).
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
@@ -887,13 +923,13 @@ status bar, the dock or the keyboard. A surface without one **follows** Global. 
 Global clears it; the **reset arrow** does.
 _Avoid_: cell (the look grid's earlier word; a **Cell** is a page's stretch of the wall), override,
 detached value
-_ADR 0031 (accepted, not yet built): as built a value is a cell of the look grid, keyed `look.<property>[.<element>][@kind:<kind>]`, read element on the kind, element everywhere, all glass on the kind, then Global; every element has a cell for every property._
+_ADR 0031 (accepted, not yet built): as built a value is a cell of the look grid, keyed `look.<property>[.<element>][@kind:<kind>]`, read element on the kind, element everywhere, every element (the "all glass" scope, shown as Global since #482) on the kind, then Global; every element has a cell for every property._
 _Tiling desktop (decided 2026-11-27, not built): only the **control bar**, the keyboard and **windows** may hold one; the sheets and the Home widgets always wear the Look. It is cleared by Follow Global on its dot (the reset arrow retires), by picking any Look after Terl asks, or by `follow` in **terl.conf**._
 
 **Scope chip**:
 The two chips at the top of every Appearance card: **Where it applies** (Everywhere | Home pages,
 Terminal or Display pages, the kind of the page in front | <page name>) and **What it applies to**
-(All glass | <element>). Together they name the **Cell** the card's
+(Global | <element>; "All glass" until #482, 2026-12-01). Together they name the **Cell** the card's
 rows read and write. Before ADR 0017 there was one chip, **Global | <page name>**, on four cards.
 _Avoid_: Global | <page name> as the scope chip's label (the old chip). **Global** is the Appearance
 editor's card for the look every surface wears (developer, 2026-11-03).
@@ -1061,7 +1097,7 @@ stops: Clear, Mist, Tint, Solid and Custom. A surface's own slider moves the Loo
 itself; Custom is never a gate. One Look covers every page and both orientations (ADR 0031).
 _Avoid_: theme (the light, dark and black scheme is separate), preset, skin
 _ADR 0031 (accepted, not yet built): as built Home and the Terminal each hold a Look of their own (ADR 0013)._
-_Tiling desktop (decided 2026-11-27, not built): chosen from a filmstrip of named Looks swiped one at a time, full size on the live desktop: the shipped Looks, three made from the wallpaper, and Custom at the end, which sets Opacity and Blur for all glass and keeps its values while other Looks are tried. Picking any Look puts every surface on it, asking first if one holds an **own value**. There is no five-stop slider._
+_Tiling desktop (decided 2026-11-27, not built): chosen from a filmstrip of named Looks swiped one at a time, full size on the live desktop: the shipped Looks, three made from the wallpaper, and Custom at the end, which sets Opacity and Blur for every surface and keeps its values while other Looks are tried. Picking any Look puts every surface on it, asking first if one holds an **own value**. There is no five-stop slider._
 
 **Material palette**:
 The colours the launcher takes from the system's Material roles, from the wallpaper or from a colour
@@ -1125,7 +1161,7 @@ _Avoid_: surface editor, look editor, Look page, Layout page (the 2026-10-24 mer
 _ADR 0031 (accepted, not yet built): as built the editor edits the half the frame shows, marks an own value with a coloured dot and resets it from the card's menu._
 _Tiling desktop (decided 2026-11-27, not built): replaced by **edit mode** on the live desktop, with no scaled frame: every surface shows a faint outline, a tap raises its card low on the screen, and the stack still moves while editing. Every change applies at once and stays; Undo steps back and Revert drops everything since edit mode opened. There is no draft, no Done-only commit and no unsaved-changes dialog._
 
-**Edit mode** (tiling desktop, decided 2026-11-27, not built):
+**Edit mode** (tiling desktop, decided 2026-11-27, built):
 The live desktop with every **surface** outlined, for changing how it looks and where it sits. A tap
 on a surface raises its card low on the screen, in thumb reach, and the stack still moves while
 editing. Every change applies at once and stays; Undo steps back and Revert drops everything since
@@ -1134,11 +1170,15 @@ brings back what they changed. A setting changed from outside (terl.conf, launch
 after the session last changed it stays as the outside set it: Undo and Revert leave it alone. A card
 whose surface is hidden brings that surface up while it is open. Its doors: holding empty space on Home, the Edit button in **Overview**,
 search, and leader+comma; each opens on the card of the thing it came from.
-The Windows card holds Opacity, Blur, Gap, Rim colour (an override of the accent) and Unfocused dim; Corners and the rest follow **Global**.
+Its cards are named Global, Wallpaper & colours, Home, Workspace, Dock and Keyboard (#482,
+2026-12-01; the earlier names All glass, Windows, Bar and Control bar are gone). The Workspace card
+holds Opacity, Blur, Gap, Rim colour (an override of the accent) and Unfocused dim; Corners and the
+rest follow **Global**.
 A tap on the wallpaper raises the Wallpaper & colours card (the picture, its dim and drift, the theme
 and the accent). The Global card holds the Look, Corners, Tint colour, the icon pack and text size. The
-Control bar card holds Opacity, Blur, Margin, the rail side in landscape and the tools each kind of place
-shows (Home, a terminal, a Linux app), dragged to reorder. The Keyboard card holds Opacity, Blur, Height and
+Dock card (the **control bar**, ADR 0038) holds Opacity, Blur, Margin, the rail side in landscape and
+the tools each kind of place shows (Home, a terminal, a Linux app), dragged to reorder. The Keyboard
+card holds Opacity, Blur, Height and
 the extra-keys row; the launcher keyboard has one docked form (floating and split retire).
 In landscape the rail, Floats and **Overview** keep clear of the camera cutout, Automatic by default with a
 Custom setting for a phone that reports its cutout wrongly.

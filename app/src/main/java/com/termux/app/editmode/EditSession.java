@@ -61,8 +61,10 @@ public final class EditSession {
      * folders and widgets alike), the page dots, and the edge Home's A&#8211;Z letters stand on.
      */
     public interface Home {
-        int MIN_COLUMNS = 2;
-        int MAX_COLUMNS = 8;
+        int MIN_COLUMNS = 3;
+        int MAX_COLUMNS = 12;
+        int MIN_ROWS = 3;
+        int MAX_ROWS = 12;
         /** {@link #azEdge} and {@link #setAzEdge}: the letters are not shown. */
         String AZ_OFF = "off";
         String AZ_LEFT = "left";
@@ -83,6 +85,18 @@ public final class EditSession {
 
         /** Writes the columns, clamped, and has Home follow at once. */
         void setColumns(int columns);
+
+        /** The grid's rows, {@link #MIN_ROWS} to {@link #MAX_ROWS}. */
+        int rows();
+
+        /** Writes the rows, clamped, and has Home follow at once. */
+        void setRows(int rows);
+
+        /** The most columns this screen's Home can show; {@link #MAX_COLUMNS} when it has no limit. */
+        default int maxColumns() { return MAX_COLUMNS; }
+
+        /** The most rows this screen's Home can show; {@link #MAX_ROWS} when it has no limit. */
+        default int maxRows() { return MAX_ROWS; }
 
         /** The label size: {@link #LABEL_SMALL}, {@link #LABEL_DEFAULT} or {@link #LABEL_LARGE}. */
         @NonNull
@@ -110,7 +124,7 @@ public final class EditSession {
     }
 
     /**
-     * The control bar's settings the Control bar card changes beside the look: its margin, the
+     * The control bar's settings the Dock card changes beside the look: its margin, the
      * reading slot, the rail's side in landscape, and the tools each place holds, in order. The
      * Drawer tool is one of Home's tools. Opacity and Blur are the look store's ({@code control-bar}).
      */
@@ -259,7 +273,7 @@ public final class EditSession {
     public static final class Setting {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
-            COLUMNS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_MARGIN, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
+            COLUMNS, ROWS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_MARGIN, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX }
 
         /** Global's corner radius, in dp. */
@@ -281,6 +295,8 @@ public final class EditSession {
         static final Setting COLOURS = new Setting(Kind.COLOURS, null, null);
         /** Home's grid columns. */
         public static final Setting COLUMNS = new Setting(Kind.COLUMNS, null, null);
+        /** Home's grid rows. */
+        public static final Setting ROWS = new Setting(Kind.ROWS, null, null);
         static final Setting LABELS = new Setting(Kind.LABELS, null, null);
         static final Setting PAGE_DOTS = new Setting(Kind.PAGE_DOTS, null, null);
         static final Setting AZ_EDGE = new Setting(Kind.AZ_EDGE, null, null);
@@ -342,6 +358,11 @@ public final class EditSession {
                 && (property == TerlProperty.OPACITY || property == TerlProperty.BLUR);
         }
 
+        /** Whether it is a Blur slider, which moves in Blur's eight stops (#498). */
+        public boolean movesInBlurStops() {
+            return (kind == Kind.OWN || kind == Kind.CUSTOM) && property == TerlProperty.BLUR;
+        }
+
         /** Whether it is kept in the look store, whose listeners hear each write. */
         public boolean writesLookStore() {
             return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CORNERS
@@ -352,7 +373,7 @@ public final class EditSession {
         private boolean isNumber() {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
                 || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
-                || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS
+                || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.BAR_MARGIN;
         }
 
@@ -391,6 +412,7 @@ public final class EditSession {
                     case DRIFT: return DRIFT;
                     case COLOURS: return COLOURS;
                     case COLUMNS: return COLUMNS;
+                    case ROWS: return ROWS;
                     case LABELS: return LABELS;
                     case PAGE_DOTS: return PAGE_DOTS;
                     case AZ_EDGE: return AZ_EDGE;
@@ -493,7 +515,7 @@ public final class EditSession {
         return new EditSession(store, launcher, wallpaper, home, bar, null);
     }
 
-    /** As above, and the Windows card's {@link Keyed} settings too. */
+    /** As above, and the Workspace card's {@link Keyed} settings too. */
     @NonNull
     public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher,
                                     @Nullable Wallpaper wallpaper, @Nullable Home home,
@@ -841,7 +863,7 @@ public final class EditSession {
         return restore(saved, store, launcher, wallpaper, home, bar, null);
     }
 
-    /** As above, with the Windows card's {@link Keyed} settings too. */
+    /** As above, with the Workspace card's {@link Keyed} settings too. */
     @Nullable
     public static EditSession restore(@NonNull String saved, @NonNull TerlLookStore store,
                                       @Nullable Launcher launcher, @Nullable Wallpaper wallpaper,
@@ -923,6 +945,7 @@ public final class EditSession {
             case DRIFT:
             case COLOURS: return mWallpaper != null;
             case COLUMNS:
+            case ROWS:
             case LABELS:
             case PAGE_DOTS:
             case AZ_EDGE: return mHome != null && mHome.available();
@@ -959,6 +982,7 @@ public final class EditSession {
             case COLOURS:
                 return mWallpaper == null ? null : (mWallpaper.coloursFromWallpaper() ? 1 : 0);
             case COLUMNS: return mHome == null ? null : mHome.columns();
+            case ROWS: return mHome == null ? null : mHome.rows();
             case LABELS: return mHome == null ? null : mHome.labels();
             case PAGE_DOTS: return mHome == null ? null : (mHome.pageDots() ? 1 : 0);
             case AZ_EDGE: return mHome == null ? null : mHome.azEdge();
@@ -997,6 +1021,7 @@ public final class EditSession {
                 if (mWallpaper != null) mWallpaper.setColoursFromWallpaper((Integer) value != 0);
                 break;
             case COLUMNS: if (mHome != null) mHome.setColumns((Integer) value); break;
+            case ROWS: if (mHome != null) mHome.setRows((Integer) value); break;
             case LABELS: if (mHome != null) mHome.setLabels((String) value); break;
             case PAGE_DOTS: if (mHome != null) mHome.setPageDots((Integer) value != 0); break;
             case AZ_EDGE: if (mHome != null) mHome.setAzEdge((String) value); break;
@@ -1016,7 +1041,7 @@ public final class EditSession {
     @Nullable
     private static Object expected(@NonNull Setting setting, @Nullable Object value) {
         if (value instanceof Integer && setting.property != null) {
-            return setting.property.clamp((Integer) value);
+            return setting.property.fit((Integer) value);
         }
         if (value instanceof Integer && (setting.kind == Setting.Kind.DEPTH
                 || setting.kind == Setting.Kind.SHINE)) {
@@ -1027,6 +1052,9 @@ public final class EditSession {
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.COLUMNS) {
             return Math.max(Home.MIN_COLUMNS, Math.min(Home.MAX_COLUMNS, (Integer) value));
+        }
+        if (value instanceof Integer && setting.kind == Setting.Kind.ROWS) {
+            return Math.max(Home.MIN_ROWS, Math.min(Home.MAX_ROWS, (Integer) value));
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.BAR_MARGIN) {
             return Math.max(Bar.MIN_MARGIN, Math.min(Bar.MAX_MARGIN, (Integer) value));

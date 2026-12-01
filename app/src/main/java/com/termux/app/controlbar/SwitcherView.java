@@ -2,20 +2,17 @@ package com.termux.app.controlbar;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
 import android.text.TextUtils;
-import android.view.Gravity;
+import android.util.TypedValue;
 import android.view.MotionEvent;
-import android.view.View;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -23,110 +20,113 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.termux.R;
+import com.termux.app.chrome.surface.PhysicalSurface;
+import com.termux.app.chrome.surface.PhysicalSurfaceDrawable;
+import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.overview.WindowCard;
+import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.WindowKind;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * The thumb switcher's screen (Terl spec B, mockup C): no sheet and no card behind it, only the
- * pills floating over the place in front, and the joystick at the thumb when it was held open.
- * The places are a short column of pills, the picked one larger with an accent rim; the picked
- * place's windows are pills either side, each its picture when the store has one, else its glyph
- * and a short title. Everything wears the sheets' glass as one panel, clipped to the union of the
- * pills and the joystick, so the screen costs one glass registration. The view only applies what
- * {@link Switcher} decides ({@link ThumbPills}); it draws when a step or a picture changes it and
- * never at rest.
+ * The navigator's screen (#495, board "Navigator map"): a small map of the launcher floating over
+ * the place in front, and the joystick at the thumb when it was held open. Places run up and down
+ * as pills, each with its glyph and name (Home, a Workspace's number and its window's glyph, New),
+ * the picked one larger with an accent outline. Home's row holds its pages beside its pill (the
+ * Assistant left of Home 1, Home 2 onward right); the picked Workspace's row holds its windows,
+ * each drawn as the bar's pips draw them ({@link TileMiniature}: its bay's tiling with its own tile
+ * filled, or its app glyph when it fills its bay alone). The page or window showing now is filled
+ * with the accent; the pick wears an accent outline. Every pill, tile and the joystick stand on the
+ * shared {@link PhysicalSurface}, so the screen registers no glass. The view only applies what
+ * {@link Switcher} decides ({@link SwitcherMap}); it draws when a step changes it and never at rest.
  */
 @SuppressLint("ViewConstructor")
 final class SwitcherView extends FrameLayout {
 
     /** The joystick's knob radius, in dp; it follows the finger, held on the ring. */
     static final float KNOB_R_DP = 18f;
-    /** A window pill's glyph and its inset, in dp. */
-    static final float GLYPH_DP = 16f;
-    static final float INSET_DP = 8f;
+    /** A pill's or tile's glyph, and the gap between a pill's glyph and its name, in dp. */
+    static final float GLYPH_DP = 18f;
+    static final float GLYPH_GAP_DP = 7f;
+    /** The names' size, sp (the board's 13 px). */
+    static final float TEXT_SP = 13f;
+    /** A window tile's miniature against the bar's pip's (#486): the same shape, this much larger. */
+    static final float MINIATURE_SCALE = 2f;
+    /** The accent outline of the picked pill or tile, in dp. */
+    static final float PICK_RIM_DP = 2f;
 
-    /** What the screen wears. */
+    /** What the screen wears beyond the theme's surface. */
     interface Style {
-        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
-
-        float cornerRadiusPx();
-
-        int ink();
-
         int accent();
 
         @Nullable Drawable appIcon(@NonNull String appId);
 
-        /** Window {@code windowId}'s picture; null for its glyph and title. */
-        @Nullable Bitmap picture(long windowId);
-
-        /** The bay a window pill stands for (the map's tile, ADR 0048); null for a window alone. */
-        @Nullable default com.termux.app.tiling.Bays.Shape bayOf(long windowId) {
+        /** The bay a window tile stands for (ADR 0048); null for a window alone. */
+        @Nullable default Bays.Shape bayOf(long windowId) {
             return null;
         }
     }
 
     /** What a touch on the screen asks, when it was opened with no finger. */
     interface Listener {
-        /** A tap on place {@code place}'s pill (window -1), or on window {@code window} of it. */
-        void onTap(int place, int window);
+        /** A tap on place {@code place}'s pill (stop -1), or on stop {@code stop} of its row. */
+        void onTap(int place, int stop);
 
-        /** A tap outside the pills. */
+        /** A tap outside the pills and tiles. */
         void onDismiss();
     }
 
-    /** The panel: the one glass, clipped to the pills' outline. */
-    private static final class Panel extends FrameLayout {
-        @NonNull final Path outline = new Path();
+    /** A place pill's face: a glyph before the name, the name, a glyph after it. */
+    private static final class Face {
+        @Nullable final Drawable lead;
+        @NonNull final String text;
+        @Nullable final Drawable trail;
+        float contentPx;
 
-        Panel(@NonNull Context context) {
-            super(context);
-        }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            if (outline.isEmpty()) return;
-            int save = canvas.save();
-            canvas.clipPath(outline);
-            super.draw(canvas);
-            canvas.restoreToCount(save);
+        Face(@Nullable Drawable lead, @NonNull String text, @Nullable Drawable trail) {
+            this.lead = lead;
+            this.text = text;
+            this.trail = trail;
         }
     }
 
     @NonNull private final Style mStyle;
     @NonNull private final Listener mListener;
     private final float mDensity;
-    @NonNull private final Panel mPanel;
+    @NonNull private final PhysicalSurface.Spec mSpec;
     @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint mDashed = new Paint(Paint.ANTI_ALIAS_FLAG);
-    @NonNull private final Paint mPicture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    @NonNull private final TextPaint mSmall = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mRect = new RectF();
-    @NonNull private final Rect mSrc = new Rect();
-    @NonNull private final Path mClip = new Path();
+    @NonNull private final Path mPath = new Path();
+    @NonNull private final float[] mBox = new float[4];
+    @NonNull private final float[] mTile = new float[4];
     @Nullable private final Drawable mHome;
-    @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
-    /** The AI page stands as place 0, before Home's row. */
-    private boolean mAi;
     @Nullable private final Drawable mAiGlyph;
-    /** Each place's pill text (its number, + for the waiting one), built once per opening. */
-    @NonNull private String[] mPlaceText = new String[0];
-    @Nullable private ThumbPills.Layout mLayout;
+    @Nullable private final Drawable mAdd;
+    @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
+    @NonNull private SwitcherMap.Row[] mMapRows = new SwitcherMap.Row[0];
+    @NonNull private Face[] mFaces = new Face[0];
+    /** The place in front and its stop showing now (-1 for none). */
+    private int mFrontPlace = -1;
+    private int mShowingStop = -1;
+    @Nullable private SwitcherMap.Layout mLayout;
     private int mPlace = -1;
-    private int mWindow = -1;
+    private int mStop = -1;
     @NonNull private JoystickSteps.Dir mKnob = JoystickSteps.Dir.NONE;
-    /** The shown windows' faces, rebuilt only when the shown windows change. */
-    @NonNull private long[] mWindowIds = new long[0];
-    @NonNull private Bitmap[] mPictures = new Bitmap[0];
-    @NonNull private Drawable[] mGlyphs = new Drawable[0];
-    @NonNull private CharSequence[] mTitles = new CharSequence[0];
-    private boolean mGlass;
+    /** The surfaces under the pills, the tiles and the joystick, reused step to step. */
+    @NonNull private final List<PhysicalSurfaceDrawable> mSurfaces = new ArrayList<>();
+    private int mSurfaceCount;
+    /** The window tiles' glyphs and miniatures, by window, built once per opening. */
+    @NonNull private final java.util.Map<Long, Drawable> mGlyphs = new java.util.HashMap<>();
+    @NonNull private final java.util.Map<Long, TileMiniature> mMiniatures = new java.util.HashMap<>();
+    /** The windows whose glyph is their app's own icon, drawn in its own colours. */
+    @NonNull private final java.util.Set<Long> mOwnIcons = new java.util.HashSet<>();
     private boolean mHeld;
     /** The knob's offset from the joystick's centre, px: the finger's, held on the ring. */
     private float mKnobDx;
@@ -137,89 +137,101 @@ final class SwitcherView extends FrameLayout {
         mStyle = style;
         mListener = listener;
         mDensity = context.getResources().getDisplayMetrics().density;
-        mPanel = new Panel(context);
-        addView(mPanel, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
+        mSpec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
         setClipChildren(false);
         setWillNotDraw(false);
-        int ink = style.ink();
-        mText.setColor(ink);
-        mText.setTypeface(Typeface.DEFAULT_BOLD);
-        mText.setTextAlign(Paint.Align.CENTER);
-        mText.setTextSize(context.getResources().getDimension(R.dimen.overview_label_text));
-        mSmall.setColor(ink);
-        mSmall.setTextSize(context.getResources().getDimension(R.dimen.overview_label_text) * 0.85f);
+        mText.setColor(mSpec.ink);
+        mText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        mText.setTextAlign(Paint.Align.LEFT);
+        mText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP,
+            context.getResources().getDisplayMetrics()));
         mStroke.setStyle(Paint.Style.STROKE);
         mDashed.setStyle(Paint.Style.STROKE);
-        mDashed.setStrokeWidth(Math.max(1f, mDensity));
-        mDashed.setColor(withAlpha(ink, 0x99));
+        mDashed.setStrokeWidth(1.5f * mDensity);
+        mDashed.setColor(withAlpha(mSpec.ink, 0xB3));
         mDashed.setPathEffect(new DashPathEffect(new float[] {4f * mDensity, 3f * mDensity}, 0f));
-        Drawable home = ContextCompat.getDrawable(context, R.drawable.ic_ms_home);
-        mHome = home == null ? null : home.mutate();
-        Drawable ai = ContextCompat.getDrawable(context, R.drawable.ic_ms_auto_awesome);
-        mAiGlyph = ai == null ? null : ai.mutate();
+        mHome = glyph(context, R.drawable.ic_ms_home);
+        mAiGlyph = glyph(context, R.drawable.ic_ms_auto_awesome);
+        mAdd = glyph(context, R.drawable.ic_symbol_add);
+    }
+
+    @Nullable
+    private static Drawable glyph(@NonNull Context context, int res) {
+        Drawable d = ContextCompat.getDrawable(context, res);
+        return d == null ? null : d.mutate();
     }
 
     /**
-     * Shows {@code layout} for {@code rows}, place {@code place} and its window {@code window}
-     * picked (-1 for none), the knob pushed {@code knob}; once per step.
+     * The places for this opening: {@code rows} as the map reads them ({@code mapRows} carry
+     * their stops), place {@code frontPlace} in front with stop {@code showingStop} of it showing
+     * (-1 for none). Builds each pill's face once; {@link #contentPx} then gives its width.
      */
-    void bind(@NonNull List<StackOverviewModel.Row> rows, boolean ai, @NonNull ThumbPills.Layout layout,
-              int place, int window, @NonNull JoystickSteps.Dir knob) {
-        if (mRows != rows || mAi != ai) {
-            mRows = rows;
-            mAi = ai;
-            mPlaceText = new String[ThumbHome.places(rows.size(), ai)];
-            for (int i = 0; i < mPlaceText.length; i++) {
-                if (ThumbHome.isAi(i, ai)) {
-                    mPlaceText[i] = "";
-                    continue;
-                }
-                StackOverviewModel.Row row = rows.get(ThumbHome.rowOf(i, ai));
-                mPlaceText[i] = row.waiting ? "+" : row.isHome() ? "" : String.valueOf(row.place.workspaceNumber());
+    void setPlaces(@NonNull List<StackOverviewModel.Row> rows, @NonNull SwitcherMap.Row[] mapRows,
+                   int frontPlace, int showingStop) {
+        mRows = rows;
+        mMapRows = mapRows;
+        mFrontPlace = frontPlace;
+        mShowingStop = showingStop;
+        Context context = getContext();
+        float glyph = GLYPH_DP * mDensity;
+        float glyphGap = GLYPH_GAP_DP * mDensity;
+        mFaces = new Face[rows.size()];
+        for (int i = 0; i < rows.size(); i++) {
+            StackOverviewModel.Row row = rows.get(i);
+            Face face;
+            if (row.isHome()) {
+                face = new Face(mHome, context.getString(R.string.overview_stack_home), null);
+            } else if (row.waiting) {
+                face = new Face(mAdd, context.getString(R.string.switcher_new_workspace), null);
+            } else {
+                Drawable kind = row.frontKind == null ? null
+                    : glyph(context, WindowCard.kindIcon(row.frontKind));
+                String number = String.valueOf(row.place.workspaceNumber());
+                face = new Face(null, row.name == null ? number : number + " " + row.name, kind);
             }
+            float glyphs = (face.lead != null ? glyph + glyphGap : 0f) + (face.trail != null ? glyph + glyphGap : 0f);
+            float room = Math.max(0f, SwitcherMap.maxContentPx(mDensity) - glyphs);
+            String text = TextUtils.ellipsize(face.text, mText, room, TextUtils.TruncateAt.END).toString();
+            Face cut = text.equals(face.text) ? face : new Face(face.lead, text, face.trail);
+            cut.contentPx = glyphs + mText.measureText(cut.text);
+            mFaces[i] = cut;
         }
+        mGlyphs.clear();
+        mMiniatures.clear();
+        mOwnIcons.clear();
+    }
+
+    /** Place {@code place}'s pill content at rest, px. */
+    float contentPx(int place) {
+        return place >= 0 && place < mFaces.length ? mFaces[place].contentPx : 0f;
+    }
+
+    /** Shows {@code layout} with place {@code place} and stop {@code stop} of it picked, the knob pushed {@code knob}. */
+    void bind(@NonNull SwitcherMap.Layout layout, int place, int stop, @NonNull JoystickSteps.Dir knob) {
         mLayout = layout;
         mPlace = place;
-        mWindow = window;
+        mStop = stop;
         mKnob = knob;
-        bindWindows(rows.get(ThumbHome.rowOf(place, ai)), layout);
-        // The panel: every pill and the joystick together.
-        ThumbPills.Box b = layout.bounds;
-        float left = b.left;
-        float top = b.top;
-        float right = b.right;
-        float bottom = b.bottom;
+        mSurfaceCount = 0;
+        for (SwitcherMap.Box box : layout.places) surface(box.left, box.top, box.right, box.bottom);
+        for (SwitcherMap.Tile tile : layout.tiles) surface(tile.box.left, tile.box.top, tile.box.right, tile.box.bottom);
         if (layout.joyR > 0f) {
-            left = Math.min(left, layout.joyX - layout.joyR);
-            top = Math.min(top, layout.joyY - layout.joyR);
-            right = Math.max(right, layout.joyX + layout.joyR);
-            bottom = Math.max(bottom, layout.joyY + layout.joyR);
+            surface(layout.joyX - layout.joyR, layout.joyY - layout.joyR,
+                layout.joyX + layout.joyR, layout.joyY + layout.joyR);
         }
-        LayoutParams params = (LayoutParams) mPanel.getLayoutParams();
-        int w = Math.max(1, Math.round(right - left));
-        int h = Math.max(1, Math.round(bottom - top));
-        int l = Math.round(left);
-        int t = Math.round(top);
-        if (params.width != w || params.height != h || params.leftMargin != l || params.topMargin != t) {
-            params.width = w;
-            params.height = h;
-            params.leftMargin = l;
-            params.topMargin = t;
-            mPanel.setLayoutParams(params);
-        }
-        if (!mGlass) {
-            mGlass = true;
-            Drawable glass = mStyle.glass(ThumbPills.PLACE_H_DP * mDensity / 2f, mPanel);
-            if (glass != null) mPanel.setBackground(glass);
-            else mPanel.setBackgroundColor(scrim(mStyle.ink()));
-        }
-        Path outline = mPanel.outline;
-        outline.reset();
-        for (ThumbPills.Box box : layout.places) addPill(outline, box, l, t);
-        for (ThumbPills.Box box : layout.windows) addPill(outline, box, l, t);
-        if (layout.joyR > 0f) outline.addCircle(layout.joyX - l, layout.joyY - t, layout.joyR, Path.Direction.CW);
-        mPanel.invalidate();
         invalidate();
+    }
+
+    /** The next pooled surface, standing on ({@code l}, {@code t}, {@code r}, {@code b}). */
+    private void surface(float l, float t, float r, float b) {
+        if (mSurfaceCount == mSurfaces.size()) {
+            // Fully round: the drawable clamps its corner to half the shorter side.
+            mSurfaces.add(new PhysicalSurfaceDrawable(mSpec, Float.MAX_VALUE / 4f, mDensity));
+        }
+        PhysicalSurfaceDrawable surface = mSurfaces.get(mSurfaceCount++);
+        int[] insets = PhysicalSurfaceViews.insetsPx(mSpec, mDensity);
+        surface.setBounds(Math.round(l) - insets[0], Math.round(t) - insets[1],
+            Math.round(r) + insets[2], Math.round(b) + insets[3]);
     }
 
     /** The knob follows the finger to ({@code dx}, {@code dy}) from the centre, already on the ring; draws only. */
@@ -230,159 +242,184 @@ final class SwitcherView extends FrameLayout {
         invalidate();
     }
 
-    private void addPill(@NonNull Path path, @NonNull ThumbPills.Box box, float dx, float dy) {
-        mRect.set(box.left - dx, box.top - dy, box.right - dx, box.bottom - dy);
-        float r = radius(box);
-        path.addRoundRect(mRect, r, r, Path.Direction.CW);
-    }
-
-    /** A pill's corner: half its height. */
-    private static float radius(@NonNull ThumbPills.Box box) {
-        return box.height() / 2f;
-    }
-
-    /** The shown windows' pictures, glyphs and titles: rebuilt when the shown windows change. */
-    private void bindWindows(@NonNull StackOverviewModel.Row row, @NonNull ThumbPills.Layout layout) {
-        int n = layout.windows.length;
-        boolean same = mWindowIds.length == n;
-        for (int i = 0; same && i < n; i++) same = mWindowIds[i] == row.cards.get(layout.firstWindow + i).windowId;
-        if (same) return;
-        mWindowIds = new long[n];
-        mPictures = new Bitmap[n];
-        mGlyphs = new Drawable[n];
-        mTitles = new CharSequence[n];
-        Context context = getContext();
-        float glyph = GLYPH_DP * mDensity;
-        float inset = INSET_DP * mDensity;
-        for (int i = 0; i < n; i++) {
-            StackOverviewModel.Card card = row.cards.get(layout.firstWindow + i);
-            mWindowIds[i] = card.windowId;
-            mPictures[i] = mStyle.picture(card.windowId);
-            Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP ? mStyle.appIcon(card.appId) : null;
-            if (own == null) {
-                Drawable kind = ContextCompat.getDrawable(context, WindowCard.kindIcon(card.kind));
-                if (kind != null) {
-                    own = kind.mutate();
-                    own.setTint(mStyle.ink());
-                }
-            }
-            mGlyphs[i] = own;
-            float room = layout.windows[i].width() - glyph - 3f * inset;
-            mTitles[i] = TextUtils.ellipsize(windowLabel(context, card), mSmall, Math.max(0f, room),
-                TextUtils.TruncateAt.END);
-        }
-    }
-
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         super.dispatchDraw(canvas);
-        ThumbPills.Layout layout = mLayout;
+        SwitcherMap.Layout layout = mLayout;
         if (layout == null) return;
-        int ink = mStyle.ink();
+        int ink = mSpec.ink;
         int accent = mStyle.accent();
-        float hair = Math.max(1f, mDensity * 0.5f);
+        int k = 0;
         for (int i = 0; i < layout.places.length; i++) {
-            ThumbPills.Box box = layout.places[i];
-            int index = layout.firstPlace + i;
-            boolean onAi = ThumbHome.isAi(index, mAi);
-            StackOverviewModel.Row row = mRows.get(ThumbHome.rowOf(index, mAi));
-            boolean picked = index == mPlace;
-            mRect.set(box.left, box.top, box.right, box.bottom);
-            float r = radius(box);
-            if (picked) rim(canvas, r, accent, 2f * mDensity);
-            else if (!onAi && row.waiting) canvas.drawRoundRect(mRect, r, r, mDashed);
-            else rim(canvas, r, withAlpha(ink, 0x33), hair);
-            int color = picked ? accent : ink;
-            Drawable glyph = onAi ? mAiGlyph : row.isHome() ? mHome : null;
-            if (glyph != null) {
-                int size = Math.round(18f * mDensity);
-                int cx = Math.round(box.centerX());
-                int cy = Math.round(box.centerY());
-                glyph.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
-                glyph.setTint(color);
-                glyph.draw(canvas);
-            } else {
-                mText.setColor(color);
-                canvas.drawText(mPlaceText[index], box.centerX(), box.centerY() - (mText.ascent() + mText.descent()) / 2f, mText);
-            }
+            SwitcherMap.Box box = layout.places[i];
+            int place = layout.firstPlace + i;
+            if (k < mSurfaceCount) mSurfaces.get(k++).draw(canvas);
+            drawPill(canvas, box, place, ink, accent);
         }
+        for (SwitcherMap.Tile tile : layout.tiles) {
+            if (k < mSurfaceCount) mSurfaces.get(k++).draw(canvas);
+            drawTile(canvas, tile, ink, accent);
+        }
+        if (layout.joyR > 0f) {
+            if (k < mSurfaceCount) mSurfaces.get(k).draw(canvas);
+            drawJoystick(canvas, layout, ink, accent);
+        }
+    }
+
+    private void drawPill(@NonNull Canvas canvas, @NonNull SwitcherMap.Box box, int place, int ink, int accent) {
+        if (place < 0 || place >= mFaces.length) return;
+        boolean picked = place == mPlace;
+        mRect.set(box.left, box.top, box.right, box.bottom);
+        float r = box.height() / 2f;
+        StackOverviewModel.Row row = mRows.get(place);
+        if (picked) rim(canvas, r, accent, PICK_RIM_DP * mDensity);
+        else if (row.waiting) dashed(canvas, r);
+        Face face = mFaces[place];
+        float scale = picked ? SwitcherMap.PICKED_SCALE : 1f;
+        float glyph = GLYPH_DP * mDensity * scale;
+        float gap = GLYPH_GAP_DP * mDensity * scale;
+        float base = mText.getTextSize();
+        mText.setTextSize(base * scale);
+        float textW = mText.measureText(face.text);
+        float content = (face.lead != null ? glyph + gap : 0f) + textW + (face.trail != null ? gap + glyph : 0f);
+        float x = box.centerX() - content / 2f;
+        float cy = box.centerY();
+        if (face.lead != null) {
+            drawGlyph(canvas, face.lead, x, cy, glyph, ink);
+            x += glyph + gap;
+        }
+        mText.setColor(ink);
+        canvas.drawText(face.text, x, cy - (mText.ascent() + mText.descent()) / 2f, mText);
+        x += textW;
+        if (face.trail != null) drawGlyph(canvas, face.trail, x + gap, cy, glyph, ink);
+        mText.setTextSize(base);
+    }
+
+    private void drawTile(@NonNull Canvas canvas, @NonNull SwitcherMap.Tile tile, int ink, int accent) {
+        if (tile.place < 0 || tile.place >= mRows.size()) return;
+        SwitcherMap.Box box = tile.box;
+        mRect.set(box.left, box.top, box.right, box.bottom);
+        float r = box.height() / 2f;
+        boolean showing = tile.place == mFrontPlace && tile.stop == mShowingStop;
+        boolean picked = tile.place == mPlace && tile.stop == mStop;
+        if (showing) {
+            mFill.setColor(accent);
+            canvas.drawRoundRect(mRect, r, r, mFill);
+        }
+        if (picked) rim(canvas, r, showing ? mSpec.ink : accent, PICK_RIM_DP * mDensity);
+        int faceInk = showing ? WindowPips.onAccent(accent) : ink;
         float glyph = GLYPH_DP * mDensity;
-        float inset = INSET_DP * mDensity;
-        for (int i = 0; i < layout.windows.length && i < mPictures.length; i++) {
-            ThumbPills.Box box = layout.windows[i];
-            mRect.set(box.left, box.top, box.right, box.bottom);
-            float r = radius(box);
-            Bitmap picture = mPictures[i];
-            com.termux.app.tiling.Bays.Shape bay = mStyle.bayOf(mWindowIds[i]);
-            if (bay != null) {
-                drawBay(canvas, box, bay, mWindowIds[i], ink, accent);
-            } else if (picture != null && !picture.isRecycled()) {
-                mClip.reset();
-                mClip.addRoundRect(mRect, r, r, Path.Direction.CW);
-                int save = canvas.save();
-                canvas.clipPath(mClip);
-                centreCrop(picture, box);
-                canvas.drawBitmap(picture, mSrc, mRect, mPicture);
-                canvas.restoreToCount(save);
+        StackOverviewModel.Row row = mRows.get(tile.place);
+        SwitcherMap.Row mapRow = mMapRows[tile.place];
+        if (mapRow.home) {
+            int page = mapRow.pageOf(tile.stop);
+            if (page == ThumbHome.AI) {
+                if (mAiGlyph != null) drawGlyph(canvas, mAiGlyph, box.centerX() - glyph / 2f, box.centerY(), glyph, faceInk);
             } else {
-                Drawable g = mGlyphs[i];
-                int gl = Math.round(box.left + inset);
-                int gt = Math.round(box.centerY() - glyph / 2f);
-                if (g != null) {
-                    g.setBounds(gl, gt, gl + Math.round(glyph), gt + Math.round(glyph));
-                    g.draw(canvas);
-                }
-                CharSequence title = mTitles[i];
-                if (title.length() > 0) {
-                    canvas.drawText(title, 0, title.length(), box.left + 2f * inset + glyph,
-                        box.centerY() - (mSmall.ascent() + mSmall.descent()) / 2f, mSmall);
+                mText.setColor(faceInk);
+                String number = String.valueOf(page + 1);
+                canvas.drawText(number, box.centerX() - mText.measureText(number) / 2f,
+                    box.centerY() - (mText.ascent() + mText.descent()) / 2f, mText);
+            }
+            return;
+        }
+        if (tile.stop < 0 || tile.stop >= row.cards.size()) return;
+        StackOverviewModel.Card card = row.cards.get(tile.stop);
+        TileMiniature tiles = miniatureOf(card.windowId);
+        int own = tiles == null ? -1 : tiles.tileOf(card.windowId);
+        if (tiles == null || own < 0 || tiles.alone()) {
+            Drawable g = glyphOf(card);
+            // A Linux app's own icon keeps its colours; a kind's glyph wears the ink.
+            if (g != null) drawGlyph(canvas, g, box.centerX() - glyph / 2f, box.centerY(), glyph, faceInk,
+                !mOwnIcons.contains(card.windowId));
+            return;
+        }
+        drawMiniature(canvas, tiles, own, box, faceInk);
+    }
+
+    /** The bay's tiling small in the tile, as a pip draws it: its own tile filled, the others outlined. */
+    private void drawMiniature(@NonNull Canvas canvas, @NonNull TileMiniature tiles, int own,
+                               @NonNull SwitcherMap.Box box, int ink) {
+        WindowPips.miniatureBox(box.centerX(), box.centerY(), MINIATURE_SCALE, mDensity, mBox);
+        float gap = WindowPips.TILE_GAP_DP * mDensity * MINIATURE_SCALE;
+        float corner = WindowPips.TILE_CORNER_DP * mDensity * MINIATURE_SCALE;
+        mStroke.setStrokeWidth(WindowPips.OUTLINE_DP * mDensity);
+        mStroke.setColor(withAlpha(ink, Math.round(255 * WindowPips.OUTLINE_INK)));
+        mFill.setColor(ink);
+        if (tiles.outlined()) {
+            for (int t = 0; t < tiles.count(); t++) {
+                tiles.placeTile(t, mBox[0], mBox[1], mBox[2], mBox[3], gap, mTile);
+                if (t == own) {
+                    canvas.drawRoundRect(mTile[0], mTile[1], mTile[2], mTile[3], corner, corner, mFill);
+                } else {
+                    float half = mStroke.getStrokeWidth() / 2f;
+                    canvas.drawRoundRect(mTile[0] + half, mTile[1] + half, mTile[2] - half, mTile[3] - half,
+                        corner, corner, mStroke);
                 }
             }
-            boolean lit = layout.firstWindow + i == mWindow;
-            rim(canvas, r, lit ? accent : withAlpha(ink, 0x33), lit ? 2f * mDensity : hair);
-        }
-        if (layout.joyR > 0f) drawJoystick(canvas, layout, ink, accent);
-    }
-
-    /** A bay's tile in the map: its panes in their real shape, every pane the same corner, no handles. */
-    static final float BAY_PANE_RADIUS_DP = 3f;
-    static final float BAY_PANE_GAP_DP = 2f;
-
-    private void drawBay(@NonNull Canvas canvas, @NonNull ThumbPills.Box box,
-                         @NonNull com.termux.app.tiling.Bays.Shape bay, long lit, int ink, int accent) {
-        float inset = INSET_DP * mDensity / 2f;
-        float h = box.height() - 2f * inset;
-        float w = Math.min(box.width() - 2f * inset, h * Math.max(0.1f, bay.aspect));
-        float left = box.centerX() - w / 2f;
-        float top = box.centerY() - h / 2f;
-        float gap = BAY_PANE_GAP_DP * mDensity / 2f;
-        float r = BAY_PANE_RADIUS_DP * mDensity;
-        for (int k = 0; k < bay.ids.length; k++) {
-            float pl = left + bay.panes[k * 4] * w + gap;
-            float pt = top + bay.panes[k * 4 + 1] * h + gap;
-            float pr = left + bay.panes[k * 4 + 2] * w - gap;
-            float pb = top + bay.panes[k * 4 + 3] * h - gap;
-            if (pr <= pl || pb <= pt) continue;
-            mBayFill.setColor(bay.ids[k] == lit ? accent : withAlpha(ink, 0x4D));
-            canvas.drawRoundRect(pl, pt, pr, pb, r, r, mBayFill);
+        } else {
+            canvas.drawRoundRect(mBox[0], mBox[1], mBox[2], mBox[3], corner, corner, mStroke);
+            tiles.placeOwn(own, mBox[0], mBox[1], mBox[2], mBox[3],
+                WindowPips.LEAST_TILE_DP * mDensity * MINIATURE_SCALE, mTile);
+            canvas.drawRoundRect(mTile[0], mTile[1], mTile[2], mTile[3], corner, corner, mFill);
         }
     }
 
-    @NonNull private final android.graphics.Paint mBayFill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    /** Window {@code windowId}'s bay miniature, built once; null for a window in no bay. */
+    @Nullable
+    private TileMiniature miniatureOf(long windowId) {
+        if (mMiniatures.containsKey(windowId)) return mMiniatures.get(windowId);
+        Bays.Shape bay = mStyle.bayOf(windowId);
+        TileMiniature tiles = bay == null ? null : TileMiniature.of(Collections.singletonList(bay));
+        mMiniatures.put(windowId, tiles);
+        return tiles;
+    }
+
+    /** A window's glyph: a Linux app's own icon, else its kind's; built once. */
+    @Nullable
+    private Drawable glyphOf(@NonNull StackOverviewModel.Card card) {
+        if (mGlyphs.containsKey(card.windowId)) return mGlyphs.get(card.windowId);
+        Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP ? mStyle.appIcon(card.appId) : null;
+        if (own != null) mOwnIcons.add(card.windowId);
+        else own = glyph(getContext(), WindowCard.kindIcon(card.kind));
+        mGlyphs.put(card.windowId, own);
+        return own;
+    }
+
+    private void drawGlyph(@NonNull Canvas canvas, @NonNull Drawable glyph, float left, float cy, float size, int color) {
+        drawGlyph(canvas, glyph, left, cy, size, color, true);
+    }
+
+    private void drawGlyph(@NonNull Canvas canvas, @NonNull Drawable glyph, float left, float cy, float size,
+                           int color, boolean tint) {
+        int l = Math.round(left);
+        int t = Math.round(cy - size / 2f);
+        int s = Math.round(size);
+        glyph.setBounds(l, t, l + s, t + s);
+        if (tint) glyph.setTint(color);
+        glyph.draw(canvas);
+    }
 
     private void rim(@NonNull Canvas canvas, float r, int color, float width) {
         mStroke.setColor(color);
         mStroke.setStrokeWidth(width);
-        canvas.drawRoundRect(mRect, r, r, mStroke);
+        float half = width / 2f;
+        mRect.inset(half, half);
+        canvas.drawRoundRect(mRect, r - half, r - half, mStroke);
+        mRect.inset(-half, -half);
+    }
+
+    private void dashed(@NonNull Canvas canvas, float r) {
+        float half = mDashed.getStrokeWidth() / 2f;
+        mRect.inset(half, half);
+        canvas.drawRoundRect(mRect, r - half, r - half, mDashed);
+        mRect.inset(-half, -half);
     }
 
     /** The ring, its four ways and the knob, pushed the way of the last step. */
-    private void drawJoystick(@NonNull Canvas canvas, @NonNull ThumbPills.Layout layout, int ink, int accent) {
+    private void drawJoystick(@NonNull Canvas canvas, @NonNull SwitcherMap.Layout layout, int ink, int accent) {
         float cx = layout.joyX;
         float cy = layout.joyY;
-        mStroke.setColor(withAlpha(ink, 0x4D));
-        mStroke.setStrokeWidth(Math.max(1f, mDensity));
-        canvas.drawCircle(cx, cy, layout.joyR, mStroke);
         float tip = layout.joyR - 8f * mDensity;
         float half = 4f * mDensity;
         mFill.setColor(withAlpha(ink, 0x80));
@@ -393,7 +430,7 @@ final class SwitcherView extends FrameLayout {
         float kx = cx + mKnobDx;
         float ky = cy + mKnobDy;
         float kr = KNOB_R_DP * mDensity;
-        mFill.setColor(withAlpha(ink, 0x38));
+        mFill.setColor(withAlpha(accent, 0x4D));
         canvas.drawCircle(kx, ky, kr, mFill);
         mStroke.setColor(mKnob == JoystickSteps.Dir.NONE ? withAlpha(ink, 0xD9) : accent);
         mStroke.setStrokeWidth(2f * mDensity);
@@ -402,36 +439,12 @@ final class SwitcherView extends FrameLayout {
 
     /** A small arrowhead at ({@code x}, {@code y}) pointing ({@code dx}, {@code dy}). */
     private void triangle(@NonNull Canvas canvas, float x, float y, float dx, float dy, float half) {
-        mClip.reset();
-        mClip.moveTo(x + dx * half, y + dy * half);
-        mClip.lineTo(x - dx * half - dy * half, y - dy * half - dx * half);
-        mClip.lineTo(x - dx * half + dy * half, y - dy * half + dx * half);
-        mClip.close();
-        canvas.drawPath(mClip, mFill);
-    }
-
-    /** The middle of {@code picture} that fills {@code box} at its aspect, into {@link #mSrc}. */
-    private void centreCrop(@NonNull Bitmap picture, @NonNull ThumbPills.Box box) {
-        int pw = picture.getWidth();
-        int ph = picture.getHeight();
-        float aspect = box.width() / Math.max(1f, box.height());
-        if (pw / (float) Math.max(1, ph) > aspect) {
-            int w = Math.round(ph * aspect);
-            mSrc.set((pw - w) / 2, 0, (pw + w) / 2, ph);
-        } else {
-            int h = Math.round(pw / aspect);
-            mSrc.set(0, 0, pw, Math.min(ph, h));
-        }
-    }
-
-    /** A picture arrived for window {@code windowId}: its pill shows it when shown. */
-    void pictureArrived(long windowId, @Nullable Bitmap picture) {
-        for (int i = 0; i < mWindowIds.length; i++) {
-            if (mWindowIds[i] == windowId && mPictures[i] != picture) {
-                mPictures[i] = picture;
-                invalidate();
-            }
-        }
+        mPath.reset();
+        mPath.moveTo(x + dx * half, y + dy * half);
+        mPath.lineTo(x - dx * half - dy * half, y - dy * half - dx * half);
+        mPath.lineTo(x - dx * half + dy * half, y - dy * half + dx * half);
+        mPath.close();
+        canvas.drawPath(mPath, mFill);
     }
 
     /** A place's name, as the Overview reads it. */
@@ -451,7 +464,7 @@ final class SwitcherView extends FrameLayout {
         return WindowMenuView.windowName(context, card.name, card.kind);
     }
 
-    /** A face behind the ink when there is no glass: the ink's opposite, mostly opaque. */
+    /** A face behind the ink when there is no glass: the ink's opposite, mostly opaque (the quick reply's card). */
     static int scrim(int ink) {
         int r = (ink >> 16) & 0xFF;
         int g = (ink >> 8) & 0xFF;
@@ -460,7 +473,7 @@ final class SwitcherView extends FrameLayout {
         return light ? 0xD9202020 : 0xD9F4F4F4;
     }
 
-    /** Opened with no finger: taps go to pills, a touch outside dismisses. */
+    /** Opened with no finger: taps go to pills and tiles, a touch outside dismisses. */
     void holdOpen() {
         mHeld = true;
     }
@@ -469,21 +482,27 @@ final class SwitcherView extends FrameLayout {
         return mHeld;
     }
 
-    /** The picked place and window now, for tests: {place, window}. */
+    /** The picked place and stop now, for tests: {place, stop}. */
     @NonNull
     int[] pick() {
-        return new int[] {mPlace, mWindow};
+        return new int[] {mPlace, mStop};
+    }
+
+    /** The map shown now, for tests; null before the first bind. */
+    @Nullable
+    SwitcherMap.Layout layout() {
+        return mLayout;
     }
 
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent event) {
         if (event.getActionMasked() != MotionEvent.ACTION_UP) return true;
-        ThumbPills.Layout layout = mLayout;
+        SwitcherMap.Layout layout = mLayout;
         int place = layout == null ? -1 : layout.placeAt(event.getX(), event.getY());
-        int window = layout == null ? -1 : layout.windowAt(event.getX(), event.getY());
+        int tile = layout == null || place >= 0 ? -1 : layout.tileAt(event.getX(), event.getY());
         if (place >= 0) mListener.onTap(place, -1);
-        else if (window >= 0) mListener.onTap(mPlace, window);
+        else if (tile >= 0) mListener.onTap(layout.tiles[tile].place, layout.tiles[tile].stop);
         else mListener.onDismiss();
         return true;
     }

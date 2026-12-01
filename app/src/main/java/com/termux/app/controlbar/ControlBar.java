@@ -230,6 +230,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         };
     }
 
+    /**
+     * The AI page left of Home 1 (ADR 0043), as Home's pages pill shows it: the Assistant mark
+     * before 1 while it is on, lit while it is in front (#485).
+     */
+    public interface AiPage {
+        /** Whether the AI page is on. */
+        boolean on();
+
+        /** Whether the AI page is the page in front. */
+        boolean front();
+
+        /** Goes to the AI page. */
+        void show();
+    }
+
     /** What the bar needs from the activity; at most a handful of methods. */
     public interface Host {
         /** How many Home pages there are. */
@@ -319,6 +334,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setGestureWatch(@Nullable GestureWatch watch) {
         mWatch = watch;
     }
+
+    /** The AI page Home's pages pill reads; null for none. The next front change shows it. */
+    public void setAiPage(@Nullable AiPage aiPage) {
+        mAiPage = aiPage;
+    }
+
+    @Nullable private AiPage mAiPage;
 
     /** How many marks the bar shows now. */
     public int markCount() {
@@ -793,6 +815,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int visibility = mFull.barShown() || mRaised
             ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
+        // The status group off screen samples nothing unless its popover is open (#494).
+        if (mReadings != null) mReadings.setOnScreen(visibility == View.VISIBLE);
         syncAzRow();
         // The keyboard pill stands on a Workspace under a bottom bar that rides the keyboard.
         boolean workspace = mRows != null && !mRows.home;
@@ -931,7 +955,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private ControlBarFront front() {
         Place place = mDesktop.front();
-        if (place.isHome()) return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront());
+        if (place.isHome()) {
+            AiPage aiPage = mAiPage;
+            boolean ai = aiPage != null && aiPage.on();
+            return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai,
+                ai && aiPage.front());
+        }
         List<ControlBarFront.Window> windows = new ArrayList<>();
         for (TilingWindow window : mDesktop.frontWindows()) {
             windows.add(new ControlBarFront.Window(window.id(), window.kind(), window.name(), window.isMinimised()));
@@ -949,7 +978,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (rows == null || index < 0 || index >= rows.marks.size()) return;
         long target = rows.marks.get(index).target;
         if (rows.home) {
-            mHost.showHomePage((int) target);
+            if (rows.marks.get(index).isAssistant()) {
+                if (mAiPage != null) mAiPage.show();
+            } else {
+                mHost.showHomePage((int) target);
+            }
             onFrontChanged();
         } else {
             mDesktop.focusWindow(target);
@@ -1033,13 +1066,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
 
             @Override public void onAll(@NonNull ReadingSet set) {
-                if (mReadingCard != null) mReadingCard.bind(set);
+                if (mReadingCard != null && mReadingCard.isOpen() && mReadings != null) {
+                    mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
+                }
             }
 
             @Override public void onGlyphs(@NonNull ReadingGlyphs glyphs) {
                 mView.setReadingGlyphs(glyphs);
             }
         });
+        mReadings.setOnScreen(mView.getVisibility() == View.VISIBLE);
         mReadings.refresh();
     }
 
@@ -1074,12 +1110,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mReadings != null && mReadings.wantsSampler();
     }
 
-    /** Whether the card of every reading is open. */
+    /** Whether the status popover is open. */
     public boolean isReadingCardOpen() {
         return mReadingCard != null && mReadingCard.isOpen();
     }
 
-    /** Closes the card of every reading; false when it was not open (Back's answer). */
+    /** Closes the status popover; false when it was not open (Back's answer). */
     public boolean closeReadingCard() {
         if (!isReadingCardOpen()) return false;
         mReadingCard.close();
@@ -1094,29 +1130,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public void onReading() {
+    public void onReading(@Nullable ReadingKind glyph) {
         if (mReadings == null) return;
-        // The glyphs carry no numbers, so a tap on them opens the card of every reading, which has
-        // the exact ones; a reading that stands alone (GPU, media) still steps to the next.
-        if (mReadings.shownKind().isGlyph()) onReadingHeld(mView.readingCell());
+        // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
+        // tapped, which has the exact ones; a reading that stands alone (GPU, media) still steps on.
+        if (mReadings.shownKind().isGlyph()) onReadingHeld(mView.readingCell(), glyph);
         else mReadings.next();
     }
 
     @Override
-    public void onReadingHeld(@NonNull android.graphics.Rect cell) {
+    public void onReadingHeld(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
         if (mReadings == null || isReadingCardOpen()) return;
-        if (mReadingCard == null) {
-            mReadingCard = new ReadingCardView(mView.getContext(), new ReadingCardView.Style() {
-                @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                    return mHost.glass(radiusPx, anchor);
-                }
-                @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
-                @Override public int ink() { return mHost.ink(); }
-            }, this::closeReadingCard);
-        }
-        if (!mReadingCard.show(mView, cell, mView.form().isRail())) return;
+        if (mReadingCard == null) mReadingCard = new ReadingCardView(mView.getContext(), this::closeReadingCard);
+        // One popover at a time: it opens fresh on the tab of what was touched.
+        mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
+        ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind());
+        if (!mReadingCard.show(mView, cell, tab)) return;
         mReadings.setCardOpen(true);
-        mReadingCard.bind(mReadings.readings());
         sheetOpened();
     }
 
@@ -1136,11 +1166,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Runs when the Switcher goes up or comes down; call after {@link #attachSwitcher}. */
     public void setOnSwitcherChanged(@Nullable Runnable onChanged) {
         if (mSwitcher != null) mSwitcher.setOnOpenChanged(onChanged);
-    }
-
-    /** A window picture arrived: an open Switcher shows it. */
-    public void onPictureArrived(long windowId) {
-        if (mSwitcher != null) mSwitcher.pictureArrived(windowId);
     }
 
     /**

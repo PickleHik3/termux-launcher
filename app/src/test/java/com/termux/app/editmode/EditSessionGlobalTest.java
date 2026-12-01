@@ -206,10 +206,10 @@ public class EditSessionGlobalTest {
     public void customKeepsItsValuesWhileOtherLooksAreTried() {
         EditSession session = begin();
         session.pick(TerlLookStore.CUSTOM, false);
-        drag(session, EditSession.Setting.custom(BLUR), 21);
+        drag(session, EditSession.Setting.custom(BLUR), 25);
         session.pick(TerlLooks.SOLID, false);
         session.pick(TerlLookStore.CUSTOM, false);
-        assertEquals(21, store.global(BLUR));
+        assertEquals(25, store.global(BLUR));
     }
 
     @Test

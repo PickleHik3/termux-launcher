@@ -1044,6 +1044,8 @@
     <string name="app_drawer_search_no_results_label">NO RESULTS</string>
     <string name="app_drawer_search_no_results_title">No apps matched</string>
     <string name="app_drawer_search_no_results_body">Try a shorter word, or search the web instead.</string>
+    <string name="app_drawer_search_clear">Clear search</string>
+    <string name="app_drawer_capsule_no_results">No apps match</string>
     <string name="app_drawer_page_description">Page %1$d of %2$d</string>
     <string name="settings_launcher_search_header">Search</string>
     <string name="settings_app_search_prefix_title">App search prefix</string>
@@ -1178,7 +1180,7 @@
     <string name="status_widget_needs_shizuku_guide">Read the guide</string>
     <string name="status_widget_needs_shizuku_connect">Connect</string>
     <string name="status_widget_needs_shizuku_enable_anyway">Enable anyway</string>
-    <string name="control_bar_description">Control bar</string>
+    <string name="control_bar_description">Dock</string>
     <string name="palette_terl_all_apps">All apps</string>
     <string name="palette_terl_edit_look">Edit look</string>
     <string name="palette_terl_edit_look_hint">Change how Terl looks</string>
@@ -1192,6 +1194,7 @@
     <string name="control_bar_window">%1$s, window %2$d of %3$d</string>
     <string name="control_bar_window_focused">%1$s, focused, window %2$d of %3$d</string>
     <string name="control_bar_home_page">Home page %1$d of %2$d</string>
+    <string name="control_bar_assistant_page">Assistant page</string>
     <plurals name="control_bar_app_page">
         <item quantity="one">App page %1$d of %2$d</item>
         <item quantity="other">App page %1$d of %2$d</item>
@@ -1203,6 +1206,8 @@
     <string name="control_bar_workspace_menu">Workspace menu</string>
     <string name="control_bar_workspace_list">Workspace list</string>
     <string name="control_bar_switcher">Switcher</string>
+    <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
+    <string name="switcher_new_workspace">New</string>
     <string name="quick_reply">Quick reply</string>
     <string name="quick_reply_sent">Sent</string>
     <string name="quick_reply_not_sent">Couldn\'t send. Try again.</string>

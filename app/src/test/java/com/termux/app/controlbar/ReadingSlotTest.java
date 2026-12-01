@@ -235,4 +235,31 @@ public class ReadingSlotTest {
         assertFalse(samplerWanted);
         assertNotNull(slot.readings());
     }
+
+    @Test public void pollingStopsWhenThePopoverAndTheStatusGroupAreBothOffScreen() {
+        remembered = ReadingKind.BATTERY;
+        slot.refresh();
+        assertTrue(samplerWanted);
+        slot.setOnScreen(false);
+        assertFalse("the bar hidden and no popover: no sampling", samplerWanted);
+        slot.setCardOpen(true);
+        assertTrue("an open popover keeps its readings live", samplerWanted);
+        slot.setCardOpen(false);
+        assertFalse(samplerWanted);
+        slot.setOnScreen(true);
+        assertTrue(samplerWanted);
+    }
+
+    @Test public void thePopoversLinesFillFromTheSharedSamplesAndClearWhenSamplingStops() {
+        remembered = ReadingKind.BATTERY;
+        slot.refresh();
+        slot.onStats(stats(40, 1, 4), 1000L);
+        slot.onStats(stats(50, 1, 4), 3000L);
+        assertEquals(2, slot.details().cpu.size());
+        assertEquals(50, slot.details().cpu.value(1));
+        assertEquals(25, slot.details().ram.value(0));
+        slot.setOnScreen(false);
+        assertEquals("a later run never joins this one", 0, slot.details().cpu.size());
+        assertNull(slot.details().stats);
+    }
 }
