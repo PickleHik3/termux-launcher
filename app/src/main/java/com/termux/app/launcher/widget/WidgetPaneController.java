@@ -868,6 +868,45 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return placed == null ? -1 : placed.page;
     }
 
+    /**
+     * Add to Home: {@link #addApp}, then Home turns to the page the icon landed on, the icon
+     * pulses once, and a notice names the page with an Undo that takes the icon (and the page it
+     * made) off again. Returns the page, or -1 when it could not be written.
+     */
+    public int addAppShowing(@NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
+        if (destroyed) return -1;
+        LauncherWidgetRecord placed = widgets.addApp(app.appRef, app.label, currentPage);
+        if (placed == null) return -1;
+        currentPage = placed.page;
+        render();
+        int id = placed.appWidgetId;
+        WidgetCellView cell = pane.grid().cellForId(id);
+        if (cell != null && !host.reducedMotion()) {
+            cell.animate().cancel();
+            cell.setScaleX(1f);
+            cell.setScaleY(1f);
+            cell.animate().scaleX(ADDED_PULSE).scaleY(ADDED_PULSE).setDuration(ADDED_PULSE_MS)
+                .withEndAction(() -> cell.animate().scaleX(1f).scaleY(1f)
+                    .setDuration(ADDED_PULSE_MS).start()).start();
+        }
+        android.content.Context context = pane.getContext();
+        com.termux.app.notice.AppNotice.undoable(context,
+            context.getString(R.string.home_app_added, placed.page + 1),
+            context.getString(R.string.home_item_removed_undo_hint),
+            () -> undoAdded(id), HomeItemUndo.HOLD_MS);
+        return placed.page;
+    }
+
+    /** How far, and how long, the icon Add to Home placed swells before it settles. */
+    private static final float ADDED_PULSE = 1.25f;
+    private static final long ADDED_PULSE_MS = 220L;
+
+    /** The Undo of Add to Home: the icon goes again, and a page it made goes with it. */
+    private void undoAdded(int appWidgetId) {
+        if (destroyed || widgets.repository().get(appWidgetId) == null) return;
+        takeOffHome(appWidgetId, null, false);
+    }
+
     // ---- Pin requests ------------------------------------------------------------------------
 
     /** The widget add a pin request is waiting on, or null; {@link #pinAddObserver} answers it. */
