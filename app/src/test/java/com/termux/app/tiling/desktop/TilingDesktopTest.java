@@ -588,7 +588,9 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         desktop.focusWindow(1);
-        assertTrue(desktop.setWindowWidth(1, 0.5f));
+        // Two thirds, then back to a half.
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_NEXT));
+        assertTrue(tool(desktop, com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_WIDTH_PREVIOUS));
         desktop.focusWindow(2);
         idle();
         int half = bounds(frame(desktop, 1))[2];
@@ -2630,20 +2632,6 @@ public class TilingDesktopTest {
 
         assertFalse(desktop.landscapeNow());
         assertEquals("side by side, two columns", 2, desktop.stack().workspace(1).groups().size());
-    }
-
-    @Test public void aThirdFromTheMenuSetsTheWindowToAThirdOfItsSplit() {
-        TilingDesktop desktop = twoRows();
-        int[] half = bounds(frame(desktop, 1));
-        int[] other = bounds(frame(desktop, 2));
-        float gap = other[1] - (half[1] + half[3]);
-
-        assertTrue(desktop.setWindowWidth(1, 1f / 3f));
-        idle();
-
-        int[] third = bounds(frame(desktop, 1));
-        assertEquals((half[3] + other[3]) / 3f, third[3], 2f);
-        assertTrue(gap > 0f);
     }
 
     @Test public void theFullScreenToolTogglesAndHomeHasNone() {

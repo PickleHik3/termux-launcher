@@ -875,25 +875,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return true;
     }
 
-    /**
-     * The window menu's Window size: tile {@code windowId} of the Workspace in front takes
-     * {@code fraction} of its split (a third, a half, two thirds), or with 1 pushes its neighbour
-     * aside ({@link Bays#withSize}); false when nothing changed.
-     */
-    public boolean setWindowWidth(long windowId, float fraction) {
-        if (mDestroyed) return false;
-        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
-        Bays.State state = workspace == null ? null : mBays.get(workspace);
-        if (state == null) return false;
-        if (mView.isResizingGap()) endDragOnChange();
-        Bays.State next = Bays.withSize(state, windowId, fraction, metrics());
-        if (next == state) return false;
-        mBays.put(workspace, next);
-        render();
-        scheduleSave();
-        return true;
-    }
-
     /** Whether the screen is in landscape: the width a new window opens at. */
     public boolean landscapeNow() {
         return screenLandscape();
@@ -2939,11 +2920,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** The system asked for memory at {@code level}: the pictures trim to it. */
     public void trimPictures(int level) {
         mPictures.trim(level);
-    }
-
-    /** Hears each picture as it arrives (an open Switcher shows it). */
-    public void setPictureArrival(@Nullable java.util.function.LongConsumer arrival) {
-        mPictures.setArrival(arrival);
     }
 
     // ---- rendering -------------------------------------------------------------------------------
