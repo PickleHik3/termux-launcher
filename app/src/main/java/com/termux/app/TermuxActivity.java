@@ -39301,11 +39301,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                 return mPaneWallController.lendDisplayWindow();
                             }
                             @Override public void focus(boolean focused) {
+                                // The keyboard stays as it was across a focus change between
+                                // windows, typing through the focused window's route.
                                 if (focused) {
+                                    boolean launcherUp = mInAppKeyboard != null && mInAppKeyboard.isVisible()
+                                        && !mTouchpad.isDisplayTouchpadFrame();
                                     mDisplayPages.attach();
+                                    if (com.termux.app.x11.DisplayKeyboardCarry.phoneTakesOver(launcherUp,
+                                            mDisplayKeys.displayTakesSystemKeyboard())) {
+                                        mDisplayKeys.applyDisplaySystemKeyboard(true);
+                                    }
                                 } else {
+                                    boolean phoneUp = mDisplayKeys.isDisplaySystemKeyboardUp() && isImeVisible();
                                     mDisplayPages.releaseFocus();
                                     restoreInAppKeyboardTypingClaim();
+                                    if (com.termux.app.x11.DisplayKeyboardCarry.launcherTakesOver(phoneUp,
+                                            mTilingDesktop != null && mTilingDesktop.frontKind() != null,
+                                            mInAppKeyboard != null && mInAppKeyboard.isEnabled())) {
+                                        mDisplayKeys.hideDisplaySystemKeyboard();
+                                        mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard
+                                            .TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                                    }
                                 }
                             }
                             @Override public void parked() {
@@ -40998,6 +41014,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                     .HideReason.USER_EVENT);
             }
+        }
+
+        @Override public void onHomeFloatFocusHandedOver() {
+            // Another window of the desktop took the focus: the keyboard stays as it was.
+            refreshExtraKeySet(true);
         }
 
         @Override public void onHomeFloatTurnedAway() {

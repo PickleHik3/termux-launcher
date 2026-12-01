@@ -3708,6 +3708,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
             if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
                 if (focusedFloat != hosted) panes.focusHomeFloat(hosted);
+            } else if (oursFocused && window != null) {
+                // Another window takes the focus: the keyboard stays as it is and types there.
+                panes.handHomeFloatFocusToWindow();
             } else if (oursFocused) {
                 panes.releaseHomeFloatFocus();
             }
