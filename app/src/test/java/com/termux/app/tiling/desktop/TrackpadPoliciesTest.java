@@ -99,54 +99,105 @@ public class TrackpadPoliciesTest {
 
     // ---- CursorTarget ----------------------------------------------------------------------------
 
+    /**
+     * Two tiles side by side with a gap's strip between them, tile 1's pill at its top middle, and a
+     * Float (strip 20, edges 10, corner 30) over both.
+     */
     private static CursorTarget.Scene scene() {
         CursorTarget.Scene s = new CursorTarget.Scene();
-        s.minHeaderPx = 24f;
-        s.addWindow(1L, 0f, 0f, 100f, 200f, 30f, false);
-        s.addWindow(2L, 108f, 0f, 208f, 200f, 10f, false);
+        s.floatStripPx = 20f;
+        s.floatEdgePx = 10f;
+        s.floatCornerPx = 30f;
+        s.addWindow(1L, 0f, 0f, 100f, 200f);
+        s.addWindow(2L, 108f, 0f, 208f, 200f);
+        s.addHeader(1L, 30f, 0f, 70f, 12f, 0f, 0f);
         s.addGap(96f, 0f, 112f, 200f, true);
-        s.addWindow(3L, 50f, 50f, 150f, 150f, 20f, true);
+        s.addFloat(3L, 50f, 50f, 150f, 150f);
         return s;
     }
 
     @Test
-    public void floatsComeFirstThenGapsThenTiles() {
+    public void floatsComeFirstThenPillsThenGapsThenTiles() {
         CursorTarget.Scene s = scene();
         CursorTarget.Result r = new CursorTarget.Result();
         CursorTarget.at(s, 100f, 100f, r);
         assertEquals(3L, r.windowId);
         assertEquals(CursorTarget.Part.BODY, r.part);
-        assertEquals(50f, r.localX, 0f);
+        assertEquals("the body is the content's, under the strip", 30f, r.localY, 0f);
         CursorTarget.at(s, 100f, 10f, r);
         assertEquals(CursorTarget.Part.GAP_EW, r.part);
+        CursorTarget.at(s, 50f, 5f, r);
+        assertEquals("the pill, window-local", CursorTarget.Part.HEADER, r.part);
+        assertEquals(1L, r.windowId);
+        assertEquals(50f, r.localX, 0f);
         CursorTarget.at(s, 20f, 180f, r);
         assertEquals(1L, r.windowId);
+        assertEquals(CursorTarget.Part.BODY, r.part);
         CursorTarget.at(s, 300f, 10f, r);
         assertEquals(CursorTarget.Part.NONE, r.part);
         assertEquals(CursorTarget.NO_WINDOW, r.windowId);
     }
 
     @Test
-    public void aThinTopBarStillHitsAtLeastTheMinimum() {
-        CursorTarget.Scene s = scene();
+    public void aPillOverAGapsStripIsThePills() {
+        CursorTarget.Scene s = new CursorTarget.Scene();
+        s.addWindow(1L, 0f, 100f, 200f, 300f);
+        s.addHeader(1L, 80f, 90f, 120f, 110f, 0f, 100f);
+        s.addGap(0f, 88f, 200f, 112f, false);
         CursorTarget.Result r = new CursorTarget.Result();
-        CursorTarget.at(s, 150f, 20f, r);
-        assertEquals(2L, r.windowId);
+        CursorTarget.at(s, 100f, 95f, r);
         assertEquals(CursorTarget.Part.HEADER, r.part);
-        CursorTarget.at(s, 150f, 30f, r);
-        assertEquals(CursorTarget.Part.BODY, r.part);
+        CursorTarget.at(s, 20f, 95f, r);
+        assertEquals("beside the pill the gap keeps its strip", CursorTarget.Part.GAP_NS, r.part);
     }
 
     @Test
-    public void theSceneGrowsWithoutLosingWindows() {
+    public void aFloatsStripEdgesAndCornerAreItsOwn() {
+        CursorTarget.Scene s = scene();
+        CursorTarget.Result r = new CursorTarget.Result();
+        CursorTarget.at(s, 100f, 55f, r);
+        assertEquals("the name strip moves it", CursorTarget.Part.FLOAT_EDGE, r.part);
+        assertEquals(3L, r.windowId);
+        CursorTarget.at(s, 52f, 100f, r);
+        assertEquals("the side band moves it", CursorTarget.Part.FLOAT_EDGE, r.part);
+        CursorTarget.at(s, 100f, 145f, r);
+        assertEquals("the bottom band moves it", CursorTarget.Part.FLOAT_EDGE, r.part);
+        CursorTarget.at(s, 145f, 145f, r);
+        assertEquals("the corner sizes it", CursorTarget.Part.FLOAT_CORNER, r.part);
+    }
+
+    @Test
+    public void theLastFloatAddedIsOnTop() {
+        CursorTarget.Scene s = scene();
+        s.addFloat(4L, 90f, 90f, 190f, 190f);
+        CursorTarget.Result r = new CursorTarget.Result();
+        CursorTarget.at(s, 120f, 120f, r);
+        assertEquals(4L, r.windowId);
+    }
+
+    @Test
+    public void onlyAWindowsBodyIsNotChrome() {
+        for (CursorTarget.Part part : CursorTarget.Part.values()) {
+            assertEquals(part.name(), part != CursorTarget.Part.BODY, CursorTarget.isChrome(part));
+        }
+    }
+
+    @Test
+    public void theSceneGrowsWithoutLosingAnything() {
         CursorTarget.Scene s = new CursorTarget.Scene();
-        for (int i = 0; i < 20; i++) s.addWindow(i, i * 10f, 0f, i * 10f + 10f, 10f, 0f, false);
+        for (int i = 0; i < 20; i++) s.addWindow(i, i * 10f, 0f, i * 10f + 10f, 10f);
         for (int i = 0; i < 9; i++) s.addGap(0f, 100f + i, 1f, 101f + i, false);
+        for (int i = 0; i < 9; i++) s.addHeader(100 + i, 500f + i, 0f, 501f + i, 1f, 0f, 0f);
+        for (int i = 0; i < 9; i++) s.addFloat(200 + i, 600f + i * 100f, 0f, 650f + i * 100f, 50f);
         CursorTarget.Result r = new CursorTarget.Result();
         CursorTarget.at(s, 195f, 5f, r);
         assertEquals(19L, r.windowId);
         CursorTarget.at(s, 0f, 108.5f, r);
         assertEquals(CursorTarget.Part.GAP_NS, r.part);
+        CursorTarget.at(s, 508.5f, 0.5f, r);
+        assertEquals(108L, r.windowId);
+        CursorTarget.at(s, 1425f, 25f, r);
+        assertEquals(208L, r.windowId);
     }
 
     // ---- CursorShapePolicy and CursorShape -------------------------------------------------------
@@ -165,6 +216,25 @@ public class TrackpadPoliciesTest {
         assertEquals(CursorShape.CROSSHAIR, CursorShapePolicy.choose(CursorTarget.Part.BODY, false, l, false, CursorShape.CROSSHAIR, false, false));
         assertEquals(CursorShape.DEFAULT, CursorShapePolicy.choose(CursorTarget.Part.BODY, false, l, false, null, false, false));
         assertEquals(CursorShape.PRESSED, CursorShapePolicy.choose(CursorTarget.Part.NONE, false, l, false, null, false, true));
+    }
+
+    @Test
+    public void theChromeShowsWhatAPressThereDoes() {
+        CursorShapePolicy.Content o = CursorShapePolicy.Content.OTHER;
+        assertEquals(CursorShape.RESIZE_NWSE, CursorShapePolicy.choose(CursorTarget.Part.FLOAT_CORNER, false, o, false, null, false, false));
+        assertEquals(CursorShape.MOVE, CursorShapePolicy.choose(CursorTarget.Part.FLOAT_EDGE, false, o, false, null, false, false));
+        assertEquals("held, a Float's strip still shows the move", CursorShape.MOVE,
+            CursorShapePolicy.choose(CursorTarget.Part.FLOAT_EDGE, false, o, false, null, false, true));
+        assertEquals("held, a gap still shows the resize", CursorShape.RESIZE_EW,
+            CursorShapePolicy.choose(CursorTarget.Part.GAP_EW, false, o, false, null, false, true));
+        assertEquals("a pill or a tab held is gripped", CursorShape.GRABBING,
+            CursorShapePolicy.choose(CursorTarget.Part.HEADER, true, o, false, null, false, true));
+        assertEquals("a pill's control is pressed like a button", CursorShape.PRESSED,
+            CursorShapePolicy.choose(CursorTarget.Part.HEADER, false, o, false, null, false, true));
+        assertEquals("the air round the windows", CursorShape.DEFAULT,
+            CursorShapePolicy.choose(CursorTarget.Part.NONE, false, o, false, null, false, false));
+        assertEquals("a carry wins over a gap", CursorShape.GRABBING,
+            CursorShapePolicy.choose(CursorTarget.Part.GAP_NS, false, o, false, null, true, false));
     }
 
     @Test

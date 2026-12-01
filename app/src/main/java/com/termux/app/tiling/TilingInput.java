@@ -361,19 +361,18 @@ public final class TilingInput {
         float px = x - roomLeft + scroll;
         float py = y - roomTop;
         if (inAnyRect(px, py, pills, pillCount)) return Zone.NONE;
-        float half = Math.max(0f, stripPx) / 2f;
         for (int i = 0; i < edges.size(); i++) {
             Bays.Edge e = edges.get(i);
             if (e.horizontal) {
                 float mid = (e.top + e.bottom) / 2f;
-                float reach = Math.max(half, (e.bottom - e.top) / 2f);
+                float reach = edgeReach(e, stripPx);
                 if (px >= e.left && px < e.right && py >= mid - reach && py < mid + reach) {
                     return new Zone(Zone.Kind.EDGE, py < mid ? BorderDrag.Border.TOP : BorderDrag.Border.BOTTOM, i,
                         x, roomTop + mid);
                 }
             } else {
                 float mid = (e.left + e.right) / 2f;
-                float reach = Math.max(half, (e.right - e.left) / 2f);
+                float reach = edgeReach(e, stripPx);
                 if (py >= e.top && py < e.bottom && px >= mid - reach && px < mid + reach) {
                     return new Zone(Zone.Kind.EDGE, px < mid ? BorderDrag.Border.LEFT : BorderDrag.Border.RIGHT, i,
                         roomLeft + mid - scroll, y);
@@ -381,6 +380,33 @@ public final class TilingInput {
             }
         }
         return Zone.NONE;
+    }
+
+    /** How far either side of edge {@code e}'s middle its touch strip reaches: half the strip, or the whole gap. */
+    private static float edgeReach(@NonNull Bays.Edge e, float stripPx) {
+        float half = Math.max(0f, stripPx) / 2f;
+        return Math.max(half, (e.horizontal ? e.bottom - e.top : e.right - e.left) / 2f);
+    }
+
+    /**
+     * The touch strip {@link #edgeZoneAt} gives edge {@code e}, in the edges' coordinates, into
+     * {@code out} as {left, top, right, bottom}: what the Workspace cursor shows as a resize.
+     */
+    public static void edgeStrip(@NonNull Bays.Edge e, float stripPx, @NonNull float[] out) {
+        float reach = edgeReach(e, stripPx);
+        if (e.horizontal) {
+            float mid = (e.top + e.bottom) / 2f;
+            out[0] = e.left;
+            out[1] = mid - reach;
+            out[2] = e.right;
+            out[3] = mid + reach;
+        } else {
+            float mid = (e.left + e.right) / 2f;
+            out[0] = mid - reach;
+            out[1] = e.top;
+            out[2] = mid + reach;
+            out[3] = e.bottom;
+        }
     }
 
     private static boolean inAnyRect(float x, float y, @Nullable float[] rects, int count) {

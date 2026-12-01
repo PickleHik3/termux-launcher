@@ -116,6 +116,13 @@ final class TrackpadGesture {
         return true;
     }
 
+    /** Puts the cursor at ({@code x}, {@code y}), kept inside the area: where a test starts it. */
+    void warpTo(float x, float y) {
+        mPlaced = true;
+        mX = clampX(x);
+        mY = clampY(y);
+    }
+
     float x() {
         return mX;
     }

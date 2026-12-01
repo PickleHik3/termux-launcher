@@ -3591,4 +3591,218 @@ public class TilingDesktopTest {
         assertTrue("asked at no blur too, so its entry is let go", asked.contains(0));
         assertNull(frame(desktop, 1).getBackground());
     }
+
+    // ---- the Workspace cursor on the chrome: a finger's touch, handed through the views -------------
+
+    /** Workspace Trackpad mode on over the Workspace in front: the cursor's hands. */
+    @NonNull private static WorkspaceTrackpad trackpadOn(@NonNull TilingDesktop desktop) {
+        assertTrue(desktop.toggleFrontMouseMode());
+        idle();
+        WorkspaceTrackpad trackpad = view(desktop).trackpad();
+        assertNotNull(trackpad);
+        assertTrue(trackpad.isActive());
+        return trackpad;
+    }
+
+    @Test public void theCursorDragsAnEdgeBetweenRowsAsAFingerDoes() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = view(desktop);
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        TilingDesktopView.WindowFrame bottom = frame(desktop, 2);
+        int[] topBefore = bounds(top);
+        int[] at = inRoot(bottom);
+        // Beside the bottom window's pill, just above its top: the edge's strip.
+        float x = at[0] + bottom.getWidth() / 4f;
+        float y = at[1] - 2f;
+
+        trackpad.warpForTest(x, y);
+        assertEquals("the cursor shows the edge resizes up and down", CursorShape.RESIZE_NS,
+            trackpad.shapeForTest());
+        long now = android.os.SystemClock.uptimeMillis();
+        trackpad.button(TrackpadGesture.LEFT, true, now);
+        for (int i = 1; i <= 5; i++) {
+            trackpad.moveForTest(x, y + 20f * i, now + 16L * i);
+            idle();
+        }
+        assertTrue("the edge's drag runs, its handle shows", view.showsGapHandle());
+        assertNotNull(view.gapHandleCentre());
+        assertEquals("the handle went with the cursor", y + 100f, view.gapHandleCentre()[1], 6f);
+        trackpad.button(TrackpadGesture.LEFT, false, now + 100L);
+        idle();
+
+        assertFalse(view.showsGapHandle());
+        assertEquals("the top window grew by the drag", topBefore[3] + 100, bounds(top)[3], 6);
+    }
+
+    @Test public void theModeGoingOffMidDragCancelsTheCursorsTouch() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = view(desktop);
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        TilingDesktopView.WindowFrame bottom = frame(desktop, 2);
+        int[] at = inRoot(bottom);
+        float x = at[0] + bottom.getWidth() / 4f;
+        float y = at[1] - 2f;
+        trackpad.warpForTest(x, y);
+        long now = android.os.SystemClock.uptimeMillis();
+        trackpad.button(TrackpadGesture.LEFT, true, now);
+        trackpad.moveForTest(x, y + 60f, now + 16L);
+        assertTrue(view.showsGapHandle());
+
+        assertTrue(desktop.toggleFrontMouseMode());
+        idle();
+
+        assertFalse("the drag ended with the touch", view.showsGapHandle());
+        assertFalse(trackpad.isActive());
+        // A later lift reaches nothing: the touch is over.
+        trackpad.button(TrackpadGesture.LEFT, false, now + 48L);
+        assertFalse(view.showsGapHandle());
+    }
+
+    @Test public void theCursorMovesAFloatByItsStripWithTheScreensTravelWhileTheFloatMovesUnderIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        desktop.stack().focusWindow(1);
+        idle();
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        int[] before = inRoot(floating);
+        float x = before[0] + floating.getWidth() / 2f;
+        float y = before[1] + 5f;
+        // Toward the screen's middle, so the room never stops it.
+        float sx = x < 500f ? 1f : -1f;
+        float sy = y < 1000f ? 1f : -1f;
+
+        trackpad.warpForTest(x, y);
+        assertEquals("the name strip shows it moves", CursorShape.MOVE, trackpad.shapeForTest());
+        long now = android.os.SystemClock.uptimeMillis();
+        trackpad.button(TrackpadGesture.LEFT, true, now);
+        // Three steps: well past the slop, short of the room's sides.
+        for (int i = 1; i <= 3; i++) {
+            trackpad.moveForTest(x + sx * 24f * i, y + sy * 32f * i, now + 16L * i);
+            // The Float is translated under the touch; the travel it reads stays the cursor's.
+            assertEquals("step " + i, sx * 24f * i, floating.getTranslationX(), 1f);
+            assertEquals("step " + i, sy * 32f * i, floating.getTranslationY(), 1f);
+        }
+        trackpad.button(TrackpadGesture.LEFT, false, now + 100L);
+        idle();
+
+        int[] after = inRoot(floating);
+        assertEquals(before[0] + sx * 72f, after[0], 2f);
+        assertEquals(before[1] + sy * 96f, after[1], 2f);
+        assertEquals("laid out where it was dropped", 0f, floating.getTranslationX(), 0.01f);
+    }
+
+    @Test public void theCursorSizesAFloatByItsCorner() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_FLOAT));
+        desktop.stack().focusWindow(1);
+        idle();
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        int widthBefore = floating.getWidth();
+        int[] at = inRoot(floating);
+        float x = at[0] + floating.getWidth() - 4f;
+        float y = at[1] + floating.getHeight() - 4f;
+
+        trackpad.warpForTest(x, y);
+        assertEquals(CursorShape.RESIZE_NWSE, trackpad.shapeForTest());
+        long now = android.os.SystemClock.uptimeMillis();
+        trackpad.button(TrackpadGesture.LEFT, true, now);
+        for (int i = 1; i <= 4; i++) trackpad.moveForTest(x - 15f * i, y, now + 16L * i);
+        trackpad.button(TrackpadGesture.LEFT, false, now + 100L);
+        idle();
+
+        assertEquals("narrower by the drag", widthBefore - 60, floating.getWidth(), 2);
+    }
+
+    @Test public void aRightClickOnAPillPicksItsWindowUpAndAClickPutsItDown() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = view(desktop);
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        assertTrue("a tile wears its pill", top.hasTabBar());
+        int[] at = inRoot(top);
+        trackpad.warpForTest(at[0] + top.getWidth() / 2f, at[1] + 4f);
+        assertEquals("over the pill, a hand", CursorShape.GRAB, trackpad.shapeForTest());
+        long now = android.os.SystemClock.uptimeMillis();
+
+        trackpad.button(TrackpadGesture.RIGHT, true, now);
+        trackpad.button(TrackpadGesture.RIGHT, false, now);
+        idle();
+
+        assertTrue("picked up at once, as a long press does", view.trackpadCarrying());
+        assertEquals(TilingDesktopView.CARRIED_ALPHA, top.getAlpha(), 0.001f);
+        assertEquals(CursorShape.GRABBING, trackpad.shapeForTest());
+
+        trackpad.button(TrackpadGesture.LEFT, true, now + 500L);
+        trackpad.button(TrackpadGesture.LEFT, false, now + 500L);
+        idle();
+
+        assertFalse("the click put it down", view.trackpadCarrying());
+        assertFalse(desktop.isNavigating());
+        assertEquals(1f, frame(desktop, 1).getAlpha(), 0.001f);
+    }
+
+    @Test public void aClickOnAPillOpensItAsATapDoes() {
+        TilingDesktop desktop = twoRows();
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        int[] at = inRoot(top);
+        float x = at[0] + top.getWidth() / 2f;
+        float y = at[1] + 4f;
+        trackpad.warpForTest(x, y);
+        long now = android.os.SystemClock.uptimeMillis();
+        trackpad.button(TrackpadGesture.LEFT, true, now);
+        trackpad.button(TrackpadGesture.LEFT, false, now);
+        idle();
+
+        assertEquals("the pill's own tap took the window", 1, desktop.stack().focusedWindowId());
+        assertEquals("and opened it: its controls stand where the pill was", TabStripLayout.ON_CONTROL,
+            top.mTabBar.partAt(top.getWidth() / 2f));
+    }
+
+    @Test public void aSidewaysScrollOverTheChromePansTheColumns() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView view = view(desktop);
+        WorkspaceTrackpad trackpad = trackpadOn(desktop);
+        long focused = desktop.stack().focusedWindowId();
+        TilingDesktopView.WindowFrame shown = frame(desktop, focused);
+        TilingDesktopView.Page page = pageOf(shown);
+        assertNotNull(page);
+        // The focused window's pill: chrome, as a gap or the air is.
+        int[] at = inRoot(shown);
+        trackpad.warpForTest(at[0] + shown.getWidth() / 2f, at[1] + 4f);
+        assertEquals(CursorShape.GRAB, trackpad.shapeForTest());
+        float before = page.mStrip.getTranslationX();
+
+        long now = android.os.SystemClock.uptimeMillis();
+        trackpad.scroll(0f, 60f, now);
+        assertEquals("up and down does nothing there", before, page.mStrip.getTranslationX(), 0.01f);
+        trackpad.scroll(0f, 0f, now + 16L);
+        trackpad.scroll(-120f, 0f, now + 32L);
+        trackpad.scroll(-120f, 0f, now + 48L);
+        assertTrue("the strip slid toward the earlier columns", page.mStrip.getTranslationX() > before);
+        assertTrue(view.pointerPanning());
+        float slid = page.mStrip.getTranslationX();
+
+        trackpad.scroll(0f, 0f, now + 64L);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1000L));
+
+        assertFalse(view.pointerPanning());
+        assertTrue("released, it settled on a window", page.mStrip.getTranslationX() != slid
+            || desktop.stack().focusedWindowId() != focused);
+        assertTrue("no carry, no navigation mode", !desktop.isNavigating());
+    }
 }
