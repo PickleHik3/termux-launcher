@@ -152,7 +152,8 @@ public final class TerlSettingsTree {
 
     /** Terl's own pages, linked from a group as v1's are, each with its title. */
     public static boolean isTerlPage(@Nullable String page) {
-        return BINDINGS_PAGE.equals(page) || FREE_ASSISTANT_PAGE.equals(page);
+        return BINDINGS_PAGE.equals(page) || FREE_ASSISTANT_PAGE.equals(page)
+            || TerlChangedFragment.class.getName().equals(page);
     }
 
     private static final Map<Group, List<Item>> ITEMS = new EnumMap<>(Group.class);
@@ -330,6 +331,9 @@ public final class TerlSettingsTree {
             R.string.settings_destination_advanced_diagnostics_summary);
         link(SETTINGS + "AboutSupportPreferencesFragment",
             R.string.settings_destination_about_support_summary);
+        // The settings that differ from their defaults, shown before a reset (#507).
+        link(TerlChangedFragment.class.getName(), R.string.terl_settings_changed_row_title,
+            R.string.terl_settings_changed_row_summary);
     }
 
     /** The key of System's Tips row (#443): a row of its own, not a declared setting. */
