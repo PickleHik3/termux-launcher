@@ -16749,7 +16749,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The Control bar card's settings, written where Settings writes them (the bar's preference
+     * The Dock card's settings, written where Settings writes them (the bar's preference
      * listener then reads, lays out and dresses the bar again). Home's Drawer tool is the
      * {@code terl.drawer_tool} setting.
      */
@@ -38875,7 +38875,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             // The tools a place holds, the margin and the rail's side: the bar is read, laid out and
-            // dressed again (the Control bar card writes them, as Settings and launcherctl do).
+            // dressed again (the Dock card writes them, as Settings and launcherctl do).
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX.equals(key)) {
@@ -38911,7 +38911,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mChrome != null) mChrome.onArrangementChanged();
                 });
             }
-            // Any of the bar's settings written from outside shows on the open Control bar card.
+            // Any of the bar's settings written from outside shows on the open Dock card.
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)

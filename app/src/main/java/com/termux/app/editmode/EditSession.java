@@ -110,7 +110,7 @@ public final class EditSession {
     }
 
     /**
-     * The control bar's settings the Control bar card changes beside the look: its margin, the
+     * The control bar's settings the Dock card changes beside the look: its margin, the
      * reading slot, the rail's side in landscape, and the tools each place holds, in order. The
      * Drawer tool is one of Home's tools. Opacity and Blur are the look store's ({@code control-bar}).
      */
@@ -498,7 +498,7 @@ public final class EditSession {
         return new EditSession(store, launcher, wallpaper, home, bar, null);
     }
 
-    /** As above, and the Windows card's {@link Keyed} settings too. */
+    /** As above, and the Workspace card's {@link Keyed} settings too. */
     @NonNull
     public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher,
                                     @Nullable Wallpaper wallpaper, @Nullable Home home,
@@ -846,7 +846,7 @@ public final class EditSession {
         return restore(saved, store, launcher, wallpaper, home, bar, null);
     }
 
-    /** As above, with the Windows card's {@link Keyed} settings too. */
+    /** As above, with the Workspace card's {@link Keyed} settings too. */
     @Nullable
     public static EditSession restore(@NonNull String saved, @NonNull TerlLookStore store,
                                       @Nullable Launcher launcher, @Nullable Wallpaper wallpaper,

@@ -14,7 +14,7 @@ import static org.junit.Assert.assertTrue;
 public class EditOutlinesTest {
 
     private static final EditOutlines.Labels LABELS =
-        new EditOutlines.Labels("Wallpaper", "Home", "Control bar", "Keyboard");
+        new EditOutlines.Labels("Wallpaper", "Home", "Dock", "Keyboard");
     private static final EditOutlines.Box SCREEN = new EditOutlines.Box(0, 0, 400, 800);
     private static final EditOutlines.Box BAR = new EditOutlines.Box(8, 700, 392, 780);
 
@@ -39,7 +39,7 @@ public class EditOutlinesTest {
     @Test
     public void onHomeTheFrameHomeAndTheBarAreLabelled() {
         List<EditOutlines.Outline> outlines = EditOutlines.of(home(null), LABELS, null);
-        assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Control bar", surfaces(outlines));
+        assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Dock", surfaces(outlines));
         // The prototype's insets: the frame 3dp in, Home 10/12/10/18 in from its page.
         assertEquals(new EditOutlines.Box(3, 3, 397, 797), outlines.get(0).box);
         assertEquals(EditOutlines.LabelAt.CHIP, outlines.get(0).labelAt);
@@ -53,7 +53,7 @@ public class EditOutlinesTest {
     public void theKeyboardUpIsLabelledToo() {
         EditOutlines.Box keyboard = new EditOutlines.Box(0, 500, 400, 690);
         List<EditOutlines.Outline> outlines = EditOutlines.of(home(keyboard), LABELS, null);
-        assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Control bar KEYBOARD:Keyboard", surfaces(outlines));
+        assertEquals("WALLPAPER:Wallpaper HOME:Home BAR:Dock KEYBOARD:Keyboard", surfaces(outlines));
     }
 
     @Test
@@ -63,7 +63,7 @@ public class EditOutlinesTest {
             new EditOutlines.Window(new EditOutlines.Box(208, 40, 600, 690), 14f, "vim"),
             new EditOutlines.Window(new EditOutlines.Box(-300, 40, -8, 690), 14f, "gone")), LABELS, null);
         assertEquals("a window off screen has none; one half on is clipped",
-            "WALLPAPER:Wallpaper WINDOW:fish WINDOW:vim BAR:Control bar", surfaces(outlines));
+            "WALLPAPER:Wallpaper WINDOW:fish WINDOW:vim BAR:Dock", surfaces(outlines));
         assertEquals(new EditOutlines.Box(208, 40, 400, 690), outlines.get(2).box);
         assertEquals(14f, outlines.get(1).radiusPx, 0f);
     }

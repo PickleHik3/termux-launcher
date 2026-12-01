@@ -11,13 +11,14 @@
     <string name="editor_chip_kind_terminal">Terminal pages</string>
     <string name="editor_chip_kind_display">Display pages</string>
     <string name="editor_chip_kind_assistant">Assistant page</string>
-    <string name="editor_chip_all_glass">All glass</string>
+    <!-- The element chip's "no element": every glass surface, named Global (#482). -->
+    <string name="editor_chip_all_glass">Global</string>
     <string name="editor_element_widgets">Widgets</string>
     <!-- A row's name with where its value comes from, as accessibility reads the row. -->
     <!-- The caption of a row's long-press menu: the row, then where its value comes from. -->
     <!-- An element on one page, e.g. "Dock on Home". -->
     <string name="editor_source_element_on_page">%1$s on %2$s</string>
     <!-- An element on every page, e.g. "Dock everywhere". -->
-    <!-- Under Margin and Vibrancy, which every glass shares. -->
-    <string name="editor_row_all_glass_only">Applies to all glass</string>
+    <!-- Under Margin and Vibrancy, which every surface shares. -->
+    <string name="editor_row_all_glass_only">Applies to every surface</string>
 </resources>
