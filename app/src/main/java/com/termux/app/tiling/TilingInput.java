@@ -339,6 +339,20 @@ public final class TilingInput {
     public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
                                   float roomLeft, float roomTop, float roomRight, float roomBottom,
                                   @NonNull List<Bays.Edge> edges, float scroll, float stripPx) {
+        return edgeZoneAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom, edges, scroll,
+            stripPx, null, 0);
+    }
+
+    /**
+     * As {@link #edgeZoneAt} with the windows' pills: {@code pills} holds {@code pillCount} touch
+     * rectangles (left, top, right, bottom each, in the edges' coordinates). A press inside one is
+     * the pill's, never an edge's: the gap keeps the rest of its strip. Null-tolerant.
+     */
+    @NonNull
+    public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
+                                  float roomLeft, float roomTop, float roomRight, float roomBottom,
+                                  @NonNull List<Bays.Edge> edges, float scroll, float stripPx,
+                                  @Nullable float[] pills, int pillCount) {
         BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom);
         if (border != BorderDrag.Border.NONE) return new Zone(Zone.Kind.OUTER, border, -1, 0f, 0f);
         if (x < roomLeft || x >= roomRight || y < roomTop || y >= roomBottom || y < top || y >= bottom) {
@@ -346,6 +360,7 @@ public final class TilingInput {
         }
         float px = x - roomLeft + scroll;
         float py = y - roomTop;
+        if (inAnyRect(px, py, pills, pillCount)) return Zone.NONE;
         float half = Math.max(0f, stripPx) / 2f;
         for (int i = 0; i < edges.size(); i++) {
             Bays.Edge e = edges.get(i);
@@ -366,6 +381,15 @@ public final class TilingInput {
             }
         }
         return Zone.NONE;
+    }
+
+    private static boolean inAnyRect(float x, float y, @Nullable float[] rects, int count) {
+        if (rects == null) return false;
+        int n = Math.min(count, rects.length / 4);
+        for (int i = 0; i < n; i++) {
+            if (x >= rects[i * 4] && x < rects[i * 4 + 2] && y >= rects[i * 4 + 1] && y < rects[i * 4 + 3]) return true;
+        }
+        return false;
     }
 
     /** A press on edge {@code index} of the page's edges, on its {@code side}, as a drag or a double tap reaches the desktop. */

@@ -791,9 +791,33 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         List<Bays.Edge> edges = front == null ? java.util.Collections.<Bays.Edge>emptyList() : front.mEdges;
         float scroll = front == null ? 0f : -front.mStrip.getTranslationX();
+        int pills = front == null ? 0 : pillRectsOf(front);
         return TilingInput.edgeZoneAt(x, y, getWidth(), mInsetTop, getHeight() - mInsetBottom,
-            room.left, room.top, room.right, room.bottom, edges, scroll, TilingInput.GAP_STRIP_DP * mDensity);
+            room.left, room.top, room.right, room.bottom, edges, scroll, TilingInput.GAP_STRIP_DP * mDensity,
+            mPillRects, pills);
     }
+
+    /** The touch rectangles of {@code page}'s pills and tab bars, in strip coordinates, in {@link #mPillRects}. */
+    private int pillRectsOf(@NonNull Page page) {
+        int need = page.mFrames.size() * 8;
+        if (mPillRects.length < need) mPillRects = new float[need];
+        int n = 0;
+        for (WindowFrame frame : page.mFrames.values()) {
+            if (!frame.hasTabBar() || frame.getVisibility() != VISIBLE) continue;
+            int k = frame.mTabBar.touchRects(frame.getWidth(), mPillRects, n * 4);
+            for (int i = 0; i < k; i++) {
+                int at = (n + i) * 4;
+                mPillRects[at] += frame.getLeft();
+                mPillRects[at + 2] += frame.getLeft();
+                mPillRects[at + 1] += frame.getTop();
+                mPillRects[at + 3] += frame.getTop();
+            }
+            n += k;
+        }
+        return n;
+    }
+
+    @NonNull private float[] mPillRects = new float[0];
 
     /**
      * Listens for a tap on any window (a tile, a Float or Home's Float, of any kind): while it
