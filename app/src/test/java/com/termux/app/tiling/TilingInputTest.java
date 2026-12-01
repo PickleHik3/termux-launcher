@@ -323,4 +323,41 @@ public class TilingInputTest {
         assertEquals(BorderDrag.Border.BOTTOM, other.side);
         assertFalse(TilingInput.isOuterEdge(TilingInput.zoneNone()));
     }
+
+    private static Bays.Edge edgeAt(boolean horizontal, float l, float t, float r, float b) {
+        return new Bays.Edge(0, new int[0], horizontal, l, t, r, b, true, new long[] {1}, new long[] {2}, 0f, 0f, 0f);
+    }
+
+    private static TilingInput.Zone zoneWithPills(List<Bays.Edge> edges, float x, float y, float[] pills) {
+        return TilingInput.edgeZoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f, pills,
+            pills.length / 4);
+    }
+
+    @Test
+    public void aPillUnderAGapIsThePillsNotTheGapsAndTheGapKeepsTheRestOfItsStrip() {
+        // A T: a gap of 8 across the room at 900..908 (room coordinates), a window under it from 908.
+        List<Bays.Edge> edges = java.util.Collections.singletonList(edgeAt(true, 0f, 900f, 938f, 908f));
+        // The pill's touch rectangle: 96 wide, 22 deep, centred on the window under the gap.
+        float[] pill = {421f, 908f, 517f, 930f};
+        float x = 31f + 469f;
+        float y = 81f + 910f;
+        assertEquals(TilingInput.Zone.Kind.EDGE, TilingInput.edgeZoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f,
+            1929f, edges, 0f, 24f).kind);
+        assertEquals("on the pill the window wins", TilingInput.Zone.Kind.CONTENT, zoneWithPills(edges, x, y, pill).kind);
+        assertEquals("above the pill the gap still holds", TilingInput.Zone.Kind.EDGE,
+            zoneWithPills(edges, x, 81f + 903f, pill).kind);
+        assertEquals("beside the pill the gap still holds", TilingInput.Zone.Kind.EDGE,
+            zoneWithPills(edges, 31f + 100f, y, pill).kind);
+    }
+
+    @Test
+    public void aNarrowPillOverAVerticalGapIsThePillsToo() {
+        List<Bays.Edge> edges = java.util.Collections.singletonList(edgeAt(false, 300f, 0f, 308f, 1800f));
+        float[] pill = {250f, 0f, 346f, 22f};
+        assertEquals(TilingInput.Zone.Kind.CONTENT, zoneWithPills(edges, 31f + 304f, 81f + 10f, pill).kind);
+        assertEquals(TilingInput.Zone.Kind.EDGE, zoneWithPills(edges, 31f + 304f, 81f + 200f, pill).kind);
+        assertEquals("no pills, no change", TilingInput.Zone.Kind.EDGE,
+            TilingInput.edgeZoneAt(31f + 304f, 81f + 10f, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f,
+                null, 0).kind);
+    }
 }

@@ -515,6 +515,34 @@ final class TilingTabStrip {
         return y >= 0f && y < TabStripLayout.heightPx(mDensity, mFontScale);
     }
 
+    /**
+     * Writes the rectangles {@link #takesTouch} answers for, in frame coordinates, into {@code out}
+     * from {@code at} (left, top, right, bottom each, room for two); returns how many (0 to 2).
+     */
+    int touchRects(float width, @NonNull float[] out, int at) {
+        if (mTabs.isEmpty()) return 0;
+        int n = 0;
+        if (mOpen) {
+            WindowPill.Box c = capsule(width);
+            put(out, at, c.left, c.top, c.right, c.bottom);
+            n++;
+        }
+        if (pill()) {
+            WindowPill.Box r = WindowPill.resting(width, mDensity);
+            put(out, at + n * 4, r.left, r.top, r.right, r.bottom);
+        } else {
+            put(out, at + n * 4, 0f, 0f, width, TabStripLayout.heightPx(mDensity, mFontScale));
+        }
+        return n + 1;
+    }
+
+    private static void put(float[] out, int at, float l, float t, float r, float b) {
+        out[at] = l;
+        out[at + 1] = t;
+        out[at + 2] = r;
+        out[at + 3] = b;
+    }
+
     /** What frame x lies on, at the band's height: a control, a tab, the grip (pill or free bar), or nothing. */
     private int partAt(float x, @NonNull int[] index) {
         index[0] = -1;

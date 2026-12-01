@@ -124,9 +124,14 @@ final class WindowPill {
     /** Whether a touch going down at ({@code x}, {@code y}) is the pill's (resting or {@code open}). */
     static boolean takesTouch(boolean open, float width, float x, float y, float density) {
         if (open) return expanded(width, density).contains(x, y);
+        return resting(width, density).contains(x, y);
+    }
+
+    /** The resting pill's touch rectangle in a frame {@code width} wide: its top band, centred. */
+    static Box resting(float width, float density) {
         float half = TOUCH_WIDTH_DP * density / 2f;
         float cx = Math.max(0f, width) / 2f;
-        return y >= 0f && y < TOUCH_HEIGHT_DP * density / 2f && x >= cx - half && x < cx + half;
+        return new Box(cx - half, 0f, cx + half, TOUCH_HEIGHT_DP * density / 2f);
     }
 
     /** The band along the top a pill may take touches in, px: the capsule's, the larger of the two. */
