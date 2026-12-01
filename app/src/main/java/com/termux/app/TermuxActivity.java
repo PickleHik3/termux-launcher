@@ -40015,9 +40015,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void open(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-            // Off Terl an app opens as the drawer opens it.
-            if (mTilingDesktop == null) com.termux.app.launcher.LauncherAppLauncher.launchEntry(TermuxActivity.this, entry);
-            else openOnDesktop(entry);
+            openOnDesktop(entry);
         }
 
         @Override public void openEditMode() {

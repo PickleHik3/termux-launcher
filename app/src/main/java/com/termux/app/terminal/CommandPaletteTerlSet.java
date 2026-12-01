@@ -271,8 +271,9 @@ final class CommandPaletteTerlSet {
 
     /**
      * Runs a row the Terl host owns: Edit look, All apps, and every app row (the bar's search and
-     * its strip open an app as the desktop does). False for any other row, and for an app the
-     * catalogue no longer has, which the caller hands to the dispatcher as before.
+     * its strip open an app as the desktop does). False for any other row, for an app row off the
+     * desktop (v1), and for an app the catalogue no longer has, which the caller hands to the
+     * dispatcher.
      */
     static boolean runHostRow(@NonNull CommandPaletteFilter.Entry entry,
                               @NonNull CommandPaletteTerlHost host, @NonNull AppLookup apps) {
@@ -284,7 +285,8 @@ final class CommandPaletteTerlSet {
             host.openDrawer();
             return true;
         }
-        if (!entry.isAppRow() || entry.arguments == null) return false;
+        // Off the desktop an app row is the dispatcher's app.launch, the one launch path there.
+        if (!host.desktopOn() || !entry.isAppRow() || entry.arguments == null) return false;
         String stableId = entry.arguments.optString("query", "");
         LauncherAppEntry app = stableId.isEmpty() ? null : apps.find(stableId);
         if (app == null) return false;
