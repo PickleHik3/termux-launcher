@@ -238,6 +238,36 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
+    public void overTheDisplayTheSpaceBarSwipeOpensTheBarsPaletteAndAnUnmatchedEnterWritesNothing() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        RecordingTerlHost terl = new RecordingTerlHost();
+        terl.desktop = true;
+        palette.setTerlHost(terl);
+
+        terl.front = CommandPaletteDoor.Front.DISPLAY;
+        // The space-bar swipe's tool, as the in-app keyboard over the Display hands it on.
+        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        assertTrue(palette.isOpen());
+        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
+        typeAndEnter(palette, "zqxjvwq");
+        assertFalse(palette.isOpen());
+        assertEquals("no shell is asked for, so nothing is written behind the Display", 0,
+            host.sessionAsks);
+
+        terl.front = CommandPaletteDoor.Front.TERMINAL;
+        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        typeAndEnter(palette, "zqxjvwq");
+        assertEquals("over a terminal pane the query goes to its shell", 1, host.sessionAsks);
+    }
+
+    private static void typeAndEnter(TerminalCommandPaletteController palette, String text) {
+        for (int i = 0; i < text.length(); i++) palette.handleSoftKeyboardCodePoint(text.charAt(i), false);
+        palette.handleHardwareKey(KeyEvent.KEYCODE_ENTER,
+            new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+    }
+
+    @Test
     public void overATerminalTheTerminalsRowsAreListedAndOverTheDisplayTheyAreNot() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
