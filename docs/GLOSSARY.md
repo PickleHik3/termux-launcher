@@ -198,7 +198,15 @@ _Control bar refinement (decided 2026-11-29, not built): superseded for the empt
 **Section switch**:
 The centred capsule at the top of the **Default drawer** with the two section names; a smaller
 capsule rides under the selected one, following the swipe. In code `AppDrawerSectionSwitchView`.
+In Terl's drawer sheet it stands inside the **drawer capsule** instead.
 _Avoid_: pill (the dictation pill), tabs, toggle
+
+**Drawer capsule**:
+Terl's drawer sheet's one capsule at the sheet's bottom: the search field on the left, the
+**section switch** on the right, or a round clear button while a query shows. It rides above the
+keyboard when one is up. In code `AppDrawerCapsuleLayout` (where it stands), drawn by the search
+pill with the switch and `AppDrawerCapsuleClearView` laid in it.
+_Avoid_: search bar (the stacked drawer's), toggle
 
 **App menu**:
 The card a long press on an app icon opens, on the dock, on Home or in the drawer: grouped rows
@@ -660,6 +668,16 @@ glyphs, minimize, maximize, close, and a chevron for the window menu; it closes 
 moment after the last touch. Dragging it picks the window up.
 _Avoid_: header, title bar, tab strip, grip, pill (alone)
 
+**Window pip** (tiling desktop, #486):
+A Workspace's mark for one **window** in the control bar: a round pip on one capsule track, in the
+style of the Home pages' numbers. A pip draws the whole tiling small, its own window's tile filled
+and the others as faint outlines; a window alone in the tiling, or one with no tile (minimised,
+floating), wears its app glyph. Past four tiles the outlines drop and the pip draws the tiling's
+frame with its own tile at its place. The focused window's pip is filled with the accent. A tap
+focuses the window; a hold opens its menu and carries it. Code: `WindowPips`, `TileMiniature`,
+`WindowPipDrawer` in `com.termux.app.controlbar`.
+_Avoid_: miniature (the bays drawn in their real shape, which pips replaced), dot, chip, pill (alone)
+
 **Keyboard pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The same pill on the launcher keyboard's top border. A swipe down on it hides the keyboard, a swipe
 up shows it, whatever the number of windows.
@@ -670,6 +688,13 @@ The keyboard's state after the user drags it down by the **keyboard pill**: tapp
 longer raises it. It ends with a swipe up on the keyboard pill, or when the launcher restarts.
 Only the user's own drag starts it.
 _Avoid_: hold (that is the system-IME Hold), locked, dismissed
+
+**Folded tabs** (tiling desktop, #487):
+With Settings › Workspace › When the keyboard opens set to Fold into tabs, the row of tabs above the
+dock while the keyboard is up: the focused **window** takes the room and every other window of the
+Workspace is one tab, numbered by its place. A tap swaps that window in; closing the keyboard puts
+every window back as it was. Fold into tabs is the default; Stay in place keeps the strips and slivers instead.
+_Avoid_: tab group (windows sharing one tile), tab strip, minimised
 
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time under a thin glass tab
@@ -1055,6 +1080,16 @@ scheme: primary, containers, outline and the rest. Chrome, the in-app keyboard a
 follow it, and it is exported to `~/.termux/material-colors.sh` and `.properties` for scripts. A
 keyboard swatch is either dynamic (follows the palette) or pinned (an explicit colour).
 _Avoid_: theme colours, dynamic colours (the keyboard's word for an unpinned swatch)
+
+**Physical surface**:
+The one look menus, popovers and raised pills wear instead of glass: a solid tonal fill from the
+theme's surface containers (Raised: `colorSurfaceContainerHigh`; Base: `colorSurfaceContainer`), a
+1 dp lit top edge, a faint rim and a real two-layer shadow. Never see-through and never blurred, so
+widgets and the clock under it never read through. It follows light, dark, Black, Material You and
+the scheme chrome through the Material roles. Built once in `com.termux.app.chrome.surface`
+(`PhysicalSurface` the pure spec, `PhysicalSurfaceViews` to dress a view and make its rows and
+dividers); the Home menu is its first user (#484).
+_Avoid_: solid glass, opaque glass, card glass
 
 **Plank**:
 A glass surface treated as a plank on a centre pivot: it tips toward the finger and springs back.

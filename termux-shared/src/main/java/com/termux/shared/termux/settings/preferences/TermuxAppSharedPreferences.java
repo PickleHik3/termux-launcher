@@ -945,6 +945,16 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_LINUX_OPACITY, v)), false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_KEYBOARD}: {@code stay} or {@code fold}. */
+    @NonNull
+    public String getTerlWindowsKeyboard() {
+        String v = SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY.equals(v)
+            ? TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY
+            : TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD;
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_RIM}. */
     public boolean isTerlWindowsRimShown() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_RIM,
