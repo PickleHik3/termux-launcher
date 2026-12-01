@@ -301,6 +301,9 @@ chips column are gone. **Decided.**
 - `controlbar/ThumbPills` (new): the pills around the thumb (column above the joystick, windows
   either side, how many fit), the group's shift at the edges, the hit test for a held tap.
   `ThumbPillsTest` over pong's portrait, a short keyboard-up room and a narrow rail room.
+  Replaced by `controlbar/SwitcherMap` (#495, the navigator map): places up and down, Home's pages
+  (the AI page left of Home 1, no longer a place above Home) and the picked Workspace's windows left
+  and right of each pill. `SwitcherMapTest`, `SwitcherNavigatorTest`.
 - `controlbar/JoystickSteps`: deflection, re-arm, repeat. `JoystickStepsTest`.
 - `controlbar/SwitcherGesture`: carry mode's travel steps, unlock and cancel band.
   `SwitcherGestureTest`.

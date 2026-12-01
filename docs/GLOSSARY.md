@@ -628,11 +628,16 @@ _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control 
 **Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
 mode; a quick flick steps one place (up, down) or one window (left, right) at once with a tick and a
-hint that fades; a hold brings up a joystick under the thumb with floating pills: the places as a
-short column above it, the picked place's windows either side, showing their **window pictures**
-when they have them. Each nudge steps one pill with a tick, lifting goes, Back cancels. A tap on the
-place badge opens the same pills for a tap; a mark dragged up carries its window to a place. It
-replaced the Workspace list. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+hint that fades; a hold brings up a joystick under the thumb with the navigator's map above it
+(#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
+name, the picked one larger with an accent outline; Home's row holds its pages left and right, the
+**AI page** (the Assistant) always left of Home 1 and never a place of its own; the picked
+Workspace's row holds its windows, drawn as the bar's window pips draw them, the showing one in the
+accent. Every pill stands on the physical surface. Each nudge steps one place or one stop with a
+tick, lifting goes, Back cancels. A tap on the place badge opens the same map for a tap; a mark
+dragged up carries its window to a place. It replaced the Workspace list. Spec:
+`project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
+(`SwitcherMap` lays the map out).
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
