@@ -4,8 +4,8 @@ import androidx.annotation.NonNull;
 
 /**
  * The px a widget's cells give it upright and turned, worked out before the screen ever turns
- * (ADR 0020 §12): one grid serves both orientations, so a provider is told both sizes at once,
- * as Launcher3's {@code WidgetSizes} does.
+ * (ADR 0020 §12, §13): a widget's spans are one layout's, its sizes each orientation's grid's, so
+ * a provider is told both sizes at once, as Launcher3's {@code WidgetSizes} does.
  *
  * <p>Portrait wall: the screen's short side across, its long side less the status bar and the
  * dock at the icon step ({@link WidgetGridCaps#portraitDockChromeDp}). Landscape wall on a phone
@@ -21,11 +21,22 @@ public final class WidgetOrientationCells {
     /** What the walls are worked out from; all in dp but the density. */
     public static final class Geometry {
         public final float screenWidthDp, screenHeightDp, statusBarDp, iconDp, edgeDp;
+        /** The portrait grid. */
         public final int columns, rows;
+        /** The landscape grid (ADR 0020 §13): the portrait one unless landscape has its own. */
+        public final int landscapeColumns, landscapeRows;
         public final float density;
 
+        /** One grid for both orientations. */
         public Geometry(float screenWidthDp, float screenHeightDp, float statusBarDp,
                         float iconDp, float edgeDp, int columns, int rows, float density) {
+            this(screenWidthDp, screenHeightDp, statusBarDp, iconDp, edgeDp, columns, rows,
+                columns, rows, density);
+        }
+
+        public Geometry(float screenWidthDp, float screenHeightDp, float statusBarDp,
+                        float iconDp, float edgeDp, int columns, int rows,
+                        int landscapeColumns, int landscapeRows, float density) {
             this.screenWidthDp = screenWidthDp;
             this.screenHeightDp = screenHeightDp;
             this.statusBarDp = statusBarDp;
@@ -33,6 +44,8 @@ public final class WidgetOrientationCells {
             this.edgeDp = edgeDp;
             this.columns = columns;
             this.rows = rows;
+            this.landscapeColumns = landscapeColumns;
+            this.landscapeRows = landscapeRows;
             this.density = density;
         }
     }
@@ -85,12 +98,22 @@ public final class WidgetOrientationCells {
      * spanning {@code columnSpan} × {@code rowSpan} cells.
      */
     @NonNull public static int[] spanPxBoth(@NonNull Geometry g, int columnSpan, int rowSpan) {
+        return spanPxBoth(g, columnSpan, rowSpan, columnSpan, rowSpan);
+    }
+
+    /**
+     * The same with each orientation's own spans: portrait's from the layout, landscape's as
+     * its reflow left them (ADR 0020 §13).
+     */
+    @NonNull public static int[] spanPxBoth(@NonNull Geometry g, int columnSpan, int rowSpan,
+                                            int landscapeColumnSpan, int landscapeRowSpan) {
         float[] walls = wallsDp(g);
         return new int[] {
             spanPx(walls[0], g.edgeDp, g.columns, columnSpan, g.density),
             spanPx(walls[1], g.edgeDp, g.rows, rowSpan, g.density),
-            spanPx(walls[2], g.edgeDp, g.columns, columnSpan, g.density),
-            spanPx(walls[3], g.edgeDp, g.rows, rowSpan, g.density),
+            // A span wider than landscape's grid is cut to it, as the reflow cuts it.
+            spanPx(walls[2], g.edgeDp, g.landscapeColumns, landscapeColumnSpan, g.density),
+            spanPx(walls[3], g.edgeDp, g.landscapeRows, landscapeRowSpan, g.density),
         };
     }
 
@@ -103,7 +126,19 @@ public final class WidgetOrientationCells {
     @NonNull public static int[] bothFromMeasured(@NonNull Geometry g, int columnSpan, int rowSpan,
                                                   int measuredWidthPx, int measuredHeightPx,
                                                   boolean landscape) {
-        int[] both = spanPxBoth(g, columnSpan, rowSpan);
+        return bothFromMeasured(g, columnSpan, rowSpan, columnSpan, rowSpan, measuredWidthPx,
+            measuredHeightPx, landscape);
+    }
+
+    /**
+     * The same with each orientation's own spans
+     * ({@link #spanPxBoth(Geometry, int, int, int, int)}).
+     */
+    @NonNull public static int[] bothFromMeasured(@NonNull Geometry g, int columnSpan, int rowSpan,
+                                                  int landscapeColumnSpan, int landscapeRowSpan,
+                                                  int measuredWidthPx, int measuredHeightPx,
+                                                  boolean landscape) {
+        int[] both = spanPxBoth(g, columnSpan, rowSpan, landscapeColumnSpan, landscapeRowSpan);
         int here = landscape ? 2 : 0, there = landscape ? 0 : 2;
         int insetW = Math.max(0, both[here] - measuredWidthPx);
         int insetH = Math.max(0, both[here + 1] - measuredHeightPx);

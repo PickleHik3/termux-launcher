@@ -101,4 +101,52 @@ public class WidgetOrientationCellsTest {
             first.options, turned[0], turned[1], turned[2], turned[3], DENSITY, 30);
         assertFalse("nothing to push on the turn", again.changed);
     }
+
+    /** ADR 0020 §13: one span, each orientation's own grid. */
+    @Test
+    public void eachOrientationsSizeComesFromItsOwnGrid() {
+        WidgetOrientationCells.Geometry own = new WidgetOrientationCells.Geometry(W, H, STATUS,
+            ICON, EDGE, 4, 6, 8, 3, DENSITY);
+        float[] walls = WidgetOrientationCells.wallsDp(own);
+        int[] both = WidgetOrientationCells.spanPxBoth(own, 2, 2);
+        assertEquals(WidgetOrientationCells.spanPx(walls[0], EDGE, 4, 2, DENSITY), both[0]);
+        assertEquals(WidgetOrientationCells.spanPx(walls[1], EDGE, 6, 2, DENSITY), both[1]);
+        assertEquals(WidgetOrientationCells.spanPx(walls[2], EDGE, 8, 2, DENSITY), both[2]);
+        assertEquals(WidgetOrientationCells.spanPx(walls[3], EDGE, 3, 2, DENSITY), both[3]);
+        // The same portrait size as with one grid; only the turned one moves.
+        int[] shared = WidgetOrientationCells.spanPxBoth(phone(4, 6), 2, 2);
+        assertEquals(shared[0], both[0]);
+        assertEquals(shared[1], both[1]);
+        assertTrue("narrower cells across eight columns", both[2] < shared[2]);
+        assertTrue("taller cells down three rows", both[3] > shared[3]);
+    }
+
+    @Test
+    public void aSpanBeyondLandscapesGridIsCutToItAsTheReflowCutsIt() {
+        WidgetOrientationCells.Geometry own = new WidgetOrientationCells.Geometry(W, H, STATUS,
+            ICON, EDGE, 5, 6, 4, 3, DENSITY);
+        int[] wide = WidgetOrientationCells.spanPxBoth(own, 5, 5);
+        int[] full = WidgetOrientationCells.spanPxBoth(own, 4, 3);
+        assertEquals(full[2], wide[2]);
+        assertEquals(full[3], wide[3]);
+    }
+
+    @Test
+    public void theOneGridConstructorGivesLandscapeThePortraitGrid() {
+        WidgetOrientationCells.Geometry g = phone(4, 6);
+        assertEquals(4, g.landscapeColumns);
+        assertEquals(6, g.landscapeRows);
+    }
+
+    @Test
+    public void turnedOnItsOwnGridPortraitsSizeComesFromPortraitsSpan() {
+        WidgetOrientationCells.Geometry own = new WidgetOrientationCells.Geometry(W, H, STATUS,
+            ICON, EDGE, 4, 6, 8, 3, DENSITY);
+        // Four rows tall upright, cut to three turned; measured turned with a 10 px inset.
+        int[] worked = WidgetOrientationCells.spanPxBoth(own, 2, 4, 2, 3);
+        int[] turned = WidgetOrientationCells.bothFromMeasured(own, 2, 4, 2, 3,
+            worked[2] - 10, worked[3] - 10, true);
+        assertArrayEquals(new int[] {worked[0] - 10, worked[1] - 10, worked[2] - 10,
+            worked[3] - 10}, turned);
+    }
 }

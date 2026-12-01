@@ -204,6 +204,47 @@ public class LauncherWidgetOrientationLayoutTest {
         assertEquals(java.util.Collections.singleton(PORTRAIT_KEY), reloaded.storedOrientations());
     }
 
+    /**
+     * ADR 0020 §13: landscape with a grid of its own is the portrait layout put through the
+     * wall's reflow rule, and the turn back gives portrait's layout exactly, whatever the
+     * landscape pass did.
+     */
+    @Test public void landscapesOwnGridIsTheReflowOfThePortraitLayoutAndTheTurnBackIsExact() {
+        WidgetTestFixtures.Memory storage = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(storage);
+        assertTrue(repository.putRecord(record(1, new WidgetCellRect(0, 0, 4, 4), 0)));
+        assertTrue(repository.putRecord(record(2, new WidgetCellRect(0, 4, 2, 5), 0)));
+        assertTrue(repository.putRecord(record(3, new WidgetCellRect(2, 4, 4, 5), 0)));
+        assertFalse(repository.applyOrientation(PORTRAIT_KEY, PORTRAIT));
+        java.util.LinkedHashMap<Integer, LauncherWidgetRecord> portrait =
+            new java.util.LinkedHashMap<>();
+        for (LauncherWidgetRecord record : repository.records()) portrait.put(record.appWidgetId, record);
+
+        WidgetGridDefinition wide = new WidgetGridDefinition(3, 8);
+        int[] pages = {repository.pageCount()};
+        java.util.LinkedHashMap<Integer, LauncherWidgetRecord> expected =
+            WidgetGridReflow.reflow(portrait, wide, pages);
+        assertTrue(repository.applyOrientation(LANDSCAPE_KEY, wide));
+        for (LauncherWidgetRecord want : expected.values()) {
+            LauncherWidgetRecord got = repository.get(want.appWidgetId);
+            assertEquals(want.cell, got.cell);
+            assertEquals(want.page, got.page);
+        }
+        assertEquals(pages[0], repository.pageCount());
+        // Portrait's cells are kept aside, for the size reports and the turn back.
+        for (LauncherWidgetRecord want : portrait.values())
+            assertEquals(want.cell, repository.portraitCell(want.appWidgetId));
+
+        assertTrue(repository.applyOrientation(PORTRAIT_KEY, PORTRAIT));
+        for (LauncherWidgetRecord want : portrait.values()) {
+            LauncherWidgetRecord got = repository.get(want.appWidgetId);
+            assertEquals(want.cell, got.cell);
+            assertEquals(want.page, got.page);
+        }
+        assertEquals(1, repository.pageCount());
+        assertEquals(PORTRAIT, repository.gridDefinition());
+    }
+
     private static LauncherWidgetRecord record(int id, WidgetCellRect cell, int page) {
         return new LauncherWidgetRecord(id, new ComponentName("pkg", "P" + id), 0L,
             LauncherWidgetRecord.State.ACTIVE, cell, page, null, null);
