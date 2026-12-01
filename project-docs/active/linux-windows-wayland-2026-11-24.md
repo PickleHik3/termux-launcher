@@ -132,8 +132,9 @@ Two independent choices, both made by the launcher.
 - The in-app keyboard and hardware keys map to `wl_keyboard`; the keymap comes from the prefix's
   xkb data.
 - Text entry uses the text-input protocol, so the keyboard rises when a Linux text field takes
-  focus and falls when it leaves it. This replaces `DisplayTextFocusPolicy` and the IM helper
-  script. Every path that shows the system IME still goes through
+  focus and falls when it leaves it, if "Keyboard pops up" is on. Wayland windows use the
+  text-input protocol (v3) through `LinuxTextFieldPolicy`; X11 windows keep `DisplayTextFocusPolicy`
+  and the fcitx5 signals, which the same setting governs. Every path that shows the system IME still goes through
   `TermuxActivity.onSystemImeRequested()`.
 - The clipboard bridges both ways through `wl_data_device`, on only while a Linux window has focus.
 

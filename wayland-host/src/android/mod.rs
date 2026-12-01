@@ -369,11 +369,12 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeSetClipboar
     })
 }
 
-/// Typed text for window `id`'s focused text field; dropped when it has none enabled.
+/// Typed text for window `id`'s focused text field; dropped when it has none enabled. Text too
+/// long for one Wayland message goes in several.
 #[no_mangle]
 pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeCommitText<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, id: jlong, text: JString<'l>) {
     guarded("nativeCommitText", (), || {
-        if let Some(text) = java_string(&mut env, &text).filter(|t| !t.is_empty() && t.len() <= crate::text_field::MAX_TEXT_BYTES) {
+        if let Some(text) = java_string(&mut env, &text).filter(|t| !t.is_empty()) {
             send(Command::CommitText { id, text });
         }
     })
@@ -391,9 +392,7 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeSetPreeditT
 ) {
     guarded("nativeSetPreeditText", (), || {
         let text = java_string(&mut env, &text).unwrap_or_default();
-        if text.len() <= crate::text_field::MAX_TEXT_BYTES {
-            send(Command::SetPreedit { id, text, cursor });
-        }
+        send(Command::SetPreedit { id, text, cursor });
     })
 }
 

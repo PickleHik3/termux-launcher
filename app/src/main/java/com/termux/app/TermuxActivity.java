@@ -1998,6 +1998,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What a page asks of this window (ADR 0030): a field took or lost focus. */
     private final com.termux.app.page.PageHost mPageHost = new com.termux.app.page.PageHost() {
+        @Override public boolean linuxFieldsRaiseKeyboard() {
+            return mPreferences == null || mPreferences.isX11KeyboardFollowsTextEnabled();
+        }
         @Override public void fieldFocusChanged(
                 @NonNull com.termux.app.page.Page page, boolean focused) {
             onPageFieldFocus(focused);

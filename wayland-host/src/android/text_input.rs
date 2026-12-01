@@ -21,7 +21,10 @@ use smithay::reexports::wayland_server::{
     Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
 };
 
-use crate::text_field::{bytes_after, bytes_before, utf16_to_byte, Committed, Field, FieldTracker, Pending};
+use crate::text_field::{
+    bytes_after, bytes_before, split_text, truncate_text, utf16_to_byte, FieldTracker, InputState,
+    MAX_TEXT_BYTES,
+};
 
 use super::host::State;
 
@@ -29,12 +32,7 @@ const MANAGER_VERSION: u32 = 1;
 
 struct Instance {
     object: ZwpTextInputV3,
-    /// Commits the client sent: `done` carries it back.
-    serial: u32,
-    pending: Pending,
-    state: Committed,
-    /// `enter` was sent for the current focus.
-    entered: bool,
+    input: InputState,
 }
 
 /// Every live text input and the surface they are entered on.
@@ -57,7 +55,7 @@ impl TextInputs {
         let focus_id = focus.id();
         self.instances
             .iter()
-            .position(|i| i.entered && i.state.enabled && i.object.id().same_client_as(&focus_id))
+            .position(|i| i.input.is_active() && i.object.id().same_client_as(&focus_id))
     }
 }
 
@@ -75,19 +73,16 @@ impl State {
             return;
         }
         if let Some(old) = ti.focus.take().filter(|s| s.is_alive()) {
-            for i in ti.instances.iter_mut().filter(|i| i.entered) {
+            for i in ti.instances.iter_mut().filter(|i| i.input.entered) {
                 i.object.leave(&old);
-                i.entered = false;
-                // A text input that left is disabled until its app enables it again.
-                i.state = Committed::default();
-                i.pending = Pending::default();
+                i.input.leave();
             }
         }
         if let Some(new) = surface.as_ref() {
             let id = new.id();
             for i in ti.instances.iter_mut().filter(|i| i.object.id().same_client_as(&id)) {
                 i.object.enter(new);
-                i.entered = true;
+                i.input.enter();
             }
         }
         ti.focus = surface;
@@ -102,10 +97,7 @@ impl State {
     /// As [`Self::text_input_changed`]; `renewed`: the app enabled its text input again.
     fn text_input_changed_with(&mut self, renewed: bool) {
         let now = match (self.text_inputs.active(), self.focused) {
-            (Some(i), Some(window)) => {
-                let s = &self.text_inputs.instances[i].state;
-                Some(Field { window, hint: s.hint, purpose: s.purpose })
-            }
+            (Some(i), Some(window)) => self.text_inputs.instances[i].input.field(window),
             _ => None,
         };
         let (left, focused) = self.text_inputs.tracker.update(now, renewed);
@@ -129,8 +121,11 @@ impl State {
     pub fn commit_text(&mut self, id: i64, text: String) {
         let Some(i) = self.text_input_for(id) else { return };
         let inst = &self.text_inputs.instances[i];
-        inst.object.commit_string(Some(text));
-        inst.object.done(inst.serial);
+        // A message holds at most 4096 bytes; each piece is its own commit_string + done.
+        for piece in split_text(&text, MAX_TEXT_BYTES) {
+            inst.object.commit_string(Some(piece.to_owned()));
+            inst.object.done(inst.input.serial);
+        }
     }
 
     /// Composing text shown at the cursor (empty clears it); `cursor` is a UTF-16 index into it,
@@ -138,9 +133,11 @@ impl State {
     pub fn set_preedit(&mut self, id: i64, text: String, cursor: i32) {
         let Some(i) = self.text_input_for(id) else { return };
         let inst = &self.text_inputs.instances[i];
-        let at = utf16_to_byte(&text, cursor);
-        inst.object.preedit_string((!text.is_empty()).then_some(text), at, at);
-        inst.object.done(inst.serial);
+        // A preedit too long for one message is cut, not dropped.
+        let text = truncate_text(&text, MAX_TEXT_BYTES);
+        let at = utf16_to_byte(text, cursor);
+        inst.object.preedit_string((!text.is_empty()).then(|| text.to_owned()), at, at);
+        inst.object.done(inst.input.serial);
     }
 
     /// Deletes `before` and `after` UTF-16 code units around the cursor, measured in the
@@ -148,11 +145,11 @@ impl State {
     pub fn delete_surrounding(&mut self, id: i64, before: i32, after: i32) {
         let Some(i) = self.text_input_for(id) else { return };
         let inst = &self.text_inputs.instances[i];
-        let s = &inst.state;
+        let s = &inst.input.state;
         let before = bytes_before(&s.surrounding, s.cursor, before.max(0) as u32);
         let after = bytes_after(&s.surrounding, s.cursor, after.max(0) as u32);
         inst.object.delete_surrounding_text(before, after);
-        inst.object.done(inst.serial);
+        inst.object.done(inst.input.serial);
     }
 }
 
@@ -189,13 +186,7 @@ impl Dispatch<ZwpTextInputManagerV3, ()> for State {
                 }
                 _ => false,
             };
-            state.text_inputs.instances.push(Instance {
-                object,
-                serial: 0,
-                pending: Pending::default(),
-                state: Committed::default(),
-                entered,
-            });
+            state.text_inputs.instances.push(Instance { object, input: InputState::new(entered) });
         }
     }
 }
@@ -213,8 +204,8 @@ impl Dispatch<ZwpTextInputV3, ()> for State {
         let Some(i) = state.text_inputs.index_of(resource) else { return };
         let inst = &mut state.text_inputs.instances[i];
         match request {
-            zwp_text_input_v3::Request::Enable => inst.pending.enable = Some(true),
-            zwp_text_input_v3::Request::Disable => inst.pending.enable = Some(false),
+            zwp_text_input_v3::Request::Enable => inst.input.pending.enable = Some(true),
+            zwp_text_input_v3::Request::Disable => inst.input.pending.enable = Some(false),
             zwp_text_input_v3::Request::SetContentType { hint, purpose } => {
                 let hint = match hint {
                     WEnum::Value(h) => h.bits(),
@@ -224,19 +215,13 @@ impl Dispatch<ZwpTextInputV3, ()> for State {
                     WEnum::Value(p) => p.into(),
                     WEnum::Unknown(raw) => raw,
                 };
-                inst.pending.content = Some((hint, purpose));
+                inst.input.pending.content = Some((hint, purpose));
             }
             zwp_text_input_v3::Request::SetSurroundingText { text, cursor, .. } => {
-                inst.pending.surrounding = Some((text, cursor.max(0) as u32));
+                inst.input.pending.surrounding = Some((text, cursor.max(0) as u32));
             }
             zwp_text_input_v3::Request::Commit => {
-                // Counted even while not entered, so `done` stays in step with the app.
-                inst.serial = inst.serial.wrapping_add(1);
-                let pending = std::mem::take(&mut inst.pending);
-                // Requests between leave and the next enter are ignored, as the protocol says.
-                if inst.entered {
-                    let renewed = pending.enable == Some(true);
-                    inst.state.apply(pending);
+                if let Some(renewed) = inst.input.commit() {
                     state.text_input_changed_with(renewed);
                 }
             }
