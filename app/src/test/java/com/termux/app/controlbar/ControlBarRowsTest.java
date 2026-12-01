@@ -151,6 +151,36 @@ public class ControlBarRowsTest {
         assertFalse(ControlBarRows.of(a).equals(ControlBarRows.of(ControlBarFront.home(1, 0))));
     }
 
+    @Test
+    public void aWindowsStateMarkRidesOnItsPipTiledOrNot() {
+        com.termux.app.tiling.Bays.Shape t = new com.termux.app.tiling.Bays.Shape(new long[] {1},
+            new float[] {0f, 0f, 1f, 1f}, 0.5f);
+        ControlBarFront.Window asking = new ControlBarFront.Window(1, WindowKind.SHELL, null, false,
+            com.termux.app.terminal.WindowStateMark.ATTENTION);
+        ControlBarFront.Window done = new ControlBarFront.Window(2, WindowKind.SHELL, null, true,
+            com.termux.app.terminal.WindowStateMark.FINISHED);
+        ControlBarRows tiled = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
+            windows(asking, done), 1).withBays(Collections.singletonList(t)));
+        assertEquals(com.termux.app.terminal.WindowStateMark.ATTENTION, tiled.marks.get(0).state);
+        assertEquals("a minimised window keeps its mark", com.termux.app.terminal.WindowStateMark.FINISHED,
+            tiled.marks.get(1).state);
+        ControlBarRows plain = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
+            windows(asking, win(3, WindowKind.SHELL)), 3));
+        assertEquals("the focused one or not", com.termux.app.terminal.WindowStateMark.ATTENTION,
+            plain.marks.get(0).state);
+        assertEquals(com.termux.app.terminal.WindowStateMark.NONE, plain.marks.get(1).state);
+        assertEquals(com.termux.app.terminal.WindowStateMark.NONE,
+            ControlBarRows.of(ControlBarFront.home(2, 0)).marks.get(0).state);
+    }
+
+    @Test
+    public void aMarkChangingIsNewsToTheBar() {
+        ControlBarFront a = ControlBarFront.workspace(1, WindowKind.SHELL, windows(win(1, WindowKind.SHELL)), 1);
+        ControlBarFront b = ControlBarFront.workspace(1, WindowKind.SHELL, windows(new ControlBarFront.Window(1,
+            WindowKind.SHELL, null, false, com.termux.app.terminal.WindowStateMark.FINISHED)), 1);
+        assertFalse(ControlBarRows.of(a).equals(ControlBarRows.of(b)));
+    }
+
     private static ControlBarFront.Window win(long id, WindowKind kind) {
         return new ControlBarFront.Window(id, kind);
     }

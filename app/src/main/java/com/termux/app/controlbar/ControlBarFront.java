@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ public final class ControlBarFront {
         @Nullable public final String name;
         /** Minimised (#425): its mark is dimmed, and a tap on it shows the window again. */
         public final boolean minimised;
+        /** Its state (#488): needs attention or finished, worn on its pip. */
+        @NonNull public final WindowStateMark state;
 
         public Window(long id, @NonNull WindowKind kind) {
             this(id, kind, null);
@@ -33,10 +36,16 @@ public final class ControlBarFront {
         }
 
         public Window(long id, @NonNull WindowKind kind, @Nullable String name, boolean minimised) {
+            this(id, kind, name, minimised, WindowStateMark.NONE);
+        }
+
+        public Window(long id, @NonNull WindowKind kind, @Nullable String name, boolean minimised,
+                      @NonNull WindowStateMark state) {
             this.id = id;
             this.kind = kind;
             this.name = name;
             this.minimised = minimised;
+            this.state = state;
         }
 
         @Override
@@ -44,12 +53,12 @@ public final class ControlBarFront {
             if (!(other instanceof Window)) return false;
             Window that = (Window) other;
             return id == that.id && kind == that.kind && java.util.Objects.equals(name, that.name)
-                && minimised == that.minimised;
+                && minimised == that.minimised && state == that.state;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(id, kind, name, minimised);
+            return java.util.Objects.hash(id, kind, name, minimised, state);
         }
     }
 
