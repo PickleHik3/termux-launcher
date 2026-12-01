@@ -48,4 +48,17 @@ public class SettingAliasesTest {
             if (entry.declaration.id.equals("bar.reading")) assertEquals("false", entry.value);
         }
     }
+
+    @Test
+    public void anOldTerlConfWithBarMarginAppliesAndSetsTheMargin() {
+        SettingsFile.Applied applied = SettingsFile.apply("bar.margin = 14\ntext.size = 120", registry);
+        assertTrue(applied.errors.toString(), applied.ok);
+        assertEquals("14", registry.get("windows.gap"));
+        assertEquals("14", registry.get("bar.margin"));
+        // Retired: not listed, not exported.
+        for (SettingsRegistry.Entry entry : registry.exportedForFile())
+            assertTrue(!entry.declaration.id.equals("bar.margin"));
+        for (SettingsRegistry.Entry entry : registry.list())
+            assertTrue(!entry.declaration.id.equals("bar.margin"));
+    }
 }

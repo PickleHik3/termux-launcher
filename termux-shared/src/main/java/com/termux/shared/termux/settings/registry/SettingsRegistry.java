@@ -63,7 +63,7 @@ public final class SettingsRegistry {
         mDeclarations = declarations;
         mAdapters = adapters;
         mVeto = veto;
-        mAliases = new SettingAliases(stores);
+        mAliases = new SettingAliases(stores, this);
     }
 
     /** The retired ids that still read and write the setting they were folded into. */
@@ -80,6 +80,10 @@ public final class SettingsRegistry {
         if (id == null) return null;
         SettingDeclaration own = mIndex.get(id);
         if (own != null) return own;
+        // A retired id answers only where the setting it stands for is declared.
+        SettingDeclaration alias = mAliases.declaration(id);
+        if (alias == SettingDeclarations.BAR_MARGIN && mIndex.containsKey(SettingDeclarations.WINDOWS_GAP.id))
+            return alias;
         for (SettingAdapter adapter : mAdapters) {
             SettingDeclaration adapted = adapter.declaration(id);
             if (adapted != null) return adapted;

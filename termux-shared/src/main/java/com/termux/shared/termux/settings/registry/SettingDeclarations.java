@@ -702,6 +702,18 @@ public final class SettingDeclarations {
         .saidAs("windows are too close together", "make the bar flush",
             "the bar floats too far from the edge").notOffered();
 
+    /**
+     * The control bar's own margin before #499 folded it into the one Margin: a retired id that
+     * {@code SettingAliases} answers as {@link #WINDOWS_GAP}, so an old terl.conf or Copy as config
+     * line still applies. Not in {@link #ALL}: nothing lists, exports or offers it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
+        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
+        TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        "The same Margin as windows.gap.").notOffered();
+
     /** Whether the focused window wears a rim (#423). */
     @NonNull
     public static final SettingDeclaration WINDOWS_RIM = SettingDeclaration.bool(

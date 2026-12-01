@@ -11,21 +11,26 @@ import java.util.List;
 /**
  * Ids that kept working after the setting they named was folded into another, so scripts and an
  * old terl.conf still apply: {@code bar.reading} reads and writes {@code bar.status_place} (off is
- * Hidden, on goes back to the last place shown, #492). The registry consults these before its own
- * declarations; they list nothing of their own ({@code bar.reading} lists through its declaration).
+ * Hidden, on goes back to the last place shown, #492), and {@code bar.margin} is the one Margin,
+ * {@code windows.gap} (#499). The registry consults these before its own declarations; they list
+ * nothing of their own ({@code bar.reading} lists through its declaration, {@code bar.margin} not
+ * at all).
  */
 final class SettingAliases implements SettingAdapter {
 
     @NonNull private final SettingStore.Stores mStores;
+    @NonNull private final SettingsRegistry mRegistry;
 
-    SettingAliases(@NonNull SettingStore.Stores stores) {
+    SettingAliases(@NonNull SettingStore.Stores stores, @NonNull SettingsRegistry registry) {
         mStores = stores;
+        mRegistry = registry;
     }
 
     @Nullable
     @Override
     public SettingDeclaration declaration(@NonNull String id) {
         if (SettingDeclarations.BAR_READING.id.equals(id)) return SettingDeclarations.BAR_READING;
+        if (SettingDeclarations.BAR_MARGIN.id.equals(id)) return SettingDeclarations.BAR_MARGIN;
         return null;
     }
 
@@ -38,18 +43,30 @@ final class SettingAliases implements SettingAdapter {
     @NonNull
     @Override
     public String get(@NonNull SettingDeclaration declaration) {
+        if (declaration == SettingDeclarations.BAR_MARGIN) {
+            String gap = mRegistry.get(SettingDeclarations.WINDOWS_GAP.id);
+            return gap == null ? declaration.defaultValue() : gap;
+        }
         return String.valueOf(!TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place()));
     }
 
     @Nullable
     @Override
     public SettingsRegistry.Refusal check(@NonNull SettingDeclaration declaration, @NonNull String value) {
+        if (declaration == SettingDeclarations.BAR_MARGIN)
+            return mRegistry.check(SettingDeclarations.WINDOWS_GAP.id, value);
         return declaration.parseChoice(value) == null ? outside(declaration) : null;
     }
 
     @NonNull
     @Override
     public SettingsRegistry.Outcome set(@NonNull SettingDeclaration declaration, @NonNull String value) {
+        if (declaration == SettingDeclarations.BAR_MARGIN) {
+            SettingsRegistry.Outcome outcome = mRegistry.set(SettingDeclarations.WINDOWS_GAP.id, value);
+            SettingsRegistry.Change change = outcome.change();
+            return change == null ? outcome
+                : new SettingsRegistry.Change(declaration, change.oldValue, change.newValue);
+        }
         String on = declaration.parseChoice(value);
         if (on == null) return outside(declaration);
         String old = get(declaration);
