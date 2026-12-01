@@ -294,7 +294,7 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
     }
 
     /**
-     * Display: Default, X11 Display or Wayland Display, where {@link LinuxAppDisplayRow#offered}
+     * Opens in: Default, Windows (Wayland Display) or Single screen (X11 Display), where {@link LinuxAppDisplayRow#offered}
      * says the choice can change a launch. Kept apart from the other rows: it has its own store
      * call and listener.
      */
@@ -320,8 +320,8 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         row.setPersistent(false);
         row.setTitle(R.string.settings_x11_app_display_title);
         row.setDialogTitle(R.string.settings_x11_app_display_title);
-        row.setEntryValues(new CharSequence[] {VALUE_DEFAULT, LinuxAppDisplayRow.VALUE_X11,
-            LinuxAppDisplayRow.VALUE_WAYLAND});
+        row.setEntryValues(new CharSequence[] {VALUE_DEFAULT, LinuxAppDisplayRow.VALUE_WAYLAND,
+            LinuxAppDisplayRow.VALUE_X11});
         row.setOnPreferenceChangeListener((preference, newValue) -> {
             LinuxAppDisplayRow.set(kept, id, String.valueOf(newValue));
             handler.post(this::refreshRows);
@@ -415,7 +415,7 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         row.setEntries(new CharSequence[] {
             context.getString(R.string.settings_x11_app_follow_named,
                 context.getString(R.string.settings_x11_app_display_default), meant),
-            x11, wayland});
+            wayland, x11});
         row.setValue(value == null ? VALUE_DEFAULT : value);
         row.setSummary(row.getEntry());
     }
