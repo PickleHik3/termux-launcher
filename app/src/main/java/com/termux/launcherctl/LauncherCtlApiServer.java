@@ -1572,6 +1572,8 @@ public class LauncherCtlApiServer {
                 return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_AGENT_SESSION : null;
             case "resize":
                 return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_SET_SIZE : null;
+            case "text-field":
+                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_TEXT_FIELD : null;
             default:
                 return null;
         }
@@ -2119,6 +2121,8 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/panes/*/focus", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/panes/*/close", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/panes/*/resize", new SimpleRateLimiter(120, 60_000));
+        // A page reports every field the user touches.
+        rateLimiters.put("POST:/v1/panes/*/text-field", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("POST:/v1/windows/*/focus", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/windows/*/close", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/panes/*/write", new SimpleRateLimiter(240, 60_000));

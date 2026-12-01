@@ -40512,6 +40512,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.setKeyboardFormForCurrentPlace(form);
         }
 
+        @Override public boolean isKeyboardUp() { return mPageHost.keyboardUp(); }
+
+        @Override public boolean fieldsRaiseKeyboard() { return mPageHost.fieldsRaiseKeyboard(); }
+
         @Override public boolean showInAppKeyboard(boolean fromFocus) {
             // On the Display place the phone's own keyboard can be the keyboard, and it answers
             // even where the launcher's is switched off.

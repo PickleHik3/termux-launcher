@@ -34,6 +34,10 @@ public class LauncherCtlApiServerPaneRoutesTest {
         assertNull(LauncherCtlApiServer.paneIdFrom("/v1/panes"));
         assertEquals("pane.set_size", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/resize"));
         assertNull(LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/resize"));
+        assertEquals("pane.text_field", LauncherCtlApiServer.paneToolFor("POST", "/v1/panes/abc-1/text-field"));
+        assertNull(LauncherCtlApiServer.paneToolFor("GET", "/v1/panes/abc-1/text-field"));
+        assertEquals("POST:/v1/panes/*/text-field",
+            LauncherCtlApiServer.rateLimitKey("POST", "/v1/panes/abc-1/text-field"));
     }
 
     /** GET /v1/panes/{id} is the pane itself; wait has no dispatcher tool, the server holds it. */

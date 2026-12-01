@@ -351,6 +351,12 @@ class FakeTerminalHost implements TerminalHost {
         return true;
     }
 
+    boolean fieldsRaiseKeyboard = true;
+
+    @Override public boolean isKeyboardUp() { return inAppKeyboardShown; }
+
+    @Override public boolean fieldsRaiseKeyboard() { return fieldsRaiseKeyboard; }
+
     @Override public boolean showInAppKeyboard(boolean fromFocus) {
         record("showInAppKeyboard:" + (fromFocus ? "focus" : "manual"));
         if (!inAppKeyboardEnabled && !displayTakesSystemKeyboard) return false;

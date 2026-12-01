@@ -118,6 +118,9 @@ public final class TerminalActionDispatcher {
      * which nudges the focused pane's divider by a step in a direction.
      */
     public static final String TOOL_PANE_SET_SIZE = "pane.set_size";
+    /** A text field inside a pane's program took or lost focus: the keyboard follows it. */
+    public static final String TOOL_PANE_TEXT_FIELD = "pane.text_field";
+    private final PaneTextFieldPolicy textFields = new PaneTextFieldPolicy();
     /** Bring a window of the current session up by id ({@code POST /v1/windows/{id}/focus}). */
     public static final String TOOL_WINDOW_FOCUS = "window.focus";
     /**
@@ -292,6 +295,7 @@ public final class TerminalActionDispatcher {
      * it is gone, so this shows the keyboard itself rather than leaving it stuck down.
      */
     public void onSessionFinished(@NonNull TerminalSession session) {
+        textFields.forget(session.mHandle);
         TerminalHost host = currentHost();
         if (!KeyboardHoldTracker.getInstance().releaseOnSessionFinished(session.mHandle)) return;
         if (host != null) host.showInAppKeyboard(true);
@@ -379,6 +383,7 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_WRITE:
             case TOOL_PANE_READ:
             case TOOL_WINDOW_OPEN:
+            case TOOL_PANE_TEXT_FIELD:
             case TOOL_PANE_SET_SIZE:
             case TOOL_WINDOW_FOCUS:
             case TOOL_WINDOW_CLOSE_BY_ID:
@@ -942,6 +947,15 @@ public final class TerminalActionDispatcher {
                     return ok().put("pane", paneRecord(host, target))
                         .put("window", windowRecord(host, window, index))
                         .put("layout", layout == null ? JSONObject.NULL : layout);
+                }
+                case TOOL_PANE_TEXT_FIELD: {
+                    // Any caller of any pane: it only moves the keyboard, and only for the pane
+                    // that is focused and on screen.
+                    TerminalSession target = paneArgument(host, arguments);
+                    if (target == null) return paneNotFound(arguments);
+                    if (!(arguments.opt("focused") instanceof Boolean))
+                        return error(400, "bad_request", "'focused' must be true or false");
+                    return ok().put("action", applyTextField(host, target, arguments.optBoolean("focused")));
                 }
                 case TOOL_PANE_SET_SIZE: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
@@ -2005,6 +2019,42 @@ public final class TerminalActionDispatcher {
         List<LauncherAppEntry> ranked =
             LauncherRankingEngine.filterAndRank(apps, query, APP_MATCH_TOLERANCE);
         return ranked.isEmpty() ? null : ranked.get(0);
+    }
+
+    /** Whether {@code target} is the focused pane and on screen: the only one whose fields move the keyboard. */
+    private static boolean paneInFront(@NonNull TerminalHost host, @NonNull TerminalSession target) {
+        if (host.currentSession() != target) return false;
+        TerminalView view = host.viewForSession(target);
+        return view != null && view.isPaneOnScreen();
+    }
+
+    /** Runs the pane text-field policy for one report and does what it answers; the action's name. */
+    @NonNull
+    private String applyTextField(@NonNull TerminalHost host, @NonNull TerminalSession target,
+                                  boolean focused) {
+        boolean front = paneInFront(host, target);
+        PaneTextFieldPolicy.Action action = focused
+            ? textFields.focused(target.mHandle, front, host.isKeyboardUp(), host.fieldsRaiseKeyboard())
+            : textFields.blurred(target.mHandle, front);
+        switch (action) {
+            case RAISE:
+                host.showInAppKeyboard(true);
+                return "raised";
+            case LOWER_SOON:
+                // One main-thread turn later: a blur followed by a focus does not flicker.
+                new Handler(Looper.getMainLooper()).post(this::lowerTextFieldKeyboardIfDue);
+                return "lowered";
+            default:
+                return "none";
+        }
+    }
+
+    private void lowerTextFieldKeyboardIfDue() {
+        TerminalHost host = currentHost();
+        if (host == null) return;
+        if (textFields.lowerDue(host.isKeyboardUp()) == PaneTextFieldPolicy.Action.LOWER) {
+            host.hideInAppKeyboard(true);
+        }
     }
 
     /** The pane named by {@code id}, or null when it is missing or names no live shell. */
