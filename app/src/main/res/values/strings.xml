@@ -69,8 +69,11 @@
         <item quantity="one">%1$d widget</item>
         <item quantity="other">%1$d widgets</item>
     </plurals>
-    <!-- The grid-size tab on the Widgets page while a widget is being edited: columns by rows. -->
+    <!-- A size in widget cells, columns by rows: the grid chip on the widget edit bar, a selected widget's size chip. -->
     <string name="widget_grid_size_tab">%1$d \u00d7 %2$d</string>
+    <!-- The widget edit bar's chips: the picker, and the grid's size (read out for TalkBack). -->
+    <string name="widget_edit_add_chip">Widget</string>
+    <string name="widget_edit_grid_chip_label">Grid, %1$d columns by %2$d rows</string>
     <string name="widget_grid_size_separator">\u00d7</string>
     <string name="widget_grid_size_columns">Columns</string>
     <string name="widget_grid_size_rows">Rows</string>

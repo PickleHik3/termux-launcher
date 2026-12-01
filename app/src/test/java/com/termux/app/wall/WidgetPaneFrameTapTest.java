@@ -203,17 +203,17 @@ public class WidgetPaneFrameTapTest {
     }
 
     /**
-     * The grid's outermost cells are only its own 6dp padding from the page's rim, so a top-row
-     * widget's remove chip lives inside the page's own corner square. The page took that press as
-     * a corner tap and the widget could not be removed.
+     * While a widget is being edited the edit bar carries every action, so the corners rest: a hold
+     * on the selected widget's pill, even in a corner square, stays the widget's, and no tab comes
+     * out of any corner until editing ends.
      */
     @Test
-    public void aWidgetsOwnEditChipIsNotSwallowedByTheCorner() {
+    public void whileEditingTheCornersRestAndThePillStaysTheWidgets() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetPaneFrame page = page(activity);
+        page.setHost(new Calls());
         WidgetPaneView pane = (WidgetPaneView) page.grid();
         float density = density(activity);
-        // The overlay is created lazily, so the page is laid out again with it in place.
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         page.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
@@ -225,26 +225,21 @@ public class WidgetPaneFrameTapTest {
         page.applyWidgetEditing(true);
         settle();
 
-        // The top of the chip, where a thumb reaching for it lands: inside the band, and the
-        // overlay's own hit test says it is the chip's.
-        float chipX = pad + 15f * density;
-        float chipY = 8f * density;
-        assertEquals("precondition: the press is inside the page's own corner",
-            CornerZones.TOP_LEFT,
-            CornerZones.cornerAt(chipX, chipY, WIDTH, HEIGHT, CORNER_DP * density));
-        assertTrue("precondition: the overlay claims this point",
-            overlay.wantsPoint(chipX - pane.getLeft(), chipY - pane.getTop()));
-
-        int restingCorner = page.controlsTab().corner();
-        hold(page, chipX, chipY);
-        assertEquals("the remove chip belongs to the widget, however long it is held",
-            restingCorner, page.controlsTab().corner());
-
+        float handleX = pad + pane.getLeft();
+        float handleY = Math.round(120 * density) / 2f + pad / 2f + pane.getTop();
+        assertTrue("precondition: the overlay claims its handle",
+            overlay.wantsPoint(handleX - pane.getLeft(), handleY - pane.getTop()));
+        hold(page, handleX, handleY);
+        assertFalse(page.isControlsTabShown());
         hold(page, WIDTH - 2f, HEIGHT - 2f);
-        assertEquals("a corner the edit chrome does not want is still the page's",
-            CornerZones.BOTTOM_RIGHT, page.controlsTab().corner());
-    }
+        assertFalse("no corner tab while editing", page.isControlsTabShown());
 
+        page.applyWidgetEditing(false);
+        settle();
+        hold(page, WIDTH - 2f, HEIGHT - 2f);
+        assertEquals("the corners are the page's again", CornerZones.BOTTOM_RIGHT,
+            page.controlsTab().corner());
+    }
     /** A hold opens the tab at each of the four corners, and nowhere between them. */
     @Test
     public void theCornersBelongToThePage_theEdgesBelongToTheWidgets() {
@@ -385,44 +380,67 @@ public class WidgetPaneFrameTapTest {
         assertEquals(Arrays.asList("edit", "appearance"), calls.log);
     }
 
-    /**
-     * The editing tab's two ways out: the tick keeps what editing did, the cross puts it back.
-     * Neither is the launcher's business - the grid's own coordinator answers both - so the page's
-     * host hears nothing.
-     */
     @Test
-    public void theEditingTabCarriesATickAndACross() {
-        assertEquals(Collections.singletonList("keep"), tapEditExit(true));
-        assertEquals(Collections.singletonList("discard"), tapEditExit(false));
-    }
-
-    private static List<String> tapEditExit(boolean keep) {
+    public void theEditBarCarriesEverythingTheOldToolbarDid() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetPaneFrame page = page(activity);
         Calls calls = new Calls();
         page.setHost(calls);
-        List<String> exits = new ArrayList<>();
+        List<String> asked = new ArrayList<>();
         WidgetPaneView pane = page.findViewById(R.id.widget_pane);
         pane.setListener(new WidgetPaneView.Listener() {
             @Override public void onPageChangeRequested(int page) { }
-            @Override public void onWidgetEditCommit() { exits.add("keep"); }
-            @Override public void onWidgetEditDiscard() { exits.add("discard"); }
+            @Override public void onWidgetEditCommit() { asked.add("done"); }
+            @Override public void onWidgetEditUndo() { asked.add("undo"); }
+            @Override public void onWidgetEditRevert() { asked.add("revert"); }
+            @Override public void onWidgetEditAddWidget() { asked.add("add"); }
         }, item -> { });
 
         page.applyWidgetEditing(true);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
-        RectF button = new RectF();
-        assertTrue("the tick and the cross are on the editing tab",
-            page.editExitButtonBounds(keep, button));
-        tap(page, button.centerX(), button.centerY());
+        settle();
+        com.termux.app.editmode.WidgetEditBar bar = page.editBar();
+        assertTrue("the bar is up", bar != null && bar.getVisibility() == View.VISIBLE);
+        assertFalse("the corner tab is not", page.isControlsTabShown());
+        assertEquals("the grid chip reads the grid's size", "4 \u00d7 5",
+            bar.gridChip().getText().toString());
 
-        assertEquals("the page's host hears nothing about either",
+        bar.addChip().performClick();
+        bar.undoButton().performClick();
+        bar.revertButton().performClick();
+        bar.doneButton().performClick();
+        assertEquals(Arrays.asList("add", "undo", "revert", "done"), asked);
+
+        bar.gridChip().performClick();
+        assertTrue("the grid chip opens the grid's size", page.isGridSizePopupShown());
+        assertEquals("the page's host hears nothing about the rest",
             Collections.emptyList(), calls.log);
-        return exits;
+
+        page.applyWidgetEditing(false);
+        assertEquals(View.GONE, bar.getVisibility());
+        assertFalse(page.isGridSizePopupShown());
     }
 
+    /** Undo and Revert wake with the session's first change, and Done counts them. */
     @Test
-    public void helpStaysOnBothTheRestingAndEditingTabs() {
+    public void theEditBarFollowsTheSessionsChanges() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetPaneFrame page = page(activity);
+        page.setHost(new Calls());
+        WidgetPaneView pane = page.findViewById(R.id.widget_pane);
+        page.applyWidgetEditing(true);
+        com.termux.app.editmode.WidgetEditBar bar = page.editBar();
+        assertFalse(bar.canUndo());
+        assertEquals("", bar.doneBadge().toString());
+
+        pane.setWidgetEditChanges(2);
+        assertTrue(bar.canUndo());
+        assertEquals("2", bar.doneBadge().toString());
+
+        pane.setWidgetEditChanges(0);
+        assertFalse(bar.canUndo());
+    }
+    @Test
+    public void helpIsOnTheRestingTab() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetPaneFrame page = page(activity);
         Calls calls = new Calls();
@@ -431,14 +449,7 @@ public class WidgetPaneFrameTapTest {
         tapHelp(page, activity);
         assertEquals(Collections.singletonList("help"), calls.log);
         assertFalse(page.isControlsTabShown());
-
-        page.applyWidgetEditing(true);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
-        tapHelp(page, activity);
-        assertEquals(Arrays.asList("help", "help"), calls.log);
-        assertFalse(page.isControlsTabShown());
     }
-
     /**
      * The page's one editor door, "Wallpaper & style": it opens the wallpaper picker, which leads
      * on to the Look and Layout editors, and puts the tab away behind it.
@@ -511,12 +522,11 @@ public class WidgetPaneFrameTapTest {
     }
 
     /**
-     * On the phone the pencil put the pair away and the grid's size never came out: the tab was
-     * still retracting when editing asked it to show, and it took itself for shown. This runs the
-     * real order - editing begins inside the pencil's own tap.
+     * The pencil's own tap begins editing: the tab goes away with it and the edit bar comes up,
+     * even though editing begins inside the tap that the tab is still answering.
      */
     @Test
-    public void thePencilsOwnTapBringsTheGridSizeOut() {
+    public void thePencilsOwnTapBringsTheEditBarUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetPaneFrame page = page(activity);
         Calls calls = new Calls() {
@@ -531,16 +541,10 @@ public class WidgetPaneFrameTapTest {
         holdCorner(page);
         tap(page, pencilX(activity), tabCentreY(activity));
         assertEquals(Collections.singletonList("edit"), calls.log);
-        assertTrue("the grid tab is on its way out, not retracting with the pair",
-            page.isControlsTabShown());
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
-        assertTrue(page.isControlsTabShown());
-
-        // And the pencil's own spot is not what is on it: it runs nothing now, the grid's size does.
-        tap(page, pencilX(activity), tabCentreY(activity));
-        assertEquals(Collections.singletonList("edit"), calls.log);
+        assertFalse(page.isControlsTabShown());
+        assertEquals(View.VISIBLE, page.editBar().getVisibility());
     }
-
     @Test
     public void onAnEmptyPageThePencilOpensTheGridSize() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -561,31 +565,26 @@ public class WidgetPaneFrameTapTest {
     }
 
     @Test
-    public void theEditingTabTakesTheCornerFromThePencilAndTheWallpaperButton() {
+    public void leavingEditingGivesTheCornersTheirRestingButtonsBack() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetPaneFrame page = page(activity);
         Calls calls = new Calls();
         page.setHost(calls);
 
-        // Editing brings the tab out on its own, and it is the grid's size that is in it now.
         page.applyWidgetEditing(true);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
+        holdCorner(page);
         tap(page, pencilX(activity), tabCentreY(activity));
         tap(page, wallpaperX(activity), tabCentreY(activity));
-        assertEquals("neither the pencil nor the wallpaper button is on the editing tab",
+        assertEquals("no tab, so neither the pencil nor the wallpaper button, while editing",
             Collections.emptyList(), calls.log);
 
-        // Leaving editing puts it away and gives the resting buttons back.
         page.applyWidgetEditing(false);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS);
-        tap(page, pencilX(activity), tabCentreY(activity));
-        assertEquals("the editing tab retracted", Collections.emptyList(), calls.log);
-
         holdCorner(page);
         tap(page, pencilX(activity), tabCentreY(activity));
         assertEquals(Collections.singletonList("edit"), calls.log);
     }
-
     /** Out of the square before the timer: the gesture stays the grid's and nothing opens. */
     @Test
     public void aDragOutOfTheSquareBeforeTheTimerOpensNothing() {
