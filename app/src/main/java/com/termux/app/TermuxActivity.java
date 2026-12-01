@@ -31814,10 +31814,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.terminal.PaneKeys.handTo(getTerminalView(), true);
     }
 
-    /** The display's view holds the keys on its own window at rest, where they are X's. */
+    /**
+     * The display's view holds the keys on its own window at rest, where they are X's: the wall's
+     * Display place, or Terl's Display window in front (the wall does not lay that one out). An
+     * open palette over it is offered them first ({@link #consumeDisplayWindowKey}), and they stay
+     * with the display when it closes.
+     */
     private boolean isDisplayKeyHolderShowing() {
         View focus = getCurrentFocus();
-        return focus instanceof com.termux.x11.LorieView && isDisplayWindowInFront() && focus.isShown();
+        return focus instanceof com.termux.x11.LorieView && focus.isShown()
+            && (isDisplayWindowInFront() || (mTilingDesktop != null
+                && mTilingDesktop.frontKind() == com.termux.app.tiling.WindowKind.DISPLAY));
     }
 
     /**
@@ -40147,15 +40154,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             boolean inApp = isInAppKeyboardEnabled() && mInAppKeyboard != null;
             // Only a keyboard raised here is put away with the palette: one already up stays.
             // Over the Display it is the keyboard the Display types on.
-            switch (com.termux.app.terminal.CommandPaletteBarKeyboard.raise(front(),
-                mDisplayKeys.displayTakesSystemKeyboard(), inApp,
+            com.termux.app.terminal.CommandPaletteDoor.Front front = front();
+            switch (com.termux.app.terminal.CommandPaletteBarKeyboard.raise(front,
+                mDisplayKeys.takesSystemKeyboardInFront(
+                    front == com.termux.app.terminal.CommandPaletteDoor.Front.DISPLAY), inApp,
                 inApp && mInAppKeyboard.isVisible(), inApp && mInAppKeyboard.yieldsToHardwareKeyboard(),
                 getResources().getConfiguration().keyboard != Configuration.KEYBOARD_NOKEYS,
                 isImeVisible())) {
                 case DISPLAY_SYSTEM:
                     // Over the Display's view, which keeps the focus: what the phone's keyboard
                     // types is offered to the palette before X (textLeftAfterOpenLayer).
-                    if (!mDisplayKeys.applyDisplaySystemKeyboard(true)) return false;
+                    if (!mDisplayKeys.applySystemKeyboardForLayer(true)) return false;
                     mBarPaletteRaisedDisplayIme = true;
                     mBarPaletteRaisedIme = true;
                     return true;
@@ -40181,10 +40190,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void lowerKeyboard() {
             if (mBarPaletteRaisedDisplayIme) {
-                // Down as the Display's keyboard key puts it down; the Display keeps its focus.
+                // Down over the Display's view, which keeps its focus: nothing is handed away.
                 mBarPaletteRaisedDisplayIme = false;
                 mBarPaletteRaisedIme = false;
-                if (!mDisplayKeys.applyDisplaySystemKeyboard(false)) mDisplayKeys.hideDisplaySystemKeyboard();
+                mDisplayKeys.applySystemKeyboardForLayer(false);
                 return;
             }
             if (mBarPaletteRaisedIme) {

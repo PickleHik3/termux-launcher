@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 
 import com.termux.app.terminal.CommandPaletteBarKeyboard.Raise;
 
@@ -52,9 +53,22 @@ public class CommandPaletteBarKeyboardTest {
     }
 
     @Test
-    public void overTheDisplayWithNoKeyboardOfItsOwnNothingAimsAtTheHiddenTerminal() {
-        assertEquals(Raise.NONE,
+    public void overTheDisplayWithTheLaunchersKeyboardOffThePhonesComesUpOverTheDisplaysView() {
+        assertEquals("the phone's keyboard over the Display's view, never the hidden terminal's",
+            Raise.DISPLAY_SYSTEM,
             CommandPaletteBarKeyboard.raise(DISPLAY, false, false, false, false, false, false));
+        assertEquals("the phone's own keys type", Raise.NONE,
+            CommandPaletteBarKeyboard.raise(DISPLAY, false, false, false, false, true, false));
+    }
+
+    @Test
+    public void overTheDisplayTheTerminalsSystemRouteIsNeverTaken() {
+        for (boolean android : new boolean[] {false, true})
+            for (boolean inApp : new boolean[] {false, true})
+                for (boolean hardware : new boolean[] {false, true})
+                    for (boolean ime : new boolean[] {false, true})
+                        assertNotEquals(Raise.SYSTEM, CommandPaletteBarKeyboard.raise(DISPLAY,
+                            android, inApp, false, false, hardware, ime));
     }
 
     @Test
