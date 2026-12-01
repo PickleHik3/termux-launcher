@@ -2742,6 +2742,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mFoldRow.getVisibility() != VISIBLE) mFoldRow.setVisibility(VISIBLE);
         }
 
+        /**
+         * While the keyboard moves (#490) the row of tabs stands on its top: {@code px} below its
+         * place at the keyboard-up rest. A translation only; 0 at rest.
+         */
+        void setFoldRowOffset(float px) {
+            if (mFoldRow != null && mFoldRow.getTranslationY() != px) mFoldRow.setTranslationY(px);
+        }
+
         /** Whether a frame of this page wears a tab bar; the shown windows of the last strips set. */
         private boolean mHasTabBars;
         @NonNull private final Set<Long> mTabBarScratch = new java.util.HashSet<>();
