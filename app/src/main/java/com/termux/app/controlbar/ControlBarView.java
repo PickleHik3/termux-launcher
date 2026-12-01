@@ -514,7 +514,7 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.GPU, icon(R.drawable.ic_ms_developer_board));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
-        mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_ms_cloud));
+        mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
         mMarks = new MarkDrawer(mKit);
@@ -722,6 +722,7 @@ public final class ControlBarView extends View {
     }
 
     public void setInks(int ink, int accent) {
+        refreshSchemeRoles();
         if (mKit.ink == ink && mKit.accent == accent) return;
         boolean accentChanged = mKit.accent != accent;
         mKit.ink = ink;
@@ -733,6 +734,22 @@ public final class ControlBarView extends View {
             askBead();
             mDeckDrawer.invalidateContent();
         }
+        invalidate();
+    }
+
+    /**
+     * Reads the scheme's tertiary and secondary from the bar's theme, which carries the launcher
+     * scheme's palette (wallpaper colours included) when it is active, for the memory and battery
+     * glyph fills (#491). Falls back to the kit's defaults where the theme has none.
+     */
+    private void refreshSchemeRoles() {
+        int tertiary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorTertiary, mKit.tertiary);
+        int secondary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorSecondary, mKit.secondary);
+        if (tertiary == mKit.tertiary && secondary == mKit.secondary) return;
+        mKit.tertiary = tertiary;
+        mKit.secondary = secondary;
         invalidate();
     }
 
