@@ -160,6 +160,8 @@ public final class WindowLook {
     public static com.termux.app.chrome.GlassStack.Spec groundSpec(
             @NonNull com.termux.app.chrome.GlassStack.Spec global, int blurDp, int tintPercent) {
         return global.withBlur(Math.max(0, blurDp))
+            // The grain moves with Blur: the stop's (#498).
+            .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(Math.max(0, blurDp)))
             .withTintAlpha(Math.max(0, Math.min(100, tintPercent)) / 100f)
             .withRim(false).withOwnOutline(true);
     }

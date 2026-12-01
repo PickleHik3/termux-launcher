@@ -8388,6 +8388,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.chrome.GlassStack.keyboard(
                 mPreferences, stackLookPage(), state.barAlpha, capsule ? cornerRadiusPx : 0f, mFancierGlassLook)
             .withBlur(blurRadiusDp)
+            // Under Terl the grain is the Keyboard Blur stop's (#498); v1's slot otherwise.
+            .withGrain(terlKeyboardLook().grainPercent(getInAppKeyboardGrainPercent()))
             // The same tint GlassStack read from v1's slot, unless Terl's Keyboard look is worn.
             .withTintAlpha(inAppKeyboardGlassAlpha(state))
             // A card is a card: its fill and rim are never faded out by the stack alpha a
