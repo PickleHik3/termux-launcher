@@ -43,7 +43,7 @@ public class MarkStripBaysTest {
         assertEquals(0f, strip.cellStart(0), EPS);
         assertEquals(20f, strip.cellEnd(0), EPS);
         assertEquals(10f, strip.cellStart(2), EPS);
-        assertEquals(0.5f, strip.paneTop(2), EPS);
+        assertEquals(0.5f, strip.acrossStart(2), EPS);
         assertEquals(26f, strip.cellStart(3), EPS);
     }
 
@@ -70,5 +70,75 @@ public class MarkStripBaysTest {
         float[] panes = {0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f};
         MarkStrip strip = MarkStrip.bays(bayOf, panes, new float[] {1f, 1f, 1f}, -1, 40f, 6f, 60f);
         assertEquals(60f, strip.packedLength(), EPS);
+    }
+
+    // ---- down the rail: the row's strip turned a quarter ----
+
+    /** {@code panes} with each pane's x and y swapped: the same bays seen turned. */
+    private static float[] turned(float[] panes) {
+        float[] out = new float[panes.length];
+        for (int i = 0; i < panes.length; i += 4) {
+            out[i] = panes[i + 1];
+            out[i + 1] = panes[i];
+            out[i + 2] = panes[i + 3];
+            out[i + 3] = panes[i + 2];
+        }
+        return out;
+    }
+
+    private static void assertSameCells(MarkStrip row, MarkStrip rail) {
+        assertEquals(row.count(), rail.count());
+        assertEquals(row.bayCount(), rail.bayCount());
+        for (int b = 0; b < row.bayCount(); b++) {
+            assertEquals(row.bayStart(b), rail.bayStart(b), EPS);
+            assertEquals(row.bayEnd(b), rail.bayEnd(b), EPS);
+        }
+        for (int i = 0; i < row.count(); i++) {
+            assertEquals(row.cellStart(i), rail.cellStart(i), EPS);
+            assertEquals(row.cellEnd(i), rail.cellEnd(i), EPS);
+            assertEquals(row.acrossStart(i), rail.acrossStart(i), EPS);
+            assertEquals(row.acrossEnd(i), rail.acrossEnd(i), EPS);
+        }
+        assertEquals(row.packedLength(), rail.packedLength(), EPS);
+    }
+
+    @Test
+    public void downTheRailTheSameBaysGiveTheRowsCellsTurned() {
+        int[] bayOf = {0, 0, 0, 1};
+        float[] panes = {
+            0f, 0f, 1f, 0.5f,
+            0f, 0.5f, 0.5f, 1f,
+            0.5f, 0.5f, 1f, 1f,
+            0f, 0f, 1f, 1f};
+        float[] aspects = {2f, 1.25f};
+        // The rail's bays of aspect a are the row's bays of aspect 1/a with x and y swapped.
+        MarkStrip rail = MarkStrip.bays(bayOf, panes, aspects, 2, 32f, 6f, 1000f, true);
+        MarkStrip row = MarkStrip.bays(bayOf, turned(panes), new float[] {0.5f, 0.8f}, 2, 32f, 6f, 1000f);
+        assertSameCells(row, rail);
+        // Squeezed past the room, both shorten alike.
+        assertSameCells(MarkStrip.bays(bayOf, turned(panes), new float[] {0.5f, 0.8f}, 2, 32f, 6f, 30f),
+            MarkStrip.bays(bayOf, panes, aspects, 2, 32f, 6f, 30f, true));
+    }
+
+    @Test
+    public void downTheRailABaysBreadthIsFixedAndItsLengthFollowsItsShape() {
+        int[] bayOf = {0, 1};
+        float[] panes = {0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f};
+        MarkStrip rail = MarkStrip.bays(bayOf, panes, new float[] {2f, 0.5f}, -1, 32f, 6f, 1000f, true);
+        assertEquals("a landscape bay is short along the rail", 16f, rail.bayEnd(0), EPS);
+        assertEquals(22f, rail.bayStart(1), EPS);
+        assertEquals("a portrait bay is long", 86f, rail.bayEnd(1), EPS);
+    }
+
+    @Test
+    public void downTheRailATapPicksThePaneUnderTheFingerAcrossIt() {
+        // A bay split left and right: across the rail is x, so the fraction picks the side.
+        int[] bayOf = {0, 0};
+        float[] panes = {0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f};
+        MarkStrip rail = MarkStrip.bays(bayOf, panes, new float[] {1f}, -1, 32f, 6f, 1000f, true);
+        assertEquals(0, rail.indexAt(16f, 0.2f));
+        assertEquals(1, rail.indexAt(16f, 0.8f));
+        assertEquals(0f, rail.cellStart(1), EPS);
+        assertEquals(32f, rail.cellEnd(1), EPS);
     }
 }

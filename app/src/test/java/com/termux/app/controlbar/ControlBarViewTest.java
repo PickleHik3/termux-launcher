@@ -401,6 +401,59 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("tool SEARCH", "tool NAVIGATION"), heard);
     }
 
+    /** A Workspace of two landscape bays (2:1), a window each, the second focused, down a 52 x 400 rail. */
+    private void railOfTwoLandscapeBays() {
+        java.util.List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
+            new com.termux.app.tiling.Bays.Shape(new long[] {1}, new float[] {0f, 0f, 1f, 1f}, 2f),
+            new com.termux.app.tiling.Bays.Shape(new long[] {2}, new float[] {0f, 0f, 1f, 1f}, 2f));
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 2)
+            .withBays(bays)));
+        view.setForm(ControlBarForm.RAIL);
+        view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 52, 400);
+    }
+
+    @Test public void aWorkspacesRailStacksTheMiniaturesAfterTheChipAtTheRowsBreadth() {
+        railOfTwoLandscapeBays();
+        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        android.graphics.RectF first = view.zoneBounds(ControlBarRows.Zone.MARKS);
+        android.graphics.RectF tools = view.zoneBounds(ControlBarRows.Zone.TOOLS);
+        assertTrue("the miniatures start below the chip", first.top >= badge.bottom);
+        assertTrue("then the tools", tools.top >= first.bottom);
+        // Across the rail its inner breadth (52 less 4 + 4); a 2:1 bay is 32 across, so 16 along.
+        assertEquals(4f, first.left, 0.01f);
+        assertEquals(48f, first.right, 0.01f);
+        assertEquals(16f, first.height(), 0.01f);
+        android.graphics.Rect second = view.markCell(1);
+        assertEquals("the same gap as on the row", Math.round(first.bottom + 6f), second.top);
+        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(52, 400,
+            android.graphics.Bitmap.Config.ARGB_8888)));
+    }
+
+    @Test public void downTheRailATapASlideAndAHoldWorkTheMiniaturesAsOnTheRow() {
+        railOfTwoLandscapeBays();
+        android.graphics.RectF first = view.zoneBounds(ControlBarRows.Zone.MARKS);
+        android.graphics.Rect second = view.markCell(1);
+        tap(26f, first.centerY());
+        assertEquals(Arrays.asList("mark 0"), heard);
+        heard.clear();
+        // A slide down the miniatures goes to the bay it reaches.
+        long t = SystemClock.uptimeMillis();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, first.centerY(), 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 26f, second.exactCenterY(), 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 26f, second.exactCenterY(), 0));
+        assertTrue(heard.toString(), heard.contains("mark 1"));
+        assertTrue("no quick reply from the strip's own slide", !heard.contains("reply"));
+        heard.clear();
+        // The hold's timer runs only in a window.
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(52, 400));
+        view.layout(0, 0, 52, 400);
+        hold(26f, second.exactCenterY());
+        assertEquals(Arrays.asList("mark held 1 cell"), heard);
+    }
+
     @Test public void oneRowKeepsAFullScreenWindowsMenuWhenNotEveryToolFits() {
         // Full screen puts the window's menu first: the way out stays in reach on one row.
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.LINUX_APP, Arrays.asList(
@@ -429,7 +482,8 @@ public class ControlBarViewTest {
         assertEquals("New terminal", view.labelOf(newWindow).toString());
         assertTrue(view.clickVirtualView(newWindow));
         assertEquals(Arrays.asList("tool NEW_TERMINAL"), heard);
-        assertEquals(null, view.labelOf(0));
+        // A Workspace's rail holds its marks, as its one row does.
+        assertTrue(view.labelOf(0) != null);
     }
 
     @Test public void foldingBackToTwoRowsBringsTheMarksBack() {
