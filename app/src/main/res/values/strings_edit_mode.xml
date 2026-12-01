@@ -99,8 +99,8 @@
     <string name="edit_mode_az_left">Left</string>
     <string name="edit_mode_az_right">Right</string>
     <string name="edit_mode_az_bottom">Bottom</string>
-    <string name="edit_mode_bar_opacity">Dock opacity</string>
-    <string name="edit_mode_bar_blur">Dock blur</string>
+    <string name="edit_mode_bar_opacity">Control bar opacity</string>
+    <string name="edit_mode_bar_blur">Control bar blur</string>
     <string name="edit_mode_card_control_bar">Dock</string>
     <string name="edit_mode_bar_chip">Dock</string>
     <string name="edit_mode_margin">Margin</string>
@@ -136,8 +136,8 @@
     <string name="edit_mode_custom_opacity">Custom opacity</string>
     <string name="edit_mode_custom_blur">Custom blur</string>
     <string name="edit_mode_custom_tint">Custom tint</string>
-    <string name="edit_mode_windows_opacity">Workspace opacity</string>
-    <string name="edit_mode_windows_blur">Workspace blur</string>
+    <string name="edit_mode_windows_opacity">Windows opacity</string>
+    <string name="edit_mode_windows_blur">Windows blur</string>
     <string name="edit_mode_tab_window">Window</string>
     <string name="edit_mode_tab_text">Text</string>
     <string name="edit_mode_rim_colour">Rim colour</string>
