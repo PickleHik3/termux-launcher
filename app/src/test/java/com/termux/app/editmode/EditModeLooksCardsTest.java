@@ -119,7 +119,7 @@ public class EditModeLooksCardsTest {
         layer = new FrameLayout(activity);
         activity.setContentView(layer);
         looks = new StoredTerlLookStore(new MemoryLookStore());
-        keyed.put(EditSession.Keyed.GAP, 8);
+        keyed.put(EditSession.Keyed.MARGIN, 8);
         keyed.put(EditSession.Keyed.UNFOCUSED_DIM, 0);
         keyed.put(EditSession.Keyed.RIM_COLOUR, "accent");
         keyed.put(EditSession.Keyed.CONTRAST, "default");
@@ -354,6 +354,62 @@ public class EditModeLooksCardsTest {
             assertNull(label(row) + " goes with Custom", findByDescription(layer, SeekBar.class, label(row)));
         }
         assertEquals("the pick left Custom's Tint alone", 35, looks.customTint());
+    }
+
+    /** #499: Corners and Margin stand under Shape below the tiles; no Look, Custom included, moves them. */
+    @Test public void shapeHoldsCornersAndTheOneMarginAndLooksLeaveThem() {
+        controller.open(Card.GLOBAL);
+        idle();
+        SeekBar corners = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_corners));
+        SeekBar margin = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_margin));
+        assertNotNull("Corners is under Shape", corners);
+        assertNotNull("Margin is under Shape", margin);
+        assertNotNull(labelled(layer, label(R.string.edit_mode_section_shape)));
+        int tilesBottom = screenTop(tiles(layer).get(0)) + tiles(layer).get(0).getHeight();
+        assertTrue("Shape stands below the look tiles", screenTop(corners) > tilesBottom);
+        assertTrue("Margin follows Corners", screenTop(margin) > screenTop(corners));
+        SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(margin).getOnSeekBarChangeListener();
+        listener.onStartTrackingTouch(margin);
+        listener.onProgressChanged(margin, 12, true);
+        listener.onStopTrackingTouch(margin);
+        assertEquals("the Margin writes the one value", 12, keyed.get(EditSession.Keyed.MARGIN));
+        looks.setCornerRadiusDp(10);
+        for (String id : looks.lookIds()) {
+            find(layer, lookName(id)).performClick();
+            idle();
+            assertEquals(id + " leaves Corners", 10, looks.cornerRadiusDp());
+            assertEquals(id + " leaves Margin", 12, keyed.get(EditSession.Keyed.MARGIN));
+        }
+        controller.openCard(Card.WINDOWS);
+        idle();
+        assertNull("the Workspace card has no Gap row", labelled(layer, "Gap"));
+    }
+
+    @NonNull
+    private static String lookName(@NonNull String id) {
+        switch (id) {
+            case TerlLooks.CLEAR: return "Clear";
+            case TerlLooks.FROSTED: return "Frosted";
+            case TerlLooks.TINTED: return "Tinted";
+            case TerlLooks.SOLID: return "Solid";
+            case TerlLooks.LIQUID: return "Liquid";
+            default: return "Custom";
+        }
+    }
+
+    /** The shown text view reading {@code text}; null for none. */
+    @Nullable
+    private static TextView labelled(@NonNull View view, @NonNull String text) {
+        if (view instanceof TextView && view.isShown() && text.contentEquals(((TextView) view).getText())) {
+            return (TextView) view;
+        }
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TextView found = labelled(group.getChildAt(i), text);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     @Test public void tintOffersAutoAndTheWallpapersColours() {

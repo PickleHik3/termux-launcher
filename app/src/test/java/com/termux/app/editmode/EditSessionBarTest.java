@@ -22,15 +22,12 @@ import java.util.List;
 public class EditSessionBarTest {
 
     private static final class Fake implements EditSession.Bar {
-        int margin = 6;
         boolean reading = true;
         String rail = RAIL_RIGHT;
         String home = "drawer,pinned_apps";
         String terminal = "keyboard,split,new_terminal,window_menu";
         String linux = "mouse_mode,keyboard,window_menu";
 
-        @Override public int marginDp() { return margin; }
-        @Override public void setMarginDp(int dp) { margin = Math.max(MIN_MARGIN, Math.min(MAX_MARGIN, dp)); }
         @Override public boolean reading() { return reading; }
         @Override public void setReading(boolean on) { reading = on; }
         @NonNull @Override public String railSide() { return rail; }
@@ -53,28 +50,6 @@ public class EditSessionBarTest {
 
     private EditSession begin() {
         return EditSession.begin(store, null, null, null, fake);
-    }
-
-    @Test
-    public void marginAppliesAtOnceAndOneDragIsOneStep() {
-        EditSession session = begin();
-        session.dragStarted(EditSession.Setting.BAR_MARGIN);
-        session.set(EditSession.Setting.BAR_MARGIN, 3);
-        session.set(EditSession.Setting.BAR_MARGIN, 0);
-        assertEquals(0, fake.margin);
-        session.dragEnded(EditSession.Setting.BAR_MARGIN);
-        assertEquals(1, session.changeCount());
-        session.undo();
-        assertEquals(6, fake.margin);
-        assertFalse(session.canUndo());
-    }
-
-    @Test
-    public void marginIsHeldInsideItsRange() {
-        EditSession session = begin();
-        session.set(EditSession.Setting.BAR_MARGIN, 99);
-        assertEquals(EditSession.Bar.MAX_MARGIN, fake.margin);
-        assertEquals(1, session.changeCount());
     }
 
     @Test
@@ -135,14 +110,14 @@ public class EditSessionBarTest {
     public void theHistorySurvivesARebuildOfTheWindow() {
         EditSession session = begin();
         session.setBarReading(false);
-        session.set(EditSession.Setting.BAR_MARGIN, 0);
+        session.setBarRailSide(EditSession.Bar.RAIL_LEFT);
         String saved = session.save();
         assertNotNull(saved);
         EditSession restored = EditSession.restore(saved, store, null, null, null, fake);
         assertNotNull(restored);
         assertEquals(2, restored.changeCount());
         restored.undo();
-        assertEquals(6, fake.margin);
+        assertEquals(EditSession.Bar.RAIL_RIGHT, fake.rail);
         restored.undo();
         assertTrue(fake.reading);
     }

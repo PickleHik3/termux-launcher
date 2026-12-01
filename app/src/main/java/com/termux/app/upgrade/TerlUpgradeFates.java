@@ -132,7 +132,6 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING_KIND.id, Fate.CARRY);
-        m.put(SettingDeclarations.BAR_MARGIN.id, Fate.CARRY);
         // Home's A–Z under Terl starts at Terl's default (off), never v1's alphabets.
         m.put(SettingDeclarations.HOME_AZ_EDGE.id, Fate.FRESH);
         // Home's glyph row under Terl starts off, never v1's page indicator.
@@ -183,6 +182,8 @@ public final class TerlUpgradeFates {
                 m.put(each.key, fate);
         }
         m.put(LeaderChordSettingAdapter.KEY, Fate.CARRY);
+        // The control bar's own margin retired into the one Margin, the windows' Gap (#499).
+        m.put(TERMUX_APP.KEY_TERL_BAR_MARGIN, Fate.DROP);
         // Live blur answers through its adapter now (its default follows the phone); a choice the
         // user made in v1 is carried, as its registry id is.
         carry(m, TERMUX_APP.KEY_LIVE_BLUR);

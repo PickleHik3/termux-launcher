@@ -998,8 +998,9 @@ public final class EditModeController {
      * The Global card (the prototype's, and the earlier build's, All glass): the Look filmstrip
      * (every shipped Look and Custom
      * in one row, each tile drawn as that glass; a tap wears it at once, or the card asks first
-     * when it would clear own values), Custom look's Opacity, Blur and Tint while Custom is worn, then Tint
-     * colour (Auto and the wallpaper's colours), Corners, Depth and Shine (app-wide, ADR 0033),
+     * when it would clear own values), Custom look's Opacity, Blur and Tint while Custom is worn,
+     * Shape (Corners and the one Margin, #499), then Tint colour (Auto and the wallpaper's
+     * colours), Depth and Shine (app-wide, ADR 0033),
      * the icon pack, text size and All settings. Like the keyboard's card it stands above the
      * keyboard when that is up, so the keyboard wearing the Look stays in sight; it scrolls past a
      * share of the screen, or past the room above the keyboard.
@@ -1041,6 +1042,19 @@ public final class EditModeController {
         card.addView(custom);
         setVisible(custom, false);
 
+        // Shape (#499): Corners and the one Margin, which belong to every Look; no pick moves them.
+        card.addView(sectionLabel(context, R.string.edit_mode_section_shape));
+        mRows.add(addSliderRow(context, card, EditSession.Setting.CORNERS, null, null, 0,
+            CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
+            () -> mHost.looks().cornerRadiusDp(), true));
+        EditSession.Keyed keyed = windowSettings();
+        if (keyed != null) {
+            mRows.add(addSliderRow(context, card, EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN),
+                null, null, com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP,
+                com.termux.app.controlbar.ControlBarPlacement.MAX_MARGIN_DP, 1, R.string.edit_mode_dp,
+                R.string.edit_mode_margin, () -> keyedNumber(keyed, EditSession.Keyed.MARGIN), true));
+        }
+
         // Tint colour: Auto, then a dot in each of the wallpaper's colours (the theme takes its
         // accents only from the wallpaper).
         LinearLayout tints = inlineRow(context, card, R.string.edit_mode_tint);
@@ -1057,9 +1071,6 @@ public final class EditModeController {
             mTintChips.add(new Chip(tint, chip));
         }
 
-        mRows.add(addSliderRow(context, card, EditSession.Setting.CORNERS, null, null, 0,
-            CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
-            () -> mHost.looks().cornerRadiusDp(), true));
 
         // Depth and Shine are app-wide (ADR 0033), written where the Appearance editor writes them.
         mRows.add(addSliderRow(context, card, EditSession.Setting.DEPTH, null, null, 0, 100, 1,
@@ -2171,8 +2182,7 @@ public final class EditModeController {
 
     /**
      * The Dock card (the control bar, shown as Dock since #482): Opacity and Blur (the bar's own,
-     * with Follow Global), Margin (0 stands
-     * the bar flush with square bottom corners), the reading slot, the rail's side in landscape, and
+     * with Follow Global; its Margin is Global's one Margin since #499), the reading slot, the rail's side in landscape, and
      * the tools each place holds: tap to switch one on or off, hold and drag to reorder.
      */
     @NonNull
@@ -2192,9 +2202,6 @@ public final class EditModeController {
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, card, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
             R.string.edit_mode_blur));
-        mRows.add(addSliderRow(context, card, EditSession.Setting.BAR_MARGIN, null, null,
-            EditSession.Bar.MIN_MARGIN, EditSession.Bar.MAX_MARGIN, 1, R.string.edit_mode_dp,
-            R.string.edit_mode_margin, bar::marginDp));
         mBarReadingSwitch = addSwitchRow(context, card, R.string.edit_mode_reading, on -> {
             if (mSession == null) return;
             mSession.setBarReading(on);
@@ -2320,7 +2327,7 @@ public final class EditModeController {
     /**
      * The Workspace card (#451, the Windows card until #482), one card for every window kind.
      * Window tab: Opacity and Blur (the
-     * windows' own, with Follow Global), Gap, Rim colour and Unfocused dim, each for every window at
+     * windows' own, with Follow Global), Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every window at
      * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
      * written where Settings writes them, so every terminal wears them as the card changes.
      */
@@ -2351,9 +2358,6 @@ public final class EditModeController {
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, window, TerlSurface.WINDOWS, TerlProperty.BLUR,
             R.string.edit_mode_blur));
-        mRows.add(addSliderRow(context, window, EditSession.Setting.keyedNumber(EditSession.Keyed.GAP),
-            null, null, 0, 24, 1, R.string.edit_mode_dp, R.string.edit_mode_gap,
-            () -> keyedNumber(keyed, EditSession.Keyed.GAP)));
         keyedSwitch(context, window, R.string.edit_mode_rim, EditSession.Keyed.RIM, false);
         window.addView(rowLabel(context, R.string.edit_mode_rim_colour));
         window.addView(scrolling(context, choiceRow(context, mRimChips, EditSession.Keyed.RIM_COLOUR,

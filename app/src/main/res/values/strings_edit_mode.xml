@@ -43,6 +43,7 @@
     <string name="edit_mode_tint_secondary">Wallpaper colour 2</string>
     <string name="edit_mode_tint_tertiary">Wallpaper colour 3</string>
     <string name="edit_mode_section_custom">Custom look</string>
+    <string name="edit_mode_section_shape">Shape</string>
     <string name="edit_mode_tint_amount">Tint</string>
     <string name="edit_mode_depth">Depth</string>
     <string name="edit_mode_shine">Shine</string>
@@ -118,7 +119,6 @@
     <string name="edit_mode_windows_blur">Workspace blur</string>
     <string name="edit_mode_tab_window">Window</string>
     <string name="edit_mode_tab_text">Text</string>
-    <string name="edit_mode_gap">Gap</string>
     <string name="edit_mode_rim_colour">Rim colour</string>
     <string name="edit_mode_unfocused_dim">Unfocused dim</string>
     <string name="edit_mode_font">Font</string>
