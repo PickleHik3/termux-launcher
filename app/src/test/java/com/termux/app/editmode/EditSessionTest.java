@@ -70,7 +70,7 @@ public class EditSessionTest {
     public void aDragThatEndsWhereItStartedIsNoStep() {
         store.setOwn(KEYBOARD, BLUR, 12);
         EditSession session = EditSession.begin(store);
-        drag(session, BLUR, 20, 12);
+        drag(session, BLUR, 25, 12);
         assertFalse(session.canUndo());
         assertEquals(0, session.changeCount());
     }
@@ -78,7 +78,7 @@ public class EditSessionTest {
     @Test
     public void aSetOutsideADragIsAStepOfItsOwn() {
         EditSession session = EditSession.begin(store);
-        session.set(KEYBOARD, BLUR, 9);
+        session.set(KEYBOARD, BLUR, 17);
         assertTrue(session.canUndo());
         session.undo();
         assertFalse(store.holdsOwn(KEYBOARD, BLUR));
@@ -90,13 +90,13 @@ public class EditSessionTest {
         drag(session, OPACITY, 40);
         drag(session, OPACITY, 45);
         assertEquals(1, session.changeCount());
-        drag(session, BLUR, 10);
+        drag(session, BLUR, 12);
         assertEquals(2, session.changeCount());
     }
 
     @Test
     public void revertDropsEverythingSinceTheSessionOpened() {
-        store.setOwn(KEYBOARD, BLUR, 20);
+        store.setOwn(KEYBOARD, BLUR, 25);
         EditSession session = EditSession.begin(store);
         drag(session, OPACITY, 40);
         drag(session, BLUR, 5);
@@ -106,7 +106,7 @@ public class EditSessionTest {
 
         assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
         assertTrue(store.holdsOwn(KEYBOARD, BLUR));
-        assertEquals(20, store.value(KEYBOARD, BLUR));
+        assertEquals(25, store.value(KEYBOARD, BLUR));
         assertEquals(0, session.changeCount());
     }
 
@@ -174,7 +174,7 @@ public class EditSessionTest {
     @Test
     public void anOutsideFollowGlobalCountsAsAnOutsideWrite() {
         EditSession session = EditSession.begin(store);
-        drag(session, BLUR, 30);
+        drag(session, BLUR, 31);
         store.followGlobal(KEYBOARD, BLUR);
         session.undo();
         assertFalse(store.holdsOwn(KEYBOARD, BLUR));
@@ -185,7 +185,7 @@ public class EditSessionTest {
     public void anOutsideWriteIsSkippedByRevertAndTheRestReverts() {
         EditSession session = EditSession.begin(store);
         drag(session, OPACITY, 60);
-        drag(session, BLUR, 9);
+        drag(session, BLUR, 17);
         store.setOwn(KEYBOARD, OPACITY, 20);
 
         session.revert();
@@ -200,27 +200,27 @@ public class EditSessionTest {
     public void undoAfterAnOutsideWriteReversesTheLatestChangeStillTheSessions() {
         EditSession session = EditSession.begin(store);
         drag(session, OPACITY, 60);
-        drag(session, BLUR, 9);
-        store.setOwn(KEYBOARD, BLUR, 3);
+        drag(session, BLUR, 17);
+        store.setOwn(KEYBOARD, BLUR, 5);
 
         session.undo();
 
         assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
-        assertEquals(3, store.value(KEYBOARD, BLUR));
+        assertEquals(5, store.value(KEYBOARD, BLUR));
     }
 
     @Test
     public void undoOfARevertSkipsARowWrittenFromOutsideAfterIt() {
         EditSession session = EditSession.begin(store);
         drag(session, OPACITY, 60);
-        drag(session, BLUR, 9);
+        drag(session, BLUR, 17);
         session.revert();
-        store.setOwn(KEYBOARD, BLUR, 4);
+        store.setOwn(KEYBOARD, BLUR, 5);
 
         session.undo();
 
         assertEquals(60, store.value(KEYBOARD, OPACITY));
-        assertEquals(4, store.value(KEYBOARD, BLUR));
+        assertEquals(5, store.value(KEYBOARD, BLUR));
         assertEquals(1, session.changeCount());
         assertEquals(1, session.keptElsewhereCount());
     }
@@ -283,16 +283,16 @@ public class EditSessionTest {
         assertEquals(0, session.keptElsewhereCount());
         assertTrue(session.canUndo());
 
-        drag(session, BLUR, 9);
+        drag(session, BLUR, 17);
         session.followGlobal(KEYBOARD, BLUR);
         assertEquals(1, session.changeCount());
         session.undo();
-        assertEquals(9, store.value(KEYBOARD, BLUR));
+        assertEquals(17, store.value(KEYBOARD, BLUR));
         session.revert();
         assertEquals(0, session.changeCount());
         session.undo();
         assertEquals(50, store.value(KEYBOARD, OPACITY));
-        assertEquals(9, store.value(KEYBOARD, BLUR));
+        assertEquals(17, store.value(KEYBOARD, BLUR));
         assertEquals(2, session.changeCount());
         assertEquals(0, session.keptElsewhereCount());
         session.undo();

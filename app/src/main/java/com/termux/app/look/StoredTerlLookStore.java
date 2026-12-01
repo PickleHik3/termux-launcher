@@ -212,7 +212,7 @@ public final class StoredTerlLookStore implements TerlLookStore {
     @Override
     public int value(@NonNull TerlSurface surface, @NonNull TerlProperty property) {
         if (holdsOwn(surface, property)) {
-            return property.clamp(store.getInt(ownKey(surface, property), property.min));
+            return property.fit(store.getInt(ownKey(surface, property), property.min));
         }
         return global(property);
     }
@@ -231,7 +231,7 @@ public final class StoredTerlLookStore implements TerlLookStore {
     @Override
     public boolean setOwn(@NonNull TerlSurface surface, @NonNull TerlProperty property, int value) {
         if (!surface.acceptsOwn) return false;
-        store.putInt(ownKey(surface, property), property.clamp(value));
+        store.putInt(ownKey(surface, property), property.fit(value));
         return true;
     }
 
@@ -246,12 +246,12 @@ public final class StoredTerlLookStore implements TerlLookStore {
         TerlLookSource.Look first = find(lookIds().get(0));
         int fallback = first == null ? property.min
             : property == TerlProperty.OPACITY ? first.opacity : first.blur;
-        return property.clamp(store.getInt(customKey(property), fallback));
+        return property.fit(store.getInt(customKey(property), fallback));
     }
 
     @Override
     public void setCustomValue(@NonNull TerlProperty property, int value) {
-        store.putInt(customKey(property), property.clamp(value));
+        store.putInt(customKey(property), property.fit(value));
     }
 
     @Override

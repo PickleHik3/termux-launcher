@@ -342,6 +342,11 @@ public final class EditSession {
                 && (property == TerlProperty.OPACITY || property == TerlProperty.BLUR);
         }
 
+        /** Whether it is a Blur slider, which moves in Blur's eight stops (#498). */
+        public boolean movesInBlurStops() {
+            return (kind == Kind.OWN || kind == Kind.CUSTOM) && property == TerlProperty.BLUR;
+        }
+
         /** Whether it is kept in the look store, whose listeners hear each write. */
         public boolean writesLookStore() {
             return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CORNERS
@@ -1016,7 +1021,7 @@ public final class EditSession {
     @Nullable
     private static Object expected(@NonNull Setting setting, @Nullable Object value) {
         if (value instanceof Integer && setting.property != null) {
-            return setting.property.clamp((Integer) value);
+            return setting.property.fit((Integer) value);
         }
         if (value instanceof Integer && (setting.kind == Setting.Kind.DEPTH
                 || setting.kind == Setting.Kind.SHINE)) {
