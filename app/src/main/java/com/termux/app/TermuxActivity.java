@@ -40448,7 +40448,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int tintBase = terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(worn)).tintBase(tint);
         com.termux.app.wall.PageRef here = endpointPageOf(mLastWallPage);
         long page = legibilityKey(here);
-        int look = com.termux.app.controlbar.ControlBarLegibility.look(opacity, blur, tint);
+        int look = com.termux.app.controlbar.ControlBarLegibility.look(opacity, blur, tint, tintBase);
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
         // The frame is sampled at screen x plus the wallpaper's pan: each page at its own.
         com.termux.app.controlbar.ControlBarLegibility.RectMeasure measure = (l, t, r, b) ->
