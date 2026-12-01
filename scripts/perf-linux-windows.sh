@@ -459,11 +459,18 @@ client_script() { # route profile display tmp cmd
   if [ "$profile" = software ]; then
     printf '%s\n' 'export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MESA_LOADER_DRIVER_OVERRIDE=llvmpipe'
   else
-    # shellcheck disable=SC2016
-    printf '%s\n' 'eval "$(launcherctl x11 gpu --env)"'
+    # GPU_PROFILE_ENV="A=1 B=2": these lines stand in for the picked profile's, to measure a
+    # graphics profile the phone has not picked (the lines are in `launcherctl x11 gpu --table`).
+    if [ -n "${GPU_PROFILE_ENV:-}" ]; then
+      for kv in $GPU_PROFILE_ENV; do printf 'export %s\n' "$kv"; done
+    else
+      # shellcheck disable=SC2016
+      printf '%s\n' 'eval "$(launcherctl x11 gpu --env)"'
+    fi
     # shellcheck disable=SC2016
     printf '%s\n' 'if [ "${MESA_LOADER_DRIVER_OVERRIDE:-}" = zink ] && [ -n "${TU_DEBUG:-}" ]; then' \
       '  export LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=$PREFIX/share/vulkan/icd.d/freedreno_icd.aarch64.json' \
+      '  export MESA_VK_WSI_DEBUG=${MESA_VK_WSI_DEBUG:-sw}' \
       '  O=$PREFIX/opt/tl-mesa-wayland; OV=overlay-missing' \
       '  if [ -f "$O/lib/libEGL_mesa.so.0" ] && [ -f "$O/MESA_VERSION" ]; then' \
       '    ov=$(head -1 "$O/MESA_VERSION"); ov=${ov#*:}; ov=${ov%-*}' \
