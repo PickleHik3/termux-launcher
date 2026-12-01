@@ -59,7 +59,7 @@ public final class SheetGlass {
                                            int opacityPercent) {
         return global.spec(radiusPx, fancier).withBlur(blurDp).withTintAlpha(opacityPercent / 100f)
             .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(blurDp))
-            .withRim(!global.rimOff()).withOwnOutline(true);
+            .withRim(true).withOwnOutline(true);
     }
 
     /** Global's opacity as a sheet draws it: Global's own above the floor, else the floor. */
