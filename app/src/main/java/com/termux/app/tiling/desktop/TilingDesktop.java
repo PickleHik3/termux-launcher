@@ -505,6 +505,28 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return !mStack.current().isHome();
     }
 
+    /** The Workspace last in front (by number, as it stood then), 0 before any was. */
+    private int mLastWorkspace;
+
+    /** The Workspace last in front, or 0 when none has been; it may since have gone or renumbered. */
+    public int lastWorkspace() {
+        return mLastWorkspace;
+    }
+
+    /** How many Workspaces there are, the waiting one included. */
+    public int workspaceCount() {
+        return mStack.workspaceCount();
+    }
+
+    /** Whether Workspace {@code number} holds a window; with {@code terminal}, a terminal window. */
+    public boolean workspaceHolds(int number, boolean terminal) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null || workspace.isEmpty()) return false;
+        if (!terminal) return true;
+        for (TilingWindow window : workspace.windows()) if (window.kind() == WindowKind.SHELL) return true;
+        return false;
+    }
+
     // ---- state marks (#488) ----------------------------------------------------------------------
 
     /** The windows wearing a state mark, by id, as {@link #refreshMarks} last read them. */
@@ -2857,6 +2879,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     private void placeChanged() {
+        Place front = mStack.current();
+        if (!front.isHome()) mLastWorkspace = front.workspaceNumber();
         noteFocusForPictures();
         // Home sets the trackpad aside; a Workspace in front resumes it.
         applyTrackpadMode();
