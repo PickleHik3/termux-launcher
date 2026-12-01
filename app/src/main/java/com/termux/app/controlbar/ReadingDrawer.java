@@ -62,6 +62,9 @@ final class ReadingDrawer {
     private int mRamFill;
     private int mBatteryFill;
     private int mFillAccent;
+    private int mFillTertiary;
+    private int mFillSecondary;
+    private boolean mFillCharging;
     private boolean mFillDark;
     private int mFillCpuStep = -2;
     private int mFillRamStep = -2;
@@ -250,6 +253,18 @@ final class ReadingDrawer {
         outline.setBounds(mIconBounds);
         outline.setTint(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
         outline.draw(canvas);
+        if (ReadingGlyphTone.isUnknown(step)) drawDash(canvas, left, top, s, bodyTop, bodyBottom);
+    }
+
+    /** The neutral dash of an unknown reading: a short ink bar across the middle of the body. */
+    private void drawDash(@NonNull Canvas canvas, int left, int top, int s, float bodyTop,
+                          float bodyBottom) {
+        float cy = top + s * (bodyTop + bodyBottom) / 2f;
+        float half = s * ReadingGlyphLayout.DASH_HALF_WIDTH;
+        float thick = s * ReadingGlyphLayout.DASH_THICKNESS / 2f;
+        mScratch.set(left + s / 2f - half, cy - thick, left + s / 2f + half, cy + thick);
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
+        canvas.drawRoundRect(mScratch, thick, thick, mFill);
     }
 
     /**
@@ -282,6 +297,9 @@ final class ReadingDrawer {
         outline.setBounds(mIconBounds);
         outline.setTint(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
         outline.draw(canvas);
+        if (ReadingGlyphTone.isUnknown(step)) {
+            drawDash(canvas, left, top, s, ReadingGlyphLayout.BATTERY_BODY_TOP, ReadingGlyphLayout.BATTERY_BODY_BOTTOM);
+        }
         if (charging && mBatteryBolt != null) {
             // On the fill the bolt wears the pill's backing, the ink's opposite; over the track the ink.
             int boltCol = left + Math.round(ReadingGlyphLayout.BATTERY_BOLT_CENTRE * s);
@@ -302,25 +320,36 @@ final class ReadingDrawer {
     }
 
     /**
-     * Works the three fills' colours out again when the accent, the polarity or a glyph's step
-     * moved; otherwise the last ones stand. The polarity is the ink's: pale ink is a dark bar.
+     * Works the three fills' colours out again when a scheme colour, the polarity, a glyph's step or
+     * the charging mark moved; otherwise the last ones stand. The polarity is the ink's: pale ink is
+     * a dark bar. Each glyph wears its own scheme role (primary, tertiary, secondary); only a warning
+     * or critical level turns it amber or red ({@link ReadingGlyphTone}).
      */
     private void resolveFills(@NonNull ReadingGlyphs glyphs) {
         boolean dark = ReadingPill.paleShare(mKit.ink) >= 0.5f;
-        if (dark == mFillDark && mKit.accent == mFillAccent && glyphs.cpuStep() == mFillCpuStep
-            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep) return;
+        if (dark == mFillDark && mKit.accent == mFillAccent && mKit.tertiary == mFillTertiary
+            && mKit.secondary == mFillSecondary && glyphs.cpuStep() == mFillCpuStep
+            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep
+            && glyphs.charging() == mFillCharging) return;
         mFillDark = dark;
         mFillAccent = mKit.accent;
+        mFillTertiary = mKit.tertiary;
+        mFillSecondary = mKit.secondary;
+        mFillCharging = glyphs.charging();
         mFillCpuStep = glyphs.cpuStep();
         mFillRamStep = glyphs.ramStep();
         mFillBatteryStep = glyphs.batteryStep();
-        mCpuFill = ReadingGlyphColor.fill(percentOfStep(mFillCpuStep), mKit.accent, dark);
-        mRamFill = ReadingGlyphColor.fill(percentOfStep(mFillRamStep), mKit.accent, dark);
-        mBatteryFill = ReadingGlyphColor.batteryFill(percentOfStep(mFillBatteryStep), mKit.accent, dark);
+        mCpuFill = ReadingGlyphColor.fill(
+            ReadingGlyphTone.loadRole(percentOfStep(mFillCpuStep)), mKit.accent, dark);
+        mRamFill = ReadingGlyphColor.fill(
+            ReadingGlyphTone.loadRole(percentOfStep(mFillRamStep)), mKit.tertiary, dark);
+        mBatteryFill = ReadingGlyphColor.fill(
+            ReadingGlyphTone.batteryRole(percentOfStep(mFillBatteryStep), mFillCharging), mKit.secondary, dark);
     }
 
-    private static float percentOfStep(int step) {
-        return Math.max(0, step) * 100f / ReadingGlyphs.STEPS;
+    /** The percent a step stands for, or {@link ReadingGlyphs#UNKNOWN} (the roles read it as normal). */
+    private static int percentOfStep(int step) {
+        return ReadingGlyphTone.isUnknown(step) ? ReadingGlyphs.UNKNOWN : step * 100 / ReadingGlyphs.STEPS;
     }
 
     /**
