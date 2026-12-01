@@ -419,6 +419,10 @@ public final class ControlBarView extends View {
     @Nullable private ValueAnimator mPressAnimator;
     @Nullable private ValueAnimator mPageAnimator;
     @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
+    /** An app page settling after a swipe: emphasized decelerate (board "Motion", #485). */
+    @NonNull private final PathInterpolator mPageEase = new PathInterpolator(
+        CubicCurve.EMPHASIZED_DECELERATE.x1(), CubicCurve.EMPHASIZED_DECELERATE.y1(),
+        CubicCurve.EMPHASIZED_DECELERATE.x2(), CubicCurve.EMPHASIZED_DECELERATE.y2());
     /** Home's pages pill's accent thumb (#485): it travels to the page in front. */
     @NonNull private final PillThumb mPillThumb = new PillThumb();
     /** Reflections drawn: off under battery saver and the system's contrast asks. */
@@ -2288,7 +2292,7 @@ public final class ControlBarView extends View {
         if (animator != null) return animator;
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
-        animator.setInterpolator(mEase);
+        animator.setInterpolator(mPageEase);
         // The fraction, not the boxed value: a frame allocates nothing.
         animator.addUpdateListener(a -> {
             mPagePos = mPageFrom + (mPageTo - mPageFrom) * a.getAnimatedFraction();

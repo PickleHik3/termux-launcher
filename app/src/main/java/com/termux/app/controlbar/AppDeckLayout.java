@@ -42,8 +42,12 @@ public final class AppDeckLayout {
     public static final float PRESS_SCALE = 0.94f;
     public static final long PRESS_IN_MS = 110L;
     public static final long PRESS_OUT_MS = 160L;
-    /** How long an app page takes to settle after a swipe, in ms (the spec's 200–260). */
-    public static final long PAGE_SETTLE_MS = 230L;
+    /**
+     * How long an app page takes to settle after a swipe, in ms, on
+     * {@link CubicCurve#EMPHASIZED_DECELERATE} (board "Motion": the app row follows the finger and
+     * settles in 250 ms, #485).
+     */
+    public static final long PAGE_SETTLE_MS = 250L;
     /** The share of the deck's width a swipe must travel to flip the page on letting go. */
     public static final float FLIP_FRACTION = 0.2f;
     /** A swipe shorter than this, in ms, flips the page once it is past the slop. */
