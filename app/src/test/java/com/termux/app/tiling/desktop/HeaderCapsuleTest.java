@@ -16,7 +16,8 @@ public class HeaderCapsuleTest {
     }
 
     @Test public void concentricLessThePadding() {
-        assertEquals(26f * D - PAD, HeaderCapsule.radiusPx(26f * D, PAD, HEIGHT, D), 0f);
+        assertEquals(20f * D - PAD, HeaderCapsule.radiusPx(20f * D, PAD, HEIGHT, D), 0f);
+        assertEquals(HEIGHT / 2f, HeaderCapsule.radiusPx(26f * D, PAD, HEIGHT, D), 0f);
     }
 
     @Test public void bigCornerStopsAtHalfTheHeight() {
