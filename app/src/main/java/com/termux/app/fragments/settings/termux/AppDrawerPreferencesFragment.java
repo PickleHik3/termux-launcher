@@ -47,6 +47,7 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
     private static final String KEY_CATEGORY_SORT = "app_launcher_category_sort";
     private static final String KEY_CATEGORY_REFRESH = "app_launcher_category_refresh";
     private static final String KEY_CATEGORY_ORDER_RESET = "app_launcher_category_order_reset";
+    private static final String KEY_HIDDEN_APPS = "app_launcher_hidden_apps";
     private static final String KEY_VIEW_TYPE = "app_launcher_drawer_view_type";
     /** The only drawer layout that renders categories, so the only one the two rows apply to. */
     private static final String VIEW_TYPE_CATEGORIES = "categories";
@@ -151,7 +152,55 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
                 return true;
             });
         }
+        Preference hidden = findPreference(KEY_HIDDEN_APPS);
+        if (hidden != null) {
+            hidden.setPersistent(false);
+            hidden.setOnPreferenceClickListener(preference -> {
+                openHiddenApps(context);
+                return true;
+            });
+        }
         updateRefreshSummary(context);
+    }
+
+    /** Lists the hidden apps on the executor (the catalogue walk blocks), then offers to show them. */
+    private void openHiddenApps(@NonNull Context context) {
+        appListExecutor.execute(() -> {
+            com.termux.app.launcher.data.LauncherAppDataProvider provider =
+                com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context);
+            List<com.termux.app.launcher.model.LauncherAppEntry> hidden =
+                com.termux.app.launcher.data.HiddenAppsList.hiddenEntries(
+                    provider.getAllAppsIncludingHiddenBlocking(), provider.hiddenApps().hiddenStableIds());
+            handler.post(() -> {
+                if (!isAdded()) return;
+                Context current = getContext();
+                if (current == null) return;
+                if (hidden.isEmpty()) {
+                    AppNotice.show(current, getString(R.string.settings_app_drawer_hidden_apps_none), false);
+                    return;
+                }
+                showHiddenAppsDialog(current, provider, hidden);
+            });
+        });
+    }
+
+    private void showHiddenAppsDialog(@NonNull Context context,
+            @NonNull com.termux.app.launcher.data.LauncherAppDataProvider provider,
+            @NonNull List<com.termux.app.launcher.model.LauncherAppEntry> hidden) {
+        CharSequence[] labels = new CharSequence[hidden.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = hidden.get(i).label;
+        boolean[] picked = new boolean[labels.length];
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.settings_app_drawer_hidden_apps_title)
+            .setMultiChoiceItems(labels, picked, (dialog, which, checked) -> picked[which] = checked)
+            .setPositiveButton(R.string.settings_app_drawer_hidden_apps_show, (dialog, which) -> {
+                // One store for every app: this also clears a Linux app's own drawer switch.
+                for (int i = 0; i < picked.length; i++) {
+                    if (picked[i]) provider.hiddenApps().setHidden(hidden.get(i).appRef, false);
+                }
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
     }
 
     @Nullable
