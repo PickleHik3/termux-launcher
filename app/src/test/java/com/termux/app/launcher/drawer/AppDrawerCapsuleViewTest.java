@@ -83,6 +83,13 @@ public class AppDrawerCapsuleViewTest {
             <= pill.getTop());
     }
 
+    @Test public void theCapsulesControlsStandAboveItsPillAndGlass() {
+        assertNothingAbove(content.getSectionSwitch());
+        assertTrue(search.handleCodePoint('a', false));
+        layout();
+        assertNothingAbove(content.getCapsuleClearButton());
+    }
+
     @Test public void aQuerySwapsTheSwitchForTheClearButtonAndClearingBringsItBack() {
         assertTrue(search.handleCodePoint('a', false));
         layout();
@@ -154,6 +161,20 @@ public class AppDrawerCapsuleViewTest {
         View sectionSwitch = content.getSectionSwitch();
         assertTrue("the switch stands above the bar again", sectionSwitch.getBottom() <= pill.getTop());
         assertEquals(View.GONE, content.getCapsuleClearButton().getVisibility());
+    }
+
+    /** No shown sibling drawn after {@code control} overlaps it: nothing covers it. */
+    private void assertNothingAbove(View control) {
+        assertEquals(View.VISIBLE, control.getVisibility());
+        android.graphics.Rect own = new android.graphics.Rect(control.getLeft(), control.getTop(),
+            control.getRight(), control.getBottom());
+        for (int i = content.indexOfChild(control) + 1; i < content.getChildCount(); i++) {
+            View above = content.getChildAt(i);
+            if (above.getVisibility() != View.VISIBLE) continue;
+            assertFalse(above.getClass().getSimpleName() + " covers the control",
+                android.graphics.Rect.intersects(own, new android.graphics.Rect(above.getLeft(),
+                    above.getTop(), above.getRight(), above.getBottom())));
+        }
     }
 
     private float density() {
