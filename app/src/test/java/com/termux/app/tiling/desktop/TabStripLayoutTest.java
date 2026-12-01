@@ -18,7 +18,7 @@ public class TabStripLayoutTest {
 
     /** The bar's tabs in a window {@code windowDp} wide. */
     private static TabStripLayout.Tabs window(float windowDp, int count, int shown) {
-        return TabStripLayout.tabs(TabStripLayout.roomPx(windowDp * D, D), count, shown, D, 1f);
+        return TabStripLayout.tabs(TabStripLayout.tabsRoomPx(windowDp * D, D), count, shown, D, 1f);
     }
 
     @Test
@@ -39,12 +39,12 @@ public class TabStripLayoutTest {
 
     @Test
     public void pastThatTheShownTabKeepsItsNameAndTheOthersShrinkToIcons() {
-        // 200dp window: 176dp of room, too narrow for two named tabs (180dp).
+        // 200dp window: 170dp of room inside the row, too narrow for two named tabs (180dp).
         TabStripLayout.Tabs two = window(200f, 2, 1);
         assertFalse(two.expanded[0]);
         assertTrue(two.expanded[1]);
         assertEquals(32f * D, two.widths[0], EPS);
-        assertEquals((176f - 32f - 4f) * D, two.widths[1], EPS);
+        assertEquals((170f - 32f - 4f) * D, two.widths[1], EPS);
         assertFalse(two.scrolls);
     }
 
@@ -81,5 +81,28 @@ public class TabStripLayoutTest {
         assertEquals(0, TabStripLayout.insertionAt(tabs, 0f));
         assertEquals(1, TabStripLayout.insertionAt(tabs, tabs.lefts[1] + 1f));
         assertEquals(3, TabStripLayout.insertionAt(tabs, tabs.content + 10f));
+    }
+
+    @Test
+    public void oneCapsuleRowHoldsAllTheTabsWithAnEvenPaddingAndTheBandStaysTheSame() {
+        float pad = 3f * D;
+        TabStripLayout.Tabs three = window(360f, 3, 1);
+        assertEquals("the tabs and a padding each side", three.content + 2f * pad,
+            TabStripLayout.rowPx(three, 360f * D, D), EPS);
+        assertEquals("the tabs stand inside the row, the same padding above and below",
+            TabStripLayout.barPx(D, 1f) - 2f * pad, TabStripLayout.tabPx(D, 1f), EPS);
+        assertEquals("the band is the same 26dp", (3f + 26f) * D, TabStripLayout.heightPx(D, 1f), EPS);
+        assertEquals(360f * D - 2f * 12f * D - 2f * pad, TabStripLayout.tabsRoomPx(360f * D, D), EPS);
+    }
+
+    @Test
+    public void aPaneNarrowerThanItsTabsGetsARowAsWideAsItsRoomNeverWider() {
+        TabStripLayout.Tabs many = window(160f, 6, 2);
+        assertTrue(many.scrolls);
+        assertEquals(TabStripLayout.roomPx(160f * D, D), TabStripLayout.rowPx(many, 160f * D, D), EPS);
+        TabStripLayout.Tabs two = window(20f, 2, 0);
+        assertTrue("a sliver keeps no more than its room",
+            TabStripLayout.rowPx(two, 20f * D, D) <= TabStripLayout.roomPx(20f * D, D) + EPS);
+        assertEquals(0f, TabStripLayout.tabsRoomPx(20f * D, D), EPS);
     }
 }
