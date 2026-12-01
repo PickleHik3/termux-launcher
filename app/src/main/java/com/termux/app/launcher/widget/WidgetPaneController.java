@@ -463,6 +463,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         applyWantedGrid(rows, columns, takenRows);
     }
 
+    /** Set around a change the edit mode's Columns and Rows make: its wall comes back on Revert. */
+    private boolean restorableGridChange;
+
+    /**
+     * Runs {@code change} (a grid pass) so that the wall it reflows is kept, as a cap's cut is,
+     * and returns exactly when the grid is stepped back or the edit is reverted.
+     */
+    public void restorableGridChange(@NonNull Runnable change) {
+        restorableGridChange = true;
+        try {
+            change.run();
+        } finally {
+            restorableGridChange = false;
+        }
+    }
+
     /**
      * The same, with {@code takenRows} of the capped grid given to an always-on keyboard
      * ({@code LauncherWidgetRepository#shrinkGridRows}): the grid is applied that much shorter on
@@ -480,7 +496,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // it stood instead of keeping the reflow.
         int cappedRows = caps.clampRows(rows);
         int cappedColumns = caps.clampColumns(columns);
-        boolean capped = cappedRows < rows || cappedColumns < columns;
+        boolean capped = cappedRows < rows || cappedColumns < columns || restorableGridChange;
         widgets.applyGrid(cappedRows - keyboardRows, cappedColumns, capped);
     }
 

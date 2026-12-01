@@ -183,7 +183,7 @@ public final class TermuxPreferenceConstants {
 
         public static final int MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 2;
 
-        public static final int MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 8;
+        public static final int MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 12;
 
         public static final String KEY_APP_LAUNCHER_WIDGET_GRID_ROWS = "app_launcher_widget_grid_rows";
 

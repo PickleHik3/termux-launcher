@@ -87,6 +87,7 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.COLOURS, wall, null, R.string.edit_mode_colours_from_wallpaper));
         // Home.
         list.add(new Control(EditSession.Setting.COLUMNS, home, null, R.string.edit_mode_columns));
+        list.add(new Control(EditSession.Setting.ROWS, home, null, R.string.edit_mode_rows));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.LABELS_SHOWN), home,
             "home.labels", R.string.edit_mode_labels));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.ICON_SIZE), home,
