@@ -20,14 +20,18 @@
     <string name="edit_mode_legible_ok">Readable, %1$s to 1</string>
     <string name="edit_mode_legible_poor">Hard to read, %1$s to 1</string>
     <string name="edit_mode_dim_wallpaper">Dim wallpaper</string>
-    <string name="edit_mode_undo">Undo</string>
-    <string name="edit_mode_revert">Revert</string>
-    <string name="edit_mode_done">Done</string>
-    <string name="edit_mode_no_changes">No changes</string>
-    <plurals name="edit_mode_changes">
-        <item quantity="one">%1$d change</item>
-        <item quantity="other">%1$d changes</item>
+    <string name="edit_mode_undo_label">Undo last change</string>
+    <string name="edit_mode_undo_label_none">Undo, nothing to undo</string>
+    <plurals name="edit_mode_revert_label">
+        <item quantity="one">Revert the %1$d change</item>
+        <item quantity="other">Revert all %1$d changes</item>
     </plurals>
+    <string name="edit_mode_revert_label_none">Revert, no changes to revert</string>
+    <plurals name="edit_mode_done_label">
+        <item quantity="one">Done, save %1$d change</item>
+        <item quantity="other">Done, save %1$d changes</item>
+    </plurals>
+    <string name="edit_mode_done_label_none">Done, no changes</string>
     <plurals name="edit_mode_kept_elsewhere">
         <item quantity="one">%1$d kept as set elsewhere</item>
         <item quantity="other">%1$d kept as set elsewhere</item>

@@ -425,6 +425,31 @@ public class EditModeLooksCardsTest {
     }
 
     /** Theme offers System, Light, Dark and Black; Black is stored as night-mode's "black". */
+    /** #483: with a change the glyphs enable, the tick shows its count and each says what it does. */
+    @Test public void withChangesTheTickCountsAndEachGlyphIsNamed() {
+        controller.open(Card.HOME);
+        idle();
+        View five = find(layer, "5");
+        assertNotNull(five);
+        five.performClick();
+        idle();
+        android.content.res.Resources res = layer.getResources();
+        View revert = findByDescription(layer, View.class,
+            res.getQuantityString(com.termux.R.plurals.edit_mode_revert_label, 1, 1));
+        assertNotNull("Revert names the change", revert);
+        assertTrue(revert.isEnabled());
+        EditGlyphButton done = findByDescription(layer, EditGlyphButton.class,
+            res.getQuantityString(com.termux.R.plurals.edit_mode_done_label, 1, 1));
+        assertNotNull(done);
+        assertEquals("1", done.badgeText().toString());
+        View undo = findByDescription(layer, View.class, label(com.termux.R.string.edit_mode_undo_label));
+        assertNotNull(undo);
+        assertTrue(undo.isEnabled());
+        undo.performClick();
+        idle();
+        assertNotNull(findByDescription(layer, View.class, label(com.termux.R.string.edit_mode_done_label_none)));
+    }
+
     @Test public void theThemeRowOffersBlack() {
         controller.open(Card.WALLPAPER);
         idle();

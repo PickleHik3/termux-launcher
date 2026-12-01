@@ -440,12 +440,10 @@ public final class EditModeController {
     /** Bumped by every icon pack tap and listing: a late answer for an older one is dropped. */
     private int mIconPackGeneration;
     private boolean mIconPacksAsked;
-    @Nullable private TextView mCount;
     @Nullable private TextView mKeyboardChip;
-    /** The widest the strip's change count stands, in dp. */
-    static final int STRIP_COUNT_CAP_DP = 132;
-    @Nullable private TextView mUndo;
-    @Nullable private TextView mRevert;
+    @Nullable private EditGlyphButton mUndo;
+    @Nullable private EditGlyphButton mRevert;
+    @Nullable private EditGlyphButton mDone;
     @Nullable private View mStrip;
     /** The legibility meter (#448): above the open card while an Opacity or Blur drag is live. */
     @Nullable private LinearLayout mMeter;
@@ -683,10 +681,10 @@ public final class EditModeController {
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
         mAskedLook = null;
-        mCount = null;
         mKeyboardChip = null;
         mUndo = null;
         mRevert = null;
+        mDone = null;
         mStrip = null;
         mMain.removeCallbacks(mMeterMeasure);
         mMeter = null;
@@ -1721,8 +1719,8 @@ public final class EditModeController {
      */
     private void litChips() {
         Card open = mOpenCard;
-        TextView[] chips = {mKeyboardChip, mGlobalChip, mWallpaperChip, mHomeChip, mBarChip, mWindowsChip};
-        Card[] cards = {Card.KEYBOARD, Card.GLOBAL, Card.WALLPAPER, Card.HOME, Card.BAR, Card.WINDOWS};
+        TextView[] chips = {mGlobalChip, mWallpaperChip, mHomeChip, mBarChip, mWindowsChip, mKeyboardChip};
+        Card[] cards = {Card.GLOBAL, Card.WALLPAPER, Card.HOME, Card.BAR, Card.WINDOWS, Card.KEYBOARD};
         for (int i = 0; i < chips.length; i++) {
             TextView chip = chips[i];
             if (chip == null) continue;
@@ -1741,11 +1739,9 @@ public final class EditModeController {
         strip.setBackground(panel(context, dp(TOUCH_DP)));
         strip.setClickable(true);
 
-        // Every card has its chip, whole, on as many lines as they take, so each card is in reach
-        // from every door; a chip opens its card over the one open.
-        // With the keyboard down there is no outline to tap: the strip offers its card.
-        mKeyboardChip = stripChip(context, R.string.edit_mode_card_keyboard, view -> openCard(Card.KEYBOARD), false);
-        strip.addView(mKeyboardChip);
+        // Every card has its chip, whole, in two rows (Global, Wallpaper, Home, Dock / Workspace,
+        // Keyboard), so each card is in reach from every door; a chip opens its card over the one
+        // open. With the keyboard down there is no outline to tap: the strip offers its card.
         mGlobalChip = stripChip(context, R.string.edit_mode_card_global, view -> openCard(Card.GLOBAL), false);
         strip.addView(mGlobalChip);
         mWallpaperChip = stripChip(context, R.string.edit_mode_wallpaper_chip,
@@ -1757,32 +1753,31 @@ public final class EditModeController {
         strip.addView(mBarChip);
         mWindowsChip = stripChip(context, R.string.edit_mode_card_windows, view -> openCard(Card.WINDOWS), false);
         strip.addView(mWindowsChip);
+        mKeyboardChip = stripChip(context, R.string.edit_mode_card_keyboard, view -> openCard(Card.KEYBOARD), false);
+        strip.addView(mKeyboardChip);
 
-        mCount = new TextView(context);
-        mCount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        mCount.setTextColor(MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
-        mCount.setMaxLines(2);
-        mCount.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        mCount.setPadding(dp(8), 0, dp(4), 0);
-        // However long the count (a session's "kept as set elsewhere"), it takes only what the
-        // buttons' line leaves.
-        strip.addView(mCount);
-        mUndo = stripChip(context, R.string.edit_mode_undo, view -> {
+        // The three actions: glyphs in circles, state carried by the glyphs (#483).
+        int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
+        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF6750A4);
+        int onAccent = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF);
+        mUndo = new EditGlyphButton(context, R.drawable.ic_edit_bar_undo, ink, accent, onAccent);
+        mUndo.setOnClickListener(view -> {
             if (mSession == null) return;
             mSession.undo();
             refresh();
-        }, false);
+        });
         strip.addView(mUndo);
-        mRevert = stripChip(context, R.string.edit_mode_revert, view -> {
+        mRevert = new EditGlyphButton(context, R.drawable.ic_edit_bar_revert, ink, accent, onAccent);
+        mRevert.setOnClickListener(view -> {
             if (mSession == null) return;
             mSession.revert();
             refresh();
-        }, false);
+        });
         strip.addView(mRevert);
-        TextView done = stripChip(context, R.string.edit_mode_done, view -> leave(), true);
-        strip.addView(done);
-        strip.bind(mCount, java.util.Arrays.asList(mUndo, mRevert, done), dp(STRIP_COUNT_CAP_DP));
+        mDone = new EditGlyphButton(context, R.drawable.ic_edit_bar_done, ink, accent, onAccent);
+        mDone.setOnClickListener(view -> leave());
+        strip.addView(mDone);
+        strip.bind(java.util.Arrays.asList(mUndo, mRevert, mDone), mWindowsChip);
         return strip;
     }
 
@@ -1934,15 +1929,27 @@ public final class EditModeController {
         refreshKeyboard();
         int changes = session.changeCount();
         int kept = session.keptElsewhereCount();
-        String count = changes == 0 ? context.getString(R.string.edit_mode_no_changes)
-            : context.getResources().getQuantityString(R.plurals.edit_mode_changes, changes, changes);
-        if (kept > 0) {
-            count = count + " · " + context.getResources().getQuantityString(
-                R.plurals.edit_mode_kept_elsewhere, kept, kept);
+        android.content.res.Resources res = context.getResources();
+        if (mUndo != null) {
+            boolean can = session.canUndo();
+            mUndo.dim(can);
+            mUndo.say(res.getString(can ? R.string.edit_mode_undo_label : R.string.edit_mode_undo_label_none));
         }
-        if (mCount != null) setText(mCount, count);
-        if (mUndo != null) setEnabled(mUndo, session.canUndo());
-        if (mRevert != null) setEnabled(mRevert, changes > 0);
+        if (mRevert != null) {
+            mRevert.dim(changes > 0);
+            mRevert.say(changes > 0 ? res.getQuantityString(R.plurals.edit_mode_revert_label, changes, changes)
+                : res.getString(R.string.edit_mode_revert_label_none));
+        }
+        if (mDone != null) {
+            if (changes > 0) mDone.fill(); else mDone.ring(false);
+            mDone.badge(changes);
+            String done = changes > 0 ? res.getQuantityString(R.plurals.edit_mode_done_label, changes, changes)
+                : res.getString(R.string.edit_mode_done_label_none);
+            if (kept > 0) {
+                done = done + ", " + res.getQuantityString(R.plurals.edit_mode_kept_elsewhere, kept, kept);
+            }
+            mDone.say(done);
+        }
     }
 
     /**
