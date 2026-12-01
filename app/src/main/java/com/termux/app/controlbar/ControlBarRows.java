@@ -121,9 +121,12 @@ public final class ControlBarRows {
         return reading ? ONE_ROW_LINES : ONE_ROW_LINES_NO_READING;
     }
 
+    /** The Assistant mark's {@link Mark#target}: the AI page, left of Home 1 (ADR 0043). */
+    public static final long ASSISTANT = -2L;
+
     /** One mark of the top row. */
     public static final class Mark {
-        /** The window's id on a Workspace; the Home page's index on Home. */
+        /** The window's id on a Workspace; the Home page's index on Home, or {@link #ASSISTANT}. */
         public final long target;
         /** The window's kind; null for a Home page's dot. */
         @Nullable public final WindowKind kind;
@@ -155,6 +158,11 @@ public final class ControlBarRows {
             this.dim = dim;
             this.bay = bay;
             this.pane = pane;
+        }
+
+        /** Home's mark for the AI page: the Assistant's sparkle before the page numbers. */
+        public boolean isAssistant() {
+            return kind == null && target == ASSISTANT;
         }
 
         @Override
@@ -253,8 +261,10 @@ public final class ControlBarRows {
         if (front.home) {
             int count = Math.max(1, front.homePageCount);
             int page = Math.max(0, Math.min(count - 1, front.homePage));
-            List<Mark> dots = new ArrayList<>(count);
-            for (int i = 0; i < count; i++) dots.add(new Mark(i, null, i == page, null));
+            List<Mark> dots = new ArrayList<>(count + 1);
+            // The AI page stands left of Home 1 while it is on (ADR 0043), lit when in front.
+            if (front.aiPage) dots.add(new Mark(ASSISTANT, null, front.aiFront, null));
+            for (int i = 0; i < count; i++) dots.add(new Mark(i, null, !front.aiFront && i == page, null));
             List<ControlBarTool> tools = stored == null
                 ? (drawerTool ? HOME_TOOLS_WITH_DRAWER : HOME_TOOLS)
                 : ControlBarToolOrder.resolve(ControlBarToolOrder.Place.HOME, stored.home, drawerTool);
@@ -320,6 +330,14 @@ public final class ControlBarRows {
             : ControlBarToolOrder.resolve(ControlBarToolOrder.Place.TERMINAL, stored.terminal, false));
         if (!tools.contains(ControlBarTool.NEW_TERMINAL)) tools.add(0, ControlBarTool.NEW_TERMINAL);
         return Collections.unmodifiableList(tools);
+    }
+
+    /** How many of the marks are Home pages' numbers: all of Home's but the Assistant's. */
+    public int homePageMarks() {
+        if (!home) return 0;
+        int n = 0;
+        for (Mark mark : marks) if (!mark.isAssistant()) n++;
+        return n;
     }
 
     /** The lit mark's index, or -1. */

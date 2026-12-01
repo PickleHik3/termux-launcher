@@ -280,6 +280,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Turns Home to page {@code page}. */
         void showHomePage(int page);
 
+        /** Whether the AI page is on: it stands left of Home 1 (ADR 0043). */
+        default boolean aiPageOn() {
+            return false;
+        }
+
+        /** Whether the AI page is the page in front. */
+        default boolean aiPageFront() {
+            return false;
+        }
+
+        /** Goes to the AI page. */
+        default void showAiPage() {}
+
         /** Home's pinned apps, in order, for the bar's own drawing and spoken labels. */
         @NonNull List<ControlBarView.PinnedApp> pinnedApps();
 
@@ -970,7 +983,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private ControlBarFront front() {
         Place place = mDesktop.front();
-        if (place.isHome()) return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront());
+        if (place.isHome()) {
+            boolean ai = mHost.aiPageOn();
+            return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai,
+                ai && mHost.aiPageFront());
+        }
         List<ControlBarFront.Window> windows = new ArrayList<>();
         for (TilingWindow window : mDesktop.frontWindows()) {
             windows.add(new ControlBarFront.Window(window.id(), window.kind(), window.name(), window.isMinimised()));
@@ -988,7 +1005,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (rows == null || index < 0 || index >= rows.marks.size()) return;
         long target = rows.marks.get(index).target;
         if (rows.home) {
-            mHost.showHomePage((int) target);
+            if (rows.marks.get(index).isAssistant()) mHost.showAiPage();
+            else mHost.showHomePage((int) target);
             onFrontChanged();
         } else {
             mDesktop.focusWindow(target);
