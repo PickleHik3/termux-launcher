@@ -181,6 +181,12 @@ public class EditModeStripTest {
         return null;
     }
 
+    /** The strip's glyph button named {@code spoken}, or null. */
+    @Nullable
+    private View glyph(@NonNull String spoken) {
+        return described(layer, spoken);
+    }
+
     private String label(int res) {
         return layer.getContext().getString(res);
     }
@@ -221,10 +227,10 @@ public class EditModeStripTest {
     @Test public void undoRevertAndDoneStayInReachWithACardOpen() {
         controller.open(Card.HOME);
         idle();
-        TextView done = chip(label(com.termux.R.string.edit_mode_done));
+        View done = glyph(label(com.termux.R.string.edit_mode_done_label_none));
         assertNotNull(done);
         assertTrue("Done is on screen", done.getWidth() > 0 && done.getRight() <= 1080);
-        assertNotNull(chip(label(com.termux.R.string.edit_mode_undo)));
+        assertNotNull(glyph(label(com.termux.R.string.edit_mode_undo_label_none)));
         done.performClick();
         assertFalse(controller.isOpen());
         assertNull(controller.openCard());
@@ -274,6 +280,53 @@ public class EditModeStripTest {
         return null;
     }
 
+    /** #483: at rest Undo and Revert are dimmed and disabled, Done is an empty ring, no badge. */
+    @Test public void atRestUndoAndRevertAreDimmedAndDoneIsAnEmptyRing() {
+        controller.open(Card.HOME);
+        idle();
+        View undo = glyph(label(com.termux.R.string.edit_mode_undo_label_none));
+        View revert = glyph(label(com.termux.R.string.edit_mode_revert_label_none));
+        EditGlyphButton done = (EditGlyphButton) glyph(label(com.termux.R.string.edit_mode_done_label_none));
+        assertNotNull(undo);
+        assertNotNull(revert);
+        assertNotNull(done);
+        assertFalse(undo.isEnabled());
+        assertFalse(revert.isEnabled());
+        assertTrue(undo.getAlpha() < 1f && revert.getAlpha() < 1f);
+        assertTrue(done.isEnabled());
+        assertEquals("", done.badgeText().toString());
+        assertNull("no words on the bar", chip("Undo"));
+        assertNull(chip("Revert"));
+        assertNull(chip("Done"));
+        assertNull(chip("No changes"));
+    }
+
+    /** #483: the chips stand Global, Wallpaper, Home, Dock on the first row, Workspace, Keyboard on the second. */
+    @Test public void theChipsStandInTwoRowsInTheBoardsOrder() {
+        withBar = true;
+        controller.open(null);
+        idle();
+        int[] order = {com.termux.R.string.edit_mode_card_global, com.termux.R.string.edit_mode_wallpaper_chip,
+            com.termux.R.string.edit_mode_home_chip, com.termux.R.string.edit_mode_bar_chip,
+            com.termux.R.string.edit_mode_card_windows, com.termux.R.string.edit_mode_card_keyboard};
+        TextView[] chips = new TextView[order.length];
+        for (int i = 0; i < order.length; i++) {
+            chips[i] = chip(label(order[i]));
+            assertNotNull(label(order[i]), chips[i]);
+        }
+        for (int i = 1; i < 4; i++) {
+            assertEquals("first row", chips[0].getTop(), chips[i].getTop());
+            assertTrue("in order", chips[i - 1].getLeft() < chips[i].getLeft());
+        }
+        assertTrue("second row below", chips[4].getTop() > chips[3].getTop());
+        assertEquals(chips[4].getTop(), chips[5].getTop());
+        assertTrue(chips[4].getLeft() < chips[5].getLeft());
+        View done = glyph(label(com.termux.R.string.edit_mode_done_label_none));
+        assertNotNull(done);
+        assertTrue("the glyphs end the second row", done.getLeft() > chips[5].getRight()
+            && done.getTop() >= chips[5].getTop() - 4);
+    }
+
     @Test public void withoutABarThereIsNoBarChip() {
         controller.open(null);
         idle();
@@ -291,7 +344,7 @@ public class EditModeStripTest {
         for (Card door : new Card[] {null, Card.HOME, Card.WINDOWS}) {
             controller.open(door);
             idle();
-            TextView done = chip(label(com.termux.R.string.edit_mode_done));
+            View done = glyph(label(com.termux.R.string.edit_mode_done_label_none));
             assertNotNull(done);
             View strip = (View) done.getParent();
             for (int res : chips) {
@@ -302,10 +355,11 @@ public class EditModeStripTest {
                 assertTrue(label(res) + " whole from " + door + ": " + chip.getWidth() + " < " + natural,
                     chip.getWidth() >= natural);
                 assertTrue(label(res) + " inside the strip", chip.getLeft() >= 0 && chip.getRight() <= strip.getWidth());
-                for (int other : new int[] {com.termux.R.string.edit_mode_undo, com.termux.R.string.edit_mode_revert,
-                        com.termux.R.string.edit_mode_done}) {
-                    TextView button = chip(label(other));
-                    assertNotNull(button);
+                for (int other : new int[] {com.termux.R.string.edit_mode_undo_label_none,
+                        com.termux.R.string.edit_mode_revert_label_none,
+                        com.termux.R.string.edit_mode_done_label_none}) {
+                    View button = glyph(label(other));
+                    assertNotNull(label(other), button);
                     boolean apart = chip.getRight() <= button.getLeft() || button.getRight() <= chip.getLeft()
                         || chip.getBottom() <= button.getTop() || button.getBottom() <= chip.getTop();
                     assertTrue(label(res) + " clear of " + label(other), apart);
@@ -334,39 +388,42 @@ public class EditModeStripTest {
         assertEquals(Card.KEYBOARD, controller.openCard());
     }
 
-    @Test public void chipsThatDoNotFitBesideTheButtonsTakeLinesAbove() {
-        EditStripChips.Flow flow = EditStripChips.flow(360, new int[] {90, 80, 90, 60, 50, 80}, 200, 80, 132);
-
+    @Test public void chipsStandInTwoRowsWithTheButtonsEndingTheSecond() {
+        // Global, Wallpaper, Home, Dock / Workspace, Keyboard at 360 dp less the strip's padding.
+        EditStripChips.Flow flow = EditStripChips.flow(340, new int[] {60, 90, 60, 60, 90, 80}, 136, 4);
         assertEquals(0, flow.chipLine[0]);
         assertEquals(0, flow.chipLine[3]);
-        assertEquals("the fifth chip starts a line", 1, flow.chipLine[4]);
+        assertEquals("Workspace starts the second row", 1, flow.chipLine[4]);
+        assertEquals(1, flow.chipLine[5]);
         assertEquals(0, flow.chipX[4]);
-        assertEquals("the buttons fit beside the second line's chips", 1, flow.actionsLine);
-        assertEquals("the count starts after them", 130, flow.countX);
-        assertEquals("and takes only what the buttons leave", 30, flow.countWidth);
-
-        EditStripChips.Flow full = EditStripChips.flow(360, new int[] {90, 80, 90, 60, 50, 80, 100}, 200, 80, 132);
-        assertEquals("no room beside the chips: the buttons take a line of their own", 2, full.actionsLine);
-        assertEquals(0, full.countX);
-        assertEquals(80, full.countWidth);
+        assertEquals("the glyphs fit beside the second row", 1, flow.actionsLine);
+        assertEquals(2, flow.lines());
     }
 
-    @Test public void theCountYieldsToChipsThatShareTheButtonsLine() {
-        EditStripChips.Flow fits = EditStripChips.flow(400, new int[] {80, 60}, 200, 80, 132);
-        assertEquals("one line", 0, fits.actionsLine);
-        assertEquals(140, fits.countX);
-        assertEquals("only what is left", 60, fits.countWidth);
+    /** 1.3x font: chips 30 % wider; every chip still whole and inside the row, in order. */
+    @Test public void theRowsFitAt360dpAndLargeText() {
+        int[] base = {64, 96, 62, 56, 94, 82};
+        int[] chips = new int[base.length];
+        for (int i = 0; i < chips.length; i++) chips[i] = Math.round(base[i] * 1.3f);
+        EditStripChips.Flow flow = EditStripChips.flow(340, chips, 3 * 48, 4);
+        int[] right = new int[flow.lines()];
+        for (int i = 0; i < chips.length; i++) {
+            assertEquals("chip " + i + " whole", chips[i], flow.chipWidth[i]);
+            right[flow.chipLine[i]] = Math.max(right[flow.chipLine[i]], flow.chipX[i] + flow.chipWidth[i]);
+            if (i > 0) assertTrue("in order", flow.chipLine[i] >= flow.chipLine[i - 1]);
+        }
+        for (int r : right) assertTrue(r <= 340);
+        assertTrue("Workspace never shares Dock's row", flow.chipLine[4] > flow.chipLine[3]);
+        assertEquals("Keyboard follows Workspace", flow.chipLine[4], flow.chipLine[5]);
+    }
 
-        EditStripChips.Flow none = EditStripChips.flow(400, new int[] {120, 80}, 200, 80, 132);
-        assertEquals(0, none.actionsLine);
-        assertEquals("nothing left: no count", 0, none.countWidth);
-
-        EditStripChips.Flow capped = EditStripChips.flow(800, new int[] {80}, 200, 400, 132);
-        assertEquals(132, capped.countWidth);
+    @Test public void buttonsThatDoNotFitBesideTheLastChipsTakeALineOfTheirOwn() {
+        EditStripChips.Flow full = EditStripChips.flow(300, new int[] {70, 70, 70, 70, 120, 120}, 150, 4);
+        assertEquals(2, full.actionsLine);
     }
 
     @Test public void aChipWiderThanTheRowIsNarrowedToIt() {
-        EditStripChips.Flow flow = EditStripChips.flow(100, new int[] {150}, 90, 10, 132);
+        EditStripChips.Flow flow = EditStripChips.flow(100, new int[] {150}, 90, -1);
         assertEquals(100, flow.chipWidth[0]);
         assertEquals(1, flow.actionsLine);
     }
@@ -584,19 +641,12 @@ public class EditModeStripTest {
         idle();
         float density = layer.getResources().getDisplayMetrics().density;
         int room = Math.round((EditModeController.STRIP_CHIP_GAP_DP + EditModeController.STRIP_CHIP_PAD_DP) * density);
-        for (int res : new int[] {com.termux.R.string.edit_mode_home_chip, com.termux.R.string.edit_mode_card_global,
-                com.termux.R.string.edit_mode_done, com.termux.R.string.edit_mode_undo}) {
+        for (int res : new int[] {com.termux.R.string.edit_mode_home_chip, com.termux.R.string.edit_mode_card_global}) {
             TextView chip = chip(label(res));
             assertNotNull(label(res), chip);
             assertEquals(label(res), room, chip.getPaddingLeft());
             assertEquals(label(res), room, chip.getPaddingRight());
         }
-    }
-
-    @Test public void buttonsWiderThanTheRowShareItAndFitTheyStandAsTheyAre() {
-        assertEquals(0, EditStripChips.buttonShare(300, 240, 3));
-        assertEquals(100, EditStripChips.buttonShare(300, 360, 3));
-        assertEquals(0, EditStripChips.buttonShare(300, 360, 0));
     }
 
     /** Review of round 3: the lift was read off the bar mid-ride; a ride never changes it. */
