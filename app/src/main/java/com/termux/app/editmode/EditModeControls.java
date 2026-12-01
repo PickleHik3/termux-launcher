@@ -62,6 +62,16 @@ public final class EditModeControls {
             null, R.string.edit_mode_keyboard_height));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_SPACING), kb,
             com.termux.app.settings.KeySpacingAdapter.ID, R.string.edit_mode_key_spacing));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.KEYBOARD_FORM), kb,
+            null, R.string.edit_mode_keyboard_form));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING), kb,
+            null, R.string.editor_row_bottom_padding));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_WIDTH), kb,
+            null, R.string.appearance_row_keyboard_width));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_FLOAT_HEIGHT), kb,
+            null, R.string.appearance_row_keyboard_float_height));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), kb,
+            null, R.string.appearance_row_keyboard_split_gap));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EXTRA_KEYS), kb,
             "terl.extra_keys", R.string.edit_mode_extra_keys));
         own(list, TerlSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
@@ -72,10 +82,18 @@ public final class EditModeControls {
             TerlLookIds.ofCustom(TerlProperty.OPACITY), R.string.edit_mode_custom_opacity));
         list.add(new Control(EditSession.Setting.custom(TerlProperty.BLUR), global,
             TerlLookIds.ofCustom(TerlProperty.BLUR), R.string.edit_mode_custom_blur));
+        list.add(new Control(EditSession.Setting.CUSTOM_TINT, global, TerlLookIds.CUSTOM_TINT,
+            R.string.edit_mode_custom_tint));
         list.add(new Control(EditSession.Setting.CORNERS, global, TerlLookIds.CORNERS, R.string.edit_mode_corners));
+        // The one Margin (#499): the edge gap and the gap between windows, under Shape.
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN), global,
+            "windows.gap", R.string.edit_mode_margin));
         list.add(new Control(EditSession.Setting.TINT, global, TerlLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));
+        // Reading (#500): Contrast, the one reading control for every surface.
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), global,
+            "terminal.contrast", R.string.edit_mode_contrast));
         list.add(new Control(EditSession.Setting.ICON_PACK, global, null, R.string.edit_mode_icon_pack));
         Control textSize = new Control(EditSession.Setting.TEXT_SIZE, global, "text.size", R.string.edit_mode_text_size);
         textSize.alsoOn = win;
@@ -97,12 +115,9 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.PAGE_DOTS, home, "home.page_dots", R.string.edit_mode_page_dots));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, "home.az_edge", R.string.edit_mode_az));
         // Dock (the control bar's card).
-        list.add(new Control(EditSession.Setting.BAR_MARGIN, bar, "bar.margin", R.string.edit_mode_margin));
         list.add(new Control(EditSession.Setting.BAR_READING, bar, "bar.reading", R.string.edit_mode_reading));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
         // Workspace: the Window tab, then the Text tab.
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.GAP), win,
-            "windows.gap", R.string.edit_mode_gap));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.RIM), win,
             "windows.rim", R.string.edit_mode_rim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,
@@ -111,8 +126,6 @@ public final class EditModeControls {
             "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,
             R.string.edit_mode_font));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), win,
-            "terminal.contrast", R.string.edit_mode_contrast));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CURSOR_TRAIL), win, null,
             R.string.edit_mode_cursor_trail));
         // The row shows dp; its config line is the registry's, in px (as terl.conf has always had it).

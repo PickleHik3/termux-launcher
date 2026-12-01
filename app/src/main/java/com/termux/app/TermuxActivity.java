@@ -12597,6 +12597,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomePill.refresh();
         // Layout mode's canvas defaults to the orientation the phone is in, so it turns with it.
         mSurfaceEditor.onPlaceOrientationChanged();
+        // The Home card edits the orientation in hand (ADR 0020 §13): its steppers turn with it.
+        mEditMode.refreshFromOutside();
         scheduleOrientationGeometryPass();
     }
 
@@ -16473,6 +16475,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             openSettingsHome();
         }
 
+        // Depth and Shine stand on the Global card only while Glass refraction is on (#500).
+        @Override public boolean refractionTunable() {
+            return com.termux.app.chrome.FancierGlassPolicy.depthAndShineOffered(Build.VERSION.SDK_INT,
+                mPreferences != null && mPreferences.isFancierGlassEnabled());
+        }
+
         @NonNull @Override public List<com.termux.app.editmode.EditOutlines.Window> windowsOnScreen() {
             List<com.termux.app.editmode.EditOutlines.Window> windows = new ArrayList<>();
             if (mTilingDesktop == null) return windows;
@@ -16758,14 +16766,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final com.termux.app.editmode.EditSession.Bar mEditModeBar =
         new com.termux.app.editmode.EditSession.Bar() {
-            @Override public int marginDp() {
-                return controlBarMarginDp();
-            }
-
-            @Override public void setMarginDp(int dp) {
-                if (mPreferences != null) mPreferences.setTerlBarMarginDp(dp);
-            }
-
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTerlBarReadingShown();
             }
@@ -16855,7 +16855,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable @Override public Object get(@NonNull String key) {
                 if (mPreferences == null) return null;
                 switch (key) {
-                    case GAP: return mPreferences.getTerlWindowsGapDp();
+                    case MARGIN: return mPreferences.getTerlMarginDp();
                     case UNFOCUSED_DIM: return mPreferences.getTerlWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTerlWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -16896,6 +16896,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case KEY_SPACING:
                         return com.termux.app.settings.KeySpacingAdapter.tenths(
                             mPreferences.getInAppKeyboardKeyMarginScale());
+                    case KEYBOARD_FORM: {
+                        PlaceLayoutStore places = placeLayoutStore();
+                        return places == null ? null
+                            : places.keyboardForm(currentPlaceOrientation()).storageValue();
+                    }
+                    case KEYBOARD_BOTTOM_PADDING: return mPreferences.getInAppKeyboardBottomPadding();
+                    case KEYBOARD_WIDTH:
+                        return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
+                    case KEYBOARD_FLOAT_HEIGHT:
+                        return Math.round(mPreferences.getInAppKeyboardFloatingHeightScale() * 100f);
+                    case KEYBOARD_SPLIT_GAP:
+                        return Math.round(mPreferences.getInAppKeyboardSplitGapFraction() * 100f);
                     default: return null;
                 }
             }
@@ -16903,7 +16915,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void set(@NonNull String key, @NonNull Object value) {
                 if (mPreferences == null) return;
                 switch (key) {
-                    case GAP: mPreferences.setTerlWindowsGapDp((Integer) value); break;
+                    case MARGIN: mPreferences.setTerlMarginDp((Integer) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTerlWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTerlWindowsRimColour((String) value); break;
                     case CONTRAST:
@@ -16989,6 +17001,39 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             mPreferences.getInAppKeyboardKeyMarginScale());
                         break;
                     }
+                    case KEYBOARD_FORM:
+                        // The form is the orientation's, like the height; the arrangement runs again.
+                        setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.parse((String) value,
+                            PlaceLayout.KeyboardForm.DOCKED));
+                        break;
+                    case KEYBOARD_BOTTOM_PADDING: {
+                        PlaceLayoutStore places = placeLayoutStore();
+                        if (places == null) break;
+                        places.setKeyboardChinDp(currentPlaceOrientation(),
+                            com.termux.app.editmode.KeyboardCardRules.bottomPaddingDp((Integer) value));
+                        // The size's one owner, as the height above.
+                        if (applyPlaceSizes()) applySizedSurfaces();
+                        break;
+                    }
+                    case KEYBOARD_WIDTH:
+                        mPreferences.setInAppKeyboardFloatingWidthScale(
+                            com.termux.app.editmode.KeyboardCardRules.widthPercent((Integer) value) / 100f);
+                        mKeyboardGeometry.invalidateMeasurementAndForceLayout();
+                        break;
+                    case KEYBOARD_FLOAT_HEIGHT: {
+                        float scale = com.termux.app.editmode.KeyboardCardRules
+                            .floatingHeightPercent((Integer) value) / 100f;
+                        mPreferences.setInAppKeyboardFloatingHeightScale(scale);
+                        if (mInAppKeyboard != null) mInAppKeyboard.setFloatingHeightScale(scale);
+                        mKeyboardGeometry.invalidateMeasurementAndForceLayout();
+                        break;
+                    }
+                    case KEYBOARD_SPLIT_GAP:
+                        mPreferences.setInAppKeyboardSplitGapFraction(
+                            com.termux.app.editmode.KeyboardCardRules.splitGapPercent((Integer) value) / 100f);
+                        // The keyboard reads its shapes again, as the earlier editor had it.
+                        if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+                        break;
                     case ICON_SIZE: {
                         com.termux.app.place.layout.IconSize size =
                             com.termux.app.place.layout.IconSize.forKey((String) value);
@@ -17017,9 +17062,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
 
-    /** Whether the Windows or Keyboard card shows the preference {@code key} (beside the window look's). */
+    /** Whether the Windows, Keyboard or Global card shows the preference {@code key} (beside the window look's). */
     private static boolean editModeCardReads(@NonNull String key) {
         return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
+            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_EXTRA_KEYS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
@@ -17102,6 +17148,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPreferences.getUseAs());
             }
 
+            // Columns and Rows are portrait's; landscape's own are the landscape ones below
+            // (ADR 0020 §13), and the card edits the orientation the screen stands in.
             @Override public int columns() {
                 PlaceLayoutStore store = placeLayoutStore();
                 return store == null ? MIN_COLUMNS : store.widgetColumns(PlaceOrientation.PORTRAIT);
@@ -17115,7 +17163,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyGridChangeRestorably();
             }
 
-            // One grid for both orientations (ADR 0020 §12): the portrait one is the grid.
             @Override public int rows() {
                 PlaceLayoutStore store = placeLayoutStore();
                 return store == null ? MIN_ROWS : store.widgetRows(PlaceOrientation.PORTRAIT);
@@ -17129,14 +17176,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyGridChangeRestorably();
             }
 
+            @Override public boolean landscape() {
+                return currentPlaceOrientation() == PlaceOrientation.LANDSCAPE;
+            }
+
+            @Nullable @Override public Integer landscapeColumns() {
+                PlaceLayoutStore store = placeLayoutStore();
+                int own = store == null ? 0 : store.ownLandscapeWidgetColumns();
+                return own > 0 ? own : null;
+            }
+
+            @Override public void setLandscapeColumns(@Nullable Integer columns) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                if (columns == null) store.clearLandscapeWidgetColumns();
+                else store.setWidgetColumns(PlaceOrientation.LANDSCAPE,
+                    Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
+                applyGridChangeRestorably();
+            }
+
+            @Nullable @Override public Integer landscapeRows() {
+                PlaceLayoutStore store = placeLayoutStore();
+                int own = store == null ? 0 : store.ownLandscapeWidgetRows();
+                return own > 0 ? own : null;
+            }
+
+            @Override public void setLandscapeRows(@Nullable Integer rows) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                if (rows == null) store.clearLandscapeWidgetRows();
+                else store.setWidgetRows(PlaceOrientation.LANDSCAPE,
+                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                applyGridChangeRestorably();
+            }
+
+            // What the orientation in hand can show: its own caps (ADR 0020 §13).
             @Override public int maxColumns() {
-                return mWidgetPaneController == null ? MAX_COLUMNS
-                    : Math.min(MAX_COLUMNS, mWidgetPaneController.gridCaps().maxColumns);
+                if (mWidgetPaneController == null) return MAX_COLUMNS;
+                com.termux.app.launcher.widget.WidgetGridCaps caps = landscape()
+                    ? mWidgetPaneController.landscapeGridCaps()
+                    : mWidgetPaneController.portraitGridCaps();
+                return Math.min(MAX_COLUMNS, caps.maxColumns);
             }
 
             @Override public int maxRows() {
-                return mWidgetPaneController == null ? MAX_ROWS
-                    : Math.min(MAX_ROWS, mWidgetPaneController.gridCaps().maxRows);
+                if (mWidgetPaneController == null) return MAX_ROWS;
+                com.termux.app.launcher.widget.WidgetGridCaps caps = landscape()
+                    ? mWidgetPaneController.landscapeGridCaps()
+                    : mWidgetPaneController.portraitGridCaps();
+                return Math.min(MAX_ROWS, caps.maxRows);
             }
 
             /** The grid pass, its reflow kept so that stepping back or Revert restores the wall. */
@@ -18634,15 +18722,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceLayoutStore store = placeLayoutStore();
         int keyboardRows = store != null && store.isHomeKeyboardAlwaysOn()
             ? store.homeKeyboardRows() : 0;
-        // One grid and one arrangement for both orientations (ADR 0020 §12, spec §8b): the
-        // portrait grid, and the portrait record set whichever way the screen stands, so a turn
-        // moves no widget and shelves nothing; the landscape copies are no longer picked up.
-        int wantedRows = store != null ? store.widgetRows(PlaceOrientation.PORTRAIT)
-            : layout.widgetRows;
-        int wantedColumns = store != null ? store.widgetColumns(PlaceOrientation.PORTRAIT)
-            : layout.widgetColumns;
+        // Each orientation its own grid, one widget layout (ADR 0020 §13): landscape's count
+        // where it holds one, portrait's where it follows. While both draw the same grid,
+        // landscape wears portrait's layout as it is, under portrait's name, so a turn moves no
+        // widget and an edit made turned sticks. When they differ, landscape is portrait's
+        // layout reflowed into its grid: the repository shelves portrait's on the turn and puts
+        // it back exactly on the turn back.
+        boolean landscape = currentPlaceOrientation() == PlaceOrientation.LANDSCAPE;
+        PlaceOrientation shown = landscape ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
+        int wantedRows = store != null ? store.widgetRows(shown) : layout.widgetRows;
+        int wantedColumns = store != null ? store.widgetColumns(shown) : layout.widgetColumns;
+        if (mWidgetPaneController != null && store != null) {
+            mWidgetPaneController.setOrientationGrids(
+                new com.termux.app.launcher.widget.HomeOrientationGrids(
+                    store.widgetColumns(PlaceOrientation.PORTRAIT),
+                    store.widgetRows(PlaceOrientation.PORTRAIT),
+                    store.ownLandscapeWidgetColumns(), store.ownLandscapeWidgetRows()));
+        }
+        boolean ownLandscapeLayout = landscape && mWidgetPaneController != null
+            && !mWidgetPaneController.landscapeSharesPortraitGrid();
+        PlaceOrientation worn = ownLandscapeLayout
+            ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
         boolean moved = mWidgetHostController.repository().applyOrientation(
-            PlaceOrientation.PORTRAIT.storageValue(), wantedRows - keyboardRows, wantedColumns);
+            worn.storageValue(), wantedRows - keyboardRows, wantedColumns);
         // The stored count is the user's; the wall holds what fits of it, and the pane works that
         // out again whenever the wall changes size. Home's Margin is the grid's rim, so it is
         // part of what fits.
@@ -39046,7 +39148,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mEditMode != null) mEditMode.refreshFromOutside();
                 });
             }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
+            // The one Margin (#499) is the bar's air too.
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBarLayout == null || mControlBar == null) return;
@@ -39057,8 +39160,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             // Any of the bar's settings written from outside shows on the open Dock card.
-            if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
+            if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
@@ -39200,11 +39302,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mControlBarLayout == null ? 0 : mControlBarLayout.topAbovePx();
     }
 
-    /** The control bar's margin in dp ({@code bar.margin}), inside its range. */
+    /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */
     private int controlBarMarginDp() {
-        return com.termux.app.controlbar.ControlBarPlacement.clampMarginDp(mPreferences == null
-            ? com.termux.app.controlbar.ControlBarPlacement.DEFAULT_MARGIN_DP
-            : mPreferences.getTerlBarMarginDp());
+        return com.termux.app.controlbar.ControlBarPlacement.marginDp(mPreferences);
     }
 
     /** The tools each place has stored ({@code bar.tools.*}); the bar's own lists where none is. */

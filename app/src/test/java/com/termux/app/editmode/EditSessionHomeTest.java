@@ -2,6 +2,7 @@ package com.termux.app.editmode;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -24,8 +25,21 @@ public class EditSessionHomeTest {
         String labels = LABEL_DEFAULT;
         boolean dots = true;
         String az = AZ_BOTTOM;
+        boolean landscape;
+        /** Landscape's own counts; null while they follow portrait's. */
+        Integer landscapeColumns;
+        Integer landscapeRows;
 
         @Override public boolean available() { return available; }
+        @Override public boolean landscape() { return landscape; }
+        @Nullable @Override public Integer landscapeColumns() { return landscapeColumns; }
+        @Override public void setLandscapeColumns(@Nullable Integer c) {
+            landscapeColumns = c == null ? null : Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, c));
+        }
+        @Nullable @Override public Integer landscapeRows() { return landscapeRows; }
+        @Override public void setLandscapeRows(@Nullable Integer r) {
+            landscapeRows = r == null ? null : Math.max(MIN_ROWS, Math.min(MAX_ROWS, r));
+        }
         @Override public int columns() { return columns; }
         @Override public void setColumns(int c) { columns = Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, c)); }
         @Override public int rows() { return rows; }
@@ -79,6 +93,53 @@ public class EditSessionHomeTest {
         session.revert();
         assertEquals(6, fake.columns);
         assertEquals(8, fake.rows);
+    }
+
+    /** ADR 0020 §13: each orientation its own count, and Revert covers both. */
+    @Test
+    public void revertPutsBackBothOrientationsGrids() {
+        EditSession session = begin();
+        session.set(EditSession.Setting.COLUMNS, 5);
+        fake.landscape = true;
+        assertEquals("landscape starts from portrait's count", 5, fake.columnsInHand());
+        session.set(EditSession.Setting.columns(true), 8);
+        session.set(EditSession.Setting.rows(true), 3);
+        assertEquals(5, fake.columns);
+        assertEquals(Integer.valueOf(8), fake.landscapeColumns);
+        assertEquals(8, fake.columnsInHand());
+        assertEquals(3, fake.rowsInHand());
+        assertEquals(3, session.changeCount());
+
+        session.revert();
+        assertEquals(4, fake.columns);
+        assertEquals(6, fake.rows);
+        assertNull("landscape follows portrait again, as it did", fake.landscapeColumns);
+        assertNull(fake.landscapeRows);
+        assertEquals(0, session.changeCount());
+    }
+
+    @Test
+    public void undoStepsBackALandscapeStepAlone() {
+        fake.landscape = true;
+        fake.landscapeRows = 4;
+        EditSession session = begin();
+        session.set(EditSession.Setting.rows(true), 5);
+        assertEquals(Integer.valueOf(5), fake.landscapeRows);
+        assertEquals("portrait untouched", 6, fake.rows);
+        session.undo();
+        assertEquals(Integer.valueOf(4), fake.landscapeRows);
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    public void aLandscapeStepSurvivesARecreate() {
+        fake.landscape = true;
+        EditSession session = begin();
+        session.set(EditSession.Setting.columns(true), 7);
+        String saved = session.save();
+        EditSession again = EditSession.restore(saved, store, null, null, fake);
+        again.revert();
+        assertNull(fake.landscapeColumns);
     }
 
     @Test

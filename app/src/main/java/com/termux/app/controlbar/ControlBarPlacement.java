@@ -31,11 +31,17 @@ public final class ControlBarPlacement {
     public static final float HOME_HEIGHT_DP = 2 * PAD_DP + ROW_DP + HOME_BOTTOM_ROW_DP;
     /** A Workspace's two-row bar: its padding and both rows, in dp (104). */
     public static final float WORKSPACE_HEIGHT_DP = 2 * PAD_DP + ROW_DP + WORKSPACE_BOTTOM_ROW_DP;
-    /** The margin's default, in dp: the air between the bar and the screen's sides and what it stands on. */
-    public static final int DEFAULT_MARGIN_DP = 6;
-    /** The margin's range, in dp ({@code bar.margin}). */
-    public static final int MIN_MARGIN_DP = 0;
-    public static final int MAX_MARGIN_DP = 24;
+    /**
+     * The margin's default, in dp: the air between the bar and the screen's sides and what it
+     * stands on. The bar's margin is the one Margin (#499), so its default is the Gap's.
+     */
+    public static final int DEFAULT_MARGIN_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP;
+    /** The margin's range, in dp ({@code windows.gap}, the one Margin). */
+    public static final int MIN_MARGIN_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP;
+    public static final int MAX_MARGIN_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP;
 
     /** One row and its padding, in dp: the one-row bar's height and the rail's width. */
     public static final float ONE_ROW_DP = ROW_DP + 2 * PAD_DP;
@@ -77,6 +83,15 @@ public final class ControlBarPlacement {
     /** {@code marginDp} held inside its range. */
     public static int clampMarginDp(int marginDp) {
         return Math.max(MIN_MARGIN_DP, Math.min(MAX_MARGIN_DP, marginDp));
+    }
+
+    /**
+     * The bar's margin in dp: the one Margin (#499), the same number the windows keep between
+     * them, inside its range; {@link #DEFAULT_MARGIN_DP} without preferences.
+     */
+    public static int marginDp(
+            @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
+        return clampMarginDp(preferences == null ? DEFAULT_MARGIN_DP : preferences.getTerlMarginDp());
     }
 
     /**
