@@ -27112,16 +27112,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyHomeWallpaperInPlace(choice.photo);
             }
 
-            // Under Terl the look shortcuts lead to edit mode's Global card, which holds the
-            // look and the icon pack.
             @Override public void onOpenLook() {
-                if (isTerlDesktopOn()) mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(null));
-                else mAppearance.open();
+                mAppearance.open();
             }
 
             @Override public void onOpenIcons() {
-                if (isTerlDesktopOn()) mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(null));
-                else mAppearance.open();
+                mAppearance.open();
             }
         };
     }
