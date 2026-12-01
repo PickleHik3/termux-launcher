@@ -46,7 +46,8 @@ import java.util.List;
 public class HomeHoldMenuTest {
 
     @Test public void theRowsAreHomeActionsThenADividerThenTheRest() {
-        assertEquals(Arrays.asList(HomeHoldMenu.Row.EDIT, HomeHoldMenu.Row.ADD_WIDGET,
+        assertEquals(Arrays.asList(HomeHoldMenu.Row.EDIT,
+            HomeHoldMenu.Row.EDIT_PAGES, HomeHoldMenu.Row.ADD_WIDGET,
             HomeHoldMenu.Row.WALLPAPER, HomeHoldMenu.Row.NEW_TERMINAL, HomeHoldMenu.Row.SETTINGS),
             HomeHoldMenu.rows());
         List<HomeHoldMenu.Row> starts = new ArrayList<>();
@@ -91,17 +92,18 @@ public class HomeHoldMenuTest {
         PhysicalSurface.Spec spec = ((PhysicalSurfaceDrawable) menu.surface()).spec();
         assertEquals("never see-through", 0xFF, spec.fill >>> 24);
         assertEquals(Arrays.asList(activity.getString(R.string.home_hold_menu_edit),
+            activity.getString(R.string.home_hold_menu_edit_pages),
             activity.getString(R.string.home_hold_menu_add_widget),
             activity.getString(R.string.home_hold_menu_wallpaper),
             activity.getString(R.string.home_hold_menu_new_terminal),
             activity.getString(R.string.home_hold_menu_settings)), menu.rowLabels());
 
-        // Five 48 dp rows with a divider between Wallpaper and New terminal.
+        // Six 48 dp rows with a divider between Wallpaper and New terminal.
         List<View> children = menu.cardChildren();
-        assertEquals(6, children.size());
+        assertEquals(7, children.size());
         for (int i = 0; i < children.size(); i++) {
             View child = children.get(i);
-            if (i == 3) {
+            if (i == 4) {
                 assertFalse("the divider", child instanceof TextView);
                 assertEquals(1, child.getHeight());
             } else {
@@ -119,7 +121,7 @@ public class HomeHoldMenuTest {
         assertEquals(spec.pressed, ((GradientDrawable) pressed).getColor().getDefaultColor());
         row.setPressed(false);
 
-        menu.clickRow(1);
+        menu.clickRow(2);
         assertEquals("Add widget is chosen", Arrays.asList(HomeHoldMenu.Row.ADD_WIDGET), chosen);
         assertFalse("a row closes the card", menu.isOpen());
 

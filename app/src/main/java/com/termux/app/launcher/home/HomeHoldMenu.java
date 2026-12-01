@@ -14,8 +14,8 @@ import java.util.List;
  * <p>The rows are the developer's three (Edit Home &amp; looks, Settings, New terminal) and two
  * more of the highest value: Add widget, what a hold on a home screen is most often for, and
  * Wallpaper, the picture being the one look edit mode cannot undo. They stand in two groups, what
- * changes Home first and the rest after a divider (#484): Edit Home &amp; looks, Add widget,
- * Wallpaper | New terminal, Settings.
+ * changes Home first and the rest after a divider (#484): Edit Home &amp; looks, Edit pages,
+ * Add widget, Wallpaper | New terminal, Settings.
  */
 public final class HomeHoldMenu {
 
@@ -25,6 +25,8 @@ public final class HomeHoldMenu {
     public enum Row {
         /** Opens edit mode at rest: Home's card and every look are a tap away. */
         EDIT,
+        /** Opens the page editor: add, remove and reorder Home's pages. */
+        EDIT_PAGES,
         /** Opens the add-widget picker, as Home's actions sheet does. */
         ADD_WIDGET,
         /** Opens the wallpaper picker. */
@@ -36,7 +38,7 @@ public final class HomeHoldMenu {
     }
 
     private static final List<Row> ROWS = Collections.unmodifiableList(
-        Arrays.asList(Row.EDIT, Row.ADD_WIDGET, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
+        Arrays.asList(Row.EDIT, Row.EDIT_PAGES, Row.ADD_WIDGET, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
 
     /** The rows, top to bottom. */
     @NonNull

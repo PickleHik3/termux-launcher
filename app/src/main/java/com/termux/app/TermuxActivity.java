@@ -16428,6 +16428,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case WALLPAPER:
                 resumeWallpaper(null);
                 break;
+            case EDIT_PAGES:
+                openOverviewDoor(false);
+                break;
             case SETTINGS:
             default:
                 openSettingsHome();
@@ -23368,6 +23371,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.launcher.widget.HomeAppDrop drop, float rawX, float rawY) {
                 if (mWidgetPaneController == null || mPaneWallController == null) return;
                 if (mSheets.appDrawerControllerIfBuilt() != null) mSheets.appDrawerControllerIfBuilt().close(false);
+                // Under Terl a Workspace may be in front: Home comes forward before the drop lands
+                // (a no-op when it already is).
+                if (mTilingDesktop != null) mTilingDesktop.home();
                 mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
                 mWidgetPaneController.onAppDropStarted(drop, rawX, rawY);
             }
@@ -32233,18 +32239,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Puts an app on Home as an icon, from the app menu's Add to Home or the sheet's Add an app:
-     * the page in front when it has room, else the first that has, else a new page. A toast names
-     * the page, since it may not be the one on screen.
+     * the page in front when it has room, else the first that has, else a new page. Home turns to
+     * it, the icon pulses and a notice offers Undo.
      */
     private void addAppToHome(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         if (mWidgetPaneController == null) return;
-        int page = mWidgetPaneController.addApp(entry);
+        // Under Terl the icon lands on Home, so Home comes forward first, whatever Workspace was.
+        if (mTilingDesktop != null) mTilingDesktop.home();
+        int page = mWidgetPaneController.addAppShowing(entry);
         if (page < 0) {
             Logger.logWarn(LOG_TAG, "Add to Home failed for " + entry.appRef.stableId());
-            return;
         }
-        com.termux.app.notice.AppNotice.confirm(this, R.drawable.ic_rl_home,
-            getString(R.string.home_app_added, page + 1));
     }
 
     /**
