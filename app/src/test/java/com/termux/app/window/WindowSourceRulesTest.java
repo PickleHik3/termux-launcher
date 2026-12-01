@@ -306,7 +306,7 @@ public class WindowSourceRulesTest {
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts
-        "app/chrome/sheets/SheetsController.java:2"
+        "app/chrome/sheets/SheetsController.java:1"
     );
 
     /** Host interfaces over the cap, as path#Name (listed until under the cap, then deleted). */

@@ -192,8 +192,8 @@ public class SheetsControllerTest {
         assertSame(mSheets.getCommandPaletteController(), mSheets.getCommandPaletteController());
         assertSame(mSheets.getTerminalSheetController(), mSheets.getTerminalSheetController());
         assertSame(mSheets.getAppDrawerController(), mSheets.getAppDrawerController());
-        // Palette (with its Home host), sheet and drawer: one Host each, made once.
-        assertEquals(4, mHost.hostsMade);
+        // Palette, sheet and drawer: one Host each, made once.
+        assertEquals(3, mHost.hostsMade);
         assertSame(mSheets.getCommandPaletteController(), mSheets.commandPaletteIfBuilt());
 
         mSheets.releasePaletteAndSheet();
@@ -216,25 +216,15 @@ public class SheetsControllerTest {
     }
 
     @Test
-    public void openingTheHomePaletteWhileItIsOpenDoesNothing() {
-        mHost.raises = true;
-        mSheets.openHomePalette(false);
-        assertEquals("closed, the palette raises the keyboard first", 1, mHost.keyboardRaises);
+    public void thePaletteRaisesItsOwnKeyboardOnceAndAnOpenPaletteNothingMore() {
+        mSheets.getCommandPaletteController().open();
+        assertEquals("closed, the palette raises its keyboard first", 1, mHost.barKeyboardRaises);
         shadowOf(Looper.getMainLooper()).idle();
 
         ReflectionHelpers.setField(mSheets.getCommandPaletteController(), "mOpen", true);
-        mSheets.openHomePalette(false);
-        mSheets.openHomePalette(false);
-        assertEquals("open, nothing is raised again", 1, mHost.keyboardRaises);
-    }
-
-    @Test
-    public void underTerlTheHomeGestureOpensTheBarsPaletteThroughItsOwnKeyboard() {
-        mHost.terl = true;
-        mHost.raises = true;
-        mSheets.openHomePalette(false);
-        assertEquals("the Home keyboard is not raised", 0, mHost.keyboardRaises);
-        assertEquals("the bar's door raises its own", 1, mHost.barKeyboardRaises);
+        mSheets.getCommandPaletteController().open();
+        mSheets.getCommandPaletteController().open();
+        assertEquals("open, nothing is raised again", 1, mHost.barKeyboardRaises);
     }
 
     @Test
@@ -298,9 +288,6 @@ public class SheetsControllerTest {
         int hostsMade;
         final List<String> claims = new ArrayList<>();
         final List<Boolean> promptUnderPalette = new ArrayList<>();
-        boolean raises;
-        int keyboardRaises;
-        boolean terl;
         int barKeyboardRaises;
         boolean hasBar;
         int dockRestyles;
@@ -356,13 +343,9 @@ public class SheetsControllerTest {
         }
         @NonNull @Override public com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() {
             return new com.termux.app.terminal.CommandPaletteTerlHost() {
-                @Override public boolean desktopOn() { return terl; }
                 // Raised, so the palette waits a frame for it and needs no views here.
                 @Override public boolean raiseKeyboard() { barKeyboardRaises++; return true; }
             };
-        }
-        @NonNull @Override public com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost() {
-            return proxy(com.termux.app.terminal.CommandPaletteHomeHost.class);
         }
         @NonNull @Override public com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() {
             return proxy(com.termux.app.terminal.TerminalSheetController.Host.class);
@@ -382,9 +365,6 @@ public class SheetsControllerTest {
         @Override public boolean isDefaultHomeApp() { return false; }
         @NonNull @Override public com.termux.app.wall.UseAs useAs() { return com.termux.app.wall.UseAs.TERMINAL; }
         @Override public void setHomeActionsAnchor(float rawX, float rawY) { }
-        @Override public boolean isOnHome() { return false; }
-        @Override public boolean raiseInAppKeyboard() { keyboardRaises++; return raises; }
-        @Override public boolean isHomeKeyboardAlwaysOn() { return false; }
         @NonNull @Override public com.termux.app.place.PlaceLayout.Edge appsEdge() {
             return com.termux.app.place.PlaceLayout.Edge.values()[0];
         }

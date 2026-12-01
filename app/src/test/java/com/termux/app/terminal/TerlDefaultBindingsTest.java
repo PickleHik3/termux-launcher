@@ -75,6 +75,8 @@ public class TerlDefaultBindingsTest {
         {KeyEvent.KEYCODE_F, true, "window.full_width"},
         {KeyEvent.KEYCODE_G, false, "window.tab"},
         {KeyEvent.KEYCODE_SPACE, false, "bar.search"},
+        // One palette, two ids: v1's id keeps its key under Terl.
+        {KeyEvent.KEYCODE_P, true, "app.command_palette"},
         {KeyEvent.KEYCODE_TAB, false, "session.browser"},
         {KeyEvent.KEYCODE_COMMA, false, "edit_mode.open"},
     };

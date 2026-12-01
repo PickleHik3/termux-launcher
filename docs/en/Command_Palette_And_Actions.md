@@ -1,17 +1,22 @@
 # Command palette and actions
 
-The command palette is a searchable list of everything the launcher can do, from the terminal and
-from Home. The same actions sit behind keyboard shortcuts, extra keys and keyboard swipes, so this
+The command palette is the launcher's one search: apps, actions, contacts and your open windows in
+one list, from the terminal and from Home. The same actions sit behind keyboard shortcuts, extra keys and keyboard swipes, so this
 page also lists every action id you can use in those places.
 
 ## Open it
 
 - Swipe up on the space bar of the [built-in keyboard](Keyboard.md).
-- Press `Ctrl+Alt+Shift+P`, or `Ctrl+Alt+Space` then `P`.
+- Press `Ctrl+Alt+Shift+P`, or `Ctrl+Alt+Space` then `P`. With the tiling desktop on, press the
+  leader and `Space` or `Shift+P`, or tap search on the control bar.
 - Hold the terminal, tap **More**, then **Command palette**.
 - On Home, swipe up on the page's free area (anywhere but a widget or the dock). The palette and the keyboard open together, and both
   close on **Esc**, on a tap outside, or once the action is done. With the
-  [keyboard always on](Widgets.md#keyboard-always-on), just start typing.
+  [keyboard always on](Widgets.md#keyboard-always-on), just start typing: the palette opens with
+  what you typed.
+
+With the tiling desktop on, the palette opens inside the control bar, whose glass grows upward to
+hold it. Without it, the palette stands on its own glass above the dock and the keyboard.
 
 ## Use it
 
@@ -26,20 +31,19 @@ page also lists every action id you can use in those places.
 - Start with `>` to search actions only, without apps or contacts: `>split` lists just the pane
   actions, and `>` alone lists every action by category. **Enter** never sends a `>` search to
   the shell.
-- With nothing typed, press **↓** to browse by category. Arrow keys move, **Enter** runs, **Esc**
-  closes.
+- With nothing typed, the palette shows the rows you use most as tiles, **All apps** among them.
+  Arrow keys move, **Enter** runs, **Esc** closes.
 - If nothing matches, **Enter** runs what you typed in the shell.
 - Rows marked **›** open a list of choices (a layout, an edge). Some rows ask you to type a
   value, such as a new window name, then **Enter** applies it.
 - Actions that end shells (**Kill focused pane**, **Close window**, **Close session**) ask first.
 - An action that cannot run right now stays in the list, greyed, with the reason, for example
   "Unavailable: compatibility mode is on" when **Multiplexer** is off.
-- The four keys under the list are your most-used actions.
 
 Besides the actions, the palette has three sections of its own:
 
-- **Apps**: your most-used apps with nothing typed, the best matches while you type. A row shows
-  any shortcut bound to it. Hold a row to bind a key to it (see
+- **Apps**: the best matches while you type, the terminal, Linux apps and Android apps each in
+  their own group. A row says what a tap does, or shows any shortcut bound to it. Hold a row to bind a key to it (see
   [Custom keybindings](Custom_Keybindings.md#bind-from-the-palette)).
 - **Sessions**: two rows per session, one to switch to it and one to rename it.
 - **Keyboard**: a row per keyboard type and, once you cycle through more than one layout, a row per
@@ -47,14 +51,13 @@ Besides the actions, the palette has three sections of its own:
 
 ### On Home
 
-On Home the palette leads with a **Home** section: **Open terminal here** (a
-[Home float](Panes_Windows_And_Sessions.md#home-floats) on this page), **Go to Terminal**, **New
-window**, **Minimise all floats**, **Restore floats**, **Add widget**, **Wallpaper**,
-**Appearance** and **Settings**. Apps, **Linux apps** and contacts follow, and **Windows** lists the
-current session's windows and Home floats by name: a window takes you to it in the Terminal, a float
-goes to its Home page and comes back to the front. Actions that work on a terminal pane (its text,
-splits, clipboard and mouse mode, and moving between windows) are left out on Home, and
-**Enter** runs the top match.
+On Home the palette adds a **Home** section with **Add widget**. Without the tiling desktop it also
+has **Open terminal here** (a [Home float](Panes_Windows_And_Sessions.md#home-floats) on this
+page), **Go to Terminal**, **Minimise all floats** and **Restore floats**. Actions that work on a
+terminal pane (its text, splits, clipboard and mouse mode) show only while a terminal is in front.
+
+With the tiling desktop on, **Windows** lists every open window by name with its Workspace: pick
+one to go to it.
 
 The shorter **Terminal actions** sheet (`Ctrl+Alt+M`, or hold the terminal and tap **More**) has
 **Command palette**, **Select URL**, **Share transcript**, **Appearance**, **Wallpaper** (pick a

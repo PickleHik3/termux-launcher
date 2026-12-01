@@ -216,6 +216,20 @@ public class CommandPaletteTerlSetTest {
         assertTrue(CommandPaletteShape.dismissesInPlace(CommandPaletteTerlSet.TOOL_ALL_APPS));
     }
 
+    @Test
+    public void offTheDesktopAnAppRowGoesToTheDispatchersLaunch() {
+        Context context = RuntimeEnvironment.getApplication();
+        RecordingHost host = new RecordingHost();
+        host.desktop = false;
+        LauncherAppEntry firefox = linux("Firefox");
+        CommandPaletteTerlSet.AppLookup apps =
+            id -> firefox.appRef.stableId().equals(id) ? firefox : null;
+
+        assertFalse("v1 launches through app.launch, as before", CommandPaletteTerlSet.runHostRow(
+            TerminalCommandPalette.appEntry(context, firefox, Collections.emptyMap()), host, apps));
+        assertTrue(host.calls.isEmpty());
+    }
+
     private static CommandPaletteTerlSet.Row row(CommandPaletteTerlSet.Section section, LauncherAppEntry entry) {
         return new CommandPaletteTerlSet.Row(section, entry);
     }
@@ -227,6 +241,9 @@ public class CommandPaletteTerlSetTest {
 
     private static final class RecordingHost implements CommandPaletteTerlHost {
         final List<String> calls = new ArrayList<>();
+        boolean desktop = true;
+
+        @Override public boolean desktopOn() { return desktop; }
 
         @Override public void open(@NonNull LauncherAppEntry entry) { calls.add("open " + entry.label); }
 

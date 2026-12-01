@@ -10,13 +10,14 @@ import com.termux.app.launcher.AppOpen;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
 /**
- * What the palette asks of the Terl desktop when the control bar's search opens it
- * ({@link CommandPaletteContext#CONTROL_BAR}): how an app opens there, where the bar stands, the
- * keyboard it types on and the glass it wears. Every method defaults to doing nothing, so the
- * palette builds and tests without the activity; the activity installs a real one with
- * {@link TerminalCommandPaletteController#setTerlHost} while Terl is on.
+ * What the palette asks of the place it opens over: the Terl desktop and its control bar, or, with
+ * Terl off, v1's wall (no bar: the palette stands on its own glass). How an app opens there, what is
+ * in front, where the bar stands, the keyboard it types on and the glass it wears; the place's own
+ * rows ask {@link CommandPalettePlaceHost}. Every method
+ * defaults to doing nothing, so the palette builds and tests without the activity; the activity
+ * installs a real one with {@link TerminalCommandPaletteController#setTerlHost}.
  */
-public interface CommandPaletteTerlHost {
+public interface CommandPaletteTerlHost extends CommandPalettePlaceHost {
 
     /** The host that does nothing. */
     CommandPaletteTerlHost NONE = new CommandPaletteTerlHost() { };
@@ -35,10 +36,7 @@ public interface CommandPaletteTerlHost {
     /** Opens the drawer sheet (All apps). */
     default void openDrawer() { }
 
-    /**
-     * Whether the Terl desktop is on: every way into the palette then opens this one
-     * ({@link CommandPaletteDoor#presentation}).
-     */
+    /** Whether the Terl desktop is on; off, Home is v1's wall ({@link CommandPalettePlaceRows}). */
     default boolean desktopOn() {
         return false;
     }
@@ -95,7 +93,7 @@ public interface CommandPaletteTerlHost {
     /** Puts away the keyboard {@link #raiseKeyboard} raised. */
     default void lowerKeyboard() { }
 
-    /** The glass the palette wears under Terl, or null for v1's. */
+    /** The glass the palette wears under Terl, or null for v1's (the keyboard's). */
     @Nullable
     default Material material() {
         return null;

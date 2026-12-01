@@ -3,13 +3,10 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 
 /**
- * Where every way into the command palette lands, and what it offers over the window in front.
- * Pure: the controller reads it for every door (the space-bar swipe, the Super key, the context
- * menu, the chords, the dock's tile, the Prompt line, the Home gesture, typed text on Home, the
- * control bar's search), whatever window is in front.
- *
- * <p>Under Terl there is one palette: every door opens the control bar's
- * ({@link CommandPaletteContext#CONTROL_BAR}). Off Terl (v1) each door keeps its own row set.
+ * What the command palette offers over the window in front. There is one palette: every door (the
+ * space-bar swipe, the Super key, the context menu, the chords, the dock's tile, the Prompt line,
+ * the Home gesture, typed text on Home, the control bar's search) opens it, with or without the
+ * Terl desktop. Pure.
  */
 public final class CommandPaletteDoor {
 
@@ -28,24 +25,8 @@ public final class CommandPaletteDoor {
 
     private CommandPaletteDoor() {}
 
-    /** The presentation a door that asked for {@code asked} opens. */
-    @NonNull
-    public static CommandPaletteContext presentation(boolean terlDesktop,
-                                                     @NonNull CommandPaletteContext asked) {
-        return terlDesktop ? CommandPaletteContext.CONTROL_BAR : asked;
-    }
-
     /**
-     * Whether a door asking for {@code asked} must open the control bar's palette instead, through
-     * its own door (which raises the keyboard it types on).
-     */
-    public static boolean redirectsToBar(boolean terlDesktop, @NonNull CommandPaletteContext asked) {
-        return asked != CommandPaletteContext.CONTROL_BAR
-            && presentation(terlDesktop, asked) == CommandPaletteContext.CONTROL_BAR;
-    }
-
-    /**
-     * Whether the control bar's palette lists the terminal's own rows (its terminal-only actions)
+     * Whether the palette lists the terminal's own rows (its terminal-only actions)
      * and hands an unmatched query to the shell on ⏎: only over a terminal pane.
      */
     public static boolean offersTerminalRows(@NonNull Front front) {

@@ -22,7 +22,8 @@ import java.util.Map;
  * leader+1…9 and 0 focus window N of the row (mark order), leader+Shift+1…9 and 0 go to Workspace N
  * (sending a window to Workspace N has no default chord), PageUp/PageDown the Workspace
  * above/below, leader+V float, leader+F full screen (Shift: a full-width column), leader+G tab
- * group, leader+Space search, leader+Tab Overview, leader+comma edit mode.
+ * group, leader+Space search (leader+Shift+P too, the palette's v1 id), leader+Tab Overview,
+ * leader+comma edit mode.
  *
  * <p>Strokes are stored the way the resolver stores leader-relative bindings, under
  * {@link Leader#CANONICAL_PREFIX}, so each is typed as whichever leader is chosen. With the switch
@@ -84,6 +85,9 @@ public final class TerlDefaultBindings {
         put(table, LauncherToolRegistry.TOOL_WINDOW_TAB, "g");
         // Tools.
         put(table, LauncherToolRegistry.TOOL_BAR_SEARCH, "space");
+        // The same palette under its v1 id, at v1's key (Ctrl+Alt+Shift+P): scripts and keybinds
+        // that name it keep a chord under Terl.
+        put(table, LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE, "shift+p");
         put(table, LauncherToolRegistry.TOOL_SESSION_BROWSER, "tab");
         put(table, LauncherToolRegistry.TOOL_EDIT_MODE_OPEN, ",");
         return Collections.unmodifiableMap(table);
