@@ -22,4 +22,25 @@ public class WindowMenuPlaceTest {
     @Test public void aCardWiderThanTheRoomStartsAtTheGap() {
         assertEquals(8, WindowMenuPlace.left(500, 990, 1000, 8));
     }
+
+    @Test public void aRailOnTheRightHasTheCardOnItsLeft() {
+        assertEquals(1000 - 40 - 8 - 300, WindowMenuPlace.railLeft(960, 1000, 300, 1000, 8));
+    }
+
+    @Test public void aRailOnTheLeftHasTheCardOnItsRight() {
+        assertEquals(40 + 8, WindowMenuPlace.railLeft(0, 40, 300, 1000, 8));
+    }
+
+    @Test public void aRailCardTakesItsHeightLevelWithTheHeldCell() {
+        // A cell near the top of a 1000-tall host: the card hangs from it, not shortened to it.
+        assertEquals(95, WindowMenuPlace.railTop(95, 600, 1000, 8));
+    }
+
+    @Test public void aRailCardSlidesUpToStayOnScreen() {
+        assertEquals(1000 - 8 - 600, WindowMenuPlace.railTop(700, 600, 1000, 8));
+    }
+
+    @Test public void aRailCardTallerThanTheRoomStartsAtTheGap() {
+        assertEquals(8, WindowMenuPlace.railTop(300, 2000, 1000, 8));
+    }
 }

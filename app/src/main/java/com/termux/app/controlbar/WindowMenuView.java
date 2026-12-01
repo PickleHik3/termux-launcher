@@ -133,7 +133,6 @@ public final class WindowMenuView extends FrameLayout {
         host.getLocationInWindow(hl);
         int left = bl[0] - hl[0] + cell.left;
         int right = bl[0] - hl[0] + cell.right;
-        int bottom = bl[1] - hl[1] + cell.bottom;
         // A card at the bottom stands from the host's content bottom, inside its padding.
         int floor = host.getHeight() - host.getPaddingBottom();
         int gap = Math.round(GAP_DP * mDensity);
@@ -142,11 +141,16 @@ public final class WindowMenuView extends FrameLayout {
         params.width = width;
         params.gravity = Gravity.BOTTOM | Gravity.START;
         if (rail) {
-            boolean railOnRight = (left + right) / 2 > host.getWidth() / 2;
-            params.leftMargin = railOnRight ? Math.max(gap, left - gap - width)
-                : Math.min(Math.max(gap, host.getWidth() - width - gap), right + gap);
-            params.bottomMargin = Math.max(gap, floor - bottom);
-            params.topMargin = gap;
+            // Beside the rail, as tall as it needs: level with the held cell where it can be,
+            // slid up to stay on screen, scrolling only when the screen is shorter than it.
+            int inner = host.getHeight() - host.getPaddingTop() - host.getPaddingBottom();
+            mScroll.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(Math.max(0, inner - 2 * gap), View.MeasureSpec.AT_MOST));
+            int cellTop = bl[1] - hl[1] + cell.top - host.getPaddingTop();
+            params.leftMargin = WindowMenuPlace.railLeft(left, right, width, host.getWidth(), gap);
+            params.gravity = Gravity.TOP | Gravity.START;
+            params.topMargin = WindowMenuPlace.railTop(cellTop, mScroll.getMeasuredHeight(), inner, gap);
+            params.bottomMargin = gap;
         } else {
             // Above the whole bar (never over it), its start over the held mark's, kept on screen.
             int centre = (left + right) / 2;
