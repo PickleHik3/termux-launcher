@@ -593,6 +593,17 @@ The field under the dock's apps row that opens the command palette, there when t
 on, with any **Dock design**. It was once a design of its own, Prompt line (until 2026-10-21).
 _Avoid_: Prompt line, Ask, omnibar, search bar
 
+**Status popover**:
+What a tap on the bar's status group (the CPU, RAM and battery glyphs and the weather) opens: one
+popover on the **Physical surface** with a tab per glyph, opening on the glyph tapped. Each tab
+shows two large readings, a line of the last minute (the weather's: the hours ahead) and a few
+facts; a reading the phone does not share is a dash that says so aloud. It opens away from the bar
+(up from a dock at the bottom, down from a bar at the top), never over the keyboard, and closes on
+an outside tap or Back. It reads the status group's own sources, which stop when neither is on
+screen. In code `ReadingCardView` (which it replaced, #494), `StatusPopoverPage`,
+`StatusPopoverPlacement`.
+_Avoid_: telemetry popover, reading card, stats card (the v1 status bar's own card)
+
 **Status swipe**:
 The keyboard swipe's mirror on the top border: down unfolds the status bar, up folds it, on Home as
 in the Terminal. It is there only while the status bar stands along the top and can unfold. The bar has these two forms only (a
