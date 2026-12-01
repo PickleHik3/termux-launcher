@@ -1259,8 +1259,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
     }
 
+    /** The package the open picker is narrowed to, or null for every app. */
+    @Nullable private String pickerPackageFilter;
+
     public void openPicker() {
+        openPicker(null);
+    }
+
+    /** Opens the picker listing only {@code packageName}'s widgets; null lists every app's. */
+    public void openPicker(@Nullable String packageName) {
         if (refusedWhileLocked(HomeLayoutLock.Edit.ADD_ITEM)) return;
+        pickerPackageFilter = packageName;
         // Built-in widgets need nothing from the platform, so the picker opens even where app
         // widgets are unsupported; the catalogue simply lists the launcher's own.
         pane.picker().setReducedMotion(host.reducedMotion());
@@ -1277,13 +1286,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             new WidgetProviderCatalogLoader.Callback() {
                 @Override public void onCatalogSections(long generation,
                                                         @NonNull List<WidgetAppGroup> sections) {
-                    if (pane.picker().isOpen()) pane.picker().showSections(sections);
+                    if (pane.picker().isOpen()) pane.picker().showSections(
+                        WidgetCatalogFilter.onlyPackage(sections, pickerPackageFilter));
                 }
                 @Override public void onCatalog(long generation,
                                                 @NonNull List<WidgetAppGroup> groups) {
                     if (!pane.picker().isOpen()) return;
                     pane.picker().adapter().setFitPredicate(WidgetPaneController.this::fitsGrid);
-                    pane.picker().showCatalog(groups);
+                    pane.picker().showCatalog(
+                        WidgetCatalogFilter.onlyPackage(groups, pickerPackageFilter));
                 }
             });
     }
