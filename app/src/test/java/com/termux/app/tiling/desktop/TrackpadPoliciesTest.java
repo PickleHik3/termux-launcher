@@ -169,8 +169,19 @@ public class TrackpadPoliciesTest {
 
     @Test
     public void hotspotsScaleFromTheViewportToTheDrawable() {
-        assertEquals(10f * 3f, CursorShape.hotspotPx(CursorShape.TEXT.hotspotX, 3f), 0.001f);
-        assertEquals(3f / 24f * 20f, CursorShape.hotspotPx(CursorShape.DEFAULT.hotspotX, 1f), 0.001f);
+        assertEquals(10f * 3f, CursorShape.hotspotPx(CursorShape.TEXT.hotspotX, 20f * 3f), 0.001f);
+        assertEquals(3f / 24f * 20f, CursorShape.hotspotPx(CursorShape.DEFAULT.hotspotX, 20f), 0.001f);
+        // Half the size, half the hotspot: one source of truth.
+        assertEquals(1.25f, CursorShape.hotspotPx(CursorShape.DEFAULT.hotspotX, 10f), 0.001f);
+    }
+
+    @Test
+    public void cursorSizeFollowsTheScreenWidth() {
+        assertEquals(10f, CursorShape.sizeDp(411f), 0.001f);
+        assertEquals(10f, CursorShape.sizeDp(320f), 0.001f);
+        assertEquals(15f, CursorShape.sizeDp(616.5f), 0.01f);
+        assertEquals(20f, CursorShape.sizeDp(1000f), 0.001f);
+        assertEquals(20f, CursorShape.sizeDp(822f), 0.001f);
         assertEquals(11f, CursorShape.GRAB.hotspotY, 0f);
         assertEquals(1.6f, CursorShape.LINK.hotspotY, 0f);
     }

@@ -350,6 +350,8 @@ public final class TerminalView extends View {
      * Keep track of the time when a touch event leading to sending mouse scroll events started.
      */
     private long mMouseStartDownTime = -1;
+    /** Set while the Workspace pointer's wheel is sent: its notches are not pinned to a start cell. */
+    private boolean mWheelAtPointer;
 
     final Scroller mScroller;
 
@@ -2111,7 +2113,11 @@ public final class TerminalView extends View {
     void sendMouseEventCode(MotionEvent e, int button, boolean pressed) {
         MousePoint at = pointAt(e.getX(), e.getY(), mMousePointScratch);
         if (pressed && (button >= TerminalEmulator.MOUSE_WHEELDOWN_BUTTON && button <= TerminalEmulator.MOUSE_WHEEL_RIGHT)) {
-            if (mMouseStartDownTime == e.getDownTime()) {
+            // A finger's wheel stays at where the drag began; a pointer's wheel reports where the
+            // pointer is now, as a real mouse's does.
+            if (mWheelAtPointer) {
+                // reported at the event's own position
+            } else if (mMouseStartDownTime == e.getDownTime()) {
                 at = mMouseScrollStart;
             } else {
                 mMouseStartDownTime = e.getDownTime();
@@ -2672,6 +2678,7 @@ public final class TerminalView extends View {
     private float mPointerDownX;
     private float mPointerDownY;
     private float mPointerScrollRest;
+    private float mPointerScrollRestX;
     private float mPointerX;
     private float mPointerY;
     private int mPointerLinkColumn = Integer.MIN_VALUE;
@@ -2767,18 +2774,26 @@ public final class TerminalView extends View {
             case POINTER_SCROLL: {
                 if (x == 0f && y == 0f) {
                     mPointerScrollRest = 0f;
+                    mPointerScrollRestX = 0f;
                     break;
                 }
                 float line = mRenderer.mFontLineSpacing;
-                if (line <= 0f) break;
+                float cell = mRenderer.mFontWidth;
                 mPointerScrollRest += y;
-                int rows = (int) (mPointerScrollRest / line);
-                if (rows == 0) break;
-                mPointerScrollRest -= rows * line;
+                int rows = line > 0f ? (int) (mPointerScrollRest / line) : 0;
+                if (rows != 0) mPointerScrollRest -= rows * line;
+                // A positive x is a scroll to the left, as the trackpad's other wheel paths take it.
+                mPointerScrollRestX += x;
+                int cols = cell > 0f ? -(int) (mPointerScrollRestX / cell) : 0;
+                if (cols != 0) mPointerScrollRestX += cols * cell;
+                if (rows == 0 && cols == 0) break;
                 MotionEvent wheel = pointerEvent(MotionEvent.ACTION_MOVE, mPointerX, mPointerY, time);
+                mWheelAtPointer = true;
                 try {
-                    doScroll(wheel, rows);
+                    if (rows != 0) doScroll(wheel, rows);
+                    if (cols != 0) doScrollX(wheel, cols);
                 } finally {
+                    mWheelAtPointer = false;
                     wheel.recycle();
                 }
                 break;

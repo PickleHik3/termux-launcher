@@ -27,8 +27,7 @@ import java.util.EnumMap;
  */
 final class WorkspaceCursor extends View {
 
-    private final float mDensity;
-    private final int mSizePx;
+    private int mSizePx;
     @NonNull private final EnumMap<CursorShape, Drawable[]> mDrawables = new EnumMap<>(CursorShape.class);
     @NonNull private CursorShape mShape = CursorShape.DEFAULT;
     private int mFrame;
@@ -41,11 +40,27 @@ final class WorkspaceCursor extends View {
 
     WorkspaceCursor(@NonNull Context context) {
         super(context);
-        mDensity = context.getResources().getDisplayMetrics().density;
-        mSizePx = Math.round(CursorShape.SIZE_DP * mDensity);
+        mSizePx = sizePxFor(context);
         setWillNotDraw(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setVisibility(GONE);
+    }
+
+    private static int sizePxFor(@NonNull Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        float smallestWidthDp = context.getResources().getConfiguration().smallestScreenWidthDp;
+        return Math.round(CursorShape.sizeDp(smallestWidthDp) * density);
+    }
+
+    @Override
+    protected void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        int size = sizePxFor(getContext());
+        if (size == mSizePx) return;
+        mSizePx = size;
+        layoutOnce();
+        moveTo(mX, mY);
+        invalidate();
     }
 
     /** Lays the view out at its drawable's size; the overlay lays nothing out itself. */
@@ -75,8 +90,8 @@ final class WorkspaceCursor extends View {
     void moveTo(float x, float y) {
         mX = x;
         mY = y;
-        setTranslationX(x - CursorShape.hotspotPx(mShape.hotspotX, mDensity));
-        setTranslationY(y - CursorShape.hotspotPx(mShape.hotspotY, mDensity));
+        setTranslationX(x - CursorShape.hotspotPx(mShape.hotspotX, mSizePx));
+        setTranslationY(y - CursorShape.hotspotPx(mShape.hotspotY, mSizePx));
     }
 
     void setShape(@NonNull CursorShape shape) {
