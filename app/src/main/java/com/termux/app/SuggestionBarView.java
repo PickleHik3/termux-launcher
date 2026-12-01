@@ -2228,8 +2228,12 @@ public final class SuggestionBarView extends GridLayout
         return shortcutsMenu.isShowing();
     }
 
+    /** The App menu for an app held on the Terl bar: the bar's own rows, not the drawer's. */
     public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry) {
-        showDrawerAppContextPopup(anchor, entry, null);
+        dismissShortcutsPopup();
+        AppMenuContext menu = new AppMenuContext(entry, anchor, -1, null, null);
+        menu.fromBar = true;
+        showAppContextPopup(menu);
     }
 
     private void invalidateBadgeViewTree(@Nullable View view) {
@@ -6596,11 +6600,12 @@ public final class SuggestionBarView extends GridLayout
         PinnedAppItem topPinnedApp = topPinned ? pinnedAppAt(topPinnedIndex) : null;
         PinnedAppItem folderApp = folderSource ? findFolderApp(sourceFolder, context.folderEntryRef) : null;
         AppMenuPlan.Inputs inputs = new AppMenuPlan.Inputs();
-        inputs.source = folderSource ? AppMenuPlan.Source.FOLDER_MEMBER
+        inputs.source = context.fromBar ? AppMenuPlan.Source.BAR
+            : folderSource ? AppMenuPlan.Source.FOLDER_MEMBER
             : context.removeFromHome != null ? AppMenuPlan.Source.HOME
             : topPinned ? AppMenuPlan.Source.PINNED : AppMenuPlan.Source.UNPINNED;
-        inputs.pinnedToDock = topPinned;
-        inputs.onDock = context.onDock && editDockListener != null;
+        inputs.pinnedToDock = topPinned || context.fromBar;
+        inputs.onDock = (context.onDock || context.fromBar) && editDockListener != null;
         inputs.badged = !linuxApp && LauncherNotificationBadgeStore.hasBadge(packageName);
         inputs.shortcutCount = shortcutCount;
         inputs.androidPackage = !linuxApp;
@@ -6610,7 +6615,8 @@ public final class SuggestionBarView extends GridLayout
         inputs.canMoveToCategory = categoryChoiceHandler != null;
         inputs.rootActions = !linuxApp && canRunRootAppAction(packageName);
         inputs.appDisabled = inputs.rootActions && isAppDisabled(packageName);
-        inputs.canHide = context.fromDrawer && com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef);
+        inputs.canHide = context.fromDrawer
+            && !com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef);
         inputs.canAddToFolder = categoryChoiceHandler != null && !linuxApp
             && configRepository != null
             && com.termux.app.launcher.folder.DrawerFolderChoices.showsAddToFolder(
@@ -6878,6 +6884,9 @@ public final class SuggestionBarView extends GridLayout
             case UNPIN:
                 return appMenuItem(R.string.app_menu_unpin, R.drawable.ic_app_menu_pin,
                     () -> removePinnedAt(pinnedIndex));
+            case REMOVE_FROM_DOCK:
+                return appMenuItem(R.string.app_menu_remove_from_dock, R.drawable.ic_app_menu_pin,
+                    () -> removeFromDockWithUndo(entry, pinnedIndex));
             case MOVE_TO_DOCK:
                 return appMenuItem(R.string.app_menu_move_to_dock, R.drawable.ic_app_menu_move_to_dock,
                     () -> moveContextEntryToDock(context));
@@ -6924,7 +6933,7 @@ public final class SuggestionBarView extends GridLayout
                 });
             case HIDE:
                 return appMenuItem(R.string.settings_x11_app_drawer_hide, R.drawable.ic_rl_eye_off,
-                    () -> hideLinuxAppWithUndo(entry));
+                    () -> hideAppWithUndo(entry));
             case FORCE_STOP:
                 return appMenuItem(R.string.app_menu_force_stop, R.drawable.ic_ms_stop_circle,
                     () -> runRootAppAction(entry, RootAction.FORCE_STOP));
@@ -7960,6 +7969,8 @@ public final class SuggestionBarView extends GridLayout
         boolean onDock;
         /** The icon was pressed in the drawer (grid, search result or category tile). */
         boolean fromDrawer;
+        /** The icon was held on the Terl bar: the card is the bar's (Remove from dock, Edit dock). */
+        boolean fromBar;
 
         AppMenuContext(
             @NonNull LauncherAppEntry entry,
@@ -9023,17 +9034,35 @@ public final class SuggestionBarView extends GridLayout
      * Hides a Linux app from the drawer through the same switch its settings page holds, and offers
      * it back. Pins and folders keep pointing at it: only discovery is hidden.
      */
-    private void hideLinuxAppWithUndo(@NonNull LauncherAppEntry entry) {
+    private void hideAppWithUndo(@NonNull LauncherAppEntry entry) {
         Context context = getContext();
-        String id = com.termux.app.x11.X11Apps.desktopId(entry.appRef);
-        com.termux.app.x11.X11AppSettingsStore store = new com.termux.app.x11.X11AppSettingsStore(context);
-        store.setHiddenInDrawer(id, true);
+        // One store for every app: a Linux app's own settings switch writes the same set.
+        com.termux.app.launcher.data.LauncherHiddenAppsStore store =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context).hiddenApps();
+        AppRef ref = entry.appRef;
+        store.setHidden(ref, true);
         refreshDrawerAfterHiddenChange();
         AppNotice.undoable(context, context.getString(R.string.app_menu_hidden, entry.label),
             context.getString(R.string.home_item_removed_undo_hint), () -> {
-                store.setHiddenInDrawer(id, false);
+                store.setHidden(ref, false);
                 refreshDrawerAfterHiddenChange();
             }, com.termux.app.launcher.widget.HomeItemUndo.HOLD_MS, R.drawable.ic_rl_eye_off);
+    }
+
+    /** The bar's Remove from dock: the pin leaves the dock and an Undo puts it back where it was. */
+    private void removeFromDockWithUndo(@NonNull LauncherAppEntry entry, int pinnedIndex) {
+        PinnedAppItem pin = pinnedAppAt(pinnedIndex);
+        if (pin == null && configRepository != null) {
+            String target = resolveForSelectionRef(entry.appRef).stableId();
+            for (PinnedItem item : configRepository.loadPinnedItems()) {
+                if (item instanceof PinnedAppItem && target.equals(resolveForSelectionRef(
+                        ((PinnedAppItem) item).appRef).stableId())) {
+                    pin = (PinnedAppItem) item;
+                    break;
+                }
+            }
+        }
+        if (pin != null) unpinWithUndo(pin);
     }
 
     /** The drawer reads the provider's filtered list again, so the icon leaves (or returns) at once. */

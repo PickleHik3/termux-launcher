@@ -13,12 +13,13 @@ import java.util.List;
  * top to bottom: the notifications row (only while the app is badged), the app's shortcuts, Move to category
  * (alone, where the drawer can sort the app), then the
  * actions in Launcher3's order — Widgets, App info, Add to home, Pin or Unpin, Change icon (with
- * Reset icon beside it once a custom icon is set), Uninstall (a Linux app in the drawer ends with Hide instead).
+ * Reset icon beside it once a custom icon is set), Uninstall, then Hide in the drawer.
  * With root, a group of its own follows: Force stop, Clear cache and Freeze or Unfreeze. An app in a dock folder trades Pin for
  * Move to dock and Remove from folder, the two things only a folder member can do. An icon on Home
  * has no Add to home (it is there already) and offers Remove from Home before Uninstall: the same
  * thing its drag onto the Remove target does. An icon on the dock adds Edit dock, alone in the last
- * group: the dock's card, two taps away (editor-redesign §3).
+ * group: the dock's card, two taps away (editor-redesign §3). An icon on the Terl bar is the dock's
+ * card with Remove from dock for Unpin and no Add to Home. Hide ends the drawer's card for any app.
  */
 public final class AppMenuPlan {
 
@@ -36,6 +37,8 @@ public final class AppMenuPlan {
         ADD_TO_FOLDER,
         PIN,
         UNPIN,
+        /** The Terl bar's own word for Unpin; it offers an Undo. */
+        REMOVE_FROM_DOCK,
         MOVE_TO_DOCK,
         REMOVE_FROM_FOLDER,
         REMOVE_FROM_HOME,
@@ -59,7 +62,12 @@ public final class AppMenuPlan {
         /** An app inside a dock folder. */
         FOLDER_MEMBER,
         /** An app icon on a Home page; {@link Inputs#pinnedToDock} picks Pin or Unpin. */
-        HOME
+        HOME,
+        /**
+         * An app held on the Terl bar: the card is the bar's own, with Remove from dock and Edit
+         * dock where the drawer's has Pin, Add to Home, Move to category, Add to folder and Hide.
+         */
+        BAR
     }
 
     /** What the host knows about the app; every flag defaults to "not offered". */
@@ -81,7 +89,7 @@ public final class AppMenuPlan {
         public boolean canMoveToCategory;
         /** The drawer has a folder this app can still join; see {@link #addsToFolder}. */
         public boolean canAddToFolder;
-        /** The host can hide this app from the drawer (a Linux app); see {@link #hidesFromDrawer}. */
+        /** The host can hide this app from the drawer (any app but the launcher's own entries); see {@link #hidesFromDrawer}. */
         public boolean canHide;
         /** Root is active, the app is an Android app and not the launcher itself: the root rows show. */
         public boolean rootActions;
@@ -106,7 +114,7 @@ public final class AppMenuPlan {
      */
     public static boolean movesToCategory(@NonNull Inputs in) {
         return in.canMoveToCategory && in.androidPackage && !in.onDock
-            && in.source != Source.FOLDER_MEMBER;
+            && in.source != Source.FOLDER_MEMBER && in.source != Source.BAR;
     }
 
     /** Whether Add to folder shows: from the drawer, on an app that is not in a folder or on Home. */
@@ -116,12 +124,12 @@ public final class AppMenuPlan {
     }
 
     /**
-     * Whether Hide shows: a Linux app pressed in the drawer (its grid, search results or category
-     * tiles), where Android apps have Uninstall instead. Never on the dock, on Home or in a dock
-     * folder, where the app is a pin rather than a drawer entry.
+     * Whether Hide shows: any app pressed in the drawer (its grid, search results or category
+     * tiles). Never on the dock, the bar, Home or in a dock folder, where the app is a pin rather
+     * than a drawer entry.
      */
     public static boolean hidesFromDrawer(@NonNull Inputs in) {
-        return in.canHide && !in.androidPackage && !in.onDock
+        return in.canHide && !in.onDock
             && (in.source == Source.UNPINNED || in.source == Source.PINNED);
     }
 
@@ -144,7 +152,8 @@ public final class AppMenuPlan {
         List<Row> actions = new ArrayList<>(8);
         if (in.androidPackage && in.hasWidgets) actions.add(Row.WIDGETS);
         if (in.androidPackage) actions.add(Row.APP_INFO);
-        if (in.canAddToHome && in.source != Source.FOLDER_MEMBER && in.source != Source.HOME) {
+        if (in.canAddToHome && in.source != Source.FOLDER_MEMBER && in.source != Source.HOME
+            && in.source != Source.BAR) {
             actions.add(Row.ADD_TO_HOME);
         }
         if (addsToFolder(in)) actions.add(Row.ADD_TO_FOLDER);
@@ -155,6 +164,9 @@ public final class AppMenuPlan {
                 break;
             case PINNED:
                 actions.add(Row.UNPIN);
+                break;
+            case BAR:
+                actions.add(Row.REMOVE_FROM_DOCK);
                 break;
             case HOME:
                 actions.add(in.pinnedToDock ? Row.UNPIN : Row.PIN);

@@ -10,6 +10,8 @@ import static com.termux.app.launcher.popup.AppMenuPlan.Row.MORE_SHORTCUTS;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.MOVE_TO_DOCK;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.NOTIFICATIONS;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.PIN;
+import static com.termux.app.launcher.popup.AppMenuPlan.Row.REMOVE_FROM_DOCK;
+import static com.termux.app.launcher.popup.AppMenuPlan.Row.MOVE_TO_CATEGORY;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.REMOVE_FROM_FOLDER;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.REMOVE_FROM_HOME;
 import static com.termux.app.launcher.popup.AppMenuPlan.Row.RESET_ICON;
@@ -139,7 +141,7 @@ public class AppMenuPlanTest {
     }
 
     @Test
-    public void hide_neverShowsOnTheDockHomeOrAFolderOrForAnAndroidApp() {
+    public void hide_neverShowsOnTheDockTheBarHomeOrAFolder() {
         AppMenuPlan.Inputs onDock = linuxDrawerApp();
         onDock.source = AppMenuPlan.Source.PINNED;
         onDock.onDock = true;
@@ -153,10 +155,9 @@ public class AppMenuPlanTest {
         folder.source = AppMenuPlan.Source.FOLDER_MEMBER;
         assertFalse(AppMenuPlan.hidesFromDrawer(folder));
 
-        AppMenuPlan.Inputs android = dockApp();
-        android.source = AppMenuPlan.Source.UNPINNED;
-        android.canHide = true;
-        assertFalse(AppMenuPlan.hidesFromDrawer(android));
+        AppMenuPlan.Inputs bar = linuxDrawerApp();
+        bar.source = AppMenuPlan.Source.BAR;
+        assertFalse(AppMenuPlan.hidesFromDrawer(bar));
 
         AppMenuPlan.Inputs unoffered = linuxDrawerApp();
         unoffered.canHide = false;
@@ -311,6 +312,87 @@ public class AppMenuPlanTest {
         List<List<AppMenuPlan.Row>> groups = AppMenuPlan.groups(in);
         assertEquals(3, groups.size());
         assertEquals(AppMenuPlan.Row.FORCE_STOP, groups.get(1).get(0));
+        assertEquals(Collections.singletonList(EDIT_DOCK), groups.get(2));
+    }
+
+    @Test
+    public void anAndroidAppInTheDrawer_endsWithUninstallThenHide() {
+        AppMenuPlan.Inputs in = dockApp();
+        in.source = AppMenuPlan.Source.UNPINNED;
+        in.hasWidgets = false;
+        in.canHide = true;
+        assertTrue(AppMenuPlan.hidesFromDrawer(in));
+        assertEquals(Collections.singletonList(
+                Arrays.asList(APP_INFO, ADD_TO_HOME, PIN, CHANGE_ICON, UNINSTALL, HIDE)),
+            AppMenuPlan.groups(in));
+    }
+
+    private static AppMenuPlan.Inputs barApp() {
+        AppMenuPlan.Inputs in = dockApp();
+        in.source = AppMenuPlan.Source.BAR;
+        in.pinnedToDock = true;
+        in.onDock = true;
+        in.canMoveToCategory = true;
+        in.canAddToFolder = true;
+        in.canHide = true;
+        return in;
+    }
+
+    @Test
+    public void aBarApp_hasRemoveFromDockAndEditDock_andNoDrawerRows() {
+        assertEquals(Arrays.asList(
+                Arrays.asList(WIDGETS, APP_INFO, REMOVE_FROM_DOCK, CHANGE_ICON, UNINSTALL),
+                Collections.singletonList(EDIT_DOCK)),
+            AppMenuPlan.groups(barApp()));
+    }
+
+    @Test
+    public void aBarLinuxApp_hasNoPackageRowsAndNoHide() {
+        AppMenuPlan.Inputs in = barApp();
+        in.androidPackage = false;
+        assertEquals(Arrays.asList(
+                Arrays.asList(REMOVE_FROM_DOCK, CHANGE_ICON),
+                Collections.singletonList(EDIT_DOCK)),
+            AppMenuPlan.groups(in));
+    }
+
+    @Test
+    public void aBarAppWithoutAnEditDockHost_hasNoEditDockGroup() {
+        AppMenuPlan.Inputs in = barApp();
+        in.onDock = false;
+        assertEquals(Collections.singletonList(
+                Arrays.asList(WIDGETS, APP_INFO, REMOVE_FROM_DOCK, CHANGE_ICON, UNINSTALL)),
+            AppMenuPlan.groups(in));
+    }
+
+    @Test
+    public void moveToCategoryAndAddToFolder_areDrawerOnly() {
+        AppMenuPlan.Inputs drawer = dockApp();
+        drawer.source = AppMenuPlan.Source.UNPINNED;
+        drawer.canMoveToCategory = true;
+        drawer.canAddToFolder = true;
+        assertTrue(AppMenuPlan.groups(drawer).get(0).contains(MOVE_TO_CATEGORY));
+        assertTrue(AppMenuPlan.addsToFolder(drawer));
+
+        AppMenuPlan.Inputs bar = barApp();
+        bar.onDock = false;
+        assertFalse(AppMenuPlan.movesToCategory(bar));
+        assertFalse(AppMenuPlan.addsToFolder(bar));
+
+        AppMenuPlan.Inputs home = dockApp();
+        home.source = AppMenuPlan.Source.HOME;
+        home.canMoveToCategory = true;
+        home.canAddToFolder = true;
+        assertFalse(AppMenuPlan.addsToFolder(home));
+        assertFalse(AppMenuPlan.groups(home).stream().anyMatch(g -> g.contains(ADD_TO_FOLDER)));
+    }
+
+    @Test
+    public void aBarAppWithRoot_keepsTheRootGroupBeforeEditDock() {
+        AppMenuPlan.Inputs in = barApp();
+        in.rootActions = true;
+        List<List<AppMenuPlan.Row>> groups = AppMenuPlan.groups(in);
+        assertEquals(3, groups.size());
         assertEquals(Collections.singletonList(EDIT_DOCK), groups.get(2));
     }
 }

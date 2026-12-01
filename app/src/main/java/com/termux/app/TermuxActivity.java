@@ -13189,8 +13189,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
                 addAppToHome(entry);
             }
-            // The App menu's Widgets: the picker has no per-app filter, so it opens whole, on the
-            // Widgets page, the way Home's own Add widget opens it.
+            // The App menu's Widgets: the picker opens on the Home page, as Home's own Add widget
+            // opens it, listing only this app's widgets.
             @Override public boolean canOpenWidgets() {
                 return mWidgetPaneController != null && mPaneWallController != null;
             }
@@ -13198,7 +13198,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
                 if (mWidgetPaneController == null || mPaneWallController == null) return;
                 mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
-                mWidgetPaneController.openPicker();
+                mWidgetPaneController.openPicker(entry.appRef.packageName);
             }
         });
         // An icon lifted out of the dock goes to Home the way one from the drawer does, and the
