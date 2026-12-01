@@ -31662,6 +31662,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * phone has nothing else that means "back".
      */
     private boolean consumeDisplayWindowKey(@NonNull KeyEvent event) {
+        // With the scancode workaround off the view reads keys before the activity: the
+        // launcher's strokes are offered to the binding table first here, as they are there.
+        if (offerLeaderGate(event)) return true;
         int keyCode = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_UP) {
             // Asked even with every layer gone: the press a layer took ended it, and its
@@ -31853,9 +31856,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // release go together: both are taken here, or (a Linux window or the Display, which may
         // see Super itself) both are forwarded, never one of them alone.
         if (mTilingDesktop != null && mControlBar != null) {
-            com.termux.app.tiling.WindowKind front = mTilingDesktop.frontKind();
-            boolean toGuest = front == com.termux.app.tiling.WindowKind.LINUX_APP
-                || front == com.termux.app.tiling.WindowKind.DISPLAY;
+            boolean toGuest = isAppWindowInFront();
             com.termux.app.leader.SuperKeys.Step step = mSuperKeys.onKey(event.getKeyCode(),
                 event.getAction(), event.getRepeatCount(), event.getMetaState(), toGuest, terlHintCard());
             if (step.openSearch) mSuperTapHandler.post(() -> barPalette().toggleFromBar());
@@ -31891,6 +31892,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final com.termux.app.leader.LeaderGate mLeaderGate = new com.termux.app.leader.LeaderGate();
+    /** The last key the leader gate was asked about, so one key is never asked twice. */
+    private final com.termux.app.leader.LeaderGate.Seen mLeaderGateSeen = new com.termux.app.leader.LeaderGate.Seen();
+
+    /**
+     * Whether an app window (a Linux window or the Display) is in front on Terl's desktop: it may
+     * see Super itself, and keeps every stroke but the launcher's (AppWindowStrokes).
+     */
+    private boolean isAppWindowInFront() {
+        if (mTilingDesktop == null) return false;
+        com.termux.app.tiling.WindowKind front = mTilingDesktop.frontKind();
+        return front == com.termux.app.tiling.WindowKind.LINUX_APP
+            || front == com.termux.app.tiling.WindowKind.DISPLAY;
+    }
 
     /**
      * A key pressed under Super while the hint card shows ({@link com.termux.app.leader.SuperKeys}):
@@ -31916,11 +31930,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean offerLeaderGate(@NonNull KeyEvent event) {
         if (com.termux.app.terminal.TerminalKeyBindingResolver.swallowsUnboundLeaderChords()
             || mTermuxTerminalViewClient == null) return false;
+        // The Display's view may read a key before the activity does (its scancode workaround
+        // off) and ask here first: the activity's own pass over that same key asks nothing again.
+        if (mLeaderGateSeen.sameAs(event)) return false;
+        mLeaderGateSeen.note(event);
         mTermuxTerminalViewClient.trackLeaderHold(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (mLeaderGate.swallows(down, event.getKeyCode(), event.getRepeatCount())) return true;
         if (!down || event.getRepeatCount() > 0) return false;
-        boolean bound = mTermuxTerminalViewClient.consumeLauncherChord(event);
+        boolean bound = mTermuxTerminalViewClient.consumeLauncherChord(event, isAppWindowInFront());
         if (com.termux.app.leader.LeaderGate.decide(true, false, bound)
             != com.termux.app.leader.LeaderGate.Verdict.RUN) return false;
         mLeaderGate.ran(event.getKeyCode());

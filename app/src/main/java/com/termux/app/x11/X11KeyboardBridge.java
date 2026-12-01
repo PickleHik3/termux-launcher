@@ -101,6 +101,12 @@ public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValue
         return false;
     }
 
+    /** But for the launcher's: a leader chord, or one the user bound ({@code AppWindowStrokes}). */
+    @Override
+    public boolean yieldsToBindings(@NonNull KeyEvent chord) {
+        return com.termux.app.leader.AppWindowStrokes.launcherKeyboardChordOffered(chord);
+    }
+
     @Override
     public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
                                      boolean shift) {
