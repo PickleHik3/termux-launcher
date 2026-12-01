@@ -9,17 +9,15 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.AppOpen;
 import com.termux.app.launcher.model.LauncherAppEntry;
 
-import java.util.Collections;
-import java.util.List;
-
 /**
  * What the palette asks of the place it opens over: the Terl desktop and its control bar, or, with
  * Terl off, v1's wall (no bar: the palette stands on its own glass). How an app opens there, what is
- * in front, where the bar stands, the keyboard it types on and the glass it wears. Every method
+ * in front, where the bar stands, the keyboard it types on and the glass it wears; the place's own
+ * rows ask {@link CommandPalettePlaceHost}. Every method
  * defaults to doing nothing, so the palette builds and tests without the activity; the activity
  * installs a real one with {@link TerminalCommandPaletteController#setTerlHost}.
  */
-public interface CommandPaletteTerlHost {
+public interface CommandPaletteTerlHost extends CommandPalettePlaceHost {
 
     /** The host that does nothing. */
     CommandPaletteTerlHost NONE = new CommandPaletteTerlHost() { };
@@ -94,52 +92,6 @@ public interface CommandPaletteTerlHost {
 
     /** Puts away the keyboard {@link #raiseKeyboard} raised. */
     default void lowerKeyboard() { }
-
-    /** Whether Home is the place in front: Home's own rows are offered ({@link CommandPalettePlaceRows}). */
-    default boolean homeInFront() {
-        return false;
-    }
-
-    /** Opens a terminal floating over the Home page in view (v1's wall). */
-    default void openTerminalHere() { }
-
-    /** Slides v1's wall to the Terminal. */
-    default void goToTerminal() { }
-
-    /** Minimises every Home float into its chip (v1's wall). */
-    default void minimiseAllFloats() { }
-
-    /** Restores every minimised Home float (v1's wall). */
-    default void restoreFloats() { }
-
-    /** Starts adding a widget to the Home page in view. */
-    default void addWidget() { }
-
-    /** The desktop's open windows, for the jump rows; empty without the Terl desktop. */
-    @NonNull
-    default List<Window> windows() {
-        return Collections.emptyList();
-    }
-
-    /** Focuses window {@code id}, going to its Workspace. */
-    default void focusWindow(long id) { }
-
-    /** One open window as its jump row names it. */
-    final class Window {
-        public final long id;
-        @NonNull public final String title;
-        /** The Workspace it is in, counted from 1. */
-        public final int workspace;
-        /** Whether it is the focused window of the Workspace in front. */
-        public final boolean focused;
-
-        public Window(long id, @NonNull String title, int workspace, boolean focused) {
-            this.id = id;
-            this.title = title;
-            this.workspace = workspace;
-            this.focused = focused;
-        }
-    }
 
     /** The glass the palette wears under Terl, or null for v1's (the keyboard's). */
     @Nullable
