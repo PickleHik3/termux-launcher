@@ -18,6 +18,8 @@ public final class AppearanceDoorMap {
     public static EditModeController.Card cardFor(@Nullable EditorCard card) {
         if (card == null) return EditModeController.Card.GLOBAL;
         switch (card) {
+            case HOME:
+                return EditModeController.Card.HOME;
             case DOCK:
             case STATUS:
                 return EditModeController.Card.BAR;
@@ -25,6 +27,7 @@ public final class AppearanceDoorMap {
                 return EditModeController.Card.KEYBOARD;
             case TERMINAL:
                 return EditModeController.Card.WINDOWS;
+            case APPEARANCE:
             default:
                 return EditModeController.Card.GLOBAL;
         }
