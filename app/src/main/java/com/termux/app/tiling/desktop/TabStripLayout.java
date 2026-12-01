@@ -38,7 +38,6 @@ final class TabStripLayout {
     static final int ON_TAB = 1;
     /** The part that picks the whole window up: the window pill, or a tab bar's free space. */
     static final int ON_GRIP = 2;
-    static final int ON_CONTROL = 3;
 
     /** The tabs in their room: each one's left and width (px, from the room's left), and whether it scrolls. */
     static final class Tabs {

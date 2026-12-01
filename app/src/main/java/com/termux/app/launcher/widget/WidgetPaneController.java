@@ -345,13 +345,58 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * cells go, so this is the answer for the wheels and the apply.
      */
     @NonNull public WidgetGridCaps gridCaps() {
-        // The screen in its portrait form, not the wall as measured: one grid for both
-        // orientations (ADR 0020 §12), so neither a turn nor a keyboard or sheet shrinking the
-        // wall changes the caps, and nothing reflows. The cells get shorter or narrower instead.
-        // Nor does the icon step: the caps keep room for the largest step's dock.
-        // Turned, the configuration's short side has the status bar and the cutout taken off it,
-        // which is less than the portrait width and would cut a column; so the screen is the one
-        // last read while portrait, and the caps are the portrait caps to the column.
+        // Portrait's caps upright; turned, landscape's on an axis landscape holds its own count
+        // and portrait's on one that follows portrait (ADR 0020 §13), so a landscape that never
+        // set its own draws the grid it always drew.
+        if (orientationGrids == null) return portraitGridCaps();
+        return orientationGrids.drawCaps(isLandscape(), portraitGridCaps(), landscapeGridCaps());
+    }
+
+    /**
+     * The caps of the portrait grid. The screen in its portrait form, not the wall as measured,
+     * so neither a turn nor a keyboard or sheet shrinking the wall changes the caps, and nothing
+     * reflows. The cells get shorter or narrower instead. Nor does the icon step: the caps keep
+     * room for the largest step's dock.
+     */
+    @NonNull public WidgetGridCaps portraitGridCaps() {
+        return WidgetGridCaps.forPortraitWall(portraitScreen(), gridEdgeDp);
+    }
+
+    /** The caps of landscape's own grid, from the same screen turned (ADR 0020 §13). */
+    @NonNull public WidgetGridCaps landscapeGridCaps() {
+        return WidgetGridCaps.forLandscapeWall(portraitScreen(), gridEdgeDp);
+    }
+
+    /**
+     * Home's grid in each orientation, as the store holds it (ADR 0020 §13); null until the
+     * activity's first grid pass, when the portrait caps hold the grid on screen.
+     */
+    @Nullable private HomeOrientationGrids orientationGrids;
+
+    /**
+     * The grids the caps and both orientations' widget sizes are worked out for. The grid on
+     * screen is still put on the wall by {@link #applyWantedGrid}.
+     */
+    public void setOrientationGrids(@Nullable HomeOrientationGrids grids) {
+        orientationGrids = grids;
+    }
+
+    /**
+     * Whether landscape draws the grid portrait does, so it wears portrait's widget layout as it
+     * is; true until the grids are known.
+     */
+    public boolean landscapeSharesPortraitGrid() {
+        return orientationGrids == null
+            || orientationGrids.landscapeSharesPortrait(portraitGridCaps(), landscapeGridCaps());
+    }
+
+    /**
+     * The screen in its portrait form. Turned, the configuration's short side has the status bar
+     * and the cutout taken off it, which is less than the portrait width and would cut a column;
+     * so the screen is the one last read while portrait, and the caps are the portrait caps to
+     * the column.
+     */
+    @NonNull private WidgetGridCaps.PortraitScreen portraitScreen() {
         android.content.res.Configuration config = pane.getResources().getConfiguration();
         WidgetGridCaps.PortraitScreen current = new WidgetGridCaps.PortraitScreen(
             config.screenWidthDp, config.screenHeightDp, statusBarDp(),
@@ -362,7 +407,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (portrait && config.screenWidthDp > 0 && config.screenHeightDp > 0) {
             lastPortraitScreen = current;
         }
-        return WidgetGridCaps.forPortraitWall(screen, gridEdgeDp);
+        return screen;
     }
 
     /**
@@ -418,9 +463,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         float density = res.getDisplayMetrics().density;
         if (config.screenWidthDp <= 0 || config.screenHeightDp <= 0 || density <= 0f) return null;
         WidgetGridDefinition grid = widgets.repository().gridDefinition();
+        int columns = grid.columns, rows = grid.rows + keyboardRows;
+        HomeOrientationGrids grids = orientationGrids;
+        if (grids == null) {
+            return new WidgetOrientationCells.Geometry(config.screenWidthDp,
+                config.screenHeightDp, statusBarDp(), appIcons.style().iconDp, gridEdgeDp,
+                columns, rows, density);
+        }
+        // The orientation on screen as laid out; the other as its grid will be drawn (§13).
+        boolean landscape = isLandscape();
+        WidgetGridCaps portraitCaps = portraitGridCaps(), landscapeCaps = landscapeGridCaps();
+        int otherColumns = grids.drawnColumns(!landscape, portraitCaps, landscapeCaps);
+        int otherRows = grids.drawnRows(!landscape, portraitCaps, landscapeCaps);
         return new WidgetOrientationCells.Geometry(config.screenWidthDp, config.screenHeightDp,
-            statusBarDp(), appIcons.style().iconDp, gridEdgeDp, grid.columns,
-            grid.rows + keyboardRows, density);
+            statusBarDp(), appIcons.style().iconDp, gridEdgeDp,
+            landscape ? otherColumns : columns, landscape ? otherRows : rows,
+            landscape ? columns : otherColumns, landscape ? rows : otherRows, density);
     }
 
     /**

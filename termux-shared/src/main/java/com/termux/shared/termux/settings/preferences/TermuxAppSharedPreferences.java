@@ -925,31 +925,19 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL, detail, false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_MARGIN}. */
-    public int getTerlBarMarginDp() {
-        int margin = SharedPreferenceUtils.getInt(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_MARGIN);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_MARGIN,
-            Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_MARGIN, margin));
-    }
-
-    /** Writes the margin, clamped ({@link #getTerlBarMarginDp}). */
-    public void setTerlBarMarginDp(int dp) {
-        SharedPreferenceUtils.setInt(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_MARGIN,
-                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_MARGIN, dp)), false);
-    }
-
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_GAP}. */
-    public int getTerlWindowsGapDp() {
+    /**
+     * The one Margin in dp (#499): the gap between windows and the control bar's air at the
+     * screen's edges. Kept under the windows' Gap key, so an install keeps its Gap. See
+     * {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_GAP}.
+     */
+    public int getTerlMarginDp() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP);
         return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v));
     }
 
-    public void setTerlWindowsGapDp(int v) {
+    /** Writes the one Margin, clamped ({@link #getTerlMarginDp}). */
+    public void setTerlMarginDp(int v) {
         SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP,
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v)), false);
     }

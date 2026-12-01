@@ -1648,18 +1648,15 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_TERL_BAR_STATUS_PLACE = TERL_BAR_STATUS_DOCK;
 
         /**
-         * Under the Terl desktop, the control bar's margin in dp (#452): its air on the sides and
-         * below it. 0 stands the bar flush: full width, on Android's navigation, with square bottom
-         * corners.
+         * Retired (#499): the control bar's own margin. The one Margin, {@link #KEY_TERL_WINDOWS_GAP},
+         * is the bar's air now; this key is no longer read, and the upgrade to Terl drops it.
          */
         public static final String KEY_TERL_BAR_MARGIN = "terl_bar_margin";
-        public static final int MIN_TERL_BAR_MARGIN = 0;
-        public static final int MAX_TERL_BAR_MARGIN = 24;
-        public static final int DEFAULT_VALUE_TERL_BAR_MARGIN = 6;
 
         /**
-         * Under the Terl desktop, the windows' look (#423), every kind alike: the gap between
-         * windows in dp, the focused window's rim (on, in the accent unless a colour is chosen),
+         * Under the Terl desktop, the windows' look (#423), every kind alike: the one Margin in dp
+         * (#499: the gap between windows and the control bar's air at the screen's edges; 0 stands
+         * the bar flush with square bottom corners), the focused window's rim (on, in the accent unless a colour is chosen),
          * how much an unfocused window is dimmed in percent, and a Linux window's opacity in
          * percent (per app on the app's page; this is the one every app without its own follows).
          */

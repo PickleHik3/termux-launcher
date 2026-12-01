@@ -3359,6 +3359,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mGlass.setMemoryShort(false);
         // Live window residency: the rings are rebuilt around the place in front.
         if (mTilingDesktop != null) mTilingDesktop.onResume();
+        // Back in front: the Terl window in focus is seen, and what it wanted acknowledged (#488).
+        scheduleTerlMarks();
         mHomePress.onResume();
         // The wallpaper clock ticks only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
@@ -12595,6 +12597,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomePill.refresh();
         // Layout mode's canvas defaults to the orientation the phone is in, so it turns with it.
         mSurfaceEditor.onPlaceOrientationChanged();
+        // The Home card edits the orientation in hand (ADR 0020 §13): its steppers turn with it.
+        mEditMode.refreshFromOutside();
         scheduleOrientationGeometryPass();
     }
 
@@ -16131,6 +16135,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneController = new com.termux.app.terminal.TerminalPaneController(
             new PaneHost(), paneHost, getLayoutInflater());
         mPaneController.setGeometryScheduler(mGeometry);
+        mPaneController.setPaneMarkListener(this::scheduleTerlMarks);
         mPaneController.setHomePageIds(() -> wallPages().homePageIdsForRepository());
         mPaneController.setHomeFloatGlass(new com.termux.app.terminal.TerminalPaneController.FloatGlass() {
             @Nullable @Override
@@ -16470,6 +16475,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             openSettingsHome();
         }
 
+        // Depth and Shine stand on the Global card only while Glass refraction is on (#500).
+        @Override public boolean refractionTunable() {
+            return com.termux.app.chrome.FancierGlassPolicy.depthAndShineOffered(Build.VERSION.SDK_INT,
+                mPreferences != null && mPreferences.isFancierGlassEnabled());
+        }
+
         @NonNull @Override public List<com.termux.app.editmode.EditOutlines.Window> windowsOnScreen() {
             List<com.termux.app.editmode.EditOutlines.Window> windows = new ArrayList<>();
             if (mTilingDesktop == null) return windows;
@@ -16755,14 +16766,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final com.termux.app.editmode.EditSession.Bar mEditModeBar =
         new com.termux.app.editmode.EditSession.Bar() {
-            @Override public int marginDp() {
-                return controlBarMarginDp();
-            }
-
-            @Override public void setMarginDp(int dp) {
-                if (mPreferences != null) mPreferences.setTerlBarMarginDp(dp);
-            }
-
             @Override public int appsPerPage() {
                 return mPreferences == null ? 0 : mPreferences.getTerlBarAppsPerPage();
             }
@@ -16888,7 +16891,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable @Override public Object get(@NonNull String key) {
                 if (mPreferences == null) return null;
                 switch (key) {
-                    case GAP: return mPreferences.getTerlWindowsGapDp();
+                    case MARGIN: return mPreferences.getTerlMarginDp();
                     case UNFOCUSED_DIM: return mPreferences.getTerlWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTerlWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -16936,7 +16939,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void set(@NonNull String key, @NonNull Object value) {
                 if (mPreferences == null) return;
                 switch (key) {
-                    case GAP: mPreferences.setTerlWindowsGapDp((Integer) value); break;
+                    case MARGIN: mPreferences.setTerlMarginDp((Integer) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTerlWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTerlWindowsRimColour((String) value); break;
                     case CONTRAST:
@@ -17050,9 +17053,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
 
-    /** Whether the Windows or Keyboard card shows the preference {@code key} (beside the window look's). */
+    /** Whether the Windows, Keyboard or Global card shows the preference {@code key} (beside the window look's). */
     private static boolean editModeCardReads(@NonNull String key) {
         return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
+            || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_EXTRA_KEYS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
@@ -17135,6 +17139,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         mPreferences.getUseAs());
             }
 
+            // Columns and Rows are portrait's; landscape's own are the landscape ones below
+            // (ADR 0020 §13), and the card edits the orientation the screen stands in.
             @Override public int columns() {
                 PlaceLayoutStore store = placeLayoutStore();
                 return store == null ? MIN_COLUMNS : store.widgetColumns(PlaceOrientation.PORTRAIT);
@@ -17148,7 +17154,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyGridChangeRestorably();
             }
 
-            // One grid for both orientations (ADR 0020 §12): the portrait one is the grid.
             @Override public int rows() {
                 PlaceLayoutStore store = placeLayoutStore();
                 return store == null ? MIN_ROWS : store.widgetRows(PlaceOrientation.PORTRAIT);
@@ -17162,14 +17167,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyGridChangeRestorably();
             }
 
+            @Override public boolean landscape() {
+                return currentPlaceOrientation() == PlaceOrientation.LANDSCAPE;
+            }
+
+            @Nullable @Override public Integer landscapeColumns() {
+                PlaceLayoutStore store = placeLayoutStore();
+                int own = store == null ? 0 : store.ownLandscapeWidgetColumns();
+                return own > 0 ? own : null;
+            }
+
+            @Override public void setLandscapeColumns(@Nullable Integer columns) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                if (columns == null) store.clearLandscapeWidgetColumns();
+                else store.setWidgetColumns(PlaceOrientation.LANDSCAPE,
+                    Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
+                applyGridChangeRestorably();
+            }
+
+            @Nullable @Override public Integer landscapeRows() {
+                PlaceLayoutStore store = placeLayoutStore();
+                int own = store == null ? 0 : store.ownLandscapeWidgetRows();
+                return own > 0 ? own : null;
+            }
+
+            @Override public void setLandscapeRows(@Nullable Integer rows) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                if (rows == null) store.clearLandscapeWidgetRows();
+                else store.setWidgetRows(PlaceOrientation.LANDSCAPE,
+                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                applyGridChangeRestorably();
+            }
+
+            // What the orientation in hand can show: its own caps (ADR 0020 §13).
             @Override public int maxColumns() {
-                return mWidgetPaneController == null ? MAX_COLUMNS
-                    : Math.min(MAX_COLUMNS, mWidgetPaneController.gridCaps().maxColumns);
+                if (mWidgetPaneController == null) return MAX_COLUMNS;
+                com.termux.app.launcher.widget.WidgetGridCaps caps = landscape()
+                    ? mWidgetPaneController.landscapeGridCaps()
+                    : mWidgetPaneController.portraitGridCaps();
+                return Math.min(MAX_COLUMNS, caps.maxColumns);
             }
 
             @Override public int maxRows() {
-                return mWidgetPaneController == null ? MAX_ROWS
-                    : Math.min(MAX_ROWS, mWidgetPaneController.gridCaps().maxRows);
+                if (mWidgetPaneController == null) return MAX_ROWS;
+                com.termux.app.launcher.widget.WidgetGridCaps caps = landscape()
+                    ? mWidgetPaneController.landscapeGridCaps()
+                    : mWidgetPaneController.portraitGridCaps();
+                return Math.min(MAX_ROWS, caps.maxRows);
             }
 
             /** The grid pass, its reflow kept so that stepping back or Revert restores the wall. */
@@ -18667,15 +18713,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         PlaceLayoutStore store = placeLayoutStore();
         int keyboardRows = store != null && store.isHomeKeyboardAlwaysOn()
             ? store.homeKeyboardRows() : 0;
-        // One grid and one arrangement for both orientations (ADR 0020 §12, spec §8b): the
-        // portrait grid, and the portrait record set whichever way the screen stands, so a turn
-        // moves no widget and shelves nothing; the landscape copies are no longer picked up.
-        int wantedRows = store != null ? store.widgetRows(PlaceOrientation.PORTRAIT)
-            : layout.widgetRows;
-        int wantedColumns = store != null ? store.widgetColumns(PlaceOrientation.PORTRAIT)
-            : layout.widgetColumns;
+        // Each orientation its own grid, one widget layout (ADR 0020 §13): landscape's count
+        // where it holds one, portrait's where it follows. While both draw the same grid,
+        // landscape wears portrait's layout as it is, under portrait's name, so a turn moves no
+        // widget and an edit made turned sticks. When they differ, landscape is portrait's
+        // layout reflowed into its grid: the repository shelves portrait's on the turn and puts
+        // it back exactly on the turn back.
+        boolean landscape = currentPlaceOrientation() == PlaceOrientation.LANDSCAPE;
+        PlaceOrientation shown = landscape ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
+        int wantedRows = store != null ? store.widgetRows(shown) : layout.widgetRows;
+        int wantedColumns = store != null ? store.widgetColumns(shown) : layout.widgetColumns;
+        if (mWidgetPaneController != null && store != null) {
+            mWidgetPaneController.setOrientationGrids(
+                new com.termux.app.launcher.widget.HomeOrientationGrids(
+                    store.widgetColumns(PlaceOrientation.PORTRAIT),
+                    store.widgetRows(PlaceOrientation.PORTRAIT),
+                    store.ownLandscapeWidgetColumns(), store.ownLandscapeWidgetRows()));
+        }
+        boolean ownLandscapeLayout = landscape && mWidgetPaneController != null
+            && !mWidgetPaneController.landscapeSharesPortraitGrid();
+        PlaceOrientation worn = ownLandscapeLayout
+            ? PlaceOrientation.LANDSCAPE : PlaceOrientation.PORTRAIT;
         boolean moved = mWidgetHostController.repository().applyOrientation(
-            PlaceOrientation.PORTRAIT.storageValue(), wantedRows - keyboardRows, wantedColumns);
+            worn.storageValue(), wantedRows - keyboardRows, wantedColumns);
         // The stored count is the user's; the wall holds what fits of it, and the pane works that
         // out again whenever the wall changes size. Home's Margin is the grid's rim, so it is
         // part of what fits.
@@ -33813,6 +33873,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void attentionChanged() {
                     if (mPaneController != null) mPaneController.repaintLinuxPaneBorders();
+                    scheduleTerlMarks();
                 }
                 @Override public void offerForceClose(@NonNull String appName, @NonNull Runnable forceClose) {
                     com.termux.app.notice.AppNotice.undoable(TermuxActivity.this,
@@ -34753,6 +34814,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         java.util.HashSet<Integer> live = new java.util.HashSet<>(pids);
+        // Terl's shells are hosted floats: alive too, so their marks and phases are kept.
+        if (mPaneController != null) {
+            for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
+                for (TerminalSession shell : mPaneController.shellsOf(window)) {
+                    if (shell.getPid() > 0) live.add(shell.getPid());
+                }
+            }
+        }
         mShellPhases.retain(live);
         mAgentStatuses.retain(live);
         if (mPaneController != null) mPaneController.retainPaneAttention(live);
@@ -35222,6 +35291,89 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return emulator != null && emulator.isAlternateBufferActive();
     }
 
+    // ---- Terl window state marks (#488) ----------------------------------------------------------
+
+    /** Where Terl's windows read their state marks: their panes, and the Linux windows host. */
+    private final class TerlMarks implements com.termux.app.tiling.desktop.TilingDesktop.MarkSource {
+        @NonNull @Override
+        public com.termux.app.terminal.WindowStateMark shellMark(@NonNull TerminalSession shell) {
+            return mPaneController == null ? com.termux.app.terminal.WindowStateMark.NONE
+                : mPaneController.paneMark(shell);
+        }
+
+        @NonNull @Override public com.termux.app.terminal.WindowStateMark linuxMark(long linuxId) {
+            return mLinuxWindows != null && mLinuxWindows.asksForUser(linuxId)
+                ? com.termux.app.terminal.WindowStateMark.ATTENTION : com.termux.app.terminal.WindowStateMark.NONE;
+        }
+
+        @Override public void marksMayHaveChanged() {
+            scheduleTerlMarks();
+        }
+    }
+
+    private boolean mTerlMarksPending;
+    private final Runnable mTerlMarksRefresh = () -> {
+        mTerlMarksPending = false;
+        refreshTerlMarks();
+    };
+
+    /** One coalesced pass of {@link #refreshTerlMarks}, after the change that asked for it. */
+    void scheduleTerlMarks() {
+        if (mTilingDesktop == null || mTerlMarksPending) return;
+        mTerlMarksPending = true;
+        mShellActivityHandler.post(mTerlMarksRefresh);
+    }
+
+    /**
+     * The Terl window the user is looking at is acknowledged (what it asked for, a finish), by the
+     * rule focusing a pane on screen keeps; then every window's mark is read again and drawn.
+     */
+    private void refreshTerlMarks() {
+        if (mTilingDesktop == null) return;
+        TerminalSession seen = seenTerlShell();
+        if (seen != null && mPaneController != null) {
+            mShellPhases.markSeen(seen.getPid());
+            mPaneController.acknowledgePane(seen);
+        }
+        mTilingDesktop.refreshMarks();
+    }
+
+    /** The Terl shell the user is looking at: the launcher is in front and its window focused; or null. */
+    @Nullable
+    private TerminalSession seenTerlShell() {
+        return mTilingDesktop == null || !mIsVisible ? null : mTilingDesktop.seenShell();
+    }
+
+    /**
+     * Feeds Terl's shells to the phase tracker, as {@link #observeWindowPhases} feeds v1's windows:
+     * a command that went quiet after a stretch of work while unseen finishes its pane, one that
+     * stopped on a question asks for the user, and working again takes either back.
+     */
+    private void observeTerlPhases(long nowMs) {
+        if (mTilingDesktop == null || mPaneController == null) return;
+        TerminalSession seen = seenTerlShell();
+        for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
+            if (!com.termux.app.tiling.TilingHostedIds.isTilingWindow(window.hostedWidgetId())) continue;
+            for (TerminalSession shell : mPaneController.shellsOf(window)) {
+                int pid = shell.getPid();
+                if (pid <= 0) continue;
+                com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+                    mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(pid);
+                com.termux.app.statusbar.ShellPhaseTracker.Phase phase = mShellPhases.observe(pid, nowMs,
+                    isPaneWorking(shell, pid, nowMs), info != null, info != null && info.idle,
+                    () -> screenLooksLikeQuestion(shell), shell == seen);
+                Boolean finished = com.termux.app.terminal.WindowStateMark.finishedBy(phase);
+                if (finished != null) mPaneController.setPaneFinished(shell, finished);
+                Boolean asks = com.termux.app.terminal.WindowStateMark.asksBy(phase);
+                if (asks != null) {
+                    mPaneController.setPaneAttention(shell,
+                        com.termux.app.terminal.PaneAttention.Cause.QUESTION, asks);
+                }
+            }
+        }
+        scheduleShellPhaseJudgement();
+    }
+
     /**
      * Record output from {@code session} and schedule one coalesced refresh of the working
      * indication.
@@ -35259,6 +35411,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mShellActivityRefreshPending = false;
         // A shell's title or folder changed: the window headers say it (Terl).
         if (mTilingDesktop != null) mTilingDesktop.refreshHeaders();
+        // Terl's shells: a command that finished or stopped on a question while unseen marks its
+        // window (#488), judged as the window bar judges v1's.
+        observeTerlPhases(android.os.SystemClock.uptimeMillis());
         boolean labelPollOwed = mWindowLabelPollOwed;
         mWindowLabelPollOwed = false;
         com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
@@ -38657,6 +38812,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage());
+        mTilingDesktop.setMarkSource(new TerlMarks());
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         // The Workspaces end above the control bar, which stands on the accessory stack: the bar's
@@ -38846,7 +39002,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar = new com.termux.app.controlbar.ControlBar(this, new ControlBarHost(),
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
-            }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
+            }));
         mControlBar.setTintSource(this::controlBarTint);
         // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
         mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
@@ -38984,7 +39140,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (mEditMode != null) mEditMode.refreshFromOutside();
                 });
             }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
+            // The one Margin (#499) is the bar's air too.
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBarLayout == null || mControlBar == null) return;
@@ -38995,8 +39152,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             // Any of the bar's settings written from outside shows on the open Dock card.
-            if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
+            if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
@@ -39148,11 +39304,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mControlBarLayout == null ? 0 : mControlBarLayout.topAbovePx();
     }
 
-    /** The control bar's margin in dp ({@code bar.margin}), inside its range. */
+    /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */
     private int controlBarMarginDp() {
-        return com.termux.app.controlbar.ControlBarPlacement.clampMarginDp(mPreferences == null
-            ? com.termux.app.controlbar.ControlBarPlacement.DEFAULT_MARGIN_DP
-            : mPreferences.getTerlBarMarginDp());
+        return com.termux.app.controlbar.ControlBarPlacement.marginDp(mPreferences);
     }
 
     /** The tools each place has stored ({@code bar.tools.*}); the bar's own lists where none is. */

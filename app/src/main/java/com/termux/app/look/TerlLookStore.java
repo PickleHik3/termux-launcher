@@ -14,7 +14,7 @@ import java.util.List;
  * {@link PageLook}, which it never reads or writes.
  *
  * <p>A Look is a shipped Look or {@link #CUSTOM}, whose Opacity and Blur are kept while other
- * Looks are tried (the Looks once made from the wallpaper are gone, decided 2026-11-28). A surface
+ * Looks are tried, with its Tint (the Looks once made from the wallpaper are gone, decided 2026-11-28). A surface
  * holding no value follows Global, which is the Look's number. Corners and the Tint colour are
  * Global's alone, and a Look pick leaves them as they are.
  */
@@ -162,6 +162,18 @@ public interface TerlLookStore {
     /** Sets Custom's number, clamped; it does not pick Custom. */
     void setCustomValue(@NonNull TerlProperty property, int value);
 
+    /** The most of its accent Custom's Tint mixes in, in percent. */
+    int MAX_CUSTOM_TINT = 100;
+
+    /**
+     * Custom's Tint: how much of the accent every glass mixes in while Custom is worn, 0 to
+     * {@link #MAX_CUSTOM_TINT} (#497). Kept while other Looks are worn, as Custom's Opacity and Blur are.
+     */
+    int customTint();
+
+    /** Sets Custom's Tint, clamped; it does not pick Custom. */
+    void setCustomTint(int percent);
+
     /** Global's corner radius in dp: the one radius every surface and window wears. */
     int cornerRadiusDp();
 
@@ -175,8 +187,9 @@ public interface TerlLookStore {
     void setTint(@NonNull String tint);
 
     /**
-     * The accent every glass mixes in now, percent: under Auto the worn Look's own (Tinted's
-     * blend; none for the others and Custom), under a wallpaper colour {@link #TINT_AMOUNT_PERCENT}.
+     * The accent every glass mixes in now, percent: under Custom its own Tint ({@link #customTint()}),
+     * whatever the colour; else under Auto the worn Look's own (Tinted's blend; none for the
+     * others), under a wallpaper colour {@link #TINT_AMOUNT_PERCENT}.
      */
     int tintAmountPercent();
 

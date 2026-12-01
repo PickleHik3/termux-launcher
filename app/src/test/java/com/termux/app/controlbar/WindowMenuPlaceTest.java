@@ -1,8 +1,6 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -44,18 +42,5 @@ public class WindowMenuPlaceTest {
 
     @Test public void aRailCardTallerThanTheRoomStartsAtTheGap() {
         assertEquals(8, WindowMenuPlace.railTop(300, 2000, 1000, 8));
-    }
-
-    @Test public void theNameLineShowsWhereTheCardFits() {
-        assertTrue(WindowMenuPlace.showsName(500, 470, 500));
-        assertTrue(WindowMenuPlace.showsName(300, 270, 1000));
-    }
-
-    @Test public void theNameLineGoesWhereOnlyTheCardWithoutItFits() {
-        assertFalse(WindowMenuPlace.showsName(501, 471, 500));
-    }
-
-    @Test public void theNameLineGoesWhereTheCardScrollsEitherWay() {
-        assertFalse(WindowMenuPlace.showsName(900, 870, 500));
     }
 }

@@ -677,25 +677,18 @@ public final class SettingDeclarations {
         .saidAs("move the status to the top", "hide the status bar in the dock").notOffered();
 
     /**
-     * Under the Terl desktop, the control bar's margin in dp (#452); 0 stands it flush with square
-     * bottom corners. Until the switch-over it is not offered by the Assistant, as
-     * {@link #TERL_DESKTOP} is not.
+     * Under the Terl desktop, the one Margin in dp (#499; the windows' Gap of #423, whose id and key
+     * it keeps): the air between windows and between the control bar and the screen's edges; 0
+     * stands the bar flush. Not offered until the switch-over.
      */
-    @NonNull
-    public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
-        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_MARGIN,
-        TERMUX_APP.MIN_TERL_BAR_MARGIN, TERMUX_APP.MAX_TERL_BAR_MARGIN, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_MARGIN, SettingRefresh.RESTYLE).described("Margin",
-        "The air around the control bar, in dp. 0 stands it flush with the screen's edges.")
-        .saidAs("make the bar flush", "the bar floats too far from the edge").notOffered();
-
-    /** Under the Terl desktop, the gap between windows in dp (#423). Not offered until the switch-over. */
     @NonNull
     public static final SettingDeclaration WINDOWS_GAP = SettingDeclaration.integer(
         "windows.gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
         TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Gap",
-        "The air between windows, in dp.").saidAs("windows are too close together").notOffered();
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        "The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush.")
+        .saidAs("windows are too close together", "make the bar flush",
+            "the bar floats too far from the edge").notOffered();
 
     /** Whether the focused window wears a rim (#423). */
     @NonNull
@@ -763,7 +756,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, BAR_MARGIN,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE,
             HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

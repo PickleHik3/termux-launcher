@@ -19,8 +19,6 @@ public class EditSessionDockCardTest {
     static final class Fake implements EditSession.Bar {
         String detail = DETAIL_GLYPHS;
 
-        @Override public int marginDp() { return 6; }
-        @Override public void setMarginDp(int dp) {}
         @Override public boolean reading() { return true; }
         @Override public void setReading(boolean on) {}
         @NonNull @Override public String railSide() { return RAIL_RIGHT; }

@@ -3,70 +3,60 @@ package com.termux.app.controlbar;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.ColorUtils;
+import androidx.core.content.ContextCompat;
 
 import com.termux.R;
+import com.termux.app.chrome.surface.PhysicalSurface;
+import com.termux.app.chrome.surface.PhysicalSurfaceViews;
+import com.termux.app.theme.SchemeTone;
 import com.termux.app.tiling.WindowKind;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A held mark's window menu on screen (#425): a glass card in the SHEETS layer standing over the
- * held mark (beside the rail), one row per {@link WindowMenu.Row}. A row that opens a list (Move to
- * Workspace, Tab with, Stack with) shows that list in the card's place with Back at its top. A
- * clear scrim takes a touch outside the card as "close"; Back closes it through the bar
- * ({@link ControlBar#closeSheet}).
+ * A window's card on screen (#496, {@link WindowMenu}): a raised physical surface in the SHEETS
+ * layer, under the pill that opened it or beside the held mark. The window's name with Rename and a
+ * round Close, the four state tiles (the window's own lit with the accent), the actions two to a
+ * row, and Send to's chips. A clear scrim takes a touch outside the card as "close"; Back closes it
+ * through the bar ({@link ControlBar#closeSheet}). Geometry is {@link WindowCardLayout}'s.
  */
 public final class WindowMenuView extends FrameLayout {
 
-    static final float WIDTH_DP = 312f;
-
     /** The card's width in {@code roomPx}: wider with the font scale ({@link SheetWidth}). */
     int widthPx(int roomPx) {
-        return SheetWidth.px(WIDTH_DP, mDensity, getResources().getConfiguration().fontScale, roomPx);
+        return SheetWidth.px(WindowCardLayout.WIDTH_DP, mDensity, getResources().getConfiguration().fontScale, roomPx);
     }
+
+    /** The card's distance from what opened it and from the screen's sides, in dp. */
     private static final float GAP_DP = 8f;
-    /** The card's own padding: its sides and bottom, and the top its first line stands under. */
-    private static final float CARD_SIDE_DP = 14f;
-    private static final float CARD_TOP_DP = 16f;
-    private static final float CARD_BOTTOM_DP = 8f;
-    /** The space between the card's parts: label to tiles, divider to the first row. */
-    private static final float SECTION_GAP_DP = 10f;
-    /** A row's and a label's own side padding, inside the card's. */
-    private static final float ROW_SIDE_DP = 6f;
-    private static final float ROW_DP = 48f;
-    private static final float ICON_DP = 20f;
-    private static final float ICON_GAP_DP = 12f;
-    private static final float TILE_DP = 76f;
-    private static final float TILE_RADIUS_DP = 16f;
-    private static final float TILE_GAP_DP = 6f;
-    private static final float TILE_LABEL_GAP_DP = 8f;
-    private static final float DIVIDER_DP = 1f;
-    private static final float DIVIDER_ABOVE_DP = 14f;
-    private static final int TILE_ON_ALPHA = 0x33;
-    private static final int TILE_QUIET_ALPHA = 0x0D;
-    private static final int DIVIDER_ALPHA = 0x1A;
-    /** Marks what the card shows above its rows (a label, the divider), which is no row. */
-    private static final Object HEADER = new Object();
+    /** The least room the card keeps below an anchor before it opens above it instead, in dp. */
+    static final float BELOW_MIN_DP = 200f;
 
     /** What the card asks of its owner. */
     public interface Listener {
-        /** Row {@code row} was chosen; a list's row opens the list here and is not reported. */
+        /** Part {@code row} was chosen. */
         void onRow(@NonNull WindowMenu.Row row);
 
         /** A touch outside the card. */
@@ -76,12 +66,22 @@ public final class WindowMenuView extends FrameLayout {
     @NonNull private final ReadingCardView.Style mStyle;
     @NonNull private final Listener mListener;
     @NonNull private final ScrollView mScroll;
-    @NonNull private final LinearLayout mRows;
+    @NonNull private final LinearLayout mCard;
+    @NonNull private final PhysicalSurface.Spec mSpec;
     private final float mDensity;
+    @NonNull private int[] mInsets;
     @Nullable private WindowMenu.Subject mSubject;
     @NonNull private String mWindowName = "";
-    /** Whether the card is titled with the window's name: the menu of a held mark is, a pill's is not. */
-    private boolean mNamed = true;
+
+    // The parts as drawn, for tests and a screen reader's first focus.
+    @Nullable private TextView mTitle;
+    @Nullable private TextView mSendLabel;
+    @Nullable private View mChipScroll;
+    @Nullable private View mRename;
+    @Nullable private View mClose;
+    @NonNull private final List<View> mStateViews = new ArrayList<>();
+    @NonNull private final List<View> mActionViews = new ArrayList<>();
+    @NonNull private final List<View> mChipViews = new ArrayList<>();
 
     @SuppressLint("ClickableViewAccessibility")
     public WindowMenuView(@NonNull Context context, @NonNull ReadingCardView.Style style,
@@ -90,21 +90,17 @@ public final class WindowMenuView extends FrameLayout {
         mStyle = style;
         mListener = listener;
         mDensity = context.getResources().getDisplayMetrics().density;
+        mSpec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
         mScroll = new ScrollView(context);
         mScroll.setClickable(true);
         mScroll.setVerticalScrollBarEnabled(false);
-        mRows = new LinearLayout(context);
-        mRows.setOrientation(LinearLayout.VERTICAL);
-        int side = Math.round(CARD_SIDE_DP * mDensity);
-        mRows.setPadding(side, Math.round(CARD_TOP_DP * mDensity), side, Math.round(CARD_BOTTOM_DP * mDensity));
-        mScroll.addView(mRows, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        mCard = new LinearLayout(context);
+        mCard.setOrientation(LinearLayout.VERTICAL);
+        mInsets = PhysicalSurfaceViews.dress(mCard, mSpec, style.cornerRadiusPx(), px(WindowCardLayout.PAD_DP));
+        mScroll.addView(mCard, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         addView(mScroll, new LayoutParams(widthPx(context.getResources().getDisplayMetrics().widthPixels),
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM | Gravity.START));
-        mScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) v.post(this::dress);
-        });
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
         setOnTouchListener((v, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) mListener.onDismiss();
             return true;
@@ -117,16 +113,11 @@ public final class WindowMenuView extends FrameLayout {
      */
     public boolean show(@NonNull View bar, @NonNull Rect cell, boolean rail, @NonNull WindowMenu.Subject subject,
                         @NonNull String windowName) {
-        mSubject = subject;
-        mWindowName = windowName;
-        mNamed = true;
-        setContentDescription(getContext().getString(R.string.window_menu_description, windowName));
-        showRows(subject.rows, false);
+        bind(subject, windowName);
         // Open already (a screen reader can long-click another mark through the scrim): it moves
         // over the new mark.
-        ViewGroup host = getParent() instanceof ViewGroup ? (ViewGroup) getParent()
-            : WindowLayers.host(id -> bar.getRootView().findViewById(id), WindowLayer.SHEETS);
-        if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
+        ViewGroup host = hostOf(bar);
+        if (host == null) return false;
         int[] bl = new int[2];
         int[] hl = new int[2];
         bar.getLocationInWindow(bl);
@@ -135,96 +126,98 @@ public final class WindowMenuView extends FrameLayout {
         int right = bl[0] - hl[0] + cell.right;
         // A card at the bottom stands from the host's content bottom, inside its padding.
         int floor = host.getHeight() - host.getPaddingBottom();
-        int gap = Math.round(GAP_DP * mDensity);
-        int width = widthPx(host.getWidth() - 2 * gap);
+        int gap = px(GAP_DP);
+        int width = surfaceWidth(host, gap);
         LayoutParams params = (LayoutParams) mScroll.getLayoutParams();
-        params.width = width;
-        params.gravity = Gravity.BOTTOM | Gravity.START;
+        params.width = width + mInsets[0] + mInsets[2];
         if (rail) {
             // Beside the rail, as tall as it needs: level with the held cell where it can be,
             // slid up to stay on screen, scrolling only when the screen is shorter than it.
             int inner = host.getHeight() - host.getPaddingTop() - host.getPaddingBottom();
             int room = Math.max(0, inner - 2 * gap);
-            int withName = naturalHeight(width);
-            if (mNamed && !mWindowName.isEmpty()) {
-                // Too short for the name line on top: the card is shown without it.
-                mNamed = false;
-                showRows(subject.rows, false);
-                int withoutName = naturalHeight(width);
-                mNamed = WindowMenuPlace.showsName(withName, withoutName, room);
-                if (mNamed) showRows(subject.rows, false);
-            }
-            mScroll.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(room, View.MeasureSpec.AT_MOST));
+            int height = surfaceHeight(width, room);
             int cellTop = bl[1] - hl[1] + cell.top - host.getPaddingTop();
-            params.leftMargin = WindowMenuPlace.railLeft(left, right, width, host.getWidth(), gap);
             params.gravity = Gravity.TOP | Gravity.START;
-            params.topMargin = WindowMenuPlace.railTop(cellTop, mScroll.getMeasuredHeight(), inner, gap);
-            params.bottomMargin = gap;
+            params.leftMargin = WindowMenuPlace.railLeft(left, right, width, host.getWidth(), gap) - mInsets[0];
+            params.topMargin = WindowMenuPlace.railTop(cellTop, height, inner, gap) - mInsets[1];
+            params.bottomMargin = gap - mInsets[3];
         } else {
-            // Above the whole bar (never over it), its start over the held mark's, kept on screen.
-            int centre = (left + right) / 2;
-            params.leftMargin = WindowMenuPlace.left(centre, width, host.getWidth(), gap);
-            params.bottomMargin = Math.max(gap, floor - (bl[1] - hl[1]) + gap);
-            params.topMargin = gap;
+            // Above the whole bar (never over it), centred on the held mark, kept on screen.
+            params.gravity = Gravity.BOTTOM | Gravity.START;
+            params.leftMargin = WindowMenuPlace.left((left + right) / 2, width, host.getWidth(), gap) - mInsets[0];
+            params.bottomMargin = Math.max(gap, floor - (bl[1] - hl[1]) + gap) - mInsets[3];
+            params.topMargin = gap - mInsets[1];
         }
-        mScroll.setLayoutParams(params);
-        if (getParent() == null) {
-            host.addView(this, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        return true;
+        return attach(host, params);
     }
-
-    /** The card's height at {@code width} with all its rows, whatever room it has. */
-    private int naturalHeight(int width) {
-        mScroll.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        return mScroll.getMeasuredHeight();
-    }
-
-    /** The least room the card keeps below an anchor before it opens above it instead, in dp. */
-    static final float BELOW_MIN_DP = 200f;
 
     /**
      * Opens the card for {@code subject} in the SHEETS layer just below {@code screen}, a rect on
-     * screen (a window header's ⋯), centred under the anchor and kept on screen; above
-     * the anchor where too little room is left below. False when there is no sheets layer.
+     * screen (the window's pill), centred under it and kept on screen; above it where too little
+     * room is left below. False when there is no sheets layer.
      */
     public boolean showBelow(@NonNull View anchor, @NonNull Rect screen, @NonNull WindowMenu.Subject subject,
                              @NonNull String windowName) {
-        mSubject = subject;
-        mWindowName = windowName;
-        mNamed = false;
-        setContentDescription(getContext().getString(R.string.window_menu_description, windowName));
-        showRows(subject.rows, false);
-        ViewGroup host = getParent() instanceof ViewGroup ? (ViewGroup) getParent()
-            : WindowLayers.host(id -> anchor.getRootView().findViewById(id), WindowLayer.SHEETS);
-        if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
+        bind(subject, windowName);
+        ViewGroup host = hostOf(anchor);
+        if (host == null) return false;
         int[] hl = new int[2];
         host.getLocationOnScreen(hl);
         int centre = (screen.left + screen.right) / 2 - hl[0];
         int top = screen.top - hl[1] - host.getPaddingTop();
         int bottom = screen.bottom - hl[1] - host.getPaddingTop();
         int inner = host.getHeight() - host.getPaddingTop() - host.getPaddingBottom();
-        int gap = Math.round(GAP_DP * mDensity);
-        int width = widthPx(host.getWidth() - 2 * gap);
+        int gap = px(GAP_DP);
+        int width = surfaceWidth(host, gap);
         LayoutParams params = (LayoutParams) mScroll.getLayoutParams();
-        params.width = width;
-        params.leftMargin = WindowMenuPlace.left(centre, width, host.getWidth(), gap);
-        if (inner - bottom - gap >= Math.round(BELOW_MIN_DP * mDensity)) {
+        params.width = width + mInsets[0] + mInsets[2];
+        params.leftMargin = WindowMenuPlace.left(centre, width, host.getWidth(), gap) - mInsets[0];
+        if (inner - bottom - gap >= px(BELOW_MIN_DP)) {
             params.gravity = Gravity.TOP | Gravity.START;
-            params.topMargin = Math.max(gap, bottom + gap);
-            params.bottomMargin = gap;
+            params.topMargin = Math.max(gap, bottom + gap) - mInsets[1];
+            params.bottomMargin = gap - mInsets[3];
         } else {
             params.gravity = Gravity.BOTTOM | Gravity.START;
-            params.bottomMargin = Math.max(gap, inner - top + gap);
-            params.topMargin = gap;
+            params.bottomMargin = Math.max(gap, inner - top + gap) - mInsets[3];
+            params.topMargin = gap - mInsets[1];
         }
+        return attach(host, params);
+    }
+
+    @Nullable
+    private ViewGroup hostOf(@NonNull View anchor) {
+        ViewGroup host = getParent() instanceof ViewGroup ? (ViewGroup) getParent()
+            : WindowLayers.host(id -> anchor.getRootView().findViewById(id), WindowLayer.SHEETS);
+        return host == null || host.getWidth() <= 0 || host.getHeight() <= 0 ? null : host;
+    }
+
+    /** The surface's width in {@code host}, {@code gap} clear of its sides. */
+    private int surfaceWidth(@NonNull ViewGroup host, int gap) {
+        int width = widthPx(host.getWidth() - 2 * gap);
+        fitToWidth(width);
+        return width;
+    }
+
+    /** The surface's height at {@code width}, at most {@code room} (the card scrolls past it). */
+    private int surfaceHeight(int width, int room) {
+        mScroll.measure(View.MeasureSpec.makeMeasureSpec(width + mInsets[0] + mInsets[2], View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return Math.min(room, Math.max(0, mScroll.getMeasuredHeight() - mInsets[1] - mInsets[3]));
+    }
+
+    private boolean attach(@NonNull ViewGroup host, @NonNull LayoutParams params) {
         mScroll.setLayoutParams(params);
+        mScroll.scrollTo(0, 0);
         if (getParent() == null) {
             host.addView(this, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+            // A screen reader hears the card open and starts on the window's name.
+            mCard.post(() -> {
+                if (!isOpen()) return;
+                mCard.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+                if (mTitle != null) mTitle.performAccessibilityAction(
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+            });
         }
         return true;
     }
@@ -235,10 +228,9 @@ public final class WindowMenuView extends FrameLayout {
         return mSubject;
     }
 
-    /** The stack changed under the open card: its rows are drawn again from {@code subject}, from the top. */
+    /** The stack changed under the open card: its parts are drawn again from {@code subject}. */
     public void rebind(@NonNull WindowMenu.Subject subject) {
-        mSubject = subject;
-        showRows(subject.rows, false);
+        bind(subject, mWindowName);
     }
 
     /** Whether the card is on screen. */
@@ -253,391 +245,410 @@ public final class WindowMenuView extends FrameLayout {
         if (parent != null) parent.removeView(this);
     }
 
-    /** The rows on the card now, for tests: their words in order (the Width row's choices joined). */
-    @NonNull
-    java.util.List<CharSequence> rowLabels() {
-        java.util.List<CharSequence> labels = new java.util.ArrayList<>();
-        for (View row : rowViews()) {
-            if (row instanceof TextView) {
-                labels.add(((TextView) row).getText());
-            } else {
-                StringBuilder joined = new StringBuilder();
-                ViewGroup tiles = (ViewGroup) row;
-                for (int i = 0; i < tiles.getChildCount(); i++) {
-                    if (i > 0) joined.append(' ');
-                    joined.append(((TextView) ((ViewGroup) tiles.getChildAt(i)).getChildAt(1)).getText());
-                }
-                labels.add(joined.toString());
-            }
+    // ---- the parts ------------------------------------------------------------------------------------
+
+    private void bind(@NonNull WindowMenu.Subject subject, @NonNull String windowName) {
+        mSubject = subject;
+        mWindowName = windowName;
+        setContentDescription(getContext().getString(R.string.window_menu_description, windowName));
+        // Dressed at each opening: the bar's corners may have changed since the last.
+        mInsets = PhysicalSurfaceViews.dress(mCard, mSpec, mStyle.cornerRadiusPx(), px(WindowCardLayout.PAD_DP));
+        mCard.removeAllViews();
+        mStateViews.clear();
+        mActionViews.clear();
+        mChipViews.clear();
+        mCard.addView(header(subject, windowName));
+        mCard.addView(states(subject), zoneParams());
+        for (List<WindowMenu.Row> line : WindowCardLayout.actionRows(subject.actions)) {
+            mCard.addView(actionRow(line), zoneParams());
         }
-        return labels;
+        mCard.addView(sendTo(subject), zoneParams());
+        LayoutParams params = (LayoutParams) mScroll.getLayoutParams();
+        if (params.width > 0) fitToWidth(params.width - mInsets[0] - mInsets[2]);
     }
 
-    /** Taps row {@code index} on the card, for tests. */
-    void clickRow(int index) {
-        rowViews().get(index).performClick();
-    }
-
-    /** The card's title, or null while a list shows. */
-    @Nullable
-    CharSequence title() {
-        View first = mRows.getChildCount() == 0 ? null : mRows.getChildAt(0);
-        return first != null && first.getTag() == HEADER ? ((TextView) first).getText() : null;
-    }
-
-    /** Row {@code index}'s icon, for tests; null for a row without one. */
-    @Nullable
-    Drawable rowIcon(int index) {
-        View row = rowViews().get(index);
-        return row instanceof TextView ? ((TextView) row).getCompoundDrawablesRelative()[0] : null;
-    }
-
-    /** Row {@code index}'s end glyph (a list's chevron), for tests; null for none. */
-    @Nullable
-    Drawable rowEnd(int index) {
-        View row = rowViews().get(index);
-        return row instanceof TextView ? ((TextView) row).getCompoundDrawablesRelative()[2] : null;
-    }
-
-    /** The size tiles' picked state in order and their spoken sizes, for tests: "name:selected". */
-    @NonNull
-    java.util.List<String> tileStates() {
-        java.util.List<String> out = new java.util.ArrayList<>();
-        for (View row : rowViews()) {
-            if (!(row instanceof ViewGroup)) continue;
-            ViewGroup tiles = (ViewGroup) row;
-            for (int i = 0; i < tiles.getChildCount(); i++) {
-                View tile = tiles.getChildAt(i);
-                out.add(tile.getContentDescription() + ":" + tile.isSelected());
-            }
-        }
-        return out;
-    }
-
-    /** Taps the Width row's choice {@code index}, for tests. */
-    void clickWidth(int index) {
-        for (View row : rowViews()) {
-            if (row instanceof ViewGroup) {
-                ((ViewGroup) row).getChildAt(index).performClick();
-                return;
-            }
+    /** Sizes what depends on the card's width: the name's room and the chips' scroll. */
+    private void fitToWidth(int surfaceWidth) {
+        int inner = surfaceWidth - 2 * px(WindowCardLayout.PAD_DP);
+        if (mTitle != null) mTitle.setMaxWidth(WindowCardLayout.nameRoomPx(inner, mDensity));
+        View chips = mChipScroll;
+        TextView label = mSendLabel;
+        if (chips == null || label == null) return;
+        int labelPx = Math.round(label.getPaint().measureText(label.getText().toString()));
+        int room = WindowCardLayout.chipsRoomPx(mChipViews.size(), inner, labelPx, mDensity);
+        ViewGroup.LayoutParams params = chips.getLayoutParams();
+        if (params.width != room) {
+            params.width = room;
+            chips.setLayoutParams(params);
         }
     }
 
     @NonNull
-    private List<View> rowViews() {
-        List<View> rows = new java.util.ArrayList<>();
-        for (int i = 0; i < mRows.getChildCount(); i++) {
-            View child = mRows.getChildAt(i);
-            if (child.getTag() != HEADER) rows.add(child);
-        }
-        return rows;
-    }
-
-    private void showRows(@NonNull List<WindowMenu.Row> rows, boolean list) {
-        mRows.removeAllViews();
-        int ink = mStyle.ink();
-        if (list) {
-            mRows.addView(row(getContext().getString(R.string.window_menu_back), ink, true, 0,
-                v -> {
-                    WindowMenu.Subject subject = mSubject;
-                    if (subject != null) showRows(subject.rows, false);
-                }));
-        } else if (mNamed && !mWindowName.isEmpty()) {
-            mRows.addView(label(mWindowName, ink));
-        }
-        for (WindowMenu.Row row : rows) {
-            if (row.action == WindowMenu.Action.WIDTH) {
-                WindowMenu.Subject subject = mSubject;
-                if (subject != null && !subject.widthRows.isEmpty()) {
-                    mRows.addView(label(getContext().getString(R.string.window_menu_width), ink));
-                    mRows.addView(widthTiles(subject.widthRows, subject.size, ink));
-                    mRows.addView(divider(ink));
-                }
-                continue;
-            }
-            if (row.action == WindowMenu.Action.FLOAT || row.action == WindowMenu.Action.TILE) {
-                mRows.addView(floatRow(row, ink));
-                continue;
-            }
-            String label = label(getContext(), row, false);
-            int rowInk = row.action == WindowMenu.Action.CLOSE ? closeInk(ink) : ink;
-            TextView view = row(label, rowInk, false, iconOf(row.action), v -> choose(row));
-            // Move to Workspace opens a list: a chevron at its end, as the prototype's.
-            if (row.action == WindowMenu.Action.MOVE_LIST) addChevron(view, ink);
-            mRows.addView(view);
-        }
-        mScroll.scrollTo(0, 0);
-    }
-
-    /** A small quiet label over the card's next part: the window's name, or Window size. */
-    @NonNull
-    private TextView label(@NonNull String words, int ink) {
-        TextView text = new TextView(getContext());
-        text.setTag(HEADER);
-        text.setText(words);
-        text.setAllCaps(true);
-        text.setTextColor(ColorUtils.setAlphaComponent(ink, 170));
-        text.setTextSize(11f);
-        text.setLetterSpacing(0.08f);
-        text.setSingleLine(true);
-        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        text.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int side = Math.round(ROW_SIDE_DP * mDensity);
-        text.setPadding(side, 0, side, Math.round(SECTION_GAP_DP * mDensity));
-        return text;
-    }
-
-    /** The hairline between the size tiles and the rows. */
-    @NonNull
-    private View divider(int ink) {
-        View line = new View(getContext());
-        line.setTag(HEADER);
-        line.setBackgroundColor(ColorUtils.setAlphaComponent(ink, DIVIDER_ALPHA));
-        line.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    private LinearLayout.LayoutParams zoneParams() {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            Math.max(1, Math.round(DIVIDER_DP * mDensity)));
-        int side = Math.round(ROW_SIDE_DP * mDensity);
-        params.setMargins(side, Math.round(DIVIDER_ABOVE_DP * mDensity), side,
-            Math.round(SECTION_GAP_DP * mDensity));
-        line.setLayoutParams(params);
-        return line;
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.topMargin = px(WindowCardLayout.ZONE_GAP_DP);
+        return params;
     }
 
-    /**
-     * Window size: a tile per column width, narrowest first, each a small diagram over its label.
-     * The one the window stands at ({@code size}) is tinted with the accent; none is when it stands
-     * at none.
-     */
+    /** The window's kind and name, Rename beside the name, and the round Close at the far end. */
     @NonNull
-    private View widthTiles(@NonNull List<WindowMenu.Row> widths, float size, int ink) {
+    private View header(@NonNull WindowMenu.Subject subject, @NonNull String windowName) {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
-        int accent = mStyle.accent();
-        int gap = Math.round(TILE_GAP_DP * mDensity);
-        for (int i = 0; i < widths.size(); i++) {
-            WindowMenu.Row width = widths.get(i);
-            boolean on = size != WindowMenu.NO_SIZE && Math.abs(width.width - size) < WindowMenu.SIZE_TOLERANCE;
-            LinearLayout tile = new LinearLayout(getContext());
-            tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setGravity(Gravity.CENTER);
-            tile.setMinimumHeight(Math.round(TILE_DP * mDensity));
-            tile.setContentDescription(label(getContext(), width, true));
-            tile.setSelected(on);
-            GradientDrawable face = new GradientDrawable();
-            face.setCornerRadius(TILE_RADIUS_DP * mDensity);
-            face.setColor(ColorUtils.setAlphaComponent(on ? accent : ink, on ? TILE_ON_ALPHA : TILE_QUIET_ALPHA));
-            tile.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 0x33)), face, null));
-            tile.setOnClickListener(v -> choose(width));
-            tile.addView(new WindowSizeDiagram(getContext(), width.width, ink, accent),
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
-            TextView words = new TextView(getContext());
-            words.setText(label(getContext(), width, false));
-            words.setTextColor(ink);
-            words.setTextSize(13f);
-            words.setSingleLine(true);
-            words.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            words.setGravity(Gravity.CENTER);
-            words.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            wordParams.topMargin = Math.round(TILE_LABEL_GAP_DP * mDensity);
-            tile.addView(words, wordParams);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) params.leftMargin = gap;
-            row.addView(tile, params);
-        }
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(px(WindowCardLayout.HEADER_START_DP), 0, 0, 0);
+        row.setMinimumHeight(px(WindowCardLayout.HEADER_DP));
         row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
+            px(WindowCardLayout.HEADER_DP)));
+        int gap = px(WindowCardLayout.HEADER_GAP_DP);
+
+        ImageView kind = glyphView(kindIcon(subject.kind), mSpec.ink, WindowCardLayout.KIND_ICON_DP);
+        kind.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(kind, new LinearLayout.LayoutParams(px(WindowCardLayout.KIND_ICON_DP),
+            px(WindowCardLayout.KIND_ICON_DP)));
+
+        TextView name = new TextView(getContext());
+        name.setText(windowName);
+        name.setTextColor(mSpec.ink);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, WindowCardLayout.NAME_SP);
+        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(name, true);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        nameParams.setMarginStart(gap);
+        row.addView(name, nameParams);
+        mTitle = name;
+
+        ImageView rename = glyphView(R.drawable.ic_ms_edit, quiet(mSpec.ink, 0.75f), WindowCardLayout.RENAME_ICON_DP);
+        rename.setScaleType(ImageView.ScaleType.CENTER);
+        rename.setBackground(PhysicalSurfaceViews.rowStateLayer(getContext(), mSpec));
+        rename.setContentDescription(getContext().getString(R.string.window_menu_rename));
+        rename.setOnClickListener(v -> choose(WindowMenu.Row.of(WindowMenu.Action.RENAME)));
+        LinearLayout.LayoutParams renameParams = new LinearLayout.LayoutParams(px(WindowCardLayout.RENAME_DP),
+            px(WindowCardLayout.RENAME_DP));
+        renameParams.setMarginStart(gap);
+        row.addView(rename, renameParams);
+        mRename = rename;
+
+        row.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        int error = closeInk(mSpec.ink);
+        ImageView close = glyphView(R.drawable.ic_rl_close, error, WindowCardLayout.CLOSE_ICON_DP);
+        close.setScaleType(ImageView.ScaleType.CENTER);
+        GradientDrawable round = new GradientDrawable();
+        round.setShape(GradientDrawable.OVAL);
+        round.setColor(SchemeTone.withAlpha(error, WindowCardLayout.CLOSE_GROUND_ALPHA));
+        close.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(SchemeTone.withAlpha(error, 0.24f)), round, null));
+        close.setContentDescription(getContext().getString(R.string.window_card_close));
+        close.setOnClickListener(v -> choose(WindowMenu.Row.of(WindowMenu.Action.CLOSE)));
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(px(WindowCardLayout.CLOSE_DP),
+            px(WindowCardLayout.CLOSE_DP));
+        closeParams.setMarginStart(gap);
+        row.addView(close, closeParams);
+        mClose = close;
         return row;
     }
 
-    /** Float above tiles: one row for both ways, its switch on while the window floats. */
+    /** The four state tiles in one row, the window's own lit with the accent. */
     @NonNull
-    private TextView floatRow(@NonNull WindowMenu.Row row, int ink) {
-        boolean floating = row.action == WindowMenu.Action.TILE;
-        TextView view = row(getContext().getString(R.string.window_menu_float), ink, false, R.drawable.ic_ms_layers,
-            v -> choose(row));
-        WindowMenuSwitch toggle = new WindowMenuSwitch(mDensity, floating, mStyle.accent(), ink);
-        Drawable[] now = view.getCompoundDrawablesRelative();
-        view.setCompoundDrawablesRelative(now[0], now[1], toggle, now[3]);
-        view.setAccessibilityDelegate(new AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host,
-                                                                     android.view.accessibility.AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName(android.widget.Switch.class.getName());
-                info.setCheckable(true);
-                info.setChecked(floating);
+    private View states(@NonNull WindowMenu.Subject subject) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int accent = mStyle.accent();
+        int onAccent = WindowCardLayout.onAccent(accent);
+        for (int i = 0; i < subject.states.size(); i++) {
+            WindowMenu.Row part = subject.states.get(i);
+            int ink = part.lit ? onAccent : mSpec.ink;
+            LinearLayout tile = new LinearLayout(getContext());
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setBackground(face(part.lit ? accent : SchemeTone.withAlpha(mSpec.ink, WindowCardLayout.QUIET_ALPHA),
+                WindowCardLayout.STATE_RADIUS_DP));
+            ImageView glyph = glyphView(stateIcon(part.state), ink, WindowCardLayout.STATE_ICON_DP);
+            tile.addView(glyph, new LinearLayout.LayoutParams(px(WindowCardLayout.STATE_ICON_DP),
+                px(WindowCardLayout.STATE_ICON_DP)));
+            TextView words = new TextView(getContext());
+            words.setText(label(getContext(), part, false));
+            words.setTextColor(ink);
+            words.setTextSize(TypedValue.COMPLEX_UNIT_SP, WindowCardLayout.STATE_SP);
+            words.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            words.setSingleLine(true);
+            words.setEllipsize(TextUtils.TruncateAt.END);
+            words.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams wordsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            wordsParams.topMargin = px(WindowCardLayout.STATE_ICON_GAP_DP);
+            tile.addView(words, wordsParams);
+            tile.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+            for (int c = 0; c < tile.getChildCount(); c++)
+                tile.getChildAt(c).setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            tile.setContentDescription(label(getContext(), part, false));
+            tile.setSelected(part.lit);
+            act(tile, part);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, px(WindowCardLayout.STATE_DP), 1f);
+            if (i > 0) params.setMarginStart(px(WindowCardLayout.STATE_GAP_DP));
+            row.addView(tile, params);
+            mStateViews.add(tile);
+        }
+        return row;
+    }
+
+    /** One row of actions; a short last row keeps its action at a column's width. */
+    @NonNull
+    private View actionRow(@NonNull List<WindowMenu.Row> parts) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setWeightSum(WindowCardLayout.ACTION_COLUMNS);
+        int accent = mStyle.accent();
+        for (int i = 0; i < parts.size(); i++) {
+            WindowMenu.Row part = parts.get(i);
+            int ink = part.lit ? WindowCardLayout.onAccent(accent) : mSpec.ink;
+            TextView action = new TextView(getContext());
+            String words = label(getContext(), part, false);
+            action.setText(words);
+            action.setTextColor(ink);
+            action.setTextSize(TypedValue.COMPLEX_UNIT_SP, WindowCardLayout.ACTION_SP);
+            action.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            action.setSingleLine(true);
+            action.setEllipsize(TextUtils.TruncateAt.END);
+            action.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            int pad = px(WindowCardLayout.ACTION_PAD_DP);
+            action.setPaddingRelative(pad, 0, pad, 0);
+            Drawable glyph = glyph(actionIcon(part.action), ink, WindowCardLayout.ACTION_ICON_DP);
+            if (glyph != null) {
+                action.setCompoundDrawablesRelative(glyph, null, null, null);
+                action.setCompoundDrawablePadding(px(WindowCardLayout.ACTION_ICON_GAP_DP));
             }
-        });
+            action.setBackground(face(part.lit ? accent : SchemeTone.withAlpha(mSpec.ink, WindowCardLayout.QUIET_ALPHA),
+                WindowCardLayout.ACTION_RADIUS_DP));
+            action.setContentDescription(label(getContext(), part, true));
+            action.setSelected(part.lit);
+            act(action, part);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, px(WindowCardLayout.ACTION_DP), 1f);
+            if (i > 0) params.setMarginStart(px(WindowCardLayout.ACTION_GAP_DP));
+            row.addView(action, params);
+            mActionViews.add(action);
+        }
+        return row;
+    }
+
+    /** Send to: its label, then a chip per place, the window's own dimmed, New's rim dashed. */
+    @NonNull
+    private View sendTo(@NonNull WindowMenu.Subject subject) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int side = px(WindowCardLayout.SEND_SIDE_DP);
+        row.setPaddingRelative(side, 0, side, 0);
+        TextView label = new TextView(getContext());
+        label.setText(R.string.window_card_send_to);
+        label.setTextColor(quiet(mSpec.ink, 0.75f));
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, WindowCardLayout.SEND_SP);
+        label.setSingleLine(true);
+        label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        mSendLabel = label;
+
+        HorizontalScrollView scroll = new HorizontalScrollView(getContext());
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(getContext());
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < subject.sendTo.size(); i++) {
+            WindowMenu.Row part = subject.sendTo.get(i);
+            View chip = chip(part);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(px(WindowCardLayout.CHIP_WIDTH_DP),
+                px(WindowCardLayout.CHIP_HEIGHT_DP));
+            if (i > 0) params.setMarginStart(px(WindowCardLayout.CHIP_GAP_DP));
+            chips.addView(chip, params);
+            mChipViews.add(chip);
+        }
+        scroll.addView(chips, new HorizontalScrollView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+            WindowCardLayout.chipsWidthPx(subject.sendTo.size(), mDensity), ViewGroup.LayoutParams.WRAP_CONTENT);
+        scrollParams.setMarginStart(px(WindowCardLayout.CHIP_GAP_DP));
+        row.addView(scroll, scrollParams);
+        mChipScroll = scroll;
+        return row;
+    }
+
+    /** One Send to chip: a Workspace's number, Home's house, or New's plus. */
+    @NonNull
+    private View chip(@NonNull WindowMenu.Row part) {
+        GradientDrawable face = new GradientDrawable();
+        face.setCornerRadius(px(WindowCardLayout.CHIP_HEIGHT_DP) / 2f);
+        int rim = Math.max(1, Math.round(WindowCardLayout.CHIP_RIM_DP * mDensity));
+        int ink = part.here ? quiet(mSpec.ink, WindowCardLayout.HERE_INK_ALPHA) : mSpec.ink;
+        if (part.here) {
+            face.setColor(SchemeTone.withAlpha(mSpec.ink, WindowCardLayout.QUIET_ALPHA));
+        } else if (part.newWorkspace) {
+            face.setStroke(rim, SchemeTone.withAlpha(mSpec.ink, WindowCardLayout.RIM_ALPHA),
+                px(WindowCardLayout.CHIP_DASH_DP), px(WindowCardLayout.CHIP_DASH_DP));
+        } else {
+            face.setStroke(rim, SchemeTone.withAlpha(mSpec.ink, WindowCardLayout.RIM_ALPHA));
+        }
+        View chip;
+        boolean home = part.place != null && part.place.isHome();
+        if (part.newWorkspace || home) {
+            ImageView glyph = glyphView(home ? R.drawable.ic_ms_home : R.drawable.ic_assistant_add, ink,
+                WindowCardLayout.CHIP_ICON_DP);
+            glyph.setScaleType(ImageView.ScaleType.CENTER);
+            chip = glyph;
+        } else {
+            TextView number = new TextView(getContext());
+            number.setText(String.valueOf(part.place == null ? 0 : part.place.workspaceNumber()));
+            number.setTextColor(ink);
+            number.setTextSize(TypedValue.COMPLEX_UNIT_SP, WindowCardLayout.CHIP_SP);
+            number.setTypeface(Typeface.DEFAULT_BOLD);
+            number.setGravity(Gravity.CENTER);
+            number.setSingleLine(true);
+            chip = number;
+        }
+        chip.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(mSpec.pressed), face, null));
+        chip.setContentDescription(label(getContext(), part, true));
+        act(chip, part);
+        return chip;
+    }
+
+    /** Wires {@code view} to {@code part}: a tap chooses it, or the part is quiet and takes none. */
+    private void act(@NonNull View view, @NonNull WindowMenu.Row part) {
+        view.setEnabled(part.enabled);
+        view.setClickable(part.enabled);
+        view.setFocusable(part.enabled);
+        if (part.enabled) view.setOnClickListener(v -> choose(part));
+        else if (!part.here) view.setAlpha(WindowCardLayout.DISABLED_ALPHA);
+    }
+
+    private void choose(@NonNull WindowMenu.Row row) {
+        if (mSubject == null) return;
+        mListener.onRow(row);
+    }
+
+    // ---- looks --------------------------------------------------------------------------------------
+
+    @NonNull
+    private Drawable face(int color, float radiusDp) {
+        GradientDrawable face = new GradientDrawable();
+        face.setCornerRadius(px(radiusDp));
+        face.setColor(color);
+        return new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(mSpec.pressed), face, null);
+    }
+
+    @NonNull
+    private ImageView glyphView(@DrawableRes int icon, int tint, float sizeDp) {
+        ImageView view = new ImageView(getContext());
+        Drawable glyph = glyph(icon, tint, sizeDp);
+        if (glyph != null) view.setImageDrawable(glyph);
         return view;
     }
 
-    /** Close reads as the one row that takes something away: the theme's error colour. */
+    @Nullable
+    private Drawable glyph(@DrawableRes int icon, int tint, float sizeDp) {
+        if (icon == 0) return null;
+        Drawable glyph = ContextCompat.getDrawable(getContext(), icon);
+        if (glyph == null) return null;
+        glyph = glyph.mutate();
+        int size = px(sizeDp);
+        glyph.setBounds(0, 0, size, size);
+        glyph.setTint(tint);
+        return glyph;
+    }
+
+    private static int quiet(int ink, float alpha) {
+        return SchemeTone.withAlpha(ink, alpha);
+    }
+
+    /** Close reads as the one part that takes something away: the theme's error colour. */
     private int closeInk(int ink) {
         return com.google.android.material.color.MaterialColors.getColor(getContext(),
             androidx.appcompat.R.attr.colorError, ink);
     }
 
-    /** Each row's icon, as the prototype's card has one; 0 for none. */
-    private static int iconOf(@NonNull WindowMenu.Action action) {
-        switch (action) {
-            case FLOAT: return R.drawable.ic_ms_layers;
-            case TILE: return R.drawable.ic_ms_view_quilt;
-            case PIN:
-            case UNPIN:
-            case FLOAT_AND_PIN: return R.drawable.ic_ms_push_pin;
+    @DrawableRes
+    private static int kindIcon(@NonNull WindowKind kind) {
+        switch (kind) {
+            case LINUX_APP: return R.drawable.ic_distro_linux;
+            case DISPLAY: return R.drawable.ic_ms_desktop_windows;
+            case ASSISTANT: return R.drawable.ic_ms_auto_awesome;
+            case SHELL:
+            default: return R.drawable.ic_ms_terminal;
+        }
+    }
+
+    @DrawableRes
+    private static int stateIcon(@Nullable WindowMenu.State state) {
+        if (state == null) return 0;
+        switch (state) {
+            case MAXIMISED: return R.drawable.ic_ms_open_in_full;
+            case FLOATING: return R.drawable.ic_ms_layers;
             case FULL_SCREEN: return R.drawable.ic_ms_fullscreen;
-            case LEAVE_FULL_SCREEN: return R.drawable.ic_ms_fit_screen;
-            case MINIMISE: return R.drawable.ic_ms_vertical_align_bottom;
-            case RESTORE: return R.drawable.ic_ms_visibility;
-            case MAXIMISE: return R.drawable.ic_ms_open_in_full;
-            case UNMAXIMISE: return R.drawable.ic_ms_fit_screen;
-            case SCALE: return R.drawable.ic_ms_zoom_in;
+            case TILED:
+            default: return R.drawable.ic_ms_view_quilt;
+        }
+    }
+
+    @DrawableRes
+    private static int actionIcon(@NonNull WindowMenu.Action action) {
+        switch (action) {
             case SPLIT_BESIDE: return R.drawable.ic_ms_vertical_split;
             case SPLIT_STACKED: return R.drawable.ic_ms_splitscreen;
-            case RENAME: return R.drawable.ic_ms_edit;
-            case MOVE_LIST: return R.drawable.ic_ms_swap_horiz;
-            case TAB_LIST: return R.drawable.ic_ms_view_carousel;
-            case STACK_LIST: return R.drawable.ic_ms_splitscreen;
-            case SEPARATE: return R.drawable.ic_ms_link_off;
-            case EDIT_LOOK: return R.drawable.ic_ms_brush;
-            case CLOSE: return R.drawable.ic_rl_close;
+            case MINIMISE: return R.drawable.ic_ms_vertical_align_bottom;
+            case RESTORE: return R.drawable.ic_ms_visibility;
+            case FLOAT_AND_PIN:
+            case PIN:
+            case UNPIN: return R.drawable.ic_ms_push_pin;
+            case SCALE: return R.drawable.ic_ms_zoom_in;
             default: return 0;
         }
     }
 
-    private void choose(@NonNull WindowMenu.Row row) {
-        WindowMenu.Subject subject = mSubject;
-        if (subject == null) return;
-        if (row.action.opensList()) {
-            showRows(subject.listOf(row.action), true);
-            return;
-        }
-        mListener.onRow(row);
-    }
-
-    @NonNull
-    private TextView row(@NonNull String label, int ink, boolean back, int icon, @NonNull OnClickListener click) {
-        TextView text = new TextView(getContext());
-        if (icon != 0) {
-            Drawable glyph = androidx.core.content.ContextCompat.getDrawable(getContext(), icon);
-            if (glyph != null) {
-                glyph = glyph.mutate();
-                int size = Math.round(ICON_DP * mDensity);
-                glyph.setBounds(0, 0, size, size);
-                glyph.setTint(ink);
-                text.setCompoundDrawablesRelative(glyph, null, null, null);
-                text.setCompoundDrawablePadding(Math.round(ICON_GAP_DP * mDensity));
-            }
-        }
-        text.setText(back ? "‹  " + label : label);
-        text.setContentDescription(label);
-        text.setTextColor(back ? ColorUtils.setAlphaComponent(ink, 190) : ink);
-        text.setTextSize(15f);
-        text.setSingleLine(true);
-        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        text.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        int side = Math.round(ROW_SIDE_DP * mDensity);
-        text.setPadding(side, 0, side, 0);
-        text.setMinHeight(Math.round(ROW_DP * mDensity));
-        text.setBackgroundResource(rippleBackground());
-        text.setOnClickListener(click);
-        text.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        return text;
-    }
-
-    /** A small chevron at the row's end, in the ink at its quieter strength. */
-    private void addChevron(@NonNull TextView row, int ink) {
-        Drawable chevron = androidx.core.content.ContextCompat.getDrawable(getContext(), R.drawable.ic_editor_chevron_right);
-        if (chevron == null) return;
-        chevron = chevron.mutate();
-        int size = Math.round(CHEVRON_DP * mDensity);
-        chevron.setBounds(0, 0, size, size);
-        chevron.setTint(ColorUtils.setAlphaComponent(ink, 170));
-        Drawable[] now = row.getCompoundDrawablesRelative();
-        row.setCompoundDrawablesRelative(now[0], now[1], chevron, now[3]);
-    }
-
-    /** The Move to Workspace row's chevron, in dp. */
-    private static final float CHEVRON_DP = 16f;
-
-    private int rippleBackground() {
-        android.util.TypedValue value = new android.util.TypedValue();
-        getContext().getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
-        return value.resourceId;
-    }
+    // ---- words --------------------------------------------------------------------------------------
 
     /**
-     * What row {@code row} reads: in the card a list's row is the place or the window alone; in a
-     * screen reader's flat list ({@code flat}) it says what it does ("Move to Workspace 2").
+     * What part {@code row} reads: on the card a chip is its place alone; said in a screen reader's
+     * list ({@code flat}) it says what it does ("Send to Workspace 2").
      */
     @NonNull
     static String label(@NonNull Context context, @NonNull WindowMenu.Row row, boolean flat) {
         switch (row.action) {
-            case FLOAT: return context.getString(R.string.window_menu_float);
-            case FLOAT_AND_PIN: return context.getString(R.string.window_menu_float_and_pin);
-            case WIDTH: return context.getString(R.string.window_menu_width);
-            case SET_WIDTH:
-                return flat ? widthWords(context, row.width) : widthName(context, row.width);
-            case TILE: return context.getString(R.string.window_menu_tile);
-            case PIN: return context.getString(R.string.window_menu_pin);
-            case UNPIN: return context.getString(R.string.window_menu_unpin);
-            case FULL_SCREEN: return context.getString(R.string.window_menu_full_screen);
-            case LEAVE_FULL_SCREEN: return context.getString(R.string.window_menu_leave_full_screen);
+            case STATE: return stateName(context, row.state);
+            case SPLIT_BESIDE: return context.getString(R.string.window_card_split_beside);
+            case SPLIT_STACKED: return context.getString(R.string.window_card_split_below);
             case MINIMISE: return context.getString(R.string.window_menu_minimise);
             case RESTORE: return context.getString(R.string.window_menu_restore);
-            case MAXIMISE: return context.getString(R.string.window_menu_maximise);
-            case UNMAXIMISE: return context.getString(R.string.window_menu_unmaximise);
+            case FLOAT_AND_PIN:
+            case PIN:
+            case UNPIN:
+                return context.getString(flat ? R.string.window_card_pin_all_description : R.string.window_card_pin_all);
             case SCALE: return context.getString(R.string.window_menu_scale);
-            case SPLIT_BESIDE: return context.getString(R.string.window_menu_split_beside);
-            case SPLIT_STACKED: return context.getString(R.string.window_menu_split_stacked);
             case RENAME: return context.getString(R.string.window_menu_rename);
-            case MOVE_LIST: return context.getString(R.string.window_menu_move_list);
-            case TAB_LIST: return context.getString(R.string.window_menu_tab_list);
-            case STACK_LIST: return context.getString(R.string.window_menu_stack_list);
-            case SEPARATE:
-                return context.getString(row.tabs ? R.string.window_menu_take_out_tabs
-                    : R.string.window_menu_take_out_stack);
             case MOVE: {
                 String place = placeName(context, row);
-                return flat ? context.getString(R.string.window_menu_move_to, place) : place;
+                if (row.here) return context.getString(R.string.window_card_here, place);
+                return flat ? context.getString(R.string.window_card_send_to_place, place) : place;
             }
-            case TAB: {
-                String name = joinName(context, row);
-                return flat ? context.getString(R.string.window_menu_tab_with, name) : name;
-            }
-            case STACK: {
-                String name = joinName(context, row);
-                return flat ? context.getString(R.string.window_menu_stack_with, name) : name;
-            }
-            case EDIT_LOOK: return context.getString(R.string.window_menu_edit_look);
             case CLOSE:
             default:
-                return context.getString(R.string.window_menu_close);
+                return context.getString(R.string.window_card_close);
         }
     }
 
-    /** A column width's name: Full, or the fraction (1/3, 1/2, 2/3). */
     @NonNull
-    static String widthName(@NonNull Context context, float fraction) {
-        if (Math.abs(fraction - 1f) < 0.01f) return context.getString(R.string.window_menu_width_full);
-        if (Math.abs(fraction - 0.5f) < 0.01f) return context.getString(R.string.window_menu_width_half);
-        if (Math.abs(fraction - 2f / 3f) < 0.01f) return context.getString(R.string.window_menu_width_two_thirds);
-        return context.getString(R.string.window_menu_width_third);
-    }
-
-    /** A size tile said in words, for a screen reader: One third, Half, Two thirds, Full. */
-    @NonNull
-    static String widthWords(@NonNull Context context, float fraction) {
-        if (Math.abs(fraction - 1f) < 0.01f) return context.getString(R.string.window_menu_width_full_words);
-        if (Math.abs(fraction - 0.5f) < 0.01f) return context.getString(R.string.window_menu_width_half_words);
-        if (Math.abs(fraction - 2f / 3f) < 0.01f) return context.getString(R.string.window_menu_width_two_thirds_words);
-        return context.getString(R.string.window_menu_width_third_words);
+    private static String stateName(@NonNull Context context, @Nullable WindowMenu.State state) {
+        if (state == null) return "";
+        switch (state) {
+            case MAXIMISED: return context.getString(R.string.window_card_state_maximised);
+            case FLOATING: return context.getString(R.string.window_card_state_floating);
+            case FULL_SCREEN: return context.getString(R.string.window_card_state_full_screen);
+            case TILED:
+            default: return context.getString(R.string.window_card_state_tiled);
+        }
     }
 
     @NonNull
@@ -647,14 +658,7 @@ public final class WindowMenuView extends FrameLayout {
         int number = row.place.workspaceNumber();
         return row.name == null || row.name.isEmpty()
             ? context.getString(R.string.window_menu_workspace, number)
-            : context.getString(R.string.window_menu_named_workspace, number, row.name);
-    }
-
-    /** A Tab with or Stack with row's window: its mark number and name, so each can be told apart. */
-    @NonNull
-    static String joinName(@NonNull Context context, @NonNull WindowMenu.Row row) {
-        String name = windowName(context, row.name, row.kind);
-        return row.mark > 0 ? context.getString(R.string.window_menu_window_mark, row.mark, name) : name;
+            : context.getString(R.string.window_card_named_workspace, number, row.name);
     }
 
     /** A window's name, or its kind's when it has none. */
@@ -671,29 +675,75 @@ public final class WindowMenuView extends FrameLayout {
         }
     }
 
-    /** The glass is cut for the card's size, never from inside the layout pass. */
-    private void dress() {
-        if (mScroll.getWidth() <= 0 || mScroll.getHeight() <= 0 || !isOpen()) return;
-        float radius = mStyle.cornerRadiusPx();
-        Drawable glass = mStyle.glass(radius, mScroll);
-        if (glass == null) {
-            GradientDrawable plain = new GradientDrawable();
-            plain.setCornerRadius(radius);
-            plain.setColor(ColorUtils.setAlphaComponent(0xFF1B1B1F, 0xE6));
-            glass = plain;
-        }
-        mScroll.setBackground(glass);
-        mScroll.setClipToOutline(true);
-        mScroll.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View view, android.graphics.Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
-            }
-        });
+    private int px(float dp) {
+        return Math.round(dp * mDensity);
     }
 
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        mScroll.post(this::dress);
+    // ---- for tests ----------------------------------------------------------------------------------
+
+    /** The window's name on the header; null before the card was bound. */
+    @Nullable
+    CharSequence title() {
+        return mTitle == null ? null : mTitle.getText();
+    }
+
+    /** The state tiles as "name:lit", in order. */
+    @NonNull
+    List<String> stateTiles() {
+        List<String> out = new ArrayList<>();
+        for (View tile : mStateViews) out.add(tile.getContentDescription() + ":" + tile.isSelected());
+        return out;
+    }
+
+    /** The actions' words, in order. */
+    @NonNull
+    List<String> actionLabels() {
+        List<String> out = new ArrayList<>();
+        for (View action : mActionViews) out.add(((TextView) action).getText().toString());
+        return out;
+    }
+
+    /** Which actions take a tap, in order. */
+    @NonNull
+    List<Boolean> actionsEnabled() {
+        List<Boolean> out = new ArrayList<>();
+        for (View action : mActionViews) out.add(action.isEnabled());
+        return out;
+    }
+
+    /** The chips as a screen reader says them, in order. */
+    @NonNull
+    List<String> chipLabels() {
+        List<String> out = new ArrayList<>();
+        for (View chip : mChipViews) out.add(String.valueOf(chip.getContentDescription()));
+        return out;
+    }
+
+    /** Which chips take a tap, in order. */
+    @NonNull
+    List<Boolean> chipsEnabled() {
+        List<Boolean> out = new ArrayList<>();
+        for (View chip : mChipViews) out.add(chip.isClickable());
+        return out;
+    }
+
+    void clickState(int index) {
+        mStateViews.get(index).performClick();
+    }
+
+    void clickAction(int index) {
+        mActionViews.get(index).performClick();
+    }
+
+    void clickChip(int index) {
+        mChipViews.get(index).performClick();
+    }
+
+    void clickRename() {
+        if (mRename != null) mRename.performClick();
+    }
+
+    void clickClose() {
+        if (mClose != null) mClose.performClick();
     }
 }

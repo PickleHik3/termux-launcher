@@ -212,6 +212,42 @@ public class EditSessionGlobalTest {
         assertEquals(25, store.global(BLUR));
     }
 
+    /** #497: Custom's Tint is a drag of its own, one step, and Undo and Revert cover it. */
+    @Test
+    public void aCustomTintDragIsOneStepAndUndoAndRevertCoverIt() {
+        store.pick(TerlLookStore.CUSTOM, true);
+        int before = store.customTint();
+        EditSession session = begin();
+
+        drag(session, EditSession.Setting.CUSTOM_TINT, 20, 35);
+
+        assertEquals(35, store.customTint());
+        assertEquals(35, store.tintAmountPercent());
+        assertEquals(1, session.changeCount());
+        session.undo();
+        assertEquals(before, store.customTint());
+        drag(session, EditSession.Setting.CUSTOM_TINT, 60);
+        session.revert();
+        assertEquals(before, store.customTint());
+    }
+
+    /** #497: Custom away and back through the card's picks brings all three back as they were left. */
+    @Test
+    public void customComesBackWholeThroughPicks() {
+        EditSession session = begin();
+        session.pick(TerlLookStore.CUSTOM, false);
+        drag(session, EditSession.Setting.custom(OPACITY), 34);
+        drag(session, EditSession.Setting.custom(BLUR), 25);
+        drag(session, EditSession.Setting.CUSTOM_TINT, 35);
+        int blur = store.customValue(BLUR);
+        for (String id : store.lookIds()) session.pick(id, true);
+        session.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(34, store.global(OPACITY));
+        assertEquals(blur, store.global(BLUR));
+        assertEquals(35, store.customTint());
+        assertEquals(35, store.tintAmountPercent());
+    }
+
     @Test
     public void aCornersDragIsOneStep() {
         int before = store.cornerRadiusDp();

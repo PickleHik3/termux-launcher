@@ -671,11 +671,17 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             ? geometrySource.geometry() : null;
         WidgetSizeOptionsPolicy.Result result;
         if (geometry != null) {
-            // One grid for both orientations: the provider hears the turned size up front too,
-            // so a turn of the screen asks it for nothing new.
+            // The provider hears the turned size up front too, so a turn of the screen asks it
+            // for nothing new. Each orientation's size is its own grid's (ADR 0020 §13): turned
+            // on a grid of landscape's own the cell on screen is the reflow's, and portrait's
+            // span is the one kept aside for the turn back.
+            boolean landscape =
+                orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            WidgetCellRect portrait = landscape ? repository.portraitCell(appWidgetId) : null;
+            if (portrait == null) portrait = record.cell;
             int[] both = WidgetOrientationCells.bothFromMeasured(geometry,
-                record.cell.columnSpan(), record.cell.rowSpan(), widthPx, heightPx,
-                orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+                portrait.columnSpan(), portrait.rowSpan(), record.cell.columnSpan(),
+                record.cell.rowSpan(), widthPx, heightPx, landscape);
             result = WidgetSizeOptionsPolicy.calculateBoth(record.sizeOptions(), both[0], both[1],
                 both[2], both[3], density, Build.VERSION.SDK_INT);
         } else {

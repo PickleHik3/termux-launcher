@@ -20,14 +20,18 @@
     <string name="edit_mode_legible_ok">Readable, %1$s to 1</string>
     <string name="edit_mode_legible_poor">Hard to read, %1$s to 1</string>
     <string name="edit_mode_dim_wallpaper">Dim wallpaper</string>
-    <string name="edit_mode_undo">Undo</string>
-    <string name="edit_mode_revert">Revert</string>
-    <string name="edit_mode_done">Done</string>
-    <string name="edit_mode_no_changes">No changes</string>
-    <plurals name="edit_mode_changes">
-        <item quantity="one">%1$d change</item>
-        <item quantity="other">%1$d changes</item>
+    <string name="edit_mode_undo_label">Undo last change</string>
+    <string name="edit_mode_undo_label_none">Undo, nothing to undo</string>
+    <plurals name="edit_mode_revert_label">
+        <item quantity="one">Revert the %1$d change</item>
+        <item quantity="other">Revert all %1$d changes</item>
     </plurals>
+    <string name="edit_mode_revert_label_none">Revert, no changes to revert</string>
+    <plurals name="edit_mode_done_label">
+        <item quantity="one">Done, save %1$d change</item>
+        <item quantity="other">Done, save %1$d changes</item>
+    </plurals>
+    <string name="edit_mode_done_label_none">Done, no changes</string>
     <plurals name="edit_mode_kept_elsewhere">
         <item quantity="one">%1$d kept as set elsewhere</item>
         <item quantity="other">%1$d kept as set elsewhere</item>
@@ -42,6 +46,11 @@
     <string name="edit_mode_tint_primary">Wallpaper colour 1</string>
     <string name="edit_mode_tint_secondary">Wallpaper colour 2</string>
     <string name="edit_mode_tint_tertiary">Wallpaper colour 3</string>
+    <string name="edit_mode_section_custom">Custom look</string>
+    <string name="edit_mode_section_shape">Shape</string>
+    <string name="edit_mode_section_refraction">Refraction</string>
+    <string name="edit_mode_section_reading">Reading</string>
+    <string name="edit_mode_tint_amount">Tint</string>
     <string name="edit_mode_depth">Depth</string>
     <string name="edit_mode_shine">Shine</string>
     <string name="edit_mode_all_settings">All settings</string>
@@ -123,11 +132,11 @@
     <string name="edit_mode_card_windows">Workspace</string>
     <string name="edit_mode_custom_opacity">Custom opacity</string>
     <string name="edit_mode_custom_blur">Custom blur</string>
+    <string name="edit_mode_custom_tint">Custom tint</string>
     <string name="edit_mode_windows_opacity">Workspace opacity</string>
     <string name="edit_mode_windows_blur">Workspace blur</string>
     <string name="edit_mode_tab_window">Window</string>
     <string name="edit_mode_tab_text">Text</string>
-    <string name="edit_mode_gap">Gap</string>
     <string name="edit_mode_rim_colour">Rim colour</string>
     <string name="edit_mode_unfocused_dim">Unfocused dim</string>
     <string name="edit_mode_font">Font</string>

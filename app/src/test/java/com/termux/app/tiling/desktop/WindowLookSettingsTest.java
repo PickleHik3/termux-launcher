@@ -67,8 +67,35 @@ public class WindowLookSettingsTest {
         assertEquals(20, prefs.getTerlLinuxOpacity());
         prefs.setTerlWindowsUnfocusedDim(99);
         assertEquals(60, prefs.getTerlWindowsUnfocusedDim());
-        prefs.setTerlWindowsGapDp(99);
-        assertEquals(24, prefs.getTerlWindowsGapDp());
+        prefs.setTerlMarginDp(99);
+        assertEquals(24, prefs.getTerlMarginDp());
+    }
+
+    /**
+     * #499: one Margin for the edge gap and the gap between windows. An install that had the
+     * dock's own margin and the windows' Gap set differently keeps its Gap as the one Margin, so
+     * nothing moves between its windows; the dock's old margin is no longer read.
+     */
+    @Test public void anUpgradeKeepsTheGapAsTheOneMargin() {
+        context.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
+            Context.MODE_PRIVATE).edit()
+            .putInt(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP, 8)
+            .putInt(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN, 14)
+            .commit();
+        assertEquals(8, prefs.getTerlMarginDp());
+        assertEquals("the gap between windows", 8, look.gapDp());
+        assertEquals("the dock's gap from the screen's edge",
+            8, com.termux.app.controlbar.ControlBarPlacement.marginDp(prefs));
+    }
+
+    /** #499: one write of the Margin moves the gap between windows and the dock's edge gap together. */
+    @Test public void theMarginIsTheEdgeGapAndTheGapBetweenWindows() {
+        prefs.setTerlMarginDp(3);
+        assertEquals(3, look.gapDp());
+        assertEquals(3, com.termux.app.controlbar.ControlBarPlacement.marginDp(prefs));
+        assertEquals("a fresh install's Margin is the Gap's default",
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP,
+            com.termux.app.controlbar.ControlBarPlacement.marginDp(null));
     }
 
     @Test public void onlyTheWindowsKeysAreRead() {

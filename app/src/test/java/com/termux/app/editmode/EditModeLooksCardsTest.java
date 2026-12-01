@@ -77,6 +77,8 @@ public class EditModeLooksCardsTest {
         return bitmap;
     }
     private boolean settingsOpened;
+    /** Settings › Workspace › Glass refraction, as the host reads it. */
+    private boolean refraction = true;
     private final Map<String, Object> keyed = new HashMap<>();
     private int columns = 4;
 
@@ -121,7 +123,7 @@ public class EditModeLooksCardsTest {
         layer = new FrameLayout(activity);
         activity.setContentView(layer);
         looks = new StoredTerlLookStore(new MemoryLookStore());
-        keyed.put(EditSession.Keyed.GAP, 8);
+        keyed.put(EditSession.Keyed.MARGIN, 8);
         keyed.put(EditSession.Keyed.UNFOCUSED_DIM, 0);
         keyed.put(EditSession.Keyed.RIM_COLOUR, "accent");
         keyed.put(EditSession.Keyed.CONTRAST, "default");
@@ -160,6 +162,7 @@ public class EditModeLooksCardsTest {
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
             @Override public void openSettings() { settingsOpened = true; }
+            @Override public boolean refractionTunable() { return refraction; }
         });
     }
 
@@ -328,6 +331,135 @@ public class EditModeLooksCardsTest {
         assertFalse(tiles(layer).get(ids.indexOf(TerlLooks.CLEAR)).worn());
     }
 
+    /** #497: Opacity, Blur and Tint stand under Custom look only while Custom is worn. */
+    @Test public void customLookRowsShowOnlyWhileCustomIsWorn() {
+        looks.pick(TerlLooks.FROSTED, true);
+        controller.open(Card.GLOBAL);
+        idle();
+        int[] rows = {R.string.edit_mode_opacity, R.string.edit_mode_blur, R.string.edit_mode_tint_amount};
+        for (int row : rows) {
+            assertNull(label(row) + " is not there on a named Look",
+                findByDescription(layer, SeekBar.class, label(row)));
+        }
+        find(layer, "Custom").performClick();
+        idle();
+        for (int row : rows) {
+            assertNotNull(label(row) + " stands while Custom is worn",
+                findByDescription(layer, SeekBar.class, label(row)));
+        }
+        SeekBar tint = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_tint_amount));
+        SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(tint).getOnSeekBarChangeListener();
+        listener.onStartTrackingTouch(tint);
+        listener.onProgressChanged(tint, 35, true);
+        listener.onStopTrackingTouch(tint);
+        assertEquals(35, looks.customTint());
+        find(layer, "Solid").performClick();
+        idle();
+        for (int row : rows) {
+            assertNull(label(row) + " goes with Custom", findByDescription(layer, SeekBar.class, label(row)));
+        }
+        assertEquals("the pick left Custom's Tint alone", 35, looks.customTint());
+    }
+
+    /** #499: Corners and Margin stand under Shape below the tiles; no Look, Custom included, moves them. */
+    @Test public void shapeHoldsCornersAndTheOneMarginAndLooksLeaveThem() {
+        controller.open(Card.GLOBAL);
+        idle();
+        SeekBar corners = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_corners));
+        SeekBar margin = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_margin));
+        assertNotNull("Corners is under Shape", corners);
+        assertNotNull("Margin is under Shape", margin);
+        assertNotNull(labelled(layer, label(R.string.edit_mode_section_shape)));
+        int tilesBottom = screenTop(tiles(layer).get(0)) + tiles(layer).get(0).getHeight();
+        assertTrue("Shape stands below the look tiles", screenTop(corners) > tilesBottom);
+        assertTrue("Margin follows Corners", screenTop(margin) > screenTop(corners));
+        SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(margin).getOnSeekBarChangeListener();
+        listener.onStartTrackingTouch(margin);
+        listener.onProgressChanged(margin, 12, true);
+        listener.onStopTrackingTouch(margin);
+        assertEquals("the Margin writes the one value", 12, keyed.get(EditSession.Keyed.MARGIN));
+        looks.setCornerRadiusDp(10);
+        for (String id : looks.lookIds()) {
+            find(layer, lookName(id)).performClick();
+            idle();
+            assertEquals(id + " leaves Corners", 10, looks.cornerRadiusDp());
+            assertEquals(id + " leaves Margin", 12, keyed.get(EditSession.Keyed.MARGIN));
+        }
+        controller.openCard(Card.WINDOWS);
+        idle();
+        assertNull("the Workspace card has no Gap row", labelled(layer, "Gap"));
+    }
+
+    @NonNull
+    private static String lookName(@NonNull String id) {
+        switch (id) {
+            case TerlLooks.CLEAR: return "Clear";
+            case TerlLooks.FROSTED: return "Frosted";
+            case TerlLooks.TINTED: return "Tinted";
+            case TerlLooks.SOLID: return "Solid";
+            case TerlLooks.LIQUID: return "Liquid";
+            default: return "Custom";
+        }
+    }
+
+    /** The shown text view reading {@code text}; null for none. */
+    @Nullable
+    private static TextView labelled(@NonNull View view, @NonNull String text) {
+        if (view instanceof TextView && view.isShown() && text.contentEquals(((TextView) view).getText())) {
+            return (TextView) view;
+        }
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TextView found = labelled(group.getChildAt(i), text);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** #500: Depth and Shine stand in a Refraction section only while Glass refraction is on. */
+    @Test public void refractionIsAbsentWhileGlassRefractionIsOff() {
+        refraction = false;
+        controller.open(Card.GLOBAL);
+        idle();
+        assertNull(labelled(layer, label(R.string.edit_mode_section_refraction)));
+        assertNull("no Depth row, not even a disabled one",
+            findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth)));
+        assertNull(findByDescription(layer, SeekBar.class, label(R.string.edit_mode_shine)));
+        refraction = true;
+        controller.refreshFromOutside();
+        idle();
+        assertNotNull(labelled(layer, label(R.string.edit_mode_section_refraction)));
+        SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
+        assertNotNull("Depth comes back with the switch", depth);
+        assertTrue("Refraction stands below Shape", screenTop(depth)
+            > screenTop(findByDescription(layer, SeekBar.class, label(R.string.edit_mode_margin))));
+    }
+
+    /** #500: Contrast is Global's, under Reading, the one reading control; the Workspace card has none. */
+    @Test public void contrastIsTheGlobalCardsReadingControl() {
+        controller.open(Card.GLOBAL);
+        idle();
+        assertNotNull(labelled(layer, label(R.string.edit_mode_section_reading)));
+        View harder = find(layer, label(R.string.appearance_contrast_harder));
+        assertNotNull("Softer, Default, Harder stand on the Global card", harder);
+        assertNotNull(find(layer, label(R.string.appearance_contrast_softer)));
+        View standard = find(layer, label(R.string.appearance_contrast_default));
+        assertTrue("Default is lit at first", standard.isSelected());
+        harder.performClick();
+        idle();
+        assertEquals("harder", keyed.get(EditSession.Keyed.CONTRAST));
+        assertTrue(harder.isSelected());
+        assertFalse(standard.isSelected());
+        controller.openCard(Card.WINDOWS);
+        idle();
+        View text = find(layer, label(R.string.edit_mode_tab_text));
+        if (text != null) text.performClick();
+        idle();
+        assertNull("the Workspace card's Text tab has no Contrast row",
+            labelled(layer, label(R.string.edit_mode_contrast)));
+    }
+
     @Test public void tintOffersAutoAndTheWallpapersColours() {
         controller.open(Card.GLOBAL);
         idle();
@@ -432,6 +564,31 @@ public class EditModeLooksCardsTest {
     }
 
     /** Theme offers System, Light, Dark and Black; Black is stored as night-mode's "black". */
+    /** #483: with a change the glyphs enable, the tick shows its count and each says what it does. */
+    @Test public void withChangesTheTickCountsAndEachGlyphIsNamed() {
+        controller.open(Card.HOME);
+        idle();
+        View five = find(layer, "More columns");
+        assertNotNull(five);
+        five.performClick();
+        idle();
+        android.content.res.Resources res = layer.getResources();
+        View revert = findByDescription(layer, View.class,
+            res.getQuantityString(com.termux.R.plurals.edit_mode_revert_label, 1, 1));
+        assertNotNull("Revert names the change", revert);
+        assertTrue(revert.isEnabled());
+        EditGlyphButton done = findByDescription(layer, EditGlyphButton.class,
+            res.getQuantityString(com.termux.R.plurals.edit_mode_done_label, 1, 1));
+        assertNotNull(done);
+        assertEquals("1", done.badgeText().toString());
+        View undo = findByDescription(layer, View.class, label(com.termux.R.string.edit_mode_undo_label));
+        assertNotNull(undo);
+        assertTrue(undo.isEnabled());
+        undo.performClick();
+        idle();
+        assertNotNull(findByDescription(layer, View.class, label(com.termux.R.string.edit_mode_done_label_none)));
+    }
+
     @Test public void theThemeRowOffersBlack() {
         controller.open(Card.WALLPAPER);
         idle();

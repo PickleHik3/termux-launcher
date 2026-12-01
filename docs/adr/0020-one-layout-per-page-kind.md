@@ -109,7 +109,8 @@ Home rotates with the device, as the Terminal does (they are one activity, so lo
 rotate the screen mid-swipe). It lays out as Launcher3 does on a phone:
 
 - One grid, columns × rows, for both orientations, and one set of positions and spans. Every item
-  keeps its cell on rotation; only the cell size changes. Nothing reflows.
+  keeps its cell on rotation; only the cell size changes. Nothing reflows. (Superseded by §13:
+  each orientation has its own columns and rows again; the widget layout stays one.)
 - Widgets relayout for the size they get, never zoom: the built-in widgets have size steps in
   place of the up-to-2× zoom, and app widgets are told both orientations' sizes up front
   (`OPTION_APPWIDGET_SIZES` with portrait and landscape, min/max from their union), as
@@ -120,6 +121,36 @@ rotate the screen mid-swipe). It lays out as Launcher3 does on a phone:
   Icons keep the one icon size (§3) and shrink only when a cell cannot hold it.
 - Migration: the portrait grid count and arrangement win; landscape copies (grid counts, shelved
   positions) are dropped. The wall-size memory that only grew per orientation goes.
+
+## 13. Each orientation its own grid, one widget layout (amended 2026-12-01)
+
+The developer decided on 2026-12-01 (ticket #505, "Portrait and landscape grids stay separate")
+that portrait and landscape each keep their own columns × rows. One grid for both orientations
+(§12) left landscape with portrait's count: tall, narrow cells on a wide, short wall. This
+reverses §12's first bullet; the rest of §12 stands.
+
+- **Counts per orientation.** The Home document holds `widget_columns` and `widget_rows` in its
+  `portrait` and `landscape` sections. Landscape reads its own count where it holds one and
+  portrait's where it does not, so a landscape never set follows portrait.
+- **One widget layout.** The widgets keep one logical layout, portrait's. While both orientations
+  draw the same grid, landscape wears that layout as it is, and an edit made turned is an edit
+  of it. When landscape's grid differs, its placement is portrait's layout put through the
+  wall's reflow rule (`WidgetGridReflow`) on the turn; portrait's layout is kept aside and comes
+  back exactly on the turn back. Nothing the landscape pass does is written into portrait's
+  layout. A widget moved or resized while turned on a grid of landscape's own takes portrait's
+  place again on the turn back; one added or removed stays added or removed.
+- **Caps per orientation.** Portrait's grid is held to the portrait caps of §12. Landscape's own
+  count is held to the turned screen's caps: the long side less the side-bar dock at the largest
+  icon step, by the short side less the status bar. A landscape axis that follows portrait is
+  held to portrait's caps, as before.
+- **Sizes.** Spans are logical units; dimensions belong to the orientation. Each widget is told
+  both sizes, portrait's from the portrait grid and landscape's from the landscape grid
+  (`OPTION_APPWIDGET_SIZES` on API 31 and later, the min/max width and height below that).
+- **Editing.** The Home card's Columns and Rows edit the orientation the screen stands in, held
+  to that orientation's caps. Undo, Revert and Done cover both orientations' counts.
+- **Upgrade.** Nothing changes on the first start: a landscape count left in the Home document
+  while §12 held (an older build, a reset, `launcherctl layout set`) is dropped once, so landscape
+  follows portrait and shows the grid it showed.
 
 ## Considered options
 
