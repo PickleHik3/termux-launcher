@@ -95,4 +95,12 @@ oneway interface ILinuxWindowsCallback {
     void onWindowNote(long id, String note);
     /** The replay that follows addCallback is over: state, windows, notes and processes. */
     void onReplayEnd();
+
+    /** The first frame reached the Surface handed over with ILinuxWindows.setSurfaceTagged (since VERSION 14). */
+    void onSurfacePresented(long id, int token);
+    /**
+     * The window's posted pixels became all opaque, or no longer are (since VERSION 14): told on
+     * a change, and replayed with the window once it is known.
+     */
+    void onWindowOpaque(long id, boolean opaque);
 }

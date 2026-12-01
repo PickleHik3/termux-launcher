@@ -538,11 +538,14 @@
     <string name="settings_x11_window_manager_title">Window manager</string>
     <string name="settings_x11_window_manager_summary">Started with the display so windows open full size. Leave empty for none.</string>
     <string name="settings_x11_window_manager_hint">Openbox arranges the windows, and a whole desktop brings its own instead</string>
-    <!-- Linux apps › Display: which display Linux apps open under (builds with the Wayland host). -->
-    <string name="settings_linux_display_title">Display</string>
-    <string name="settings_linux_display_x11">X11 Display</string>
-    <string name="settings_linux_display_wayland">Wayland Display</string>
-    <string name="settings_linux_display_hint">Wayland Display opens each Linux app in its own window. It is new and some apps may not work yet.</string>
+    <!-- Linux apps › Linux apps open in: which display Linux apps open under (builds with the Wayland host). -->
+    <string name="settings_linux_display_title">Linux apps open in</string>
+    <string name="settings_linux_display_x11">Single screen</string>
+    <string name="settings_linux_display_wayland">Windows</string>
+    <!-- The main picker's entries: the choice, with the display's name beneath. -->
+    <string name="settings_linux_display_x11_entry">Single screen\nX11 Display</string>
+    <string name="settings_linux_display_wayland_entry">Windows\nWayland Display</string>
+    <string name="settings_linux_display_hint">Windows gives each Linux app its own window. It is new and some apps may not work yet.</string>
     <!-- Wayland Display: the tap's notice when it could not start, and the Linux windows screen. -->
     <string name="linux_desktop_pieces_window_title">Desktop setup</string>
     <string name="linux_desktop_pieces_title">Finish setting up the desktop</string>
@@ -679,7 +682,7 @@
     <string name="settings_x11_apps_custom">Custom settings</string>
     <string name="settings_x11_app_follow">Follow display setting</string>
     <string name="settings_x11_app_follow_named">%1$s (%2$s)</string>
-    <string name="settings_x11_app_display_title">Display</string>
+    <string name="settings_x11_app_display_title">Opens in</string>
     <string name="settings_x11_app_display_default">Default</string>
     <string name="settings_x11_app_graphics_title">Graphics</string>
     <string name="settings_x11_app_graphics_software">Draw in software</string>

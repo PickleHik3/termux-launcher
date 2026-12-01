@@ -442,6 +442,11 @@ public final class GeometryScheduler {
         mEchoDeferred = false;
     }
 
+    /** Whether a geometry transition (keyboard, dock lift, a pass) is open or its pass is still due. */
+    public boolean isSettling() {
+        return mOpenTransitions > 0 || mPassPending || mInPass;
+    }
+
     /** Whether the grid is paused by this scheduler right now. */
     public boolean isGridHeld() {
         return mHoldOpen;

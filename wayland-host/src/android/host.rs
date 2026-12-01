@@ -99,7 +99,7 @@ use crate::geometry::{
     clamp_to_limit, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
 use crate::keymap::android_to_evdev;
-use crate::paced::Paced;
+use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
 use crate::png;
@@ -112,8 +112,10 @@ use super::clipboard::ClipSource;
 use super::java::HostEvents;
 use super::log::{lerror, linfo, lwarn};
 use super::source::{self, fourcc_name, Desc, DmabufMaps, Kind};
-use super::window::{NativeWindow, TraceSection};
+use super::window::{trace_counter, NativeWindow, TraceSection};
 
+/// The vsync thread's nice value: Android's THREAD_PRIORITY_DISPLAY.
+const VSYNC_NICE: libc::c_int = -4;
 /// A hidden toplevel's waiting frame callbacks and buffers are let go this often.
 const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
@@ -141,7 +143,8 @@ pub struct TouchPoints {
 
 /// What Java asks of the compositor thread. Times are Android uptime milliseconds.
 pub enum Command {
-    SetWindow { id: i64, window: Option<NativeWindow> },
+    /// `token`: told back once the first frame reached the Surface (`HostEvents::surface_presented`); 0 for none.
+    SetWindow { id: i64, window: Option<NativeWindow>, token: i32 },
     Configure { id: i64, width: i32, height: i32, scale: f64 },
     /// The size, in px, and scale a new full-page window gets: its first configure uses it
     /// while it has no view yet.
@@ -232,7 +235,13 @@ pub struct ClientState {
 
 impl ClientData for ClientState {
     fn initialized(&self, _client_id: ClientId) {}
-    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+    fn disconnected(&self, _client_id: ClientId, reason: DisconnectReason) {
+        // A client the host drops for breaking the protocol sees only a reset connection; the
+        // reason is logged here, where a bug report can show it.
+        if let DisconnectReason::ProtocolError(e) = reason {
+            lwarn!("client dropped: protocol error {} on {}@{}: {}", e.code, e.object_interface, e.object_id, e.message);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -460,6 +469,10 @@ pub struct Toplevel {
     icon: crate::toplevel_icon::WindowIcon,
     /// `xdg_toplevel_icon_v1.set_icon` came in: the next root commit reads the icon.
     icon_asked: bool,
+    /// What the launcher waits to hear about this window's posts (a Surface hand-over, opacity).
+    handover: crate::handover::Handover,
+    /// The last post's pixels were all opaque (an X format, one surface); read right after a post.
+    posted_opaque: bool,
     /// Presentation feedback of the frames committed and not yet posted, with the surface each
     /// belongs to: answered when the toplevel next posts, discarded when that never comes.
     feedback: Vec<(WlSurface, PresentationFeedbackCallback)>,
@@ -513,6 +526,9 @@ pub struct Toplevel {
     /// The pointer's last position in the root surface's logical coordinates.
     pointer_at: (f64, f64),
     stats: CopyStats,
+    /// Buffer commits on the root surface and successful posts, for the trace counters.
+    commits: u64,
+    posts: u64,
     last_log: Instant,
 }
 
@@ -659,9 +675,16 @@ pub struct State {
     scratch_frames: Vec<WlCallback>,
     tick_releases: Vec<WlBuffer>,
     tick_frames: Vec<WlCallback>,
+    /// Frame callbacks answered by `tick`, for the trace counter.
+    callbacks: u64,
     frame_period: Duration,
-    /// The one frame timer and its deadline, while armed.
+    /// The one frame timer and its deadline, while armed. With vsync it carries only the hidden
+    /// windows' keep-alive.
     timer: Option<(RegistrationToken, Instant)>,
+    /// The display's vsync and its backstop timer; None paces shown windows from the frame timer.
+    vsync: Option<super::vsync::Vsync>,
+    /// When to ask for a vsync and when the backstop ticks instead; the measured refresh period.
+    pacer: crate::vsync::Pacer,
     last_tick: Instant,
     last_keepalive: Instant,
     pub events: Box<dyn HostEvents>,
@@ -855,6 +878,8 @@ fn setup(
         }
     })?;
 
+    let vsync = start_vsync(&loop_handle);
+
     // Texts the clipboard reader threads read come back to the compositor thread here.
     let (clip_tx, clip_rx) = channel::channel::<String>();
     loop_handle.insert_source(clip_rx, |event, _, state| {
@@ -899,8 +924,11 @@ fn setup(
         scratch_frames: Vec::new(),
         tick_releases: Vec::new(),
         tick_frames: Vec::new(),
+        callbacks: 0,
         frame_period: config.frame_period,
         timer: None,
+        vsync,
+        pacer: crate::vsync::Pacer::new(config.frame_period),
         last_tick: now,
         last_keepalive: now,
         events,
@@ -925,6 +953,30 @@ fn setup(
         super::xwayland::start(&mut state, xw);
     }
     Ok((event_loop, state))
+}
+
+/// The vsync thread with its ping and backstop timer in the compositor's loop; None (frames
+/// follow the timer, as before) when any part is missing.
+fn start_vsync(loop_handle: &LoopHandle<'static, State>) -> Option<super::vsync::Vsync> {
+    let (vsync, ping, timer) = super::vsync::Vsync::start(VSYNC_NICE)?;
+    let ping_token = match loop_handle.insert_source(ping, |_, _, state| state.on_vsync()) {
+        Ok(t) => t,
+        Err(e) => {
+            lwarn!("vsync: ping source: {}", e.error);
+            return None;
+        }
+    };
+    let backstop = Generic::new(timer, Interest::READ, Mode::Level);
+    if let Err(e) = loop_handle.insert_source(backstop, |_, fd, state| {
+        super::vsync::drain_timer(fd);
+        state.on_backstop();
+        Ok(PostAction::Continue)
+    }) {
+        lwarn!("vsync: backstop source: {}", e.error);
+        loop_handle.remove(ping_token);
+        return None;
+    }
+    Some(vsync)
 }
 
 fn output_scale(scale: f64) -> Scale {
@@ -967,6 +1019,8 @@ impl State {
     }
 
     fn shutdown(&mut self) {
+        // The vsync thread ends; nothing more is asked.
+        self.vsync = None;
         super::xwayland::stop(self);
         let mut releases = std::mem::take(&mut self.tick_releases);
         let mut frames = std::mem::take(&mut self.tick_frames);
@@ -1059,7 +1113,7 @@ impl State {
 
     fn handle_command(&mut self, cmd: Command) {
         match cmd {
-            Command::SetWindow { id, window } => self.set_window(id, window),
+            Command::SetWindow { id, window, token } => self.set_window(id, window, token),
             Command::Configure { id, width, height, scale } => self.configure(id, width, height, scale),
             Command::PageSize { width, height, scale } => {
                 self.page = (width > 0 && height > 0).then_some(((width, height), scale));
@@ -1080,10 +1134,11 @@ impl State {
         }
     }
 
-    fn set_window(&mut self, id: i64, window: Option<NativeWindow>) {
+    fn set_window(&mut self, id: i64, window: Option<NativeWindow>, token: i32) {
         let Some(i) = self.toplevel_index(id) else { return };
         let has_window = window.is_some();
         self.toplevels[i].window = window;
+        self.toplevels[i].handover.set_target(token, has_window);
         if has_window {
             // A fresh Surface is blank: show the held buffer on the next tick.
             if !self.toplevels[i].paced.repaint() && self.toplevels[i].shell.is_initial_configure_sent() {
@@ -1094,9 +1149,27 @@ impl State {
         self.schedule();
     }
 
+    /// After a post reached toplevel `i`'s Surface: the launcher hears the hand-over token it waits
+    /// for (once) and the posted pixels' opacity when it changed.
+    fn tell_handover(&mut self, i: usize) {
+        let t = &mut self.toplevels[i];
+        let (id, announced) = (t.id, t.announced);
+        let (token, opaque) = t.handover.posted(t.posted_opaque);
+        if !announced {
+            return;
+        }
+        if let Some(opaque) = opaque {
+            self.events.window_opaque(id, opaque);
+        }
+        if let Some(token) = token {
+            self.events.surface_presented(id, token);
+        }
+    }
+
     fn set_visible(&mut self, id: i64, visible: bool) {
         let Some(i) = self.toplevel_index(id) else { return };
         self.toplevels[i].visible = visible;
+        trace_counter("Wl.shown", Some(id), visible as i64);
         if !visible {
             self.dismiss_popups(i);
         } else if !self.toplevels[i].shell.is_x11() {
@@ -1249,6 +1322,7 @@ impl State {
     }
 
     fn touch(&mut self, id: i64, action: i32, action_index: i32, time: u32, points: &TouchPoints) {
+        let _span = TraceSection::begin(b"Wl.input\0");
         if !matches!(action, TOUCH_DOWN | TOUCH_UP | TOUCH_MOVE | TOUCH_CANCEL | TOUCH_POINTER_DOWN | TOUCH_POINTER_UP) {
             return;
         }
@@ -1362,6 +1436,7 @@ impl State {
     }
 
     fn key(&mut self, id: i64, android_keycode: i32, down: bool, time: u32) {
+        let _span = TraceSection::begin(b"Wl.input\0");
         // Keys go only to the window the launcher focused; a late key for another is dropped.
         if id <= 0 || self.focused != Some(id) {
             return;
@@ -1389,6 +1464,7 @@ impl State {
     }
 
     fn pointer(&mut self, id: i64, action: i32, button: i32, x: f32, y: f32, time: u32) {
+        let _span = TraceSection::begin(b"Wl.input\0");
         let Some(i) = self.toplevel_index(id) else { return };
         let Some(pointer) = self.seat.get_pointer() else { return };
         let serial = SERIAL_COUNTER.next_serial();
@@ -1464,9 +1540,8 @@ impl State {
         pointer.frame(self);
     }
 
-    /// When the next tick is due: a frame period after the last one while a shown toplevel or
-    /// a loose surface waits, else the next keep-alive while only hidden ones do, else never.
-    fn next_deadline(&self) -> Option<Instant> {
+    /// What waits for a tick: (a shown toplevel or a loose surface, a hidden toplevel).
+    fn waiting(&self) -> (bool, bool) {
         let mut hidden_waits = false;
         let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty();
         for t in &self.toplevels {
@@ -1476,8 +1551,15 @@ impl State {
                 hidden_waits |= t.paced.has_waiting();
             }
         }
+        (frame_due, hidden_waits)
+    }
+
+    /// When the frame timer is next due: a frame period after the last tick while a shown
+    /// toplevel or a loose surface waits (with vsync, the vsync ticks those instead), else the
+    /// next keep-alive while only hidden ones do, else never.
+    fn deadline_for(&self, (frame_due, hidden_waits): (bool, bool)) -> Option<Instant> {
         if frame_due {
-            Some(self.last_tick + self.frame_period)
+            self.vsync.is_none().then(|| self.last_tick + self.frame_period)
         } else if hidden_waits {
             Some(self.last_keepalive + KEEPALIVE)
         } else {
@@ -1485,10 +1567,71 @@ impl State {
         }
     }
 
-    /// Arms the one frame timer for the next deadline, unless it already fires by then. The
-    /// timer re-arms itself while work remains, so a running animation inserts nothing.
+    fn next_deadline(&self) -> Option<Instant> {
+        self.deadline_for(self.waiting())
+    }
+
+    /// Asks for the next vsync for a shown window's work, and arms the frame timer for what the
+    /// timer still carries.
     fn schedule(&mut self) {
-        let Some(deadline) = self.next_deadline() else { return };
+        let waiting = self.waiting();
+        if waiting.0 {
+            self.want_vsync();
+        }
+        self.arm_timer(self.deadline_for(waiting));
+    }
+
+    /// Asks for a tick at the next vsync, with its backstop, unless one is already asked.
+    fn want_vsync(&mut self) {
+        let Some(v) = self.vsync.as_mut() else { return };
+        let now = Instant::now();
+        if self.pacer.request(now, self.last_tick) {
+            v.request();
+            v.arm(self.pacer.backstop(), now);
+        }
+    }
+
+    /// A vsync came: tick for it when a shown window has work and the backstop has not already
+    /// served its frame. The tick asks for the next vsync while work remains.
+    fn on_vsync(&mut self) {
+        let Some(v) = self.vsync.as_ref() else { return };
+        let now = Instant::now();
+        let t = crate::vsync::vsync_instant(now, super::vsync::mono_now_ns(), v.frame_ns());
+        let fresh = self.pacer.on_vsync(t);
+        self.frame_period = self.pacer.period();
+        trace_counter("Wl.vsyncPeriodUs", None, self.frame_period.as_micros() as i64);
+        if self.waiting().0 {
+            if fresh {
+                let next = self.tick(Some(t));
+                self.arm_timer(next);
+            } else {
+                self.want_vsync();
+            }
+        }
+        if let Some(v) = self.vsync.as_mut() {
+            v.arm(self.pacer.backstop(), now);
+        }
+    }
+
+    /// The backstop timer fired: when the asked vsync is overdue, the timer ticks in its place.
+    fn on_backstop(&mut self) {
+        let now = Instant::now();
+        if let Some(deadline) = self.pacer.on_backstop(now) {
+            trace_counter("Wl.vsyncFallbacks", None, self.pacer.fallbacks() as i64);
+            if self.waiting().0 {
+                let next = self.tick(Some(deadline));
+                self.arm_timer(next);
+            }
+        }
+        if let Some(v) = self.vsync.as_mut() {
+            v.arm(self.pacer.backstop(), now);
+        }
+    }
+
+    /// Arms the one frame timer for `deadline`, unless it already fires by then. The timer
+    /// re-arms itself while work remains, so a running animation inserts nothing.
+    fn arm_timer(&mut self, deadline: Option<Instant>) {
+        let Some(deadline) = deadline else { return };
         if let Some((token, armed)) = self.timer {
             if armed <= deadline {
                 return;
@@ -1496,7 +1639,7 @@ impl State {
             self.loop_handle.remove(token);
             self.timer = None;
         }
-        let res = self.loop_handle.insert_source(Timer::from_deadline(deadline), |_, _, state| match state.tick() {
+        let res = self.loop_handle.insert_source(Timer::from_deadline(deadline), |_, _, state| match state.tick(state.timer.map(|t| t.1)) {
             Some(next) => {
                 if let Some(timer) = state.timer.as_mut() {
                     timer.1 = next;
@@ -1515,13 +1658,22 @@ impl State {
     }
 
     /// One frame tick: copy each shown dirty toplevel once, then release what waited and answer
-    /// frame callbacks. Returns the next deadline.
-    fn tick(&mut self) -> Option<Instant> {
+    /// frame callbacks. `aim` is the time the tick serves: the vsync's, or the timer's deadline.
+    /// Returns the frame timer's next deadline; with vsync it asks for the next vsync instead
+    /// while work remains.
+    fn tick(&mut self, aim: Option<Instant>) -> Option<Instant> {
+        let _span = TraceSection::begin(b"Wl.tick\0");
         let now = Instant::now();
+        trace_counter("Wl.tickLateUs", None, tick_late_us(now, aim) as i64);
         self.last_tick = now;
         let keepalive = now.duration_since(self.last_keepalive) >= KEEPALIVE;
         if keepalive {
             self.last_keepalive = now;
+        }
+        // The next vsync is asked for before the work, so a tick that runs past the start of the
+        // next frame still serves it: asking at the end lands one period late.
+        if self.vsync.is_some() && self.waiting().0 {
+            self.want_vsync();
         }
         let mut releases = std::mem::take(&mut self.tick_releases);
         let mut frames = std::mem::take(&mut self.tick_frames);
@@ -1541,7 +1693,7 @@ impl State {
                 // posted, the window keeps the previous frame and the settle posts the change.
                 // Its release and the frame callbacks below still go out on this tick.
                 if self.toplevels[i].paced.first_read(hash) {
-                    self.copy(i, &buffer);
+                    self.copy(i, &buffer, true);
                     copied = true;
                 }
             } else if let Some(buffer) = self.toplevels[i].paced.settle_due(shown, now) {
@@ -1549,7 +1701,7 @@ impl State {
                 // KGSL): copy again only when its pixels changed since.
                 let hash = self.settle_hash(i, &buffer);
                 if self.toplevels[i].paced.settled(hash) {
-                    self.copy(i, &buffer);
+                    self.copy(i, &buffer, false);
                     copied = true;
                 }
             }
@@ -1569,10 +1721,19 @@ impl State {
         for cb in frames.drain(..) {
             if cb.is_alive() {
                 cb.done(time);
+                self.callbacks += 1;
+                trace_counter("Wl.callbacks", None, self.callbacks as i64);
             }
         }
         self.tick_releases = releases;
         self.tick_frames = frames;
+        if self.vsync.is_some() {
+            let waiting = self.waiting();
+            if worked || waiting.0 {
+                self.want_vsync();
+            }
+            return self.deadline_for(waiting);
+        }
         if worked {
             Some(now + self.frame_period)
         } else {
@@ -1594,10 +1755,11 @@ impl State {
     /// Copies `buffer` into toplevel `i`'s window and reports a new shown size. A window whose
     /// post fails (its consumer is gone) is dropped, as if detached, so nothing is drawn into it
     /// again until the launcher hands a new Surface.
-    fn copy(&mut self, i: usize, buffer: &WlBuffer) {
+    fn copy(&mut self, i: usize, buffer: &WlBuffer, fresh: bool) {
         if !buffer.is_alive() {
             return;
         }
+        let frames_before = self.toplevels[i].stats.frames;
         let posted = if self.toplevels[i].parts.is_empty() {
             // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
@@ -1608,7 +1770,20 @@ impl State {
         };
         // The frames waiting for feedback were posted just now, or never will be.
         if posted.is_ok() {
+            let t = &mut self.toplevels[i];
+            t.posts += 1;
+            trace_counter("Wl.posts", Some(t.id), t.posts as i64);
+            // A settle re-copy has no commit of its own to measure from.
+            if fresh {
+                if let Some(age) = t.paced.commit_age(Instant::now()) {
+                    trace_counter("Wl.commitToPostUs", Some(t.id), age.as_micros() as i64);
+                }
+            }
             self.present_feedback(i);
+            // Only a frame that reached the Surface counts (no window or an unreadable buffer posts none).
+            if self.toplevels[i].stats.frames != frames_before {
+                self.tell_handover(i);
+            }
         } else {
             self.discard_feedback(i);
         }
@@ -1656,7 +1831,8 @@ impl State {
     }
 
     /// Toplevel `i` just posted: its waiting feedback gets the post's time and the display's
-    /// refresh interval (0, unknown, when the launcher told none). A post is a copy handed to the
+    /// refresh interval (measured from vsync when there is one, else the launcher's; 0, unknown,
+    /// when neither is sane). A post is a copy handed to the
     /// compositor, not a vsync, so it carries no flags.
     fn present_feedback(&mut self, i: usize) {
         if self.toplevels[i].feedback.is_empty() {
@@ -1714,6 +1890,8 @@ impl State {
                 t.viewport_dst = viewport.1;
                 t.root_draw = DrawState::of(&buffer, scale, viewport);
                 t.paced.commit_buffer(buffer);
+                t.commits += 1;
+                trace_counter("Wl.commits", Some(t.id), t.commits as i64);
                 if !t.announced {
                     self.announce(i);
                 }
@@ -2034,6 +2212,8 @@ impl State {
             let limit = frame_limit_of(t, output);
             lwarn!("toplevel {id}: view {}x{} is over the limit {}x{}; showing its top-left part", full.0, full.1, limit.0, limit.1);
         }
+        // A tree's composed frame is never taken as opaque: its parts may leave pixels clear.
+        t.posted_opaque = false;
         t.content = (origin.0, origin.1, canvas.0 as f64 / k.0, canvas.1 as f64 / k.1);
         t.shown = ((origin.0 * k.0).round() as i32, (origin.1 * k.1).round() as i32, canvas.0, canvas.1);
         let result = match t.window.as_mut() {
@@ -2294,6 +2474,8 @@ impl State {
             urgent: false,
             icon: Default::default(),
             icon_asked: false,
+            handover: Default::default(),
+            posted_opaque: false,
             feedback: Vec::new(),
             window: None,
             visible: true,
@@ -2323,6 +2505,8 @@ impl State {
             swallow_button: false,
             pointer_at: (0.0, 0.0),
             stats: CopyStats::default(),
+            commits: 0,
+            posts: 0,
             last_log: Instant::now(),
         });
     }
@@ -2631,6 +2815,20 @@ fn content_hash(t: &Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &mut 
     .flatten()
 }
 
+/// The surface's committed opaque region covers all of a `buffer` px buffer (at its buffer scale).
+fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
+    with_states(surface, |states| {
+        let mut guard = states.cached_state.get::<SurfaceAttributes>();
+        let attrs = guard.current();
+        let scale = attrs.buffer_scale.max(1);
+        let Some(region) = attrs.opaque_region.as_ref() else { return false };
+        crate::handover::region_covers(
+            region.rects.iter().map(|(kind, r)| (matches!(kind, RectangleKind::Add), r.loc.x, r.loc.y, r.size.w, r.size.h)),
+            (buffer.0 / scale, buffer.1 / scale),
+        )
+    })
+}
+
 /// Copies the shown part of `buffer` (shm or dmabuf) into the toplevel's window. Err with the
 /// platform's code when the post failed; Ok also when the buffer could not be read (logged,
 /// nothing posted, the window keeps its previous frame).
@@ -2680,6 +2878,9 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
         lwarn!("toplevel {id}: frame {}x{} is over the limit {}x{}; showing its top-left part", full.2, full.3, limit.0, limit.1);
     }
     t.buffer_size = (desc.width, desc.height);
+    // An alpha format counts as opaque when the client's opaque region covers the whole surface.
+    // Xwayland gives a depth-24 window an X format already, so the format answers for X windows.
+    t.posted_opaque = desc.format.opaque || t.shell.wl_surface().is_some_and(|surface| opaque_region_covers(&surface, (desc.width, desc.height)));
     t.shown = shown;
     t.content = logical;
     if COPY_LOG.load(Ordering::Relaxed) && t.last_log.elapsed() >= LOG_INTERVAL && t.stats.frames > 0 {

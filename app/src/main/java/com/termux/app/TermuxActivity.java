@@ -2606,6 +2606,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_SETTLE, this::flushLandedFrameSettle);
         mFrames.bind(com.termux.app.window.FrameStep.PAGE_FRONT, mPages::applyFront);
         mFrames.bind(com.termux.app.window.FrameStep.GEOMETRY, mGeometryHost::runBookedFrame);
+        mFrames.bind(com.termux.app.window.FrameStep.LINUX_LAYER, () -> {
+            if (mLinuxWindows != null) mLinuxWindows.beforeDraw();
+        });
         mPages.setHomeDefault(() -> mPaneWallController != null
             && mPaneWallController.goToHomePageOne(isVisible()));
         // The pages' glass lives in the glass service as long as the pages are registered, and
@@ -12283,6 +12286,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // The frozen pages pictures of the glass go at the same levels and when the UI hides.
         if (mLiveBackdrop != null) mLiveBackdrop.trimPages(level);
+        // A Linux window on its own layer goes back to its TextureView; the layer's buffers go.
+        if (mLinuxWindows != null) mLinuxWindows.onTrimMemory();
         // Live window residency (section 4.8): views beyond the adjacent ring, and from
         // RUNNING_LOW every place but the one in front, let go; the shells keep running.
         if (mTilingDesktop != null) {
@@ -33755,6 +33760,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mScreenOnReasons.set(com.termux.app.window.ScreenOnReasons.LINUX_WINDOW, on);
                 }
             });
+        mLinuxWindows.setLayerStage(new com.termux.app.wayland.LinuxWindowsController.LayerStage() {
+            @Override public boolean motionInFlight() {
+                com.termux.app.wall.PaneWallLayout wall =
+                    mPaneWallController == null ? null : mPaneWallController.wall();
+                return wall == null || wall.isMoving() || wall.isRevealingKeyboard()
+                    || mGeometry.isSettling() || mLayoutEditor.isActive();
+            }
+            @Override public void armBeforeDraw(boolean on) {
+                mFrames.arm(com.termux.app.window.FrameStep.LINUX_LAYER, on);
+            }
+        });
         mLinuxWindows.setWindowMenuListener(this::showLinuxWindowControls);
         mLinuxWindows.setReplayEndedListener(() -> {
             if (mTilingDesktop != null) mTilingDesktop.linuxReplayEnded();

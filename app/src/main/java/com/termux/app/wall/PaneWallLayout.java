@@ -1335,6 +1335,11 @@ public final class PaneWallLayout extends ViewGroup
         return mDragging || mSliding || mOverviewSettle != null;
     }
 
+    /** True while the keyboard's reveal swipe drives the keyboard (from its engage to its settle). */
+    public boolean isRevealingKeyboard() {
+        return mRevealTravelPx > 0;
+    }
+
     /** True while a finger is driving the wall. */
     public boolean isDragging() {
         return mDragging;

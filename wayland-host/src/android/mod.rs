@@ -13,6 +13,7 @@ mod probe;
 mod signals;
 mod source;
 mod text_input;
+mod vsync;
 mod window;
 mod xwayland;
 
@@ -191,12 +192,14 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeStop<'l>(_e
 }
 
 /// Hands the window `id` the Surface it is drawn into, or takes it away when `surface` is null.
+/// A non-zero `token` is told back once the first frame reached that Surface.
 #[no_mangle]
 pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeSetSurface<'l>(
     env: JNIEnv<'l>,
     _class: JClass<'l>,
     id: jlong,
     surface: JObject<'l>,
+    token: jint,
 ) {
     guarded("nativeSetSurface", (), || {
         let window = if surface.is_null() {
@@ -210,7 +213,7 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeSetSurface<
             }
             w
         };
-        send(Command::SetWindow { id, window });
+        send(Command::SetWindow { id, window, token });
     })
 }
 

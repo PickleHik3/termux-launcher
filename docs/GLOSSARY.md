@@ -118,7 +118,8 @@ _Avoid_: Display place, Display page, the third place, X11 page, Termux:X11 (the
 of it, but the window is the display)
 
 **X11 Display**, **Wayland Display**:
-The two ways Linux apps reach the screen, chosen under Settings › Linux apps › Display. **X11
+The two ways Linux apps reach the screen, chosen under Settings › Linux apps › Linux apps open
+in, where Wayland Display is offered as **Windows** and X11 Display as **Single screen**. **X11
 Display** is the embedded X server and its one **display window**; **Wayland Display** is the
 launcher's own compositor (`wayland-host/`, its own process), which shows each app window as a
 **Linux window**. X11 Display is the default and stays until the developer says otherwise; Wayland

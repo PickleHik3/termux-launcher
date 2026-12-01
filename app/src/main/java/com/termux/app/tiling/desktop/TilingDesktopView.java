@@ -2649,7 +2649,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * Float it is the content under the name strip: its top corners square, its press the Float's.
      */
     final class WindowFrame extends FrameLayout implements HostedFloatSlot,
-            com.termux.app.chrome.LivePicture.Reach {
+            com.termux.app.chrome.LivePicture.Reach, com.termux.app.wayland.LinuxLayerFrame {
         final long mWindowId;
         private final boolean mInFloat;
         @NonNull private final WallpaperTap mBodyTap = new WallpaperTap(mTouchSlop,
@@ -2688,6 +2688,63 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The corner radius now: Global's, clamped for a small tile. */
         private float radiusPx() {
             return WindowLook.cornerPx(mLook.cornerDp(), mDensity, getWidth(), getHeight());
+        }
+
+        // ---- promote at rest (LinuxLayerSwap): a Linux window's own layer under this frame ----
+
+        /** The wall's corner arcs over a promoted window, while the outline does not clip; null otherwise. */
+        @Nullable private View mLayerMask;
+
+        @Override public float layerCornerRadiusPx() {
+            return radiusPx();
+        }
+
+        @Override public boolean layerAtRest() {
+            Page page = null;
+            for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) {
+                if (p instanceof Page) {
+                    page = (Page) p;
+                    break;
+                }
+            }
+            return mMotion == null && !mFading && !mGapResizing && mSinkMotion == null && mSinkVeil == 0
+                && mDragWidth < 0f && (page == null || page.mStripSpring == null);
+        }
+
+        @Nullable
+        @Override public String layerCornerMaskRefusal() {
+            // A Float's name strip owns its top corners; the tab bar and the navigation rim draw over them.
+            if (mInFloat) return com.termux.app.wayland.LinuxLayerFrame.CORNERS_FLOAT;
+            if (hasTabBar() || mNavigationLook) return com.termux.app.wayland.LinuxLayerFrame.CORNERS_FRAME;
+            return null;
+        }
+
+        @Override public void setLayerCornerMask(@Nullable View mask) {
+            if (mask == mLayerMask) return;
+            View old = mLayerMask;
+            mLayerMask = mask;
+            if (old != null && old.getParent() == this) removeView(old);
+            if (mask != null) {
+                if (mask.getParent() instanceof ViewGroup) ((ViewGroup) mask.getParent()).removeView(mask);
+                addView(mask, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+            }
+            setClipToOutline(mask == null);
+            invalidate();
+        }
+
+        @NonNull @Override public View layerFrameView() {
+            return this;
+        }
+
+        /** The veil over the content: square under the outline's clip, rounded while the mask stands. */
+        private void drawVeil(@NonNull Canvas canvas, @NonNull Paint paint) {
+            if (mLayerMask == null) {
+                canvas.drawRect(0, 0, shownWidth(), shownHeight(), paint);
+            } else {
+                float r = radiusPx();
+                canvas.drawRoundRect(0, 0, shownWidth(), shownHeight(), r, r, paint);
+            }
         }
 
         @Override
@@ -2922,7 +2979,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mVeil == null) mVeil = new Paint();
                 mVeil.setStyle(Paint.Style.FILL);
                 mVeil.setColor(Color.argb(mSinkVeil, 0, 0, 0));
-                canvas.drawRect(0, 0, shownWidth(), shownHeight(), mVeil);
+                drawVeil(canvas, mVeil);
             }
             int dim = WindowLook.veilAlpha(mInFloat ? mDimFocus : mFocused, mLook.unfocusedDimPercent(),
                 mNavigationLook);
@@ -2930,7 +2987,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mVeil == null) mVeil = new Paint();
                 mVeil.setStyle(Paint.Style.FILL);
                 mVeil.setColor(Color.argb(dim, 0, 0, 0));
-                canvas.drawRect(0, 0, shownWidth(), shownHeight(), mVeil);
+                drawVeil(canvas, mVeil);
             }
             if (mNavigationLook) {
                 if (mVeil == null) mVeil = new Paint(Paint.ANTI_ALIAS_FLAG);
