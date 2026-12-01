@@ -1,5 +1,7 @@
 package com.termux.app.leader;
 
+import androidx.annotation.NonNull;
+
 import java.util.HashSet;
 import java.util.Set;
 
@@ -37,6 +39,32 @@ public final class LeaderGate {
         if (fromTerlKey) return bound ? Verdict.RUN : Verdict.DROP_TERL_MODIFIER;
         if (!terlDesktop) return Verdict.PASS;
         return bound ? Verdict.RUN : Verdict.PASS;
+    }
+
+    /**
+     * The last key event the gate was asked about, by value: a key the Display's view offered
+     * before the activity's own dispatch is not offered again when that dispatch reaches it.
+     */
+    public static final class Seen {
+        private long mDownTime = -1;
+        private long mEventTime = -1;
+        private int mAction = -1;
+        private int mKeyCode = -1;
+        private int mRepeat = -1;
+
+        public boolean sameAs(@NonNull android.view.KeyEvent event) {
+            return event.getDownTime() == mDownTime && event.getEventTime() == mEventTime
+                && event.getAction() == mAction && event.getKeyCode() == mKeyCode
+                && event.getRepeatCount() == mRepeat;
+        }
+
+        public void note(@NonNull android.view.KeyEvent event) {
+            mDownTime = event.getDownTime();
+            mEventTime = event.getEventTime();
+            mAction = event.getAction();
+            mKeyCode = event.getKeyCode();
+            mRepeat = event.getRepeatCount();
+        }
     }
 
     /** A press of {@code keyCode} ran a binding: its repeats and its release are the launcher's too. */

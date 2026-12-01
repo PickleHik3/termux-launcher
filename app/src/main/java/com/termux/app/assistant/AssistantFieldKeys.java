@@ -47,10 +47,12 @@ public final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValu
     @Override
     public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
                                      boolean shift) {
+        // The launcher's keys (a tool: key such as the space bar's palette swipe, the keyboard's
+        // own) go on to the host, as over any other window.
+        if (FieldKeys.isLauncherSide(value)) return false;
         // Nothing focused: still swallowed, so nothing reaches the terminal behind the page.
         if (target.get() == null) return true;
-        // The one field rule (FieldKeys): edit keys and Ctrl chords act on the field's own text,
-        // tool keys do nothing; the keyboard's own keys never get here.
+        // The one field rule (FieldKeys): edit keys and Ctrl chords act on the field's own text.
         switch (FieldKeys.classify(value, ctrl, alt)) {
             case EDITING:
             case CHORD:

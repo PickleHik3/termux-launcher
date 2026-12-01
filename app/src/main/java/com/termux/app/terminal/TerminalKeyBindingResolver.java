@@ -643,6 +643,35 @@ public final class TerminalKeyBindingResolver {
             || firstHolding(prefixTable == null ? null : prefixTable.get(stroke), context) != null;
     }
 
+    /**
+     * Whether the user's own bindings file binds {@code event} now (a binding, or the first stroke
+     * of a sequence), rather than a built-in default: over an app window such a stroke is the
+     * launcher's whatever its shape ({@code AppWindowStrokes}).
+     */
+    public synchronized boolean userBinds(@NonNull KeyEvent event,
+                                          @NonNull LauncherToolRegistry.ActionContext context) {
+        String stroke = strokeFor(event);
+        if (stroke == null) return false;
+        String modeName = getCurrentMode();
+        Map<String, List<Claim>> table = modeName.isEmpty() ? bindings : modalBindings.get(modeName);
+        Map<String, List<Claim>> prefixTable = modeName.isEmpty() ? prefixes : modalPrefixes.get(modeName);
+        Claim exact = firstHolding(table == null ? null : table.get(stroke), context);
+        Claim prefix = firstHolding(prefixTable == null ? null : prefixTable.get(stroke), context);
+        return (exact != null && exact.configured) || (prefix != null && prefix.configured);
+    }
+
+    /**
+     * A chord from the launcher's keyboard while an app window (the Display, a Linux window) has
+     * the keys: whether it goes to the binding table first ({@code AppWindowStrokes}). Only with
+     * the Terl desktop on; off it the app keeps every chord, as it always has.
+     */
+    public static boolean offersKeyboardChordOverAppWindow(@NonNull KeyEvent chord) {
+        if (!terlTableInForce()) return false;
+        TerminalKeyBindingResolver resolver = getInstance();
+        return com.termux.app.leader.AppWindowStrokes.offeredToLauncher(resolver.isLeaderStroke(chord),
+            true, resolver.userBinds(chord, TerminalActionDispatcher.getInstance().actionContext()));
+    }
+
     /** Whether the user's bindings file changes anything: maps, unmaps, modes or a leader. */
     public boolean hasCustomisedBindings() {
         return config.filePresent && (!config.mappings.isEmpty()

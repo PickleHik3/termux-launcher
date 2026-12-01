@@ -695,6 +695,62 @@ public class TerminalKeyEventHandlerTest {
         assertEquals(0, mHost.bindingsRan);
     }
 
+    /**
+     * The space bar's swipe up (the palette's tool key) reaches the launcher whatever window is
+     * focused: a terminal (no interceptor), the Display (its real bridge) and the Assistant (its
+     * real field keys); a Linux window's interceptor is checked in its controller's test.
+     */
+    @Test
+    public void theSpaceBarsPaletteSwipeRunsWhateverWindowIsFocused() {
+        KeyValue palette = KeyValue.makeLauncherToolKey("app.command_palette", "p", 0);
+        java.util.List<TerminalKeyEventHandler.KeyValueInterceptor> fronts = Arrays.asList(
+            null,
+            new com.termux.app.x11.X11KeyboardBridge(() -> null, () -> false),
+            new com.termux.app.assistant.AssistantFieldKeys(() -> null, field -> { }, () -> null));
+        for (TerminalKeyEventHandler.KeyValueInterceptor front : fronts) {
+            mHost.launcherTools.clear();
+            mHandler.setKeyValueInterceptor(front);
+            mHandler.key_up(palette, Pointers.Modifiers.EMPTY);
+            assertEquals(String.valueOf(front), Collections.singletonList("app.command_palette"),
+                mHost.launcherTools);
+        }
+    }
+
+    /**
+     * An app window keeps its raw chords but yields the launcher's (a leader chord, one the user
+     * bound): the interceptor is asked per chord, with the key event the bindings read.
+     */
+    @Test
+    public void aSurfaceKeepingRawChordsStillYieldsTheLaunchersChord() {
+        mHost.boundKeyCode = KeyEvent.KEYCODE_K;
+        List<KeyValue> intercepted = new ArrayList<>();
+        List<KeyEvent> asked = new ArrayList<>();
+        mHandler.setKeyValueInterceptor(new TerminalKeyEventHandler.KeyValueInterceptor() {
+            @Override public boolean interceptKeyValue(KeyValue value, boolean ctrl, boolean alt,
+                                                       boolean shift) {
+                intercepted.add(value);
+                return true;
+            }
+
+            @Override public boolean yieldsToBindings() {
+                return false;
+            }
+
+            @Override public boolean yieldsToBindings(KeyEvent chord) {
+                asked.add(chord);
+                return chord.getKeyCode() == KeyEvent.KEYCODE_K;
+            }
+        });
+
+        mHandler.key_up(KeyValue.makeCharKey('k'), mods(KeyValue.Modifier.CTRL));
+        mHandler.key_up(KeyValue.makeCharKey('j'), mods(KeyValue.Modifier.CTRL));
+
+        assertEquals(2, asked.size());
+        assertTrue(asked.get(0).isCtrlPressed());
+        assertEquals(1, mHost.bindingsRan);
+        assertEquals("the chord the surface keeps reaches it", 1, intercepted.size());
+    }
+
     @Test
     public void aTwoStrokeBindingCompletesAcrossTheInterceptor() {
         mHost.sequenceFirst = KeyEvent.KEYCODE_A;

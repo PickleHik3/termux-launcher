@@ -1078,6 +1078,55 @@ public class TilingDesktopTest {
             released + 1, paneHost.focusReleased);
     }
 
+    /**
+     * Focus moving from window to window leaves the keyboard as it was (2026-12-02): a terminal
+     * handing focus to a Display or Linux window hands it over rather than letting it go (the
+     * activity's cue to put the keyboard down), and the way back, and terminal to terminal, never
+     * let it go either.
+     */
+    @Test public void focusMovingBetweenWindowsKeepsTheKeyboard() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertTrue(desktop.focusWindow(1));
+        idle();
+        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        int released = paneHost.focusReleased;
+
+        // Terminal to terminal.
+        assertTrue(desktop.focusWindow(2));
+        idle();
+        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertEquals("terminal to terminal", released, paneHost.focusReleased);
+
+        // Terminal to Display, and back.
+        desktop.openDisplay();
+        idle();
+        assertTrue(host.display.focusedNow);
+        assertNull(host.panes.focusedHomeFloat());
+        assertEquals("terminal to Display hands focus over", 1, paneHost.handedOver);
+        assertEquals("terminal to Display", released, paneHost.focusReleased);
+        assertTrue(desktop.focusWindow(2));
+        idle();
+        assertFalse(host.display.focusedNow);
+        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertEquals("Display to terminal", released, paneHost.focusReleased);
+
+        // Terminal to a Linux window, and back.
+        desktop.linuxWindowOpened(70, "firefox", null, false);
+        idle();
+        long firefox = desktop.windowOfLinux(70);
+        assertEquals(firefox, desktop.stack().focusedWindowId());
+        assertNull(host.panes.focusedHomeFloat());
+        assertEquals("terminal to Linux window hands focus over", 2, paneHost.handedOver);
+        assertEquals("terminal to Linux window", released, paneHost.focusReleased);
+        assertTrue(desktop.focusWindow(2));
+        idle();
+        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertEquals("Linux window to terminal", released, paneHost.focusReleased);
+    }
+
     @Test public void aRestartBringsBackWorkspacesColumnsAndFocusAndReattachesTheShells() {
         TilingDesktop first = start();
         first.run(TilingInput.Command.DOWN);
@@ -3414,6 +3463,9 @@ public class TilingDesktopTest {
         /** Times the focused float let focus go: the activity puts the keyboard down on each. */
         int focusReleased;
         @Override public void onHomeFloatFocusReleased() { focusReleased++; }
+        /** Times the focused float handed focus to another window: the keyboard stays. */
+        int handedOver;
+        @Override public void onHomeFloatFocusHandedOver() { handedOver++; }
         @Override public TerminalSession createShell(String cwd) { return newShell(); }
         @Override public void configurePaneView(TerminalView view) { }
         @Override public void removeShell(TerminalSession session) { }
