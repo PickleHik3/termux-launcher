@@ -1044,6 +1044,16 @@ follow it, and it is exported to `~/.termux/material-colors.sh` and `.properties
 keyboard swatch is either dynamic (follows the palette) or pinned (an explicit colour).
 _Avoid_: theme colours, dynamic colours (the keyboard's word for an unpinned swatch)
 
+**Physical surface**:
+The one look menus, popovers and raised pills wear instead of glass: a solid tonal fill from the
+theme's surface containers (Raised: `colorSurfaceContainerHigh`; Base: `colorSurfaceContainer`), a
+1 dp lit top edge, a faint rim and a real two-layer shadow. Never see-through and never blurred, so
+widgets and the clock under it never read through. It follows light, dark, Black, Material You and
+the scheme chrome through the Material roles. Built once in `com.termux.app.chrome.surface`
+(`PhysicalSurface` the pure spec, `PhysicalSurfaceViews` to dress a view and make its rows and
+dividers); the Home menu is its first user (#484).
+_Avoid_: solid glass, opaque glass, card glass
+
 **Plank**:
 A glass surface treated as a plank on a centre pivot: it tips toward the finger and springs back.
 The dock's press reaction (`DockPlankController`) and the pages tipping under the border drag
