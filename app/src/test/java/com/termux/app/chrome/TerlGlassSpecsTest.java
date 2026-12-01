@@ -10,6 +10,7 @@ import com.termux.app.look.TerlLookStore;
 import com.termux.app.look.TerlLooks;
 import com.termux.app.look.TerlProperty;
 import com.termux.app.look.TerlSurface;
+import com.termux.app.tiling.desktop.WindowLook;
 
 import org.junit.Test;
 
@@ -30,10 +31,10 @@ public class TerlGlassSpecsTest {
         looks.setOwn(TerlSurface.WINDOWS, TerlProperty.BLUR, 12);
         TerlGlass.Worn worn = TerlGlass.resolve(TerlSurface.WINDOWS, looks);
         // The activity's two Dress callbacks call the builder with the numbers WindowLook hands them.
-        GlassStack.Spec stored = TerlGlassSpecs.window(global, 20f, null, worn.blurDp,
-            worn.opacityPercent, worn);
-        GlassStack.Spec live = TerlGlassSpecs.window(global, 20f, null, worn.blurDp,
-            worn.opacityPercent, worn);
+        GlassStack.Spec stored = WindowLook.terlGroundSpec(global, 20f, null, worn.blurDp,
+            worn.opacityPercent, worn.tintAmountPercent);
+        GlassStack.Spec live = WindowLook.terlGroundSpec(global, 20f, null, worn.blurDp,
+            worn.opacityPercent, worn.tintAmountPercent);
         for (GlassStack.Spec spec : new GlassStack.Spec[] {stored, live}) {
             assertEquals(TerlLookStore.TINT_AMOUNT_PERCENT, spec.tintStrengthPercent);
             assertEquals(44, Math.round(spec.tintAlpha * 100));
@@ -50,7 +51,8 @@ public class TerlGlassSpecsTest {
         for (TerlSurface surface : new TerlSurface[] {TerlSurface.WINDOWS, TerlSurface.SHEETS}) {
             TerlGlass.Worn worn = TerlGlass.resolve(surface, looks);
             GlassStack.Spec spec = surface == TerlSurface.WINDOWS
-                ? TerlGlassSpecs.window(global, 20f, null, worn.blurDp, worn.opacityPercent, worn)
+                ? WindowLook.terlGroundSpec(global, 20f, null, worn.blurDp, worn.opacityPercent,
+                    worn.tintAmountPercent)
                 : TerlGlassSpecs.surface(global, 20f, null, worn);
             assertEquals(40, spec.tintStrengthPercent);
             assertEquals(TerlLookStore.TINT_PRIMARY, TerlGlassSpecs.hueName(worn));

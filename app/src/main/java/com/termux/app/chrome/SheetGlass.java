@@ -24,7 +24,7 @@ public final class SheetGlass {
      * The floor on a sheet's opacity, in percent: the one place it is set, read by every sheet.
      * PROVISIONAL: the developer picks the real number on pong.
      */
-    public static final int OPACITY_FLOOR_PERCENT = 60;
+    public static final int OPACITY_FLOOR_PERCENT = com.termux.app.look.TerlGlass.SHEETS_OPACITY_FLOOR_PERCENT;
 
     private SheetGlass() {}
 

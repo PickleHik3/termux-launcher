@@ -39134,9 +39134,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.GlassStack.Spec windowGlassSpec(float radiusPx, int blurDp, int tintPercent) {
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
-        return com.termux.app.chrome.TerlGlassSpecs.window(global, radiusPx, mFancierGlassLook, blurDp,
+        return com.termux.app.tiling.desktop.WindowLook.terlGroundSpec(global, radiusPx, mFancierGlassLook, blurDp,
             tintPercent, com.termux.app.look.TerlGlass.resolve(
-                com.termux.app.look.TerlSurface.WINDOWS, terlLooks()));
+                com.termux.app.look.TerlSurface.WINDOWS, terlLooks()).tintAmountPercent);
     }
 
     /** The glass factory a window wears on either route: the chrome's in Terl's Tint colour. */

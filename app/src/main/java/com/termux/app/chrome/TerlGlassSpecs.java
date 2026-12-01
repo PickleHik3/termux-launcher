@@ -5,7 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.look.TerlGlass;
 import com.termux.app.look.TerlLookStore;
-import com.termux.app.tiling.desktop.WindowLook;
 
 /**
  * The specs Terl's glass wears, built from {@link TerlGlass.Worn} (never from v1's look grid for a
@@ -33,18 +32,6 @@ public final class TerlGlassSpecs {
                                           @NonNull TerlGlass.Worn worn) {
         return surface(global, radiusPx, fancier, worn.blurDp, worn.opacityPercent,
             worn.tintAmountPercent);
-    }
-
-    /**
-     * A window's ground spec on either route (the stored frame's, the Live picture's): one builder,
-     * so the two carry the same Blur, Opacity and tint amount, and {@link #hueName} the same hue.
-     */
-    @NonNull
-    public static GlassStack.Spec window(@NonNull ElementGlass global, float radiusPx,
-                                         @Nullable GlassRefraction.Look fancier, int blurDp,
-                                         int opacityPercent, @NonNull TerlGlass.Worn worn) {
-        return WindowLook.groundSpec(global.spec(radiusPx, fancier)
-            .withTintStrength(worn.tintAmountPercent), blurDp, opacityPercent);
     }
 
     /** The Tint colour {@code worn} mixes in, as the glass factory takes it: Auto for none. */

@@ -3,17 +3,19 @@ package com.termux.app.look;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.chrome.SheetGlass;
 
 /**
  * The one resolver every Terl glass takes its numbers from (the control bar, the sheets, windows,
  * the bar's palette): the Terl look in, what a surface wears out. Nothing here reads v1's look
  * grid. A surface wears its own Opacity and Blur only where {@link TerlSurface#acceptsOwn}
- * allows it, else the Look's; the sheets' Opacity is floored at {@link SheetGlass#OPACITY_FLOOR_PERCENT};
+ * allows it, else the Look's; the sheets' Opacity is floored at {@link #SHEETS_OPACITY_FLOOR_PERCENT};
  * the Home widgets never hold an own value and get no floor. Grain is the Blur stop's, and the
  * Tint colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
  */
 public final class TerlGlass {
+
+    /** The floor on a sheet's opacity, percent (ADR 0031 section 2); {@code SheetGlass} reads it from here. */
+    public static final int SHEETS_OPACITY_FLOOR_PERCENT = 60;
 
     private TerlGlass() { }
 
@@ -48,7 +50,7 @@ public final class TerlGlass {
 
     /** A sheet's opacity from the Look's: at or above the sheets' floor. */
     public static int sheetOpacityPercent(int lookPercent) {
-        return Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, lookPercent);
+        return Math.max(SHEETS_OPACITY_FLOOR_PERCENT, lookPercent);
     }
 
     /** What {@code surface} wears under {@code look}. */
