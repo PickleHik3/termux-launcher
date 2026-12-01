@@ -34,6 +34,15 @@ public final class WidgetEditChrome {
     /** The dock while widgets are being edited: still there, no longer the subject. */
     public static final float DOCK_ALPHA = 0.55f;
 
+    /**
+     * The dock to dim while widgets are edited: the dock actually shown, which is the Terl control
+     * bar where it is installed (v1's bars then stand down), else v1's bar.
+     */
+    @Nullable
+    public static <T> T dimmedDock(@Nullable T controlBar, @Nullable T v1Dock) {
+        return controlBar != null ? controlBar : v1Dock;
+    }
+
     /** The bar drawn for {@code handle}: {@code lengthPx} along its edge, {@code thicknessPx} across. */
     public static void handleBar(@NonNull WidgetEditPolicy.Handle handle, @NonNull RectF frame,
                                  float lengthPx, float thicknessPx, @NonNull RectF out) {

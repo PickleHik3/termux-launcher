@@ -61,10 +61,19 @@ public final class EditSession {
      * folders and widgets alike), the page dots, and the edge Home's A&#8211;Z letters stand on.
      */
     public interface Home {
+        /** The steppers' floor: a step never goes below these. */
         int MIN_COLUMNS = 3;
         int MAX_COLUMNS = 12;
         int MIN_ROWS = 3;
         int MAX_ROWS = 12;
+        /**
+         * The least the store keeps (an older grid may hold 2): what the setters and the session's
+         * Undo and Revert accept, so a stored 2 comes back exactly.
+         */
+        int STORED_MIN_COLUMNS = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS;
+        int STORED_MIN_ROWS = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_ROWS;
         /** {@link #azEdge} and {@link #setAzEdge}: the letters are not shown. */
         String AZ_OFF = "off";
         String AZ_LEFT = "left";
@@ -1223,11 +1232,11 @@ public final class EditSession {
         }
         if (value instanceof Integer && (setting.kind == Setting.Kind.COLUMNS
                 || setting.kind == Setting.Kind.LANDSCAPE_COLUMNS)) {
-            return Math.max(Home.MIN_COLUMNS, Math.min(Home.MAX_COLUMNS, (Integer) value));
+            return Math.max(Home.STORED_MIN_COLUMNS, Math.min(Home.MAX_COLUMNS, (Integer) value));
         }
         if (value instanceof Integer && (setting.kind == Setting.Kind.ROWS
                 || setting.kind == Setting.Kind.LANDSCAPE_ROWS)) {
-            return Math.max(Home.MIN_ROWS, Math.min(Home.MAX_ROWS, (Integer) value));
+            return Math.max(Home.STORED_MIN_ROWS, Math.min(Home.MAX_ROWS, (Integer) value));
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.BAR_REFLECTION) {
             return Math.max(Bar.REFLECTION_MIN, Math.min(Bar.REFLECTION_MAX, (Integer) value));

@@ -16194,7 +16194,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         mInAppKeyboard = new TermuxInAppKeyboard(new InAppKeyboardActivityHost(), mPreferences);
         // Every show and hide a person or the screen asks for runs as the keyboard's one move (#490).
-        mInAppKeyboard.setMover(this::moveKeyboardFor);
+        mInAppKeyboard.setMover(new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.Mover() {
+            @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
+                return moveKeyboardFor(show, reason);
+            }
+            @Override public boolean moving() {
+                return mKeyboardMoving;
+            }
+            @Override public boolean opening() {
+                return mKeyboardMove.opening();
+            }
+        });
         // Under the Terl switch the keyboard's glass tint is Terl's Tint colour.
         mInAppKeyboard.setTintHue(stored -> terlKeyboardLook().tintHue(stored));
         // And its keys' corners follow Global's Corners.
@@ -16834,7 +16844,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences == null) return;
                 mPreferences.setTerlBarReadingDetail(detail);
                 applyBarReadingDetail();
-        applyBarDeck();
             }
 
             @Override public boolean reading() {
@@ -17243,7 +17252,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 PlaceLayoutStore store = placeLayoutStore();
                 if (store == null) return;
                 store.setWidgetColumns(PlaceOrientation.PORTRAIT,
-                    Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
+                    Math.max(STORED_MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
                 applyGridChangeRestorably();
             }
 
@@ -17256,7 +17265,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 PlaceLayoutStore store = placeLayoutStore();
                 if (store == null) return;
                 store.setWidgetRows(PlaceOrientation.PORTRAIT,
-                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                    Math.max(STORED_MIN_ROWS, Math.min(MAX_ROWS, rows)));
                 applyGridChangeRestorably();
             }
 
@@ -17275,7 +17284,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (store == null) return;
                 if (columns == null) store.clearLandscapeWidgetColumns();
                 else store.setWidgetColumns(PlaceOrientation.LANDSCAPE,
-                    Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
+                    Math.max(STORED_MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
                 applyGridChangeRestorably();
             }
 
@@ -17290,7 +17299,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (store == null) return;
                 if (rows == null) store.clearLandscapeWidgetRows();
                 else store.setWidgetRows(PlaceOrientation.LANDSCAPE,
-                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                    Math.max(STORED_MIN_ROWS, Math.min(MAX_ROWS, rows)));
                 applyGridChangeRestorably();
             }
 
@@ -28019,7 +28028,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mInAppKeyboard == null) return;
         boolean wanted = restWantsKeyboard(page);
-        if (mInAppKeyboard.isVisible() == wanted) return;
+        if (mInAppKeyboard.isHeadingUp() == wanted) return;
         if (wanted) {
             mInAppKeyboard.show(page == com.termux.app.page.PageKind.TERMINAL
                 ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TERMINAL_TAP
@@ -33005,7 +33014,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // In mouse mode the keyboard view is up either way, as the pad's frame; what the
                 // policy is asking is whether a keyboard is the thing on screen.
                 if (mTouchpad.isDisplayTouchpadFrame()) return mFrameContent.isKeyboardContent();
-                return mInAppKeyboard != null && mInAppKeyboard.isVisible();
+                // A keyboard closing in its move is down already as far as focus is concerned.
+                return mInAppKeyboard != null && mInAppKeyboard.isHeadingUp();
             }
         });
         page.setTapListener(new com.termux.app.x11.X11PaneFrame.TapListener() {
@@ -33764,8 +33774,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     mTerminalWidgets.onWidgetEditing(editing);
                     // The dock stays, dimmed: the widgets are the subject while they are edited.
-                    if (mSuggestionBarView != null) {
-                        mSuggestionBarView.setAlpha(editing
+                    View dock = com.termux.app.launcher.widget.WidgetEditChrome.dimmedDock(
+                        mControlBar == null ? null : mControlBar.view(), mSuggestionBarView);
+                    if (dock != null) {
+                        dock.setAlpha(editing
                             ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
                     }
                 }
@@ -39407,6 +39419,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
         applyBarReadingDetail();
         applyBarStatusPlace();
+        // The stored Apps per page and Reflection (#501), from the first frame after each start.
+        applyBarDeck();
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
@@ -40419,9 +40433,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.UP) {
                 if (mInAppKeyboard.isTurnedOff()) mInAppKeyboard.setTurnedOff(false);
                 // One move where the keyboard can travel (#490); else at once, as before.
-                if (!mInAppKeyboard.isVisible()) mInAppKeyboard.show(
+                if (!mInAppKeyboard.isHeadingUp()) mInAppKeyboard.show(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
-            } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isVisible()) {
+            } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isHeadingUp()) {
                 mInAppKeyboard.hide(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             }

@@ -611,15 +611,16 @@ public final class SettingDeclarations {
             "the keys are in the wrong place");
 
     /**
-     * Under the Terl desktop, whether the control bar's reading slot stands (#428); on by default.
-     * Its row comes with the Control bar card (#452); until the switch-over it is not offered by
-     * the Assistant, as {@link #TERL_DESKTOP} is not.
+     * The old Reading switch (#428), kept so scripts and terl.conf lines still work: an alias of
+     * {@link #BAR_STATUS_PLACE} (#492) that {@code SettingAliases} reads and writes. Off hides
+     * status and keeps its last place; on puts it back there; it reads off exactly while status is
+     * hidden. Not offered by the Assistant, as {@link #TERL_DESKTOP} is not.
      */
     @NonNull
     public static final SettingDeclaration BAR_READING = SettingDeclaration.bool(
         "bar.reading", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_READING,
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING, SettingRefresh.RESTYLE).described("Reading",
-        "Shows one reading (CPU, GPU, memory, battery, weather or media) at the end of the bar's top row.")
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING, SettingRefresh.RESTYLE).described("Status shown",
+        "Shows status where it last stood, or hides it. Status says where.")
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
     /**
@@ -648,7 +649,8 @@ public final class SettingDeclarations {
         Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
         TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
         "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
-        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs");
+        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
+        .notOffered();
 
     /**
      * How many apps a page of the dock's app row holds (#501); 0 is as many as fit, and a number is
@@ -660,7 +662,7 @@ public final class SettingDeclarations {
         TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE, TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, 1,
         TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE, SettingRefresh.RESTYLE).described("Apps per page",
         "How many apps each page of the dock holds; 0 fits as many as the dock has room for.")
-        .saidAs("fewer apps in the dock", "show five apps in the dock");
+        .saidAs("fewer apps in the dock", "show five apps in the dock").notOffered();
 
     /**
      * Where status stands (#492): in the dock, on top under Android's status bar, or hidden. The
@@ -700,6 +702,18 @@ public final class SettingDeclarations {
         "The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush.")
         .saidAs("windows are too close together", "make the bar flush",
             "the bar floats too far from the edge").notOffered();
+
+    /**
+     * The control bar's own margin before #499 folded it into the one Margin: a retired id that
+     * {@code SettingAliases} answers as {@link #WINDOWS_GAP}, so an old terl.conf or Copy as config
+     * line still applies. Not in {@link #ALL}: nothing lists, exports or offers it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
+        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
+        TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        "The same Margin as windows.gap.").notOffered();
 
     /** Whether the focused window wears a rim (#423). */
     @NonNull

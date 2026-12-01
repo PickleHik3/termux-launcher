@@ -25,6 +25,14 @@ public class WidgetEditChromeTest {
         + 2f * WidgetEditChrome.PILL_PAD_DP;
     private static final RectF SCREEN = new RectF(0f, 0f, 412f, 800f);
 
+    @Test public void theDimmedDockIsTheOneShown() {
+        // Under Terl the control bar is the dock and v1's bars stand down.
+        assertEquals("bar", WidgetEditChrome.dimmedDock("bar", "v1"));
+        // Without it, v1's bar is the dock.
+        assertEquals("v1", WidgetEditChrome.dimmedDock(null, "v1"));
+        assertNull(WidgetEditChrome.dimmedDock(null, null));
+    }
+
     @Test public void aHandleIsGrabbedAnywhereInItsFortyEightDpSquare() {
         RectF frame = new RectF(100f, 200f, 300f, 400f);
         // The bar is 7 dp thick, the square 48: 23 dp out from the edge still takes it.

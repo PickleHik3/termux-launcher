@@ -63,7 +63,11 @@ public final class SettingsRegistry {
         mDeclarations = declarations;
         mAdapters = adapters;
         mVeto = veto;
+        mAliases = new SettingAliases(stores, this);
     }
+
+    /** The retired ids that still read and write the setting they were folded into. */
+    @NonNull private final SettingAliases mAliases;
 
     /** The declaration {@code id} names, or null for an unknown id. */
     @Nullable
@@ -76,6 +80,10 @@ public final class SettingsRegistry {
         if (id == null) return null;
         SettingDeclaration own = mIndex.get(id);
         if (own != null) return own;
+        // A retired id answers only where the setting it stands for is declared.
+        SettingDeclaration alias = mAliases.declaration(id);
+        if (alias == SettingDeclarations.BAR_MARGIN && mIndex.containsKey(SettingDeclarations.WINDOWS_GAP.id))
+            return alias;
         for (SettingAdapter adapter : mAdapters) {
             SettingDeclaration adapted = adapter.declaration(id);
             if (adapted != null) return adapted;
@@ -86,11 +94,19 @@ public final class SettingsRegistry {
     /** The adapter answering for {@code declaration}, or null when the registry's own does. */
     @Nullable
     private SettingAdapter adapterOf(@NonNull SettingDeclaration declaration) {
+        if (mAliases.declaration(declaration.id) == declaration) return mAliases;
         if (mIndex != null && mIndex.get(declaration.id) == declaration) return null;
         for (SettingAdapter adapter : mAdapters) {
             if (adapter.declaration(declaration.id) != null) return adapter;
         }
         return null;
+    }
+
+    /** {@code declaration}'s value as text, through its adapter or alias when it has one. */
+    @NonNull
+    private String valueOf(@NonNull SettingDeclaration declaration) {
+        SettingAdapter adapter = adapterOf(declaration);
+        return adapter == null ? read(declaration) : adapter.get(declaration);
     }
 
     /** The current value of {@code id} as text, or null for an unknown id. */
@@ -261,7 +277,7 @@ public final class SettingsRegistry {
     @NonNull
     public List<Entry> list() {
         List<Entry> entries = new ArrayList<>(mDeclarations.size());
-        for (SettingDeclaration each : mDeclarations) entries.add(new Entry(each, read(each)));
+        for (SettingDeclaration each : mDeclarations) entries.add(new Entry(each, valueOf(each)));
         for (SettingAdapter adapter : mAdapters) {
             for (SettingDeclaration each : adapter.declarations())
                 entries.add(new Entry(each, adapter.get(each)));
@@ -278,7 +294,7 @@ public final class SettingsRegistry {
     public List<Entry> exported() {
         List<Entry> entries = new ArrayList<>();
         for (SettingDeclaration each : mDeclarations) {
-            if (each.exported) entries.add(new Entry(each, read(each)));
+            if (each.exported) entries.add(new Entry(each, valueOf(each)));
         }
         for (SettingAdapter adapter : mAdapters) {
             for (SettingDeclaration each : adapter.declarations()) {
@@ -297,7 +313,7 @@ public final class SettingsRegistry {
     public List<Entry> exportedForFile() {
         List<Entry> entries = new ArrayList<>();
         for (SettingDeclaration each : mDeclarations) {
-            if (each.exported) entries.add(new Entry(each, read(each)));
+            if (each.exported) entries.add(new Entry(each, valueOf(each)));
         }
         for (SettingAdapter adapter : mAdapters) {
             for (SettingDeclaration each : adapter.declarations()) {

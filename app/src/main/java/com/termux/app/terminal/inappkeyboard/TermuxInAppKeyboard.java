@@ -120,6 +120,19 @@ public final class TermuxInAppKeyboard {
      */
     public interface Mover {
         boolean move(boolean show, @NonNull Enum<?> reason);
+
+        /**
+         * Whether a move is running: the keyboard is still visible while it closes, so a show then
+         * has to reach the mover to turn it round, and a hide during an opening move likewise.
+         */
+        default boolean moving() {
+            return false;
+        }
+
+        /** Which way the running move heads: true up, false down. Read only while {@link #moving()}. */
+        default boolean opening() {
+            return false;
+        }
     }
 
     @Nullable private Mover mMover;
@@ -343,6 +356,15 @@ public final class TermuxInAppKeyboard {
 
     public boolean isVisible() {
         return mEnabled && mVisible && !mExternalTextInputActive;
+    }
+
+    /**
+     * Where the keyboard is going: up while a move opens it, down while one closes it, else
+     * {@link #isVisible()}. A show-or-hide choice reads this, so an ask during a move turns it round.
+     */
+    public boolean isHeadingUp() {
+        if (mMover != null && mMover.moving()) return mEnabled && mMover.opening();
+        return isVisible();
     }
 
     public boolean isSystemImeSuppressed() {
@@ -619,7 +641,7 @@ public final class TermuxInAppKeyboard {
             return;
         if (!gateForHardwareKeyboard(reason))
             return;
-        if (mMover != null && !isVisible() && mMover.move(true, reason))
+        if (mMover != null && (!isVisible() || mMover.moving()) && mMover.move(true, reason))
             return;
         Trace.beginSection("Keyboard.show");
         try {
@@ -705,7 +727,7 @@ public final class TermuxInAppKeyboard {
             return;
         if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED)
             return;
-        if (mMover != null && isVisible() && mMover.move(false, reason))
+        if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason))
             return;
         Trace.beginSection("Keyboard.hide");
         try {
@@ -761,7 +783,8 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed)
             return;
         mLastToggleReason = Objects.requireNonNull(reason, "reason");
-        if (mVisible)
+        // During a move, the way it heads: a toggle within a close brings the keyboard back.
+        if (mMover != null && mMover.moving() ? mMover.opening() : mVisible)
             hide(HideReason.KEYBOARD_ACTION);
         else
             show(ShowReason.KEYBOARD_ACTION);

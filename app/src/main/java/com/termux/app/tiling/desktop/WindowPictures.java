@@ -14,7 +14,6 @@ import androidx.annotation.Nullable;
 import java.util.ArrayDeque;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
-import java.util.function.LongConsumer;
 
 /**
  * Takes the window pictures (Terl spec B) into a {@link WindowPictureStore}: a window is queued
@@ -44,7 +43,6 @@ public final class WindowPictures {
     @NonNull private final IntSupplier mFront;
     @NonNull private final ArrayDeque<long[]> mQueue = new ArrayDeque<>();
     @NonNull private final Canvas mCanvas = new Canvas();
-    @Nullable private LongConsumer mArrival;
     private boolean mPosted;
 
     @NonNull private final Runnable mDrain = new Runnable() {
@@ -87,11 +85,6 @@ public final class WindowPictures {
         mFrames = frames;
         mBusy = busy;
         mFront = front;
-    }
-
-    /** Hears each picture as it arrives (the Switcher shows it). */
-    public void setArrival(@Nullable LongConsumer arrival) {
-        mArrival = arrival;
     }
 
     /** Window {@code windowId}'s picture, or null. */
@@ -185,8 +178,6 @@ public final class WindowPictures {
             return false;
         }
         mStore.put(windowId, place, bitmap, mFront.getAsInt());
-        LongConsumer arrival = mArrival;
-        if (arrival != null && mStore.get(windowId) == bitmap) arrival.accept(windowId);
         return true;
     }
 

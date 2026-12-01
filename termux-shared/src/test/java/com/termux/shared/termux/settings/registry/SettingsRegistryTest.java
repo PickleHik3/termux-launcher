@@ -188,4 +188,12 @@ public class SettingsRegistryTest {
         assertNull(store.getString("terminal_contrast_level"));
         assertNull(store.getString("night-mode"));
     }
+
+    @Test
+    public void theDocksTerlOnlySettingsAreNotOfferedUntilTheSwitchOver() {
+        for (SettingDeclaration each : SettingDeclarations.ALL) {
+            if (each.id.startsWith("bar.") || each.id.startsWith("windows."))
+                assertTrue(each.id + " is Terl-only", !each.mayOffer);
+        }
+    }
 }
