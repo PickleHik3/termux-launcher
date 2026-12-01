@@ -7197,6 +7197,24 @@ public class TerminalPaneController {
             // back on screen.
             if (!offScreen) onTerminalPlaceShown();
         }
+        if ((changed & com.termux.app.wall.WallPose.COVERED) != 0) {
+            // A Linux window over the Terminal page: its panes cannot be seen, the same boolean
+            // that pauses their kitty animation (TerminalView#setPaneHiddenBy).
+            boolean covered = pose.terminalCovered();
+            for (TerminalView view : getVisiblePaneViews()) {
+                view.setPaneHiddenBy(TerminalView.HIDDEN_BY_LINUX_WINDOW, covered);
+            }
+        }
+    }
+
+    /**
+     * Overview is fully open over the pages (they are alpha 0 under it), or starts closing or is
+     * part way in. Every pane the launcher holds is told, a Terl window's too.
+     */
+    public void setOverviewCoversPages(boolean covers) {
+        for (TerminalView view : mPaneViews.values()) {
+            view.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, covers);
+        }
     }
 
     private void applyAttentionHold() {

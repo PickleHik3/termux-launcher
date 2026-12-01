@@ -35716,6 +35716,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mOverview == null) {
             mOverview = new com.termux.app.overview.OverviewController(this,
                 new com.termux.app.overview.OverviewController.Host() {
+                    @Override public void onPagesCovered(boolean covered) {
+                        if (mPaneController != null) mPaneController.setOverviewCoversPages(covered);
+                    }
                     @Override @NonNull public com.termux.app.wall.pageswitch.PageBarModel wall() {
                         return pageBarModel();
                     }

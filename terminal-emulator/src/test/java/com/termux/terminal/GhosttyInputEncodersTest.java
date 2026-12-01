@@ -306,6 +306,56 @@ public class GhosttyInputEncodersTest extends TerminalTestCase {
         assertEquals("", mOutput.getOutputAndClear());
     }
 
+    // ---- visibility reports (mode 2033) -------------------------------------------------------
+
+    /** The script both engines run; each step is fed to the emulator, then its output is collected. */
+    private static final Object[][] VISIBILITY_SCRIPT = {
+        {Boolean.FALSE, null},           // hidden, mode off: silent
+        {Boolean.TRUE, null},
+        {null, "\033[?2033$p"},          // DECRQM off
+        {null, "\033[?2033h"},           // enable while visible
+        {null, "\033[?2033$p"},          // DECRQM on
+        {Boolean.TRUE, null},            // repeat: silent
+        {Boolean.FALSE, null},           // hide
+        {Boolean.FALSE, null},           // repeat: silent
+        {null, "\033[?2033h"},           // enable again while hidden
+        {null, "\033[?998n"},            // one-shot query while hidden
+        {Boolean.TRUE, null},            // show
+        {null, "\033[?2033l"},
+        {Boolean.FALSE, null},           // mode off: silent
+        {null, "\033[?998n"},            // query answers with the mode off
+        {null, "\033c\033[?998n"},       // a reset keeps the host's state
+        {null, "\033[?2033h"},           // enable after the reset, still hidden
+    };
+
+    private String runVisibilityScript(TerminalEmulator emulator) {
+        StringBuilder log = new StringBuilder();
+        for (Object[] step : VISIBILITY_SCRIPT) {
+            if (step[0] != null) emulator.onVisibilityChanged((Boolean) step[0]);
+            if (step[1] != null) enterStringOn(emulator, (String) step[1]);
+            log.append(mOutput.getOutputAndClear().replace("\033", "E")).append('|');
+        }
+        return log.toString();
+    }
+
+    private static final String VISIBILITY_EXPECTED = "||E[?2033;2$y|E[?999;1n|E[?2033;1$y||E[?999;2n||"
+        + "E[?999;2n|E[?999;2n|E[?999;1n|||E[?999;2n|E[?999;2n|E[?999;2n|";
+
+    public void testVisibilityReportsOnTheFastEngine() {
+        if (!hostLibrary()) return;
+        assertEquals(VISIBILITY_EXPECTED, runVisibilityScript(fastEmulator(80, 24)));
+    }
+
+    /** The engines must not drift: one script, one transcript. */
+    public void testVisibilityReportsMatchAcrossEngines() {
+        if (!hostLibrary()) return;
+        withTerminalSized(80, 24);
+        String java = runVisibilityScript(mTerminal);
+        String fast = runVisibilityScript(fastEmulator(80, 24));
+        assertEquals(fast, java);
+        assertEquals(VISIBILITY_EXPECTED, java);
+    }
+
     // ---- the property -----------------------------------------------------------------------
 
     public void testPropertyJavaKeepsTheJavaEncodersOnFast() {

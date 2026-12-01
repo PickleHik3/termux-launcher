@@ -7,7 +7,7 @@ import androidx.annotation.Nullable;
  * {@code R.drawable.ic_cursor_<name>} (busy and progress step through eight frames,
  * {@code ic_cursor_<name>_0..7}, every {@link #FRAME_MS} while they show). Each has a hotspot, the
  * point that clicks, in the drawable's {@link #VIEWPORT}-unit viewport; {@link #hotspotPx} scales it
- * to the {@link #SIZE_DP} drawable. The table is the cursor set's own ({@code hotspots.json}).
+ * to the drawn size ({@link #sizeDp}). The table is the cursor set's own ({@code hotspots.json}).
  */
 public enum CursorShape {
     DEFAULT(3f, 2f),
@@ -29,8 +29,12 @@ public enum CursorShape {
 
     /** The drawables' viewport, in units. */
     public static final float VIEWPORT = 24f;
-    /** The drawables' size, in dp. */
-    public static final float SIZE_DP = 20f;
+    /** The largest the cursor draws, in dp (on a large screen). */
+    public static final float MAX_SIZE_DP = 20f;
+    /** The size on a phone, and the smallest it draws, in dp. */
+    public static final float MIN_SIZE_DP = 10f;
+    /** The smallest width, in dp, at which the cursor draws {@link #MIN_SIZE_DP} (a 1080 px phone at 420 dpi). */
+    public static final float PHONE_SMALLEST_WIDTH_DP = 411f;
     /** How long one frame of an animated shape shows, in ms. */
     public static final long FRAME_MS = 100L;
 
@@ -54,9 +58,18 @@ public enum CursorShape {
         return frames > 1;
     }
 
-    /** A viewport coordinate as px on the drawn cursor at {@code density}. */
-    public static float hotspotPx(float viewportUnits, float density) {
-        return viewportUnits / VIEWPORT * SIZE_DP * density;
+    /**
+     * The cursor's size in dp on a display whose smallest width is {@code smallestWidthDp}: the
+     * phone size at a phone's width, growing in proportion with it, never past {@link #MAX_SIZE_DP}.
+     */
+    public static float sizeDp(float smallestWidthDp) {
+        float size = MIN_SIZE_DP * smallestWidthDp / PHONE_SMALLEST_WIDTH_DP;
+        return Math.max(MIN_SIZE_DP, Math.min(MAX_SIZE_DP, size));
+    }
+
+    /** A viewport coordinate as px on the cursor drawn {@code sizePx} wide. */
+    public static float hotspotPx(float viewportUnits, float sizePx) {
+        return viewportUnits / VIEWPORT * sizePx;
     }
 
     /** The frame showing {@code elapsedMs} after the shape appeared; 0 for a still shape. */

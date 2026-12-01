@@ -17,6 +17,20 @@ final class LayersUnderOverview {
     @NonNull private final View[] mLayers = new View[2];
     @NonNull private final float[] mRestAlpha = new float[2];
     private boolean mHeld;
+    /** Whether the pages are fully hidden under Overview now; the listener hears it change. */
+    private boolean mCovering;
+    @Nullable private java.util.function.Consumer<Boolean> mCoverListener;
+
+    /** Hears whether the pages are fully hidden (true) or at least partly shown (false), on change only. */
+    void setCoverListener(@Nullable java.util.function.Consumer<Boolean> listener) {
+        mCoverListener = listener;
+    }
+
+    private void covering(boolean covering) {
+        if (covering == mCovering) return;
+        mCovering = covering;
+        if (mCoverListener != null) mCoverListener.accept(covering);
+    }
 
     /** Overview opens: remember each layer's alpha and hide it. A null layer is skipped. */
     void hide(@Nullable View pages, @Nullable View chrome) {
@@ -24,6 +38,8 @@ final class LayersUnderOverview {
         for (View layer : mLayers) {
             if (layer != null) layer.setAlpha(0f);
         }
+        // Only the pages hidden too count: the stack Overview hides the chrome alone.
+        if (pages != null) covering(true);
     }
 
     /**
@@ -33,6 +49,7 @@ final class LayersUnderOverview {
      */
     void showUnder(@Nullable View pages, @Nullable View chrome, float chromeShown) {
         hold(pages, chrome);
+        covering(false);
         if (mLayers[0] != null) mLayers[0].setAlpha(mRestAlpha[0]);
         if (mLayers[1] != null) {
             float shown = Math.max(0f, Math.min(1f, chromeShown));
@@ -56,6 +73,7 @@ final class LayersUnderOverview {
     void restore() {
         if (!mHeld) return;
         mHeld = false;
+        covering(false);
         for (int i = 0; i < mLayers.length; i++) {
             View layer = mLayers[i];
             mLayers[i] = null;

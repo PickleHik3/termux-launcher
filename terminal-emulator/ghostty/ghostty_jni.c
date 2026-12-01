@@ -105,6 +105,7 @@ static const struct { uint16_t mode; int bit; } MODE_BITS[] = {
     {2026, 1 << 13}, // synchronized output
     {5522, 1 << 14}, // paste events
     {9, 1 << 15},    // X10 mouse
+    {2033, 1 << 16}, // visibility reports
 };
 
 typedef struct {
@@ -122,6 +123,7 @@ typedef struct {
     jmethodID on_reply;
     jmethodID on_clipboard;
     jmethodID on_event;
+    bool hidden;  // the pane cannot be seen; set from Java, DSR 998 and mode 2033 reports say 2 instead of 1
     bool dark;  // the colour scheme DSR 996 answers with; set from Java, read in on_color_scheme
     uint8_t* xtversion;  // our XTVERSION name, owned here for the terminal's life
     size_t xtversion_len;
@@ -244,6 +246,13 @@ static void on_write_pty(GhosttyTerminal t, void* ud, const uint8_t* data, size_
         return;
     }
     if (c == NULL || c->env == NULL || c->sink == NULL || len == 0 || len > (1u << 24)) return;
+    // The library always answers "visible" (it has no setter); while the pane is hidden the
+    // enable-time report, a re-enable and DSR 998 all say "not visible" instead.
+    static const uint8_t visible_report[] = "\x1b[?999;1n";
+    static const uint8_t hidden_report[] = "\x1b[?999;2n";
+    if (c->hidden && len == sizeof(visible_report) - 1 && memcmp(data, visible_report, len) == 0) {
+        data = hidden_report;
+    }
     JNIEnv* env = c->env;
     jbyteArray arr = (*env)->NewByteArray(env, (jsize) len);
     if (arr == NULL) { clear_exception(env); return; }
@@ -908,6 +917,28 @@ JNIEXPORT jbyteArray JNICALL Java_com_termux_terminal_GhosttyNative_nativeSetCol
     jbyteArray arr = (*env)->NewByteArray(env, (jsize) n);
     if (arr == NULL) { clear_exception(env); return NULL; }
     (*env)->SetByteArrayRegion(env, arr, 0, (jsize) n, (const jbyte*) buf);
+    return arr;
+}
+
+// Store whether the pane can be seen; when it changed and mode 2033 is set, return the report
+// (CSI ? 999 ; 1|2 n), else null. The library has no visibility encoder, so the bytes are literals.
+JNIEXPORT jbyteArray JNICALL Java_com_termux_terminal_GhosttyNative_nativeSetVisible(JNIEnv* env, jclass cls, jlong h, jboolean visible) {
+    (void) cls;
+    Core* c = core_of(h);
+    if (c == NULL) return NULL;
+    bool hidden = visible ? false : true;
+    if (hidden == c->hidden) return NULL;
+    c->hidden = hidden;
+    GhosttyTerminalModeConfig cfg = {.mode = GHOSTTY_MODE_REPORT_VISIBILITY, .value = false};
+    if (ghostty_terminal_get(c->term, GHOSTTY_TERMINAL_DATA_MODE, &cfg) != GHOSTTY_SUCCESS || !cfg.value)
+        return NULL;
+    static const jbyte visible_report[] = {0x1b, '[', '?', '9', '9', '9', ';', '1', 'n'};
+    jbyte report[sizeof(visible_report)];
+    memcpy(report, visible_report, sizeof(report));
+    if (hidden) report[7] = '2';
+    jbyteArray arr = (*env)->NewByteArray(env, (jsize) sizeof(report));
+    if (arr == NULL) { clear_exception(env); return NULL; }
+    (*env)->SetByteArrayRegion(env, arr, 0, (jsize) sizeof(report), report);
     return arr;
 }
 

@@ -51,6 +51,11 @@ public final class OverviewController implements OverlayRegistry.Overlay {
 
     /** The launcher's side: what the wall is, how it travels, and the look. */
     public interface Host {
+        /**
+         * The pages are fully hidden under Overview ({@code covered}), or at least partly shown
+         * again: part way in, or the Home exit has started. Their panes cannot be seen while covered.
+         */
+        default void onPagesCovered(boolean covered) { }
         @NonNull PageBarModel wall();
         @NonNull PageSwitchTargets.Navigator navigator();
         @NonNull OverviewLook look();
@@ -356,6 +361,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
     public OverviewController(@NonNull Activity activity, @NonNull Host host) {
         mActivity = activity;
         mHost = host;
+        mUnder.setCoverListener(host::onPagesCovered);
     }
 
     /** Opens Overview, or closes it when it is up: the session chip's tap. */
