@@ -188,52 +188,50 @@ public class CommandPaletteControlBarTest {
 
         // The space-bar swipe, the chords and the context menu all come through here
         // (TerminalActionDispatcher's app.command_palette).
-        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        palette.toggle();
 
         assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
         assertEquals(CommandPaletteTerlSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
 
-        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        palette.toggle();
         assertFalse(palette.isOpen());
         palette.dismissImmediately();
     }
 
     @Test
-    public void underTerlTheHomeDoorsOpenTheBarsPaletteWithWhatWasTyped() {
+    public void underTerlTheDoorsThatTypeOpenThePaletteWithWhatWasTyped() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         RecordingTerlHost terl = new RecordingTerlHost();
         terl.desktop = true;
         palette.setTerlHost(terl);
 
-        palette.openFromField("fi", true);
+        palette.open("fi");
         assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
         assertEquals("fi", palette.query());
         palette.dismissImmediately();
 
-        palette.showHomeOverlay(false);
+        palette.open();
         assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
         palette.dismissImmediately();
 
-        assertTrue(palette.openHomeWithTypedText("g"));
-        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
+        assertTrue(palette.openWithTypedText("g"));
         assertEquals("g", palette.query());
         palette.dismissImmediately();
     }
 
     @Test
-    public void offTerlEachDoorKeepsItsOwnPalette() {
+    public void offTerlTheDoorsOpenTheSamePaletteOnItsOwnGlass() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
         palette.setTerlHost(new RecordingTerlHost());
 
-        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        palette.toggle();
 
         assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteContext.TERMINAL, context(palette));
+        assertEquals(CommandPaletteTerlSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
+        assertFalse("no bar to stand in: its own glass",
+            (Boolean) ReflectionHelpers.getField(palette, "mBarGlass"));
         palette.dismissImmediately();
     }
 
@@ -247,16 +245,15 @@ public class CommandPaletteControlBarTest {
 
         terl.front = CommandPaletteDoor.Front.DISPLAY;
         // The space-bar swipe's tool, as the in-app keyboard over the Display hands it on.
-        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        palette.toggle();
         assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteContext.CONTROL_BAR, context(palette));
         typeAndEnter(palette, "zqxjvwq");
         assertFalse(palette.isOpen());
         assertEquals("no shell is asked for, so nothing is written behind the Display", 0,
             host.sessionAsks);
 
         terl.front = CommandPaletteDoor.Front.TERMINAL;
-        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        palette.toggle();
         typeAndEnter(palette, "zqxjvwq");
         assertEquals("over a terminal pane the query goes to its shell", 1, host.sessionAsks);
     }
@@ -276,13 +273,13 @@ public class CommandPaletteControlBarTest {
         terl.front = CommandPaletteDoor.Front.TERMINAL;
         palette.setTerlHost(terl);
 
-        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        palette.toggle();
         assertTrue("a terminal pane in front lists the terminal's own actions",
             terminalOnlyRows(palette) > 0);
         palette.dismissImmediately();
 
         terl.front = CommandPaletteDoor.Front.DISPLAY;
-        TerminalCommandPalette.show(palette, CommandPaletteContext.TERMINAL);
+        palette.toggle();
         assertTrue(palette.isOpen());
         assertEquals("nothing over the Display acts on the hidden terminal", 0,
             terminalOnlyRows(palette));
@@ -298,10 +295,6 @@ public class CommandPaletteControlBarTest {
             if (tool != null && tool.terminalOnly) count++;
         }
         return count;
-    }
-
-    private static CommandPaletteContext context(TerminalCommandPaletteController palette) {
-        return ReflectionHelpers.getField(palette, "mContext");
     }
 
     private static float target(TerminalCommandPaletteController palette) {

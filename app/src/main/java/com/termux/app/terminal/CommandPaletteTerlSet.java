@@ -24,7 +24,7 @@ import java.util.Map;
 
 /**
  * The rows the palette leads with when the Terl control bar's search opens it
- * ({@link CommandPaletteContext#CONTROL_BAR}, #435): with nothing typed an All apps row, then
+ * (#435): with nothing typed an All apps row, then
  * Terminal (Terminal itself, then the launcher's Assistant), Linux apps (Display among them, as in
  * the drawer) and Android apps; typing filters all three with the drawer's ranking, drops All apps,
  * and offers Edit look for "edit" or "appearance". Each app row says at its end what a tap does
@@ -208,7 +208,7 @@ final class CommandPaletteTerlSet {
     static String categoryOf(@NonNull Section section) {
         switch (section) {
             case TERMINAL: return CATEGORY_TERMINAL;
-            case LINUX: return CommandPaletteHomeSet.CATEGORY_LINUX_APPS;
+            case LINUX: return TerminalCommandPalette.CATEGORY_LINUX_APPS;
             case ANDROID: return CATEGORY_ANDROID_APPS;
             default: return CATEGORY_LEAD;
         }

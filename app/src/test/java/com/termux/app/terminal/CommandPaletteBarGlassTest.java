@@ -43,7 +43,7 @@ public class CommandPaletteBarGlassTest {
     @Test
     public void openingAsksTheBarForTheWantedHeightAndWearsNoGlassOfItsOwn() {
         Fixture f = new Fixture();
-        f.palette.toggleFromBar();
+        f.palette.toggle();
 
         assertTrue(f.palette.isOpen());
         assertEquals("one request on open", 1, f.terl.asked.size());
@@ -60,7 +60,7 @@ public class CommandPaletteBarGlassTest {
     @Test
     public void theContentFollowsTheBarsRowWhenItSettlesAfterTheOpen() {
         Fixture f = new Fixture();
-        f.palette.toggleFromBar();
+        f.palette.toggle();
         // Opened from a Workspace: the bar settles from its two rows into the one row, its row
         // top a row lower than when the palette placed itself.
         int row = Math.round(52f * f.paletteHost.getResources().getDisplayMetrics().density);
@@ -81,7 +81,7 @@ public class CommandPaletteBarGlassTest {
     @Test
     public void typingRetargetsTheBarWithoutAskingMoreThanOncePerChange() {
         Fixture f = new Fixture();
-        f.palette.toggleFromBar();
+        f.palette.toggle();
         int before = f.terl.asked.size();
         float opened = f.terl.last();
 
@@ -99,7 +99,7 @@ public class CommandPaletteBarGlassTest {
     @Test
     public void closingSendsZeroAndNothingStaysDrawnOnceItLands() {
         Fixture f = new Fixture();
-        f.palette.toggleFromBar();
+        f.palette.toggle();
         f.palette.collapse();
 
         assertEquals("the close is the morph back", 0f, f.terl.last(), 0f);
@@ -111,7 +111,7 @@ public class CommandPaletteBarGlassTest {
     @Test
     public void aMorphThatNeverLandsStillShutsAtTheBackstop() {
         Fixture f = new Fixture();
-        f.palette.toggleFromBar();
+        f.palette.toggle();
         f.terl.holdDrawn = true;
         f.palette.collapse();
         long t = 1_000_000_000L;
@@ -128,7 +128,7 @@ public class CommandPaletteBarGlassTest {
     public void theBarHoldingNoPaletteKeepsItsOwnGlass() {
         Fixture f = new Fixture();
         f.terl.holds = false;
-        f.palette.toggleFromBar();
+        f.palette.toggle();
         assertFalse(overBarGlass(f.palette));
         assertTrue("the bar was never asked", f.terl.asked.isEmpty());
     }

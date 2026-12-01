@@ -157,35 +157,6 @@ public class CommandPaletteStripTest {
     // ------------------------------------------------------------------ labels
 
     @Test
-    public void keyboardTypes_areNamedByTheirOwnValue() {
-        assertEquals("split", CommandPaletteStrip.actionLabel(
-            TerminalCommandPalette.keyboardFormEntry(KeyboardForm.SPLIT, "Split keyboard", ""),
-            "set"));
-        assertEquals("docked", CommandPaletteStrip.actionLabel(
-            TerminalCommandPalette.keyboardFormEntry(KeyboardForm.DOCKED, "Docked keyboard", ""),
-            "set"));
-        assertEquals("floating", CommandPaletteStrip.actionLabel(
-            TerminalCommandPalette.keyboardFormEntry(KeyboardForm.FLOATING, "Floating keyboard",
-                ""), "set"));
-    }
-
-    @Test
-    public void otherArgumentRows_areNamedByTheirTitle() {
-        assertEquals("Dvorak", CommandPaletteStrip.actionLabel(
-            row("keyboard.select_layout", "Layout: Dvorak", "layout", "latn_dvorak"), "select"));
-        assertEquals("Session 2", CommandPaletteStrip.actionLabel(
-            row("session.activate_by_index", "Session 2 · current", "index", 1), "activate"));
-    }
-
-    @Test
-    public void bareTools_takeTheirBareLabel() {
-        CommandPaletteFilter.Entry bare = new CommandPaletteFilter.Entry("pane.split_vertical",
-            "Split vertically", "", "pane", Collections.<String>emptyList(), true, null, false,
-            LauncherToolRegistry.ToolRisk.LOW);
-        assertEquals("split", CommandPaletteStrip.actionLabel(bare, "split"));
-    }
-
-    @Test
     public void tiles_rankByUseAndAllAppsStandsAmongThem() {
         Map<String, Double> usage = new HashMap<>();
         usage.put(app("a"), 5.0);
@@ -212,13 +183,6 @@ public class CommandPaletteStripTest {
         assertEquals(Arrays.asList("terl.all_apps", SPLIT),
             CommandPaletteStrip.pickTileKeys(Collections.<String, Double>emptyMap(), EVERYTHING,
                 Collections.singletonList(SPLIT), 8, "terl.all_apps"));
-    }
-
-    @Test
-    public void contacts_goByFirstName() {
-        assertEquals("Sam", CommandPaletteStrip.firstName("Sam Rivera"));
-        assertEquals("Cher", CommandPaletteStrip.firstName("  Cher "));
-        assertTrue(CommandPaletteStrip.firstName("").isEmpty());
     }
 
     private static CommandPaletteFilter.Entry row(String tool, String title, String argument,
