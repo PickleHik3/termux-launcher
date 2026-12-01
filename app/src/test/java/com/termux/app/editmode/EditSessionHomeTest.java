@@ -34,16 +34,16 @@ public class EditSessionHomeTest {
         @Override public boolean landscape() { return landscape; }
         @Nullable @Override public Integer landscapeColumns() { return landscapeColumns; }
         @Override public void setLandscapeColumns(@Nullable Integer c) {
-            landscapeColumns = c == null ? null : Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, c));
+            landscapeColumns = c == null ? null : Math.max(STORED_MIN_COLUMNS, Math.min(MAX_COLUMNS, c));
         }
         @Nullable @Override public Integer landscapeRows() { return landscapeRows; }
         @Override public void setLandscapeRows(@Nullable Integer r) {
-            landscapeRows = r == null ? null : Math.max(MIN_ROWS, Math.min(MAX_ROWS, r));
+            landscapeRows = r == null ? null : Math.max(STORED_MIN_ROWS, Math.min(MAX_ROWS, r));
         }
         @Override public int columns() { return columns; }
-        @Override public void setColumns(int c) { columns = Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, c)); }
+        @Override public void setColumns(int c) { columns = Math.max(STORED_MIN_COLUMNS, Math.min(MAX_COLUMNS, c)); }
         @Override public int rows() { return rows; }
-        @Override public void setRows(int r) { rows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, r)); }
+        @Override public void setRows(int r) { rows = Math.max(STORED_MIN_ROWS, Math.min(MAX_ROWS, r)); }
         @NonNull @Override public String labels() { return labels; }
         @Override public void setLabels(@NonNull String size) { labels = size; }
         @Override public boolean pageDots() { return dots; }
@@ -72,6 +72,31 @@ public class EditSessionHomeTest {
         session.undo();
         assertEquals(4, fake.columns);
         assertFalse(session.canUndo());
+    }
+
+    @Test
+    public void aStoredTwoComesBackExactlyOnUndoAndRevert() {
+        // The store keeps 2 (an older grid); the stepper's floor is 3.
+        fake.columns = 2;
+        fake.rows = 2;
+        fake.landscapeColumns = 2;
+        EditSession session = begin();
+        session.set(EditSession.Setting.COLUMNS, 3);
+        session.set(EditSession.Setting.ROWS, 3);
+        session.set(EditSession.Setting.columns(true), 3);
+        session.undo();
+        assertEquals(Integer.valueOf(2), fake.landscapeColumns);
+        session.undo();
+        assertEquals(2, fake.rows);
+        session.undo();
+        assertEquals(2, fake.columns);
+        assertFalse(session.canUndo());
+
+        session.set(EditSession.Setting.COLUMNS, 3);
+        session.set(EditSession.Setting.ROWS, 3);
+        session.revert();
+        assertEquals(2, fake.columns);
+        assertEquals(2, fake.rows);
     }
 
     @Test
@@ -143,12 +168,13 @@ public class EditSessionHomeTest {
     }
 
     @Test
-    public void rowsStepFromThreeToTwelveAndRevertRestoresThem() {
+    public void rowsAreHeldToWhatTheStoreKeepsAndRevertRestoresThem() {
+        // The stepper's floor of 3 is gridStepTarget's (below); the setters hold the store's 2.
         EditSession session = begin();
         session.set(EditSession.Setting.ROWS, 99);
         assertEquals(12, fake.rows);
         session.set(EditSession.Setting.ROWS, 0);
-        assertEquals(3, fake.rows);
+        assertEquals(EditSession.Home.STORED_MIN_ROWS, fake.rows);
         session.revert();
         assertEquals(6, fake.rows);
     }

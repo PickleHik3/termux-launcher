@@ -17252,7 +17252,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 PlaceLayoutStore store = placeLayoutStore();
                 if (store == null) return;
                 store.setWidgetColumns(PlaceOrientation.PORTRAIT,
-                    Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
+                    Math.max(STORED_MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
                 applyGridChangeRestorably();
             }
 
@@ -17265,7 +17265,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 PlaceLayoutStore store = placeLayoutStore();
                 if (store == null) return;
                 store.setWidgetRows(PlaceOrientation.PORTRAIT,
-                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                    Math.max(STORED_MIN_ROWS, Math.min(MAX_ROWS, rows)));
                 applyGridChangeRestorably();
             }
 
@@ -17284,7 +17284,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (store == null) return;
                 if (columns == null) store.clearLandscapeWidgetColumns();
                 else store.setWidgetColumns(PlaceOrientation.LANDSCAPE,
-                    Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
+                    Math.max(STORED_MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
                 applyGridChangeRestorably();
             }
 
@@ -17299,7 +17299,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (store == null) return;
                 if (rows == null) store.clearLandscapeWidgetRows();
                 else store.setWidgetRows(PlaceOrientation.LANDSCAPE,
-                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                    Math.max(STORED_MIN_ROWS, Math.min(MAX_ROWS, rows)));
                 applyGridChangeRestorably();
             }
 
