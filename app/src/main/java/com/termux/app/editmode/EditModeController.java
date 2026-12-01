@@ -304,6 +304,8 @@ public final class EditModeController {
         final TextView value;
         @Nullable final View marker;
         @Nullable final View markerTarget;
+        /** A Blur row: its track runs over Blur's stops, ticked, and its value reads "n of 8". */
+        final boolean stops;
         boolean dragging;
         /** What the marker last showed: null before the first refresh. */
         @Nullable Boolean shownOwn;
@@ -322,6 +324,7 @@ public final class EditModeController {
             this.value = value;
             this.marker = marker;
             this.markerTarget = markerTarget;
+            this.stops = setting.movesInBlurStops();
         }
     }
 
@@ -1608,7 +1611,13 @@ public final class EditModeController {
         value.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
         value.setSingleLine(true);
-        SeekBar slider = new SeekBar(context);
+        // A Blur row moves in Blur's eight stops, a tick at each (#498); every card's Blur alike.
+        boolean stops = setting.movesInBlurStops();
+        SeekBar slider = stops
+            ? new StopSeekBar(context, com.termux.app.look.TerlBlurStops.tickFractions(),
+                MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutline,
+                    0xFF6B7A8A), context.getResources().getDisplayMetrics().density)
+            : new SeekBar(context);
         if (inline) {
             head.setPadding(0, 0, 0, 0);
             head.addView(slider, new LinearLayout.LayoutParams(0, dp(TOUCH_DP + 8), 1f));
@@ -1634,7 +1643,7 @@ public final class EditModeController {
         copyable(head, control == null ? null : control.id);
         card.addView(head);
 
-        slider.setMax((max - min) / step);
+        slider.setMax(stops ? com.termux.app.look.TerlBlurStops.TRACK_MAX : (max - min) / step);
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         slider.setProgressTintList(ColorStateList.valueOf(accent));
@@ -1665,7 +1674,18 @@ public final class EditModeController {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (!fromUser || mSession == null) return;
                 // A drag moves its step along; a key press on the slider is a step of its own.
-                mSession.set(setting, min + progress * step);
+                int next = min + progress * step;
+                if (row.stops) {
+                    // A drag or tap lands on the nearest tick, a key press one stop along; the thumb
+                    // stands on the tick, and the same stop again writes nothing.
+                    int now = row.reader.read();
+                    next = row.dragging ? com.termux.app.look.TerlBlurStops.dragged(progress)
+                        : com.termux.app.look.TerlBlurStops.stepped(now, progress);
+                    int at = com.termux.app.look.TerlBlurStops.progressOf(next);
+                    if (progress != at) seekBar.setProgress(at);
+                    if (next == now) return;
+                }
+                mSession.set(setting, next);
                 if (setting.changesGlassLegibility()) scheduleMeter();
                 // The look store's listener refreshes its own settings; the others refresh here.
                 if (!setting.writesLookStore()) refresh();
@@ -1869,11 +1889,22 @@ public final class EditModeController {
             0xFF8AB4F8);
         for (RowViews row : mRows) {
             int value = row.reader.read();
-            int progress = (value - row.min) / row.step;
+            int progress = row.stops ? com.termux.app.look.TerlBlurStops.progressOf(value)
+                : (value - row.min) / row.step;
             if (!row.dragging && row.slider.getProgress() != progress) {
                 row.slider.setProgress(progress);
             }
-            setText(row.value, context.getString(row.valueText, value));
+            if (row.stops) {
+                String says = context.getString(R.string.edit_mode_stop_of,
+                    com.termux.app.look.TerlBlurStops.number(value), com.termux.app.look.TerlBlurStops.COUNT);
+                setText(row.value, says);
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+                    && !says.contentEquals(String.valueOf(row.slider.getStateDescription()))) {
+                    row.slider.setStateDescription(says);
+                }
+            } else {
+                setText(row.value, context.getString(row.valueText, value));
+            }
             if (row.marker == null || row.markerTarget == null || row.surface == null
                 || row.property == null) continue;
             boolean own = looks.holdsOwn(row.surface, row.property);
