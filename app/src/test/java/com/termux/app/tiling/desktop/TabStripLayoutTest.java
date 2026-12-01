@@ -52,7 +52,7 @@ public class TabStripLayoutTest {
     public void pastEvenThatTheBarScrollsAndTheShownTabStaysWhole() {
         TabStripLayout.Tabs ten = window(200f, 10, 9);
         assertTrue(ten.scrolls);
-        assertEquals(88f * D, ten.widths[9], EPS);
+        assertEquals(32f * D, ten.widths[9], EPS);
         float room = TabStripLayout.roomPx(200f * D, D);
         float s = TabStripLayout.scrollToShow(ten, 9, room, 0f);
         assertEquals(ten.content - room, s, EPS);
@@ -104,5 +104,46 @@ public class TabStripLayoutTest {
         assertTrue("a sliver keeps no more than its room",
             TabStripLayout.rowPx(two, 20f * D, D) <= TabStripLayout.roomPx(20f * D, D) + EPS);
         assertEquals(0f, TabStripLayout.tabsRoomPx(20f * D, D), EPS);
+    }
+
+    /** The others never go below an icon: the shown tab's name gives way, the bar scrolls only past that. */
+    @Test
+    public void theOthersKeepAnIconWhileTheShownNameGivesWay() {
+        float[] scales = {1f, 1.3f, 2f};
+        float[] rooms = {120f, 190f, 366f};
+        int[] counts = {2, 3, 8};
+        for (float scale : scales) {
+            float c = TabStripLayout.compactPx(D, scale);
+            float e = TabStripLayout.expandedPx(D, scale);
+            float g = TabStripLayout.GAP_DP * D;
+            for (float roomDp : rooms) {
+                float room = TabStripLayout.tabsRoomPx(roomDp * D, D);
+                for (int n : counts) {
+                    for (int shown = 0; shown < n; shown++) {
+                        TabStripLayout.Tabs t = TabStripLayout.tabs(room, n, shown, D, scale);
+                        boolean named = room >= n * e + (n - 1) * g;
+                        for (int i = 0; i < n; i++) {
+                            if (i != shown && !named) assertEquals(c, t.widths[i], EPS);
+                            assertTrue(t.widths[i] >= c - EPS);
+                        }
+                        boolean iconsFit = room >= n * c + (n - 1) * g;
+                        assertEquals("scrolls only when icons do not fit", !iconsFit, t.scrolls);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void threeTabsInANarrowPaneAtDoubleTextStillShowTheOthersAsIcons() {
+        float room = TabStripLayout.tabsRoomPx(190f * D, D);
+        TabStripLayout.Tabs t = TabStripLayout.tabs(room, 3, 0, D, 2f);
+        // Three icons at 2x text (3 x 51.2dp + gaps) overshoot the 160dp room by under 2dp: the
+        // others are still icons, none is pushed out of sight.
+        assertEquals(TabStripLayout.compactPx(D, 2f), t.widths[1], EPS);
+        assertEquals(TabStripLayout.compactPx(D, 2f), t.widths[2], EPS);
+        assertTrue(t.lefts[2] + t.widths[2] <= room + 2f * D);
+        float roomFits = TabStripLayout.tabsRoomPx(196f * D, D);
+        assertFalse(TabStripLayout.tabs(roomFits, 3, 0, D, 2f).scrolls);
     }
 }
