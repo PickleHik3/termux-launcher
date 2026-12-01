@@ -60,6 +60,14 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
     private final PaneRim rim = new PaneRim();
     /** The bound window's views; the controller adds and removes them. */
     private final FrameLayout slot;
+    /**
+     * Paints the page's corner arcs with what is behind the page, over a window on its own
+     * layer ({@link LinuxLayerSwap}), which no outline reaches: the Display page's mask
+     * ({@code X11PaneFrame}), fed the same way. Shown only while a window is promoted.
+     */
+    private final PaneGlassBackdropView cornerMask;
+    /** A promoted window shows: the mask paints the arcs and the page does not clip to its shape. */
+    private boolean layerMask;
     private final DisplayScaleRailView railView;
     private final DisplayScaleRail rail;
     @NonNull private final Host host;
@@ -89,6 +97,12 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
             ViewGroup.LayoutParams.MATCH_PARENT);
         slotParams.topMargin = slotTop();
         addView(slot, slotParams);
+        cornerMask = new PaneGlassBackdropView(context);
+        cornerMask.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        cornerMask.setVisibility(GONE);
+        addView(cornerMask, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        PaneGlass.followLayout(cornerMask);
         railView = new DisplayScaleRailView(context);
         rail = new DisplayScaleRail(railView, host);
         addView(railView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -165,7 +179,45 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
      * desktop), where it cannot tell.
      */
     float layerCornerRadiusPx() {
-        return embedded || bare || floating ? -1f : radiusPx;
+        if (embedded || bare || floating) return -1f;
+        return com.termux.app.terminal.PaneShape.radiusForBounds(radiusPx, getWidth(), getHeight());
+    }
+
+    /**
+     * The page can paint its corners over a promoted window: it is its own page and has a
+     * picture of what is behind it, the wallpaper or a wall colour (as the Display page's mask).
+     */
+    boolean cornerMaskReady() {
+        PaneSurfaceStyle s = style;
+        if (embedded || bare || floating || s == null) return false;
+        return s.wallBehindFrame() != null || android.graphics.Color.alpha(s.wallBehindColor()) > 0;
+    }
+
+    /**
+     * Shows ({@code on}) or takes away the corner mask over a promoted window; the page stops
+     * clipping to its shape meanwhile. Lays out on a change, so never called from a draw.
+     */
+    void setLayerCornerMask(boolean on) {
+        boolean want = on && cornerMaskReady();
+        if (want == layerMask) return;
+        layerMask = want;
+        if (!embedded && !bare) setPaneShape(radiusPx, !want);
+        if (want) feedCornerMask();
+        cornerMask.setVisibility(want ? VISIBLE : GONE);
+    }
+
+    /** The mask's picture, radius and colour, as {@code X11PaneFrame.applyStyle} feeds its own. */
+    private void feedCornerMask() {
+        PaneSurfaceStyle s = style;
+        float radius = layerCornerRadiusPx();
+        cornerMask.setCornerMaskRadius(Math.max(0f, radius));
+        if (s == null) return;
+        if (cornerMask.setGlass(s.wallBehindFrame(), s.paneGlassBlurFrameRect(),
+            android.graphics.Color.TRANSPARENT, null, 0, radiusPx, null)) {
+            cornerMask.invalidateGlassPosition();
+        }
+        cornerMask.setParallax(s.wallpaperParallax());
+        cornerMask.setCornerMaskFallbackColor(s.wallBehindColor());
     }
 
     /** Where the controller puts the bound window's views. */
@@ -196,7 +248,9 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
             setBackground(fill);
         }
         if (!embedded) {
-            setPaneShape(radiusPx, true);
+            // A promoted window's mask paints the arcs outside the outline: a clip would cut them.
+            setPaneShape(radiusPx, !layerMask);
+            if (layerMask) feedCornerMask();
             if (slab || PaneRim.plainBorderWanted(style)) rim.apply(this, slab, radiusPx, PaneBorderStyle.lone(), style);
             else rim.clear(this);
         }

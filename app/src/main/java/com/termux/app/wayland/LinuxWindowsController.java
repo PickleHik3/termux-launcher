@@ -1195,6 +1195,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 && v.getRotationX() == 0f && v.getRotationY() == 0f && v.getAlpha() == 1f
                 && (full || page.getAlpha() == 1f);
             out.cornersClear = full || cornersClear(v);
+            out.cornerMaskReady = !full && v.getParent() == page.slot() && page.cornerMaskReady();
             out.motion = revealed || carry != null || layerStage.motionInFlight();
             return true;
         }
@@ -1235,6 +1236,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         @Override
         public void armBeforeDraw(boolean on) {
             layerStage.armBeforeDraw(on);
+        }
+
+        @Override
+        public void cornerMask(long id, boolean on) {
+            // Only the page's own window wears it; a full-screen window has no corners to paint.
+            Win w = windows.get(id);
+            boolean inPage = w != null && w.view != null && w.view.getParent() == page.slot();
+            page.setLayerCornerMask(on && inPage);
         }
     };
 

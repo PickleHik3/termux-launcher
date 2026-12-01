@@ -7,7 +7,8 @@ package com.termux.app.wayland;
  *
  * <p>A promoted window shows every frame it posts without the launcher's UI thread, but its layer
  * takes no alpha, tilt, outline or glass, so it is allowed only while nothing composes it: one
- * opaque Main window, shown and at rest, whose rect meets no rounded corner. Any "no" demotes at
+ * opaque Main window, shown and at rest, whose rect meets no rounded corner or whose page paints
+ * its corners over it (the corner mask). Any "no" demotes at
  * once; a "yes" promotes only after the window has rested and kept posting for {@link #DWELL_MS}.
  */
 final class LinuxLayerPolicy {
@@ -41,6 +42,8 @@ final class LinuxLayerPolicy {
         boolean plainTransform;
         /** Its rect meets none of the page's rounded corners ({@link #clearOfCorners}). */
         boolean cornersClear;
+        /** The page can paint its corners over the layer (the corner mask has a picture to paint). */
+        boolean cornerMaskReady;
         /** The wall, the keyboard, the geometry or a layout session is in motion. */
         boolean motion;
         /** A promotion of this window already failed: it stays on the TextureView. */
@@ -51,8 +54,26 @@ final class LinuxLayerPolicy {
 
     /** Everything but time allows the window on its own layer. */
     static boolean mayPromote(Inputs in) {
-        return in.switchOn && in.sdkOk && in.shown && in.mainWindow && in.alone && in.opaque
-            && in.plainTransform && in.cornersClear && !in.motion && !in.failed;
+        return firstNo(in) == null;
+    }
+
+    /**
+     * The first input that keeps the window off its own layer, by name (for the debug log), or
+     * null when every input allows it. Constant strings: nothing is allocated.
+     */
+    @androidx.annotation.Nullable
+    static String firstNo(Inputs in) {
+        if (!in.switchOn) return "switch";
+        if (!in.sdkOk) return "sdk";
+        if (in.failed) return "failed";
+        if (!in.shown) return "shown";
+        if (!in.mainWindow) return "mainWindow";
+        if (!in.alone) return "alone";
+        if (!in.opaque) return "opaque";
+        if (!in.plainTransform) return "plainTransform";
+        if (!in.cornersClear && !in.cornerMaskReady) return "corners";
+        if (in.motion) return "motion";
+        return null;
     }
 
     /**

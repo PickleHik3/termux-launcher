@@ -1,6 +1,8 @@
 package com.termux.app.wayland;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -38,8 +40,26 @@ public class LinuxLayerPolicyTest {
         in = allowed(); in.opaque = false; assertFalse(LinuxLayerPolicy.mayPromote(in));
         in = allowed(); in.plainTransform = false; assertFalse(LinuxLayerPolicy.mayPromote(in));
         in = allowed(); in.cornersClear = false; assertFalse(LinuxLayerPolicy.mayPromote(in));
+        assertEquals("corners", LinuxLayerPolicy.firstNo(in));
         in = allowed(); in.motion = true; assertFalse(LinuxLayerPolicy.mayPromote(in));
         in = allowed(); in.failed = true; assertFalse(LinuxLayerPolicy.mayPromote(in));
+    }
+
+    @Test
+    public void aPageThatPaintsItsCornersLetsAWindowReachThem() {
+        LinuxLayerPolicy.Inputs in = allowed();
+        in.cornersClear = false;
+        in.cornerMaskReady = true;
+        assertTrue(LinuxLayerPolicy.mayPromote(in));
+    }
+
+    @Test
+    public void theFirstNoIsNamed() {
+        assertNull(LinuxLayerPolicy.firstNo(allowed()));
+        LinuxLayerPolicy.Inputs in = allowed();
+        in.opaque = false;
+        in.motion = true;
+        assertEquals("opaque", LinuxLayerPolicy.firstNo(in));
     }
 
     @Test

@@ -32,9 +32,56 @@ impl Handover {
     }
 }
 
+/// Whether a `wl_surface.set_opaque_region` covers a whole surface of `size` (logical px):
+/// `rects` in the region's order as (added, x, y, width, height). Conservative and allocation
+/// free: covered once one added rect holds the whole surface, uncovered again by any later
+/// subtracted rect that meets it. A union of smaller rects that happens to cover is not seen.
+pub fn region_covers(rects: impl Iterator<Item = (bool, i32, i32, i32, i32)>, size: (i32, i32)) -> bool {
+    let (w, h) = size;
+    if w <= 0 || h <= 0 {
+        return false;
+    }
+    let mut covered = false;
+    for (add, x, y, rw, rh) in rects {
+        if add {
+            if x <= 0 && y <= 0 && x.saturating_add(rw) >= w && y.saturating_add(rh) >= h {
+                covered = true;
+            }
+        } else if rw > 0 && rh > 0 && x < w && y < h && x.saturating_add(rw) > 0 && y.saturating_add(rh) > 0 {
+            covered = false;
+        }
+    }
+    covered
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_region_holding_the_whole_surface_covers_it() {
+        assert!(region_covers([(true, 0, 0, 800, 600)].into_iter(), (800, 600)));
+        assert!(region_covers([(true, -5, -5, 900, 700)].into_iter(), (800, 600)));
+    }
+
+    #[test]
+    fn no_region_or_a_smaller_one_does_not_cover() {
+        assert!(!region_covers(std::iter::empty(), (800, 600)));
+        // A CSD window: opaque inside its shadow only.
+        assert!(!region_covers([(true, 20, 20, 760, 560)].into_iter(), (800, 600)));
+    }
+
+    #[test]
+    fn a_later_subtraction_inside_uncovers_and_one_outside_does_not() {
+        assert!(!region_covers([(true, 0, 0, 800, 600), (false, 10, 10, 5, 5)].into_iter(), (800, 600)));
+        assert!(region_covers([(true, 0, 0, 800, 600), (false, 900, 0, 5, 5)].into_iter(), (800, 600)));
+        assert!(region_covers([(false, 10, 10, 5, 5), (true, 0, 0, 800, 600)].into_iter(), (800, 600)));
+    }
+
+    #[test]
+    fn an_empty_surface_is_never_covered() {
+        assert!(!region_covers([(true, 0, 0, 800, 600)].into_iter(), (0, 600)));
+    }
 
     #[test]
     fn the_token_is_told_once_after_the_first_post() {

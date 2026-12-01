@@ -75,6 +75,8 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         void retarget(long id, @Nullable Surface surface, int token);
         /** Gives the layer the window's touch and pointer handling: an INVISIBLE TextureView takes none. */
         void dressLayer(long id, @NonNull View layer);
+        /** The page paints its corner arcs over the layer ({@code on}) or clips to its shape again; never from a draw. */
+        void cornerMask(long id, boolean on);
         /** Runs {@link #beforeDraw} before every drawn frame while {@code on} (the frame pipeline's armed step). */
         void armBeforeDraw(boolean on);
     }
@@ -107,12 +109,18 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
      * over its hole is committed, so the hole never shows without the layer under it.
      */
     @Nullable private SurfaceView retiring;
+    /** The window whose page keeps its corner mask until its retiring layer is gone. */
+    private long retiringId;
 
     /** The dwell: which window has rested since when, with how many frames. */
     private long restId;
     private long restSinceMs;
     private int restFrames;
     private boolean checkPosted;
+
+    /** The last answer logged, per the one window it was for: logged again only when it changes. */
+    private long toldId;
+    @Nullable private String toldNo;
 
     private final Runnable check = this::check;
     private final Runnable promoteBackstop = this::promoteFailed;
@@ -245,6 +253,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         inputs.switchOn = switchOn;
         inputs.sdkOk = Build.VERSION.SDK_INT >= LinuxLayerPolicy.MIN_SDK;
         inputs.failed = failed.contains(restId);
+        tell(restId, ok ? LinuxLayerPolicy.firstNo(inputs) : "gone");
         if (!ok || !LinuxLayerPolicy.mayPromote(inputs)) {
             // Not at rest: the dwell starts over with the next frames.
             restSinceMs = now;
@@ -282,6 +291,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         parent.addView(s, parent.indexOfChild(t),
             new FrameLayout.LayoutParams((FrameLayout.LayoutParams) t.getLayoutParams()));
         host.armBeforeDraw(true);
+        host.cornerMask(windowId, true);
         t.addOnAttachStateChangeListener(this);
         main.postDelayed(promoteBackstop, LinuxLayerPolicy.PROMOTE_BACKSTOP_MS);
     }
@@ -385,6 +395,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
             s.getHolder().removeCallback(this);
             retireNow();
             retiring = s;
+            retiringId = was;
             if (retireLater && t != null && t.isAttachedToWindow() && Build.VERSION.SDK_INT >= 29) {
                 // API 29+ (MIN_SDK is 31): after the frame that draws the TextureView over the hole.
                 t.getViewTreeObserver().registerFrameCommitCallback(retire);
@@ -402,8 +413,12 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     private void retireNow() {
         main.removeCallbacks(retire);
         SurfaceView s = retiring;
+        long was = retiringId;
         retiring = null;
+        retiringId = 0;
         if (s != null && s.getParent() instanceof ViewGroup) ((ViewGroup) s.getParent()).removeView(s);
+        // The arcs stay painted while any layer is under the page: without it the outline clips again.
+        if (s != null && state == IDLE) host.cornerMask(was, false);
     }
 
     // ---- the view's frames and life -------------------------------------------------------------
@@ -417,7 +432,22 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
             && LinuxLayerPolicy.mayPromote(fill(inputs))
             && s.getLeft() == t.getLeft() && s.getTop() == t.getTop()
             && s.getRight() == t.getRight() && s.getBottom() == t.getBottom();
-        if (!ok) demote();
+        if (!ok) {
+            tell(id, t == null || s == null || !host.facts(id, inputs) ? "gone"
+                : LinuxLayerPolicy.mayPromote(fill(inputs)) ? "bounds" : LinuxLayerPolicy.firstNo(inputs));
+            demote();
+        }
+    }
+
+    /**
+     * Logs why window {@code windowId} is not on its own layer, only with the switch on and only
+     * when the answer changed ({@code no} null: it may be).
+     */
+    private void tell(long windowId, @Nullable String no) {
+        if (!switchOn || windowId == toldId && no == toldNo) return;
+        toldId = windowId;
+        toldNo = no;
+        if (no != null) Log.i(LOG_TAG, "layer: window " + windowId + " not promoted: " + no);
     }
 
     @Override

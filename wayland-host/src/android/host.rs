@@ -2844,6 +2844,20 @@ fn content_hash(t: &Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &mut 
     .flatten()
 }
 
+/// The surface's committed opaque region covers all of a `buffer` px buffer (at its buffer scale).
+fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
+    with_states(surface, |states| {
+        let mut guard = states.cached_state.get::<SurfaceAttributes>();
+        let attrs = guard.current();
+        let scale = attrs.buffer_scale.max(1);
+        let Some(region) = attrs.opaque_region.as_ref() else { return false };
+        crate::handover::region_covers(
+            region.rects.iter().map(|(kind, r)| (matches!(kind, RectangleKind::Add), r.loc.x, r.loc.y, r.size.w, r.size.h)),
+            (buffer.0 / scale, buffer.1 / scale),
+        )
+    })
+}
+
 /// Copies the shown part of `buffer` (shm or dmabuf) into the toplevel's window. Err with the
 /// platform's code when the post failed; Ok also when the buffer could not be read (logged,
 /// nothing posted, the window keeps its previous frame).
@@ -2893,7 +2907,9 @@ fn post_buffer(t: &mut Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &m
         lwarn!("toplevel {id}: frame {}x{} is over the limit {}x{}; showing its top-left part", full.2, full.3, limit.0, limit.1);
     }
     t.buffer_size = (desc.width, desc.height);
-    t.posted_opaque = desc.format.opaque;
+    // An alpha format counts as opaque when the client's opaque region covers the whole surface.
+    // Xwayland gives a depth-24 window an X format already, so the format answers for X windows.
+    t.posted_opaque = desc.format.opaque || t.shell.wl_surface().is_some_and(|surface| opaque_region_covers(&surface, (desc.width, desc.height)));
     t.shown = shown;
     t.content = logical;
     if COPY_LOG.load(Ordering::Relaxed) && t.last_log.elapsed() >= LOG_INTERVAL && t.stats.frames > 0 {
