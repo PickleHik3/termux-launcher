@@ -257,11 +257,13 @@ public final class EditSession {
 
     /** One setting a card row changes. */
     public static final class Setting {
-        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
+        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
             COLUMNS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_MARGIN, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX }
 
+        /** Custom's Tint, in percent (#497). */
+        public static final Setting CUSTOM_TINT = new Setting(Kind.CUSTOM_TINT, null, null);
         /** Global's corner radius, in dp. */
         public static final Setting CORNERS = new Setting(Kind.CORNERS, null, null);
         /** The launcher's text size, in percent. */
@@ -349,14 +351,14 @@ public final class EditSession {
 
         /** Whether it is kept in the look store, whose listeners hear each write. */
         public boolean writesLookStore() {
-            return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CORNERS
-                || kind == Kind.TINT || kind == Kind.DEPTH || kind == Kind.SHINE || kind == Kind.LOOK;
+            return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CUSTOM_TINT
+                || kind == Kind.CORNERS || kind == Kind.TINT || kind == Kind.DEPTH || kind == Kind.SHINE || kind == Kind.LOOK;
         }
 
         /** Whether a slider writes it, a number at a time. */
         private boolean isNumber() {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
-                || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
+                || kind == Kind.CUSTOM_TINT || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
                 || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS
                 || kind == Kind.BAR_MARGIN;
         }
@@ -384,6 +386,7 @@ public final class EditSession {
                     case CUSTOM:
                         return parts.length == 2
                             ? new Setting(kind, null, TerlProperty.valueOf(parts[1])) : null;
+                    case CUSTOM_TINT: return CUSTOM_TINT;
                     case CORNERS: return CORNERS;
                     case TINT: return TINT;
                     case DEPTH: return DEPTH;
@@ -951,6 +954,7 @@ public final class EditSession {
                 return mStore.holdsOwn(setting.surface, setting.property)
                     ? (Object) mStore.value(setting.surface, setting.property) : null;
             case CUSTOM: return mStore.customValue(setting.property);
+            case CUSTOM_TINT: return mStore.customTint();
             case CORNERS: return mStore.cornerRadiusDp();
             case TINT: return mStore.tint();
             case DEPTH: return mStore.depth();
@@ -988,6 +992,7 @@ public final class EditSession {
                 else mStore.setOwn(setting.surface, setting.property, (Integer) value);
                 break;
             case CUSTOM: mStore.setCustomValue(setting.property, (Integer) value); break;
+            case CUSTOM_TINT: mStore.setCustomTint((Integer) value); break;
             case CORNERS: mStore.setCornerRadiusDp((Integer) value); break;
             case TINT: mStore.setTint((String) value); break;
             case DEPTH: mStore.setDepth((Integer) value); break;
@@ -1026,6 +1031,9 @@ public final class EditSession {
         if (value instanceof Integer && (setting.kind == Setting.Kind.DEPTH
                 || setting.kind == Setting.Kind.SHINE)) {
             return Math.max(0, Math.min(100, (Integer) value));
+        }
+        if (value instanceof Integer && setting.kind == Setting.Kind.CUSTOM_TINT) {
+            return Math.max(0, Math.min(TerlLookStore.MAX_CUSTOM_TINT, (Integer) value));
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.DIM) {
             return Math.max(0, Math.min(100, (Integer) value));

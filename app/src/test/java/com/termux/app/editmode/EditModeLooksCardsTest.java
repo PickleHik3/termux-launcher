@@ -326,6 +326,36 @@ public class EditModeLooksCardsTest {
         assertFalse(tiles(layer).get(ids.indexOf(TerlLooks.CLEAR)).worn());
     }
 
+    /** #497: Opacity, Blur and Tint stand under Custom look only while Custom is worn. */
+    @Test public void customLookRowsShowOnlyWhileCustomIsWorn() {
+        looks.pick(TerlLooks.FROSTED, true);
+        controller.open(Card.GLOBAL);
+        idle();
+        int[] rows = {R.string.edit_mode_opacity, R.string.edit_mode_blur, R.string.edit_mode_tint_amount};
+        for (int row : rows) {
+            assertNull(label(row) + " is not there on a named Look",
+                findByDescription(layer, SeekBar.class, label(row)));
+        }
+        find(layer, "Custom").performClick();
+        idle();
+        for (int row : rows) {
+            assertNotNull(label(row) + " stands while Custom is worn",
+                findByDescription(layer, SeekBar.class, label(row)));
+        }
+        SeekBar tint = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_tint_amount));
+        SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(tint).getOnSeekBarChangeListener();
+        listener.onStartTrackingTouch(tint);
+        listener.onProgressChanged(tint, 35, true);
+        listener.onStopTrackingTouch(tint);
+        assertEquals(35, looks.customTint());
+        find(layer, "Solid").performClick();
+        idle();
+        for (int row : rows) {
+            assertNull(label(row) + " goes with Custom", findByDescription(layer, SeekBar.class, label(row)));
+        }
+        assertEquals("the pick left Custom's Tint alone", 35, looks.customTint());
+    }
+
     @Test public void tintOffersAutoAndTheWallpapersColours() {
         controller.open(Card.GLOBAL);
         idle();

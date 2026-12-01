@@ -72,6 +72,8 @@ public final class EditModeControls {
             TerlLookIds.ofCustom(TerlProperty.OPACITY), R.string.edit_mode_custom_opacity));
         list.add(new Control(EditSession.Setting.custom(TerlProperty.BLUR), global,
             TerlLookIds.ofCustom(TerlProperty.BLUR), R.string.edit_mode_custom_blur));
+        list.add(new Control(EditSession.Setting.CUSTOM_TINT, global, TerlLookIds.CUSTOM_TINT,
+            R.string.edit_mode_custom_tint));
         list.add(new Control(EditSession.Setting.CORNERS, global, TerlLookIds.CORNERS, R.string.edit_mode_corners));
         list.add(new Control(EditSession.Setting.TINT, global, TerlLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));

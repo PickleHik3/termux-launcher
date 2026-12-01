@@ -42,6 +42,8 @@
     <string name="edit_mode_tint_primary">Wallpaper colour 1</string>
     <string name="edit_mode_tint_secondary">Wallpaper colour 2</string>
     <string name="edit_mode_tint_tertiary">Wallpaper colour 3</string>
+    <string name="edit_mode_section_custom">Custom look</string>
+    <string name="edit_mode_tint_amount">Tint</string>
     <string name="edit_mode_depth">Depth</string>
     <string name="edit_mode_shine">Shine</string>
     <string name="edit_mode_all_settings">All settings</string>
@@ -111,6 +113,7 @@
     <string name="edit_mode_card_windows">Workspace</string>
     <string name="edit_mode_custom_opacity">Custom opacity</string>
     <string name="edit_mode_custom_blur">Custom blur</string>
+    <string name="edit_mode_custom_tint">Custom tint</string>
     <string name="edit_mode_windows_opacity">Workspace opacity</string>
     <string name="edit_mode_windows_blur">Workspace blur</string>
     <string name="edit_mode_tab_window">Window</string>

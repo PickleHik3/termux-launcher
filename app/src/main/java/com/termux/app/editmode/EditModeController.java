@@ -998,7 +998,7 @@ public final class EditModeController {
      * The Global card (the prototype's, and the earlier build's, All glass): the Look filmstrip
      * (every shipped Look and Custom
      * in one row, each tile drawn as that glass; a tap wears it at once, or the card asks first
-     * when it would clear own values), Custom's Opacity and Blur while Custom is worn, then Tint
+     * when it would clear own values), Custom look's Opacity, Blur and Tint while Custom is worn, then Tint
      * colour (Auto and the wallpaper's colours), Corners, Depth and Shine (app-wide, ADR 0033),
      * the icon pack, text size and All settings. Like the keyboard's card it stands above the
      * keyboard when that is up, so the keyboard wearing the Look stays in sight; it scrolls past a
@@ -1024,14 +1024,19 @@ public final class EditModeController {
         card.addView(mAsk);
         setVisible(mAsk, false);
 
+        // Custom look (#497): the three rows that define Custom, there only while it is worn.
         LinearLayout custom = new LinearLayout(context);
         custom.setOrientation(LinearLayout.VERTICAL);
+        custom.addView(sectionLabel(context, R.string.edit_mode_section_custom));
         for (TerlProperty property : TerlProperty.values()) {
             mRows.add(addSliderRow(context, custom, EditSession.Setting.custom(property), null, null,
                 property.min, property.max, 1, valueTextOf(property),
                 property == TerlProperty.OPACITY ? R.string.edit_mode_opacity : R.string.edit_mode_blur,
                 () -> mHost.looks().customValue(property), true));
         }
+        mRows.add(addSliderRow(context, custom, EditSession.Setting.CUSTOM_TINT, null, null, 0,
+            TerlLookStore.MAX_CUSTOM_TINT, 1, R.string.edit_mode_percent, R.string.edit_mode_tint_amount,
+            () -> mHost.looks().customTint(), true));
         mCustomRows = custom;
         card.addView(custom);
         setVisible(custom, false);
@@ -2631,7 +2636,7 @@ public final class EditModeController {
         for (LookTile look : mLookTiles) {
             // Custom wears the values in force; a shipped Look its preset's.
             com.termux.app.look.TerlLookSource.Look preset = looks.preset(look.id);
-            int tint = preset != null ? preset.tintPercent : 0;
+            int tint = preset != null ? preset.tintPercent : looks.customTint();
             look.tile.setFill(fill);
             look.tile.setPane(androidx.core.graphics.ColorUtils.blendARGB(pane, accent, tint / 100f),
                 looks.lookValue(look.id, TerlProperty.OPACITY), withAlpha(ink, 0x40));
@@ -2757,6 +2762,14 @@ public final class EditModeController {
     }
 
     // ---------------------------------------------------------------- small views
+
+    /** A section's heading on a card (Custom look, Shape, Refraction, Reading): smaller and quieter than a row. */
+    @NonNull
+    private TextView sectionLabel(@NonNull Context context, int res) {
+        TextView label = text(context, res, 13, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        label.setPadding(0, dp(16), 0, dp(2));
+        return label;
+    }
 
     @NonNull
     private TextView rowLabel(@NonNull Context context, int res) {
