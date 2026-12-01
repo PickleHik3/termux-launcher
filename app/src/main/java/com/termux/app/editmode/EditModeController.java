@@ -268,6 +268,28 @@ public final class EditModeController {
         }
     }
 
+    /**
+     * What edit mode needs besides {@link Host} to move between Home and a Workspace for a chip
+     * (#503; a sub-interface: Host stands at its method cap). Places are {@link EditPlaces} numbers.
+     * A host that is not a PlaceHost keeps every card on the place in front.
+     */
+    public interface PlaceHost extends Host {
+        /** The place in front: {@link EditPlaces#HOME} or a Workspace's number. */
+        int frontPlace();
+
+        /** The Workspace last in front, {@link EditPlaces#HOME} for none. */
+        int lastWorkspace();
+
+        /** How many Workspaces there are, the waiting one included. */
+        int workspaceCount();
+
+        /** Whether Workspace {@code number} holds a window; with {@code terminal}, a terminal window. */
+        boolean workspaceHolds(int number, boolean terminal);
+
+        /** Brings {@code place} to the front; false when it is not there. */
+        boolean goToPlace(int place);
+    }
+
     /** The bar's and the keyboard's outline corners, dp, clamped to half their height. */
     private static final float BAR_OUTLINE_RADIUS_DP = 22f;
     private static final float KEYBOARD_OUTLINE_RADIUS_DP = 16f;
@@ -482,6 +504,12 @@ public final class EditModeController {
     private boolean mRaisedKeyboard;
     /** The bar was out of sight and its card brought it up: closing the card puts it back. */
     private boolean mRaisedBar;
+    /** The place edit mode was opened on ({@link EditPlaces}); STAY without a {@link PlaceHost}. */
+    private int mStartPlace = EditPlaces.STAY;
+    /** The place a chip last moved edit mode to, or STAY when none did: leaving goes back from it. */
+    private int mMovedTo = EditPlaces.STAY;
+    private final java.util.function.IntPredicate mHoldsWindow = number -> workspaceHolds(number, false);
+    private final java.util.function.IntPredicate mHoldsTerminal = number -> workspaceHolds(number, true);
 
     private final TerlLookStore.Listener mLookListener = this::refresh;
     /**
@@ -555,10 +583,32 @@ public final class EditModeController {
 
     /** Raises {@code card}; a surface that is not on screen comes up while its card is open. */
     public void openCard(@NonNull Card card) {
+        openCard(card, false);
+    }
+
+    /**
+     * A strip chip's tap (#503): moves edit mode to the place {@code card} is edited on
+     * ({@link EditPlaces}), then raises it. A tap on the empty air or a window opens its card where
+     * it is, so a tap never pulls the screen away from under the finger.
+     */
+    private void openCardFromChip(@NonNull Card card) {
+        openCard(card, true);
+    }
+
+    private void openCard(@NonNull Card card, boolean move) {
         if (!isOpen() || mCard == null || mGlobalCard == null || mWallpaperCard == null || mHomeCard == null
             || mBarCard == null || mWindowsCard == null) return;
-        if (mOpenCard == card) return;
+        if (mOpenCard == card) {
+            // Its chip again after the user moved away: back to its place, the keyboard up again.
+            if (move && movePlaceFor(card) && card == Card.KEYBOARD && !mHost.isKeyboardShown()) {
+                mRaisedKeyboard = mHost.showKeyboard();
+            }
+            return;
+        }
+        // The card before goes first (a keyboard it raised goes down), then the place moves, so the
+        // keyboard comes up on the Workspace it is edited on.
         closeCard();
+        if (move) movePlaceFor(card);
         if (card == Card.HOME) rebuildHomeCardIfSwitched();
         mOpenCard = card;
         if (card == Card.KEYBOARD) {
@@ -572,6 +622,33 @@ public final class EditModeController {
         setVisible(cardView(card), true);
         refresh();
         place();
+    }
+
+    /** Moves to the place {@code card} is edited on; false when it stays where it is. */
+    private boolean movePlaceFor(@NonNull Card card) {
+        if (!(mHost instanceof PlaceHost)) return false;
+        PlaceHost host = (PlaceHost) mHost;
+        int to = EditPlaces.target(card, host.frontPlace(), host.lastWorkspace(), host.workspaceCount(),
+            mHoldsWindow, mHoldsTerminal);
+        if (to == EditPlaces.STAY || !host.goToPlace(to)) return false;
+        mMovedTo = to;
+        return true;
+    }
+
+    private boolean workspaceHolds(int number, boolean terminal) {
+        return mHost instanceof PlaceHost && ((PlaceHost) mHost).workspaceHolds(number, terminal);
+    }
+
+    /** Leaving: back to the place edit mode was opened on, when a chip moved it and it still stands there. */
+    private void movePlaceBack() {
+        int start = mStartPlace;
+        int movedTo = mMovedTo;
+        mStartPlace = EditPlaces.STAY;
+        mMovedTo = EditPlaces.STAY;
+        if (!(mHost instanceof PlaceHost)) return;
+        PlaceHost host = (PlaceHost) mHost;
+        int to = EditPlaces.back(start, movedTo, host.frontPlace(), host.workspaceCount());
+        if (to != EditPlaces.STAY) host.goToPlace(to);
     }
 
     @NonNull
@@ -622,6 +699,7 @@ public final class EditModeController {
         if (!isOpen()) return;
         dismissCopyMenu();
         closeCard();
+        movePlaceBack();
         if (mSession != null) mSession.end();
         mSession = null;
         mHost.looks().removeListener(mLookListener);
@@ -741,6 +819,8 @@ public final class EditModeController {
         ViewGroup layer = mHost.editorLayer();
         if (layer == null) return false;
         Context context = mHost.context();
+        mStartPlace = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.STAY;
+        mMovedTo = EditPlaces.STAY;
         mSession = restored != null ? restored
             : EditSession.begin(mHost.looks(), mHost.launcher(), mHost.wallpaper(), mHost.home(),
                 barSettings(), windowSettings());
@@ -1931,18 +2011,18 @@ public final class EditModeController {
         // Every card has its chip, whole, in two rows (Global, Wallpaper, Home, Dock / Workspace,
         // Keyboard), so each card is in reach from every door; a chip opens its card over the one
         // open. With the keyboard down there is no outline to tap: the strip offers its card.
-        mGlobalChip = stripChip(context, R.string.edit_mode_card_global, view -> openCard(Card.GLOBAL), false);
+        mGlobalChip = stripChip(context, R.string.edit_mode_card_global, view -> openCardFromChip(Card.GLOBAL), false);
         strip.addView(mGlobalChip);
         mWallpaperChip = stripChip(context, R.string.edit_mode_wallpaper_chip,
-            view -> openCard(Card.WALLPAPER), false);
+            view -> openCardFromChip(Card.WALLPAPER), false);
         strip.addView(mWallpaperChip);
-        mHomeChip = stripChip(context, R.string.edit_mode_home_chip, view -> openCard(Card.HOME), false);
+        mHomeChip = stripChip(context, R.string.edit_mode_home_chip, view -> openCardFromChip(Card.HOME), false);
         strip.addView(mHomeChip);
-        mBarChip = stripChip(context, R.string.edit_mode_bar_chip, view -> openCard(Card.BAR), false);
+        mBarChip = stripChip(context, R.string.edit_mode_bar_chip, view -> openCardFromChip(Card.BAR), false);
         strip.addView(mBarChip);
-        mWindowsChip = stripChip(context, R.string.edit_mode_card_windows, view -> openCard(Card.WINDOWS), false);
+        mWindowsChip = stripChip(context, R.string.edit_mode_card_windows, view -> openCardFromChip(Card.WINDOWS), false);
         strip.addView(mWindowsChip);
-        mKeyboardChip = stripChip(context, R.string.edit_mode_card_keyboard, view -> openCard(Card.KEYBOARD), false);
+        mKeyboardChip = stripChip(context, R.string.edit_mode_card_keyboard, view -> openCardFromChip(Card.KEYBOARD), false);
         strip.addView(mKeyboardChip);
 
         // The three actions: glyphs in circles, state carried by the glyphs (#483).

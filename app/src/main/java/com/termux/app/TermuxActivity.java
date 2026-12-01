@@ -16439,7 +16439,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.editmode.EditModeController.ConfigHost,
             com.termux.app.editmode.EditModeController.OutlineHost,
             com.termux.app.editmode.EditModeController.KeyboardHost,
-            com.termux.app.editmode.EditModeController.LooksHost {
+            com.termux.app.editmode.EditModeController.LooksHost,
+            com.termux.app.editmode.EditModeController.PlaceHost {
+        // A chip moves edit mode between Home and a Workspace through the tiling desktop (#503).
+        @Override public int frontPlace() {
+            com.termux.app.tiling.Place front = mTilingDesktop == null ? null : mTilingDesktop.front();
+            return front == null || front.isHome() ? com.termux.app.editmode.EditPlaces.HOME
+                : front.workspaceNumber();
+        }
+
+        @Override public int lastWorkspace() {
+            return mTilingDesktop == null ? com.termux.app.editmode.EditPlaces.HOME : mTilingDesktop.lastWorkspace();
+        }
+
+        @Override public int workspaceCount() {
+            return mTilingDesktop == null ? 0 : mTilingDesktop.workspaceCount();
+        }
+
+        @Override public boolean workspaceHolds(int number, boolean terminal) {
+            return mTilingDesktop != null && mTilingDesktop.workspaceHolds(number, terminal);
+        }
+
+        @Override public boolean goToPlace(int place) {
+            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+            if (desktop == null) return false;
+            if (place == com.termux.app.editmode.EditPlaces.HOME) {
+                desktop.home();
+                return !desktop.isWorkspaceInFront();
+            }
+            return place > 0 && desktop.goTo(com.termux.app.tiling.Place.workspace(place));
+        }
+
         @Override public void openExtraKeys() {
             showExtraKeysRowEditor();
         }
