@@ -20,6 +20,18 @@ public class StatusPlacementTest {
         assertFalse(StatusPlacement.inDock(StatusPlacement.HIDDEN));
     }
 
+    /** The upgrade from the Reading switch (#492, #500): off is Hidden, on is In the dock. */
+    @Test
+    public void anInstallFromBeforeTheStatusRowKeepsItsReadingSwitch() {
+        assertEquals(StatusPlacement.HIDDEN, StatusPlacement.resolve(null, false));
+        assertEquals(StatusPlacement.DOCK, StatusPlacement.resolve(null, true));
+        // A stored place wins over the old switch.
+        assertEquals(StatusPlacement.TOP, StatusPlacement.resolve(StatusPlacement.TOP, false));
+        assertEquals(StatusPlacement.DOCK, StatusPlacement.resolve(StatusPlacement.DOCK, false));
+        assertTrue(StatusPlacement.shown(StatusPlacement.TOP));
+        assertFalse(StatusPlacement.shown(StatusPlacement.HIDDEN));
+    }
+
     @Test
     public void hiddenKeepsTheLastPlaceShown() {
         assertEquals(StatusPlacement.TOP, StatusPlacement.lastShown(StatusPlacement.HIDDEN, StatusPlacement.TOP));

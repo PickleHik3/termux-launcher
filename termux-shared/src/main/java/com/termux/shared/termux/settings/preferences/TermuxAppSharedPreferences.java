@@ -1045,6 +1045,36 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_RIM, on, false);
     }
 
+    /**
+     * The stored status place ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_STATUS_PLACE}),
+     * or null when this install never chose one (it then follows {@link #isTerlBarReadingShown}).
+     */
+    @Nullable
+    public String getTerlBarStatusPlaceStored() {
+        if (mSharedPreferences == null
+            || !mSharedPreferences.contains(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE))
+            return null;
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_PLACE, false);
+    }
+
+    /** The last place status was shown before Hidden, or null when none was kept. */
+    @Nullable
+    public String getTerlBarStatusLast() {
+        return SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, null, false);
+    }
+
+    /** Writes the status place and the last place shown, together. */
+    public void setTerlBarStatusPlace(@NonNull String place, @NonNull String lastShown) {
+        if (mSharedPreferences == null) return;
+        mSharedPreferences.edit()
+            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, place)
+            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, lastShown)
+            .apply();
+    }
+
     /** Writes the reading slot's switch ({@link #isTerlBarReadingShown}). */
     public void setTerlBarReadingShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,

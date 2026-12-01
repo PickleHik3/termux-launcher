@@ -31,6 +31,22 @@ public final class StatusPlacement {
         return DOCK;
     }
 
+    /**
+     * Where status stands on this install: the stored place when there is one; else, for an
+     * install from before the Status row, what its Reading switch said ({@code bar.reading}): off
+     * is {@link #HIDDEN}, on (or never touched) is {@link #DOCK}, today's look either way.
+     */
+    @NonNull
+    public static String resolve(@Nullable String storedPlace, boolean readingShown) {
+        if (storedPlace != null) return of(storedPlace);
+        return readingShown ? DOCK : HIDDEN;
+    }
+
+    /** Whether status is shown anywhere: the value {@code bar.reading} keeps beside the place. */
+    public static boolean shown(@Nullable String place) {
+        return !HIDDEN.equals(of(place));
+    }
+
     /** Whether the dock keeps its status row (its top row and the Home button). */
     public static boolean inDock(@Nullable String place) {
         return DOCK.equals(of(place));

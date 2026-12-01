@@ -16810,6 +16810,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences != null) mPreferences.setTerlBarReadingShown(on);
             }
 
+            @NonNull @Override public String statusPlace() {
+                return barStatusPlace();
+            }
+
+            @Override public void setStatusPlace(@NonNull String place) {
+                if (mPreferences == null) return;
+                String next = com.termux.app.controlbar.StatusPlacement.of(place);
+                mPreferences.setTerlBarStatusPlace(next, com.termux.app.controlbar.StatusPlacement
+                    .lastShown(next, mPreferences.getTerlBarStatusLast()));
+                // bar.reading keeps saying whether status shows anywhere.
+                mPreferences.setTerlBarReadingShown(com.termux.app.controlbar.StatusPlacement.shown(next));
+            }
+
             @NonNull @Override public String railSide() {
                 return mPreferences != null && RAIL_LEFT.equals(mPreferences.getTerlBarRailSide())
                     ? RAIL_LEFT : RAIL_RIGHT;
@@ -39200,6 +39213,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
                 || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
@@ -39219,7 +39233,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_TERL_BAR_READING.equals(key)
                 || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                    .KEY_TERL_BAR_READING_KIND.equals(key)) {
+                    .KEY_TERL_BAR_READING_KIND.equals(key)
+                || com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .KEY_TERL_BAR_STATUS_PLACE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
                     if (mControlBar != null) mControlBar.onReadingSettingChanged();
                 });
@@ -39520,9 +39536,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .equals(mPreferences.getTerlBarReadingDetail()));
     }
 
+    /** Where status stands (#492), an install from before the Status row read through its Reading switch. */
+    @NonNull
+    private String barStatusPlace() {
+        if (mPreferences == null) return com.termux.app.controlbar.StatusPlacement.DOCK;
+        return com.termux.app.controlbar.StatusPlacement.resolve(
+            mPreferences.getTerlBarStatusPlaceStored(), mPreferences.isTerlBarReadingShown());
+    }
+
     private final class ControlBarReadingHost implements com.termux.app.controlbar.ReadingSlot.Host {
+        /** The dock's reading slot stands only while status is in the dock. */
         @Override public boolean shown() {
-            return mPreferences == null || mPreferences.isTerlBarReadingShown();
+            return com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace());
         }
 
         @NonNull @Override public com.termux.app.controlbar.ReadingKind remembered() {

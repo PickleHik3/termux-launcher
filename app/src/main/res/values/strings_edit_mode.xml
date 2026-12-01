@@ -104,7 +104,10 @@
     <string name="edit_mode_card_control_bar">Dock</string>
     <string name="edit_mode_bar_chip">Dock</string>
     <string name="edit_mode_margin">Margin</string>
-    <string name="edit_mode_reading">Reading</string>
+    <string name="edit_mode_status">Status</string>
+    <string name="edit_mode_status_dock">In the dock</string>
+    <string name="edit_mode_status_top">Top</string>
+    <string name="edit_mode_status_hidden">Hidden</string>
     <string name="edit_mode_indicators">Indicators</string>
     <string name="edit_mode_indicators_glyphs">Glyphs</string>
     <string name="edit_mode_indicators_values">Values</string>
