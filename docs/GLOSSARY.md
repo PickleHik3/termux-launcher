@@ -648,6 +648,16 @@ glyphs, minimize, maximize, close, and a chevron for the window menu; it closes 
 moment after the last touch. Dragging it picks the window up.
 _Avoid_: header, title bar, tab strip, grip, pill (alone)
 
+**Window pip** (tiling desktop, #486):
+A Workspace's mark for one **window** in the control bar: a round pip on one capsule track, in the
+style of the Home pages' numbers. A pip draws the whole tiling small, its own window's tile filled
+and the others as faint outlines; a window alone in the tiling, or one with no tile (minimised,
+floating), wears its app glyph. Past four tiles the outlines drop and the pip draws the tiling's
+frame with its own tile at its place. The focused window's pip is filled with the accent. A tap
+focuses the window; a hold opens its menu and carries it. Code: `WindowPips`, `TileMiniature`,
+`WindowPipDrawer` in `com.termux.app.controlbar`.
+_Avoid_: miniature (the bays drawn in their real shape, which pips replaced), dot, chip, pill (alone)
+
 **Keyboard pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The same pill on the launcher keyboard's top border. A swipe down on it hides the keyboard, a swipe
 up shows it, whatever the number of windows.
