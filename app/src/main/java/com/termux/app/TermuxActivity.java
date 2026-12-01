@@ -20101,9 +20101,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Terminal's bar; its top border, where the status swipe starts, is at the bar's foot.
         if (mPaneWallController != null) {
             PlaceLayout home = homePlaceLayout();
-            mPaneWallController.wall().setHomeTopInsetPx(home == null ? 0
-                : com.termux.app.place.PageTopInsets.homeTopInsetPx(reaches, barShown, home,
-                    metrics));
+            mHomeOwnTopInsetPx = home == null ? 0
+                : com.termux.app.place.PageTopInsets.homeTopInsetPx(reaches, barShown, home, metrics);
+            applyHomeTopInset();
         }
         // The side stacks ride up with the canvas; they start back at the bar's edge.
         boolean overlays = reachPx > 0;
@@ -39546,6 +39546,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyBarStatusPlace() {
         if (mControlBar == null) return;
         mControlBar.setStatusPlace(barStatusPlace());
+        applyHomeTopInset();
+    }
+
+    /** Home's own top inset (PageTopInsets.homeTopInsetPx), as the arrangement last read it. */
+    private int mHomeOwnTopInsetPx;
+
+    /**
+     * Home's top inset: its own, and in Top down to the top status bar's band (#492), so every
+     * widget keeps its cell below the bar. Set once per arrangement or place change.
+     */
+    private void applyHomeTopInset() {
+        if (mPaneWallController == null) return;
+        View wall = mPaneWallController.wall();
+        int band = 0;
+        int pageTop = 0;
+        android.view.WindowInsets insets = wall.getRootWindowInsets();
+        if (insets != null && com.termux.app.controlbar.StatusPlacement.TOP.equals(barStatusPlace())) {
+            int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+            band = com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true,
+                Math.max(insets.getStableInsetTop(), insets.getSystemWindowInsetTop()), cutout,
+                getResources().getDisplayMetrics().density);
+            int[] at = new int[2];
+            wall.getLocationInWindow(at);
+            pageTop = at[1] + wall.getPaddingTop();
+        }
+        mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
+            .homeTopInsetPx(mHomeOwnTopInsetPx, band, pageTop));
     }
 
     /** Where status stands (#492), an install from before the Status row read through its Reading switch. */

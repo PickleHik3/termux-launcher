@@ -75,6 +75,37 @@ public class TopStatusBarTest {
         assertEquals(0f, TopStatusBar.widthPx(10f, DENSITY), 0f);
     }
 
+    /** Parity: Home's band ends where the bar stands, its height, and the same gap again below it. */
+    @Test
+    public void homesTopBandEndsTheGapBelowTheBar() {
+        int gap = Math.round(StatusPlacement.TOP_GAP_DP * DENSITY);
+        for (int[] at : new int[][] {{63, 0}, {63, 90}, {0, 0}}) {
+            int barTop = TopStatusBar.topInLayerPx(at[0], at[1], 0, DENSITY);
+            assertEquals(barTop + StatusPlacement.topBarHeightPx(DENSITY) + gap,
+                ControlBarPlacement.statusTopBandPx(true, at[0], at[1], DENSITY));
+        }
+        assertEquals(0, ControlBarPlacement.statusTopBandPx(false, 63, 90, DENSITY));
+    }
+
+    /** In Top Home's page starts below the band, measured from where the page starts in the window. */
+    @Test
+    public void inTopHomeStartsBelowTheBarsBand() {
+        int band = ControlBarPlacement.statusTopBandPx(true, 63, 0, DENSITY);
+        assertEquals(band, ControlBarPlacement.homeTopInsetPx(0, band, 0));
+        assertEquals(band - 63, ControlBarPlacement.homeTopInsetPx(0, band, 63));
+        // An own inset that already reaches further stands.
+        assertEquals(band + 10, ControlBarPlacement.homeTopInsetPx(band + 10, band, 0));
+    }
+
+    /** In the dock or hidden there is no band: Home's inset is exactly its own, as before. */
+    @Test
+    public void inTheDockOrHiddenHomesInsetIsItsOwn() {
+        assertEquals(0, ControlBarPlacement.homeTopInsetPx(0, 0, 63));
+        assertEquals(42, ControlBarPlacement.homeTopInsetPx(42, 0, 0));
+        assertEquals(42, ControlBarPlacement.homeTopInsetPx(42,
+            ControlBarPlacement.statusTopBandPx(false, 63, 0, DENSITY), 0));
+    }
+
     @Test
     public void theIndicatorsRoomIsTheBarLessItsPaddingThePagesAndTheGap() {
         float bar = 388f * DENSITY;

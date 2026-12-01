@@ -255,6 +255,29 @@ public final class ControlBarPlacement {
         return Math.min(Math.max(0, heightPx), top);
     }
 
+    /**
+     * How far down from the window's top the top status bar's band reaches (#492), px: the bar's
+     * top ({@link StatusPlacement#topBarTopPx}), its height and the same gap again below it; 0
+     * when status is not on top. Read once per place or insets change, never per frame.
+     */
+    public static int statusTopBandPx(boolean statusOnTop, int statusBarPx, int cutoutBottomPx, float density) {
+        if (!statusOnTop) return 0;
+        return StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density)
+            + StatusPlacement.topBarHeightPx(density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
+    }
+
+    /**
+     * A Home page's top inset with the top status bar's band ({@link #statusTopBandPx}) over it:
+     * its own inset, or, where the band reaches further below the page's top
+     * ({@code pageTopInWindowPx}), down to the band, so every widget keeps its cell and nothing
+     * sits under the bar. With no band it is exactly its own.
+     */
+    public static int homeTopInsetPx(int ownInsetPx, int statusBandPx, int pageTopInWindowPx) {
+        int own = Math.max(0, ownInsetPx);
+        if (statusBandPx <= 0) return own;
+        return Math.max(own, statusBandPx - Math.max(0, pageTopInWindowPx));
+    }
+
     /** A page's bottom inset {@code pageInsetPx} with the bar standing in it: never under the bar. */
     public static int pageInsetPx(int pageInsetPx, int barTopInsetPx) {
         return Math.max(Math.max(0, pageInsetPx), Math.max(0, barTopInsetPx));
