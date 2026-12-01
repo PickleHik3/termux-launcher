@@ -594,7 +594,7 @@ public final class ControlBarView extends View {
         if (rows.equals(mRows)) return;
         // Home and a Workspace are two states: the parts fade over the morph between them.
         boolean placeChanged = mRows == null || mRows.home != rows.home;
-        if (placeChanged) snapshotForMorph();
+        if (placeChanged) beginPlaceMove();
         moveThumb(mRows, rows);
         mRows = rows;
         if (placeChanged) retargetMorph(true);
@@ -640,7 +640,12 @@ public final class ControlBarView extends View {
     /** The bar's shape; nothing happens when it is the one shown. */
     public void setForm(@NonNull ControlBarForm form) {
         if (form == mKit.form) return;
-        snapshotForMorph();
+        // The form that follows a place change (a Workspace is one row) is part of that move: its
+        // leaving parts stay the ones recorded as it began.
+        if (form.isRail() || !placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+            mPlaceStartMs = -1L;
+            snapshotForMorph();
+        }
         mKit.form = form;
         retargetMorph(true);
         place();
@@ -858,7 +863,8 @@ public final class ControlBarView extends View {
     public void setAzBandPx(int px) {
         int band = Math.max(0, px);
         if (band == mAzBandPx) return;
-        snapshotForMorph();
+        // Home's A–Z row comes and goes with Home: part of the place move, whose record stands.
+        if (!placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) snapshotForMorph();
         mAzBandPx = band;
         retargetMorph(true);
         place();
@@ -951,9 +957,12 @@ public final class ControlBarView extends View {
             mMorph = new ControlBarMorph.Run(target);
         } else {
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
+            boolean moving = placeMoving(now);
             boolean jump = !isAttachedToWindow() || getHeight() <= 0
-                || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext());
-            mMorph.retarget(target, now, jump);
+                || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
+                || (moving && mPlaceFade);
+            // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
+            mMorph.retarget(target, now, jump, moving ? PlaceMorph.CURVE : null);
             if (jump) endMorphDrawing();
             if (!mMorph.doneAt(now)) postMorphFrame();
         }
@@ -991,6 +1000,10 @@ public final class ControlBarView extends View {
 
     /** The row's top in the view, px: the cells stand bottom-anchored in the state's room. */
     float contentTopPx() {
+        // Between Home and a Workspace the rows ride the outline's top (PlaceMorph).
+        if (mSnapShown && placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+            return PlaceMorph.rowTopPx(getHeight(), outlineHeightPx());
+        }
         return ControlBarCrossfade.nodeTopPx(getHeight(), mRoomPx);
     }
 
@@ -1053,6 +1066,7 @@ public final class ControlBarView extends View {
 
     /** Lands any morph at once: the fail-safe when frames stop (detached). */
     private void landMorph() {
+        mPlaceStartMs = -1L;
         if (mMorphAnimator != null) mMorphAnimator.cancel();
         if (mMorph == null) return;
         boolean was = !mMorph.doneAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
@@ -1063,7 +1077,138 @@ public final class ControlBarView extends View {
     }
 
     private void endMorphDrawing() {
+        // A place move keeps its leaving parts to its own end (its fade outlasts a jumped height).
+        if (placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) return;
         mSnapShown = false;
+    }
+
+    // ---- one dock between Home and a Workspace (PlaceMorph, #489) ------------------------------
+
+    /** When the move between Home and a Workspace began, on the animation clock, ms; -1 for none. */
+    private long mPlaceStartMs = -1L;
+    /** Whether the move is a short cross-fade in place (Animation speed off, Reduce motion). */
+    private boolean mPlaceFade;
+    /** Whether the leaving pill's track and thumb are the move's to draw ({@link #mFromTrack}). */
+    private boolean mPlaceFrom;
+    /** The leaving pill's track and thumb, the arriving one's, and the one drawn now, in room px. */
+    @NonNull private final float[] mFromTrack = new float[4];
+    @NonNull private final float[] mFromThumb = new float[4];
+    @NonNull private final float[] mToTrack = new float[4];
+    @NonNull private final float[] mToThumb = new float[4];
+    @NonNull private final float[] mPillNow = new float[4];
+    @NonNull private final float[] mPillAlong = new float[2];
+    @NonNull private final RectF mPillRect = new RectF();
+    @NonNull private final Paint mPlaceThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** What drawContent's pill draws: its own track and thumb, and its lit pip's share of the on-accent ink. */
+    private boolean mPillChrome = true;
+    private float mPillLitInk = 1f;
+
+    /** Whether the move between Home and a Workspace runs at {@code now}. */
+    boolean placeMoving(long now) {
+        return mPlaceStartMs >= 0L && PlaceMorph.runningAt(now - mPlaceStartMs, mPlaceFade);
+    }
+
+    /**
+     * Home came in front or went (#489): one dock changes height in place. What it shows now is
+     * recorded once to fade out; the pill's track and thumb are left out of the record, for the
+     * move to draw one of each from this pill to the next. A rail, a bar not on screen or a first
+     * front have no move.
+     */
+    private void beginPlaceMove() {
+        mPlaceStartMs = -1L;
+        if (mRows == null || mKit.form.isRail()) {
+            snapshotForMorph();
+            return;
+        }
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        Context context = getContext();
+        mPlaceFade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
+            ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
+        mPlaceFrom = !mPlaceFade && pillNow(mFromTrack, mFromThumb, now);
+        mPillChrome = !mPlaceFrom;
+        mPillLitInk = 1f;
+        try {
+            snapshotForMorph();
+        } finally {
+            mPillChrome = true;
+        }
+        if (!mSnapShown) return;
+        mPlaceStartMs = now;
+        postInvalidateOnAnimation();
+    }
+
+    /** The pill the bar shows now, its track and thumb in room px; false with none to move. */
+    private boolean pillNow(@NonNull float[] track, @NonNull float[] thumb, long now) {
+        ControlBarRows rows = mRows;
+        if (rows == null || mStripRail) return false;
+        if (rows.home) {
+            return PlaceMorph.pagesPill(mStrip, mStripStart, mStripBandFrom, mStripBandTo,
+                mPillThumb.slotAt(now), mKit.density, track, thumb, mPillAlong);
+        }
+        return PlaceMorph.windowPill(mStrip, rows.marks.size(), mStripStart, mStripBandFrom, mStripBandTo,
+            rows.litIndex(), mKit.density, track, thumb);
+    }
+
+    /**
+     * A frame of the move: the rows ride the outline's top; one pill track and one accent thumb go
+     * from the leaving pill's to the arriving one's, the leaving parts (recorded once) fade out
+     * over it and the arriving ones fade in. Without an arriving pill the leaving track and thumb
+     * fade with their parts.
+     */
+    @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.Q)
+    private void drawPlaceMove(@NonNull android.graphics.RecordingCanvas canvas, long now) {
+        long elapsed = now - mPlaceStartMs;
+        boolean fade = mPlaceFade;
+        float progress = PlaceMorph.progress(elapsed, fade);
+        float leavingAlpha = PlaceMorph.leavingAlpha(elapsed, fade);
+        boolean travels = mPlaceFrom && pillNow(mToTrack, mToThumb, now);
+        int save = canvas.save();
+        canvas.translate(0f, PlaceMorph.rowTopPx(getHeight(), outlineHeightPx()));
+        if (travels) {
+            PlaceMorph.lerp(mFromTrack, mToTrack, progress, mPillNow);
+            drawPillTrack(canvas, mPillNow);
+            PlaceMorph.lerp(mFromThumb, mToThumb, progress, mPillNow);
+            drawPillThumb(canvas, mPillNow);
+        } else if (mPlaceFrom && leavingAlpha > 0f) {
+            int layer = canvas.saveLayerAlpha(mFromTrack[0], mFromTrack[1], mFromTrack[2], mFromTrack[3],
+                Math.round(255f * leavingAlpha));
+            drawPillTrack(canvas, mFromTrack);
+            drawPillThumb(canvas, mFromThumb);
+            canvas.restoreToCount(layer);
+        }
+        android.graphics.RenderNode leaving = (android.graphics.RenderNode) mSnapNode;
+        leaving.setAlpha(leavingAlpha);
+        canvas.drawRenderNode(leaving);
+        if (mFreshNode == null) mFreshNode = new android.graphics.RenderNode("control-bar-arriving");
+        android.graphics.RenderNode arriving = (android.graphics.RenderNode) mFreshNode;
+        int room = Math.max(1, contentHeightPx());
+        arriving.setPosition(0, 0, getWidth(), room);
+        android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
+        mPillChrome = !travels;
+        mPillLitInk = travels ? PlaceMorph.CURVE.at(progress) : 1f;
+        try {
+            drawContent(fresh);
+        } finally {
+            mPillChrome = true;
+            mPillLitInk = 1f;
+            arriving.endRecording();
+        }
+        arriving.setAlpha(PlaceMorph.arrivingAlpha(elapsed, fade));
+        canvas.drawRenderNode(arriving);
+        canvas.restoreToCount(save);
+    }
+
+    private void drawPillTrack(@NonNull Canvas canvas, @NonNull float[] edges) {
+        mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
+        mKit.capsule.draw(canvas, mPillRect, mPillRect.height() / 2f, mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
+    }
+
+    private void drawPillThumb(@NonNull Canvas canvas, @NonNull float[] edges) {
+        mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
+        float corner = PlaceMorph.cornerPx(mPillRect.width(), mPillRect.height());
+        mPlaceThumbPaint.setColor(mKit.accent);
+        canvas.drawRoundRect(mPillRect, corner, corner, mPlaceThumbPaint);
     }
 
     /**
@@ -1554,6 +1699,19 @@ public final class ControlBarView extends View {
             canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
         }
         if (mRows == null) return;
+        if (mPlaceStartMs >= 0L) {
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+            if (mSnapShown && placeMoving(now) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+                    && canvas instanceof android.graphics.RecordingCanvas) {
+                drawPlaceMove((android.graphics.RecordingCanvas) canvas, now);
+                // The move runs on its own clock (a jumped height has no animator): the next frame.
+                postInvalidateOnAnimation();
+                return;
+            }
+            // The move is over: its record goes, and the bar draws as at rest from here.
+            mPlaceStartMs = -1L;
+            mSnapShown = false;
+        }
         float top = contentTopPx();
         if (mSnapShown && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
                 && canvas instanceof android.graphics.RecordingCanvas) {
@@ -1606,11 +1764,13 @@ public final class ControlBarView extends View {
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (rows.home) {
-            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now);
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
+                mPillChrome, mPillLitInk);
             // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
             if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
         } else {
-            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried);
+            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
+                mPillChrome, mPillLitInk);
         }
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
             readingRestT());
