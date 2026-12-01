@@ -43,8 +43,27 @@ connection natively).
 - A promoted tile stays promoted under a Terl float.
 - Dropped for no measured gain: the compositor thread's priority and the frame-rate request.
 
+## Found on 2026-12-01, after these decisions
+
+- Chromium's native connection drop was the compositor's doing: smithay dropped a client that
+  destroyed its window icon and then the icon's buffer in one flush, which the protocol allows
+  (patch `smithay-0.7.0-toplevel-icon-destroy.patch`). With the patch Chromium opens natively on
+  pong and draws. So the built-in list for **Run through X11** no longer needs Chromium for that
+  reason; whether it stays on the list is a speed question (one round on pong: 23 posts a second
+  natively in a full tile against 52 through Xwayland in a 1040x780 window, not the same size).
+- Graphics profiles on pong, one round each: under Phone's OpenGL (virgl) and under Software, an
+  X11 GL program, a native GL program, a GTK app on both routes, Chromium through Xwayland and
+  Firefox natively all opened and drew. Not run per profile: Chromium natively, Firefox through
+  Xwayland. Phone's Vulkan is not installed on pong and the app marks pong's driver too old for
+  it, so it waits for the second phone. The Software and second virgl runs had a stray Chromium
+  window open, so their rates are not clean.
+- The "over the limit" warning for a native GTK window is its first frame, drawn before it
+  answered the tile's size; a screenshot shows the window whole afterwards. The limit did compare
+  an integer-scale buffer with the unscaled screen, which is fixed with a test, but pong (scale
+  2) does not reach that case, so the fix is unseen on a phone.
+
 ## Owed
 
-The clipped right edge; the run over the other graphics profiles; a look at promotion by hand
-(swipes, Overview, keyboard, tile moves) and at tearing; Chromium's native connection drop; input
-latency.
+A look at promotion by hand (swipes, Overview, keyboard, tile moves) and at tearing; input
+latency; whether a desktop session's first frame is the only one cut; Phone's Vulkan and a
+second phone.
