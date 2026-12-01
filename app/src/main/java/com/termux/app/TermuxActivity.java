@@ -16193,6 +16193,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || !mPreferences.isInAppKeyboardEnabled())
             return;
         mInAppKeyboard = new TermuxInAppKeyboard(new InAppKeyboardActivityHost(), mPreferences);
+        // Every show and hide a person or the screen asks for runs as the keyboard's one move (#490).
+        mInAppKeyboard.setMover(this::moveKeyboardFor);
         // Under the Terl switch the keyboard's glass tint is Terl's Tint colour.
         mInAppKeyboard.setTintHue(stored -> terlKeyboardLook().tintHue(stored));
         // And its keys' corners follow Global's Corners.
@@ -29959,8 +29961,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (open != mKeyboardSwipeFromOpen) {
                 // The pre-rolled keyboard, up already, becomes the one the person asked for; the
                 // display's policy hears it here, since the keyboard itself saw no change to
-                // report.
-                applyBorderKeyboardSwipe(open, mKeyboardSwipeFromOpen);
+                // report. A move asked for with a reason (#490) lands as that show or hide.
+                Enum<?> reason = mKeyboardMoveReason;
+                mKeyboardMoveReason = null;
+                if (reason != null && mInAppKeyboard != null) landKeyboardMoveAs(open, reason);
+                else applyBorderKeyboardSwipe(open, mKeyboardSwipeFromOpen);
                 if (open && mDisplayServer.controller() != null && !mTouchpad.isRaisingDisplayFrameKeyboard())
                     mDisplayServer.controller().onUserKeyboardIntent(true);
             } else if (keyboardPreRolled && mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
@@ -29985,9 +29990,225 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pillLayer != null) pillLayer.keyboardDock().onKeyboardSettled();
     }
 
+    // ---- The keyboard's one move (#490, controlbar/KeyboardMove) ---------------------------------
+    // Opening and closing the launcher keyboard from the pill run on the keyboard swipe's travel
+    // above: the keyboard rises, the dock rides its top (the stack's translation) and the windows
+    // give way, on a timed run (300 ms open, 250 ms close, emphasized) or under the finger. Where
+    // the travel cannot take the keyboard the show or hide happens as it always did.
+
+    /** The move's reveal over time; one, reused. */
+    private final com.termux.app.controlbar.KeyboardMove.Run mKeyboardMove =
+        new com.termux.app.controlbar.KeyboardMove.Run(0f);
+    /** The move's ticker while it runs on its own; null while the finger holds it or at rest. */
+    @Nullable private android.animation.ValueAnimator mKeyboardMoveTicker;
+    /** Whether the keyboard's move owns the swipe travel, and whether a finger on the pill drives it. */
+    private boolean mKeyboardMoving;
+    private boolean mKeyboardMoveDragging;
+    /** The keyboard's height the move travels over, px. */
+    private int mKeyboardMoveTravelPx;
+
+    /**
+     * Shows ({@code open}) or hides the launcher keyboard as one move. False where the move
+     * cannot take it (a Home page, the phone's keyboard, a floating keyboard, reduced motion, the
+     * chrome already moving): the caller then shows or hides it at once, as before.
+     */
+    private boolean moveKeyboard(boolean open) {
+        if (!beginKeyboardMove(open)) return false;
+        settleKeyboardMove(open);
+        return true;
+    }
+
+    /** The show or hide a running move lands as (#490); null for the pill drag's own landing. */
+    @Nullable private Enum<?> mKeyboardMoveReason;
+    /** True while the move is taking the travel or landing: the keyboard's own calls then happen at once. */
+    private boolean mKeyboardMoveInside;
+
+    /**
+     * The launcher keyboard asks whether a show ({@code show}) or hide for {@code reason} runs as
+     * the move ({@link com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute}); true takes it.
+     * One already running turns round toward the new ask.
+     */
+    private boolean moveKeyboardFor(boolean show, @NonNull Enum<?> reason) {
+        if (mKeyboardMoveInside) return false;
+        boolean reduced = isReducedMotionEnabled();
+        boolean floating = isKeyboardFloating();
+        com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.Way way = show
+            ? com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.show(
+                (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason) reason, reduced, floating)
+            : com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.hide(
+                (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason) reason, reduced, floating);
+        if (way != com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.Way.MOVE) return false;
+        if (mKeyboardMoving) {
+            if (mKeyboardMoveDragging) return true;
+            mKeyboardMoveReason = reason;
+            if (mKeyboardMove.opening() != show) settleKeyboardMove(show);
+            return true;
+        }
+        mKeyboardMoveReason = reason;
+        if (moveKeyboard(show)) return true;
+        mKeyboardMoveReason = null;
+        return false;
+    }
+
+    /** A move landed as the show or hide it was asked for, with that reason. */
+    private void landKeyboardMoveAs(boolean open, @NonNull Enum<?> reason) {
+        boolean inside = mKeyboardMoveInside;
+        mKeyboardMoveInside = true;
+        try {
+            if (open) mInAppKeyboard.show(
+                (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason) reason);
+            else mInAppKeyboard.hide(
+                (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason) reason);
+        } finally {
+            mKeyboardMoveInside = inside;
+        }
+    }
+
+    /** Takes the travel for the move up ({@code opening}) or down; false where it cannot. */
+    private boolean beginKeyboardMove(boolean opening) {
+        if (mKeyboardMoving || mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return false;
+        int travelPx;
+        mKeyboardMoveInside = true;
+        try {
+            travelPx = beginKeyboardSwipeTravel(opening);
+        } finally {
+            mKeyboardMoveInside = false;
+        }
+        if (travelPx <= 0) return false;
+        mKeyboardMoving = true;
+        mKeyboardMoveDragging = false;
+        mKeyboardMoveTravelPx = travelPx;
+        float from = opening ? 0f : 1f;
+        mKeyboardMove.set(from);
+        // Opening, the windows are arranged for the room the keyboard lands on from the first
+        // frame: what folds into tabs folds during the rise. The room change is the travel's.
+        if (mTilingDesktop != null)
+            mTilingDesktop.beginKeyboardMove(opening ? Math.max(0, -mKeyboardSwipeRoomChangePx) : 0f, travelPx);
+        applyKeyboardMove(from);
+        return true;
+    }
+
+    /** One frame of the move at {@code reveal}: keyboard, dock and windows read the same number. */
+    private void applyKeyboardMove(float reveal) {
+        if (!mKeyboardMoving) return;
+        setKeyboardSwipeTravel(reveal);
+        com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = mHomePillLayer;
+        if (pillLayer != null && mKeyboardSwipeTravel) pillLayer.keyboardDock().onProgress(reveal);
+        if (mTilingDesktop != null) mTilingDesktop.keyboardMoveFrame(
+            com.termux.app.controlbar.KeyboardMove.keyboardOffsetPx(reveal, mKeyboardMoveTravelPx));
+    }
+
+    /** Runs the move from where it stands to up ({@code open}) or down, then lands it. */
+    private void settleKeyboardMove(final boolean open) {
+        stopKeyboardMoveTicker();
+        mKeyboardMoveDragging = false;
+        boolean jump = isReducedMotionEnabled() || !android.animation.ValueAnimator.areAnimatorsEnabled();
+        mKeyboardMove.start(open, 0L, jump);
+        long duration = mKeyboardMove.durationMs();
+        if (duration <= 0L) {
+            finishKeyboardMove(open);
+            return;
+        }
+        android.animation.ValueAnimator ticker = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        ticker.setDuration(duration);
+        ticker.setInterpolator(null);
+        ticker.addUpdateListener(a -> {
+            if (mKeyboardMoveTicker != a) return;
+            applyKeyboardMove(mKeyboardMove.revealAt(a.getCurrentPlayTime()));
+        });
+        ticker.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean mCancelled;
+            @Override public void onAnimationCancel(android.animation.Animator animation) { mCancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (mKeyboardMoveTicker != animation) return;
+                mKeyboardMoveTicker = null;
+                if (!mCancelled) finishKeyboardMove(open);
+            }
+        });
+        mKeyboardMoveTicker = ticker;
+        ticker.start();
+    }
+
+    private void stopKeyboardMoveTicker() {
+        android.animation.ValueAnimator ticker = mKeyboardMoveTicker;
+        mKeyboardMoveTicker = null;
+        if (ticker != null) ticker.cancel();
+    }
+
+    /**
+     * The move lands up ({@code open}) or down: the travel's own landing shows or hides the
+     * keyboard (a move that came back undoes its pre-roll), and the windows read their room again.
+     */
+    private void finishKeyboardMove(boolean open) {
+        if (!mKeyboardMoving) return;
+        stopKeyboardMoveTicker();
+        mKeyboardMoving = false;
+        mKeyboardMoveDragging = false;
+        mKeyboardMove.set(open ? 1f : 0f);
+        mKeyboardMoveInside = true;
+        try {
+            finishKeyboardSwipeTravel(open);
+        } finally {
+            mKeyboardMoveInside = false;
+            mKeyboardMoveReason = null;
+        }
+        if (mTilingDesktop != null) mTilingDesktop.endKeyboardMove();
+    }
+
+    /** A drag on the pill began: the move under the finger, or 0 to leave the release to a swipe. */
+    private int beginKeyboardPillDrag(boolean opening) {
+        if (mInAppKeyboard == null || mInAppKeyboard.isTurnedOff()) return 0;
+        if (!beginKeyboardMove(opening)) return 0;
+        mKeyboardMoveDragging = true;
+        mKeyboardMoveReason = opening
+            ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
+            : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION;
+        return mKeyboardMoveTravelPx;
+    }
+
+    private void dragKeyboardPill(float dyPx) {
+        if (!mKeyboardMoving || !mKeyboardMoveDragging) return;
+        float reveal = com.termux.app.wall.KeyboardReveal.reveal(mKeyboardSwipeFromOpen ? 1f : 0f, dyPx,
+            mKeyboardMoveTravelPx);
+        mKeyboardMove.set(reveal);
+        applyKeyboardMove(reveal);
+    }
+
+    /**
+     * The finger let go of the pill: the move settles up or down by the wall's keyboard swipe's
+     * rule, and a move that changed the keyboard is the pill's swipe (kept down, or freed).
+     */
+    private void endKeyboardPillDrag(float dyPx, float vyPxPerSec) {
+        if (!mKeyboardMoving || !mKeyboardMoveDragging) return;
+        boolean fromOpen = mKeyboardSwipeFromOpen;
+        // The wall's keyboard swipe's arithmetic and rule: a third of the way, or a flick.
+        float reveal = com.termux.app.wall.KeyboardReveal.reveal(fromOpen ? 1f : 0f, dyPx,
+            mKeyboardMoveTravelPx);
+        boolean open = com.termux.app.wall.KeyboardReveal.settlesOpen(fromOpen, reveal,
+            com.termux.app.wall.KeyboardReveal.revealVelocity(vyPxPerSec, mKeyboardMoveTravelPx),
+            com.termux.app.wall.KeyboardReveal.FLING_DP_PER_SEC * getResources().getDisplayMetrics().density
+                / mKeyboardMoveTravelPx);
+        // Landing as the pill's own show or hide (KEYBOARD_ACTION), whichever way it settles.
+        mKeyboardMoveReason = open
+            ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
+            : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION;
+        if (open != fromOpen && mInAppKeyboard != null) {
+            mKeyboardPill.swiped(open ? com.termux.app.controlbar.KeyboardPill.Swipe.UP
+                : com.termux.app.controlbar.KeyboardPill.Swipe.DOWN);
+            mInAppKeyboard.setKeptDown(mKeyboardPill.keptDown());
+        }
+        mKeyboardMove.set(reveal);
+        settleKeyboardMove(open);
+    }
+
     /** Lands a keyboard swipe still under way, before something else moves the chrome. */
     private void settleKeyboardSwipeTravelNow() {
         if (!mKeyboardSwipeTravel) return;
+        if (mKeyboardMoving) {
+            // The keyboard's own move lands where it was going; a drag goes back to where it began.
+            finishKeyboardMove(mKeyboardMoveDragging ? mKeyboardSwipeFromOpen : mKeyboardMove.opening());
+            return;
+        }
         if (mPaneWallController != null) mPaneWallController.wall().settleKeyboardRevealNow();
         // The wall hands the keyboard back through onKeyboardRevealEnd; if it had nothing
         // engaged, the travel goes back to where it began.
@@ -40184,12 +40405,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
-        @Override public void onKeyboardPillSwiped(@NonNull com.termux.app.controlbar.KeyboardPill.Swipe swipe) {
+        @NonNull @Override public com.termux.app.controlbar.KeyboardPill.Listener keyboardPill() {
+            return mKeyboardPillListener;
+        }
+
+        /** The keyboard pill's swipes and drags. */
+        private final com.termux.app.controlbar.KeyboardPill.Listener mKeyboardPillListener =
+                new com.termux.app.controlbar.KeyboardPill.Listener() {
+        @Override public void onSwiped(@NonNull com.termux.app.controlbar.KeyboardPill.Swipe swipe) {
             if (mInAppKeyboard == null) return;
             mKeyboardPill.swiped(swipe);
             mInAppKeyboard.setKeptDown(mKeyboardPill.keptDown());
             if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.UP) {
                 if (mInAppKeyboard.isTurnedOff()) mInAppKeyboard.setTurnedOff(false);
+                // One move where the keyboard can travel (#490); else at once, as before.
                 if (!mInAppKeyboard.isVisible()) mInAppKeyboard.show(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
             } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isVisible()) {
@@ -40197,6 +40426,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             }
         }
+
+        @Override public int onDragBegin(boolean opening) {
+            return beginKeyboardPillDrag(opening);
+        }
+
+        @Override public void onDrag(float dyPx) {
+            dragKeyboardPill(dyPx);
+        }
+
+        @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
+            endKeyboardPillDrag(dyPx, vyPxPerSec);
+        }
+        };
 
         @Override public int homePageCount() {
             return mWidgetPaneController == null ? 1 : mWidgetPaneController.homePageCount();

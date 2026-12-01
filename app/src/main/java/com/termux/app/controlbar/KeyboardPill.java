@@ -16,6 +16,27 @@ public final class KeyboardPill {
     /** What a released swipe on the pill asks for. */
     public enum Swipe { UP, DOWN, NONE }
 
+    /** Who hears the pill: its swipes, and a drag the keyboard follows (#490). */
+    public interface Listener {
+        /** A released swipe: up shows the launcher's keyboard, down puts it away and keeps it down. */
+        void onSwiped(@NonNull Swipe swipe);
+
+        /**
+         * A drag began, going up ({@code opening}) or down: the keyboard's height in px the finger
+         * moves it over, or 0 where it cannot follow, and the release is then a swipe.
+         */
+        default int onDragBegin(boolean opening) { return 0; }
+
+        /** The finger stands {@code dyPx} below where it went down (negative above). */
+        default void onDrag(float dyPx) { }
+
+        /** The finger let go {@code dyPx} from where it went down, at {@code vyPxPerSec}. */
+        default void onDragEnd(float dyPx, float vyPxPerSec) { }
+
+        /** A pill nobody hears. */
+        Listener NONE = swipe -> { };
+    }
+
     /** How far a swipe travels to count, in dp (as the wall's keyboard swipe). */
     public static final float COMMIT_DP = 32f;
     /** How fast a shorter swipe is flicked to count, in dp per second. */

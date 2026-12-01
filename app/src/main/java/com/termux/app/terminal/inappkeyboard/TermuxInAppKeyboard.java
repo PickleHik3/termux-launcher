@@ -111,6 +111,22 @@ public final class TermuxInAppKeyboard {
     }
 
     private InAppKeyboardHost mHost;
+
+    /**
+     * Runs a show or hide as the keyboard's one move (#490): asked before a show or hide whose
+     * {@link KeyboardMoveRoute} way is a move; answering true takes it, and the mover calls
+     * {@link #show}/{@link #hide} again with the same reason when the move lands (it answers
+     * false then). Null: every show and hide happens at once.
+     */
+    public interface Mover {
+        boolean move(boolean show, @NonNull Enum<?> reason);
+    }
+
+    @Nullable private Mover mMover;
+
+    public void setMover(@Nullable Mover mover) {
+        mMover = mover;
+    }
     private TermuxAppSharedPreferences mPreferences;
     private final ExecutorService mLayoutExecutor;
     private final TapCorrectionController mTapCorrection;
@@ -603,6 +619,8 @@ public final class TermuxInAppKeyboard {
             return;
         if (!gateForHardwareKeyboard(reason))
             return;
+        if (mMover != null && !isVisible() && mMover.move(true, reason))
+            return;
         Trace.beginSection("Keyboard.show");
         try {
             boolean wasVisible = mVisible;
@@ -686,6 +704,8 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed)
             return;
         if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED)
+            return;
+        if (mMover != null && isVisible() && mMover.move(false, reason))
             return;
         Trace.beginSection("Keyboard.hide");
         try {

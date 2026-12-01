@@ -3008,7 +3008,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             // down gives back the layout as laid out.
             KeyboardFold.Arranged covered = fullScreen != null ? null
                 : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
-                    viewport.height, mRoom.height(), viewport.gap, mDensity);
+                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity);
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldBays(number, layout, scroll, viewport.width);
@@ -3520,6 +3520,58 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     public void setKeyboardUp(@Nullable java.util.function.BooleanSupplier up) {
         mKeyboardUp = up;
+    }
+
+    /**
+     * How much of the room the keyboard's move (#490) is taking before the room itself changes:
+     * while the launcher keyboard opens the windows are arranged for the room it lands on from the
+     * move's first frame, so windows that fold into tabs fold during the rise, not after it. 0 at
+     * rest and while it closes.
+     */
+    private float mKeyboardMoveRisePx;
+
+    /**
+     * The launcher keyboard begins to move ({@code controlbar/KeyboardMove}): opening, the windows are
+     * arranged now for the room {@code risePx} shorter that it lands on, the focused one resized
+     * once; closing ({@code risePx} 0) they keep what they have until the room gives it back.
+     */
+    public void beginKeyboardMove(float risePx, int travelPx) {
+        mKeyboardMoveTravelPx = Math.max(0, travelPx);
+        float rise = Math.max(0f, risePx);
+        if (mKeyboardMoveRisePx == rise) return;
+        mKeyboardMoveRisePx = rise;
+        if (!mDestroyed) render();
+    }
+
+    /** The keyboard's height the running move travels over, px; 0 at rest. */
+    private int mKeyboardMoveTravelPx;
+
+    /**
+     * One frame of the keyboard's move: the row of tabs stands {@code riseLeftPx} below its place
+     * at the keyboard-up rest, on the keyboard's top ({@code KeyboardMove#riseLeftPx}).
+     */
+    public void keyboardMoveFrame(float riseLeftPx) {
+        if (mDestroyed || !mView.hasPage(currentLevel())) return;
+        TilingDesktopView.Page page = mView.pageAt(currentLevel());
+        page.setFoldRowOffset(Math.max(0f, riseLeftPx));
+        // Every window's visible bottom, strips and slivers included, ends on the keyboard's top:
+        // a clip, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
+        page.setKeyboardEdge(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
+            mKeyboardMoveTravelPx, riseLeftPx));
+    }
+
+    /** The keyboard's move landed: the room the windows read is the room the view has again. */
+    public void endKeyboardMove() {
+        if (mDestroyed) return;
+        if (mView.hasPage(currentLevel())) {
+            TilingDesktopView.Page page = mView.pageAt(currentLevel());
+            page.setFoldRowOffset(0f);
+            page.setKeyboardEdge(Float.NaN);
+        }
+        mKeyboardMoveTravelPx = 0;
+        if (mKeyboardMoveRisePx == 0f) return;
+        mKeyboardMoveRisePx = 0f;
+        render();
     }
 
     /** The window menu's Rename: asks for {@code windowId}'s name and gives it; an empty one takes its own title back. */

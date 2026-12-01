@@ -273,8 +273,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
-        /** A swipe on the keyboard pill: up shows the launcher's keyboard, down puts it away and keeps it down. */
-        default void onKeyboardPillSwiped(@NonNull KeyboardPill.Swipe swipe) {}
+        /**
+         * Who hears the keyboard pill: a swipe up shows the launcher's keyboard, down puts it away
+         * and keeps it down; a drag moves it with the finger where it can (#490). Asked on each touch.
+         */
+        @NonNull default KeyboardPill.Listener keyboardPill() { return KeyboardPill.Listener.NONE; }
 
         /** Opens search. */
         void openSearch();
@@ -428,7 +431,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
-        mKeyboardPill = new KeyboardPillView(context, swipe -> mHost.onKeyboardPillSwiped(swipe));
+        mKeyboardPill = new KeyboardPillView(context, new KeyboardPill.Listener() {
+            @Override public void onSwiped(@NonNull KeyboardPill.Swipe swipe) {
+                mHost.keyboardPill().onSwiped(swipe);
+            }
+            @Override public int onDragBegin(boolean opening) {
+                return mHost.keyboardPill().onDragBegin(opening);
+            }
+            @Override public void onDrag(float dyPx) {
+                mHost.keyboardPill().onDrag(dyPx);
+            }
+            @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
+                mHost.keyboardPill().onDragEnd(dyPx, vyPxPerSec);
+            }
+        });
         // The pill is dressed as soon as it has a size, the first time the handle shows.
         mHandle.pill().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);

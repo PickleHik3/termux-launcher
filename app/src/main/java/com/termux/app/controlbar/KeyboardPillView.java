@@ -17,15 +17,11 @@ import com.termux.R;
  * The keyboard pill (spec "The tiling wall", The keyboard): a thin pill in the gap between the
  * Workspace bar and what it stands on, the launcher keyboard's top border while it is up and the
  * bottom of the screen while it is down, so it is always within reach. A swipe up on it shows the
- * keyboard, a swipe down hides it ({@link KeyboardPill#release}). It rides with the bar's bottom;
- * nothing draws per frame.
+ * keyboard, a swipe down hides it ({@link KeyboardPill#release}). Where the keyboard can follow
+ * the finger (#490) a drag moves keyboard, dock and windows with it ({@link KeyboardPill.Listener#onDragBegin})
+ * and the release settles them. It rides with the bar's bottom; nothing draws per frame.
  */
 final class KeyboardPillView extends View {
-
-    /** What a swipe on the pill asks. */
-    interface Listener {
-        void onSwiped(@NonNull KeyboardPill.Swipe swipe);
-    }
 
     /** The pill, as the window pill's at rest, in dp. */
     static final float PILL_WIDTH_DP = 44f;
@@ -34,17 +30,22 @@ final class KeyboardPillView extends View {
     static final float TOUCH_WIDTH_DP = 120f;
     static final float TOUCH_HEIGHT_DP = 24f;
 
-    @NonNull private final Listener mListener;
+    @NonNull private final KeyboardPill.Listener mListener;
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float mDensity;
     private float mDownY;
     private boolean mTracking;
+    /** Whether this touch asked to drag the keyboard yet, and whether it is dragging it. */
+    private boolean mDragAsked;
+    private boolean mDragging;
+    private final float mTouchSlop;
     @Nullable private VelocityTracker mVelocity;
 
-    KeyboardPillView(@NonNull Context context, @NonNull Listener listener) {
+    KeyboardPillView(@NonNull Context context, @NonNull KeyboardPill.Listener listener) {
         super(context);
         mListener = listener;
         mDensity = context.getResources().getDisplayMetrics().density;
+        mTouchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
         setContentDescription(context.getString(R.string.control_bar_keyboard_pill));
         setVisibility(GONE);
     }
@@ -73,14 +74,24 @@ final class KeyboardPillView extends View {
             case MotionEvent.ACTION_DOWN:
                 mDownY = ev.getRawY();
                 mTracking = true;
+                mDragAsked = false;
+                mDragging = false;
                 if (mVelocity == null) mVelocity = VelocityTracker.obtain();
                 else mVelocity.clear();
                 mVelocity.addMovement(ev);
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 return true;
-            case MotionEvent.ACTION_MOVE:
-                if (mTracking && mVelocity != null) mVelocity.addMovement(ev);
+            case MotionEvent.ACTION_MOVE: {
+                if (!mTracking) return true;
+                if (mVelocity != null) mVelocity.addMovement(ev);
+                float dy = ev.getRawY() - mDownY;
+                if (!mDragAsked && Math.abs(dy) > mTouchSlop) {
+                    mDragAsked = true;
+                    mDragging = mListener.onDragBegin(dy < 0f) > 0;
+                }
+                if (mDragging) mListener.onDrag(dy);
                 return true;
+            }
             case MotionEvent.ACTION_UP: {
                 if (!mTracking) return true;
                 mTracking = false;
@@ -90,12 +101,22 @@ final class KeyboardPillView extends View {
                     mVelocity.computeCurrentVelocity(1000);
                     vy = mVelocity.getYVelocity();
                 }
+                if (mDragging) {
+                    mDragging = false;
+                    mListener.onDragEnd(ev.getRawY() - mDownY, vy);
+                    return true;
+                }
                 KeyboardPill.Swipe swipe = KeyboardPill.release(ev.getRawY() - mDownY, vy, mDensity);
                 if (swipe != KeyboardPill.Swipe.NONE) mListener.onSwiped(swipe);
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
                 mTracking = false;
+                // A drag taken away settles from where the finger left it.
+                if (mDragging) {
+                    mDragging = false;
+                    mListener.onDragEnd(ev.getRawY() - mDownY, 0f);
+                }
                 return true;
             default:
                 return true;
