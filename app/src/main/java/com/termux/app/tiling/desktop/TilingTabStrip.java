@@ -106,12 +106,12 @@ final class TilingTabStrip {
     static final float LABEL_PAD_DP = 8f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
-    /** The ground of the tabs' capsule: the scheme's raised surface at this alpha. */
-    static final int CAPSULE_SURFACE_ALPHA = 0xD9;
     /** The shown tab's accent tint over that ground: with its label's contrast, all that marks it. */
     static final int SELECTED_ALPHA = 0x66;
     /** Every capsule's 1dp edge, an alpha of the ink. */
     static final int EDGE_ALPHA = 0x40;
+    /** The edge as a share of the ground at full opacity (0xD9 before the look), so it thins with the ground. */
+    private static final float EDGE_OF_GROUND = EDGE_ALPHA / 217f;
     static final float EDGE_DP = 1f;
     /** Another tab's label, as an alpha of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;
@@ -178,6 +178,9 @@ final class TilingTabStrip {
     private boolean mHeld;
     private boolean mMoved;
     private float mSwipeDx;
+    /** The window corner, px, and the capsules' ground alpha, from the window look ({@link #setLook}). */
+    private float mWindowCornerPx;
+    private int mGroundAlpha = HeaderCapsule.groundAlpha(100);
     @Nullable private android.view.VelocityTracker mVelocity;
     @Nullable private android.animation.ValueAnimator mSwipeSettle;
     private final Runnable mHold = this::onHold;
@@ -340,6 +343,18 @@ final class TilingTabStrip {
         canvas.drawRoundRect(pill.left, pill.top, pill.right, pill.bottom, r, r, mFill);
     }
 
+    /**
+     * Takes the window look the capsules follow: the window's corner (px) and its Windows
+     * Opacity. Returns whether anything changed, so the host redraws only then.
+     */
+    boolean setLook(float windowCornerPx, int windowsOpacityPercent) {
+        int alpha = HeaderCapsule.groundAlpha(windowsOpacityPercent);
+        if (mWindowCornerPx == windowCornerPx && mGroundAlpha == alpha) return false;
+        mWindowCornerPx = windowCornerPx;
+        mGroundAlpha = alpha;
+        return true;
+    }
+
     private void drawBar(@NonNull Canvas canvas, int width) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
@@ -348,12 +363,14 @@ final class TilingTabStrip {
         float edge = EDGE_DP * mDensity;
         // One capsule behind all the tabs; the tabs stand inside it, a small even padding in.
         float rowLeft = rowLeft();
+        float outer = HeaderCapsule.radiusPx(mWindowCornerPx, TabStripLayout.SIDE_DP * mDensity,
+            rowBottom - rowTop, mDensity);
         drawCapsule(canvas, rowLeft, rowTop, rowLeft + TabStripLayout.rowPx(fit, width, mDensity), rowBottom,
-            (rowBottom - rowTop) / 2f, edge);
+            outer, edge);
         float pad = TabStripLayout.ROW_PAD_DP * mDensity;
         float top = rowTop + pad;
         float bottom = rowBottom - pad;
-        float radius = (bottom - top) / 2f;
+        float radius = HeaderCapsule.radiusPx(outer, pad, bottom - top, mDensity);
         float left = roomLeft();
         float room = TabStripLayout.tabsRoomPx(width, mDensity);
         float from = mScroll - mSwipeDx;
@@ -398,11 +415,11 @@ final class TilingTabStrip {
     /** A capsule's ground and its 1dp ink edge (inside it, so its outline is the capsule's). */
     private void drawCapsule(@NonNull Canvas canvas, float left, float top, float right, float bottom,
                              float radius, float edge) {
-        mFill.setColor(ColorUtils.setAlphaComponent(mSurface, CAPSULE_SURFACE_ALPHA));
+        mFill.setColor(ColorUtils.setAlphaComponent(mSurface, mGroundAlpha));
         canvas.drawRoundRect(left, top, right, bottom, radius, radius, mFill);
         mFill.setStyle(Paint.Style.STROKE);
         mFill.setStrokeWidth(edge);
-        mFill.setColor(ColorUtils.setAlphaComponent(mInk, EDGE_ALPHA));
+        mFill.setColor(ColorUtils.setAlphaComponent(mInk, Math.round(mGroundAlpha * EDGE_OF_GROUND)));
         float e2 = edge / 2f;
         float r = Math.max(0f, radius - e2);
         canvas.drawRoundRect(left + e2, top + e2, right - e2, bottom - e2, r, r, mFill);

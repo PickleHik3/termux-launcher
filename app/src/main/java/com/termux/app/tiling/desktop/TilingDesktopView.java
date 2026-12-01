@@ -3017,6 +3017,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float radius = radiusPx();
             if (radius == mRadiusPx) return;
             mRadiusPx = radius;
+            if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity())) invalidate();
             mRim.setCornerRadius(radius);
             if (mGlass != null) mGlass.setCornerRadius(radius);
             else if (mGlassBlur > 0 || mGround == GROUND_SHELL) wearGround();
@@ -3098,6 +3099,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (content != null) content.setAlpha(WindowLook.linuxAlpha(mLinuxOpacity));
             }
             wearGround();
+            if (mTabBar != null) mTabBar.setLook(radiusPx(), mLook.glassOpacity());
             invalidate();
         }
 
@@ -3150,7 +3152,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mHeaderAccess = new WindowHeaderAccess(this, () -> hasTabBar() ? mTabBar : null);
                 androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
-            boolean changed = mTabBar.set(tabs, shown, maximised);
+            boolean changed = mTabBar.setLook(radiusPx(), mLook.glassOpacity());
+            changed |= mTabBar.set(tabs, shown, maximised);
             changed |= mTabBar.setFocused(mFocused);
             changed |= mTabBar.setCardOpen(shown == mCardWindow);
             if (changed || !mTabBarOn) {
