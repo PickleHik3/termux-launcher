@@ -66,6 +66,16 @@ public final class KeyboardMove {
     }
 
     /**
+     * The keyboard's top, px, in the coordinates of a room whose bottom with the keyboard down is
+     * {@code downBottomPx}, while the keyboard {@code travelPx} tall stands {@code offsetPx} below
+     * its up rest ({@link #keyboardOffsetPx}): where every window's visible bottom ends during the
+     * move. Equal to {@link #roomBottomPx} for the same reveal.
+     */
+    public static float keyboardTopPx(float downBottomPx, int travelPx, float offsetPx) {
+        return downBottomPx - Math.max(0, travelPx) + Math.max(0f, offsetPx);
+    }
+
+    /**
      * How far the room's bottom has still to rise at {@code reveal}, px: what the keyboard's top
      * has still to travel, so a row standing on the room's bottom at the up rest stands on the
      * keyboard's top all the way.

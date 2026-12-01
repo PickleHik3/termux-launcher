@@ -2750,6 +2750,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mFoldRow != null && mFoldRow.getTranslationY() != px) mFoldRow.setTranslationY(px);
         }
 
+        /** The clip {@link #setKeyboardEdge} sets, reused. */
+        @NonNull private final android.graphics.Rect mKeyboardEdgeClip = new android.graphics.Rect();
+
+        /**
+         * While the keyboard moves (#490) nothing on this page shows below the keyboard's top,
+         * {@code bottomPx} in the page's coordinates: a clip, drawn only. NaN takes it off.
+         */
+        void setKeyboardEdge(float bottomPx) {
+            if (Float.isNaN(bottomPx)) {
+                if (getClipBounds() != null) setClipBounds(null);
+                return;
+            }
+            int bottom = Math.max(0, Math.round(bottomPx));
+            if (getClipBounds() != null && mKeyboardEdgeClip.bottom == bottom
+                && mKeyboardEdgeClip.right == getWidth()) return;
+            mKeyboardEdgeClip.set(0, 0, getWidth(), bottom);
+            setClipBounds(mKeyboardEdgeClip);
+        }
+
         /** Whether a frame of this page wears a tab bar; the shown windows of the last strips set. */
         private boolean mHasTabBars;
         @NonNull private final Set<Long> mTabBarScratch = new java.util.HashSet<>();

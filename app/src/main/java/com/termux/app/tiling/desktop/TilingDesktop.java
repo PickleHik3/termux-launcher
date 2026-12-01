@@ -3511,12 +3511,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * arranged now for the room {@code risePx} shorter that it lands on, the focused one resized
      * once; closing ({@code risePx} 0) they keep what they have until the room gives it back.
      */
-    public void beginKeyboardMove(float risePx) {
+    public void beginKeyboardMove(float risePx, int travelPx) {
+        mKeyboardMoveTravelPx = Math.max(0, travelPx);
         float rise = Math.max(0f, risePx);
         if (mKeyboardMoveRisePx == rise) return;
         mKeyboardMoveRisePx = rise;
         if (!mDestroyed) render();
     }
+
+    /** The keyboard's height the running move travels over, px; 0 at rest. */
+    private int mKeyboardMoveTravelPx;
 
     /**
      * One frame of the keyboard's move: the row of tabs stands {@code riseLeftPx} below its place
@@ -3524,13 +3528,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     public void keyboardMoveFrame(float riseLeftPx) {
         if (mDestroyed || !mView.hasPage(currentLevel())) return;
-        mView.pageAt(currentLevel()).setFoldRowOffset(Math.max(0f, riseLeftPx));
+        TilingDesktopView.Page page = mView.pageAt(currentLevel());
+        page.setFoldRowOffset(Math.max(0f, riseLeftPx));
+        // Every window's visible bottom, strips and slivers included, ends on the keyboard's top:
+        // a clip, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
+        page.setKeyboardEdge(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
+            mKeyboardMoveTravelPx, riseLeftPx));
     }
 
     /** The keyboard's move landed: the room the windows read is the room the view has again. */
     public void endKeyboardMove() {
         if (mDestroyed) return;
-        if (mView.hasPage(currentLevel())) mView.pageAt(currentLevel()).setFoldRowOffset(0f);
+        if (mView.hasPage(currentLevel())) {
+            TilingDesktopView.Page page = mView.pageAt(currentLevel());
+            page.setFoldRowOffset(0f);
+            page.setKeyboardEdge(Float.NaN);
+        }
+        mKeyboardMoveTravelPx = 0;
         if (mKeyboardMoveRisePx == 0f) return;
         mKeyboardMoveRisePx = 0f;
         render();

@@ -106,4 +106,34 @@ public class KeyboardMoveTest {
                 KeyboardMove.riseLeftPx(reveal, down, up), EPS);
         }
     }
+
+    /**
+     * Parity: the clip every window's visible bottom takes during the move (strips, slivers and
+     * folding windows alike) is the keyboard's top, read from the dock's own offset, at every
+     * reveal, both ways; it lands on the rest's room at either end.
+     */
+    @Test
+    public void theWindowsClipEndsOnTheKeyboardTopAtEveryReveal() {
+        int travel = 640;
+        float down = 1900f;
+        float up = down - travel;
+        for (int i = 0; i <= 50; i++) {
+            float reveal = i / 50f;
+            float clip = KeyboardMove.keyboardTopPx(down, travel, KeyboardMove.keyboardOffsetPx(reveal, travel));
+            assertEquals(KeyboardMove.roomBottomPx(reveal, down, up), clip, EPS);
+        }
+        assertEquals(up, KeyboardMove.keyboardTopPx(down, travel, 0f), EPS);
+        assertEquals(down, KeyboardMove.keyboardTopPx(down, travel, travel), EPS);
+        // Closing runs the same numbers backwards: the clip at each instant is the reveal's.
+        KeyboardMove.Run run = new KeyboardMove.Run(1f);
+        run.start(false, 0L, false);
+        float last = Float.NEGATIVE_INFINITY;
+        for (long t = 0; t <= 250; t += 10) {
+            float clip = KeyboardMove.keyboardTopPx(down, travel,
+                KeyboardMove.keyboardOffsetPx(run.revealAt(t), travel));
+            assertTrue("t=" + t, clip >= last - EPS);
+            last = clip;
+        }
+        assertEquals(down, last, EPS);
+    }
 }
