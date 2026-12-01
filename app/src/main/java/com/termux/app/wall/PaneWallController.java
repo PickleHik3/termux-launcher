@@ -1786,6 +1786,12 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     @Override
+    public void onTerminalCoverChanged(boolean covered) {
+        mPose.setTerminalCovered(covered);
+        tellPoseReaders(WallPose.COVERED);
+    }
+
+    @Override
     public void onTerminalOffScreenChanged(boolean offScreen) {
         mPose.setTerminalOffScreen(offScreen);
         tellPoseReaders(WallPose.OFF_SCREEN);
