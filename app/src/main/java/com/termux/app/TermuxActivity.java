@@ -16932,6 +16932,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case KEY_SPACING:
                         return com.termux.app.settings.KeySpacingAdapter.tenths(
                             mPreferences.getInAppKeyboardKeyMarginScale());
+                    case KEYBOARD_FORM: {
+                        PlaceLayoutStore places = placeLayoutStore();
+                        return places == null ? null
+                            : places.keyboardForm(currentPlaceOrientation()).storageValue();
+                    }
+                    case KEYBOARD_BOTTOM_PADDING: return mPreferences.getInAppKeyboardBottomPadding();
+                    case KEYBOARD_WIDTH:
+                        return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
+                    case KEYBOARD_FLOAT_HEIGHT:
+                        return Math.round(mPreferences.getInAppKeyboardFloatingHeightScale() * 100f);
+                    case KEYBOARD_SPLIT_GAP:
+                        return Math.round(mPreferences.getInAppKeyboardSplitGapFraction() * 100f);
                     default: return null;
                 }
             }
@@ -17025,6 +17037,39 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             mPreferences.getInAppKeyboardKeyMarginScale());
                         break;
                     }
+                    case KEYBOARD_FORM:
+                        // The form is the orientation's, like the height; the arrangement runs again.
+                        setKeyboardFormForCurrentPlace(PlaceLayout.KeyboardForm.parse((String) value,
+                            PlaceLayout.KeyboardForm.DOCKED));
+                        break;
+                    case KEYBOARD_BOTTOM_PADDING: {
+                        PlaceLayoutStore places = placeLayoutStore();
+                        if (places == null) break;
+                        places.setKeyboardChinDp(currentPlaceOrientation(),
+                            com.termux.app.editmode.KeyboardCardRules.bottomPaddingDp((Integer) value));
+                        // The size's one owner, as the height above.
+                        if (applyPlaceSizes()) applySizedSurfaces();
+                        break;
+                    }
+                    case KEYBOARD_WIDTH:
+                        mPreferences.setInAppKeyboardFloatingWidthScale(
+                            com.termux.app.editmode.KeyboardCardRules.widthPercent((Integer) value) / 100f);
+                        mKeyboardGeometry.invalidateMeasurementAndForceLayout();
+                        break;
+                    case KEYBOARD_FLOAT_HEIGHT: {
+                        float scale = com.termux.app.editmode.KeyboardCardRules
+                            .floatingHeightPercent((Integer) value) / 100f;
+                        mPreferences.setInAppKeyboardFloatingHeightScale(scale);
+                        if (mInAppKeyboard != null) mInAppKeyboard.setFloatingHeightScale(scale);
+                        mKeyboardGeometry.invalidateMeasurementAndForceLayout();
+                        break;
+                    }
+                    case KEYBOARD_SPLIT_GAP:
+                        mPreferences.setInAppKeyboardSplitGapFraction(
+                            com.termux.app.editmode.KeyboardCardRules.splitGapPercent((Integer) value) / 100f);
+                        // The keyboard reads its shapes again, as the earlier editor had it.
+                        if (mInAppKeyboard != null) mInAppKeyboard.onPreferencesReloaded();
+                        break;
                     case ICON_SIZE: {
                         com.termux.app.place.layout.IconSize size =
                             com.termux.app.place.layout.IconSize.forKey((String) value);

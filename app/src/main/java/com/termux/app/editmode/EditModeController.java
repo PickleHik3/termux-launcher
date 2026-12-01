@@ -27,6 +27,7 @@ import com.termux.app.launcher.data.IconPackChoices;
 import com.termux.app.look.TerlLookStore;
 import com.termux.app.look.TerlLooks;
 import com.termux.app.look.TerlProperty;
+import com.termux.app.place.PlaceLayout;
 import com.termux.app.look.TerlSurface;
 
 import java.util.ArrayList;
@@ -395,6 +396,10 @@ public final class EditModeController {
     /** The Workspace card's open tab: false is Window, true is Text. */
     private boolean mTextTabShown;
     @NonNull private final List<Chip> mRimChips = new ArrayList<>();
+    @NonNull private final List<Chip> mKeyboardFormChips = new ArrayList<>();
+    /** The Keyboard card's rows a form adds: Width and Floating height, Split gap. */
+    @Nullable private LinearLayout mKeyboardFloatingRows;
+    @Nullable private LinearLayout mKeyboardSplitRows;
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
     @NonNull private final List<Chip> mTrailChips = new ArrayList<>();
     @NonNull private final List<Chip> mEffectChips = new ArrayList<>();
@@ -656,6 +661,9 @@ public final class EditModeController {
         mWindowTabChip = null;
         mTextTabChip = null;
         mTextTabShown = false;
+        mKeyboardFormChips.clear();
+        mKeyboardFloatingRows = null;
+        mKeyboardSplitRows = null;
         mRimChips.clear();
         mContrastChips.clear();
         mTrailChips.clear();
@@ -876,8 +884,9 @@ public final class EditModeController {
     }
 
     /**
-     * The Keyboard card: Opacity and Blur (the keyboard's own, with Follow Global), its Height and
-     * Key spacing, the extra-keys row with a way to its editor, and a way to the keyboard's style
+     * The Keyboard card: Opacity and Blur (the keyboard's own, with Follow Global), its Form
+     * (Docked, Floating or Split), then Size: Height, Key spacing and Bottom padding, with Width
+     * and Floating height for Floating and Split gap for Split; the extra-keys row with a way to its editor, and a way to the keyboard's style
      * page (theme, per-key colours, typeface). The keys' corners follow Global's Corners, so the
      * card has no row for them. It scrolls past the room above the keyboard.
      */
@@ -899,6 +908,18 @@ public final class EditModeController {
             R.string.edit_mode_blur));
         EditSession.Keyed keyed = windowSettings();
         if (keyed == null) return scroll;
+        // Form, then the Size section: what each form adds stands only while that form is worn.
+        if (keyed.get(EditSession.Keyed.KEYBOARD_FORM) != null) {
+            card.addView(rowLabel(context, R.string.edit_mode_keyboard_form));
+            card.addView(choiceRow(context, mKeyboardFormChips, EditSession.Keyed.KEYBOARD_FORM,
+                new String[] {PlaceLayout.KeyboardForm.DOCKED.storageValue(),
+                    PlaceLayout.KeyboardForm.FLOATING.storageValue(),
+                    PlaceLayout.KeyboardForm.SPLIT.storageValue()},
+                new String[] {context.getString(R.string.appearance_form_docked),
+                    context.getString(R.string.appearance_form_floating),
+                    context.getString(R.string.appearance_form_split)}));
+        }
+        card.addView(rowLabel(context, R.string.edit_mode_keyboard_size));
         mRows.add(addSliderRow(context, card,
             EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_HEIGHT), null, null,
             KEYBOARD_HEIGHT_MIN, KEYBOARD_HEIGHT_MAX, 5, R.string.edit_mode_percent,
@@ -909,6 +930,37 @@ public final class EditModeController {
             com.termux.app.settings.KeySpacingAdapter.DECLARATION.min,
             com.termux.app.settings.KeySpacingAdapter.DECLARATION.max, 1, R.string.edit_mode_dp,
             R.string.edit_mode_key_spacing, () -> keyedNumber(keyed, EditSession.Keyed.KEY_SPACING)));
+        mRows.add(addSliderRow(context, card,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING), null, null,
+            KeyboardCardRules.BOTTOM_PADDING_MIN_DP, KeyboardCardRules.BOTTOM_PADDING_MAX_DP, 1,
+            R.string.edit_mode_dp, R.string.editor_row_bottom_padding,
+            () -> keyedNumber(keyed, EditSession.Keyed.KEYBOARD_BOTTOM_PADDING)));
+        LinearLayout floating = new LinearLayout(context);
+        floating.setOrientation(LinearLayout.VERTICAL);
+        mRows.add(addSliderRow(context, floating,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_WIDTH), null, null,
+            KeyboardCardRules.WIDTH_MIN_PERCENT, KeyboardCardRules.WIDTH_MAX_PERCENT, 1,
+            R.string.edit_mode_percent, R.string.appearance_row_keyboard_width,
+            () -> keyedNumber(keyed, EditSession.Keyed.KEYBOARD_WIDTH)));
+        mRows.add(addSliderRow(context, floating,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_FLOAT_HEIGHT), null, null,
+            KeyboardCardRules.FLOATING_HEIGHT_MIN_PERCENT,
+            KeyboardCardRules.FLOATING_HEIGHT_MAX_PERCENT, 1, R.string.edit_mode_percent,
+            R.string.appearance_row_keyboard_float_height,
+            () -> keyedNumber(keyed, EditSession.Keyed.KEYBOARD_FLOAT_HEIGHT)));
+        card.addView(floating);
+        mKeyboardFloatingRows = floating;
+        setVisible(floating, false);
+        LinearLayout split = new LinearLayout(context);
+        split.setOrientation(LinearLayout.VERTICAL);
+        mRows.add(addSliderRow(context, split,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), null, null,
+            KeyboardCardRules.SPLIT_GAP_MIN_PERCENT, KeyboardCardRules.SPLIT_GAP_MAX_PERCENT, 1,
+            R.string.edit_mode_percent, R.string.appearance_row_keyboard_split_gap,
+            () -> keyedNumber(keyed, EditSession.Keyed.KEYBOARD_SPLIT_GAP)));
+        card.addView(split);
+        mKeyboardSplitRows = split;
+        setVisible(split, false);
         android.widget.Switch extraKeys = keyedSwitch(context, card, R.string.edit_mode_extra_keys,
             EditSession.Keyed.EXTRA_KEYS, false);
         if (mHost instanceof KeyboardHost) {
@@ -983,6 +1035,25 @@ public final class EditModeController {
         EditSession.Keyed keyed = windowSettings();
         if (keyed == null || mOpenCard != Card.KEYBOARD) return;
         refreshKeyedSwitches(keyed);
+        int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
+            0xFF8AB4F8);
+        for (Chip chip : mKeyboardFormChips) showKeyedChip(chip, keyed, accent);
+        Object form = keyed.get(EditSession.Keyed.KEYBOARD_FORM);
+        PlaceLayout.KeyboardForm worn = form instanceof String
+            ? PlaceLayout.KeyboardForm.parse((String) form, PlaceLayout.KeyboardForm.DOCKED) : null;
+        boolean moved = false;
+        if (mKeyboardFloatingRows != null) {
+            boolean shown = KeyboardCardRules.showsFloatingRows(worn);
+            moved |= (mKeyboardFloatingRows.getVisibility() == View.VISIBLE) != shown;
+            setVisible(mKeyboardFloatingRows, shown);
+        }
+        if (mKeyboardSplitRows != null) {
+            boolean shown = KeyboardCardRules.showsSplitGap(worn);
+            moved |= (mKeyboardSplitRows.getVisibility() == View.VISIBLE) != shown;
+            setVisible(mKeyboardSplitRows, shown);
+        }
+        // The card is taller or shorter: it stands above the keyboard again once laid out.
+        if (moved && mCard != null) mCard.post(this::place);
     }
 
     /** Every keyed switch as its setting holds it, without writing back. */

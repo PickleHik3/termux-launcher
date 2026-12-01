@@ -81,17 +81,30 @@ final class PagePill {
      */
     void draw(@NonNull Canvas canvas, @NonNull MarkStrip strip, float stripLeft, float centre,
               float rowHeight, @NonNull PillThumb thumb, long now, @NonNull Labels labels) {
+        draw(canvas, strip, stripLeft, centre, rowHeight, thumb, now, labels, true, 1f);
+    }
+
+    /**
+     * {@link #draw(Canvas, MarkStrip, float, float, float, PillThumb, long, Labels)}; without
+     * {@code chrome} the track and the thumb are left to the caller (the dock's move between Home
+     * and a Workspace draws one pill and one thumb for both, {@link PlaceMorph}) and the lit pip's
+     * label takes {@code litInk} (0..1) of the ink on the accent.
+     */
+    void draw(@NonNull Canvas canvas, @NonNull MarkStrip strip, float stripLeft, float centre,
+              float rowHeight, @NonNull PillThumb thumb, long now, @NonNull Labels labels,
+              boolean chrome, float litInk) {
         int count = strip.count();
         if (count <= 0) return;
         float height = PageSegments.heightPx(rowHeight, mKit.density);
         float top = PageSegments.top(centre, height);
         PageSegments.track(stripLeft + strip.cellStart(0), stripLeft + strip.cellEnd(count - 1), top,
             height, mEdges);
-        mRect.set(mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
-        mKit.capsule.draw(canvas, mRect, height / 2f, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
-
-        drawThumb(canvas, strip, stripLeft, top, height, thumb.leavingSlot(), thumb.leavingAlphaAt(now));
-        drawThumb(canvas, strip, stripLeft, top, height, thumb.slotAt(now), thumb.arrivingAlphaAt(now));
+        if (chrome) {
+            mRect.set(mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
+            mKit.capsule.draw(canvas, mRect, height / 2f, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            drawThumb(canvas, strip, stripLeft, top, height, thumb.leavingSlot(), thumb.leavingAlphaAt(now));
+            drawThumb(canvas, strip, stripLeft, top, height, thumb.slotAt(now), thumb.arrivingAlphaAt(now));
+        }
 
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = PillThumb.inkOnAccent(mKit.accent);
@@ -99,7 +112,8 @@ final class PagePill {
         for (int i = 0; i < count; i++) {
             float l = stripLeft + strip.cellStart(i);
             float r = stripLeft + strip.cellEnd(i);
-            int ink = PillThumb.blend(idle, onAccent, thumb.coverAt(i, now));
+            float cover = chrome ? thumb.coverAt(i, now) : (i == thumb.lit() ? litInk : 0f);
+            int ink = PillThumb.blend(idle, onAccent, cover);
             String text = labels.text(i);
             if (text == null) {
                 mRect.set(l, top, r, top + height);

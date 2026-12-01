@@ -169,6 +169,8 @@ public final class ControlBarMorph {
         private long mStartMs;
         private long mDurationMs;
         private boolean mSettled = true;
+        /** This morph's curve; null for the morph's own ({@link #ease}). */
+        @Nullable private CubicCurve mCurve;
 
         /** A morph standing at rest at {@code heightPx}. */
         public Run(float heightPx) {
@@ -182,12 +184,21 @@ public final class ControlBarMorph {
          * {@code jump} (reduced motion, animators off, the view not in a window) it lands at once.
          */
         public void retarget(float toPx, long nowMs, boolean jump) {
+            retarget(toPx, nowMs, jump, null);
+        }
+
+        /**
+         * {@link #retarget(float, long, boolean)} on {@code curve} (null: the morph's own): the
+         * move between Home and a Workspace runs on {@link PlaceMorph#CURVE}.
+         */
+        public void retarget(float toPx, long nowMs, boolean jump, @Nullable CubicCurve curve) {
             float from = heightAt(nowMs);
             float boundsNow = boundsPx(nowMs);
             mFromPx = from;
             mToPx = toPx;
             mStartMs = nowMs;
             mDurationMs = DURATION_MS;
+            mCurve = curve;
             if (jump || from == toPx) {
                 land();
                 return;
@@ -214,7 +225,10 @@ public final class ControlBarMorph {
         /** The outline's height at {@code nowMs}. */
         public float heightAt(long nowMs) {
             if (mSettled) return mToPx;
-            return heightPx(mFromPx, mToPx, fractionAt(nowMs));
+            float fraction = fractionAt(nowMs);
+            CubicCurve curve = mCurve;
+            if (curve == null) return heightPx(mFromPx, mToPx, fraction);
+            return mFromPx + (mToPx - mFromPx) * curve.at(fraction);
         }
 
         /**
