@@ -33768,6 +33768,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // pinned by the dock's row (dockDrop), never put on the page.
                 private final int[] dockAt = new int[2];
                 @Override public boolean isOverDock(float rawX, float rawY) {
+                    // Under Terl the dock is the control bar's App deck.
+                    if (isTerlDesktopOn()) return mControlBar != null && mControlBar.isOverDeck(rawX, rawY);
                     View dock = mSuggestionBarView;
                     if (dock == null || !dock.isShown()) return false;
                     int[] at = dockAt;
@@ -33913,6 +33915,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 // A Home icon dragged onto the dock goes into its pinned row.
                 @Override @Nullable public com.termux.app.dock.DockDrop dockDrop() {
+                    if (isTerlDesktopOn()) return mControlBar == null ? null : mControlBar.dockDrop();
                     return mSuggestionBarView == null ? null : mSuggestionBarView.dockDrop();
                 }
                 @Override public void beginHomeFolderRename(@NonNull String name,
@@ -40549,6 +40552,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
             if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null) return;
             mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
+        }
+
+        // A pinned app lifted off the App deck: Home takes it as it takes one from v1's dock.
+        @Nullable @Override
+        public com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
+            return mWidgetPaneController == null ? null : mHomeAppDropTarget;
+        }
+
+        @Override public boolean dropTargetBand(@NonNull android.graphics.Rect out) {
+            return TermuxActivity.this.dropTargetBand(out);
+        }
+
+        @Nullable @Override public TerminalDress.Source dropTargetDress() {
+            return terminalDressSource();
+        }
+
+        @Override public boolean liftReducedMotion() {
+            return isReducedMotionEnabled();
+        }
+
+        @Override public void dismissAppMenu() {
+            if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
+        }
+
+        @Override public void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
+            try {
+                startActivity(new Intent(Intent.ACTION_DELETE,
+                    android.net.Uri.parse("package:" + app.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException e) {
+                Logger.logDebug(LOG_TAG, "uninstall intent failed for " + app.packageName);
+            }
         }
 
         @Override public void openSearch() {

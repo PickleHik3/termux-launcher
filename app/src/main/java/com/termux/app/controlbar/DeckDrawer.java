@@ -74,6 +74,15 @@ final class DeckDrawer {
     /** The icon node whose scale is not 1, so a new press can put it back. */
     private int mScaledNode = -1;
     private boolean mDirty = true;
+    /**
+     * An app carried over the deck: each icon's sideways shift around the gap, in px (the view's
+     * array, read at draw; null for none), and the lifted icon hidden in its slot (-1 none).
+     */
+    @Nullable private float[] mShifts;
+    private int mShiftCount;
+    private int mHidden = -1;
+    /** The icon nodes still carry a shift or a hide, to be put back once the carry ends. */
+    private boolean mNodesShifted;
     /** Where the deck was last placed, so placing it again where it stands records nothing. */
     @NonNull private final AppDeckLayout.Geometry mPlaced = new AppDeckLayout.Geometry();
 
@@ -91,6 +100,16 @@ final class DeckDrawer {
         mReflectionStrength = strength;
         mReflection.setAlpha(Math.round(255f * AppDeckGeometry.reflectionAlpha(strength)));
         mDirty = true;
+    }
+
+    /**
+     * An app is carried over the deck: icon i draws {@code shifts[i]} px aside and {@code hidden}
+     * not at all; null puts every icon back. Changes only nodes' properties, never a recording.
+     */
+    void setCarry(@Nullable float[] shifts, int count, int hidden) {
+        mShifts = shifts;
+        mShiftCount = shifts == null ? 0 : Math.min(count, shifts.length);
+        mHidden = shifts == null ? -1 : hidden;
     }
 
     /** The icons, the pages, a bead or art changed: the deck is recorded again on its next draw. */
@@ -151,8 +170,10 @@ final class DeckDrawer {
             int page = i / g.perPage;
             // Only the pages on screen: the one in front and, mid-swipe, its neighbour.
             if (Math.abs(page - pagePos) >= 1f) continue;
+            if (i == mHidden) continue;
             int iconSaved = canvas.save();
-            canvas.translate(page * g.pageWidth() + g.slotLeft(i % g.perPage) - g.deckLeft, 0f);
+            float shift = mShifts != null && i < mShiftCount ? mShifts[i] : 0f;
+            canvas.translate(page * g.pageWidth() + g.slotLeft(i % g.perPage) - g.deckLeft + shift, 0f);
             if (i == pressed) canvas.scale(pressScale, pressScale, g.targetPx / 2f, g.iconCentreY - g.deckTop);
             drawIcon(canvas, g, source, i, 0f);
             canvas.restoreToCount(iconSaved);
@@ -188,7 +209,22 @@ final class DeckDrawer {
             node.setScaleY(pressScale);
             mScaledNode = pressed;
         }
+        if (mShifts != null || mNodesShifted) placeCarried(source.appCount());
         canvas.drawRenderNode(window);
+    }
+
+    /** Each icon node's shift and hide for the carry, or back to rest once it is over. */
+    @RequiresApi(api = Build.VERSION_CODES.Q)
+    private void placeCarried(int count) {
+        float[] shifts = mShifts;
+        int n = Math.min(count, mIconNodes.length);
+        for (int i = 0; i < n; i++) {
+            if (!(mIconNodes[i] instanceof RenderNode)) continue;
+            RenderNode node = (RenderNode) mIconNodes[i];
+            node.setTranslationX(shifts != null && i < mShiftCount ? shifts[i] : 0f);
+            node.setAlpha(i == mHidden ? 0f : 1f);
+        }
+        mNodesShifted = shifts != null;
     }
 
     /** Records every icon into its node, the nodes into the strip and the strip into the window. */

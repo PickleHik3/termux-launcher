@@ -1,0 +1,181 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.launcher.model.AppRef;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** Terl's App deck as the dock: a pinned app lifted by a hold and a move, and apps put down on it. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
+public class ControlBarDeckCarryTest {
+
+    private static final int WIDTH = 360;
+    private static final int HEIGHT = 120;
+    private final List<String> heard = new ArrayList<>();
+    private ControlBarView view;
+    private long t;
+
+    @Before public void setUp() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        view = new ControlBarView(activity, new ControlBarView.Listener() {
+            @Override public void onMark(int index) { heard.add("mark " + index); }
+            @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
+            @Override public void onPinnedApp(int index) { heard.add("app " + index); }
+            @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
+                heard.add("held " + index);
+            }
+            @Override public boolean onPinnedAppLift(int index, @NonNull Drawable picture, int sizePx,
+                                                     float dx, float dy, float rawX, float rawY) {
+                heard.add("lift " + index);
+                return true;
+            }
+            @Override public void onPinnedAppCarry(float rawX, float rawY) { heard.add("carry"); }
+            @Override public void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
+                heard.add("end " + (canceled ? "cancel" : "release"));
+            }
+            @Override public boolean onDeckInsert(@NonNull AppRef app, int at) {
+                heard.add("insert " + app.packageName + " at " + at);
+                return true;
+            }
+        });
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            apps.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "app" + i));
+        }
+        view.setPinnedApps(apps);
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        activity.setContentView(view, new ViewGroup.LayoutParams(WIDTH, HEIGHT));
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, HEIGHT);
+        t = SystemClock.uptimeMillis();
+    }
+
+    private AppDeckLayout.Geometry deck() {
+        return view.deckGeometry();
+    }
+
+    /** Slot {@code slot}'s point {@code across} of the way over it, in view x. */
+    private float slotX(int slot, float across) {
+        return deck().slotLeft(slot) + deck().targetPx * across;
+    }
+
+    private void touch(int action, float x, float y, long at) {
+        view.onTouchEvent(MotionEvent.obtain(t, t + at, action, x, y, 0));
+    }
+
+    private void idle(long ms) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+    }
+
+    private float rawX(float x) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        return at[0] + x;
+    }
+
+    private float rawY(float y) {
+        int[] at = new int[2];
+        view.getLocationOnScreen(at);
+        return at[1] + view.contentTopPx() + y;
+    }
+
+    private void holdIcon(int slot) {
+        touch(MotionEvent.ACTION_DOWN, slotX(slot, 0.5f), deck().iconCentreY, 0);
+        idle(ViewConfiguration.getLongPressTimeout() + 50L);
+    }
+
+    @Test public void aHoldOpensTheMenuAndAMoveThenLiftsThePinAndCarriesIt() {
+        holdIcon(1);
+        assertEquals(Arrays.asList("held 1"), heard);
+        float y = deck().iconCentreY;
+        touch(MotionEvent.ACTION_MOVE, slotX(1, 0.5f) + 60f, y, 700L);
+        touch(MotionEvent.ACTION_MOVE, slotX(1, 0.5f) + 90f, y, 720L);
+        touch(MotionEvent.ACTION_UP, slotX(1, 0.5f) + 90f, y, 740L);
+        assertEquals(Arrays.asList("held 1", "lift 1", "carry", "end release"), heard);
+    }
+
+    @Test public void aHoldWithoutAMoveLeavesTheMenuAndLiftsNothing() {
+        holdIcon(2);
+        touch(MotionEvent.ACTION_MOVE, slotX(2, 0.5f) + 1f, deck().iconCentreY, 700L);
+        touch(MotionEvent.ACTION_UP, slotX(2, 0.5f) + 1f, deck().iconCentreY, 740L);
+        assertEquals(Arrays.asList("held 2"), heard);
+    }
+
+    @Test public void aCancelledCarryEndsAsACancel() {
+        holdIcon(0);
+        touch(MotionEvent.ACTION_MOVE, slotX(0, 0.5f) + 60f, deck().iconCentreY, 700L);
+        touch(MotionEvent.ACTION_CANCEL, slotX(0, 0.5f) + 60f, deck().iconCentreY, 720L);
+        assertEquals(Arrays.asList("held 0", "lift 0", "end cancel"), heard);
+    }
+
+    @Test public void anAppFromHomeIsPinnedInTheSlotUnderTheFinger() {
+        float y = rawY(deck().iconCentreY);
+        assertTrue(view.overDeck(rawX(slotX(1, 0.75f)), y));
+        assertTrue(view.dockDrop().hoverApp(rawX(slotX(1, 0.75f)), y));
+        assertTrue(view.dockDrop().dropApp(new AppRef("pkg.new", "pkg.new.Main"),
+            rawX(slotX(1, 0.75f)), y));
+        assertEquals(Arrays.asList("insert pkg.new at 2"), heard);
+    }
+
+    @Test public void farAboveTheDeckIsHomesNotTheDecks() {
+        float y = rawY(deck().deckTop) - 200f;
+        assertFalse(view.overDeck(rawX(slotX(1, 0.5f)), y));
+        assertFalse(view.dockDrop().hoverApp(rawX(slotX(1, 0.5f)), y));
+    }
+
+    @Test public void theIconsPartAroundTheGapOnceTheFingerSettles() {
+        float y = rawY(deck().iconCentreY);
+        view.dockDrop().hoverApp(rawX(slotX(1, 0.75f)), y);
+        idle(com.termux.app.dock.DockReorderPolicy.PART_HOVER_MS + 400L);
+        assertEquals(0f, view.deckShift(1), 1e-3f);
+        assertEquals(deck().targetPx, view.deckShift(2), 1e-3f);
+        view.dockDrop().leave();
+        idle(400L);
+        assertEquals(0f, view.deckShift(2), 1e-3f);
+    }
+
+    @Test public void aLiftedPinIsHiddenAndLandsWhereItIsLetGoAlongItsPage() {
+        view.beginLift(0);
+        assertTrue(view.deckHidden(0));
+        int to = view.releaseLifted(rawX(slotX(3, 0.75f)), rawY(deck().iconCentreY));
+        assertEquals(3, to);
+        view.endDeckCarry();
+        assertFalse(view.deckHidden(0));
+    }
+
+    @Test public void aLiftedPinLetGoOnItsOwnSlotStays() {
+        view.beginLift(2);
+        assertEquals(-1, view.releaseLifted(rawX(slotX(2, 0.5f)), rawY(deck().iconCentreY)));
+        view.endDeckCarry();
+    }
+}

@@ -273,6 +273,36 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
+        /** Home, to put an app lifted off the App deck down on; null where there is none. */
+        @Nullable
+        default com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
+            return null;
+        }
+
+        /** Where the Remove and Uninstall targets stand while an app is lifted off the deck, on screen. */
+        default boolean dropTargetBand(@NonNull android.graphics.Rect outOnScreen) {
+            return false;
+        }
+
+        /** What the terminal is wearing, for those targets to wear the notice pill's dress. */
+        @Nullable
+        default com.termux.app.notice.TerminalDress.Source dropTargetDress() {
+            return null;
+        }
+
+        /** Whether a lifted app's targets come up without moving. */
+        default boolean liftReducedMotion() {
+            return false;
+        }
+
+        /** The held pinned app's menu goes: the icon was lifted off the deck. */
+        default void dismissAppMenu() {
+        }
+
+        /** Asks the system to uninstall {@code app}, let go over Uninstall. */
+        default void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
+        }
+
         /**
          * Who hears the keyboard pill: a swipe up shows the launcher's keyboard, down puts it away
          * and keeps it down; a drag moves it with the finger where it can (#490). Asked on each touch.
@@ -377,6 +407,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final Host mHost;
     @NonNull private final Desktop mDesktop;
     @NonNull private final ControlBarView mView;
+    /** The App deck as the dock: apps carried onto it, and its pins lifted off it. */
+    @NonNull private final DeckCarry mDeckCarry;
     @Nullable private ControlBarRows mRows;
     /** The tools each place has stored (#452); null leaves the bar's own lists. */
     @Nullable private ControlBarRows.StoredTools mStoredTools;
@@ -430,6 +462,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHost = host;
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
+        mDeckCarry = new DeckCarry(mView, host, this::refreshPinnedApps);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
         mKeyboardPill = new KeyboardPillView(context, new KeyboardPill.Listener() {
             @Override public void onSwiped(@NonNull KeyboardPill.Swipe swipe) {
@@ -1087,6 +1120,41 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
         mHost.holdPinnedApp(index, new PinnedCellAnchor(mView.getContext(), mView, cell));
+    }
+
+    @Override
+    public boolean onPinnedAppLift(int index, @NonNull Drawable picture, int sizePx, float dx,
+                                   float dy, float rawX, float rawY) {
+        return mDeckCarry.lift(index, picture, sizePx, dx, dy, rawX, rawY);
+    }
+
+    @Override
+    public void onPinnedAppCarry(float rawX, float rawY) {
+        mDeckCarry.move(rawX, rawY);
+    }
+
+    @Override
+    public void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
+        mDeckCarry.end(rawX, rawY, canceled);
+    }
+
+    @Override
+    public boolean onDeckInsert(@NonNull com.termux.app.launcher.model.AppRef app, int at) {
+        return mDeckCarry.insert(app, at);
+    }
+
+    /**
+     * The App deck as a place to put down an app carried in from Home or the drawer (Terl's dock);
+     * it takes one only while it is shown.
+     */
+    @NonNull
+    public com.termux.app.dock.DockDrop dockDrop() {
+        return mView.dockDrop();
+    }
+
+    /** Whether ({@code rawX}, {@code rawY}) on screen is over the App deck while it takes drops. */
+    public boolean isOverDeck(float rawX, float rawY) {
+        return mView.overDeck(rawX, rawY);
     }
 
     // ---- the reading slot (#428) -----------------------------------------------------------------
