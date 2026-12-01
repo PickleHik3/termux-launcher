@@ -192,8 +192,8 @@ public class SheetsControllerTest {
         assertSame(mSheets.getCommandPaletteController(), mSheets.getCommandPaletteController());
         assertSame(mSheets.getTerminalSheetController(), mSheets.getTerminalSheetController());
         assertSame(mSheets.getAppDrawerController(), mSheets.getAppDrawerController());
-        // Palette (with its Home host), sheet and drawer: one Host each, made once.
-        assertEquals(4, mHost.hostsMade);
+        // Palette, sheet and drawer: one Host each, made once.
+        assertEquals(3, mHost.hostsMade);
         assertSame(mSheets.getCommandPaletteController(), mSheets.commandPaletteIfBuilt());
 
         mSheets.releasePaletteAndSheet();

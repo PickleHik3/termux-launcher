@@ -118,6 +118,8 @@ public class CommandPaletteControlBarTest {
         assertEquals("v1's Corners are not read from the bar", 0, host.cornersReads);
         palette.dismissImmediately();
 
+        // Off Terl the same host has no material: the palette stands on its own glass.
+        terl.material = null;
         palette.show();
         assertEquals(CommandPaletteView.DEFAULT_GLASS_ALPHA,
             (int) ReflectionHelpers.<Integer>getField(view, "mGlassAlpha"));
@@ -148,7 +150,8 @@ public class CommandPaletteControlBarTest {
             host.viewRoot.findViewById(R.id.command_palette_blur).getVisibility());
         palette.dismissImmediately();
 
-        // v1's palette keeps v1's frost.
+        // v1's palette (no material off Terl) keeps v1's frost.
+        terl.material = null;
         palette.show();
         assertEquals(1, host.v1FrostCalls);
     }
