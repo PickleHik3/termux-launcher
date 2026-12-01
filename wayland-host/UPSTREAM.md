@@ -41,7 +41,9 @@ upstream is committed here.
   - `wayland/xdg_toplevel_icon.rs`: `xdg_toplevel_icon_v1.destroy` removes the icon's buffer
     destruction hooks at once. Upstream removes them in `destroyed`, which runs after the rest
     of the client's batch, so a client that destroys the icon and then its buffer in one flush
-    (Chromium on Wayland) was dropped with `no_buffer`. On a version bump, check whether
+    (Chromium on Wayland) was dropped with `no_buffer`.
+  - `wayland/shm/mod.rs`: `remove_destruction_hook` removes the hook it is given (upstream
+    compares with `!=`, so with one hook it removed nothing). On a version bump, check whether
     upstream's `Request::Destroy` does this before dropping the patch.
 - Refresh: bump the version and sha256 in the script, re-cut the patch against the new tree
   (`diff -u` of the two files, paths `a/` and `b/`), rename it to the new version, run the script

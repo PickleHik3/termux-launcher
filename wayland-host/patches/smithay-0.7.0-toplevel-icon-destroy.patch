@@ -14,3 +14,15 @@
              _ => unreachable!(),
          }
      }
+--- a/src/wayland/shm/mod.rs
++++ b/src/wayland/shm/mod.rs
+@@ -493,7 +493,8 @@
+ 
+     pub(crate) fn remove_destruction_hook(&self, hook_id: HookId) {
+         let mut guard = self.destruction_hooks.lock().unwrap();
+-        if let Some(id) = guard.iter().position(|hook| hook.id != hook_id) {
++        // Upstream compares with `!=` and so removes some other hook, or none.
++        if let Some(id) = guard.iter().position(|hook| hook.id == hook_id) {
+             guard.remove(id);
+         }
+     }
