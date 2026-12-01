@@ -132,6 +132,12 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_READING_KIND.id, Fate.CARRY);
+        // The Dock card's own behaviour (#492, #493, #501) is Terl's, kept as bar.* always is.
+        m.put(SettingDeclarations.BAR_READING_DETAIL.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
+        // The reflection's strength is a look value: fresh with the Terl look.
+        m.put(SettingDeclarations.DOCK_REFLECTION.id, Fate.FRESH);
         // Home's A–Z under Terl starts at Terl's default (off), never v1's alphabets.
         m.put(SettingDeclarations.HOME_AZ_EDGE.id, Fate.FRESH);
         // Home's glyph row under Terl starts off, never v1's page indicator.
@@ -192,6 +198,8 @@ public final class TerlUpgradeFates {
             TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX);
         // The first-run hints already seen stay seen.
         carry(m, TERMUX_APP.KEY_TERL_TIPS_DONE);
+        // Where status stood before Hidden (#492) goes with where it stands.
+        carry(m, TERMUX_APP.KEY_TERL_BAR_STATUS_LAST);
         // The AI page's one-time tip, once shown, stays shown.
         carry(m, TERMUX_APP.KEY_TERL_AI_PAGE_NUDGED);
         // Wallpaper colours, the keyboard's theme and its per-key colours (its typeface, the

@@ -677,6 +677,17 @@ public final class SettingDeclarations {
         .saidAs("move the status to the top", "hide the status bar in the dock").notOffered();
 
     /**
+     * The strength of the reflection under the dock's apps (#501), 0 (off) to 100; 50 is the soft
+     * glint the dock has always had. The Dock card's Reflection slider writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration DOCK_REFLECTION = SettingDeclaration.integer(
+        "dock.reflection", SettingDeclaration.Store.APP_PREFERENCES, "dock_peek_reflection",
+        0, 100, 5, 50, SettingRefresh.RESTYLE).described("Reflection",
+        "How strongly the dock's apps reflect below them, from off to full.")
+        .saidAs("turn off the reflection under the dock", "make the dock's reflection stronger");
+
+    /**
      * Under the Terl desktop, the one Margin in dp (#499; the windows' Gap of #423, whose id and key
      * it keeps): the air between windows and between the control bar and the screen's edges; 0
      * stands the bar flush. Not offered until the switch-over.
@@ -756,7 +767,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
             HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
