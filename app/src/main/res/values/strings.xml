@@ -1044,6 +1044,8 @@
     <string name="app_drawer_search_no_results_label">NO RESULTS</string>
     <string name="app_drawer_search_no_results_title">No apps matched</string>
     <string name="app_drawer_search_no_results_body">Try a shorter word, or search the web instead.</string>
+    <string name="app_drawer_search_clear">Clear search</string>
+    <string name="app_drawer_capsule_no_results">No apps match</string>
     <string name="app_drawer_page_description">Page %1$d of %2$d</string>
     <string name="settings_launcher_search_header">Search</string>
     <string name="settings_app_search_prefix_title">App search prefix</string>

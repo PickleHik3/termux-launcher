@@ -1402,12 +1402,27 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerPlaneView plane = mPlane;
         AppDrawerContentView content = mContent;
         Frame rect = contentRect();
+        if (content != null && rect != null) content.setKeyboardTopPx(keyboardTopInContentPx(rect));
         if (plane == null || content == null || rect == null || rect.equals(mContentRect)) return;
         boolean heightOnly = mContentRect != null && mContentRect.left == rect.left
             && mContentRect.right == rect.right && mContentRect.top == rect.top;
         mContentRect = rect;
         plane.setContentInsets(rect);
         applyContentMetrics(content, rect, heightOnly);
+    }
+
+    /**
+     * The keyboard's top in the content's coordinates (the content is laid out from
+     * {@code rect}'s top), or {@link AppDrawerCapsuleLayout#NO_KEYBOARD} while none is up or on
+     * its way: Terl's capsule stands on it and wears its focus outline while it is up.
+     */
+    private int keyboardTopInContentPx(@NonNull Frame rect) {
+        if (mReveal.target <= 0f || !hasRevealableKeyboard()) {
+            return AppDrawerCapsuleLayout.NO_KEYBOARD;
+        }
+        float pin = pinTopPx();
+        if (!(pin > 0f)) return AppDrawerCapsuleLayout.NO_KEYBOARD;
+        return Math.round(pin - rect.top);
     }
 
     @Nullable
