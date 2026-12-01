@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.launcher.widget.builtin.WidgetLayoutPlan.Part;
 import com.termux.app.statusbar.WeatherIconDrawable;
 import com.termux.app.statusbar.WeatherIcons;
+import com.termux.app.statusbar.WeatherPalette;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -202,17 +203,26 @@ final class WidgetPlanView extends View {
     }
 
     /**
-     * A weather picture in its box: the cloud in the part's ink (the sky's own tone only warms or
-     * cools the accent layer, so a sunny day's cloud is not painted gold) and the sun, moon or
-     * bolt in the tone's accent.
+     * A weather picture in its box. The Glance's small glyph is quiet: the cloud in the part's ink
+     * (the sky's own tone only warms or cools the accent layer, so a sunny day's cloud is not
+     * painted gold) and the sun, moon or bolt in the tone's accent. Every glyph of the Weather
+     * widget is the full picture, each part in the colour of what it is.
      */
     @NonNull private Op skyOp(@NonNull WeatherIcons.Icon sky, @NonNull Part part, float left,
                               float top, float width, float height) {
-        boolean tone = part.ink == WidgetLayoutPlan.Ink.SUN || part.ink == WidgetLayoutPlan.Ink.MOON;
-        int ink = tone ? color(WidgetLayoutPlan.Ink.CLOUD) : color(part.ink);
-        int accent = part.ink == WidgetLayoutPlan.Ink.SUN ? style.warm : style.primary;
+        WeatherPalette palette;
+        if (GlanceLayoutPlanner.WEATHER_GLYPH.equals(part.id)) {
+            boolean tone = part.ink == WidgetLayoutPlan.Ink.SUN
+                || part.ink == WidgetLayoutPlan.Ink.MOON;
+            int ink = tone ? color(WidgetLayoutPlan.Ink.CLOUD) : color(part.ink);
+            int accent = part.ink == WidgetLayoutPlan.Ink.SUN ? style.warm : style.primary;
+            palette = WeatherPalette.of(WeatherPalette.Mode.QUIET, style.primary, ink, accent);
+        } else {
+            palette = WeatherPalette.of(WeatherPalette.Mode.FULL, style.primary,
+                style.onSurfaceVariant, style.primary);
+        }
         WeatherIconDrawable drawable = new WeatherIconDrawable(getContext());
-        drawable.set(sky, ink, accent);
+        drawable.set(sky, palette);
         drawable.setBounds(Math.round(left), Math.round(top), Math.round(left + width),
             Math.round(top + height));
         return drawable::draw;

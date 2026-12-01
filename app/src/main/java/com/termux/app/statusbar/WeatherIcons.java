@@ -10,10 +10,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The one owner of which Roundline weather drawable a sky wears: a (WMO code, is-day) pair maps to
- * an {@link Icon}, two layers drawn in two tints. The {@code base} layer is the cloud, rain, snow
- * or fog and takes the ink the caller draws its text in; the {@code accent} layer is the sun, moon,
- * stars or bolt and takes the launcher's accent. A layer the picture does not have is 0.
+ * The one owner of which weather picture a sky wears: a (WMO code, is-day) pair maps to an
+ * {@link Icon}, the icon pack's drawing split into one vector per colour role (cloud and fog are
+ * {@link #NEUTRAL}; the sun, moon, bolt, rain, snow and ice each have their own). Every WMO code
+ * has its own picture, as the pack's manifest lists them. What colour a role is drawn in is
+ * {@link WeatherPalette}'s to say; the vectors are white.
  *
  * <p>Pure and allocation-free after class load: every icon is a constant, so the status bar, the
  * card and the widgets share the same few objects. A daily code has no is_day flag, so callers
@@ -23,164 +24,283 @@ public final class WeatherIcons {
     /** Prefix of an icon's {@link Icon#key}, so a widget plan can carry one in a glyph's text. */
     public static final String KEY_PREFIX = "wx:";
 
-    /** One weather picture: its name and its two layers, each 0 when the picture lacks it. */
+    /** The colour roles of a picture; an index into an icon's layers. */
+    public static final int NEUTRAL = 0;
+    public static final int SUN = 1;
+    public static final int MOON = 2;
+    public static final int BOLT = 3;
+    public static final int RAIN = 4;
+    public static final int SNOW = 5;
+    public static final int ICE = 6;
+    public static final int ROLE_COUNT = 7;
+
+    /** One weather picture: its name and the vector of each role it has, 0 for a role it lacks. */
     public static final class Icon {
         @NonNull public final String name;
-        @DrawableRes public final int base;
-        @DrawableRes public final int accent;
+        /** Indexed by role; never mutated. */
+        @NonNull private final int[] layers;
         /** {@link #KEY_PREFIX} plus the name; what a plan's glyph text holds. */
         @NonNull public final String key;
 
-        Icon(@NonNull String name, @DrawableRes int base, @DrawableRes int accent) {
-            this.name = name; this.base = base; this.accent = accent;
+        Icon(@NonNull String name, @NonNull int[] layers) {
+            this.name = name; this.layers = layers;
             this.key = KEY_PREFIX + name;
         }
+
+        /** The vector for {@code role}, 0 when the picture has none. */
+        @DrawableRes public int layer(int role) { return layers[role]; }
     }
 
     private static final Map<String, Icon> BY_KEY = new HashMap<>();
 
-    private static Icon icon(@NonNull String name, @DrawableRes int base,
-                             @DrawableRes int accent) {
-        Icon icon = new Icon(name, base, accent);
+    /** An icon from (role, drawable) pairs; a role not named has no layer. */
+    private static Icon icon(@NonNull String name, int... roleAndRes) {
+        int[] layers = new int[ROLE_COUNT];
+        for (int i = 0; i < roleAndRes.length; i += 2) layers[roleAndRes[i]] = roleAndRes[i + 1];
+        Icon icon = new Icon(name, layers);
         BY_KEY.put(icon.key, icon);
         return icon;
     }
 
     public static final Icon CLEAR_DAY = icon("clear_day",
-        0,
-        R.drawable.ic_rl_wx_clear_day_accent);
+        SUN, R.drawable.ic_wx_clear_day_sun);
     public static final Icon CLEAR_NIGHT = icon("clear_night",
-        0,
-        R.drawable.ic_rl_wx_clear_night_accent);
-    public static final Icon DROP = icon("drop",
-        R.drawable.ic_rl_wx_drop_base,
-        0);
-    public static final Icon FOG_DAY = icon("fog_day",
-        R.drawable.ic_rl_wx_fog_day_base,
-        R.drawable.ic_rl_wx_fog_day_accent);
-    public static final Icon FOG_NIGHT = icon("fog_night",
-        R.drawable.ic_rl_wx_fog_night_base,
-        R.drawable.ic_rl_wx_fog_night_accent);
-    public static final Icon HUMIDITY = icon("humidity",
-        R.drawable.ic_rl_wx_humidity_base,
-        0);
+        MOON, R.drawable.ic_wx_clear_night_moon);
     public static final Icon MAINLY_CLEAR_DAY = icon("mainly_clear_day",
-        R.drawable.ic_rl_wx_mainly_clear_day_base,
-        R.drawable.ic_rl_wx_mainly_clear_day_accent);
+        NEUTRAL, R.drawable.ic_wx_mainly_clear_day_neutral,
+        SUN, R.drawable.ic_wx_mainly_clear_day_sun);
     public static final Icon MAINLY_CLEAR_NIGHT = icon("mainly_clear_night",
-        R.drawable.ic_rl_wx_mainly_clear_night_base,
-        R.drawable.ic_rl_wx_mainly_clear_night_accent);
-    public static final Icon NOT_AVAILABLE = icon("not_available",
-        R.drawable.ic_rl_wx_not_available_base,
-        0);
-    public static final Icon OVERCAST = icon("overcast",
-        R.drawable.ic_rl_wx_overcast_base,
-        0);
-    public static final Icon OVERCAST_DAY_DRIZZLE = icon("overcast_day_drizzle",
-        R.drawable.ic_rl_wx_overcast_day_drizzle_base,
-        R.drawable.ic_rl_wx_overcast_day_drizzle_accent);
-    public static final Icon OVERCAST_DAY_RAIN = icon("overcast_day_rain",
-        R.drawable.ic_rl_wx_overcast_day_rain_base,
-        R.drawable.ic_rl_wx_overcast_day_rain_accent);
-    public static final Icon OVERCAST_DAY_RAIN_HEAVY = icon("overcast_day_rain_heavy",
-        R.drawable.ic_rl_wx_overcast_day_rain_heavy_base,
-        R.drawable.ic_rl_wx_overcast_day_rain_heavy_accent);
-    public static final Icon OVERCAST_DAY_SLEET = icon("overcast_day_sleet",
-        R.drawable.ic_rl_wx_overcast_day_sleet_base,
-        R.drawable.ic_rl_wx_overcast_day_sleet_accent);
-    public static final Icon OVERCAST_DAY_SNOW = icon("overcast_day_snow",
-        R.drawable.ic_rl_wx_overcast_day_snow_base,
-        R.drawable.ic_rl_wx_overcast_day_snow_accent);
-    public static final Icon OVERCAST_DAY_SNOW_HEAVY = icon("overcast_day_snow_heavy",
-        R.drawable.ic_rl_wx_overcast_day_snow_heavy_base,
-        R.drawable.ic_rl_wx_overcast_day_snow_heavy_accent);
-    public static final Icon OVERCAST_FOG = icon("overcast_fog",
-        R.drawable.ic_rl_wx_overcast_fog_base,
-        0);
-    public static final Icon OVERCAST_NIGHT_DRIZZLE = icon("overcast_night_drizzle",
-        R.drawable.ic_rl_wx_overcast_night_drizzle_base,
-        R.drawable.ic_rl_wx_overcast_night_drizzle_accent);
-    public static final Icon OVERCAST_NIGHT_RAIN = icon("overcast_night_rain",
-        R.drawable.ic_rl_wx_overcast_night_rain_base,
-        R.drawable.ic_rl_wx_overcast_night_rain_accent);
-    public static final Icon OVERCAST_NIGHT_RAIN_HEAVY = icon("overcast_night_rain_heavy",
-        R.drawable.ic_rl_wx_overcast_night_rain_heavy_base,
-        R.drawable.ic_rl_wx_overcast_night_rain_heavy_accent);
-    public static final Icon OVERCAST_NIGHT_SLEET = icon("overcast_night_sleet",
-        R.drawable.ic_rl_wx_overcast_night_sleet_base,
-        R.drawable.ic_rl_wx_overcast_night_sleet_accent);
-    public static final Icon OVERCAST_NIGHT_SNOW = icon("overcast_night_snow",
-        R.drawable.ic_rl_wx_overcast_night_snow_base,
-        R.drawable.ic_rl_wx_overcast_night_snow_accent);
-    public static final Icon OVERCAST_NIGHT_SNOW_HEAVY = icon("overcast_night_snow_heavy",
-        R.drawable.ic_rl_wx_overcast_night_snow_heavy_base,
-        R.drawable.ic_rl_wx_overcast_night_snow_heavy_accent);
-    public static final Icon OVERCAST_RIME_FOG = icon("overcast_rime_fog",
-        R.drawable.ic_rl_wx_overcast_rime_fog_base,
-        0);
+        NEUTRAL, R.drawable.ic_wx_mainly_clear_night_neutral,
+        MOON, R.drawable.ic_wx_mainly_clear_night_moon);
     public static final Icon PARTLY_CLOUDY_DAY = icon("partly_cloudy_day",
-        R.drawable.ic_rl_wx_partly_cloudy_day_base,
-        R.drawable.ic_rl_wx_partly_cloudy_day_accent);
-    public static final Icon PARTLY_CLOUDY_DAY_DRIZZLE = icon("partly_cloudy_day_drizzle",
-        R.drawable.ic_rl_wx_partly_cloudy_day_drizzle_base,
-        R.drawable.ic_rl_wx_partly_cloudy_day_drizzle_accent);
-    public static final Icon PARTLY_CLOUDY_DAY_RAIN = icon("partly_cloudy_day_rain",
-        R.drawable.ic_rl_wx_partly_cloudy_day_rain_base,
-        R.drawable.ic_rl_wx_partly_cloudy_day_rain_accent);
-    public static final Icon PARTLY_CLOUDY_DAY_RAIN_HEAVY = icon("partly_cloudy_day_rain_heavy",
-        R.drawable.ic_rl_wx_partly_cloudy_day_rain_heavy_base,
-        R.drawable.ic_rl_wx_partly_cloudy_day_rain_heavy_accent);
-    public static final Icon PARTLY_CLOUDY_DAY_SLEET = icon("partly_cloudy_day_sleet",
-        R.drawable.ic_rl_wx_partly_cloudy_day_sleet_base,
-        R.drawable.ic_rl_wx_partly_cloudy_day_sleet_accent);
-    public static final Icon PARTLY_CLOUDY_DAY_SNOW = icon("partly_cloudy_day_snow",
-        R.drawable.ic_rl_wx_partly_cloudy_day_snow_base,
-        R.drawable.ic_rl_wx_partly_cloudy_day_snow_accent);
-    public static final Icon PARTLY_CLOUDY_DAY_SNOW_HEAVY = icon("partly_cloudy_day_snow_heavy",
-        R.drawable.ic_rl_wx_partly_cloudy_day_snow_heavy_base,
-        R.drawable.ic_rl_wx_partly_cloudy_day_snow_heavy_accent);
+        NEUTRAL, R.drawable.ic_wx_partly_cloudy_day_neutral,
+        SUN, R.drawable.ic_wx_partly_cloudy_day_sun);
     public static final Icon PARTLY_CLOUDY_NIGHT = icon("partly_cloudy_night",
-        R.drawable.ic_rl_wx_partly_cloudy_night_base,
-        R.drawable.ic_rl_wx_partly_cloudy_night_accent);
-    public static final Icon PARTLY_CLOUDY_NIGHT_DRIZZLE = icon("partly_cloudy_night_drizzle",
-        R.drawable.ic_rl_wx_partly_cloudy_night_drizzle_base,
-        R.drawable.ic_rl_wx_partly_cloudy_night_drizzle_accent);
-    public static final Icon PARTLY_CLOUDY_NIGHT_RAIN = icon("partly_cloudy_night_rain",
-        R.drawable.ic_rl_wx_partly_cloudy_night_rain_base,
-        R.drawable.ic_rl_wx_partly_cloudy_night_rain_accent);
-    public static final Icon PARTLY_CLOUDY_NIGHT_RAIN_HEAVY = icon("partly_cloudy_night_rain_heavy",
-        R.drawable.ic_rl_wx_partly_cloudy_night_rain_heavy_base,
-        R.drawable.ic_rl_wx_partly_cloudy_night_rain_heavy_accent);
-    public static final Icon PARTLY_CLOUDY_NIGHT_SLEET = icon("partly_cloudy_night_sleet",
-        R.drawable.ic_rl_wx_partly_cloudy_night_sleet_base,
-        R.drawable.ic_rl_wx_partly_cloudy_night_sleet_accent);
-    public static final Icon PARTLY_CLOUDY_NIGHT_SNOW = icon("partly_cloudy_night_snow",
-        R.drawable.ic_rl_wx_partly_cloudy_night_snow_base,
-        R.drawable.ic_rl_wx_partly_cloudy_night_snow_accent);
-    public static final Icon PARTLY_CLOUDY_NIGHT_SNOW_HEAVY = icon("partly_cloudy_night_snow_heavy",
-        R.drawable.ic_rl_wx_partly_cloudy_night_snow_heavy_base,
-        R.drawable.ic_rl_wx_partly_cloudy_night_snow_heavy_accent);
-    public static final Icon SNOWFLAKE = icon("snowflake",
-        R.drawable.ic_rl_wx_snowflake_base,
-        0);
-    public static final Icon THUNDERSTORMS_DAY = icon("thunderstorms_day",
-        R.drawable.ic_rl_wx_thunderstorms_day_base,
-        R.drawable.ic_rl_wx_thunderstorms_day_accent);
-    public static final Icon THUNDERSTORMS_DAY_HAIL = icon("thunderstorms_day_hail",
-        R.drawable.ic_rl_wx_thunderstorms_day_hail_base,
-        R.drawable.ic_rl_wx_thunderstorms_day_hail_accent);
-    public static final Icon THUNDERSTORMS_NIGHT = icon("thunderstorms_night",
-        R.drawable.ic_rl_wx_thunderstorms_night_base,
-        R.drawable.ic_rl_wx_thunderstorms_night_accent);
-    public static final Icon THUNDERSTORMS_NIGHT_HAIL = icon("thunderstorms_night_hail",
-        R.drawable.ic_rl_wx_thunderstorms_night_hail_base,
-        R.drawable.ic_rl_wx_thunderstorms_night_hail_accent);
-    public static final Icon UV = icon("uv",
-        R.drawable.ic_rl_wx_uv_base,
-        0);
-    public static final Icon WIND = icon("wind",
-        R.drawable.ic_rl_wx_wind_base,
-        0);
+        NEUTRAL, R.drawable.ic_wx_partly_cloudy_night_neutral,
+        MOON, R.drawable.ic_wx_partly_cloudy_night_moon);
+    public static final Icon OVERCAST_DAY = icon("overcast_day",
+        NEUTRAL, R.drawable.ic_wx_overcast_day_neutral,
+        SUN, R.drawable.ic_wx_overcast_day_sun);
+    public static final Icon OVERCAST_NIGHT = icon("overcast_night",
+        NEUTRAL, R.drawable.ic_wx_overcast_night_neutral,
+        MOON, R.drawable.ic_wx_overcast_night_moon);
+    public static final Icon FOG_DAY = icon("fog_day",
+        NEUTRAL, R.drawable.ic_wx_fog_day_neutral,
+        SUN, R.drawable.ic_wx_fog_day_sun);
+    public static final Icon FOG_NIGHT = icon("fog_night",
+        NEUTRAL, R.drawable.ic_wx_fog_night_neutral,
+        MOON, R.drawable.ic_wx_fog_night_moon);
+    public static final Icon RIME_FOG_DAY = icon("rime_fog_day",
+        NEUTRAL, R.drawable.ic_wx_rime_fog_day_neutral,
+        SUN, R.drawable.ic_wx_rime_fog_day_sun,
+        ICE, R.drawable.ic_wx_rime_fog_day_ice);
+    public static final Icon RIME_FOG_NIGHT = icon("rime_fog_night",
+        NEUTRAL, R.drawable.ic_wx_rime_fog_night_neutral,
+        MOON, R.drawable.ic_wx_rime_fog_night_moon,
+        ICE, R.drawable.ic_wx_rime_fog_night_ice);
+    public static final Icon LIGHT_DRIZZLE_DAY = icon("light_drizzle_day",
+        NEUTRAL, R.drawable.ic_wx_light_drizzle_day_neutral,
+        SUN, R.drawable.ic_wx_light_drizzle_day_sun,
+        RAIN, R.drawable.ic_wx_light_drizzle_day_rain);
+    public static final Icon LIGHT_DRIZZLE_NIGHT = icon("light_drizzle_night",
+        NEUTRAL, R.drawable.ic_wx_light_drizzle_night_neutral,
+        MOON, R.drawable.ic_wx_light_drizzle_night_moon,
+        RAIN, R.drawable.ic_wx_light_drizzle_night_rain);
+    public static final Icon MODERATE_DRIZZLE_DAY = icon("moderate_drizzle_day",
+        NEUTRAL, R.drawable.ic_wx_moderate_drizzle_day_neutral,
+        SUN, R.drawable.ic_wx_moderate_drizzle_day_sun,
+        RAIN, R.drawable.ic_wx_moderate_drizzle_day_rain);
+    public static final Icon MODERATE_DRIZZLE_NIGHT = icon("moderate_drizzle_night",
+        NEUTRAL, R.drawable.ic_wx_moderate_drizzle_night_neutral,
+        MOON, R.drawable.ic_wx_moderate_drizzle_night_moon,
+        RAIN, R.drawable.ic_wx_moderate_drizzle_night_rain);
+    public static final Icon DENSE_DRIZZLE_DAY = icon("dense_drizzle_day",
+        NEUTRAL, R.drawable.ic_wx_dense_drizzle_day_neutral,
+        SUN, R.drawable.ic_wx_dense_drizzle_day_sun,
+        RAIN, R.drawable.ic_wx_dense_drizzle_day_rain);
+    public static final Icon DENSE_DRIZZLE_NIGHT = icon("dense_drizzle_night",
+        NEUTRAL, R.drawable.ic_wx_dense_drizzle_night_neutral,
+        MOON, R.drawable.ic_wx_dense_drizzle_night_moon,
+        RAIN, R.drawable.ic_wx_dense_drizzle_night_rain);
+    public static final Icon LIGHT_FREEZING_DRIZZLE_DAY = icon("light_freezing_drizzle_day",
+        NEUTRAL, R.drawable.ic_wx_light_freezing_drizzle_day_neutral,
+        SUN, R.drawable.ic_wx_light_freezing_drizzle_day_sun,
+        RAIN, R.drawable.ic_wx_light_freezing_drizzle_day_rain,
+        ICE, R.drawable.ic_wx_light_freezing_drizzle_day_ice);
+    public static final Icon LIGHT_FREEZING_DRIZZLE_NIGHT = icon("light_freezing_drizzle_night",
+        NEUTRAL, R.drawable.ic_wx_light_freezing_drizzle_night_neutral,
+        MOON, R.drawable.ic_wx_light_freezing_drizzle_night_moon,
+        RAIN, R.drawable.ic_wx_light_freezing_drizzle_night_rain,
+        ICE, R.drawable.ic_wx_light_freezing_drizzle_night_ice);
+    public static final Icon DENSE_FREEZING_DRIZZLE_DAY = icon("dense_freezing_drizzle_day",
+        NEUTRAL, R.drawable.ic_wx_dense_freezing_drizzle_day_neutral,
+        SUN, R.drawable.ic_wx_dense_freezing_drizzle_day_sun,
+        RAIN, R.drawable.ic_wx_dense_freezing_drizzle_day_rain,
+        ICE, R.drawable.ic_wx_dense_freezing_drizzle_day_ice);
+    public static final Icon DENSE_FREEZING_DRIZZLE_NIGHT = icon("dense_freezing_drizzle_night",
+        NEUTRAL, R.drawable.ic_wx_dense_freezing_drizzle_night_neutral,
+        MOON, R.drawable.ic_wx_dense_freezing_drizzle_night_moon,
+        RAIN, R.drawable.ic_wx_dense_freezing_drizzle_night_rain,
+        ICE, R.drawable.ic_wx_dense_freezing_drizzle_night_ice);
+    public static final Icon SLIGHT_RAIN_DAY = icon("slight_rain_day",
+        NEUTRAL, R.drawable.ic_wx_slight_rain_day_neutral,
+        SUN, R.drawable.ic_wx_slight_rain_day_sun,
+        RAIN, R.drawable.ic_wx_slight_rain_day_rain);
+    public static final Icon SLIGHT_RAIN_NIGHT = icon("slight_rain_night",
+        NEUTRAL, R.drawable.ic_wx_slight_rain_night_neutral,
+        MOON, R.drawable.ic_wx_slight_rain_night_moon,
+        RAIN, R.drawable.ic_wx_slight_rain_night_rain);
+    public static final Icon MODERATE_RAIN_DAY = icon("moderate_rain_day",
+        NEUTRAL, R.drawable.ic_wx_moderate_rain_day_neutral,
+        SUN, R.drawable.ic_wx_moderate_rain_day_sun,
+        RAIN, R.drawable.ic_wx_moderate_rain_day_rain);
+    public static final Icon MODERATE_RAIN_NIGHT = icon("moderate_rain_night",
+        NEUTRAL, R.drawable.ic_wx_moderate_rain_night_neutral,
+        MOON, R.drawable.ic_wx_moderate_rain_night_moon,
+        RAIN, R.drawable.ic_wx_moderate_rain_night_rain);
+    public static final Icon HEAVY_RAIN_DAY = icon("heavy_rain_day",
+        NEUTRAL, R.drawable.ic_wx_heavy_rain_day_neutral,
+        SUN, R.drawable.ic_wx_heavy_rain_day_sun,
+        RAIN, R.drawable.ic_wx_heavy_rain_day_rain);
+    public static final Icon HEAVY_RAIN_NIGHT = icon("heavy_rain_night",
+        NEUTRAL, R.drawable.ic_wx_heavy_rain_night_neutral,
+        MOON, R.drawable.ic_wx_heavy_rain_night_moon,
+        RAIN, R.drawable.ic_wx_heavy_rain_night_rain);
+    public static final Icon LIGHT_FREEZING_RAIN_DAY = icon("light_freezing_rain_day",
+        NEUTRAL, R.drawable.ic_wx_light_freezing_rain_day_neutral,
+        SUN, R.drawable.ic_wx_light_freezing_rain_day_sun,
+        RAIN, R.drawable.ic_wx_light_freezing_rain_day_rain,
+        ICE, R.drawable.ic_wx_light_freezing_rain_day_ice);
+    public static final Icon LIGHT_FREEZING_RAIN_NIGHT = icon("light_freezing_rain_night",
+        NEUTRAL, R.drawable.ic_wx_light_freezing_rain_night_neutral,
+        MOON, R.drawable.ic_wx_light_freezing_rain_night_moon,
+        RAIN, R.drawable.ic_wx_light_freezing_rain_night_rain,
+        ICE, R.drawable.ic_wx_light_freezing_rain_night_ice);
+    public static final Icon HEAVY_FREEZING_RAIN_DAY = icon("heavy_freezing_rain_day",
+        NEUTRAL, R.drawable.ic_wx_heavy_freezing_rain_day_neutral,
+        SUN, R.drawable.ic_wx_heavy_freezing_rain_day_sun,
+        RAIN, R.drawable.ic_wx_heavy_freezing_rain_day_rain,
+        ICE, R.drawable.ic_wx_heavy_freezing_rain_day_ice);
+    public static final Icon HEAVY_FREEZING_RAIN_NIGHT = icon("heavy_freezing_rain_night",
+        NEUTRAL, R.drawable.ic_wx_heavy_freezing_rain_night_neutral,
+        MOON, R.drawable.ic_wx_heavy_freezing_rain_night_moon,
+        RAIN, R.drawable.ic_wx_heavy_freezing_rain_night_rain,
+        ICE, R.drawable.ic_wx_heavy_freezing_rain_night_ice);
+    public static final Icon SLIGHT_SNOW_DAY = icon("slight_snow_day",
+        NEUTRAL, R.drawable.ic_wx_slight_snow_day_neutral,
+        SUN, R.drawable.ic_wx_slight_snow_day_sun,
+        SNOW, R.drawable.ic_wx_slight_snow_day_snow);
+    public static final Icon SLIGHT_SNOW_NIGHT = icon("slight_snow_night",
+        NEUTRAL, R.drawable.ic_wx_slight_snow_night_neutral,
+        MOON, R.drawable.ic_wx_slight_snow_night_moon,
+        SNOW, R.drawable.ic_wx_slight_snow_night_snow);
+    public static final Icon MODERATE_SNOW_DAY = icon("moderate_snow_day",
+        NEUTRAL, R.drawable.ic_wx_moderate_snow_day_neutral,
+        SUN, R.drawable.ic_wx_moderate_snow_day_sun,
+        SNOW, R.drawable.ic_wx_moderate_snow_day_snow);
+    public static final Icon MODERATE_SNOW_NIGHT = icon("moderate_snow_night",
+        NEUTRAL, R.drawable.ic_wx_moderate_snow_night_neutral,
+        MOON, R.drawable.ic_wx_moderate_snow_night_moon,
+        SNOW, R.drawable.ic_wx_moderate_snow_night_snow);
+    public static final Icon HEAVY_SNOW_DAY = icon("heavy_snow_day",
+        NEUTRAL, R.drawable.ic_wx_heavy_snow_day_neutral,
+        SUN, R.drawable.ic_wx_heavy_snow_day_sun,
+        SNOW, R.drawable.ic_wx_heavy_snow_day_snow);
+    public static final Icon HEAVY_SNOW_NIGHT = icon("heavy_snow_night",
+        NEUTRAL, R.drawable.ic_wx_heavy_snow_night_neutral,
+        MOON, R.drawable.ic_wx_heavy_snow_night_moon,
+        SNOW, R.drawable.ic_wx_heavy_snow_night_snow);
+    public static final Icon SNOW_GRAINS_DAY = icon("snow_grains_day",
+        NEUTRAL, R.drawable.ic_wx_snow_grains_day_neutral,
+        SUN, R.drawable.ic_wx_snow_grains_day_sun,
+        SNOW, R.drawable.ic_wx_snow_grains_day_snow);
+    public static final Icon SNOW_GRAINS_NIGHT = icon("snow_grains_night",
+        NEUTRAL, R.drawable.ic_wx_snow_grains_night_neutral,
+        MOON, R.drawable.ic_wx_snow_grains_night_moon,
+        SNOW, R.drawable.ic_wx_snow_grains_night_snow);
+    public static final Icon SLIGHT_RAIN_SHOWERS_DAY = icon("slight_rain_showers_day",
+        NEUTRAL, R.drawable.ic_wx_slight_rain_showers_day_neutral,
+        SUN, R.drawable.ic_wx_slight_rain_showers_day_sun,
+        RAIN, R.drawable.ic_wx_slight_rain_showers_day_rain);
+    public static final Icon SLIGHT_RAIN_SHOWERS_NIGHT = icon("slight_rain_showers_night",
+        NEUTRAL, R.drawable.ic_wx_slight_rain_showers_night_neutral,
+        MOON, R.drawable.ic_wx_slight_rain_showers_night_moon,
+        RAIN, R.drawable.ic_wx_slight_rain_showers_night_rain);
+    public static final Icon MODERATE_RAIN_SHOWERS_DAY = icon("moderate_rain_showers_day",
+        NEUTRAL, R.drawable.ic_wx_moderate_rain_showers_day_neutral,
+        SUN, R.drawable.ic_wx_moderate_rain_showers_day_sun,
+        RAIN, R.drawable.ic_wx_moderate_rain_showers_day_rain);
+    public static final Icon MODERATE_RAIN_SHOWERS_NIGHT = icon("moderate_rain_showers_night",
+        NEUTRAL, R.drawable.ic_wx_moderate_rain_showers_night_neutral,
+        MOON, R.drawable.ic_wx_moderate_rain_showers_night_moon,
+        RAIN, R.drawable.ic_wx_moderate_rain_showers_night_rain);
+    public static final Icon VIOLENT_RAIN_SHOWERS_DAY = icon("violent_rain_showers_day",
+        NEUTRAL, R.drawable.ic_wx_violent_rain_showers_day_neutral,
+        SUN, R.drawable.ic_wx_violent_rain_showers_day_sun,
+        RAIN, R.drawable.ic_wx_violent_rain_showers_day_rain);
+    public static final Icon VIOLENT_RAIN_SHOWERS_NIGHT = icon("violent_rain_showers_night",
+        NEUTRAL, R.drawable.ic_wx_violent_rain_showers_night_neutral,
+        MOON, R.drawable.ic_wx_violent_rain_showers_night_moon,
+        RAIN, R.drawable.ic_wx_violent_rain_showers_night_rain);
+    public static final Icon SLIGHT_SNOW_SHOWERS_DAY = icon("slight_snow_showers_day",
+        NEUTRAL, R.drawable.ic_wx_slight_snow_showers_day_neutral,
+        SUN, R.drawable.ic_wx_slight_snow_showers_day_sun,
+        SNOW, R.drawable.ic_wx_slight_snow_showers_day_snow);
+    public static final Icon SLIGHT_SNOW_SHOWERS_NIGHT = icon("slight_snow_showers_night",
+        NEUTRAL, R.drawable.ic_wx_slight_snow_showers_night_neutral,
+        MOON, R.drawable.ic_wx_slight_snow_showers_night_moon,
+        SNOW, R.drawable.ic_wx_slight_snow_showers_night_snow);
+    public static final Icon HEAVY_SNOW_SHOWERS_DAY = icon("heavy_snow_showers_day",
+        NEUTRAL, R.drawable.ic_wx_heavy_snow_showers_day_neutral,
+        SUN, R.drawable.ic_wx_heavy_snow_showers_day_sun,
+        SNOW, R.drawable.ic_wx_heavy_snow_showers_day_snow);
+    public static final Icon HEAVY_SNOW_SHOWERS_NIGHT = icon("heavy_snow_showers_night",
+        NEUTRAL, R.drawable.ic_wx_heavy_snow_showers_night_neutral,
+        MOON, R.drawable.ic_wx_heavy_snow_showers_night_moon,
+        SNOW, R.drawable.ic_wx_heavy_snow_showers_night_snow);
+    public static final Icon THUNDERSTORM_DAY = icon("thunderstorm_day",
+        NEUTRAL, R.drawable.ic_wx_thunderstorm_day_neutral,
+        SUN, R.drawable.ic_wx_thunderstorm_day_sun,
+        BOLT, R.drawable.ic_wx_thunderstorm_day_bolt);
+    public static final Icon THUNDERSTORM_NIGHT = icon("thunderstorm_night",
+        NEUTRAL, R.drawable.ic_wx_thunderstorm_night_neutral,
+        MOON, R.drawable.ic_wx_thunderstorm_night_moon,
+        BOLT, R.drawable.ic_wx_thunderstorm_night_bolt);
+    public static final Icon THUNDERSTORM_SLIGHT_HAIL_DAY = icon("thunderstorm_slight_hail_day",
+        NEUTRAL, R.drawable.ic_wx_thunderstorm_slight_hail_day_neutral,
+        SUN, R.drawable.ic_wx_thunderstorm_slight_hail_day_sun,
+        BOLT, R.drawable.ic_wx_thunderstorm_slight_hail_day_bolt,
+        ICE, R.drawable.ic_wx_thunderstorm_slight_hail_day_ice);
+    public static final Icon THUNDERSTORM_SLIGHT_HAIL_NIGHT = icon("thunderstorm_slight_hail_night",
+        NEUTRAL, R.drawable.ic_wx_thunderstorm_slight_hail_night_neutral,
+        MOON, R.drawable.ic_wx_thunderstorm_slight_hail_night_moon,
+        BOLT, R.drawable.ic_wx_thunderstorm_slight_hail_night_bolt,
+        ICE, R.drawable.ic_wx_thunderstorm_slight_hail_night_ice);
+    public static final Icon THUNDERSTORM_HEAVY_HAIL_DAY = icon("thunderstorm_heavy_hail_day",
+        NEUTRAL, R.drawable.ic_wx_thunderstorm_heavy_hail_day_neutral,
+        SUN, R.drawable.ic_wx_thunderstorm_heavy_hail_day_sun,
+        BOLT, R.drawable.ic_wx_thunderstorm_heavy_hail_day_bolt,
+        ICE, R.drawable.ic_wx_thunderstorm_heavy_hail_day_ice);
+    public static final Icon THUNDERSTORM_HEAVY_HAIL_NIGHT = icon("thunderstorm_heavy_hail_night",
+        NEUTRAL, R.drawable.ic_wx_thunderstorm_heavy_hail_night_neutral,
+        MOON, R.drawable.ic_wx_thunderstorm_heavy_hail_night_moon,
+        BOLT, R.drawable.ic_wx_thunderstorm_heavy_hail_night_bolt,
+        ICE, R.drawable.ic_wx_thunderstorm_heavy_hail_night_ice);
+    public static final Icon UNAVAILABLE_DAY = icon("unavailable_day",
+        NEUTRAL, R.drawable.ic_wx_unavailable_day_neutral,
+        SUN, R.drawable.ic_wx_unavailable_day_sun);
+    public static final Icon UNAVAILABLE_NIGHT = icon("unavailable_night",
+        NEUTRAL, R.drawable.ic_wx_unavailable_night_neutral,
+        MOON, R.drawable.ic_wx_unavailable_night_moon);
+
+    // The stat icons of the weather card: one neutral layer each, tinted by the card.
+    public static final Icon DROP = icon("drop", NEUTRAL, R.drawable.ic_rl_wx_drop_base);
+    public static final Icon HUMIDITY = icon("humidity", NEUTRAL, R.drawable.ic_rl_wx_humidity_base);
+    public static final Icon UV = icon("uv", NEUTRAL, R.drawable.ic_rl_wx_uv_base);
+    public static final Icon WIND = icon("wind", NEUTRAL, R.drawable.ic_rl_wx_wind_base);
+
+    /** The picture for a missing sky, where no is-day flag is at hand: the day's unavailable. */
+    public static final Icon NOT_AVAILABLE = UNAVAILABLE_DAY;
 
     private WeatherIcons() {}
 
@@ -191,9 +311,8 @@ public final class WeatherIcons {
     }
 
     /**
-     * The icon for a WMO weather code. Codes that describe one sky share a picture; heavy rain
-     * and snow, hail and the freezing kinds have their own. An unknown code is not "cloudy": it
-     * gets the not-available picture.
+     * The icon for a WMO weather code, one picture per code as the pack's manifest lists them. An
+     * unknown code is not "cloudy": it gets the unavailable picture.
      *
      * @param isDay from the provider's own is_day flag, not from the device clock
      */
@@ -203,31 +322,32 @@ public final class WeatherIcons {
             case 0: return isDay ? CLEAR_DAY : CLEAR_NIGHT;
             case 1: return isDay ? MAINLY_CLEAR_DAY : MAINLY_CLEAR_NIGHT;
             case 2: return isDay ? PARTLY_CLOUDY_DAY : PARTLY_CLOUDY_NIGHT;
-            case 3: return OVERCAST;
+            case 3: return isDay ? OVERCAST_DAY : OVERCAST_NIGHT;
             case 45: return isDay ? FOG_DAY : FOG_NIGHT;
-            case 48: return OVERCAST_RIME_FOG;
-            case 51: case 53:
-                return isDay ? PARTLY_CLOUDY_DAY_DRIZZLE : PARTLY_CLOUDY_NIGHT_DRIZZLE;
-            case 55: return isDay ? OVERCAST_DAY_DRIZZLE : OVERCAST_NIGHT_DRIZZLE;
-            case 56: case 57:
-                return isDay ? PARTLY_CLOUDY_DAY_SLEET : PARTLY_CLOUDY_NIGHT_SLEET;
-            case 61: case 63: return isDay ? OVERCAST_DAY_RAIN : OVERCAST_NIGHT_RAIN;
-            case 65: return isDay ? OVERCAST_DAY_RAIN_HEAVY : OVERCAST_NIGHT_RAIN_HEAVY;
-            case 66: case 67: return isDay ? OVERCAST_DAY_SLEET : OVERCAST_NIGHT_SLEET;
-            case 71: case 73: return isDay ? OVERCAST_DAY_SNOW : OVERCAST_NIGHT_SNOW;
-            case 75: return isDay ? OVERCAST_DAY_SNOW_HEAVY : OVERCAST_NIGHT_SNOW_HEAVY;
-            case 77: return SNOWFLAKE;
-            case 80: case 81:
-                return isDay ? PARTLY_CLOUDY_DAY_RAIN : PARTLY_CLOUDY_NIGHT_RAIN;
-            case 82:
-                return isDay ? PARTLY_CLOUDY_DAY_RAIN_HEAVY : PARTLY_CLOUDY_NIGHT_RAIN_HEAVY;
-            case 85: return isDay ? PARTLY_CLOUDY_DAY_SNOW : PARTLY_CLOUDY_NIGHT_SNOW;
-            case 86:
-                return isDay ? PARTLY_CLOUDY_DAY_SNOW_HEAVY : PARTLY_CLOUDY_NIGHT_SNOW_HEAVY;
-            case 95: return isDay ? THUNDERSTORMS_DAY : THUNDERSTORMS_NIGHT;
-            case 96: case 99:
-                return isDay ? THUNDERSTORMS_DAY_HAIL : THUNDERSTORMS_NIGHT_HAIL;
-            default: return NOT_AVAILABLE;
+            case 48: return isDay ? RIME_FOG_DAY : RIME_FOG_NIGHT;
+            case 51: return isDay ? LIGHT_DRIZZLE_DAY : LIGHT_DRIZZLE_NIGHT;
+            case 53: return isDay ? MODERATE_DRIZZLE_DAY : MODERATE_DRIZZLE_NIGHT;
+            case 55: return isDay ? DENSE_DRIZZLE_DAY : DENSE_DRIZZLE_NIGHT;
+            case 56: return isDay ? LIGHT_FREEZING_DRIZZLE_DAY : LIGHT_FREEZING_DRIZZLE_NIGHT;
+            case 57: return isDay ? DENSE_FREEZING_DRIZZLE_DAY : DENSE_FREEZING_DRIZZLE_NIGHT;
+            case 61: return isDay ? SLIGHT_RAIN_DAY : SLIGHT_RAIN_NIGHT;
+            case 63: return isDay ? MODERATE_RAIN_DAY : MODERATE_RAIN_NIGHT;
+            case 65: return isDay ? HEAVY_RAIN_DAY : HEAVY_RAIN_NIGHT;
+            case 66: return isDay ? LIGHT_FREEZING_RAIN_DAY : LIGHT_FREEZING_RAIN_NIGHT;
+            case 67: return isDay ? HEAVY_FREEZING_RAIN_DAY : HEAVY_FREEZING_RAIN_NIGHT;
+            case 71: return isDay ? SLIGHT_SNOW_DAY : SLIGHT_SNOW_NIGHT;
+            case 73: return isDay ? MODERATE_SNOW_DAY : MODERATE_SNOW_NIGHT;
+            case 75: return isDay ? HEAVY_SNOW_DAY : HEAVY_SNOW_NIGHT;
+            case 77: return isDay ? SNOW_GRAINS_DAY : SNOW_GRAINS_NIGHT;
+            case 80: return isDay ? SLIGHT_RAIN_SHOWERS_DAY : SLIGHT_RAIN_SHOWERS_NIGHT;
+            case 81: return isDay ? MODERATE_RAIN_SHOWERS_DAY : MODERATE_RAIN_SHOWERS_NIGHT;
+            case 82: return isDay ? VIOLENT_RAIN_SHOWERS_DAY : VIOLENT_RAIN_SHOWERS_NIGHT;
+            case 85: return isDay ? SLIGHT_SNOW_SHOWERS_DAY : SLIGHT_SNOW_SHOWERS_NIGHT;
+            case 86: return isDay ? HEAVY_SNOW_SHOWERS_DAY : HEAVY_SNOW_SHOWERS_NIGHT;
+            case 95: return isDay ? THUNDERSTORM_DAY : THUNDERSTORM_NIGHT;
+            case 96: return isDay ? THUNDERSTORM_SLIGHT_HAIL_DAY : THUNDERSTORM_SLIGHT_HAIL_NIGHT;
+            case 99: return isDay ? THUNDERSTORM_HEAVY_HAIL_DAY : THUNDERSTORM_HEAVY_HAIL_NIGHT;
+            default: return isDay ? UNAVAILABLE_DAY : UNAVAILABLE_NIGHT;
         }
     }
 }
