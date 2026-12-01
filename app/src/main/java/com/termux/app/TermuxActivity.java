@@ -38790,6 +38790,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
         mControlBar.setTintSource(this::controlBarTint);
+        // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
+        mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
+            @Override public boolean on() {
+                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+            }
+
+            @Override public boolean front() {
+                return mPaneWallController != null
+                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+            }
+
+            @Override public void show() {
+                if (on()) terlAiPageHost().goToPage();
+            }
+        });
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);
         if (v1DockBackdrop != null) releaseV1DockGlass(v1DockBackdrop);
@@ -39809,20 +39824,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void showHomePage(int page) {
             if (mPaneWallController != null) mPaneWallController.goToHomePageAt(page, !isReducedMotionEnabled());
-        }
-
-        // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
-        @Override public boolean aiPageOn() {
-            return mPreferences != null && mPreferences.isTerlAiPageEnabled();
-        }
-
-        @Override public boolean aiPageFront() {
-            return mPaneWallController != null
-                && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
-        }
-
-        @Override public void showAiPage() {
-            if (aiPageOn()) terlAiPageHost().goToPage();
         }
 
         @NonNull @Override public List<com.termux.app.controlbar.ControlBarView.PinnedApp> pinnedApps() {

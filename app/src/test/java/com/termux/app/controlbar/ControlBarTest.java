@@ -34,7 +34,6 @@ public class ControlBarTest {
 
     private final List<String> calls = new ArrayList<>();
     private boolean frontTakesKeyboard;
-    private boolean aiPageOn;
     private List<ControlBarView.PinnedApp> resolvablePins = Collections.emptyList();
     private ControlBar bar;
     private List<TilingWindow> windows = Collections.emptyList();
@@ -109,7 +108,11 @@ public class ControlBarTest {
     /** #485: the Assistant mark before Home 1 goes to the AI page; the numbers to their pages. */
     @Test public void theAssistantMarkGoesToTheAiPage() {
         front = Place.home(0);
-        aiPageOn = true;
+        bar.setAiPage(new ControlBar.AiPage() {
+            @Override public boolean on() { return true; }
+            @Override public boolean front() { return false; }
+            @Override public void show() { calls.add("ai"); }
+        });
         bar.onFrontChanged();
         bar.onMark(0);
         bar.onMark(1);
@@ -263,8 +266,6 @@ public class ControlBarTest {
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }
         @Override public void showHomePage(int page) { calls.add("home " + page); }
-        @Override public boolean aiPageOn() { return aiPageOn; }
-        @Override public void showAiPage() { calls.add("ai"); }
         @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return resolvablePins; }
         @Override public void openPinnedApp(int index) { calls.add("app " + index); }
         @Override public void holdPinnedApp(int index, @NonNull View anchor) { calls.add("hold " + index); }
