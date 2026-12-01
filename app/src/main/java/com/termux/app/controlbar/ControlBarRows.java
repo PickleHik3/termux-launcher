@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.WindowKind;
 
 import java.util.ArrayList;
@@ -141,6 +142,8 @@ public final class ControlBarRows {
          * window with no tile (minimised, floating, a front without bays) or a Home page's dot.
          */
         public final int tile;
+        /** The window's state (#488), drawn on its pip's top right; none for a Home page's dot. */
+        @NonNull public final WindowStateMark state;
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name) {
             this(target, kind, lit, name, false);
@@ -151,12 +154,18 @@ public final class ControlBarRows {
         }
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int tile) {
+            this(target, kind, lit, name, dim, tile, WindowStateMark.NONE);
+        }
+
+        Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int tile,
+             @NonNull WindowStateMark state) {
             this.target = target;
             this.kind = kind;
             this.lit = lit;
             this.name = name;
             this.dim = dim;
             this.tile = tile;
+            this.state = state;
         }
 
         /** Home's mark for the AI page: the Assistant's sparkle before the page numbers. */
@@ -169,12 +178,13 @@ public final class ControlBarRows {
             if (!(other instanceof Mark)) return false;
             Mark that = (Mark) other;
             return target == that.target && kind == that.kind && lit == that.lit
-                && Objects.equals(name, that.name) && dim == that.dim && tile == that.tile;
+                && Objects.equals(name, that.name) && dim == that.dim && tile == that.tile
+                && state == that.state;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(target, kind, lit, name, dim, tile);
+            return Objects.hash(target, kind, lit, name, dim, tile, state);
         }
     }
 
@@ -277,7 +287,8 @@ public final class ControlBarRows {
         TileMiniature tiles = null;
         if (front.bays.isEmpty()) {
             for (ControlBarFront.Window window : front.windows) {
-                marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised));
+                marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised,
+                    -1, window.state));
             }
         } else {
             // A pip per window (#486), in the bays' fill order: each draws the whole tiling with its
@@ -291,13 +302,13 @@ public final class ControlBarRows {
                     ControlBarFront.Window window = byId.get(id);
                     if (window == null || !placed.add(id)) continue;
                     marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                        window.minimised, tiles.tileOf(window.id)));
+                        window.minimised, tiles.tileOf(window.id), window.state));
                 }
             }
             for (ControlBarFront.Window window : front.windows) {
                 if (placed.contains(window.id)) continue;
                 marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                    window.minimised, -1));
+                    window.minimised, -1, window.state));
             }
         }
         // With no window focused the first one's tools stand, as focus falls there.

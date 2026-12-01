@@ -61,6 +61,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return null;
         }
 
+        /** Window {@code windowId}'s state (#488), which its pip wears. */
+        @NonNull default com.termux.app.terminal.WindowStateMark windowMark(long windowId) {
+            return com.termux.app.terminal.WindowStateMark.NONE;
+        }
+
         boolean focusWindow(long windowId);
 
         void split();
@@ -210,6 +215,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public long frontFocusedWindowId() { return desktop.frontFocusedWindowId(); }
             @Nullable @Override public String frontName() { return desktop.frontName(); }
             @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return desktop.frontBays(); }
+            @NonNull @Override public com.termux.app.terminal.WindowStateMark windowMark(long windowId) {
+                return desktop.windowMark(windowId);
+            }
             @Override public boolean focusWindow(long windowId) { return desktop.focusWindow(windowId); }
             @Override public void split() { desktop.split(); }
             @Override public void newTerminal() { desktop.run(TilingInput.Command.NEW_TERMINAL); }
@@ -963,7 +971,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         List<ControlBarFront.Window> windows = new ArrayList<>();
         for (TilingWindow window : mDesktop.frontWindows()) {
-            windows.add(new ControlBarFront.Window(window.id(), window.kind(), window.name(), window.isMinimised()));
+            windows.add(new ControlBarFront.Window(window.id(), window.kind(), window.name(), window.isMinimised(),
+                mDesktop.windowMark(window.id())));
         }
         TilingWindow main = mDesktop.frontMainWindow();
         return ControlBarFront.workspace(place.workspaceNumber(), main == null ? null : main.kind(),

@@ -2504,8 +2504,12 @@ public final class ControlBarView extends View {
             return context.getString(R.string.control_bar_home_page, (int) mark.target + 1, rows.homePageMarks());
         }
         String name = mark.name != null && !mark.name.isEmpty() ? mark.name : context.getString(kindLabel(mark.kind));
-        return context.getString(mark.lit ? R.string.control_bar_window_focused : R.string.control_bar_window,
+        String label = context.getString(mark.lit ? R.string.control_bar_window_focused : R.string.control_bar_window,
             name, id + 1, rows.marks.size());
+        if (mark.state == com.termux.app.terminal.WindowStateMark.NONE) return label;
+        return context.getString(R.string.window_state_spoken, label, context.getString(
+            mark.state == com.termux.app.terminal.WindowStateMark.FINISHED
+                ? R.string.window_state_finished : R.string.window_state_attention));
     }
 
     /** Runs node {@code id}'s tap; false for an id with no node. */
