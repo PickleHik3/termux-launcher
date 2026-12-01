@@ -40146,8 +40146,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void addWidget() {
-            if (mWidgetPaneController == null || mPaneWallController == null) return;
-            mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
+            if (mWidgetPaneController == null) return;
+            // Under Terl Home is the desktop's place, brought forward over any Workspace; on v1
+            // it is the wall's Home page.
+            if (mTilingDesktop != null) mTilingDesktop.home();
+            else if (mPaneWallController != null) mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
+            else return;
             mWidgetPaneController.openPicker();
         }
 
