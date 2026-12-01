@@ -417,6 +417,8 @@ final class HomeFolderPopup {
         if (from < 0 || overlay == null || drag != null) return;
         drag = new MemberDrag(cell, member, from, downRawX, downRawY);
         cell.animate().cancel();
+        // It draws over the others by child order; the 8 dp lift is only its shadow.
+        com.termux.app.window.WindowLayers.raiseWithin(cell);
         cell.setTranslationZ(dp(8));
         // The pane's page and palette swipes leave this finger alone until it lifts.
         android.view.ViewParent parent = cell.getParent();
