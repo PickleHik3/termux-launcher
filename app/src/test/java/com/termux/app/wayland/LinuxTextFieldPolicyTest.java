@@ -30,6 +30,26 @@ public class LinuxTextFieldPolicyTest {
     }
 
     @Test
+    public void withAutoShowOffAFieldRaisesNothingButStillTakesTypedText() {
+        assertEquals(Action.NONE, p.focused(3, true, true, false, false));
+        assertEquals(Action.NONE, p.focused(3, true, false, false, false));
+        assertTrue(p.typesText(3));
+    }
+
+    @Test
+    public void withAutoShowOffLeavingAFieldLowersNothing() {
+        p.focused(3, true, true, false, false);
+        assertEquals(Action.NONE, p.left(3));
+        assertEquals(Action.NONE, p.lowerDue(true));
+    }
+
+    @Test
+    public void withAutoShowOffAKeyboardTheUserOpenedStillServesThePhoneField() {
+        assertEquals(Action.FOCUS_PHONE, p.focused(3, true, false, true, false));
+        assertTrue(p.servesPhone(3));
+    }
+
+    @Test
     public void aFieldLeftLowersTheKeyboardItRaised() {
         p.focused(3, true, true, false);
         assertEquals(Action.LOWER_SOON, p.left(3));

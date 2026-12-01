@@ -82,6 +82,15 @@ final class LinuxTextFieldPolicy {
      * user's keyboard. {@code keyboardUp}: the user's keyboard is up.
      */
     Action focused(long id, boolean inFront, boolean launcherKeyboard, boolean keyboardUp) {
+        return focused(id, inFront, launcherKeyboard, keyboardUp, true);
+    }
+
+    /**
+     * As above; {@code autoShow} is the "keyboard pops up" setting. Off, the field raises nothing
+     * (typed text still goes to it as text, and a keyboard the user opened is served as before),
+     * so a later close lowers nothing either: only a keyboard a field raised is lowered.
+     */
+    Action focused(long id, boolean inFront, boolean launcherKeyboard, boolean keyboardUp, boolean autoShow) {
         if (id == 0) return Action.NONE;
         fieldId = id;
         if (!inFront) return Action.NONE;
@@ -89,6 +98,7 @@ final class LinuxTextFieldPolicy {
         lowerPending = false;
         phone = !launcherKeyboard;
         if (keyboardUp) return phone ? Action.FOCUS_PHONE : Action.NONE;
+        if (!autoShow) return Action.NONE;
         raised = true;
         return phone ? Action.RAISE_PHONE : Action.RAISE;
     }

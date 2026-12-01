@@ -33756,6 +33756,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return linuxCarryHost();
                 }
                 @NonNull @Override public com.termux.app.page.PageHost pageHost() { return mPageHost; }
+                @Override public boolean keyboardFollowsText() {
+                    return mPreferences == null || mPreferences.isX11KeyboardFollowsTextEnabled();
+                }
                 @Override public void keepScreenOn(boolean on) {
                     mScreenOnReasons.set(com.termux.app.window.ScreenOnReasons.LINUX_WINDOW, on);
                 }
