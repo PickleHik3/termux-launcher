@@ -439,6 +439,9 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             public boolean interceptKeyValue(@NonNull juloo.keyboard2.KeyValue value, boolean ctrl,
                                              boolean alt, boolean shift) {
                 if (shownWindow() == null && !focusedIsPane() && !focusedIsFloating()) return false;
+                // The launcher's keys (a tool: key such as the space bar's palette swipe, the
+                // keyboard's own) go on to the host, as over the Display.
+                if (com.termux.app.terminal.inappkeyboard.FieldKeys.isLauncherSide(value)) return false;
                 // In a text field typed text goes as text, so any character reaches it; keys and
                 // chords stay key presses.
                 String text = textFields.typesText(focusedId) ? LinuxWindowKeys.typedText(value, ctrl, alt) : null;
