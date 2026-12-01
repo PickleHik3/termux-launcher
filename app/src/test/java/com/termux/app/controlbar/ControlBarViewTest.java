@@ -713,8 +713,9 @@ public class ControlBarViewTest {
                 : node.getActionList()) {
             if (action.getLabel() != null) labels.add(action.getLabel().toString());
         }
-        assertTrue(labels.toString(), labels.containsAll(Arrays.asList("Window menu", "One third",
-            "Split side by side", "Move to Home", "Float above tiles", "Rename")));
+        assertTrue(labels.toString(), labels.containsAll(Arrays.asList("Window menu", "Rename", "Maximised",
+            "Floating", "Full screen", "Split beside", "Minimise", "Pin to every Workspace", "Send to Home",
+            "Close window")));
         assertTrue(view.performMarkActionForTest(1, ControlBarView.MARK_ACTION_BASE + 4));
         assertTrue(view.performMarkActionForTest(1,
             androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_LONG_CLICK));

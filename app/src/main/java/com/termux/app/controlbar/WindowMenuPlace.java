@@ -1,6 +1,6 @@
 package com.termux.app.controlbar;
 
-/** Where the window menu's card stands across its host, pure: centred under what opened it, kept on screen. */
+/** Where the window card stands across its host, pure: centred under what opened it, kept on screen. */
 final class WindowMenuPlace {
 
     private WindowMenuPlace() {}
@@ -32,14 +32,5 @@ final class WindowMenuPlace {
      */
     static int railTop(int cellTop, int cardHeight, int innerHeight, int gap) {
         return Math.max(gap, Math.min(cellTop, innerHeight - gap - cardHeight));
-    }
-
-    /**
-     * Whether the card shows its name line: it does unless the card with it is taller than the
-     * {@code room} it has and dropping it makes the card shorter (the card scrolls when it is
-     * still taller than the room).
-     */
-    static boolean showsName(int heightWithName, int heightWithoutName, int room) {
-        return heightWithName <= room || heightWithoutName >= heightWithName;
     }
 }

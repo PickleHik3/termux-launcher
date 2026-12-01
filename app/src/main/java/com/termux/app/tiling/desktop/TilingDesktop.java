@@ -2269,6 +2269,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mMenuOpener = opener;
     }
 
+    /** Window {@code windowId}'s card opened ({@code open}) or closed (#496): its pill wears the accent while open. */
+    public void setWindowCardOpen(long windowId, boolean open) {
+        if (mDestroyed) return;
+        mView.setCardOpen(windowId, open);
+    }
+
     @Override
     public void onWindowButton(long windowId, @NonNull TilingTabStrip.Button button,
                                @NonNull android.graphics.Rect anchor) {
@@ -3430,12 +3436,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 if (listener != null) listener.onFrontChanged();
             }
         });
-    }
-
-    /** A window's name as its tab and its menu rows show it (the Tab with list). */
-    @NonNull
-    public String tabTitle(@NonNull TilingWindow window) {
-        return tabName(window);
     }
 
     /** A tab's short name: the window's own, its shell's title, else its kind's. */

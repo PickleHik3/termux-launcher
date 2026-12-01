@@ -127,26 +127,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         boolean moveTo(long windowId, @NonNull Place place);
 
-        boolean joinTab(long windowId, long targetId);
-
-        boolean stack(long windowId, long targetId);
-
-        /** Takes the window out of its tabs or its stack. */
-        boolean separate(long windowId);
-
         /** Closes the window as the Close key does, asking first when its shell runs a program. */
         void close(long windowId);
 
         /** The window takes {@code targetId}'s slot in its Workspace (a mark dragged onto another's). */
         boolean reorder(long windowId, long targetId);
-
-        /** Opens edit mode from the window's menu (#442): on the Windows card once it exists (#451). */
-        void editLook(long windowId);
-
-        /** Sets the Scrolling tile's column to {@code fraction} of the viewport, a preset (the window is focused first). */
-        default boolean setColumnWidth(long windowId, float fraction) {
-            return false;
-        }
 
         /** Splits the window with a new terminal, side by side or stacked (the window is focused first). */
         default boolean split(long windowId, boolean beside) {
@@ -155,25 +140,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Asks for the window's name and gives it. */
         default void rename(long windowId) {}
+
+        /** Window {@code windowId}'s card opened ({@code open}) or closed: its pill wears the accent while it is open. */
+        default void cardShown(long windowId, boolean open) {}
     }
 
-    /** The tiling desktop's own answers for a held mark's menu. */
+    /** The tiling desktop's own answers for a window's card. */
     @NonNull
     public static WindowActions windowActionsOf(@NonNull TilingDesktop desktop) {
-        return windowActionsOf(desktop, windowId -> { });
-    }
-
-    /** As {@link #windowActionsOf(TilingDesktop)}; the menu's Edit look runs {@code editLook} with the window. */
-    @NonNull
-    public static WindowActions windowActionsOf(@NonNull TilingDesktop desktop,
-                                                @NonNull java.util.function.LongConsumer editLook) {
         return new WindowActions() {
-            @Override public void editLook(long windowId) {
-                editLook.accept(windowId);
-            }
             @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
-                return WindowMenu.subjectOf(desktop.snapshot(), windowId, desktop.windowTakesScale(windowId),
-                    desktop::tabTitle, desktop.frontBays());
+                return WindowMenu.subjectOf(desktop.snapshot(), windowId, desktop.windowTakesScale(windowId));
             }
             @Override public boolean toggleFloat(long windowId) {
                 return desktop.focusWindow(windowId) && desktop.toggleFrontFloat();
@@ -196,29 +173,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean moveTo(long windowId, @NonNull Place place) {
                 return desktop.moveWindow(windowId, place);
             }
-            @Override public boolean joinTab(long windowId, long targetId) {
-                return desktop.joinTab(windowId, targetId);
-            }
-            @Override public boolean stack(long windowId, long targetId) {
-                return desktop.stackWindow(windowId, targetId);
-            }
-            @Override public boolean separate(long windowId) {
-                return desktop.separateWindow(windowId);
-            }
             @Override public void close(long windowId) {
                 desktop.closeWindowAsked(windowId);
             }
             @Override public boolean reorder(long windowId, long targetId) {
                 return desktop.reorderWindow(windowId, targetId);
             }
-            @Override public boolean setColumnWidth(long windowId, float fraction) {
-                return desktop.focusWindow(windowId) && desktop.setWindowWidth(windowId, fraction);
-            }
             @Override public boolean split(long windowId, boolean beside) {
                 return desktop.focusWindow(windowId) && desktop.splitFocused(beside);
             }
             @Override public void rename(long windowId) {
                 desktop.renameWindowAsked(windowId);
+            }
+            @Override public void cardShown(long windowId, boolean open) {
+                desktop.setWindowCardOpen(windowId, open);
             }
         };
     }
@@ -232,13 +200,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The tiling desktop as the bar reads it; the Workspace menu's Save runs {@code saveFront}. */
     @NonNull
     public static Desktop of(@NonNull TilingDesktop desktop, @NonNull Runnable saveFront) {
-        return of(desktop, saveFront, windowId -> { });
-    }
-
-    /** As above; a window menu's Edit look runs {@code editLook} with the window (#442). */
-    @NonNull
-    public static Desktop of(@NonNull TilingDesktop desktop, @NonNull Runnable saveFront,
-                             @NonNull java.util.function.LongConsumer editLook) {
         return new Desktop() {
             @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) {
                 desktop.setFrontListener(listener);
@@ -264,7 +225,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
             @Override public void toggleNavigation() { desktop.toggleNavigation(); }
 
-            @NonNull private final WindowActions mActions = windowActionsOf(desktop, editLook);
+            @NonNull private final WindowActions mActions = windowActionsOf(desktop);
             @NonNull @Override public WindowActions windowActions() { return mActions; }
         };
     }
@@ -1360,10 +1321,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Closes the window menu; false when it was not open. */
     public boolean closeWindowMenu() {
+        long window = mMenuWindow;
         mMenuWindow = -1L;
+        if (window >= 0) cardShown(window, false);
         if (!isWindowMenuOpen()) return false;
         mWindowMenu.close();
         return true;
+    }
+
+    /** Tells the desktop window {@code window}'s card opened or closed: its pill wears the accent while open. */
+    private void cardShown(long window, boolean open) {
+        WindowActions actions = mDesktop.windowActions();
+        if (actions != null) actions.cardShown(window, open);
     }
 
     /** The window a mark stands for, or -1 for a Home page's dot or no mark. */
@@ -1414,11 +1383,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             });
         }
         closeReadingCard();
+        long before = mMenuWindow;
+        if (before >= 0 && before != window) cardShown(before, false);
         mMenuWindow = window;
         boolean shown = below ? mWindowMenu.showBelow(mView, rect, subject, nameOf(window))
             : mWindowMenu.show(mView, rect, mView.form().isRail(), subject, nameOf(window));
-        if (!shown) mMenuWindow = -1L;
-        else sheetOpened();
+        if (!shown) {
+            mMenuWindow = -1L;
+            return;
+        }
+        cardShown(window, true);
+        sheetOpened();
     }
 
     @NonNull
@@ -1497,11 +1472,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return false;
     }
 
-    /** Row {@code row} of window {@code window}'s menu was chosen (from the card or a screen reader). */
+    /** Part {@code row} of window {@code window}'s card was chosen (from the card or a screen reader). */
     void onWindowMenuRow(long window, @NonNull WindowMenu.Row row) {
         WindowActions actions = mDesktop.windowActions();
         if (actions == null) return;
-        switch (row.action) {
+        if (row.action == WindowMenu.Action.STATE) {
+            // A state tile: the steps from where the window stands now, each as its own part.
+            WindowMenu.Subject now = row.state == null ? null : actions.menuOf(window);
+            if (now == null) return;
+            for (WindowMenu.Action step : now.stepsTo(row.state)) runStep(actions, window, step, row);
+            return;
+        }
+        runStep(actions, window, row.action, row);
+    }
+
+    private void runStep(@NonNull WindowActions actions, long window, @NonNull WindowMenu.Action action,
+                         @NonNull WindowMenu.Row row) {
+        switch (action) {
             case FLOAT:
             case TILE:
                 actions.toggleFloat(window);
@@ -1513,12 +1500,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             case FLOAT_AND_PIN:
                 if (actions.toggleFloat(window)) actions.togglePin(window);
                 break;
-            case SET_WIDTH:
-                actions.setColumnWidth(window, row.width);
-                break;
             case SPLIT_BESIDE:
             case SPLIT_STACKED:
-                actions.split(window, row.action == WindowMenu.Action.SPLIT_BESIDE);
+                actions.split(window, action == WindowMenu.Action.SPLIT_BESIDE);
                 break;
             case RENAME:
                 actions.rename(window);
@@ -1546,23 +1530,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             case MOVE:
                 if (row.place != null) actions.moveTo(window, row.place);
                 break;
-            case TAB:
-                actions.joinTab(window, row.window);
-                break;
-            case STACK:
-                actions.stack(window, row.window);
-                break;
-            case SEPARATE:
-                actions.separate(window);
-                break;
-            case EDIT_LOOK:
-                actions.editLook(window);
-                break;
             case CLOSE:
                 actions.close(window);
                 break;
+            case STATE:
             default:
-                // A list's row opens its list on the card.
                 break;
         }
     }

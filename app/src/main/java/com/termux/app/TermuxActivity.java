@@ -38810,7 +38810,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar = new com.termux.app.controlbar.ControlBar(this, new ControlBarHost(),
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
-            }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
+            }));
         mControlBar.setTintSource(this::controlBarTint);
         // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
         mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
