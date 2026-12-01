@@ -32,7 +32,7 @@
         <item quantity="one">%1$d kept as set elsewhere</item>
         <item quantity="other">%1$d kept as set elsewhere</item>
     </plurals>
-    <string name="edit_mode_card_global">All glass</string>
+    <string name="edit_mode_card_global">Global</string>
     <string name="edit_mode_look">Look</string>
     <string name="edit_mode_corners">Corners</string>
     <string name="edit_mode_tint">Tint colour</string>
@@ -49,9 +49,9 @@
     <string name="edit_mode_pick_ask">Use %1$s everywhere? The own Opacity and Blur of %2$s go back to the Look.</string>
     <string name="edit_mode_pick_cancel">Cancel</string>
     <string name="edit_mode_pick_use">Use everywhere</string>
-    <string name="edit_mode_surface_control_bar">the bar</string>
+    <string name="edit_mode_surface_control_bar">the dock</string>
     <string name="edit_mode_surface_keyboard">the keyboard</string>
-    <string name="edit_mode_surface_windows">windows</string>
+    <string name="edit_mode_surface_windows">the windows</string>
     <string name="edit_mode_and">%1$s and %2$s</string>
     <string name="edit_mode_percent">%1$d%%</string>
     <string name="edit_mode_card_wallpaper">Wallpaper &amp; colours</string>
@@ -71,7 +71,12 @@
     <string name="edit_mode_home_chip">Home</string>
     <string name="edit_mode_home_off">Home is off</string>
     <string name="edit_mode_home_change">Change</string>
-    <string name="edit_mode_columns">Grid columns</string>
+    <string name="edit_mode_columns">Columns</string>
+    <string name="edit_mode_rows">Rows</string>
+    <string name="edit_mode_columns_fewer">Fewer columns</string>
+    <string name="edit_mode_columns_more">More columns</string>
+    <string name="edit_mode_rows_fewer">Fewer rows</string>
+    <string name="edit_mode_rows_more">More rows</string>
     <string name="edit_mode_labels">Labels</string>
     <string name="edit_mode_icon_size">Icon size</string>
     <string name="edit_mode_icon_size_s">S</string>
@@ -85,10 +90,10 @@
     <string name="edit_mode_az_left">Left</string>
     <string name="edit_mode_az_right">Right</string>
     <string name="edit_mode_az_bottom">Bottom</string>
-    <string name="edit_mode_bar_opacity">Control bar opacity</string>
-    <string name="edit_mode_bar_blur">Control bar blur</string>
-    <string name="edit_mode_card_control_bar">Control bar</string>
-    <string name="edit_mode_bar_chip">Bar</string>
+    <string name="edit_mode_bar_opacity">Dock opacity</string>
+    <string name="edit_mode_bar_blur">Dock blur</string>
+    <string name="edit_mode_card_control_bar">Dock</string>
+    <string name="edit_mode_bar_chip">Dock</string>
     <string name="edit_mode_margin">Margin</string>
     <string name="edit_mode_reading">Reading</string>
     <string name="edit_mode_rail_side">Rail side in landscape</string>
@@ -108,11 +113,11 @@
     <string name="edit_mode_tool_off">%1$s, off</string>
     <string name="edit_mode_tool_earlier">Move earlier</string>
     <string name="edit_mode_tool_later">Move later</string>
-    <string name="edit_mode_card_windows">Windows</string>
+    <string name="edit_mode_card_windows">Workspace</string>
     <string name="edit_mode_custom_opacity">Custom opacity</string>
     <string name="edit_mode_custom_blur">Custom blur</string>
-    <string name="edit_mode_windows_opacity">Windows opacity</string>
-    <string name="edit_mode_windows_blur">Windows blur</string>
+    <string name="edit_mode_windows_opacity">Workspace opacity</string>
+    <string name="edit_mode_windows_blur">Workspace blur</string>
     <string name="edit_mode_tab_window">Window</string>
     <string name="edit_mode_tab_text">Text</string>
     <string name="edit_mode_gap">Gap</string>

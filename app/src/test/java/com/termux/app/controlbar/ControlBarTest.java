@@ -105,6 +105,20 @@ public class ControlBarTest {
         assertEquals(Collections.emptyList(), calls);
     }
 
+    /** #485: the Assistant mark before Home 1 goes to the AI page; the numbers to their pages. */
+    @Test public void theAssistantMarkGoesToTheAiPage() {
+        front = Place.home(0);
+        bar.setAiPage(new ControlBar.AiPage() {
+            @Override public boolean on() { return true; }
+            @Override public boolean front() { return false; }
+            @Override public void show() { calls.add("ai"); }
+        });
+        bar.onFrontChanged();
+        bar.onMark(0);
+        bar.onMark(1);
+        assertEquals(Arrays.asList("ai", "home 0"), calls);
+    }
+
     @Test public void holdingTheBarOpensOverview() {
         bar.onBarHeld();
         assertEquals(Collections.singletonList("overview"), calls);

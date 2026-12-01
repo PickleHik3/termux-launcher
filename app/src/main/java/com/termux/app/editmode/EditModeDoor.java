@@ -22,7 +22,8 @@ public final class EditModeDoor {
     /** Opens edit mode with no card raised. */
     public static final String AT_REST = "rest";
     /**
-     * The Windows card's door (#451): the window menu's Edit look. It names
+     * The Workspace card's door (#451, the Windows card until #482): the window menu's Edit look.
+     * It names
      * {@link EditModeController.Card#WINDOWS}, so edit mode opens on that card.
      */
     public static final String WINDOWS = "WINDOWS";

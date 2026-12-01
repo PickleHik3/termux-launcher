@@ -18,7 +18,7 @@ import org.junit.Test;
 import java.util.Arrays;
 import java.util.List;
 
-/** The Control bar card's settings in the edit session: each applies at once and is one Undo step. */
+/** The Dock card's settings in the edit session: each applies at once and is one Undo step. */
 public class EditSessionBarTest {
 
     private static final class Fake implements EditSession.Bar {

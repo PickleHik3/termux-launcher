@@ -1180,7 +1180,7 @@
     <string name="status_widget_needs_shizuku_guide">Read the guide</string>
     <string name="status_widget_needs_shizuku_connect">Connect</string>
     <string name="status_widget_needs_shizuku_enable_anyway">Enable anyway</string>
-    <string name="control_bar_description">Control bar</string>
+    <string name="control_bar_description">Dock</string>
     <string name="palette_terl_all_apps">All apps</string>
     <string name="palette_terl_edit_look">Edit look</string>
     <string name="palette_terl_edit_look_hint">Change how Terl looks</string>
@@ -1198,6 +1198,7 @@
     <string name="window_state_attention">needs attention</string>
     <string name="window_state_finished">finished</string>
     <string name="control_bar_home_page">Home page %1$d of %2$d</string>
+    <string name="control_bar_assistant_page">Assistant page</string>
     <plurals name="control_bar_app_page">
         <item quantity="one">App page %1$d of %2$d</item>
         <item quantity="other">App page %1$d of %2$d</item>
@@ -1209,6 +1210,8 @@
     <string name="control_bar_workspace_menu">Workspace menu</string>
     <string name="control_bar_workspace_list">Workspace list</string>
     <string name="control_bar_switcher">Switcher</string>
+    <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
+    <string name="switcher_new_workspace">New</string>
     <string name="quick_reply">Quick reply</string>
     <string name="quick_reply_sent">Sent</string>
     <string name="quick_reply_not_sent">Couldn\'t send. Try again.</string>

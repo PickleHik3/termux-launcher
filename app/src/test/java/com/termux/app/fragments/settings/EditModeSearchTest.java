@@ -38,8 +38,8 @@ public class EditModeSearchTest {
         assertEquals(4, hits.size());
         Map<String, EditModeController.Card> want = new HashMap<>();
         want.put("Keyboard opacity", EditModeController.Card.KEYBOARD);
-        want.put("Control bar opacity", EditModeController.Card.BAR);
-        want.put("Windows opacity", EditModeController.Card.WINDOWS);
+        want.put("Dock opacity", EditModeController.Card.BAR);
+        want.put("Workspace opacity", EditModeController.Card.WINDOWS);
         want.put("Custom opacity", EditModeController.Card.GLOBAL);
         for (SettingsSearchIndex.Entry hit : hits) {
             assertTrue(EditModeDoor.isDoor(hit.screenClass));

@@ -40,6 +40,39 @@ public class ControlBarRowsTest {
     }
 
     @Test
+    public void theAiPageStandsAsTheAssistantMarkBeforeHomeOne() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.home(2, 0, true, false));
+        assertEquals(3, rows.marks.size());
+        ControlBarRows.Mark assistant = rows.marks.get(0);
+        assertTrue(assistant.isAssistant());
+        assertNull(assistant.kind);
+        assertFalse(assistant.lit);
+        assertEquals(0, rows.marks.get(1).target);
+        assertEquals(1, rows.marks.get(2).target);
+        assertFalse(rows.marks.get(1).isAssistant());
+        assertEquals(1, rows.litIndex());
+        assertEquals(2, rows.homePageMarks());
+    }
+
+    @Test
+    public void theAssistantMarkIsLitWhileTheAiPageIsInFront() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.home(2, 0, true, true));
+        assertEquals(0, rows.litIndex());
+        assertFalse(rows.marks.get(1).lit);
+    }
+
+    @Test
+    public void noAssistantMarkWhileTheAiPageIsOff() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.home(2, 1, false, true));
+        assertEquals(2, rows.marks.size());
+        for (ControlBarRows.Mark mark : rows.marks) assertFalse(mark.isAssistant());
+        // In front without the page: the Home page stays lit.
+        assertEquals(1, rows.litIndex());
+        assertFalse(ControlBarRows.of(ControlBarFront.home(2, 0, true, false))
+            .equals(ControlBarRows.of(ControlBarFront.home(2, 0))));
+    }
+
+    @Test
     public void homesToolsAreThePinnedAppsThenNavigationAndSearch() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.home(1, 0));
         assertEquals(Collections.singletonList(ControlBarTool.PINNED_APPS), rows.tools);

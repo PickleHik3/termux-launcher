@@ -41,8 +41,9 @@ import java.util.List;
  *
  * <p>Its views are made on {@link #open} and let go on {@link #leave}: nothing is held at rest.
  * They join the editor layer through the host, and the overlay itself takes no touch, so the desktop
- * under it still moves. The keyboard has a card, and the strip's All glass opens the Global card
- * (the prototype's All glass): the Look filmstrip, Custom's Opacity and Blur, Tint colour,
+ * under it still moves. The keyboard has a card, and the strip's Global chip opens the Global card
+ * (the prototype's and the earlier build's All glass): the Look filmstrip, Custom's Opacity and Blur,
+ * Tint colour,
  * Corners, Depth and Shine, the icon pack, text size and a link to Settings.
  */
 public final class EditModeController {
@@ -115,8 +116,9 @@ public final class EditModeController {
     }
 
     /**
-     * What edit mode needs besides {@link Host} for the control bar's card (a sub-interface: Host
-     * stands at its method cap). A host that is not a BarHost has no Control bar card.
+     * What edit mode needs besides {@link Host} for the control bar's card (shown as the Dock card;
+     * a sub-interface: Host stands at its method cap). A host that is not a BarHost has no Dock
+     * card.
      */
     public interface BarHost extends Host {
         /** The control bar's margin, reading slot, rail side and tools, or null with no bar. */
@@ -169,8 +171,9 @@ public final class EditModeController {
     }
 
     /**
-     * What edit mode needs besides {@link BarHost} for the Windows card (#451; a sub-interface: Host
-     * stands at its method cap). A host that is not a WindowsHost has no Windows card.
+     * What edit mode needs besides {@link BarHost} for the Workspace card, one card for every
+     * window kind (#451, shown as the Windows card until #482; a sub-interface: Host
+     * stands at its method cap). A host that is not a WindowsHost has no Workspace card.
      */
     public interface WindowsHost extends BarHost {
         /** The window gap, rim colour, unfocused dim and the terminals' text look, or null when they cannot change here. */
@@ -240,7 +243,7 @@ public final class EditModeController {
     }
 
     /**
-     * What edit mode needs besides {@link Host} for the All glass card's Look tiles and its link
+     * What edit mode needs besides {@link Host} for the Global card's Look tiles and its link
      * to Settings (a sub-interface: Host stands at its method cap). A host that is not a LooksHost
      * draws the tiles over a plain fill and offers no link.
      */
@@ -381,7 +384,7 @@ public final class EditModeController {
     @Nullable private View mTextTab;
     @Nullable private TextView mWindowTabChip;
     @Nullable private TextView mTextTabChip;
-    /** The Windows card's open tab: false is Window, true is Text. */
+    /** The Workspace card's open tab: false is Window, true is Text. */
     private boolean mTextTabShown;
     @NonNull private final List<Chip> mRimChips = new ArrayList<>();
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
@@ -391,7 +394,7 @@ public final class EditModeController {
     @NonNull private final List<Chip> mSchemeChips = new ArrayList<>();
     @NonNull private final List<Chip> mCursorChips = new ArrayList<>();
     @NonNull private final List<Chip> mTearChips = new ArrayList<>();
-    /** The Windows and Keyboard cards' switches over {@link EditSession.Keyed} settings. */
+    /** The Workspace and Keyboard cards' switches over {@link EditSession.Keyed} settings. */
     @NonNull private final List<KeyedSwitch> mKeyedSwitches = new ArrayList<>();
     /** The Text tab's Effects, and its header; folded away on every visit until asked for. */
     @Nullable private View mEffectsBox;
@@ -399,7 +402,7 @@ public final class EditModeController {
     private boolean mEffectsShown;
     @Nullable private android.widget.Switch mBarReadingSwitch;
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
-    /** The Control bar card's tool rows, by place. */
+    /** The Dock card's tool rows, by place. */
     @NonNull private final java.util.Map<String, ToolRow> mToolRows = new java.util.LinkedHashMap<>();
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
     private boolean mHomeCardOn;
@@ -412,7 +415,7 @@ public final class EditModeController {
     @Nullable private android.widget.Switch mColoursSwitch;
     /** A refresh is setting a switch: its listener must not write. */
     private boolean mSettingSwitch;
-    /** The All glass card's Look tiles, in filmstrip order. */
+    /** The Global card's Look tiles, in filmstrip order. */
     @NonNull private final List<LookTile> mLookTiles = new ArrayList<>();
     /** Each Look's own picture of the wallpaper, made from {@link #mTileSource}; let go on leave. */
     @NonNull private final java.util.Map<String, android.graphics.Bitmap> mTileFrames = new java.util.HashMap<>();
@@ -424,8 +427,9 @@ public final class EditModeController {
     @NonNull private final List<Chip> mTintChips = new ArrayList<>();
     @NonNull private final List<Chip> mIconPackChips = new ArrayList<>();
     @Nullable private LinearLayout mIconPackRow;
-    /** The Home card's chips: columns, and its keyed choices ("key=value"). */
-    @NonNull private final List<Chip> mColumnChips = new ArrayList<>();
+    /** The Home card's Columns and Rows steppers (null until the card is built). */
+    @Nullable private Stepper mColumnStepper;
+    @Nullable private Stepper mRowStepper;
     @NonNull private final List<Chip> mHomeKeyedChips = new ArrayList<>();
     @Nullable private android.widget.Switch mLabelsSwitch;
     @Nullable private android.widget.Switch mMonochromeSwitch;
@@ -675,7 +679,8 @@ public final class EditModeController {
         mTintChips.clear();
         mIconPackChips.clear();
         mIconPackRow = null;
-        mColumnChips.clear();
+        mColumnStepper = null;
+        mRowStepper = null;
         mHomeKeyedChips.clear();
         mLabelsSwitch = null;
         mMonochromeSwitch = null;
@@ -838,7 +843,7 @@ public final class EditModeController {
         if (mHost instanceof BarHost && barSettings() != null) {
             ((BarHost) mHost).onBarTap(() -> openCard(Card.BAR));
         }
-        // A tap on any window opens the Windows card; a window's body acts on nothing meanwhile.
+        // A tap on any window opens the Workspace card; a window's body acts on nothing meanwhile.
         if (mHost instanceof WindowsHost && windowSettings() != null) {
             ((WindowsHost) mHost).onWindowTap(() -> openCard(Card.WINDOWS));
         }
@@ -992,7 +997,8 @@ public final class EditModeController {
     }
 
     /**
-     * The Global card, the prototype's All glass: the Look filmstrip (every shipped Look and Custom
+     * The Global card (the prototype's, and the earlier build's, All glass): the Look filmstrip
+     * (every shipped Look and Custom
      * in one row, each tile drawn as that glass; a tap wears it at once, or the card asks first
      * when it would clear own values), Custom's Opacity and Blur while Custom is worn, then Tint
      * colour (Auto and the wallpaper's colours), Corners, Depth and Shine (app-wide, ADR 0033),
@@ -1296,7 +1302,7 @@ public final class EditModeController {
     }
 
     /**
-     * The Home card, as the prototype's: Grid columns (3, 4 or 5), Labels, Icon size, Monochrome
+     * The Home card, as the prototype's: Columns and Rows (steppers, 3 to 12), Labels, Icon size, Monochrome
      * icons, the page dots and where the A–Z letters stand. Home's other settings (folders, label
      * size and shadow, two-line labels, numerals, icon packs) are in Settings › Home.
      */
@@ -1328,16 +1334,13 @@ public final class EditModeController {
             return scroll;
         }
 
-        // Grid columns as the prototype's three chips; a count set elsewhere lights none.
-        LinearLayout columns = segmentRow(context, card, R.string.edit_mode_columns);
-        for (int count : HOME_COLUMN_CHOICES) {
-            mColumnChips.add(new Chip(String.valueOf(count), addChip(context, columns,
-                String.valueOf(count), view -> {
-                    if (mSession == null) return;
-                    mSession.set(EditSession.Setting.COLUMNS, count);
-                    refresh();
-                })));
-        }
+        // Columns and Rows: steppers showing the grid's real values, each step one Undo step.
+        mColumnStepper = addStepperRow(context, card, R.string.edit_mode_columns,
+            R.string.edit_mode_columns_fewer, R.string.edit_mode_columns_more,
+            EditSession.Setting.COLUMNS);
+        mRowStepper = addStepperRow(context, card, R.string.edit_mode_rows,
+            R.string.edit_mode_rows_fewer, R.string.edit_mode_rows_more,
+            EditSession.Setting.ROWS);
 
         // Labels, Icon size and Monochrome icons: v2's settings, where Settings writes them.
         EditSession.Keyed keyed = windowSettings();
@@ -1400,8 +1403,73 @@ public final class EditModeController {
         return scroll;
     }
 
-    /** The Home card's Grid columns chips, as the prototype's. */
-    static final int[] HOME_COLUMN_CHOICES = {3, 4, 5};
+    /** A − value + row: the value in force and the two buttons that step it. */
+    private static final class Stepper {
+        @NonNull final TextView value;
+        @NonNull final TextView fewer;
+        @NonNull final TextView more;
+
+        Stepper(@NonNull TextView value, @NonNull TextView fewer, @NonNull TextView more) {
+            this.value = value;
+            this.fewer = fewer;
+            this.more = more;
+        }
+    }
+
+    @NonNull
+    private Stepper addStepperRow(@NonNull Context context, @NonNull LinearLayout card,
+                                  int labelRes, int fewerRes, int moreRes,
+                                  @NonNull EditSession.Setting setting) {
+        LinearLayout controls = inlineRow(context, card, labelRes);
+        TextView fewer = addChip(context, controls, "\u2212", view -> step(setting, -1));
+        fewer.setContentDescription(context.getString(fewerRes));
+        fewer.setMinWidth(dp(TOUCH_DP));
+        TextView value = new TextView(context);
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        value.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+        value.setGravity(Gravity.CENTER);
+        value.setMinWidth(dp(28));
+        controls.addView(value, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView more = addChip(context, controls, "+", view -> step(setting, 1));
+        more.setContentDescription(context.getString(moreRes));
+        more.setMinWidth(dp(TOUCH_DP));
+        return new Stepper(value, fewer, more);
+    }
+
+    /** One step of Columns or Rows, from the value in force, held to what Home can show. */
+    private void step(@NonNull EditSession.Setting setting, int by) {
+        EditSession.Home home = mHost.home();
+        if (mSession == null || home == null) return;
+        boolean columns = setting == EditSession.Setting.COLUMNS;
+        int current = columns ? home.columns() : home.rows();
+        int next = gridStepTarget(current, by,
+            columns ? EditSession.Home.MIN_COLUMNS : EditSession.Home.MIN_ROWS,
+            Math.max(current, columns ? home.maxColumns() : home.maxRows()));
+        mSession.set(setting, next);
+        refresh();
+    }
+
+    /** The value after a step of {@code by}, held between {@code min} and {@code max}. */
+    static int gridStepTarget(int current, int by, int min, int max) {
+        return Math.max(min, Math.min(Math.max(min, max), current + by));
+    }
+
+    /** A stepper showing {@code current}: its buttons dim at the ends of {@code min}..{@code max}. */
+    private void showStepper(@Nullable Stepper stepper, int current, int min, int max, int accent) {
+        if (stepper == null) return;
+        String shown = String.valueOf(current);
+        if (!shown.contentEquals(stepper.value.getText())) stepper.value.setText(shown);
+        showStepButton(stepper.fewer, current > min, accent);
+        showStepButton(stepper.more, current < max, accent);
+    }
+
+    private void showStepButton(@NonNull TextView button, boolean enabled, int accent) {
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : 0.38f);
+        showChip(button, false, accent);
+    }
 
     /** Home may have been switched on or off (Change, in Settings) since the card was built. */
     private void rebuildHomeCardIfSwitched() {
@@ -1409,7 +1477,8 @@ public final class EditModeController {
         FrameLayout overlay = mOverlay;
         View old = mHomeCard;
         if (home == null || overlay == null || old == null || home.available() == mHomeCardOn) return;
-        mColumnChips.clear();
+        mColumnStepper = null;
+        mRowStepper = null;
         mHomeKeyedChips.clear();
         mAzChips.clear();
         mDotsSwitch = null;
@@ -1440,8 +1509,11 @@ public final class EditModeController {
         } finally {
             mSettingSwitch = false;
         }
-        String columns = String.valueOf(home.columns());
-        for (Chip chip : mColumnChips) showChip(chip.view, chip.value.equals(columns), accent);
+        showStepper(mColumnStepper, home.columns(), EditSession.Home.MIN_COLUMNS,
+            Math.min(EditSession.Home.MAX_COLUMNS, Math.max(home.columns(), home.maxColumns())),
+            accent);
+        showStepper(mRowStepper, home.rows(), EditSession.Home.MIN_ROWS,
+            Math.min(EditSession.Home.MAX_ROWS, Math.max(home.rows(), home.maxRows())), accent);
         for (Chip chip : mAzChips) showChip(chip.view, chip.value.equals(home.azEdge()), accent);
     }
 
@@ -2158,10 +2230,11 @@ public final class EditModeController {
         view.setLayoutParams(params);
     }
 
-    // ---------------------------------------------------------------- the Control bar card
+    // ---------------------------------------------------------------- the Dock card
 
     /**
-     * The Control bar card: Opacity and Blur (the bar's own, with Follow Global), Margin (0 stands
+     * The Dock card (the control bar, shown as Dock since #482): Opacity and Blur (the bar's own,
+     * with Follow Global), Margin (0 stands
      * the bar flush with square bottom corners), the reading slot, the rail's side in landscape, and
      * the tools each place holds: tap to switch one on or off, hold and drag to reorder.
      */
@@ -2282,7 +2355,7 @@ public final class EditModeController {
         }
     }
 
-    /** The Control bar card as the settings hold it: the reading switch, the rail's side, the tools. */
+    /** The Dock card as the settings hold it: the reading switch, the rail's side, the tools. */
     private void refreshBar(int accent) {
         EditSession.Bar bar = barSettings();
         if (bar == null || mOpenCard != Card.BAR) return;
@@ -2305,10 +2378,11 @@ public final class EditModeController {
         }
     }
 
-    // ---------------------------------------------------------------- the Windows card
+    // ---------------------------------------------------------------- the Workspace card
 
     /**
-     * The Windows card (#451), one card for every window kind. Window tab: Opacity and Blur (the
+     * The Workspace card (#451, the Windows card until #482), one card for every window kind.
+     * Window tab: Opacity and Blur (the
      * windows' own, with Follow Global), Gap, Rim colour and Unfocused dim, each for every window at
      * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
      * written where Settings writes them, so every terminal wears them as the card changes.
@@ -2730,7 +2804,7 @@ public final class EditModeController {
         }
     }
 
-    /** "the keyboard", "the bar and the keyboard", "the bar, the keyboard and windows". */
+    /** "the keyboard", "the dock and the keyboard", "the dock, the keyboard and the windows". */
     @NonNull
     private static String surfacesOf(@NonNull Context context,
                                      @NonNull List<TerlLookStore.OwnValue> clears) {

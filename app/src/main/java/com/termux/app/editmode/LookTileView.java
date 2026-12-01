@@ -13,7 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * One Look on the All glass card's filmstrip, drawn as that glass (decided 2026-11-28): its own
+ * One Look on the Global card's filmstrip, drawn as that glass (decided 2026-11-28): its own
  * small picture of the wallpaper at the Look's blur ({@link LookTileFrames}), and over it a pane at
  * the Look's Opacity in its tint, its rim as thick and as lit as the Look's slab and Shine, ringed
  * while the Look is worn. Draws only when told something changed.

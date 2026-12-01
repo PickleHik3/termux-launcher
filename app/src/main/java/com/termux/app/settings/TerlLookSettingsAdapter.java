@@ -70,13 +70,13 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
         TerlProperty custom = TerlLookIds.parseCustom(id);
         if (custom != null) {
             return range(id, custom).described("Custom " + custom.slug,
-                "The " + custom.slug + " Custom gives all glass while it is the Look."
+                "The " + custom.slug + " Custom gives every surface while it is the Look."
                     + stopsNote(custom));
         }
         TerlLookStore.OwnValue own = TerlLookIds.parseOwn(id);
         if (own == null) return null;
-        String surface = own.surface == TerlSurface.CONTROL_BAR ? "Control bar"
-            : own.surface == TerlSurface.KEYBOARD ? "Keyboard" : "Windows";
+        String surface = own.surface == TerlSurface.CONTROL_BAR ? "Dock"
+            : own.surface == TerlSurface.KEYBOARD ? "Keyboard" : "Workspace";
         return range(id, own.property).described(surface + " " + own.property.slug,
             "The " + surface.toLowerCase(java.util.Locale.ROOT) + "'s own " + own.property.slug
                 + "; until you set one it follows the Look." + stopsNote(own.property));

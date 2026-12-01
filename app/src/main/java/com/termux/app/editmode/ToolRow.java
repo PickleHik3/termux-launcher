@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One place's tools in the Control bar card: the tools it holds, in order, then the ones it
+ * One place's tools in the Dock card: the tools it holds, in order, then the ones it
  * could hold. A tap switches a tool on (at the end) or off; a hold then a drag moves an "on" tool
  * to a new place in the order, and the drop is the one change. Pure widget: it reports the order
  * that results and shows what it is given.

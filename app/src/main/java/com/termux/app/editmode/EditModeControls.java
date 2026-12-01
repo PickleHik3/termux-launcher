@@ -31,7 +31,7 @@ public final class EditModeControls {
         @Nullable public final String id;
         /** The title a search hit shows. */
         public final int titleRes;
-        /** A second card that places the same row (Text size: Global and the Windows card's Text tab). */
+        /** A second card that places the same row (Text size: Global and the Workspace card's Text tab). */
         @Nullable public EditModeController.Card alsoOn;
 
         Control(@NonNull EditSession.Setting setting, @NonNull EditModeController.Card card,
@@ -87,6 +87,7 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.COLOURS, wall, null, R.string.edit_mode_colours_from_wallpaper));
         // Home.
         list.add(new Control(EditSession.Setting.COLUMNS, home, null, R.string.edit_mode_columns));
+        list.add(new Control(EditSession.Setting.ROWS, home, null, R.string.edit_mode_rows));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.LABELS_SHOWN), home,
             "home.labels", R.string.edit_mode_labels));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.ICON_SIZE), home,
@@ -95,11 +96,11 @@ public final class EditModeControls {
             null, R.string.edit_mode_monochrome));
         list.add(new Control(EditSession.Setting.PAGE_DOTS, home, "home.page_dots", R.string.edit_mode_page_dots));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, "home.az_edge", R.string.edit_mode_az));
-        // Control bar.
+        // Dock (the control bar's card).
         list.add(new Control(EditSession.Setting.BAR_MARGIN, bar, "bar.margin", R.string.edit_mode_margin));
         list.add(new Control(EditSession.Setting.BAR_READING, bar, "bar.reading", R.string.edit_mode_reading));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
-        // Windows: the Window tab, then the Text tab.
+        // Workspace: the Window tab, then the Text tab.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.GAP), win,
             "windows.gap", R.string.edit_mode_gap));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.RIM), win,
