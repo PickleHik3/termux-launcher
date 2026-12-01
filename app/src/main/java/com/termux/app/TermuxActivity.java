@@ -39123,7 +39123,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 public Drawable live(float radiusPx, int blurDp, int tintPercent,
                                      @NonNull com.termux.app.chrome.LivePicture live) {
                     return com.termux.app.chrome.TerlGlassWear.overLive(windowGlassFactory(),
-                        windowGlassSpec(radiusPx, blurDp, tintPercent), density, live, false);
+                        windowGlassSpec(radiusPx, blurDp, tintPercent), density, live,
+                        com.termux.app.look.TerlGlass.resolve(com.termux.app.look.TerlSurface.WINDOWS, terlLooks()).refract);
                 }
             }, density);
         return mTerlWindowGlass;
@@ -40316,7 +40317,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (live != null) {
             // The bar wears the dock's physical glass on its Live picture (ADR 0033); the sheets
             // their plain picture under the material's rim, as v1's panels.
-            return com.termux.app.chrome.TerlGlassWear.overLive(glass, spec, density, live, bar);
+            return com.termux.app.chrome.TerlGlassWear.overLive(glass, spec, density, live, worn.refract);
         }
         Bitmap frame = terlGlassFrame(blurDp, opacityPercent);
         com.termux.app.chrome.SharedFrameDrawable backdrop = frame == null ? null

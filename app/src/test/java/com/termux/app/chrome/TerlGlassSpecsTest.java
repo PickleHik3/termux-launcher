@@ -66,4 +66,21 @@ public class TerlGlassSpecsTest {
         assertEquals(TerlLookStore.TINT_AUTO, TerlGlassSpecs.hueName(worn));
         assertTrue(TerlGlassSpecs.surface(global, 20f, null, worn).rim);
     }
+
+    /** G6: a Live sheet and a Live window both refract, so their material draws no rim of its own. */
+    @Test
+    public void aLiveSheetAndALiveWindowCarryRefraction() {
+        looks.pick(TerlLooks.FROSTED, true);
+        for (TerlSurface surface : TerlSurface.values()) {
+            assertTrue(surface.toString(), TerlGlass.resolve(surface, looks).refract);
+        }
+        TerlGlass.Worn sheet = TerlGlass.resolve(TerlSurface.SHEETS, looks);
+        GlassStack.Spec sheetLive = TerlGlassWear.liveMaterialSpec(
+            TerlGlassSpecs.surface(global, 20f, null, sheet), sheet.refract);
+        TerlGlass.Worn window = TerlGlass.resolve(TerlSurface.WINDOWS, looks);
+        GlassStack.Spec windowLive = TerlGlassWear.liveMaterialSpec(WindowLook.terlGroundSpec(global, 20f,
+            null, window.blurDp, window.opacityPercent, window.tintAmountPercent), window.refract);
+        assertEquals("the shader draws the sheet's rim", false, sheetLive.rim);
+        assertTrue("a window's own rim is already off", !windowLive.rim);
+    }
 }

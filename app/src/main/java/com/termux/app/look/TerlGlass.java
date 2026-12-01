@@ -35,9 +35,11 @@ public final class TerlGlass {
         public final int cornersDp;
         /** The material's own rim: always on under Terl. */
         public final boolean rim;
+        /** Whether the Live route bends the edge with Depth and Shine: every surface, as the stored route does. */
+        public final boolean refract;
 
         Worn(int opacityPercent, int blurDp, int grainPercent, @Nullable String tintHue,
-             int tintAmountPercent, int cornersDp, boolean rim) {
+             int tintAmountPercent, int cornersDp, boolean rim, boolean refract) {
             this.opacityPercent = opacityPercent;
             this.blurDp = blurDp;
             this.grainPercent = grainPercent;
@@ -45,6 +47,7 @@ public final class TerlGlass {
             this.tintAmountPercent = tintAmountPercent;
             this.cornersDp = cornersDp;
             this.rim = rim;
+            this.refract = refract;
         }
     }
 
@@ -65,6 +68,6 @@ public final class TerlGlass {
         String tint = look.tint();
         String hue = TerlLookStore.tintAmountPercent(tint) == 0 ? null : tint;
         return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), hue,
-            look.tintAmountPercent(), look.cornerRadiusDp(), true);
+            look.tintAmountPercent(), look.cornerRadiusDp(), true, true);
     }
 }
