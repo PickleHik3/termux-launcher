@@ -103,13 +103,36 @@ public final class TerlSettingsSearch {
             for (int k = 0; k < 3; k++) if (a[k] != b[k]) return Integer.compare(a[k], b[k]);
             return 0;
         });
+        // A setting is found once per stored value: the on-screen control wins over the row.
+        java.util.Set<String> onScreen = new java.util.HashSet<>();
+        for (int[] r : ranks) {
+            Entry entry = mEntries.get(r[2]);
+            if (entry.kind == Kind.EDIT_MODE && entry.id != null) onScreen.add(entry.id);
+        }
+        java.util.Set<String> seen = new java.util.HashSet<>();
         for (int[] r : ranks) {
             if (hits.size() >= limit) break;
             Entry entry = mEntries.get(r[2]);
             if (isDuplicate(hits, entry)) continue;
+            if (entry.id != null) {
+                if (entry.kind != Kind.EDIT_MODE && onScreen.contains(entry.id)) continue;
+                if (!seen.add(entry.id)) continue;
+            }
             hits.add(entry);
         }
         return hits;
+    }
+
+    /**
+     * {@code hits} with the controls that open edit mode first ("On the screen itself"), then the
+     * rest ("In Settings"), each keeping its rank.
+     */
+    @NonNull
+    public static List<Entry> grouped(@NonNull List<Entry> hits) {
+        List<Entry> grouped = new ArrayList<>(hits.size());
+        for (Entry hit : hits) if (hit.kind == Kind.EDIT_MODE) grouped.add(hit);
+        for (Entry hit : hits) if (hit.kind != Kind.EDIT_MODE) grouped.add(hit);
+        return grouped;
     }
 
     /** 0 best .. 4 summary words only; -1 no match. */

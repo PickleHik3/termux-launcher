@@ -107,4 +107,52 @@ public class TerlEditModeSearchTest {
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         assertEquals("look.keyboard.opacity = 35", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
     }
+
+    @Test
+    public void transparentFindsOpacityOnDockWorkspaceKeyboardAndTheGlobalLook() {
+        java.util.Map<String, String> cards = new java.util.HashMap<>();
+        for (TerlSettingsSearch.Entry hit : TerlSettingsIndex.build(context).search("transparent", 60)) {
+            if (hit.kind == TerlSettingsSearch.Kind.EDIT_MODE) cards.put(hit.id, hit.card);
+        }
+        assertEquals("BAR", cards.get("look.control-bar.opacity"));
+        assertEquals("WINDOWS", cards.get("look.windows.opacity"));
+        assertEquals("KEYBOARD", cards.get("look.keyboard.opacity"));
+        assertEquals("GLOBAL", cards.get("look.custom.opacity"));
+    }
+
+    @Test
+    public void everydayWordsForGlassAndSeeThroughFindOpacity() {
+        for (String query : new String[] {"see-through", "glass", "opacity"}) {
+            assertEquals(query, "KEYBOARD", editModeHit(query, "Keyboard opacity").card);
+        }
+    }
+
+    @Test
+    public void noStoredValueIsFoundTwice() {
+        for (String query : new String[] {"margin", "opacity", "transparent", "look", "size", "text"}) {
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            for (TerlSettingsSearch.Entry hit : TerlSettingsIndex.build(context).search(query, 80)) {
+                if (hit.id == null) continue;
+                assertTrue(query + ": " + hit.id + " twice", ids.add(hit.id));
+            }
+        }
+    }
+
+    @Test
+    public void groupingPutsTheControlsOnTheScreenFirstKeepingRank() {
+        List<TerlSettingsSearch.Entry> grouped = TerlSettingsSearch.grouped(
+            TerlSettingsIndex.build(context).search("margin", 60));
+        boolean settingsSeen = false;
+        for (TerlSettingsSearch.Entry hit : grouped) {
+            if (hit.kind != TerlSettingsSearch.Kind.EDIT_MODE) settingsSeen = true;
+            else assertTrue("an on-screen hit after a Settings one", !settingsSeen);
+        }
+    }
+
+    @Test
+    public void aHitShowsItsPathAndItsCurrentValue() {
+        TerlSettingsSearch.Entry hit = editModeHit("opacity", "Keyboard opacity");
+        assertEquals(hit.breadcrumb + " \u00b7 35", TerlSearchResults.summary(hit, "35"));
+        assertEquals(hit.breadcrumb, TerlSearchResults.summary(hit, null));
+    }
 }
