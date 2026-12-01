@@ -669,6 +669,13 @@ longer raises it. It ends with a swipe up on the keyboard pill, or when the laun
 Only the user's own drag starts it.
 _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 
+**Folded tabs** (tiling desktop, #487):
+With Settings › Workspace › When the keyboard opens set to Fold into tabs, the row of tabs above the
+dock while the keyboard is up: the focused **window** takes the room and every other window of the
+Workspace is one tab, numbered by its place. A tap swaps that window in; closing the keyboard puts
+every window back as it was. Fold into tabs is the default; Stay in place keeps the strips and slivers instead.
+_Avoid_: tab group (windows sharing one tile), tab strip, minimised
+
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time under a thin glass tab
 strip (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;

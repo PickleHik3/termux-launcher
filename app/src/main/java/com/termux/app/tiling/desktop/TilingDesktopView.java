@@ -816,7 +816,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (mPillRects.length < need) mPillRects = new float[need];
         int n = 0;
         for (WindowFrame frame : page.mFrames.values()) {
-            if (!frame.hasTabBar() || frame.getVisibility() != VISIBLE) continue;
+            if (!frame.hasTabBar() || frame.getVisibility() != VISIBLE || frame.hiddenByCover()) continue;
             int k = frame.mTabBar.touchRects(frame.getWidth(), mPillRects, n * 4);
             for (int i = 0; i < k; i++) {
                 int at = (n + i) * 4;
@@ -2673,6 +2673,28 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         private boolean mHasCovers;
 
+        /** The row the other windows fold into while the keyboard is up (#487); made the first time. */
+        @Nullable private KeyboardFoldRow mFoldRow;
+
+        /**
+         * Folded (#487): {@code tabs}, each named by {@code names}, stand in a row over the
+         * viewport's bottom, above the dock; none hides the row. Set after {@link #setCovers}.
+         */
+        void setFoldTabs(@NonNull List<com.termux.app.tiling.KeyboardFold.Tab> tabs,
+                         @NonNull Map<Long, TilingTabStrip.Tab> names) {
+            if (tabs.isEmpty()) {
+                if (mFoldRow != null && mFoldRow.getVisibility() != GONE) mFoldRow.setVisibility(GONE);
+                return;
+            }
+            if (mFoldRow == null) {
+                mFoldRow = new KeyboardFoldRow(getContext(), mListener::onTabPressed);
+                mViewport.addView(mFoldRow, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            mFoldRow.set(tabs, names);
+            if (mFoldRow.getVisibility() != VISIBLE) mFoldRow.setVisibility(VISIBLE);
+        }
+
         /** Whether a frame of this page wears a tab bar; the shown windows of the last strips set. */
         private boolean mHasTabBars;
         @NonNull private final Set<Long> mTabBarScratch = new java.util.HashSet<>();
@@ -3218,6 +3240,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (getTranslationX() != cover.dx) setTranslationX(cover.dx);
             if (getTranslationY() != cover.dy) setTranslationY(cover.dy);
             applyClip();
+        }
+
+        /** Whether a keyboard-up cover shows nothing of the frame (folded into a tab, #487). */
+        boolean hiddenByCover() {
+            return mCover != null && mCover.isEmpty();
         }
 
         /** The frame's bay, in its parent's coordinates (the strip's); null for none (a Float). */

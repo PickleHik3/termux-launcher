@@ -253,6 +253,7 @@ public final class TerlSettingsTree {
         heading(R.string.terl_settings_heading_windows);
         card("WINDOWS", R.string.terl_settings_window_looks_title,
             R.string.terl_settings_window_looks_summary);
+        row(SettingDeclarations.WINDOWS_KEYBOARD.id, R.array.terl_settings_keyboard_opens_labels);
         row(SettingDeclarations.LIVE_WINDOWS.id);
         row(com.termux.app.settings.LiveBlurSettingAdapter.ID);
         row(SettingDeclarations.GLASS_REFRACTION.id);

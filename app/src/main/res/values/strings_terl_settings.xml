@@ -114,6 +114,10 @@
         <item>Plain</item>
         <item>Even</item>
     </string-array>
+    <string-array name="terl_settings_keyboard_opens_labels">
+        <item>Stay in place</item>
+        <item>Fold into tabs</item>
+    </string-array>
     <string-array name="terl_settings_bell_labels">
         <item>Vibrate</item>
         <item>Beep</item>
