@@ -35555,20 +35555,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (place == null) mDesktop.clearExpectedLanding();
             else mDesktop.expectLanding(com.termux.app.tiling.TilingLivePolicy.level(place));
         }
-        @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
-            return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor);
-        }
-        @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        @Override public int ink() { return new ControlBarHost().ink(); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Nullable @Override public android.graphics.drawable.Drawable appIcon(@NonNull String appId) {
             com.termux.app.x11.X11WindowIconResolver icons = displayWindowIcons();
             Bitmap icon = icons == null ? null : icons.iconFor(appId);
             return icon == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), icon);
         }
-        @Nullable @Override public Bitmap picture(long windowId) { return mDesktop.pictureOf(windowId); }
-        @Override public void pictureVisible() { mDesktop.pictureVisible(); }
     }
 
     /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
@@ -38905,7 +38897,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
-        mTilingDesktop.setPictureArrival(id -> { if (mControlBar != null) mControlBar.onPictureArrived(id); });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->

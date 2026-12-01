@@ -1206,6 +1206,8 @@
     <string name="control_bar_workspace_menu">Workspace menu</string>
     <string name="control_bar_workspace_list">Workspace list</string>
     <string name="control_bar_switcher">Switcher</string>
+    <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
+    <string name="switcher_new_workspace">New</string>
     <string name="quick_reply">Quick reply</string>
     <string name="quick_reply_sent">Sent</string>
     <string name="quick_reply_not_sent">Couldn\'t send. Try again.</string>
