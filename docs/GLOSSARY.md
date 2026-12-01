@@ -190,7 +190,15 @@ _Control bar refinement (decided 2026-11-29, not built): superseded for the empt
 **Section switch**:
 The centred capsule at the top of the **Default drawer** with the two section names; a smaller
 capsule rides under the selected one, following the swipe. In code `AppDrawerSectionSwitchView`.
+In Terl's drawer sheet it stands inside the **drawer capsule** instead.
 _Avoid_: pill (the dictation pill), tabs, toggle
+
+**Drawer capsule**:
+Terl's drawer sheet's one capsule at the sheet's bottom: the search field on the left, the
+**section switch** on the right, or a round clear button while a query shows. It rides above the
+keyboard when one is up. In code `AppDrawerCapsuleLayout` (where it stands), drawn by the search
+pill with the switch and `AppDrawerCapsuleClearView` laid in it.
+_Avoid_: search bar (the stacked drawer's), toggle
 
 **App menu**:
 The card a long press on an app icon opens, on the dock, on Home or in the drawer: grouped rows
