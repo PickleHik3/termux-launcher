@@ -2282,7 +2282,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 toggleWindowMaximised(windowId);
                 break;
             case CLOSE:
-                closeWindowAsked(windowId);
+                // A window of the Workspace in front closes where it stands: focus, and with it
+                // the keyboard, stays on the window typed in.
+                if (isWorkspaceInFront() && mStack.current().equals(mStack.placeOf(windowId))) closeAsked(windowId);
+                else closeWindowAsked(windowId);
                 break;
             case MORE:
             default: {
@@ -2662,7 +2665,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return WindowSpec.shell(cwd);
     }
 
-    /** Closes the focused window, its shell with it. */
     /**
      * Closes the focused window and its shell, asking first as v1's pane close does when the
      * shell runs a program ({@link Host#confirmClose}); an idle or ended shell closes at once.
@@ -2671,6 +2673,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (!isWorkspaceInFront()) return;
         long id = mStack.focusedWindowId();
         if (id == TilingStack.NO_WINDOW) return;
+        closeAsked(id);
+    }
+
+    /**
+     * Closes window {@code id} of the Workspace in front and its shell, asking first as
+     * {@link #closeFocused} does; focus stays where it is unless it was on this window.
+     */
+    private void closeAsked(long id) {
         TilingWindow window = mStack.window(id);
         if (window != null && window.kind() != WindowKind.SHELL) {
             TilingWindowContent content = mHost.content(window.kind());
@@ -2691,8 +2701,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             TerminalPaneController panes = mHost.panes();
             TerminalPaneController.Window hosted = panes == null ? null
                 : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
-            if (hosted != null) panes.removeWindow(hosted);
-            closeWindow(id);
+            closeWindow(id, hosted);
             mHost.killShell(shell);
         });
     }
@@ -2709,8 +2718,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         TerminalPaneController panes = mHost.panes();
         TerminalPaneController.Window hosted = panes == null ? null
             : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
-        if (hosted != null) panes.removeWindow(hosted);
-        closeWindow(id);
+        closeWindow(id, hosted);
         if (shell != null) mHost.killShell(shell);
         return mStack.window(id) == null;
     }
@@ -2720,6 +2728,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      * and renumbers it, so the view follows the level in front whenever it moved.
      */
     private void closeWindow(long id) {
+        closeWindow(id, null);
+    }
+
+    /**
+     * {@link #closeWindow(long)}, letting go of the window's shell float {@code hosted} once the
+     * stack has closed it: the window that takes focus takes the float's focus first, so the float
+     * leaving is not focus let go and the keyboard stays as it was. With no window left to take
+     * it, focus is let go and the keyboard goes down: there is nothing to type in.
+     */
+    private void closeWindow(long id, @Nullable TerminalPaneController.Window hosted) {
         mShells.remove(id);
         mPictures.drop(id);
         TilingWindow window = mStack.window(id);
@@ -2729,9 +2747,24 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mRelaunch.forget(id);
         mSizeStep.remove(id);
         int before = currentLevel();
-        if (!mStack.close(id)) return;
+        boolean closed = mStack.close(id);
+        if (hosted != null) letHostedGo(hosted);
+        if (!closed) return;
         if (currentLevel() != before) placeChanged();
         else focusChanged();
+    }
+
+    /** Removes a closed window's shell float, handing its focus to the window in focus now. */
+    private void letHostedGo(@NonNull TerminalPaneController.Window hosted) {
+        TerminalPaneController panes = mHost.panes();
+        if (panes == null) return;
+        if (panes.focusedHomeFloat() == hosted) {
+            long next = frontFocusedWindowId();
+            TerminalPaneController.Window heir = next == TilingStack.NO_WINDOW ? null
+                : panes.hostedFloatFor(TilingHostedIds.hostedId(next));
+            if (heir != null && heir != hosted && panes.isHostedFloatInSlot(heir)) panes.focusHomeFloat(heir);
+        }
+        panes.removeWindow(hosted);
     }
 
     private void focusChanged() {
