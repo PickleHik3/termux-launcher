@@ -22,6 +22,8 @@
     <string name="settings_search_in">Search %1$s</string>
     <string name="settings_search_results_header">Results</string>
     <string name="settings_search_no_results">No settings match</string>
+    <string name="settings_search_group_on_screen">On the screen itself</string>
+    <string name="settings_search_group_in_settings">In Settings</string>
 
     <!-- Every door into the Appearance editor goes by one name (spec §4). -->
     <string name="settings_layout_editor_title">Edit on screen</string>

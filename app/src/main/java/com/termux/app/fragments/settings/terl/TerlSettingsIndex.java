@@ -109,7 +109,7 @@ final class TerlSettingsIndex {
                 ? context.getString(R.string.terl_settings_home_off_note, control.breadcrumb)
                 : control.breadcrumb;
             entries.add(new TerlSettingsSearch.Entry(TerlSettingsSearch.Kind.EDIT_MODE, control.title,
-                door ? EditModeSearch.DOOR_WORDS : null, trail, null, control.key, null, null, card));
+                door ? EditModeSearch.DOOR_WORDS : EditModeSearch.wordsOf(control.key), trail, null, control.key, null, null, card));
         }
         return new TerlSettingsSearch(entries);
     }

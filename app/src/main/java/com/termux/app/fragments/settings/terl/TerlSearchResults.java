@@ -13,6 +13,7 @@ import androidx.preference.PreferenceScreen;
 import com.termux.R;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ final class TerlSearchResults {
 
     private static final int LIMIT = 40;
     private static final String KEY_RESULTS = "terl_settings_search_results";
+    private static final String KEY_RESULTS_SETTINGS = "terl_settings_search_results_in_settings";
 
     @NonNull private final PreferenceFragmentCompat mFragment;
     @NonNull private final SettingsSearchPreference mSearch;
@@ -81,28 +83,36 @@ final class TerlSearchResults {
         if (screen == null || context == null) return;
         boolean searching = !query.trim().isEmpty();
         if (searching && mIndex == null) mIndex = TerlSettingsIndex.build(context);
-        mResults = searching ? mIndex.search(query, LIMIT) : new ArrayList<>();
+        mResults = searching ? TerlSettingsSearch.grouped(mIndex.search(query, LIMIT)) : new ArrayList<>();
 
         PreferenceCategory list = screen.findPreference(KEY_RESULTS);
+        PreferenceCategory settingsList = screen.findPreference(KEY_RESULTS_SETTINGS);
         if (!searching) {
             if (list != null) screen.removePreference(list);
+            if (settingsList != null) screen.removePreference(settingsList);
             restoreOwnRows();
             return;
         }
         // Holding a hit on a setting or an edit-mode control offers Copy as config, on any page.
         TerlRowMenu.attach(mFragment, () -> { });
         hideOwnRows(screen);
-        if (list == null) {
-            list = new PreferenceCategory(context);
-            list.setKey(KEY_RESULTS);
-            list.setPersistent(false);
-            list.setOrder(Integer.MAX_VALUE);
-            SettingsLayoutUtils.applyCategoryLayout(list, true);
-            screen.addPreference(list);
-        }
+        // Looks on the screen itself first, then Settings' own rows, each under its heading.
+        list = resultsCategory(screen, list, KEY_RESULTS, Integer.MAX_VALUE - 1);
+        settingsList = resultsCategory(screen, settingsList, KEY_RESULTS_SETTINGS, Integer.MAX_VALUE);
         list.removeAll();
-        list.setTitle(mResults.isEmpty() ? context.getString(R.string.settings_search_no_results)
-            : context.getString(R.string.settings_search_results_header));
+        settingsList.removeAll();
+        boolean anyOnScreen = false;
+        boolean anyInSettings = false;
+        for (TerlSettingsSearch.Entry entry : mResults) {
+            if (entry.kind == TerlSettingsSearch.Kind.EDIT_MODE) anyOnScreen = true;
+            else anyInSettings = true;
+        }
+        list.setVisible(anyOnScreen);
+        settingsList.setVisible(anyInSettings || mResults.isEmpty());
+        list.setTitle(R.string.settings_search_group_on_screen);
+        settingsList.setTitle(mResults.isEmpty() ? context.getString(R.string.settings_search_no_results)
+            : context.getString(R.string.settings_search_group_in_settings));
+        SettingsRegistry registry = TerlSettings.registry(context);
         for (TerlSettingsSearch.Entry entry : mResults) {
             Preference row = new Preference(context);
             row.setPersistent(false);
@@ -111,15 +121,36 @@ final class TerlSearchResults {
                 row.setKey(TerlRowMenu.HIT_KEY_PREFIX + entry.id);
             }
             row.setTitle(entry.title);
-            row.setSummary(entry.breadcrumb);
+            row.setSummary(summary(entry, registry.get(entry.id)));
             row.setSingleLineTitle(true);
             SettingsLayoutUtils.applyRowLayout(row);
             row.setOnPreferenceClickListener(clicked -> {
                 open(entry);
                 return true;
             });
-            list.addPreference(row);
+            (entry.kind == TerlSettingsSearch.Kind.EDIT_MODE ? list : settingsList).addPreference(row);
         }
+    }
+
+    /** A hit's path, then its value now when it names a stored setting ("Edit mode › Dock · 60"). */
+    @NonNull
+    static String summary(@NonNull TerlSettingsSearch.Entry entry, @Nullable String value) {
+        if (value == null || value.isEmpty()) return entry.breadcrumb;
+        return entry.breadcrumb + " · " + value;
+    }
+
+    @NonNull
+    private PreferenceCategory resultsCategory(@NonNull PreferenceScreen screen,
+                                               @Nullable PreferenceCategory existing,
+                                               @NonNull String key, int order) {
+        if (existing != null) return existing;
+        PreferenceCategory category = new PreferenceCategory(screen.getContext());
+        category.setKey(key);
+        category.setPersistent(false);
+        category.setOrder(order);
+        SettingsLayoutUtils.applyCategoryLayout(category, true);
+        screen.addPreference(category);
+        return category;
     }
 
     private void hideOwnRows(@NonNull PreferenceScreen screen) {
