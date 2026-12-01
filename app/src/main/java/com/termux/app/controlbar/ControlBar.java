@@ -173,7 +173,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
                 return WindowMenu.subjectOf(desktop.snapshot(), windowId, desktop.windowTakesScale(windowId),
-                    desktop::tabTitle);
+                    desktop::tabTitle, desktop.frontBays());
             }
             @Override public boolean toggleFloat(long windowId) {
                 return desktop.focusWindow(windowId) && desktop.toggleFrontFloat();
@@ -1428,6 +1428,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Override public float cornerRadiusPx() { return bar.cornerRadiusPx(); }
             @Override public int ink() { return bar.ink(); }
+            @Override public int accent() { return bar.accent(); }
         };
     }
 
@@ -1439,6 +1440,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             @Override public float cornerRadiusPx() { return mHost.cornerRadiusPx(); }
             @Override public int ink() { return mHost.ink(); }
+            @Override public int accent() { return mHost.accent(); }
         };
     }
 

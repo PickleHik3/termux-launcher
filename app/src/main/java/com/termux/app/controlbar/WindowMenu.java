@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingStack;
@@ -149,9 +150,17 @@ public final class WindowMenu {
         @NonNull public final List<Row> stackRows;
         /** The Width row's choices, narrowest first; none without a Width row. */
         @NonNull public final List<Row> widthRows;
+        /**
+         * The Width preset the window stands at (one of {@link #WIDTHS}), or {@link #NO_SIZE} when
+         * a pushed, free or shared size matches none. Not part of {@link #sameAs}: the card's rows
+         * mean the same whatever the size.
+         */
+        public final float size;
 
         Subject(long window, @NonNull WindowKind kind, @NonNull List<Row> rows, @NonNull List<Row> moveRows,
-                @NonNull List<Row> tabRows, @NonNull List<Row> stackRows, @NonNull List<Row> widthRows) {
+                @NonNull List<Row> tabRows, @NonNull List<Row> stackRows, @NonNull List<Row> widthRows,
+                float size) {
+            this.size = size;
             this.window = window;
             this.kind = kind;
             this.rows = Collections.unmodifiableList(rows);
@@ -211,6 +220,37 @@ public final class WindowMenu {
      */
     static final float[] WIDTHS = {1f / 3f, 0.5f, 2f / 3f, 1f};
 
+    /** {@link Subject#size} of a window that stands at none of the {@link #WIDTHS}. */
+    public static final float NO_SIZE = 0f;
+
+    /**
+     * How far a pane's share of its bay may sit from a preset and still be it: the gap between
+     * panes takes a little of the share (a third is a little under a third).
+     */
+    static final float SIZE_TOLERANCE = 0.03f;
+
+    /**
+     * The preset window {@code id} stands at, read from its pane in the bays' miniatures (home
+     * shapes, never pushes): its share of the bay across the one axis it is split on. A pane split
+     * on both axes, or one whose share matches no preset, is {@link #NO_SIZE}.
+     */
+    static float sizeOf(@NonNull List<Bays.Shape> bays, long id) {
+        for (Bays.Shape bay : bays) {
+            for (int i = 0; i < bay.ids.length; i++) {
+                if (bay.ids[i] != id || bay.panes.length < i * 4 + 4) continue;
+                float wide = bay.panes[i * 4 + 2] - bay.panes[i * 4];
+                float tall = bay.panes[i * 4 + 3] - bay.panes[i * 4 + 1];
+                boolean wholeWide = wide >= 1f - SIZE_TOLERANCE;
+                boolean wholeTall = tall >= 1f - SIZE_TOLERANCE;
+                if (!wholeWide && !wholeTall) return NO_SIZE;
+                float share = wholeWide ? tall : wide;
+                for (float preset : WIDTHS) if (Math.abs(share - preset) <= SIZE_TOLERANCE) return preset;
+                return NO_SIZE;
+            }
+        }
+        return NO_SIZE;
+    }
+
     /**
      * The menu of window {@code windowId} in {@code stack}; {@code scales} whether its content takes
      * a scale of its own. Null when the stack has no such window.
@@ -227,6 +267,14 @@ public final class WindowMenu {
     @Nullable
     public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
                                     @Nullable java.util.function.Function<TilingWindow, String> namer) {
+        return subjectOf(stack, windowId, scales, namer, Collections.<Bays.Shape>emptyList());
+    }
+
+    /** As above; {@code bays} (the front Workspace's miniatures) say which Width the window stands at. */
+    @Nullable
+    public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
+                                    @Nullable java.util.function.Function<TilingWindow, String> namer,
+                                    @NonNull List<Bays.Shape> bays) {
         TilingWindow window = stack.window(windowId);
         Place place = stack.placeOf(windowId);
         if (window == null || place == null) return null;
@@ -257,7 +305,8 @@ public final class WindowMenu {
         // A Linux app keeps its own scale (its DPI slider), as before the pill.
         if (kind == WindowKind.LINUX_APP && scales && !minimised) rows.add(Row.of(Action.SCALE));
         List<Row> none = new ArrayList<>();
-        return new Subject(windowId, kind, rows, moveRows, none, none, widthRows);
+        return new Subject(windowId, kind, rows, moveRows, none, none, widthRows,
+            tile ? sizeOf(bays, windowId) : NO_SIZE);
     }
 
     /**
