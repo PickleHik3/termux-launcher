@@ -3507,7 +3507,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private float mKeyboardMoveRisePx;
 
     /**
-     * The launcher keyboard begins to move ({@code place/KeyboardMove}): opening, the windows are
+     * The launcher keyboard begins to move ({@code controlbar/KeyboardMove}): opening, the windows are
      * arranged now for the room {@code risePx} shorter that it lands on, the focused one resized
      * once; closing ({@code risePx} 0) they keep what they have until the room gives it back.
      */

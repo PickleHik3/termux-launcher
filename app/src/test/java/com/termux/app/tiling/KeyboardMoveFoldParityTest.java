@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.place.KeyboardMove;
+import com.termux.app.controlbar.KeyboardMove;
 
 import org.junit.Test;
 

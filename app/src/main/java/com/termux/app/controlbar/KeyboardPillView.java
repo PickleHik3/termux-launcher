@@ -18,27 +18,10 @@ import com.termux.R;
  * Workspace bar and what it stands on, the launcher keyboard's top border while it is up and the
  * bottom of the screen while it is down, so it is always within reach. A swipe up on it shows the
  * keyboard, a swipe down hides it ({@link KeyboardPill#release}). Where the keyboard can follow
- * the finger (#490) a drag moves keyboard, dock and windows with it ({@link Listener#onDragBegin})
+ * the finger (#490) a drag moves keyboard, dock and windows with it ({@link KeyboardPill.Listener#onDragBegin})
  * and the release settles them. It rides with the bar's bottom; nothing draws per frame.
  */
 final class KeyboardPillView extends View {
-
-    /** What a swipe on the pill asks. */
-    interface Listener {
-        void onSwiped(@NonNull KeyboardPill.Swipe swipe);
-
-        /**
-         * A drag began, going up ({@code opening}) or down: the keyboard's height in px the finger
-         * moves it over, or 0 where it cannot follow, and the release is then a swipe.
-         */
-        default int onDragBegin(boolean opening) { return 0; }
-
-        /** The finger stands {@code dyPx} below where it went down (negative above). */
-        default void onDrag(float dyPx) { }
-
-        /** The finger let go {@code dyPx} from where it went down, at {@code vyPxPerSec}. */
-        default void onDragEnd(float dyPx, float vyPxPerSec) { }
-    }
 
     /** The pill, as the window pill's at rest, in dp. */
     static final float PILL_WIDTH_DP = 44f;
@@ -47,7 +30,7 @@ final class KeyboardPillView extends View {
     static final float TOUCH_WIDTH_DP = 120f;
     static final float TOUCH_HEIGHT_DP = 24f;
 
-    @NonNull private final Listener mListener;
+    @NonNull private final KeyboardPill.Listener mListener;
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float mDensity;
     private float mDownY;
@@ -58,7 +41,7 @@ final class KeyboardPillView extends View {
     private final float mTouchSlop;
     @Nullable private VelocityTracker mVelocity;
 
-    KeyboardPillView(@NonNull Context context, @NonNull Listener listener) {
+    KeyboardPillView(@NonNull Context context, @NonNull KeyboardPill.Listener listener) {
         super(context);
         mListener = listener;
         mDensity = context.getResources().getDisplayMetrics().density;

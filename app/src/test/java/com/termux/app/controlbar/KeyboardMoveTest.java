@@ -1,11 +1,10 @@
-package com.termux.app.place;
+package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.CubicCurve;
-import com.termux.app.controlbar.PlaceMorph;
+import com.termux.app.place.StackScene;
 
 import org.junit.Test;
 
@@ -77,15 +76,6 @@ public class KeyboardMoveTest {
         run.start(true, 0L, true);
         assertTrue(run.doneAt(0L));
         assertEquals(1f, run.revealAt(0L), EPS);
-    }
-
-    @Test
-    public void theDragMovesTheRevealWithTheFinger() {
-        // Up 100 px over a 400 px keyboard shows a quarter of it.
-        assertEquals(0.25f, KeyboardMove.dragReveal(0f, -100f, 400), EPS);
-        assertEquals(0.75f, KeyboardMove.dragReveal(1f, 100f, 400), EPS);
-        assertEquals(1f, KeyboardMove.dragReveal(0.5f, -1000f, 400), EPS);
-        assertEquals(0f, KeyboardMove.dragReveal(0.5f, 1000f, 400), EPS);
     }
 
     /** Parity: the dock rides the stack's translation, which is this one number at every reveal. */

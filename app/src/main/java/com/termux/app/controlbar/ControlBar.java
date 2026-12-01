@@ -273,21 +273,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
-        /** A swipe on the keyboard pill: up shows the launcher's keyboard, down puts it away and keeps it down. */
-        default void onKeyboardPillSwiped(@NonNull KeyboardPill.Swipe swipe) {}
-
         /**
-         * A drag on the keyboard pill began, up ({@code opening}) or down (#490): the keyboard's
-         * height in px the finger moves it over, or 0 where it cannot follow (the release is then
-         * a swipe, {@link #onKeyboardPillSwiped}).
+         * Who hears the keyboard pill: a swipe up shows the launcher's keyboard, down puts it away
+         * and keeps it down; a drag moves it with the finger where it can (#490). Asked on each touch.
          */
-        default int onKeyboardPillDragBegin(boolean opening) { return 0; }
-
-        /** The finger on the pill stands {@code dyPx} below where it went down. */
-        default void onKeyboardPillDrag(float dyPx) {}
-
-        /** The finger on the pill let go {@code dyPx} from where it went down, at {@code vyPxPerSec}. */
-        default void onKeyboardPillDragEnd(float dyPx, float vyPxPerSec) {}
+        @NonNull default KeyboardPill.Listener keyboardPill() { return KeyboardPill.Listener.NONE; }
 
         /** Opens search. */
         void openSearch();
@@ -433,18 +423,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
-        mKeyboardPill = new KeyboardPillView(context, new KeyboardPillView.Listener() {
+        mKeyboardPill = new KeyboardPillView(context, new KeyboardPill.Listener() {
             @Override public void onSwiped(@NonNull KeyboardPill.Swipe swipe) {
-                mHost.onKeyboardPillSwiped(swipe);
+                mHost.keyboardPill().onSwiped(swipe);
             }
             @Override public int onDragBegin(boolean opening) {
-                return mHost.onKeyboardPillDragBegin(opening);
+                return mHost.keyboardPill().onDragBegin(opening);
             }
             @Override public void onDrag(float dyPx) {
-                mHost.onKeyboardPillDrag(dyPx);
+                mHost.keyboardPill().onDrag(dyPx);
             }
             @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
-                mHost.onKeyboardPillDragEnd(dyPx, vyPxPerSec);
+                mHost.keyboardPill().onDragEnd(dyPx, vyPxPerSec);
             }
         });
         // The pill is dressed as soon as it has a size, the first time the handle shows.

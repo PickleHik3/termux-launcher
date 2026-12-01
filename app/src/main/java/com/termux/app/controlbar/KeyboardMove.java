@@ -1,9 +1,7 @@
-package com.termux.app.place;
+package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.controlbar.CubicCurve;
-import com.termux.app.controlbar.PlaceMorph;
 
 /**
  * The launcher keyboard opening and closing as one move (#490, board "Motion", Keyboard opens and
@@ -15,12 +13,12 @@ import com.termux.app.controlbar.PlaceMorph;
  * <p>The one owner of the two-phase number "where the keyboard's top stands during the move": the
  * reveal (0 down, 1 up) at any time comes from {@link Run}, and every reader takes its own figure
  * from that reveal here: the stack's translation, which the dock rides
- * ({@link #keyboardOffsetPx}, the same arithmetic as {@link StackScene#keyboardTranslationPx}),
+ * ({@link #keyboardOffsetPx}, the same arithmetic as {@code StackScene#keyboardTranslationPx}),
  * and the room's bottom the windows read ({@link #roomBottomPx}). At reveal 1 the room is the
  * keyboard-up rest's, at 0 the keyboard-down rest's, so the move lands where the rest stands.</p>
  *
- * <p>A drag on the keyboard pill sets the reveal under the finger ({@link #dragReveal}); its
- * release settles from where the finger left it on the same curve, over the share of the move
+ * <p>A drag on the keyboard pill sets the reveal under the finger (the wall's keyboard swipe's
+ * arithmetic, {@code wall/KeyboardReveal}); its release settles from where the finger left it on the same curve, over the share of the move
  * that is left ({@link Run#start}).</p>
  */
 public final class KeyboardMove {
@@ -74,29 +72,6 @@ public final class KeyboardMove {
      */
     public static float riseLeftPx(float reveal, float downBottomPx, float upBottomPx) {
         return roomBottomPx(reveal, downBottomPx, upBottomPx) - upBottomPx;
-    }
-
-    /**
-     * The reveal a drag on the pill makes: from {@code startReveal}, the finger {@code dyPx} down
-     * (negative up) over a keyboard {@code travelPx} tall, held inside 0..1: the wall's keyboard
-     * swipe's own arithmetic ({@link com.termux.app.wall.KeyboardReveal#reveal}).
-     */
-    public static float dragReveal(float startReveal, float dyPx, int travelPx) {
-        return com.termux.app.wall.KeyboardReveal.reveal(startReveal, dyPx, travelPx);
-    }
-
-    /**
-     * Where a drag on the pill that began up ({@code fromOpen}) or down settles once the finger
-     * lets go at {@code reveal}, moving {@code vyPxPerSec} (positive down), over a keyboard
-     * {@code travelPx} tall: the wall's keyboard swipe's rule
-     * ({@link com.termux.app.wall.KeyboardReveal#settlesOpen}). True for up.
-     */
-    public static boolean dragSettlesOpen(boolean fromOpen, float reveal, float vyPxPerSec, int travelPx,
-                                          float density) {
-        if (travelPx <= 0) return fromOpen;
-        return com.termux.app.wall.KeyboardReveal.settlesOpen(fromOpen, reveal,
-            com.termux.app.wall.KeyboardReveal.revealVelocity(vyPxPerSec, travelPx),
-            com.termux.app.wall.KeyboardReveal.FLING_DP_PER_SEC * density / travelPx);
     }
 
     /**

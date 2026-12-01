@@ -29903,15 +29903,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pillLayer != null) pillLayer.keyboardDock().onKeyboardSettled();
     }
 
-    // ---- The keyboard's one move (#490, place/KeyboardMove) ---------------------------------
+    // ---- The keyboard's one move (#490, controlbar/KeyboardMove) ---------------------------------
     // Opening and closing the launcher keyboard from the pill run on the keyboard swipe's travel
     // above: the keyboard rises, the dock rides its top (the stack's translation) and the windows
     // give way, on a timed run (300 ms open, 250 ms close, emphasized) or under the finger. Where
     // the travel cannot take the keyboard the show or hide happens as it always did.
 
     /** The move's reveal over time; one, reused. */
-    private final com.termux.app.place.KeyboardMove.Run mKeyboardMove =
-        new com.termux.app.place.KeyboardMove.Run(0f);
+    private final com.termux.app.controlbar.KeyboardMove.Run mKeyboardMove =
+        new com.termux.app.controlbar.KeyboardMove.Run(0f);
     /** The move's ticker while it runs on its own; null while the finger holds it or at rest. */
     @Nullable private android.animation.ValueAnimator mKeyboardMoveTicker;
     /** Whether the keyboard's move owns the swipe travel, and whether a finger on the pill drives it. */
@@ -29956,7 +29956,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = mHomePillLayer;
         if (pillLayer != null && mKeyboardSwipeTravel) pillLayer.keyboardDock().onProgress(reveal);
         if (mTilingDesktop != null) mTilingDesktop.keyboardMoveFrame(
-            com.termux.app.place.KeyboardMove.keyboardOffsetPx(reveal, mKeyboardMoveTravelPx));
+            com.termux.app.controlbar.KeyboardMove.keyboardOffsetPx(reveal, mKeyboardMoveTravelPx));
     }
 
     /** Runs the move from where it stands to up ({@code open}) or down, then lands it. */
@@ -30020,7 +30020,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void dragKeyboardPill(float dyPx) {
         if (!mKeyboardMoving || !mKeyboardMoveDragging) return;
-        float reveal = com.termux.app.place.KeyboardMove.dragReveal(mKeyboardSwipeFromOpen ? 1f : 0f, dyPx,
+        float reveal = com.termux.app.wall.KeyboardReveal.reveal(mKeyboardSwipeFromOpen ? 1f : 0f, dyPx,
             mKeyboardMoveTravelPx);
         mKeyboardMove.set(reveal);
         applyKeyboardMove(reveal);
@@ -30033,10 +30033,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void endKeyboardPillDrag(float dyPx, float vyPxPerSec) {
         if (!mKeyboardMoving || !mKeyboardMoveDragging) return;
         boolean fromOpen = mKeyboardSwipeFromOpen;
-        float reveal = com.termux.app.place.KeyboardMove.dragReveal(fromOpen ? 1f : 0f, dyPx,
+        // The wall's keyboard swipe's arithmetic and rule: a third of the way, or a flick.
+        float reveal = com.termux.app.wall.KeyboardReveal.reveal(fromOpen ? 1f : 0f, dyPx,
             mKeyboardMoveTravelPx);
-        boolean open = com.termux.app.place.KeyboardMove.dragSettlesOpen(fromOpen, reveal, vyPxPerSec,
-            mKeyboardMoveTravelPx, getResources().getDisplayMetrics().density);
+        boolean open = com.termux.app.wall.KeyboardReveal.settlesOpen(fromOpen, reveal,
+            com.termux.app.wall.KeyboardReveal.revealVelocity(vyPxPerSec, mKeyboardMoveTravelPx),
+            com.termux.app.wall.KeyboardReveal.FLING_DP_PER_SEC * getResources().getDisplayMetrics().density
+                / mKeyboardMoveTravelPx);
         if (open != fromOpen && mInAppKeyboard != null) {
             mKeyboardPill.swiped(open ? com.termux.app.controlbar.KeyboardPill.Swipe.UP
                 : com.termux.app.controlbar.KeyboardPill.Swipe.DOWN);
@@ -40168,7 +40171,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
-        @Override public void onKeyboardPillSwiped(@NonNull com.termux.app.controlbar.KeyboardPill.Swipe swipe) {
+        @NonNull @Override public com.termux.app.controlbar.KeyboardPill.Listener keyboardPill() {
+            return mKeyboardPillListener;
+        }
+
+        /** The keyboard pill's swipes and drags. */
+        private final com.termux.app.controlbar.KeyboardPill.Listener mKeyboardPillListener =
+                new com.termux.app.controlbar.KeyboardPill.Listener() {
+        @Override public void onSwiped(@NonNull com.termux.app.controlbar.KeyboardPill.Swipe swipe) {
             if (mInAppKeyboard == null) return;
             mKeyboardPill.swiped(swipe);
             mInAppKeyboard.setKeptDown(mKeyboardPill.keptDown());
@@ -40184,17 +40194,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
 
-        @Override public int onKeyboardPillDragBegin(boolean opening) {
+        @Override public int onDragBegin(boolean opening) {
             return beginKeyboardPillDrag(opening);
         }
 
-        @Override public void onKeyboardPillDrag(float dyPx) {
+        @Override public void onDrag(float dyPx) {
             dragKeyboardPill(dyPx);
         }
 
-        @Override public void onKeyboardPillDragEnd(float dyPx, float vyPxPerSec) {
+        @Override public void onDragEnd(float dyPx, float vyPxPerSec) {
             endKeyboardPillDrag(dyPx, vyPxPerSec);
         }
+        };
 
         @Override public int homePageCount() {
             return mWidgetPaneController == null ? 1 : mWidgetPaneController.homePageCount();
