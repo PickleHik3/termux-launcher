@@ -33454,12 +33454,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                 }
                 @Override public void onWidgetEditSessionChanged(boolean editing) {
-                    // The page's border tab belongs to the mode: the grid's size while a widget
-                    // is being edited, the settings and the pencil otherwise.
+                    // The page's edit bar belongs to the mode: up while a widget is being
+                    // edited, the corner tab otherwise.
                     if (mPaneWallController != null && mPaneWallController.widgetsPage() != null) {
                         mPaneWallController.widgetsPage().applyWidgetEditing(editing);
                     }
                     mTerminalWidgets.onWidgetEditing(editing);
+                    // The dock stays, dimmed: the widgets are the subject while they are edited.
+                    if (mSuggestionBarView != null) {
+                        mSuggestionBarView.setAlpha(editing
+                            ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
+                    }
                 }
                 // A Terminal widget whose shell is busy asks before it goes, as a window does.
                 @Override public void confirmWidgetRemoval(int appWidgetId, @NonNull Runnable remove) {
