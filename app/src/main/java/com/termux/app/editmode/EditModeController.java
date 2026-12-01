@@ -1438,16 +1438,23 @@ public final class EditModeController {
         return new Stepper(value, fewer, more);
     }
 
-    /** One step of Columns or Rows, from the value in force, held to what Home can show. */
+    /**
+     * One step of Columns or Rows, from the value in force, held to what Home can show. It
+     * steps the orientation the screen stands in (ADR 0020 §13): landscape's own count, which
+     * starts from portrait's while landscape follows it.
+     */
     private void step(@NonNull EditSession.Setting setting, int by) {
         EditSession.Home home = mHost.home();
         if (mSession == null || home == null) return;
         boolean columns = setting == EditSession.Setting.COLUMNS;
-        int current = columns ? home.columns() : home.rows();
+        boolean landscape = home.landscape();
+        int current = columns ? home.columnsInHand() : home.rowsInHand();
         int next = gridStepTarget(current, by,
             columns ? EditSession.Home.MIN_COLUMNS : EditSession.Home.MIN_ROWS,
             Math.max(current, columns ? home.maxColumns() : home.maxRows()));
-        mSession.set(setting, next);
+        if (next == current) return;
+        mSession.set(columns ? EditSession.Setting.columns(landscape)
+            : EditSession.Setting.rows(landscape), next);
         refresh();
     }
 
@@ -1509,11 +1516,12 @@ public final class EditModeController {
         } finally {
             mSettingSwitch = false;
         }
-        showStepper(mColumnStepper, home.columns(), EditSession.Home.MIN_COLUMNS,
-            Math.min(EditSession.Home.MAX_COLUMNS, Math.max(home.columns(), home.maxColumns())),
-            accent);
-        showStepper(mRowStepper, home.rows(), EditSession.Home.MIN_ROWS,
-            Math.min(EditSession.Home.MAX_ROWS, Math.max(home.rows(), home.maxRows())), accent);
+        // The orientation in hand's grid (ADR 0020 §13).
+        int columns = home.columnsInHand(), rows = home.rowsInHand();
+        showStepper(mColumnStepper, columns, EditSession.Home.MIN_COLUMNS,
+            Math.min(EditSession.Home.MAX_COLUMNS, Math.max(columns, home.maxColumns())), accent);
+        showStepper(mRowStepper, rows, EditSession.Home.MIN_ROWS,
+            Math.min(EditSession.Home.MAX_ROWS, Math.max(rows, home.maxRows())), accent);
         for (Chip chip : mAzChips) showChip(chip.view, chip.value.equals(home.azEdge()), accent);
     }
 
