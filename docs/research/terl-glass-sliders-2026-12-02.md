@@ -130,7 +130,7 @@ Status bar cards describe surfaces that are gone (A38).
 | G8 | With dim set, a glass on the stored route looks lighter than the same glass on Live | `terlGlassFrame` samples the undimmed wallpaper blur cache (TA:40336-40344) while Live records the dimmed ground (**inferred**) | Low |
 | G9 | The bar's ink correction is computed for a tint the bar does not wear | `controlBarFace` uses v1 `tintPercent` (TA:40415) while the glass uses `terlLooks().tintAmountPercent()` (TA:40306) | Low |
 | G10 | Terl glass rim follows a v1 Rim cell no Terl control shows | `SheetGlass.terlSpec` `withRim(!global.rimOff())` (SheetGlass.java:62) | Low |
-| G11 | Settings search and terl.conf describe own values as "Dock" and "Workspace" while edit mode says Control bar and Windows | TerlLookSettingsAdapter.java:83-84 | Low |
+| G11 | ~~Withdrawn.~~ Settings search and terl.conf already say "Dock" and "Workspace", the names #482 chose (3876379d2, GLOSSARY "Dock"); the doc misread the pre-#482 code identifiers as on-screen names | – | – |
 | G12 | Keyboard card may offer floating width, float height and split gap that TD retires | EditModeControls.java:65-74; visibility under Terl not verified | Low (check) |
 | G13 | Margin moves windows and the bar but sheets keep their own side inset | Margin read only by ControlBarPlacement.java:94 and WindowLookSettings.java:64 | Low (decision OPEN-2) |
 | G14 | (registry, not a slider) Terl glass on the stored route draws the wallpaper without being declared | TerlGlassWear.java:261-268 | Low |
