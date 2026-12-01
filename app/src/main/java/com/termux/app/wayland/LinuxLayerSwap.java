@@ -193,8 +193,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
 
     /** The host's first frame on the Surface handed over with {@code presentedToken}. */
     void onPresented(long windowId, int presentedToken) {
-        dbg("presented window " + windowId + " token=" + presentedToken + " state=" + state + " id=" + id
-            + " token held=" + token);
         if (state != PROMOTING || windowId != id || presentedToken != token || token == 0) return;
         TextureView t = texture;
         if (t == null) return;
@@ -256,7 +254,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         inputs.sdkOk = Build.VERSION.SDK_INT >= LinuxLayerPolicy.MIN_SDK;
         inputs.failed = failed.contains(restId);
         tell(restId, ok ? LinuxLayerPolicy.firstNo(inputs) : "gone");
-        dbgCheck(restId, ok ? LinuxLayerPolicy.firstNo(inputs) : "gone", ok ? inputs.debugShown : -1, now);
         if (!ok || !LinuxLayerPolicy.mayPromote(inputs)) {
             // Not at rest: the dwell starts over with the next frames.
             restSinceMs = now;
@@ -270,14 +267,7 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
     private void promote(long windowId) {
         TextureView t = host.textureOf(windowId);
         if (t == null || !(t.getParent() instanceof FrameLayout)
-            || !(t.getLayoutParams() instanceof FrameLayout.LayoutParams)) {
-            dbg("promote window " + windowId + " skipped: texture=" + (t != null)
-                + " parent=" + (t == null || t.getParent() == null ? "null" : t.getParent().getClass().getName())
-                + " lp=" + (t == null || t.getLayoutParams() == null ? "null" : t.getLayoutParams().getClass().getName()));
-            return;
-        }
-        dbg("promote window " + windowId + " starts: texture " + t.getLeft() + "," + t.getTop() + "-"
-            + t.getRight() + "," + t.getBottom() + " restFrames=" + restFrames);
+            || !(t.getLayoutParams() instanceof FrameLayout.LayoutParams)) return;
         FrameLayout parent = (FrameLayout) t.getParent();
         retireNow();
         SurfaceView s;
@@ -319,7 +309,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
 
     /** Back to the TextureView, keeping the layer up until the TextureView has a fresh frame. */
     private void demote() {
-        dbgFrames("demote window " + id + " state=" + state);
         if (state == PROMOTING) {
             // The TextureView still shows: abort, with the host back on it.
             hardDemote(true);
@@ -358,7 +347,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
      */
     private void hardDemote(boolean postViews) {
         if (state == IDLE) return;
-        dbgFrames("hardDemote window " + id + " state=" + state + " postViews=" + postViews);
         main.removeCallbacks(promoteBackstop);
         main.removeCallbacks(demoteBackstop);
         if (state == PROMOTED || state == PROMOTING && token != 0) {
@@ -481,7 +469,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         Surface surface = holder.getSurface();
         if (surface == null || !surface.isValid()) return;
         token = ++tokens == 0 ? ++tokens : tokens;
-        dbg("layer surface for window " + id + " " + width + "x" + height + " token=" + token);
         host.retarget(id, surface, token);
     }
 
@@ -491,42 +478,6 @@ final class LinuxLayerSwap implements SurfaceHolder.Callback,
         if (s == null || s.getHolder() != holder) return;
         // Hidden or detached under us: the host leaves the dead layer now, the views follow.
         if (state == PROMOTING || state == PROMOTED) hardDemote(true);
-    }
-
-    // ---- [DEBUG-lw] temporary --------------------------------------------------------------------
-
-    private static final String[] DBG_SHOWN = {"front", "service", "surface", "parent", "attached",
-        "parentShown", "full", "shownWindow", "inSlot", "inRow", "inPane", "inFloat", "boundId",
-        "nearFront", "paneFrame"};
-    @Nullable private String dbgNo = "?";
-    private int dbgShown = -2;
-    private long dbgId;
-
-    /** Logs a check's answer and the parts of shown whenever either changes. */
-    private void dbgCheck(long windowId, @Nullable String no, int shown, long now) {
-        if (!switchOn || windowId == dbgId && no == dbgNo && shown == dbgShown) return;
-        dbgId = windowId;
-        dbgNo = no;
-        dbgShown = shown;
-        StringBuilder b = new StringBuilder("check window ").append(windowId).append(" no=").append(no)
-            .append(" restFrames=").append(restFrames).append(" restMs=").append(now - restSinceMs)
-            .append(" shown:");
-        for (int i = 0; i < DBG_SHOWN.length; i++) {
-            b.append(' ').append(DBG_SHOWN[i]).append('=').append(shown >= 0 && (shown & (1 << i)) != 0 ? 1 : 0);
-        }
-        dbg(b.toString());
-    }
-
-    private void dbg(@NonNull String what) {
-        if (switchOn) Log.i(LOG_TAG, "[DEBUG-lw] t=" + SystemClock.uptimeMillis() + " " + what);
-    }
-
-    private void dbgFrames(@NonNull String what) {
-        if (!switchOn) return;
-        StackTraceElement[] st = new Throwable().getStackTrace();
-        StringBuilder b = new StringBuilder(what);
-        for (int i = 1; i < st.length && i <= 6; i++) b.append(" <- ").append(st[i]);
-        dbg(b.toString());
     }
 
     // ---- trace ------------------------------------------------------------------------------------
