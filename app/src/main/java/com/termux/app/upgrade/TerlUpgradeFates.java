@@ -151,6 +151,8 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_UNFOCUSED_DIM.id, Fate.FRESH);
         m.put(SettingDeclarations.LINUX_OPACITY.id, Fate.FRESH);
+        // What the keyboard does to the windows (#487) is Terl's own behaviour, as the AI page is.
+        m.put(SettingDeclarations.WINDOWS_KEYBOARD.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_LAYOUT.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYS_LEADER.id, Fate.CARRY);
         m.put(LeaderChordSettingAdapter.ID, Fate.CARRY);

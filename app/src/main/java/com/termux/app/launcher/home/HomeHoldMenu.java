@@ -11,9 +11,11 @@ import java.util.List;
  * longer opens edit mode directly). Pure: its rows, in order, and where the card stands for a
  * press.
  *
- * <p>The rows are the developer's three (Edit Home &amp; looks, Settings, New terminal) and one
- * more of the highest value, Wallpaper: the picture is what a hold on a home screen changes most
- * often, and it is the one look edit mode cannot undo, so it gets its own door.
+ * <p>The rows are the developer's three (Edit Home &amp; looks, Settings, New terminal) and two
+ * more of the highest value: Add widget, what a hold on a home screen is most often for, and
+ * Wallpaper, the picture being the one look edit mode cannot undo. They stand in two groups, what
+ * changes Home first and the rest after a divider (#484): Edit Home &amp; looks, Add widget,
+ * Wallpaper | New terminal, Settings.
  */
 public final class HomeHoldMenu {
 
@@ -23,21 +25,28 @@ public final class HomeHoldMenu {
     public enum Row {
         /** Opens edit mode at rest: Home's card and every look are a tap away. */
         EDIT,
-        /** Opens a new terminal, as the bar's + tool does. */
-        NEW_TERMINAL,
+        /** Opens the add-widget picker, as Home's actions sheet does. */
+        ADD_WIDGET,
         /** Opens the wallpaper picker. */
         WALLPAPER,
+        /** Opens a new terminal, as the bar's + tool does. */
+        NEW_TERMINAL,
         /** Opens Settings. */
         SETTINGS
     }
 
     private static final List<Row> ROWS = Collections.unmodifiableList(
-        Arrays.asList(Row.EDIT, Row.NEW_TERMINAL, Row.WALLPAPER, Row.SETTINGS));
+        Arrays.asList(Row.EDIT, Row.ADD_WIDGET, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
 
     /** The rows, top to bottom. */
     @NonNull
     public static List<Row> rows() {
         return ROWS;
+    }
+
+    /** Whether a divider stands above {@code row}: it opens the second group, the non-Home rows. */
+    public static boolean startsGroup(@NonNull Row row) {
+        return row == Row.NEW_TERMINAL;
     }
 
     /**

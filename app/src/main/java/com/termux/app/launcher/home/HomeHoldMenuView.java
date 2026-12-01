@@ -2,24 +2,21 @@ package com.termux.app.launcher.home;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
-import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
+import com.termux.app.chrome.surface.PhysicalSurface;
+import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
@@ -27,30 +24,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Home hold menu on screen ({@link HomeHoldMenu}): a small glass card in the SHEETS layer,
- * anchored at the press, wearing the sheets' glass from the glass service (the style's
- * {@link Style#glass}). A clear scrim takes a touch outside the card as "close";
- * Back closes it through the sheets' Back.
+ * The Home hold menu on screen ({@link HomeHoldMenu}): a small card on the
+ * {@linkplain PhysicalSurface physical surface} in the SHEETS layer, anchored at the press: solid,
+ * lit along its top edge and shadowed, so the widgets and clock under it never read through
+ * (#484). Rows are 48 dp with the accent state layer on press, in two groups split by a divider.
+ * A clear scrim takes a touch outside the card as "close"; Back closes it through the sheets' Back.
  */
 public final class HomeHoldMenuView extends FrameLayout {
 
-    /** The card's width and one row's height, dp. */
-    static final float WIDTH_DP = 224f;
-    private static final float ROW_DP = 48f;
-    private static final float PAD_DP = 6f;
-    private static final float ROW_SIDE_DP = 16f;
-    private static final float ICON_DP = 20f;
-    private static final float ICON_GAP_DP = 14f;
+    /** The surface's width, dp (the card is wider by its shadow's margin). */
+    static final float WIDTH_DP = 240f;
     private static final float GAP_DP = 8f;
 
-    /** How the card is dressed: the sheets' glass, its corners and the ink its rows wear. */
+    /** How the card is dressed: the corners it shares with the bar. */
     public interface Style {
-        /** The glass for {@code anchor} at {@code radiusPx}, from the glass service; null for a plain fill. */
-        @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
-
         float cornerRadiusPx();
-
-        int ink();
     }
 
     /** What the card asks of its owner. */
@@ -62,6 +50,8 @@ public final class HomeHoldMenuView extends FrameLayout {
     @NonNull private final Style mStyle;
     @NonNull private final Listener mListener;
     @NonNull private final LinearLayout mCard;
+    @NonNull private final PhysicalSurface.Spec mSpec;
+    @NonNull private final int[] mInsets;
     private final float mDensity;
     @NonNull private final List<TextView> mRows = new ArrayList<>();
 
@@ -72,20 +62,25 @@ public final class HomeHoldMenuView extends FrameLayout {
         mStyle = style;
         mListener = listener;
         mDensity = context.getResources().getDisplayMetrics().density;
+        mSpec = PhysicalSurfaceViews.spec(context, PhysicalSurface.Level.RAISED);
         mCard = new LinearLayout(context);
         mCard.setOrientation(LinearLayout.VERTICAL);
-        int pad = px(PAD_DP);
-        mCard.setPadding(0, pad, 0, pad);
         mCard.setClickable(true);
-        int ink = style.ink();
+        mInsets = PhysicalSurfaceViews.dress(mCard, mSpec, style.cornerRadiusPx(),
+            px(PhysicalSurface.Menu.PAD_DP));
+        boolean first = true;
         for (HomeHoldMenu.Row row : HomeHoldMenu.rows()) {
-            TextView view = row(context, row, ink);
+            if (!first && HomeHoldMenu.startsGroup(row)) {
+                mCard.addView(PhysicalSurfaceViews.divider(context, mSpec));
+            }
+            TextView view = row(context, row);
             mRows.add(view);
-            mCard.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                px(ROW_DP)));
+            mCard.addView(view, PhysicalSurfaceViews.menuRowParams(context,
+                first || HomeHoldMenu.startsGroup(row)));
+            first = false;
         }
-        addView(mCard, new LayoutParams(px(WIDTH_DP), ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP | Gravity.START));
+        addView(mCard, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         setContentDescription(context.getString(R.string.home_hold_menu_description));
         // A touch outside the card closes it, and goes no further; a screen reader's click on the
         // scrim closes it too.
@@ -97,28 +92,8 @@ public final class HomeHoldMenuView extends FrameLayout {
     }
 
     @NonNull
-    private TextView row(@NonNull Context context, @NonNull HomeHoldMenu.Row row, int ink) {
-        TextView view = new TextView(context);
-        view.setText(labelOf(row));
-        view.setTextColor(ink);
-        view.setTextSize(15f);
-        view.setSingleLine(true);
-        view.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        view.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        int side = px(ROW_SIDE_DP);
-        view.setPadding(side, 0, side, 0);
-        Drawable icon = ContextCompat.getDrawable(context, iconOf(row));
-        if (icon != null) {
-            icon = icon.mutate();
-            icon.setTint(ink);
-            int size = px(ICON_DP);
-            icon.setBounds(0, 0, size, size);
-            view.setCompoundDrawablesRelative(icon, null, null, null);
-            view.setCompoundDrawablePadding(px(ICON_GAP_DP));
-        }
-        view.setBackground(new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 0x33)),
-            null, new android.graphics.drawable.ColorDrawable(0xFFFFFFFF)));
+    private TextView row(@NonNull Context context, @NonNull HomeHoldMenu.Row row) {
+        TextView view = PhysicalSurfaceViews.menuRow(context, mSpec, labelOf(row), iconOf(row));
         view.setOnClickListener(v -> {
             close();
             mListener.onRow(row);
@@ -130,6 +105,7 @@ public final class HomeHoldMenuView extends FrameLayout {
     static int labelOf(@NonNull HomeHoldMenu.Row row) {
         switch (row) {
             case EDIT: return R.string.home_hold_menu_edit;
+            case ADD_WIDGET: return R.string.home_hold_menu_add_widget;
             case NEW_TERMINAL: return R.string.home_hold_menu_new_terminal;
             case WALLPAPER: return R.string.home_hold_menu_wallpaper;
             default: return R.string.home_hold_menu_settings;
@@ -138,10 +114,11 @@ public final class HomeHoldMenuView extends FrameLayout {
 
     private static int iconOf(@NonNull HomeHoldMenu.Row row) {
         switch (row) {
-            case EDIT: return R.drawable.ic_ms_palette;
-            case NEW_TERMINAL: return R.drawable.ic_ms_terminal;
-            case WALLPAPER: return R.drawable.ic_ms_wallpaper;
-            default: return R.drawable.ic_ms_settings;
+            case EDIT: return R.drawable.ic_home_menu_edit;
+            case ADD_WIDGET: return R.drawable.ic_home_menu_add_widget;
+            case NEW_TERMINAL: return R.drawable.ic_home_menu_terminal;
+            case WALLPAPER: return R.drawable.ic_home_menu_wallpaper;
+            default: return R.drawable.ic_home_menu_settings;
         }
     }
 
@@ -155,15 +132,20 @@ public final class HomeHoldMenuView extends FrameLayout {
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
         int[] at = new int[2];
         host.getLocationOnScreen(at);
+        // Dressed at each opening: the bar's corners may have changed since the last.
+        PhysicalSurfaceViews.dress(mCard, mSpec, mStyle.cornerRadiusPx(), px(PhysicalSurface.Menu.PAD_DP));
+        // Placed by its surface; the card is wider and taller by the shadow's margin round it.
         int width = Math.min(px(WIDTH_DP), Math.max(0, host.getWidth() - 2 * px(GAP_DP)));
-        mCard.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+        int cardWidth = width + mInsets[0] + mInsets[2];
+        mCard.measure(MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int[] place = HomeHoldMenu.place(rawX - at[0], rawY - at[1], width, mCard.getMeasuredHeight(),
+        int height = Math.max(0, mCard.getMeasuredHeight() - mInsets[1] - mInsets[3]);
+        int[] place = HomeHoldMenu.place(rawX - at[0], rawY - at[1], width, height,
             host.getWidth(), host.getHeight(), px(GAP_DP));
         LayoutParams params = (LayoutParams) mCard.getLayoutParams();
-        params.width = width;
-        params.leftMargin = place[0];
-        params.topMargin = place[1];
+        params.width = cardWidth;
+        params.leftMargin = place[0] - mInsets[0];
+        params.topMargin = place[1] - mInsets[1];
         mCard.setLayoutParams(params);
         if (getParent() == null) {
             host.addView(this, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -191,8 +173,6 @@ public final class HomeHoldMenuView extends FrameLayout {
         ViewGroup parent = getParent() instanceof ViewGroup ? (ViewGroup) getParent() : null;
         if (parent == null) return false;
         parent.removeView(this);
-        // The card outlives its visit: it holds no glass (nor the wallpaper frame under it) while shut.
-        mCard.setBackground(null);
         return true;
     }
 
@@ -215,40 +195,27 @@ public final class HomeHoldMenuView extends FrameLayout {
         mRows.get(index).performClick();
     }
 
-    /** The glass, dressed once the card has its size: the sheets' glass, through the glass service. */
-    private void dress() {
-        float radius = mStyle.cornerRadiusPx();
-        Drawable glass = mStyle.glass(radius, mCard);
-        if (glass == null) {
-            // No glass to be had: the theme's panel, under the theme's ink, in light or dark alike.
-            GradientDrawable plain = new GradientDrawable();
-            plain.setCornerRadius(radius);
-            plain.setColor(ColorUtils.setAlphaComponent(com.google.android.material.color.MaterialColors
-                .getColor(this, com.termux.shared.R.attr.termuxColorSurfacePanel, 0xFF1B1B1F), 0xE6));
-            glass = plain;
-        }
-        mCard.setBackground(glass);
-        mCard.setClipToOutline(true);
-        mCard.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
-            }
-        });
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        mCard.post(this::dress);
-    }
-
     private int px(float dp) {
         return Math.round(dp * mDensity);
     }
 
-    /** The card's background now, for tests. */
+    /** The card's surface now, for tests: its background. */
     @Nullable
-    Drawable glass() {
+    Drawable surface() {
         return mCard.getBackground();
+    }
+
+    /** Where the surface's top-left corner stands in the host, for tests. */
+    @NonNull
+    int[] surfaceCorner() {
+        return new int[] {mCard.getLeft() + mInsets[0], mCard.getTop() + mInsets[1]};
+    }
+
+    /** The views on the card, top to bottom (rows and dividers), for tests. */
+    @NonNull
+    List<View> cardChildren() {
+        List<View> children = new ArrayList<>();
+        for (int i = 0; i < mCard.getChildCount(); i++) children.add(mCard.getChildAt(i));
+        return children;
     }
 }

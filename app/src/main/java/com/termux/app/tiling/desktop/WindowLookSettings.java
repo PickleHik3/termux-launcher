@@ -13,8 +13,8 @@ import java.util.function.LongFunction;
 
 /**
  * {@link WindowLook.Source} read from the settings (#423): the Windows surface's Opacity and
- * Global's Corners from the Terl look, the gap, rim, dim and Linux opacity from their
- * declarations, an app's own Opacity from its page. Read fresh on every call.
+ * Global's Corners from the Terl look, the gap, rim, dim, Linux opacity and what the keyboard
+ * does to the windows from their declarations, an app's own Opacity from its page. Read fresh on every call.
  */
 public final class WindowLookSettings implements WindowLook.Source {
 
@@ -94,6 +94,11 @@ public final class WindowLookSettings implements WindowLook.Source {
     @NonNull @Override public String rimColour() { return mPreferences.getTerlWindowsRimColour(); }
 
     @Override public int unfocusedDimPercent() { return mPreferences.getTerlWindowsUnfocusedDim(); }
+
+    @NonNull @Override
+    public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+        return com.termux.app.tiling.KeyboardFold.Mode.of(mPreferences.getTerlWindowsKeyboard());
+    }
 
     @Override
     public int linuxOpacity(@NonNull String appId) {
