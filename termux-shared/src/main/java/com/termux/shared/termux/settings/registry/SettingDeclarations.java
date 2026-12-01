@@ -649,7 +649,8 @@ public final class SettingDeclarations {
         Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
         TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
         "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
-        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs");
+        .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
+        .notOffered();
 
     /**
      * How many apps a page of the dock's app row holds (#501); 0 is as many as fit, and a number is
@@ -661,7 +662,7 @@ public final class SettingDeclarations {
         TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE, TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, 1,
         TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE, SettingRefresh.RESTYLE).described("Apps per page",
         "How many apps each page of the dock holds; 0 fits as many as the dock has room for.")
-        .saidAs("fewer apps in the dock", "show five apps in the dock");
+        .saidAs("fewer apps in the dock", "show five apps in the dock").notOffered();
 
     /**
      * Where status stands (#492): in the dock, on top under Android's status bar, or hidden. The
