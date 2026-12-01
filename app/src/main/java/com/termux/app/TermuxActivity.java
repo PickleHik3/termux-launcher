@@ -38776,7 +38776,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar = new com.termux.app.controlbar.ControlBar(this, new ControlBarHost(),
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
-            }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
+            }));
         mControlBar.setTintSource(this::controlBarTint);
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);

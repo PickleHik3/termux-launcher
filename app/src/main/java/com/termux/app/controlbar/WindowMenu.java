@@ -3,9 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
 import com.termux.app.tiling.TilingWorkspace;
@@ -14,264 +12,233 @@ import com.termux.app.tiling.WindowKind;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * The window menu the window pill's chevron opens (spec "The tiling wall", The window menu), pure:
- * a short list of what dragging cannot do. A tile's is Window size (a third, half, two thirds,
- * full), Split side by side and stacked, Send to Workspace, Float above tiles and Rename; a
- * Float's Send, Tile, Pin and Rename; a Linux app keeps its Scale. Minimize, maximize and close are
- * the pill's own glyphs; moving and grouping are its drag.
+ * The window card a window's pill or its held mark opens (#496), pure. Under the window's name
+ * (with Rename and Close beside it) it holds three zones: the four states the window can take, of
+ * which exactly one is lit (Tiled, Maximised, Floating, Full screen); four actions (Split beside,
+ * Split below, Minimise, Pin to all); and Send to, a chip per Workspace plus New, the one the
+ * window is in dimmed. A Linux app that takes a scale of its own keeps Scale as a fifth action.
  *
- * <p>A full-screen window's menu starts with Leave full screen; a minimised window's with Restore,
- * and nothing that lays it out until it is shown again.
+ * <p>Sizing a tile (a third, a half, two thirds) is left to the gaps' handles and the width keys;
+ * tabbing and stacking to the pill's drag. Nothing here opens a list.
  */
 public final class WindowMenu {
 
-    /** What a row does to the window the menu was opened for. */
+    /** What the window is: the state tiles, in the card's order. */
+    public enum State { TILED, MAXIMISED, FLOATING, FULL_SCREEN }
+
+    /** What a part of the card does to the window it was opened for. */
     public enum Action {
-        FLOAT, TILE, PIN, UNPIN,
-        /** A tile floats and is pinned to every Workspace in one step. */
-        FLOAT_AND_PIN,
-        FULL_SCREEN, LEAVE_FULL_SCREEN, MINIMISE, RESTORE, MAXIMISE, UNMAXIMISE, SCALE,
+        /** A state tile: the window takes {@link Row#state} ({@link Subject#stepsTo}). */
+        STATE,
+        // The steps a state tile is made of.
+        FLOAT, TILE, MAXIMISE, UNMAXIMISE, FULL_SCREEN, LEAVE_FULL_SCREEN,
         /** A new terminal splits the tile side by side. */
         SPLIT_BESIDE,
         /** A new terminal splits the tile top over bottom. */
         SPLIT_STACKED,
-        /** Names the window: its tab, its pill's menu and its miniature say it. */
+        MINIMISE, RESTORE,
+        /** Pin to all on a tile: it floats and is pinned to every Workspace in one step. */
+        FLOAT_AND_PIN,
+        /** Pin to all on a Float, and its way back. */
+        PIN, UNPIN,
+        /** A Linux app's own scale. */
+        SCALE,
+        /** Names the window: its tab, its card and its miniature say it. */
         RENAME,
-        /** Opens the list of places to move to; its rows are {@link #MOVE}. */
-        MOVE_LIST,
-        /** Opens the list of tiles to join as a tab; its rows are {@link #TAB}. */
-        TAB_LIST,
-        /** Opens the list of columns to stack into; its rows are {@link #STACK}. */
-        STACK_LIST,
-        MOVE, TAB, STACK,
-        /** Takes the window out of its tabs or its stack, as a tile of its own. */
-        SEPARATE,
-        /** A Scrolling tile's column width: a row of the orientation's presets ({@link #SET_WIDTH} each). */
-        WIDTH,
-        /** Sets the tile's column to {@link Row#width}. */
-        SET_WIDTH,
-        /** Opens edit mode (#442), on the Windows card once it exists (#451). */
-        EDIT_LOOK,
-        CLOSE;
-
-        /** Whether the row opens a list of rows instead of acting. */
-        public boolean opensList() {
-            return this == MOVE_LIST || this == TAB_LIST || this == STACK_LIST;
-        }
+        /** A Send to chip: the window moves to {@link Row#place}. */
+        MOVE,
+        CLOSE
     }
 
-    /** One row: what it does, and for a list's row where to (a place) or with whom (a window). */
+    /** One part of the card: a state tile, an action, a Send to chip, Rename or Close. */
     public static final class Row {
         @NonNull public final Action action;
-        /** The window a Tab or Stack row joins; {@link TilingStack#NO_WINDOW} for the others. */
-        public final long window;
-        /** The window's kind, for its name when it has none; null for the others. */
-        @Nullable public final WindowKind kind;
-        /** The window's or the Workspace's own name; null for none. */
-        @Nullable public final String name;
-        /** The place a Move row goes to; null for the others. */
+        /** A state tile's state; null for the others. */
+        @Nullable public final State state;
+        /** A chip's place; null for the others. */
         @Nullable public final Place place;
-        /** On a Move row: the waiting Workspace, a new one at the end. */
+        /** A chip's Workspace name; null for none. */
+        @Nullable public final String name;
+        /** On a chip: the waiting Workspace, a new one at the end. */
         public final boolean newWorkspace;
-        /** Under Take out: the window shares a tile as a tab (else it is stacked). */
-        public final boolean tabs;
-        /** A Set width row's column width, a fraction of the viewport; 0 for the others. */
-        public final float width;
-        /** On a Tab or Stack row: the window's mark number in its Workspace, from 1; 0 for the others. */
-        public final int mark;
+        /** On a chip: the place the window is in, dimmed. */
+        public final boolean here;
+        /** Lit with the accent: the window's state tile, or Pin to all while it is pinned. */
+        public final boolean lit;
+        /** Whether a tap does anything; a part that cannot act is drawn quiet and takes no tap. */
+        public final boolean enabled;
 
-        private Row(@NonNull Action action, long window, @Nullable WindowKind kind, @Nullable String name,
-                    @Nullable Place place, boolean newWorkspace, boolean tabs, float width, int mark) {
+        private Row(@NonNull Action action, @Nullable State state, @Nullable Place place, @Nullable String name,
+                    boolean newWorkspace, boolean here, boolean lit, boolean enabled) {
             this.action = action;
-            this.window = window;
-            this.kind = kind;
-            this.name = name;
+            this.state = state;
             this.place = place;
+            this.name = name;
             this.newWorkspace = newWorkspace;
-            this.tabs = tabs;
-            this.width = width;
-            this.mark = mark;
+            this.here = here;
+            this.lit = lit;
+            this.enabled = enabled;
         }
 
+        /** A plain part that acts. */
         @NonNull
         static Row of(@NonNull Action action) {
-            return new Row(action, TilingStack.NO_WINDOW, null, null, null, false, false, 0f, 0);
+            return of(action, true);
         }
 
         @NonNull
-        static Row separate(boolean tabs) {
-            return new Row(Action.SEPARATE, TilingStack.NO_WINDOW, null, null, null, false, tabs, 0f, 0);
+        static Row of(@NonNull Action action, boolean enabled) {
+            return new Row(action, null, null, null, false, false, false, enabled);
         }
 
         @NonNull
-        static Row join(@NonNull Action action, @NonNull TilingWindow with, @Nullable String name, int mark) {
-            return new Row(action, with.id(), with.kind(), name, null, false, false, 0f, mark);
+        static Row state(@NonNull State state, boolean lit, boolean enabled) {
+            return new Row(Action.STATE, state, null, null, false, false, lit, enabled);
         }
 
         @NonNull
-        static Row move(@NonNull Place place, @Nullable String name, boolean newWorkspace) {
-            return new Row(Action.MOVE, TilingStack.NO_WINDOW, null, name, place, newWorkspace, false, 0f, 0);
+        static Row pin(@NonNull Action action, boolean lit, boolean enabled) {
+            return new Row(action, null, null, null, false, false, lit, enabled);
         }
 
         @NonNull
-        static Row width(float fraction) {
-            return new Row(Action.SET_WIDTH, TilingStack.NO_WINDOW, null, null, null, false, false, fraction, 0);
+        static Row move(@NonNull Place place, @Nullable String name, boolean newWorkspace, boolean here,
+                        boolean enabled) {
+            return new Row(Action.MOVE, null, place, name, newWorkspace, here, false, enabled && !here);
         }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Row)) return false;
             Row that = (Row) other;
-            return action == that.action && window == that.window && kind == that.kind
-                && java.util.Objects.equals(name, that.name) && java.util.Objects.equals(place, that.place)
-                && newWorkspace == that.newWorkspace && tabs == that.tabs && width == that.width && mark == that.mark;
+            return action == that.action && state == that.state && Objects.equals(place, that.place)
+                && Objects.equals(name, that.name) && newWorkspace == that.newWorkspace && here == that.here
+                && lit == that.lit && enabled == that.enabled;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(action, window, kind, name, place, newWorkspace, tabs, width, mark);
+            return Objects.hash(action, state, place, name, newWorkspace, here, lit, enabled);
         }
 
         @Override
         public String toString() {
-            return action + (place != null ? " " + place : "") + (window != TilingStack.NO_WINDOW ? " " + window : "");
+            return action + (state != null ? " " + state : "") + (place != null ? " " + place : "");
         }
     }
 
-    /** The window a menu is for, and every row it can hold, read once at the hold. */
+    /** The window a card is for and every part it holds, read once when it opens. */
     public static final class Subject {
         public final long window;
         @NonNull public final WindowKind kind;
-        @NonNull public final List<Row> rows;
-        @NonNull public final List<Row> moveRows;
-        @NonNull public final List<Row> tabRows;
-        @NonNull public final List<Row> stackRows;
-        /** The Width row's choices, narrowest first; none without a Width row. */
-        @NonNull public final List<Row> widthRows;
-        /**
-         * The Width preset the window stands at (one of {@link #WIDTHS}), or {@link #NO_SIZE} when
-         * a pushed, free or shared size matches none. Not part of {@link #sameAs}: the card's rows
-         * mean the same whatever the size.
-         */
-        public final float size;
+        /** The window's state: the one lit tile. */
+        @NonNull public final State state;
+        /** The four state tiles, in {@link State} order, exactly one lit. */
+        @NonNull public final List<Row> states;
+        /** Split beside, Split below, Minimise (Restore), Pin to all; Scale after them for a Linux app. */
+        @NonNull public final List<Row> actions;
+        /** Send to: a chip per Workspace (the window's own dimmed), Home while it is elsewhere, New. */
+        @NonNull public final List<Row> sendTo;
+        private final boolean mMinimised;
+        private final boolean mFloating;
+        private final boolean mMaximised;
+        private final boolean mFullScreen;
 
-        Subject(long window, @NonNull WindowKind kind, @NonNull List<Row> rows, @NonNull List<Row> moveRows,
-                @NonNull List<Row> tabRows, @NonNull List<Row> stackRows, @NonNull List<Row> widthRows,
-                float size) {
-            this.size = size;
+        Subject(long window, @NonNull WindowKind kind, @NonNull State state, @NonNull List<Row> states,
+                @NonNull List<Row> actions, @NonNull List<Row> sendTo, boolean minimised, boolean floating,
+                boolean maximised, boolean fullScreen) {
             this.window = window;
             this.kind = kind;
-            this.rows = Collections.unmodifiableList(rows);
-            this.moveRows = Collections.unmodifiableList(moveRows);
-            this.tabRows = Collections.unmodifiableList(tabRows);
-            this.stackRows = Collections.unmodifiableList(stackRows);
-            this.widthRows = Collections.unmodifiableList(widthRows);
+            this.state = state;
+            this.states = Collections.unmodifiableList(states);
+            this.actions = Collections.unmodifiableList(actions);
+            this.sendTo = Collections.unmodifiableList(sendTo);
+            mMinimised = minimised;
+            mFloating = floating;
+            mMaximised = maximised;
+            mFullScreen = fullScreen;
         }
 
-        /** Whether {@code other} holds the same rows, so a row read from one means the same in the other. */
+        /** Whether {@code other} holds the same parts, so a part read from one means the same in the other. */
         public boolean sameAs(@Nullable Subject other) {
-            return other != null && window == other.window && rows.equals(other.rows)
-                && moveRows.equals(other.moveRows) && tabRows.equals(other.tabRows)
-                && stackRows.equals(other.stackRows) && widthRows.equals(other.widthRows);
+            return other != null && window == other.window && state == other.state
+                && states.equals(other.states) && actions.equals(other.actions) && sendTo.equals(other.sendTo);
         }
 
-        /** The rows {@code list} (a row that {@link Action#opensList}) opens. */
+        /** The steps that take the window from where it stands to {@code target}, in order. */
         @NonNull
-        public List<Row> listOf(@NonNull Action list) {
-            switch (list) {
-                case MOVE_LIST: return moveRows;
-                case TAB_LIST: return tabRows;
-                case STACK_LIST: return stackRows;
-                default: return Collections.emptyList();
-            }
+        public List<Action> stepsTo(@NonNull State target) {
+            return WindowMenu.stepsTo(target, mMinimised, mFloating, mMaximised, mFullScreen);
         }
 
-        /** Every row that acts, the lists' rows in their list's place: what a screen reader offers. */
+        /**
+         * Every part that acts, in the card's order: what a screen reader offers. Rename, the
+         * states the window is not in, the actions, the chips it can go to, Close.
+         */
         @NonNull
         public List<Row> flat() {
             List<Row> flat = new ArrayList<>();
-            for (Row row : rows) {
-                if (row.action.opensList()) flat.addAll(listOf(row.action));
-                else if (row.action == Action.WIDTH) flat.addAll(widthRows);
-                else flat.add(row);
-            }
+            flat.add(Row.of(Action.RENAME));
+            for (Row row : states) if (row.enabled && !row.lit) flat.add(row);
+            for (Row row : actions) if (row.enabled) flat.add(row);
+            for (Row row : sendTo) if (row.enabled) flat.add(row);
+            flat.add(Row.of(Action.CLOSE));
             return flat;
         }
     }
 
     private WindowMenu() {}
 
-    @Nullable
-    private static String nameOf(@NonNull TilingWindow window,
-                                 @Nullable java.util.function.Function<TilingWindow, String> namer) {
-        return namer == null ? window.name() : namer.apply(window);
+    /** The tile lit for a window: full screen over floating over maximised; else it is tiled. */
+    @NonNull
+    static State stateOf(boolean floating, boolean maximised, boolean fullScreen) {
+        if (fullScreen) return State.FULL_SCREEN;
+        if (floating) return State.FLOATING;
+        if (maximised) return State.MAXIMISED;
+        return State.TILED;
     }
 
-    /** {@code window}'s mark number in {@code workspace}, from 1, counted in mark order; 0 when it is not there. */
-    static int markOf(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window) {
-        return workspace.windows().indexOf(window) + 1;
-    }
-
     /**
-     * The Width row's column widths, narrowest first: the same in both orientations, as the
-     * prototype has them (round 3; round 2 offered only a half and Full in portrait).
+     * The steps from a window standing so to {@code target}: a minimised one is shown first, full
+     * screen is left before any other state, a Float tiles before it maximises (floating drops
+     * Maximised by itself). None when it is there already.
      */
-    static final float[] WIDTHS = {1f / 3f, 0.5f, 2f / 3f, 1f};
-
-    /** {@link Subject#size} of a window that stands at none of the {@link #WIDTHS}. */
-    public static final float NO_SIZE = 0f;
-
-    /**
-     * How far a pane's share of its bay may sit from a preset and still be it: the gap between
-     * panes takes a little of the share (a third is a little under a third).
-     */
-    static final float SIZE_TOLERANCE = 0.03f;
-
-    /**
-     * The preset window {@code id} stands at: the one whose tap would leave it as it is. A tile
-     * sets the window's part of the split it sits in (along whichever axis that split runs, so
-     * the top window of a T sets a height), which the home shapes carry as {@link Bays.Shape#shares}.
-     * A window pushed or at a share that matches no preset is {@link #NO_SIZE}; the bay's only
-     * window is Full.
-     */
-    static float sizeOf(@NonNull List<Bays.Shape> bays, long id) {
-        for (Bays.Shape bay : bays) {
-            for (int i = 0; i < bay.ids.length; i++) {
-                if (bay.ids[i] != id || i >= bay.shares.length) continue;
-                float share = bay.shares[i];
-                for (float preset : WIDTHS) if (Math.abs(share - preset) <= SIZE_TOLERANCE) return preset;
-                return NO_SIZE;
-            }
+    @NonNull
+    static List<Action> stepsTo(@NonNull State target, boolean minimised, boolean floating, boolean maximised,
+                                boolean fullScreen) {
+        List<Action> steps = new ArrayList<>();
+        if (minimised) steps.add(Action.RESTORE);
+        if (target == State.FULL_SCREEN) {
+            if (!fullScreen) steps.add(Action.FULL_SCREEN);
+            return steps;
         }
-        return NO_SIZE;
+        if (fullScreen) steps.add(Action.LEAVE_FULL_SCREEN);
+        switch (target) {
+            case TILED:
+                if (floating) steps.add(Action.TILE);
+                else if (maximised) steps.add(Action.UNMAXIMISE);
+                break;
+            case MAXIMISED:
+                if (floating) steps.add(Action.TILE);
+                if (floating || !maximised) steps.add(Action.MAXIMISE);
+                break;
+            case FLOATING:
+            default:
+                if (!floating) steps.add(Action.FLOAT);
+                break;
+        }
+        return steps;
     }
 
     /**
-     * The menu of window {@code windowId} in {@code stack}; {@code scales} whether its content takes
+     * The card of window {@code windowId} in {@code stack}; {@code scales} whether its content takes
      * a scale of its own. Null when the stack has no such window.
      */
     @Nullable
     public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales) {
-        return subjectOf(stack, windowId, scales, null);
-    }
-
-    /**
-     * As above; {@code namer} names the windows of the Tab with and Stack with lists as their
-     * marks and tabs do (a shell's title, a Linux app's name), else the window's own name.
-     */
-    @Nullable
-    public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
-                                    @Nullable java.util.function.Function<TilingWindow, String> namer) {
-        return subjectOf(stack, windowId, scales, namer, Collections.<Bays.Shape>emptyList());
-    }
-
-    /** As above; {@code bays} (the front Workspace's miniatures) say which Width the window stands at. */
-    @Nullable
-    public static Subject subjectOf(@NonNull TilingStack stack, long windowId, boolean scales,
-                                    @Nullable java.util.function.Function<TilingWindow, String> namer,
-                                    @NonNull List<Bays.Shape> bays) {
         TilingWindow window = stack.window(windowId);
         Place place = stack.placeOf(windowId);
         if (window == null || place == null) return null;
@@ -279,52 +246,48 @@ public final class WindowMenu {
         WindowKind kind = window.kind();
         boolean minimised = window.isMinimised();
         boolean floating = window.isFloat();
+        boolean maximised = window.isMaximised();
         boolean fullScreen = window.isFullScreen();
-        boolean tile = workspace != null && !floating && !minimised && !fullScreen;
+        State state = stateOf(floating, maximised, fullScreen);
 
-        // What dragging cannot do (spec "The tiling wall", The window menu): moving and grouping
-        // are the pill's drag, minimize, maximize and close its glyphs.
-        List<Row> rows = new ArrayList<>();
-        List<Row> widthRows = new ArrayList<>();
-        if (minimised) rows.add(Row.of(Action.RESTORE));
-        else if (fullScreen && workspace != null) rows.add(Row.of(Action.LEAVE_FULL_SCREEN));
-        if (tile) {
-            rows.add(Row.of(Action.WIDTH));
-            for (float width : WIDTHS) widthRows.add(Row.width(width));
-            rows.add(Row.of(Action.SPLIT_BESIDE));
-            rows.add(Row.of(Action.SPLIT_STACKED));
-        }
-        List<Row> moveRows = moveRows(stack, place, workspace);
-        if (!moveRows.isEmpty()) rows.add(Row.of(Action.MOVE_LIST));
-        if (workspace != null && !minimised && !fullScreen) rows.add(Row.of(floating ? Action.TILE : Action.FLOAT));
-        if (floating && !minimised) rows.add(Row.of(window.isPinned() ? Action.UNPIN : Action.PIN));
-        rows.add(Row.of(Action.RENAME));
-        // A Linux app keeps its own scale (its DPI slider), as before the pill.
-        if (kind == WindowKind.LINUX_APP && scales && !minimised) rows.add(Row.of(Action.SCALE));
-        List<Row> none = new ArrayList<>();
-        return new Subject(windowId, kind, rows, moveRows, none, none, widthRows,
-            tile ? sizeOf(bays, windowId) : NO_SIZE);
+        // A Home page's windows are all Floats: the other states need a Workspace.
+        List<Row> states = new ArrayList<>();
+        for (State each : State.values())
+            states.add(Row.state(each, each == state, workspace != null || each == State.FLOATING));
+
+        boolean tile = workspace != null && !floating && !minimised && !fullScreen;
+        List<Row> actions = new ArrayList<>();
+        actions.add(Row.of(Action.SPLIT_BESIDE, tile));
+        actions.add(Row.of(Action.SPLIT_STACKED, tile));
+        actions.add(Row.of(minimised ? Action.RESTORE : Action.MINIMISE));
+        boolean pinnable = !minimised && !fullScreen && (floating || workspace != null);
+        actions.add(floating ? Row.pin(window.isPinned() ? Action.UNPIN : Action.PIN, window.isPinned(), pinnable)
+            : Row.pin(Action.FLOAT_AND_PIN, false, pinnable));
+        // A Linux app keeps its own scale (its DPI slider), as before the card.
+        if (kind == WindowKind.LINUX_APP && scales) actions.add(Row.of(Action.SCALE, !minimised));
+
+        return new Subject(windowId, kind, state, states, actions, sendTo(stack, place, workspace),
+            minimised, floating, maximised, fullScreen);
     }
 
     /**
-     * Where the window can move: every other Workspace, the waiting one as a new Workspace (not
-     * for a window alone in its Workspace, which would only renumber it), and Home's page in front
-     * when there is Home and the window is not on it.
+     * Send to: every Workspace with windows (the window's own one {@link Row#here}), Home's page in
+     * front when there is Home and the window is not on it, and New, the waiting Workspace (which
+     * does nothing for a window alone in its Workspace, and is dimmed for it).
      */
     @NonNull
-    private static List<Row> moveRows(@NonNull TilingStack stack, @NonNull Place place,
-                                      @Nullable TilingWorkspace own) {
-        List<Row> rows = new ArrayList<>();
+    private static List<Row> sendTo(@NonNull TilingStack stack, @NonNull Place place, @Nullable TilingWorkspace own) {
+        List<Row> chips = new ArrayList<>();
         int count = stack.workspaceCount();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = stack.workspace(number);
-            if (workspace == null || workspace == own) continue;
-            boolean waiting = number == count && workspace.isEmpty();
-            if (waiting && own != null && own.windows().size() <= 1) continue;
-            rows.add(Row.move(Place.workspace(number), waiting ? null : workspace.name(), waiting));
+            if (workspace == null || number == count && workspace.isEmpty()) continue;
+            chips.add(Row.move(Place.workspace(number), workspace.name(), false, workspace == own, true));
         }
         if (stack.homePageCount() > 0 && !place.isHome())
-            rows.add(Row.move(Place.home(stack.homePage()), null, false));
-        return rows;
+            chips.add(Row.move(Place.home(stack.homePage()), null, false, false, true));
+        boolean alone = own != null && own.windows().size() <= 1;
+        chips.add(Row.move(Place.workspace(Math.max(1, count)), null, true, false, !alone));
+        return chips;
     }
 }

@@ -500,6 +500,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         spot.window(windowId, at[0], at[1], at[0] + frame.getWidth(), at[1] + frame.getHeight(), radiusPx);
     }
 
+    /** The window whose card is open (#496): its pill wears the accent; NO_WINDOW for none. */
+    private long mCardWindow = TilingStack.NO_WINDOW;
+
+    /** Window {@code windowId}'s card opened ({@code open}) or closed: its pill wears the accent while open. */
+    void setCardOpen(long windowId, boolean open) {
+        long next = open ? windowId : mCardWindow == windowId ? TilingStack.NO_WINDOW : mCardWindow;
+        if (next == mCardWindow) return;
+        WindowFrame was = mCardWindow == TilingStack.NO_WINDOW ? null : frameOf(mCardWindow);
+        mCardWindow = next;
+        if (was != null) was.setCardOpen(false);
+        WindowFrame now = next == TilingStack.NO_WINDOW ? null : frameOf(next);
+        if (now != null) now.setCardOpen(true);
+    }
+
     /** The frame of window {@code windowId} on any page, or null. */
     @Nullable
     WindowFrame frameOf(long windowId) {
@@ -2186,7 +2200,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarriedWidth = Math.max(min, (frame == null ? getWidth() : frame.getWidth()) * CARRIED_SCALE);
         mCarriedHeight = Math.max(min, (frame == null ? getHeight() : frame.getHeight()) * CARRIED_SCALE);
         if (frame != null) frame.setAlpha(CARRIED_ALPHA);
-        setHeadersDragging(true);
         mEdgePan.reset();
         Haptics.tick(this, HapticFeedbackConstants.LONG_PRESS);
         updateDrop();
@@ -2207,7 +2220,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mCarryWhole = false;
         mDropSlot = -1;
         showDropHint(null, -1, null);
-        setHeadersDragging(false);
         mEdgePan.reset();
         mHandler.removeCallbacks(mEdgeFrame);
         mEdgeFrameQueued = false;
@@ -2291,15 +2303,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             && mHintFrame.mTabBar.setDropHint(-1, null)) mHintFrame.invalidate();
         mHintFrame = frame;
         if (frame != null && frame.mTabBar != null && frame.mTabBar.setDropHint(slot, text)) frame.invalidate();
-    }
-
-    /** Every header's grip brightens while a window or tab is carried. */
-    private void setHeadersDragging(boolean dragging) {
-        for (Page page : mPages.values()) {
-            for (WindowFrame frame : page.mFrames.values()) {
-                if (frame.mTabBar != null && frame.mTabBar.setDragging(dragging)) frame.invalidate();
-            }
-        }
     }
 
     private void scheduleEdgeFrame() {
@@ -3078,6 +3081,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             boolean changed = mTabBar.set(tabs, shown, maximised);
             changed |= mTabBar.setFocused(mFocused);
+            changed |= mTabBar.setCardOpen(shown == mCardWindow);
             if (changed || !mTabBarOn) {
                 mTabBarOn = true;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
@@ -3444,6 +3448,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 float inset = rim / 2f;
                 canvas.drawRoundRect(inset, inset, w - inset, h - inset, radius, radius, mDragRim);
             }
+        }
+
+        /** This window's card opened or closed: its pill wears the accent while open. */
+        void setCardOpen(boolean open) {
+            if (mTabBar != null && mTabBar.setCardOpen(open)) invalidate();
         }
 
         void setFocusedRim(boolean focused) {

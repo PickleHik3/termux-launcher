@@ -3797,8 +3797,10 @@ public class TilingDesktopTest {
         assertEquals(1f, frame(desktop, 1).getAlpha(), 0.001f);
     }
 
-    @Test public void aClickOnAPillOpensItAsATapDoes() {
+    @Test public void aClickOnAPillOpensItsCardAsATapDoes() {
         TilingDesktop desktop = twoRows();
+        java.util.List<Long> opened = new java.util.ArrayList<>();
+        desktop.setWindowMenuOpener((id, anchor) -> opened.add(id));
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
         TilingDesktopView.WindowFrame top = frame(desktop, 1);
         int[] at = inRoot(top);
@@ -3811,8 +3813,24 @@ public class TilingDesktopTest {
         idle();
 
         assertEquals("the pill's own tap took the window", 1, desktop.stack().focusedWindowId());
-        assertEquals("and opened it: its controls stand where the pill was", TabStripLayout.ON_CONTROL,
-            top.mTabBar.partAt(top.getWidth() / 2f));
+        assertEquals("and opened its card (#496)", java.util.Collections.singletonList(1L), opened);
+    }
+
+    @Test public void aPillWearsTheAccentWhileItsCardIsOpen() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        assertFalse(top.mTabBar.cardOpen());
+
+        desktop.setWindowCardOpen(1, true);
+        assertTrue("open: the pill wears the accent", top.mTabBar.cardOpen());
+        assertFalse(frame(desktop, 2).mTabBar.cardOpen());
+
+        desktop.setWindowCardOpen(2, true);
+        assertFalse("another window's card took over", top.mTabBar.cardOpen());
+        assertTrue(frame(desktop, 2).mTabBar.cardOpen());
+
+        desktop.setWindowCardOpen(2, false);
+        assertFalse(frame(desktop, 2).mTabBar.cardOpen());
     }
 
     @Test public void aSidewaysScrollOverTheChromePansTheColumns() {
