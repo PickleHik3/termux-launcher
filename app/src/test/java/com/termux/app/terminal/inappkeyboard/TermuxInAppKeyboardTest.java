@@ -54,6 +54,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collection;
 import java.util.Collections;
+import androidx.annotation.NonNull;
+
 import java.util.List;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -190,6 +192,61 @@ public class TermuxInAppKeyboardTest {
         // And the wall paging away from the terminal is the user's as far as the policy cares.
         mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
         assertEquals(List.of("hidden", "shown", "hidden"), reported);
+    }
+
+    /** A mover that takes every ask and reports a move running as the test sets it. */
+    private static final class FakeMover implements TermuxInAppKeyboard.Mover {
+        final List<String> asks = new java.util.ArrayList<>();
+        boolean moving;
+        boolean opening;
+
+        @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
+            asks.add((show ? "show " : "hide ") + reason.name());
+            return true;
+        }
+        @Override public boolean moving() { return moving; }
+        @Override public boolean opening() { return opening; }
+    }
+
+    @Test
+    public void everyShowDuringACloseMoveTurnsItRound() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        FakeMover mover = new FakeMover();
+        mController.setMover(mover);
+        // A close is running: the keyboard is still visible until it lands.
+        mover.moving = true;
+        mover.opening = false;
+        assertTrue(mController.isVisible());
+        assertFalse(mController.isHeadingUp());
+
+        // A terminal tap, the pill's and the dock's toggle, and Display's text focus coming back.
+        mController.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        mController.toggle(TermuxInAppKeyboard.ToggleReason.KEYBOARD_ACTION);
+        mController.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        mController.show(TermuxInAppKeyboard.ShowReason.FOCUS);
+        assertEquals(List.of("show TERMINAL_TAP", "show KEYBOARD_ACTION", "show KEYBOARD_ACTION",
+            "show FOCUS"), mover.asks);
+    }
+
+    @Test
+    public void aHideDuringAnOpeningMoveTurnsItRound() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onCreate(null);
+        mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        FakeMover mover = new FakeMover();
+        mController.setMover(mover);
+        mover.moving = true;
+        mover.opening = true;
+        assertTrue(mController.isHeadingUp());
+
+        mController.hide(TermuxInAppKeyboard.HideReason.FOCUS);
+        mController.toggle(TermuxInAppKeyboard.ToggleReason.KEYBOARD_ACTION);
+        assertEquals(List.of("hide FOCUS", "hide KEYBOARD_ACTION"), mover.asks);
+
+        // At rest the keyboard's own state decides, as before.
+        mover.moving = false;
+        assertFalse(mController.isHeadingUp());
     }
 
     @Test

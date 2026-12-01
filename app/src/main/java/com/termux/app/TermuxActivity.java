@@ -16194,7 +16194,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         mInAppKeyboard = new TermuxInAppKeyboard(new InAppKeyboardActivityHost(), mPreferences);
         // Every show and hide a person or the screen asks for runs as the keyboard's one move (#490).
-        mInAppKeyboard.setMover(this::moveKeyboardFor);
+        mInAppKeyboard.setMover(new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.Mover() {
+            @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
+                return moveKeyboardFor(show, reason);
+            }
+            @Override public boolean moving() {
+                return mKeyboardMoving;
+            }
+            @Override public boolean opening() {
+                return mKeyboardMove.opening();
+            }
+        });
         // Under the Terl switch the keyboard's glass tint is Terl's Tint colour.
         mInAppKeyboard.setTintHue(stored -> terlKeyboardLook().tintHue(stored));
         // And its keys' corners follow Global's Corners.
@@ -28018,7 +28028,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (mInAppKeyboard == null) return;
         boolean wanted = restWantsKeyboard(page);
-        if (mInAppKeyboard.isVisible() == wanted) return;
+        if (mInAppKeyboard.isHeadingUp() == wanted) return;
         if (wanted) {
             mInAppKeyboard.show(page == com.termux.app.page.PageKind.TERMINAL
                 ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.TERMINAL_TAP
@@ -33004,7 +33014,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // In mouse mode the keyboard view is up either way, as the pad's frame; what the
                 // policy is asking is whether a keyboard is the thing on screen.
                 if (mTouchpad.isDisplayTouchpadFrame()) return mFrameContent.isKeyboardContent();
-                return mInAppKeyboard != null && mInAppKeyboard.isVisible();
+                // A keyboard closing in its move is down already as far as focus is concerned.
+                return mInAppKeyboard != null && mInAppKeyboard.isHeadingUp();
             }
         });
         page.setTapListener(new com.termux.app.x11.X11PaneFrame.TapListener() {
@@ -40420,9 +40431,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.UP) {
                 if (mInAppKeyboard.isTurnedOff()) mInAppKeyboard.setTurnedOff(false);
                 // One move where the keyboard can travel (#490); else at once, as before.
-                if (!mInAppKeyboard.isVisible()) mInAppKeyboard.show(
+                if (!mInAppKeyboard.isHeadingUp()) mInAppKeyboard.show(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
-            } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isVisible()) {
+            } else if (swipe == com.termux.app.controlbar.KeyboardPill.Swipe.DOWN && mInAppKeyboard.isHeadingUp()) {
                 mInAppKeyboard.hide(
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
             }
