@@ -925,6 +925,10 @@
     <string name="settings_app_drawer_category_order_reset_title">Reset category order</string>
     <string name="settings_app_drawer_category_order_reset_summary">Put the category tiles back in their original order.</string>
     <string name="settings_app_drawer_category_order_reset_done">Category order reset</string>
+    <string name="settings_app_drawer_hidden_apps_title">Hidden apps</string>
+    <string name="settings_app_drawer_hidden_apps_summary">Show apps you hid from the drawer.</string>
+    <string name="settings_app_drawer_hidden_apps_none">No hidden apps</string>
+    <string name="settings_app_drawer_hidden_apps_show">Show</string>
     <string name="settings_app_drawer_category_refresh_never">Never run</string>
     <string name="settings_app_drawer_category_refresh_last_run">Last run · %1$s · %2$d apps</string>
     <plurals name="settings_app_drawer_category_refresh_pending">
