@@ -249,8 +249,8 @@ public class WindowSourceRulesTest {
         "app/launcher/popup/AnchoredMenu.java:3",
         // elevation for a shadow or lift: classify when its layer moves
         "app/launcher/popup/AppMenuCard.java:3",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/launcher/widget/HomeFolderPopup.java:2",
+        // the panel's shadow, and a held app's lift shadow (it draws over the others by child order)
+        "app/launcher/widget/HomeFolderPopup.java:4",
         // lift shadow of the carried cell (it draws over its neighbours by child order)
         "app/launcher/widget/WidgetPaneController.java:6",
         // elevation for a shadow or lift: classify when its layer moves

@@ -206,4 +206,43 @@ public class HomeFolderPolicyTest {
             new WidgetCellRect(2, 2, 3, 3)).withPage(1).kind);
         assertEquals(2, made.withPage(1).folderApps().size());
     }
+
+    @Test public void slotAtReadsTheCellUnderThePointAndClampsToTheApps() {
+        // Seven apps four across in 100 by 120 cells: a full row, then three.
+        assertEquals(0, HomeFolderPolicy.slotAt(10, 10, 100, 120, 4, 7));
+        assertEquals(3, HomeFolderPolicy.slotAt(399, 10, 100, 120, 4, 7));
+        assertEquals(5, HomeFolderPolicy.slotAt(150, 130, 100, 120, 4, 7));
+        assertEquals("beside the short last row: its last app", 6,
+            HomeFolderPolicy.slotAt(390, 200, 100, 120, 4, 7));
+        assertEquals("below the grid: the last row", 4,
+            HomeFolderPolicy.slotAt(10, 900, 100, 120, 4, 7));
+        assertEquals("left of and above the grid: the first slot", 0,
+            HomeFolderPolicy.slotAt(-50, -50, 100, 120, 4, 7));
+        assertEquals("right of the grid: the last column", 3,
+            HomeFolderPolicy.slotAt(900, 10, 100, 120, 4, 7));
+        assertEquals(0, HomeFolderPolicy.slotAt(10, 10, 0, 120, 4, 7));
+    }
+
+    @Test public void moveTakesTheAppToItsNewPlaceAndTheOthersCloseUp() {
+        List<FolderApp> apps = many(4);
+        List<FolderApp> forward = HomeFolderPolicy.move(apps, 0, 2);
+        assertEquals("com.app1", forward.get(0).app().packageName);
+        assertEquals("com.app2", forward.get(1).app().packageName);
+        assertEquals("com.app0", forward.get(2).app().packageName);
+        assertEquals("com.app3", forward.get(3).app().packageName);
+        List<FolderApp> back = HomeFolderPolicy.move(apps, 3, 0);
+        assertEquals("com.app3", back.get(0).app().packageName);
+        assertEquals("com.app0", back.get(1).app().packageName);
+        assertEquals(4, apps.size());
+        assertEquals("com.app0", apps.get(0).app().packageName);
+        assertSame(apps, HomeFolderPolicy.move(apps, 1, 1));
+        assertSame(apps, HomeFolderPolicy.move(apps, 1, 4));
+        assertSame(apps, HomeFolderPolicy.move(apps, -1, 0));
+    }
+
+    @Test public void indexOfFindsAnAppByItsStableId() {
+        List<FolderApp> apps = many(3);
+        assertEquals(2, HomeFolderPolicy.indexOf(apps, apps.get(2).stableId()));
+        assertEquals(-1, HomeFolderPolicy.indexOf(apps, app("Other").stableId()));
+    }
 }

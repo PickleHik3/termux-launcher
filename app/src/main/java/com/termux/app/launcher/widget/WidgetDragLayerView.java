@@ -29,6 +29,10 @@ import androidx.annotation.Nullable;
  * page has the edit chrome to show its snap target in; one that is still on its way to the page has
  * no chrome and no frame, so the surface carrying the picture draws the target under it instead.
  *
+ * <p>While a drag is on the last page and may still make a new one, it also marks the trailing
+ * edge where resting makes that page ({@link #setNewPageCue}): an empty page's outline with a plus,
+ * filled in while the finger rests there.
+ *
  * <p>Never a touch target: the stream belongs to whatever started the drag.
  */
 public final class WidgetDragLayerView extends View {
@@ -56,6 +60,14 @@ public final class WidgetDragLayerView extends View {
     private final Paint ghostFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint blockedStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint blockedFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cueArmedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF cueRect = new RectF();
+    /** The edge marked for a new page: +1 the trailing one, 0 none. */
+    private int newPageSide;
+    /** The finger rests on that edge: the page is about to be made. */
+    private boolean newPageArmed;
+    /** The carried picture is drawn elsewhere for now ({@link LiftOverlay}); the cue still shows. */
+    private boolean pictureHidden;
 
     public WidgetDragLayerView(@NonNull Context context) {
         super(context);
@@ -71,6 +83,8 @@ public final class WidgetDragLayerView extends View {
         blockedStrokePaint.setColor(0xCCFF6B6B);
         blockedFillPaint.setStyle(Paint.Style.FILL);
         blockedFillPaint.setColor(0x33FF6B6B);
+        cueArmedPaint.setStyle(Paint.Style.FILL);
+        cueArmedPaint.setColor(0x40FFFFFF);
         setVisibility(GONE);
         setClickable(false);
         setFocusable(false);
@@ -148,6 +162,37 @@ public final class WidgetDragLayerView extends View {
     /** Whether a widget is in the air. */
     public boolean isLifted() { return picture != null || icon != null || ghostOnly; }
 
+    /**
+     * Marks the edge where resting makes a new page: {@code side} +1 the trailing edge, 0 none;
+     * {@code armed} while the finger rests there. The layer stays up for it with nothing carried.
+     */
+    public void setNewPageCue(int side, boolean armed) {
+        int next = side > 0 ? 1 : 0;
+        boolean nextArmed = next != 0 && armed;
+        if (next == newPageSide && nextArmed == newPageArmed) return;
+        newPageSide = next;
+        newPageArmed = nextArmed;
+        if (next != 0) setVisibility(VISIBLE);
+        else if (!isLifted()) setVisibility(GONE);
+        invalidate();
+    }
+
+    /** The edge marked for a new page: +1 the trailing one, 0 none. */
+    public int newPageCue() { return newPageSide; }
+
+    /** Whether the cue says the finger rests on it. */
+    public boolean newPageCueArmed() { return newPageArmed; }
+
+    /**
+     * Leaves the carried picture undrawn while {@code hidden}: the window's overlay carries it over
+     * the page's edge meanwhile, and one picture is drawn, not two.
+     */
+    public void setPictureHidden(boolean hidden) {
+        if (pictureHidden == hidden) return;
+        pictureHidden = hidden;
+        invalidate();
+    }
+
     /** Where the picture is now, in this view's coordinates. */
     @NonNull public Rect pictureBounds() { return new Rect(bounds); }
 
@@ -219,7 +264,7 @@ public final class WidgetDragLayerView extends View {
         ghostOnly = false;
         ghost = null;
         ghostValid = true;
-        setVisibility(GONE);
+        setVisibility(newPageSide != 0 ? VISIBLE : GONE);
         invalidate();
     }
 
@@ -232,6 +277,7 @@ public final class WidgetDragLayerView extends View {
     }
 
     @Override protected void onDraw(@NonNull Canvas canvas) {
+        if (newPageSide != 0) drawNewPageCue(canvas);
         Rect target = ghost;
         if (target != null) {
             RectF rect = new RectF(target);
@@ -241,6 +287,7 @@ public final class WidgetDragLayerView extends View {
             canvas.drawRoundRect(rect, radius, radius,
                 ghostValid ? ghostStrokePaint : blockedStrokePaint);
         }
+        if (pictureHidden) return;
         Drawable carried = icon;
         if (carried != null) {
             int half = iconPx / 2;
@@ -254,6 +301,25 @@ public final class WidgetDragLayerView extends View {
         Bitmap drawn = picture;
         if (drawn == null || drawn.isRecycled()) return;
         canvas.drawBitmap(drawn, null, bounds, null);
+    }
+
+    /**
+     * The new page's edge: a page-shaped outline standing in the trailing edge band
+     * ({@link WidgetPaneController#EDGE_BAND_DP}), half the pane's height, with a plus in it.
+     */
+    private void drawNewPageCue(@NonNull Canvas canvas) {
+        float band = dp(WidgetPaneController.EDGE_BAND_DP);
+        float inset = dp(4f);
+        float right = getWidth() - inset;
+        cueRect.set(right - (band - inset), getHeight() * 0.25f, right, getHeight() * 0.75f);
+        float radius = dp(8f);
+        canvas.drawRoundRect(cueRect, radius, radius, newPageArmed ? cueArmedPaint : ghostFillPaint);
+        canvas.drawRoundRect(cueRect, radius, radius, ghostStrokePaint);
+        float arm = Math.min(cueRect.width(), cueRect.height()) * 0.3f;
+        float cx = cueRect.centerX();
+        float cy = cueRect.centerY();
+        canvas.drawLine(cx - arm, cy, cx + arm, cy, ghostStrokePaint);
+        canvas.drawLine(cx, cy - arm, cx, cy + arm, ghostStrokePaint);
     }
 
     @Override protected void onDetachedFromWindow() {

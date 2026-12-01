@@ -569,6 +569,24 @@ public final class LauncherWidgetRepository {
     }
 
     /**
+     * Moves the app {@code stableId} of the folder {@code folderId} to {@code toIndex} in its order
+     * ({@link HomeFolderPolicy#move}). True when the folder holds that order afterwards (also when
+     * nothing had to move); false when there is no such folder or app, or the write failed.
+     */
+    public synchronized boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
+        LauncherWidgetRecord folder = records.get(folderId);
+        if (folder == null || !folder.isFolder()) return false;
+        List<LauncherWidgetRecord.FolderApp> apps = folder.folderApps();
+        int from = HomeFolderPolicy.indexOf(apps, stableId);
+        if (from < 0 || toIndex < 0 || toIndex >= apps.size()) return false;
+        if (from == toIndex) return true;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(folderId, folder.withFolder(folder.folderName(),
+            HomeFolderPolicy.move(apps, from, toIndex)));
+        return commitValidated(next, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
      * Renames the folder {@code folderId}: {@code name} trimmed and capped
      * ({@link HomeFolderPolicy#name}), {@code fallbackName} when blank. False when there is no
      * such folder or the write failed.

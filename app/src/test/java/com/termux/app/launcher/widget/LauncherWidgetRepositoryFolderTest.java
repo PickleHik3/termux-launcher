@@ -170,6 +170,35 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(2, folder.folderApps().size());
     }
 
+    @Test public void moveInFolderKeepsTheNewOrderInOneCommitAndOnDisk() {
+        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = wall(memory);
+        assertNotNull(repository.mergeIntoFolder(-1, -2, "Folder"));
+        LauncherWidgetRecord mail = repository.addApp(MAIL, 0, label("Mail"));
+        assertNotNull(repository.mergeIntoFolder(mail.appWidgetId, -2, "Folder"));
+        // Maps, Clock, Mail.
+        long before = repository.revision();
+
+        assertTrue(repository.moveInFolder(-2, MAIL.stableId(), 0));
+        assertEquals("one commit", before + 1, repository.revision());
+        LauncherWidgetRecord folder = repository.get(-2);
+        assertEquals(MAIL.stableId(), folder.folderApps().get(0).stableId());
+        assertEquals(MAPS.stableId(), folder.folderApps().get(1).stableId());
+        assertEquals(CLOCK.stableId(), folder.folderApps().get(2).stableId());
+
+        LauncherWidgetRecord read = new LauncherWidgetRepository(memory).get(-2);
+        assertEquals("the order survives a restart", MAIL.stableId(),
+            read.folderApps().get(0).stableId());
+        assertEquals(CLOCK.stableId(), read.folderApps().get(2).stableId());
+
+        String stored = memory.value;
+        assertTrue("already there", repository.moveInFolder(-2, MAIL.stableId(), 0));
+        assertFalse("past the end", repository.moveInFolder(-2, MAIL.stableId(), 3));
+        assertFalse("not in it", repository.moveInFolder(-2, "nothing", 0));
+        assertFalse("not a folder", repository.moveInFolder(7, MAIL.stableId(), 0));
+        assertEquals(stored, memory.value);
+    }
+
     @Test public void removingOneOfTwoLeavesTheOtherAppsIconInTheFoldersCell()
         throws Exception {
         WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
