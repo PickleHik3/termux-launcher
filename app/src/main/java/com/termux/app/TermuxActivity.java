@@ -33774,8 +33774,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     }
                     mTerminalWidgets.onWidgetEditing(editing);
                     // The dock stays, dimmed: the widgets are the subject while they are edited.
-                    if (mSuggestionBarView != null) {
-                        mSuggestionBarView.setAlpha(editing
+                    View dock = com.termux.app.launcher.widget.WidgetEditChrome.dimmedDock(
+                        mControlBar == null ? null : mControlBar.view(), mSuggestionBarView);
+                    if (dock != null) {
+                        dock.setAlpha(editing
                             ? com.termux.app.launcher.widget.WidgetEditChrome.DOCK_ALPHA : 1f);
                     }
                 }
