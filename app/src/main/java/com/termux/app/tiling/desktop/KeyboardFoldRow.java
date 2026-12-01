@@ -17,7 +17,10 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.KeyboardFold;
+import com.termux.app.tiling.WindowMarkLook;
+import com.termux.app.tiling.WindowMarkPainter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,8 +31,9 @@ import java.util.function.LongConsumer;
 /**
  * The row of tabs the other windows fold into while the keyboard is up (#487): one tab per folded
  * window, at the boxes {@link KeyboardFold} gives, in the window tab's look (its capsule ground,
- * edge, kind glyph and label, {@link TilingTabStrip}). A tap on a tab shows its window. It fills
- * the Workspace's viewport but takes touches only on its tabs; nothing draws per frame.
+ * edge, kind glyph and label, {@link TilingTabStrip}), and after the label the window's state
+ * badge (#488) when it wears one. A tap on a tab shows its window. It fills the Workspace's
+ * viewport but takes touches only on its tabs; nothing draws per frame.
  */
 final class KeyboardFoldRow extends FrameLayout {
 
@@ -43,6 +47,10 @@ final class KeyboardFoldRow extends FrameLayout {
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final TabLabels.Measure mMeasure = mText::measureText;
     @NonNull private final List<FoldTab> mTabs = new ArrayList<>();
+    /** The windows' state marks (#488), by window id; one not here wears none. */
+    @NonNull private Map<Long, WindowStateMark> mMarks = java.util.Collections.emptyMap();
+    @NonNull private final WindowMarkPainter mMarkPainter = new WindowMarkPainter();
+    @NonNull private final float[] mBadge = new float[4];
 
     KeyboardFoldRow(@NonNull Context context, @NonNull LongConsumer onTab) {
         super(context);
@@ -60,6 +68,18 @@ final class KeyboardFoldRow extends FrameLayout {
         setClipChildren(true);
     }
 
+    /** The windows' state marks (#488): a tab whose window's mark changed draws again. */
+    void setMarks(@NonNull Map<Long, WindowStateMark> marks) {
+        mMarks = marks;
+        for (FoldTab tab : mTabs) tab.setMark(markOf(tab.mWindowId));
+    }
+
+    @NonNull
+    private WindowStateMark markOf(long windowId) {
+        WindowStateMark mark = mMarks.get(windowId);
+        return mark == null ? WindowStateMark.NONE : mark;
+    }
+
     /**
      * Shows {@code tabs}, each named by its window's header tab in {@code names}. Nothing is laid
      * out or drawn again when neither changed.
@@ -75,6 +95,7 @@ final class KeyboardFoldRow extends FrameLayout {
             KeyboardFold.Tab box = tabs.get(i);
             FoldTab view = mTabs.get(i);
             view.set(box.windowId, box.number, names.get(box.windowId));
+            view.setMark(markOf(box.windowId));
             LayoutParams params = (LayoutParams) view.getLayoutParams();
             int left = Math.round(box.left);
             int top = Math.round(box.top);
@@ -95,6 +116,7 @@ final class KeyboardFoldRow extends FrameLayout {
     private final class FoldTab extends View {
         private long mWindowId;
         private int mNumber;
+        @NonNull private WindowStateMark mMark = WindowStateMark.NONE;
         @Nullable private TilingTabStrip.Tab mName;
         @Nullable private Drawable mIcon;
         @Nullable private String mFitted;
@@ -117,8 +139,27 @@ final class KeyboardFoldRow extends FrameLayout {
             mName = name;
             if (iconChanged) mIcon = name == null ? null : iconOf(name);
             mFittedWidth = -1;
-            setContentDescription(label(name == null ? "" : name.name));
+            describe();
             invalidate();
+        }
+
+        /** The window's state mark (#488): the label makes room for its badge. */
+        void setMark(@NonNull WindowStateMark mark) {
+            if (mark == mMark) return;
+            mMark = mark;
+            mFittedWidth = -1;
+            describe();
+            invalidate();
+        }
+
+        private void describe() {
+            String label = label(mName == null ? "" : mName.name);
+            if (WindowMarkLook.draws(mMark)) {
+                label = getContext().getString(com.termux.R.string.window_state_spoken, label,
+                    getContext().getString(mMark == WindowStateMark.FINISHED
+                        ? com.termux.R.string.window_state_finished : com.termux.R.string.window_state_attention));
+            }
+            setContentDescription(label);
         }
 
         @NonNull
@@ -155,10 +196,12 @@ final class KeyboardFoldRow extends FrameLayout {
             float icon = TilingTabStrip.ICON_DP * mDensity;
             float gap = TilingTabStrip.LABEL_GAP_DP * mDensity;
             float pad = TilingTabStrip.LABEL_PAD_DP * mDensity;
-            if (mFittedWidth != w) fit(w - 2f * pad - icon - gap);
+            boolean marked = WindowMarkLook.draws(mMark);
+            float badge = marked ? WindowMarkLook.tabRoomPx(mDensity) : 0f;
+            if (mFittedWidth != w) fit(w - 2f * pad - icon - gap - badge);
             String text = mFitted;
             float textWidth = text == null ? 0f : mText.measureText(text);
-            float content = icon + (text == null ? 0f : gap + textWidth);
+            float content = icon + (text == null ? 0f : gap + textWidth) + badge;
             float left = Math.max(pad, (w - content) / 2f);
             Drawable d = mIcon;
             if (d != null) {
@@ -170,6 +213,11 @@ final class KeyboardFoldRow extends FrameLayout {
                 Paint.FontMetrics fm = mText.getFontMetrics();
                 float baseline = h / 2f - (fm.ascent + fm.descent) / 2f;
                 canvas.drawText(text, left + icon + gap, baseline, mText);
+            }
+            if (marked) {
+                float labelEnd = left + icon + (text == null ? 0f : gap + textWidth);
+                WindowMarkLook.tabBadge(labelEnd, h, mDensity, mBadge);
+                mMarkPainter.draw(canvas, mMark, mBadge[0], mBadge[1], mBadge[2], mBadge[3], mDensity);
             }
         }
 

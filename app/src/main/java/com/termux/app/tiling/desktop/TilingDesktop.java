@@ -18,6 +18,7 @@ import com.termux.R;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.PushPreview;
 import com.termux.app.tiling.KeyboardFold;
@@ -180,6 +181,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
         }
+
+        /** {@code shell}'s state mark (#488), as the terminal's signalling holds it. */
+        @NonNull default WindowStateMark shellMark(@NonNull TerminalSession shell) {
+            return WindowStateMark.NONE;
+        }
+
+        /** Linux host window {@code linuxId}'s state mark (#488): an app asking for the user. */
+        @NonNull default WindowStateMark linuxMark(long linuxId) {
+            return WindowStateMark.NONE;
+        }
+
+        /**
+         * The desktop rendered: the window the user looks at may have changed, and with it what is
+         * acknowledged (#488). The host answers with {@link #refreshMarks}, coalesced.
+         */
+        default void marksMayHaveChanged() {}
     }
 
     /**
@@ -487,6 +504,56 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** Whether a Workspace, not Home, is the place in front. */
     public boolean isWorkspaceInFront() {
         return !mStack.current().isHome();
+    }
+
+    // ---- state marks (#488) ----------------------------------------------------------------------
+
+    /** The windows wearing a state mark, by id, as {@link #refreshMarks} last read them. */
+    @NonNull private Map<Long, WindowStateMark> mMarks = Collections.emptyMap();
+
+    /** Window {@code windowId}'s state mark (#488), as {@link #refreshMarks} last read it. */
+    @NonNull
+    public WindowStateMark windowMark(long windowId) {
+        WindowStateMark mark = mMarks.get(windowId);
+        return mark == null ? WindowStateMark.NONE : mark;
+    }
+
+    /**
+     * Reads every window's state mark again from the host (a shell's from its pane, a Linux app's
+     * from its host window): the frames and folded tabs that changed draw again, and the control
+     * bar is told, so its pips follow. Nothing happens when no mark changed.
+     */
+    public void refreshMarks() {
+        if (mDestroyed) return;
+        Map<Long, WindowStateMark> marks = new HashMap<>();
+        for (Map.Entry<Long, String> e : mShells.entrySet()) {
+            TerminalSession shell = mHost.liveShell(e.getValue());
+            WindowStateMark mark = shell == null ? WindowStateMark.NONE : mHost.shellMark(shell);
+            if (mark != WindowStateMark.NONE) marks.put(e.getKey(), mark);
+        }
+        for (Map.Entry<Long, Long> e : mLinux.entrySet()) {
+            WindowStateMark mark = mHost.linuxMark(e.getValue());
+            if (mark != WindowStateMark.NONE) marks.put(e.getKey(), mark);
+        }
+        if (marks.equals(mMarks)) return;
+        mMarks = marks;
+        mView.setWindowMarks(marks, mHost.homeFloatLayer());
+        FrontListener listener = mFrontListener;
+        if (listener != null) listener.onFrontChanged();
+    }
+
+    /**
+     * The shell of the window the user is looking at: the focused one of the Workspace in front, a
+     * shell shown (not minimised); null on Home or for another kind. Whether the launcher itself is
+     * on screen is the host's to add.
+     */
+    @Nullable
+    public TerminalSession seenShell() {
+        if (!isWorkspaceInFront()) return null;
+        long id = mStack.focusedWindowId();
+        TilingWindow window = id == TilingStack.NO_WINDOW ? null : mStack.window(id);
+        if (window == null || window.isMinimised()) return null;
+        return windowShell(id);
     }
 
     /**
@@ -2963,6 +3030,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (TilingDesktopView.WindowFrame frame : liveFrames.values()) frame.syncTerminalInset();
         sizeShownTerminalsSoon(liveFrames.keySet());
         applyFocus();
+        mHost.marksMayHaveChanged();
         FrontListener listener = mFrontListener;
         if (listener != null) listener.onFrontChanged();
     }
