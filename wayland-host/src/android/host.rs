@@ -2746,8 +2746,14 @@ fn post_view(t: &Toplevel) -> Option<(i32, i32)> {
 }
 
 /// The largest frame posted into a toplevel's window (`frame_limit`): past its view only once
-/// the client has answered the latest configure.
+/// the client has answered the latest configure. A Wayland client's buffer is at its integer
+/// scale, so the output it is measured against grows the way its view does (`post_view`).
 fn frame_limit_of(t: &Toplevel, output: (i32, i32)) -> (i32, i32) {
+    let output = if t.shell.is_x11() {
+        output
+    } else {
+        integer_scale_view(Some(output), t.scale, t.output_integer).unwrap_or(output)
+    };
     frame_limit(post_view(t), output, t.shell.caught_up())
 }
 
