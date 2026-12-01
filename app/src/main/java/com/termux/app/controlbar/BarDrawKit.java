@@ -29,6 +29,9 @@ final class BarDrawKit {
     @NonNull final Typeface segmentFace = face(BarType.SEGMENT_WEIGHT);
     int ink = 0xFFE6E1E5;
     int accent = 0xFFA8C7FA;
+    /** The scheme's tertiary and secondary, which the memory and battery glyph fills wear (#491). */
+    int tertiary = 0xFFD0BCFF;
+    int secondary = 0xFFA8D5C0;
     /** The capsules' backing for the ink ({@link ReadingPill#backingColor}), worked out as the ink changes. */
     int capsuleBacking = ReadingPill.backingColor(0xFFE6E1E5);
     @NonNull ControlBarForm form = ControlBarForm.TWO_ROWS;
