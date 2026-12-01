@@ -34,20 +34,34 @@ import java.util.List;
  */
 public final class WindowMenuView extends FrameLayout {
 
-    static final float WIDTH_DP = 232f;
+    static final float WIDTH_DP = 312f;
 
     /** The card's width in {@code roomPx}: wider with the font scale ({@link SheetWidth}). */
     int widthPx(int roomPx) {
         return SheetWidth.px(WIDTH_DP, mDensity, getResources().getConfiguration().fontScale, roomPx);
     }
     private static final float GAP_DP = 8f;
-    private static final float PAD_DP = 6f;
-    private static final float ROW_DP = 44f;
-    private static final float ROW_SIDE_DP = 14f;
+    /** The card's own padding: its sides and bottom, and the top its first line stands under. */
+    private static final float CARD_SIDE_DP = 14f;
+    private static final float CARD_TOP_DP = 16f;
+    private static final float CARD_BOTTOM_DP = 8f;
+    /** The space between the card's parts: label to tiles, divider to the first row. */
+    private static final float SECTION_GAP_DP = 10f;
+    /** A row's and a label's own side padding, inside the card's. */
+    private static final float ROW_SIDE_DP = 6f;
+    private static final float ROW_DP = 48f;
     private static final float ICON_DP = 20f;
     private static final float ICON_GAP_DP = 12f;
-    private static final float CHIP_DP = 34f;
-    /** Marks the card's title (the window's name), which is no row. */
+    private static final float TILE_DP = 76f;
+    private static final float TILE_RADIUS_DP = 16f;
+    private static final float TILE_GAP_DP = 6f;
+    private static final float TILE_LABEL_GAP_DP = 8f;
+    private static final float DIVIDER_DP = 1f;
+    private static final float DIVIDER_ABOVE_DP = 14f;
+    private static final int TILE_ON_ALPHA = 0x33;
+    private static final int TILE_QUIET_ALPHA = 0x0D;
+    private static final int DIVIDER_ALPHA = 0x1A;
+    /** Marks what the card shows above its rows (a label, the divider), which is no row. */
     private static final Object HEADER = new Object();
 
     /** What the card asks of its owner. */
@@ -66,6 +80,8 @@ public final class WindowMenuView extends FrameLayout {
     private final float mDensity;
     @Nullable private WindowMenu.Subject mSubject;
     @NonNull private String mWindowName = "";
+    /** Whether the card is titled with the window's name: the menu of a held mark is, a pill's is not. */
+    private boolean mNamed = true;
 
     @SuppressLint("ClickableViewAccessibility")
     public WindowMenuView(@NonNull Context context, @NonNull ReadingCardView.Style style,
@@ -79,8 +95,8 @@ public final class WindowMenuView extends FrameLayout {
         mScroll.setVerticalScrollBarEnabled(false);
         mRows = new LinearLayout(context);
         mRows.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(PAD_DP * mDensity);
-        mRows.setPadding(0, pad, 0, pad);
+        int side = Math.round(CARD_SIDE_DP * mDensity);
+        mRows.setPadding(side, Math.round(CARD_TOP_DP * mDensity), side, Math.round(CARD_BOTTOM_DP * mDensity));
         mScroll.addView(mRows, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         addView(mScroll, new LayoutParams(widthPx(context.getResources().getDisplayMetrics().widthPixels),
@@ -103,6 +119,7 @@ public final class WindowMenuView extends FrameLayout {
                         @NonNull String windowName) {
         mSubject = subject;
         mWindowName = windowName;
+        mNamed = true;
         setContentDescription(getContext().getString(R.string.window_menu_description, windowName));
         showRows(subject.rows, false);
         // Open already (a screen reader can long-click another mark through the scrim): it moves
@@ -133,7 +150,7 @@ public final class WindowMenuView extends FrameLayout {
         } else {
             // Above the whole bar (never over it), its start over the held mark's, kept on screen.
             int centre = (left + right) / 2;
-            params.leftMargin = Math.max(gap, Math.min(host.getWidth() - width - gap, centre - width / 2));
+            params.leftMargin = WindowMenuPlace.left(centre, width, host.getWidth(), gap);
             params.bottomMargin = Math.max(gap, floor - (bl[1] - hl[1]) + gap);
             params.topMargin = gap;
         }
@@ -150,13 +167,14 @@ public final class WindowMenuView extends FrameLayout {
 
     /**
      * Opens the card for {@code subject} in the SHEETS layer just below {@code screen}, a rect on
-     * screen (a window header's ⋯), its right edge under the anchor's and kept on screen; above
+     * screen (a window header's ⋯), centred under the anchor and kept on screen; above
      * the anchor where too little room is left below. False when there is no sheets layer.
      */
     public boolean showBelow(@NonNull View anchor, @NonNull Rect screen, @NonNull WindowMenu.Subject subject,
                              @NonNull String windowName) {
         mSubject = subject;
         mWindowName = windowName;
+        mNamed = false;
         setContentDescription(getContext().getString(R.string.window_menu_description, windowName));
         showRows(subject.rows, false);
         ViewGroup host = getParent() instanceof ViewGroup ? (ViewGroup) getParent()
@@ -164,7 +182,7 @@ public final class WindowMenuView extends FrameLayout {
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return false;
         int[] hl = new int[2];
         host.getLocationOnScreen(hl);
-        int right = screen.right - hl[0];
+        int centre = (screen.left + screen.right) / 2 - hl[0];
         int top = screen.top - hl[1] - host.getPaddingTop();
         int bottom = screen.bottom - hl[1] - host.getPaddingTop();
         int inner = host.getHeight() - host.getPaddingTop() - host.getPaddingBottom();
@@ -172,7 +190,7 @@ public final class WindowMenuView extends FrameLayout {
         int width = widthPx(host.getWidth() - 2 * gap);
         LayoutParams params = (LayoutParams) mScroll.getLayoutParams();
         params.width = width;
-        params.leftMargin = Math.max(gap, Math.min(host.getWidth() - width - gap, right - width));
+        params.leftMargin = WindowMenuPlace.left(centre, width, host.getWidth(), gap);
         if (inner - bottom - gap >= Math.round(BELOW_MIN_DP * mDensity)) {
             params.gravity = Gravity.TOP | Gravity.START;
             params.topMargin = Math.max(gap, bottom + gap);
@@ -223,10 +241,10 @@ public final class WindowMenuView extends FrameLayout {
                 labels.add(((TextView) row).getText());
             } else {
                 StringBuilder joined = new StringBuilder();
-                ViewGroup chips = (ViewGroup) row;
-                for (int i = 0; i < chips.getChildCount(); i++) {
+                ViewGroup tiles = (ViewGroup) row;
+                for (int i = 0; i < tiles.getChildCount(); i++) {
                     if (i > 0) joined.append(' ');
-                    joined.append(((TextView) chips.getChildAt(i)).getText());
+                    joined.append(((TextView) ((ViewGroup) tiles.getChildAt(i)).getChildAt(1)).getText());
                 }
                 labels.add(joined.toString());
             }
@@ -260,6 +278,21 @@ public final class WindowMenuView extends FrameLayout {
         return row instanceof TextView ? ((TextView) row).getCompoundDrawablesRelative()[2] : null;
     }
 
+    /** The size tiles' picked state in order and their spoken sizes, for tests: "name:selected". */
+    @NonNull
+    java.util.List<String> tileStates() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (View row : rowViews()) {
+            if (!(row instanceof ViewGroup)) continue;
+            ViewGroup tiles = (ViewGroup) row;
+            for (int i = 0; i < tiles.getChildCount(); i++) {
+                View tile = tiles.getChildAt(i);
+                out.add(tile.getContentDescription() + ":" + tile.isSelected());
+            }
+        }
+        return out;
+    }
+
     /** Taps the Width row's choice {@code index}, for tests. */
     void clickWidth(int index) {
         for (View row : rowViews()) {
@@ -289,13 +322,21 @@ public final class WindowMenuView extends FrameLayout {
                     WindowMenu.Subject subject = mSubject;
                     if (subject != null) showRows(subject.rows, false);
                 }));
-        } else if (!mWindowName.isEmpty()) {
-            mRows.addView(header(mWindowName, ink));
+        } else if (mNamed && !mWindowName.isEmpty()) {
+            mRows.addView(label(mWindowName, ink));
         }
         for (WindowMenu.Row row : rows) {
             if (row.action == WindowMenu.Action.WIDTH) {
                 WindowMenu.Subject subject = mSubject;
-                if (subject != null && !subject.widthRows.isEmpty()) mRows.addView(widthRow(subject.widthRows, ink));
+                if (subject != null && !subject.widthRows.isEmpty()) {
+                    mRows.addView(label(getContext().getString(R.string.window_menu_width), ink));
+                    mRows.addView(widthTiles(subject.widthRows, subject.size, ink));
+                    mRows.addView(divider(ink));
+                }
+                continue;
+            }
+            if (row.action == WindowMenu.Action.FLOAT || row.action == WindowMenu.Action.TILE) {
+                mRows.addView(floatRow(row, ink));
                 continue;
             }
             String label = label(getContext(), row, false);
@@ -308,12 +349,13 @@ public final class WindowMenuView extends FrameLayout {
         mScroll.scrollTo(0, 0);
     }
 
-    /** The window's name over its rows, small and quiet, as the prototype's card is titled. */
+    /** A small quiet label over the card's next part: the window's name, or Window size. */
     @NonNull
-    private TextView header(@NonNull String name, int ink) {
+    private TextView label(@NonNull String words, int ink) {
         TextView text = new TextView(getContext());
         text.setTag(HEADER);
-        text.setText(name.toUpperCase(java.util.Locale.getDefault()));
+        text.setText(words);
+        text.setAllCaps(true);
         text.setTextColor(ColorUtils.setAlphaComponent(ink, 170));
         text.setTextSize(11f);
         text.setLetterSpacing(0.08f);
@@ -321,42 +363,96 @@ public final class WindowMenuView extends FrameLayout {
         text.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         int side = Math.round(ROW_SIDE_DP * mDensity);
-        text.setPadding(side, Math.round(PAD_DP * mDensity), side, Math.round(PAD_DP * mDensity));
+        text.setPadding(side, 0, side, Math.round(SECTION_GAP_DP * mDensity));
         return text;
     }
 
-    /** The Width row: a chip per column width, narrowest first. */
+    /** The hairline between the size tiles and the rows. */
     @NonNull
-    private View widthRow(@NonNull List<WindowMenu.Row> widths, int ink) {
+    private View divider(int ink) {
+        View line = new View(getContext());
+        line.setTag(HEADER);
+        line.setBackgroundColor(ColorUtils.setAlphaComponent(ink, DIVIDER_ALPHA));
+        line.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            Math.max(1, Math.round(DIVIDER_DP * mDensity)));
+        int side = Math.round(ROW_SIDE_DP * mDensity);
+        params.setMargins(side, Math.round(DIVIDER_ABOVE_DP * mDensity), side,
+            Math.round(SECTION_GAP_DP * mDensity));
+        line.setLayoutParams(params);
+        return line;
+    }
+
+    /**
+     * Window size: a tile per column width, narrowest first, each a small diagram over its label.
+     * The one the window stands at ({@code size}) is tinted with the accent; none is when it stands
+     * at none.
+     */
+    @NonNull
+    private View widthTiles(@NonNull List<WindowMenu.Row> widths, float size, int ink) {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
-        int side = Math.round(ROW_SIDE_DP * mDensity);
-        int gap = Math.round(PAD_DP * mDensity);
-        row.setPadding(side - gap, gap, side - gap, gap);
-        for (WindowMenu.Row width : widths) {
-            TextView chip = new TextView(getContext());
-            chip.setText(label(getContext(), width, false));
-            chip.setContentDescription(label(getContext(), width, true));
-            chip.setTextColor(ink);
-            chip.setTextSize(13f);
-            chip.setGravity(Gravity.CENTER);
-            chip.setSingleLine(true);
-            chip.setMinHeight(Math.round(CHIP_DP * mDensity));
+        int accent = mStyle.accent();
+        int gap = Math.round(TILE_GAP_DP * mDensity);
+        for (int i = 0; i < widths.size(); i++) {
+            WindowMenu.Row width = widths.get(i);
+            boolean on = size != WindowMenu.NO_SIZE && Math.abs(width.width - size) < WindowMenu.SIZE_TOLERANCE;
+            LinearLayout tile = new LinearLayout(getContext());
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setMinimumHeight(Math.round(TILE_DP * mDensity));
+            tile.setContentDescription(label(getContext(), width, true));
+            tile.setSelected(on);
             GradientDrawable face = new GradientDrawable();
-            face.setCornerRadius(CHIP_DP * mDensity / 3f);
-            face.setColor(ColorUtils.setAlphaComponent(ink, 0x1F));
-            chip.setBackground(new android.graphics.drawable.RippleDrawable(
+            face.setCornerRadius(TILE_RADIUS_DP * mDensity);
+            face.setColor(ColorUtils.setAlphaComponent(on ? accent : ink, on ? TILE_ON_ALPHA : TILE_QUIET_ALPHA));
+            tile.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 0x33)), face, null));
-            chip.setOnClickListener(v -> choose(width));
+            tile.setOnClickListener(v -> choose(width));
+            tile.addView(new WindowSizeDiagram(getContext(), width.width, ink, accent),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            TextView words = new TextView(getContext());
+            words.setText(label(getContext(), width, false));
+            words.setTextColor(ink);
+            words.setTextSize(13f);
+            words.setSingleLine(true);
+            words.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.setGravity(Gravity.CENTER);
+            words.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            wordParams.topMargin = Math.round(TILE_LABEL_GAP_DP * mDensity);
+            tile.addView(words, wordParams);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            params.leftMargin = gap;
-            params.rightMargin = gap;
-            row.addView(chip, params);
+            if (i > 0) params.leftMargin = gap;
+            row.addView(tile, params);
         }
         row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         return row;
+    }
+
+    /** Float above tiles: one row for both ways, its switch on while the window floats. */
+    @NonNull
+    private TextView floatRow(@NonNull WindowMenu.Row row, int ink) {
+        boolean floating = row.action == WindowMenu.Action.TILE;
+        TextView view = row(getContext().getString(R.string.window_menu_float), ink, false, R.drawable.ic_ms_layers,
+            v -> choose(row));
+        WindowMenuSwitch toggle = new WindowMenuSwitch(mDensity, floating, mStyle.accent(), ink);
+        Drawable[] now = view.getCompoundDrawablesRelative();
+        view.setCompoundDrawablesRelative(now[0], now[1], toggle, now[3]);
+        view.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host,
+                                                                     android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(floating);
+            }
+        });
+        return view;
     }
 
     /** Close reads as the one row that takes something away: the theme's error colour. */
@@ -465,10 +561,8 @@ public final class WindowMenuView extends FrameLayout {
             case FLOAT: return context.getString(R.string.window_menu_float);
             case FLOAT_AND_PIN: return context.getString(R.string.window_menu_float_and_pin);
             case WIDTH: return context.getString(R.string.window_menu_width);
-            case SET_WIDTH: {
-                String width = widthName(context, row.width);
-                return flat ? context.getString(R.string.window_menu_set_width, width) : width;
-            }
+            case SET_WIDTH:
+                return flat ? widthWords(context, row.width) : widthName(context, row.width);
             case TILE: return context.getString(R.string.window_menu_tile);
             case PIN: return context.getString(R.string.window_menu_pin);
             case UNPIN: return context.getString(R.string.window_menu_unpin);
@@ -514,6 +608,15 @@ public final class WindowMenuView extends FrameLayout {
         if (Math.abs(fraction - 0.5f) < 0.01f) return context.getString(R.string.window_menu_width_half);
         if (Math.abs(fraction - 2f / 3f) < 0.01f) return context.getString(R.string.window_menu_width_two_thirds);
         return context.getString(R.string.window_menu_width_third);
+    }
+
+    /** A column width said in words, for a screen reader: One third width, Half width, Two thirds width, Full width. */
+    @NonNull
+    static String widthWords(@NonNull Context context, float fraction) {
+        if (Math.abs(fraction - 1f) < 0.01f) return context.getString(R.string.window_menu_width_full_words);
+        if (Math.abs(fraction - 0.5f) < 0.01f) return context.getString(R.string.window_menu_width_half_words);
+        if (Math.abs(fraction - 2f / 3f) < 0.01f) return context.getString(R.string.window_menu_width_two_thirds_words);
+        return context.getString(R.string.window_menu_width_third_words);
     }
 
     @NonNull

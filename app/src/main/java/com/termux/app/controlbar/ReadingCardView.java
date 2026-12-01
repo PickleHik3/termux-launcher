@@ -50,6 +50,11 @@ public final class ReadingCardView extends FrameLayout {
         float cornerRadiusPx();
 
         int ink();
+
+        /** The scheme's accent, for what is chosen; the ink where a card has none of its own. */
+        default int accent() {
+            return ink();
+        }
     }
 
     /** What the card asks of its owner. */
