@@ -35200,6 +35200,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     // ---- Terl window state marks (#488) ----------------------------------------------------------
 
+    /** Where Terl's windows read their state marks: their panes, and the Linux windows host. */
+    private final class TerlMarks implements com.termux.app.tiling.desktop.TilingDesktop.MarkSource {
+        @NonNull @Override
+        public com.termux.app.terminal.WindowStateMark shellMark(@NonNull TerminalSession shell) {
+            return mPaneController == null ? com.termux.app.terminal.WindowStateMark.NONE
+                : mPaneController.paneMark(shell);
+        }
+
+        @NonNull @Override public com.termux.app.terminal.WindowStateMark linuxMark(long linuxId) {
+            return mLinuxWindows != null && mLinuxWindows.asksForUser(linuxId)
+                ? com.termux.app.terminal.WindowStateMark.ATTENTION : com.termux.app.terminal.WindowStateMark.NONE;
+        }
+
+        @Override public void marksMayHaveChanged() {
+            scheduleTerlMarks();
+        }
+    }
+
     private boolean mTerlMarksPending;
     private final Runnable mTerlMarksRefresh = () -> {
         mTerlMarksPending = false;
@@ -38701,6 +38719,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage());
+        mTilingDesktop.setMarkSource(new TerlMarks());
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         // The Workspaces end above the control bar, which stands on the accessory stack: the bar's
@@ -40043,21 +40062,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final class TilingHost implements com.termux.app.tiling.desktop.TilingDesktop.Host {
         @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
             return mPaneController;
-        }
-
-        @NonNull @Override
-        public com.termux.app.terminal.WindowStateMark shellMark(@NonNull TerminalSession shell) {
-            return mPaneController == null ? com.termux.app.terminal.WindowStateMark.NONE
-                : mPaneController.paneMark(shell);
-        }
-
-        @NonNull @Override public com.termux.app.terminal.WindowStateMark linuxMark(long linuxId) {
-            return mLinuxWindows != null && mLinuxWindows.asksForUser(linuxId)
-                ? com.termux.app.terminal.WindowStateMark.ATTENTION : com.termux.app.terminal.WindowStateMark.NONE;
-        }
-
-        @Override public void marksMayHaveChanged() {
-            scheduleTerlMarks();
         }
 
         @Override public void moveHome(float travel) {

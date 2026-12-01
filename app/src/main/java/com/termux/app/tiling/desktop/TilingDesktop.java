@@ -181,22 +181,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
         }
+    }
 
-        /** {@code shell}'s state mark (#488), as the terminal's signalling holds it. */
-        @NonNull default WindowStateMark shellMark(@NonNull TerminalSession shell) {
-            return WindowStateMark.NONE;
-        }
+    /** Where the windows' state marks (#488) come from; the activity lends one. */
+    public interface MarkSource {
+        /** {@code shell}'s state mark, as the terminal's signalling holds it. */
+        @NonNull WindowStateMark shellMark(@NonNull TerminalSession shell);
 
-        /** Linux host window {@code linuxId}'s state mark (#488): an app asking for the user. */
-        @NonNull default WindowStateMark linuxMark(long linuxId) {
-            return WindowStateMark.NONE;
-        }
+        /** Linux host window {@code linuxId}'s state mark: an app asking for the user. */
+        @NonNull WindowStateMark linuxMark(long linuxId);
 
         /**
          * The desktop rendered: the window the user looks at may have changed, and with it what is
-         * acknowledged (#488). The host answers with {@link #refreshMarks}, coalesced.
+         * acknowledged. The source answers with {@link #refreshMarks}, coalesced.
          */
-        default void marksMayHaveChanged() {}
+        void marksMayHaveChanged();
     }
 
     /**
@@ -510,6 +509,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The windows wearing a state mark, by id, as {@link #refreshMarks} last read them. */
     @NonNull private Map<Long, WindowStateMark> mMarks = Collections.emptyMap();
+    @Nullable private MarkSource mMarkSource;
+
+    /** Where the windows' state marks come from (#488); null for none, and every window wears none. */
+    public void setMarkSource(@Nullable MarkSource source) {
+        mMarkSource = source;
+    }
 
     /** Window {@code windowId}'s state mark (#488), as {@link #refreshMarks} last read it. */
     @NonNull
@@ -525,14 +530,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     public void refreshMarks() {
         if (mDestroyed) return;
+        MarkSource source = mMarkSource;
         Map<Long, WindowStateMark> marks = new HashMap<>();
-        for (Map.Entry<Long, String> e : mShells.entrySet()) {
-            TerminalSession shell = mHost.liveShell(e.getValue());
-            WindowStateMark mark = shell == null ? WindowStateMark.NONE : mHost.shellMark(shell);
-            if (mark != WindowStateMark.NONE) marks.put(e.getKey(), mark);
+        if (source != null) {
+            for (Map.Entry<Long, String> e : mShells.entrySet()) {
+                TerminalSession shell = mHost.liveShell(e.getValue());
+                WindowStateMark mark = shell == null ? WindowStateMark.NONE : source.shellMark(shell);
+                if (mark != WindowStateMark.NONE) marks.put(e.getKey(), mark);
+            }
         }
-        for (Map.Entry<Long, Long> e : mLinux.entrySet()) {
-            WindowStateMark mark = mHost.linuxMark(e.getValue());
+        for (Map.Entry<Long, Long> e : source == null ? Collections.<Map.Entry<Long, Long>>emptySet()
+                : mLinux.entrySet()) {
+            WindowStateMark mark = source.linuxMark(e.getValue());
             if (mark != WindowStateMark.NONE) marks.put(e.getKey(), mark);
         }
         if (marks.equals(mMarks)) return;
@@ -3030,7 +3039,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         for (TilingDesktopView.WindowFrame frame : liveFrames.values()) frame.syncTerminalInset();
         sizeShownTerminalsSoon(liveFrames.keySet());
         applyFocus();
-        mHost.marksMayHaveChanged();
+        MarkSource markSource = mMarkSource;
+        if (markSource != null) markSource.marksMayHaveChanged();
         FrontListener listener = mFrontListener;
         if (listener != null) listener.onFrontChanged();
     }
