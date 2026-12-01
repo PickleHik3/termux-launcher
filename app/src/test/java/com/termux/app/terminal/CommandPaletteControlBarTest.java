@@ -48,7 +48,7 @@ public class CommandPaletteControlBarTest {
         RecordingTerlHost terl = new RecordingTerlHost();
         palette.setTerlHost(terl);
 
-        palette.toggleFromBar();
+        palette.toggle();
 
         assertTrue(palette.isOpen());
         List<CommandPaletteFilter.Entry> entries = rowEntries(palette);
@@ -72,15 +72,15 @@ public class CommandPaletteControlBarTest {
         terl.raises = true;
         palette.setTerlHost(terl);
 
-        palette.toggleFromBar();
+        palette.toggle();
         assertFalse("it waits a frame for the keyboard it raised", palette.isOpen());
         terl.raises = false;
-        palette.toggleFromBar();
+        palette.toggle();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertTrue(palette.isOpen());
         assertEquals(0, terl.lowers);
 
-        palette.toggleFromBar();
+        palette.toggle();
 
         assertFalse(palette.isOpen());
         assertEquals(1, terl.lowers);
@@ -95,7 +95,7 @@ public class CommandPaletteControlBarTest {
         RecordingTerlHost terl = new RecordingTerlHost();
         palette.setTerlHost(terl);
 
-        palette.toggleFromBar();
+        palette.toggle();
         palette.collapse();
 
         assertEquals(0, terl.lowers);
@@ -109,7 +109,7 @@ public class CommandPaletteControlBarTest {
         terl.material = new CommandPaletteTerlHost.Material(0xFF102030, 200, 12, 30f);
         palette.setTerlHost(terl);
 
-        palette.toggleFromBar();
+        palette.toggle();
         CommandPaletteView view = ReflectionHelpers.getField(palette, "mView");
         assertEquals(200, (int) ReflectionHelpers.<Integer>getField(view, "mGlassAlpha"));
         assertEquals(0xFF102030, (int) ReflectionHelpers.<Integer>getField(view, "mGlassBase"));
@@ -140,7 +140,7 @@ public class CommandPaletteControlBarTest {
         terl.material = new CommandPaletteTerlHost.Material(0xFF102030, 200, 12, 30f);
         palette.setTerlHost(terl);
 
-        palette.toggleFromBar();
+        palette.toggle();
 
         assertEquals("v1's frost is not the Terl palette's", 0, host.v1FrostCalls);
         assertEquals(java.util.Collections.singletonList(12), host.frostBlursDp);
@@ -165,7 +165,7 @@ public class CommandPaletteControlBarTest {
         terl.bar = new Rect(at[0], barTop, at[0] + paletteHost.getWidth(), barTop + 200);
         palette.setTerlHost(terl);
 
-        palette.toggleFromBar();
+        palette.toggle();
 
         float anchor = ReflectionHelpers.<Float>getField(palette, "mAnchorY");
         assertTrue("the glass ends on the bar's row, no strip under it",

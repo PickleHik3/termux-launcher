@@ -175,6 +175,7 @@ public final class CommandPaletteView extends View {
     private static final float ARG_ROW_H = 30f;
     private static final float ROW_PAD_V = 6f;
     private static final float ROW_PAD_LEFT = 14f;
+    private static final float CATEGORY_PAD_LEFT = 12f;
     private static final float ROW_PAD_RIGHT = 12f;
     private static final float ICON_SIZE = 16f;
     /** The call chip: a round just big enough to hold a phone. */
@@ -1046,6 +1047,57 @@ public final class CommandPaletteView extends View {
         icon.draw(canvas);
         icon.setAlpha(previous);
     }
+
+    /** {@code ── LABEL} followed by a hairline filling the remaining width. */
+    private void drawRule(@NonNull Canvas canvas, @NonNull String label, float top, int alpha,
+                          @ColorInt int color) {
+        mMono.setTextSize(sp(SIZE_CATEGORY));
+        mMono.setLetterSpacing(0.1f);
+        mMono.setColor(withBodyAlpha(color, alpha));
+        float baseline = top + dp(8f) - mMono.getFontMetrics().ascent;
+        String text = "── " + label;
+        float left = mFrame.left + dp(CATEGORY_PAD_LEFT);
+        float available = mFrame.right - dp(ROW_PAD_RIGHT) - left;
+        String drawn = ellipsize(mMono, text, available);
+        canvas.drawText(drawn, left, baseline, mMono);
+        float ruleStart = left + mMono.measureText(drawn) + dp(6f);
+        mMono.setLetterSpacing(0f);
+        float ruleEnd = mFrame.right - dp(ROW_PAD_RIGHT);
+        if (ruleEnd > ruleStart) {
+            mFill.setShader(null);
+            mFill.setColor(withBodyAlpha(ColorUtils.setAlphaComponent(mPrimary, 56), alpha));
+            float ruleY = baseline + mMono.getFontMetrics().descent * 0.4f;
+            canvas.drawRect(ruleStart, ruleY, ruleEnd, ruleY + mDensity, mFill);
+        }
+    }
+
+    private void drawArgumentRow(@NonNull Canvas canvas, float top, int alpha) {
+        mFill.setShader(null);
+        mFill.setColor(withBodyAlpha(ColorUtils.setAlphaComponent(mPrimary, 26), alpha));
+        canvas.drawRect(mFrame.left, top, mFrame.right, mFrame.bottom, mFill);
+        drawHairline(canvas, top, ColorUtils.setAlphaComponent(mPrimary, 56), alpha);
+
+        mMono.setTextSize(sp(SIZE_FILTER));
+        mMono.setLetterSpacing(0f);
+        float argBaseline = baseline(top, dp(ARG_ROW_H), mMono);
+        mMono.setColor(withBodyAlpha(mPrimary, alpha));
+        canvas.drawText(mArgumentPrompt, mFrame.left + dp(ROW_PAD_LEFT), argBaseline, mMono);
+        float valueStart = mFrame.left + dp(ROW_PAD_LEFT) + mMono.measureText(mArgumentPrompt + " ");
+        boolean empty = mArgumentValue.isEmpty();
+        mMono.setColor(withBodyAlpha(empty ? mMeta : mOnSurface, alpha));
+        float enterWidth = mMono.measureText("⏎") + dp(8f);
+        float valueWidth = mFrame.right - dp(ROW_PAD_RIGHT) - enterWidth - valueStart;
+        canvas.drawText(ellipsizeStart(mMono, empty ? mArgumentPlaceholder : mArgumentValue,
+            valueWidth), valueStart, argBaseline, mMono);
+        if (!empty) {
+            drawCaret(canvas, valueStart
+                + Math.min(measureToCursor(mMono, mArgumentValue), valueWidth), argBaseline, alpha);
+        }
+        mMono.setColor(withBodyAlpha(mPrimary, alpha));
+        canvas.drawText("⏎", mFrame.right - dp(ROW_PAD_RIGHT) - mMono.measureText("⏎"),
+            argBaseline, mMono);
+    }
+
 
     private void drawHairline(@NonNull Canvas canvas, float y, @ColorInt int color, int alpha) {
         mFill.setShader(null);

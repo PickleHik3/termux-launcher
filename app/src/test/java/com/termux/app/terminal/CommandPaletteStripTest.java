@@ -20,14 +20,15 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The keycap strip's choice of rows: decayed usage across every row kind, one chip per row, the
+ * The tile picker's choice of rows: decayed usage across every row kind, one chip per row, the
  * defaults behind it, scrollback search never; and the labels that tell rows of one tool apart.
  */
 public class CommandPaletteStripTest {
 
     private static final Predicate<String> EVERYTHING = key -> true;
     private static final List<String> NO_FALLBACKS = Collections.emptyList();
-    private static final int LIMIT = CommandPaletteView.KEYCAP_COUNT;
+    /** Any small limit: the cases below are written for four slots. */
+    private static final int LIMIT = 4;
 
     private static final String SPLIT = "keyboard.set_form {\"form\":\"split\"}";
     private static final String DOCKED = "keyboard.set_form {\"form\":\"docked\"}";
