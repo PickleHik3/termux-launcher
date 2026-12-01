@@ -108,11 +108,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
          */
         @NonNull default PageHost pageHost() { return PageHost.NONE; }
         /**
-         * Whether a Linux app's text field raises the keyboard when it takes focus (the "keyboard
-         * pops up" setting); read at each field focus, so a change applies from the next one.
-         */
-        default boolean keyboardFollowsText() { return true; }
-        /**
          * The activity window keeps the screen on ({@code on}) while a Linux window in front holds
          * an idle inhibitor (a video playing), and lets it sleep again.
          */
@@ -2491,7 +2486,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         }
         PageHost pages = host.pageHost();
         applyTextField(textFields.focused(id, holdsKeys(id), pages.launcherKeyboard(), pages.keyboardUp(),
-            host.keyboardFollowsText()));
+            pages.linuxFieldsRaiseKeyboard()));
     }
 
     /** Whether window {@code id} takes the launcher's keys now: the interceptor's own test. */
