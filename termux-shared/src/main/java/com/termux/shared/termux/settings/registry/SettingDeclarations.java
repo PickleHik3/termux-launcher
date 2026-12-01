@@ -695,6 +695,22 @@ public final class SettingDeclarations {
         "How see-through Linux windows are, in percent. An app's own page can set its own.")
         .saidAs("make Linux windows see-through").notOffered();
 
+    /**
+     * What the other windows of a tiled Workspace do when the keyboard opens (#487): stay in place
+     * (the default), or fold into tabs above the dock while it is up. Not offered until the
+     * switch-over.
+     */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.choice(
+        "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD,
+        Arrays.asList("stay", "fold"),
+        Arrays.asList(TERMUX_APP.TERL_WINDOWS_KEYBOARD_STAY, TERMUX_APP.TERL_WINDOWS_KEYBOARD_FOLD),
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_KEYBOARD, false, SettingRefresh.RESTYLE)
+        .described("When the keyboard opens",
+            "Whether the other windows stay where they are or fold into tabs, giving the window you type in the room.")
+        .saidAs("the keyboard squashes my windows", "windows get too small when I type",
+            "fold the other windows when typing").notOffered();
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
@@ -710,7 +726,8 @@ public final class SettingDeclarations {
             TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_MARGIN,
             HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, LINUX_OPACITY,
+            WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT));
 
