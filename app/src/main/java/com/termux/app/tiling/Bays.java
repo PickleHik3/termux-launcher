@@ -842,11 +842,19 @@ public final class Bays {
     /**
      * A drag beginning on {@code edge}: {@code firstMove} is the sign of the finger's first
      * movement along the edge's axis (positive right or down), so the part behind the finger, the
-     * one the finger moves away from, is the one that changes for the whole drag.
+     * one the finger moves away from, is the one that changes for the whole drag. An edge whose
+     * split already carries a push is the exception: a later drag carries on with the pushed
+     * window whichever way the finger first moves, so it undoes the push, reaches home and then
+     * shrinks that window, as one long drag would.
      */
     @NonNull
     public static Drag beginDrag(@NonNull State state, @NonNull Edge edge, int firstMove, @NonNull Metrics metrics) {
-        return new Drag(state, edge, firstMove > 0, metrics);
+        boolean first = firstMove > 0;
+        Split split = edge.bay < state.bays.size() ? splitAt(state.bays.get(edge.bay).root, edge.path) : null;
+        if (split != null && split.grow1 + split.grow2 > 0f) {
+            first = split.grow1 > 0f && (split.grow2 <= 0f || !split.anchorEnd);
+        }
+        return new Drag(state, edge, first, metrics);
     }
 
     /** A double tap on {@code edge}'s handle: its pushes are undone, home stays where it is. */

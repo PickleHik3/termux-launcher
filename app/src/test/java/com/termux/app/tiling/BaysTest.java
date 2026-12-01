@@ -227,6 +227,67 @@ public class BaysTest {
         assertRect(at(past, 2), 0, 404, 236, H);
     }
 
+    // ---- a later drag continues a push ---------------------------------------------------------
+
+    private static Bays.State pushedAndLifted(Bays.State state, long a, long b, int firstMove, float travel) {
+        return Bays.beginDrag(state, Bays.edgeBetween(state, a, b, PHONE), firstMove, PHONE).to(travel);
+    }
+
+    private static void assertContinues(Bays.State lifted, long a, long b, boolean horizontalEdge) {
+        Bays.Arranged base = Bays.arrange(lifted, PHONE);
+        Bays.Edge edge = Bays.edgeBetween(lifted, a, b, PHONE);
+        // Whichever way the finger first moves, the pushed window is the one that changes.
+        for (int firstMove : new int[] {-1, 1}) {
+            Bays.Drag drag = Bays.beginDrag(lifted, edge, firstMove, PHONE);
+            float home = drag.homeTravel();
+            assertTrue(Math.abs(home) > 10f);
+            // Part way back: the push is reduced, the other window keeps its size.
+            Bays.Arranged part = Bays.arrange(drag.to(home / 2f), PHONE);
+            assertEquals(size(at(base, b), horizontalEdge), size(at(part, b), horizontalEdge), EPS);
+            assertTrue(size(at(part, a), horizontalEdge) < size(at(base, a), horizontalEdge));
+            assertTrue(size(at(part, a), horizontalEdge) > size(at(Bays.arrange(drag.to(home), PHONE), a), horizontalEdge));
+            // Exactly home: both at their shares, nothing pushed.
+            Bays.Arranged atHome = Bays.arrange(drag.to(home), PHONE);
+            for (Bays.Edge e : atHome.edges) if (e.path.length == edge.path.length) assertTrue(e.atHome);
+            // Past home: the pushed window is smaller than its share, the other larger, both whole.
+            Bays.Arranged past = Bays.arrange(drag.to(home + Math.signum(home) * 40f), PHONE);
+            assertTrue(size(at(past, a), horizontalEdge) < size(at(atHome, a), horizontalEdge) - 1f);
+            assertTrue(size(at(past, b), horizontalEdge) > size(at(atHome, b), horizontalEdge) + 1f);
+            float bay = horizontalEdge ? past.bays.get(0).bottom - past.bays.get(0).top : past.bays.get(0).right - past.bays.get(0).left;
+            assertEquals(bay, size(at(past, a), horizontalEdge) + size(at(past, b), horizontalEdge) + 8f, EPS);
+        }
+    }
+
+    private static float size(Bays.Placed p, boolean horizontalEdge) {
+        return horizontalEdge ? p.bottom - p.top : p.right - p.left;
+    }
+
+    @Test
+    public void aLaterDragBackUndoesAPushToTheRightThenShrinksThePushedWindow() {
+        Bays.State state = open(1, 2, 3);
+        assertContinues(pushedAndLifted(state, 2, 3, 1, 60f), 2, 3, false);
+    }
+
+    @Test
+    public void aLaterDragContinuesAPushOfTheSecondPart() {
+        Bays.State state = open(1, 2, 3);
+        assertContinues(pushedAndLifted(state, 2, 3, -1, -60f), 3, 2, false);
+    }
+
+    @Test
+    public void aLaterDragContinuesAVerticalPush() {
+        Bays.State state = open(1, 2, 3);
+        assertContinues(pushedAndLifted(state, 1, 2, 1, 100f), 1, 2, true);
+    }
+
+    @Test
+    public void aDragOnAnUnpushedEdgeStillFollowsTheFirstMovement() {
+        Bays.State state = open(1, 2, 3);
+        Bays.Edge edge = Bays.edgeBetween(state, 2, 3, PHONE);
+        assertTrue(Bays.beginDrag(state, edge, 1, PHONE).anchorsFirst());
+        assertTrue(!Bays.beginDrag(state, edge, -1, PHONE).anchorsFirst());
+    }
+
     @Test
     public void aPushedWindowKeepsAtLeast28dpInView() {
         Bays.State state = open(1, 2, 3);
