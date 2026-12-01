@@ -2,8 +2,12 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
+import androidx.annotation.Nullable;
+
 import com.termux.app.dock.DockDropPolicy;
+import com.termux.app.launcher.data.LauncherFolderMutator;
 import com.termux.app.launcher.model.PinnedAppItem;
+import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.PinnedItem;
 
 import java.util.ArrayList;
@@ -11,21 +15,38 @@ import java.util.List;
 
 /**
  * Writes the App deck's changes into the pin list the dock's store holds (v1's, the one store).
- * The deck shows only the pins it can draw (apps the catalogue knows, no folders), so an index on
+ * The deck shows only the pins it can draw (folders, and apps the catalogue knows), so an index on
  * the deck is not an index in the store: a change made at deck index {@code i} lands next to the
  * pin the deck shows there, and every pin the deck does not show keeps its place. Pure list work;
- * the caller loads the list and saves it back.
+ * the caller loads the list and saves it back (the store's save dissolves a folder left with one
+ * app into that app, in its place).
+ *
+ * <p>A pin is named by its key: an app's stable id, or {@link #folderKey} of a folder's id.
  */
 public final class DeckPins {
 
     private DeckPins() {}
 
-    /** Where the top-level app pin {@code stableId} sits in {@code stored}, or -1. */
-    public static int indexOf(@NonNull List<PinnedItem> stored, @NonNull String stableId) {
+    private static final String FOLDER_PREFIX = "folder:";
+
+    /** The key a folder's pin goes by: never an app's stable id. */
+    @NonNull
+    public static String folderKey(@NonNull String folderId) {
+        return FOLDER_PREFIX + folderId;
+    }
+
+    /** {@code item}'s key: its app's stable id, or its folder's key; null for neither. */
+    @Nullable
+    public static String key(@Nullable PinnedItem item) {
+        if (item instanceof PinnedAppItem) return ((PinnedAppItem) item).appRef.stableId();
+        if (item instanceof PinnedFolderItem) return folderKey(((PinnedFolderItem) item).id);
+        return null;
+    }
+
+    /** Where the top-level pin keyed {@code key} (an app's stable id, a folder's key) sits, or -1. */
+    public static int indexOf(@NonNull List<PinnedItem> stored, @NonNull String key) {
         for (int i = 0; i < stored.size(); i++) {
-            PinnedItem item = stored.get(i);
-            if (item instanceof PinnedAppItem
-                && stableId.equals(((PinnedAppItem) item).appRef.stableId())) return i;
+            if (key.equals(key(stored.get(i)))) return i;
         }
         return -1;
     }
@@ -35,7 +56,7 @@ public final class DeckPins {
      * shows there, or just after the deck's last pin for an index past them (the end of the store
      * when the deck shows none).
      *
-     * @param shown the stable ids of the pins the deck shows, in order
+     * @param shown the keys of the pins the deck shows, in order
      */
     public static int storeIndex(@NonNull List<PinnedItem> stored, @NonNull List<String> shown,
                                  int deckIndex) {
@@ -78,18 +99,65 @@ public final class DeckPins {
         return true;
     }
 
-    /** Takes the top-level pin {@code stableId} out; where it was, or -1 when it was not there. */
-    public static int remove(@NonNull List<PinnedItem> stored, @NonNull String stableId) {
-        int at = indexOf(stored, stableId);
+    /** Takes the top-level pin keyed {@code key} out; where it was, or -1 when it was not there. */
+    public static int remove(@NonNull List<PinnedItem> stored, @NonNull String key) {
+        int at = indexOf(stored, key);
         if (at >= 0) stored.remove(at);
         return at;
     }
 
     /** The Undo of {@link #remove}: back at {@code index}, unless it is back already. */
-    public static boolean restore(@NonNull List<PinnedItem> stored, @NonNull PinnedAppItem pin,
+    public static boolean restore(@NonNull List<PinnedItem> stored, @NonNull PinnedItem pin,
                                   int index) {
-        if (indexOf(stored, pin.appRef.stableId()) >= 0) return false;
+        String key = key(pin);
+        if (key == null || indexOf(stored, key) >= 0) return false;
         stored.add(DockDropPolicy.restoreIndex(index, stored.size()), pin);
         return true;
+    }
+
+    /**
+     * Puts {@code app} into the pin keyed {@code targetKey}: onto an app, the two become one folder
+     * in the target's place (the target first, as Home's folders and v1's dock row make them);
+     * onto a folder, it joins at the end. A top-level pin of the same app (one lifted off the
+     * deck) leaves its own place in the same change. Nothing changes unless the answer is
+     * {@link LauncherFolderMutator.AppendResult#APPLIED}.
+     *
+     * @param newFolderId the id a new folder takes
+     * @param title       the name a new folder takes
+     */
+    @NonNull
+    public static LauncherFolderMutator.AppendResult merge(@NonNull List<PinnedItem> stored,
+                                                           @NonNull String targetKey,
+                                                           @NonNull PinnedAppItem app,
+                                                           @NonNull String newFolderId,
+                                                           @NonNull String title) {
+        String appKey = app.appRef.stableId();
+        if (appKey.equals(targetKey)) return LauncherFolderMutator.AppendResult.DUPLICATE;
+        int at = indexOf(stored, targetKey);
+        if (at < 0) return LauncherFolderMutator.AppendResult.MISSING;
+        PinnedItem target = stored.get(at);
+        if (target instanceof PinnedFolderItem) {
+            PinnedFolderItem folder = (PinnedFolderItem) target;
+            if (folder.containsApp(app.appRef)) return LauncherFolderMutator.AppendResult.DUPLICATE;
+            if (folder.apps.size() >= PinnedFolderItem.MAX_APPS)
+                return LauncherFolderMutator.AppendResult.CAPACITY;
+            folder.apps.add(app);
+        } else if (target instanceof PinnedAppItem) {
+            PinnedFolderItem folder = new PinnedFolderItem(newFolderId, title);
+            folder.apps.add((PinnedAppItem) target);
+            folder.apps.add(app);
+            stored.set(at, folder);
+        } else {
+            return LauncherFolderMutator.AppendResult.MISSING;
+        }
+        remove(stored, appKey);
+        return LauncherFolderMutator.AppendResult.APPLIED;
+    }
+
+    /** Whether pin {@code target} can take {@code app} as a folder ({@link #merge}). */
+    public static boolean canMerge(@Nullable PinnedItem target, @NonNull PinnedAppItem app) {
+        if (target instanceof PinnedFolderItem) return ((PinnedFolderItem) target).canAdd(app.appRef);
+        return target instanceof PinnedAppItem
+            && !((PinnedAppItem) target).appRef.stableId().equals(app.appRef.stableId());
     }
 }

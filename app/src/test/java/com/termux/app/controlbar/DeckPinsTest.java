@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.launcher.data.LauncherFolderMutator;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
@@ -98,5 +99,48 @@ public class DeckPinsTest {
         List<PinnedItem> stored = new ArrayList<>(Arrays.asList(a));
         assertTrue(DeckPins.restore(stored, c, 5));
         assertEquals(Arrays.asList(a, c), stored);
+    }
+
+    @Test
+    public void aFolderIsShownAndMovedByItsKey() {
+        folder.apps.add(app("x"));
+        folder.apps.add(app("y"));
+        List<PinnedItem> stored = stored();
+        List<String> keys = Arrays.asList(id("a"), DeckPins.folderKey("f"), id("b"), id("c"));
+        assertEquals(DeckPins.folderKey("f"), DeckPins.key(folder));
+        assertTrue(DeckPins.move(stored, keys, 1, 3));
+        assertEquals(Arrays.asList(a, b, c, folder), stored);
+        assertEquals(3, DeckPins.remove(stored, DeckPins.folderKey("f")));
+        assertTrue(DeckPins.restore(stored, folder, 1));
+        assertEquals(Arrays.asList(a, folder, b, c), stored);
+    }
+
+    @Test
+    public void anAppDroppedOnAnAppMakesAFolderInTheTargetsPlace() {
+        List<PinnedItem> stored = stored();
+        assertEquals(LauncherFolderMutator.AppendResult.APPLIED,
+            DeckPins.merge(stored, id("b"), a, "n", "Folder"));
+        assertEquals(3, stored.size());
+        assertEquals(folder, stored.get(0));
+        PinnedFolderItem made = (PinnedFolderItem) stored.get(1);
+        assertEquals("n", made.id);
+        assertEquals(Arrays.asList(b, a), made.apps);
+        assertEquals(c, stored.get(2));
+    }
+
+    @Test
+    public void anAppJoinsAFolderAtTheEndAndNotTwice() {
+        folder.apps.add(app("x"));
+        List<PinnedItem> stored = stored();
+        assertEquals(LauncherFolderMutator.AppendResult.APPLIED,
+            DeckPins.merge(stored, DeckPins.folderKey("f"), app("d"), "n", "Folder"));
+        assertEquals(Arrays.asList(a, folder, b, c), stored);
+        assertEquals(2, folder.apps.size());
+        assertEquals(LauncherFolderMutator.AppendResult.DUPLICATE,
+            DeckPins.merge(stored, DeckPins.folderKey("f"), app("d"), "n", "Folder"));
+        assertEquals(LauncherFolderMutator.AppendResult.DUPLICATE,
+            DeckPins.merge(stored, id("a"), app("a"), "n", "Folder"));
+        assertFalse(DeckPins.canMerge(a, app("a")));
+        assertTrue(DeckPins.canMerge(folder, app("z")));
     }
 }
