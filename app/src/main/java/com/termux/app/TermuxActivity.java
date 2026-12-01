@@ -1998,7 +1998,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What a page asks of this window (ADR 0030): a field took or lost focus. */
     private final com.termux.app.page.PageHost mPageHost = new com.termux.app.page.PageHost() {
-        @Override public boolean linuxFieldsRaiseKeyboard() {
+        @Override public boolean fieldsRaiseKeyboard() {
             return mPreferences == null || mPreferences.isX11KeyboardFollowsTextEnabled();
         }
         @Override public void fieldFocusChanged(
@@ -40511,6 +40511,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
             return TermuxActivity.this.setKeyboardFormForCurrentPlace(form);
         }
+
+        @Override public boolean isKeyboardUp() { return mPageHost.keyboardUp(); }
+
+        @Override public boolean fieldsRaiseKeyboard() { return mPageHost.fieldsRaiseKeyboard(); }
 
         @Override public boolean showInAppKeyboard(boolean fromFocus) {
             // On the Display place the phone's own keyboard can be the keyboard, and it answers

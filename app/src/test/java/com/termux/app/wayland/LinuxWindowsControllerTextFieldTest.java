@@ -61,7 +61,7 @@ public class LinuxWindowsControllerTextFieldTest {
             @Override public boolean launcherKeyboard() { return true; }
             @Override public boolean lowerKeyboard() { lowers++; return true; }
             @Override public boolean keyboardUp() { return raises > lowers; }
-            @Override public boolean linuxFieldsRaiseKeyboard() { return followsText; }
+            @Override public boolean fieldsRaiseKeyboard() { return followsText; }
         };
         LinuxWindowsController.Host host = (LinuxWindowsController.Host) Proxy.newProxyInstance(
             LinuxWindowsController.Host.class.getClassLoader(),

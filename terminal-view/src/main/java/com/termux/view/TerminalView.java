@@ -5559,6 +5559,11 @@ public final class TerminalView extends View {
         mEmulator.onVisibilityChanged(visible);
     }
 
+    /** Whether the pane can be seen right now: the boolean that pauses kitty animation and feeds DECSET 2033. */
+    public boolean isPaneOnScreen() {
+        return mVisibleNow;
+    }
+
     /**
      * Set or clear one reason the pane cannot be seen ({@code HIDDEN_BY_*}), on top of the wall
      * ({@link #setWallPageOffScreen}) and the view's own visibility. Call it on change only.

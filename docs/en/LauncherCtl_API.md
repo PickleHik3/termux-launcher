@@ -155,6 +155,7 @@ destroyed and nothing has recreated it yet — not merely that another app is in
 | POST | `/v1/panes/{id}/focus` | Switch to the pane's window and focus it |
 | POST | `/v1/panes/{id}/resize` | Resize a pane opened through this API |
 | POST | `/v1/panes/{id}/write` | Type text into a pane opened through this API |
+| POST | `/v1/panes/{id}/text-field` | Tell the launcher a text field in the pane's program took or lost focus |
 | GET | `/v1/panes/{id}/text?lines=N` | Read the last `N` transcript lines of a pane opened through this API |
 | POST | `/v1/panes/{id}/wait` | Wait until a pane opened through this API shows a given text |
 | POST | `/v1/panes/{id}/close` | Close a pane opened through this API |
@@ -253,6 +254,21 @@ in, 0.1 to 0.9), `{"columns": 60}` (its width, against the nearest side-by-side 
 switches a window with an automatic layout other than `dwindle` to manual splits. A pane with no
 split of that kind to resize against is HTTP 409 `no_split`; a floating one is HTTP 409
 `pane_not_tiled`.
+
+`POST /v1/panes/{id}/text-field` takes `{"focused": true}` or `{"focused": false}` and answers
+`{"ok": true, "action": "raised"|"lowered"|"none"}`: a program that draws its own text fields in a
+pane (a web browser) says when one took or lost focus, and the launcher's keyboard follows, as it
+does for a text field in a Linux app. It works on any pane, owned or not, because it only moves the
+keyboard, and only for the pane that is focused and on screen: a pane on another Workspace or page,
+or one hidden behind Overview or a Linux window, answers `none`. `focused: true` raises the
+keyboard (`raised`) when "Auto keyboard" is on and the keyboard is not already up. `focused: false`
+lowers it (`lowered`) one main-thread turn later, only if a field raised it and nobody raised or
+lowered it by hand since, so a blur followed at once by a focus does not flicker. Focus moving to
+another pane, the pane being hidden, or its session ending forgets the field without lowering. A
+missing or non-boolean `focused` is HTTP 400 `bad_request`; an unknown id is HTTP 404
+`pane_not_found`. A launcher that predates the route answers its generic 404, so a caller treats any
+non-2xx as unsupported.
+
 `write` takes `{"text": "…", "enter": true}` (at most 16 KiB per call; `enter` appends a carriage
 return) and answers 409 `pane_not_running` once the shell has exited. `text` accepts `lines` from 1
 to 500 (default 60). An unknown id is HTTP 404 `pane_not_found`; a pane that could not be opened
@@ -283,7 +299,7 @@ run at once; a fifth is HTTP 429 `too_many_waits` until one of them answers. A c
 request to take as long as `timeout_ms` (`launcherctl pane wait` sets curl's own limit to match).
 
 Rate limits per minute: list 240, pane info 240, open 30, focus 120, resize 120, write 240,
-text 240, wait 240, close 60.
+text 240, wait 240, text-field 240, close 60.
 
 The shell client wraps all of this:
 
@@ -985,7 +1001,7 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | --- | ---: |
 | `POST /v1/apps/launch` | 30 |
 | `POST /v1/auth/rotate` | 5 |
-| `GET /v1/panes`, `GET /v1/panes/{id}`, `POST /v1/panes/{id}/write`, `GET /v1/panes/{id}/text`, `POST /v1/panes/{id}/wait` | 240 |
+| `GET /v1/panes`, `GET /v1/panes/{id}`, `POST /v1/panes/{id}/write`, `GET /v1/panes/{id}/text`, `POST /v1/panes/{id}/wait`, `POST /v1/panes/{id}/text-field` | 240 |
 | `POST /v1/panes`, `POST /v1/windows` | 30 |
 | `POST /v1/panes/{id}/focus`, `POST /v1/panes/{id}/resize`, `POST /v1/windows/{id}/focus` | 120 |
 | `POST /v1/panes/{id}/close`, `POST /v1/windows/{id}/close` | 60 |

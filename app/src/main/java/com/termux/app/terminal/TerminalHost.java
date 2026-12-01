@@ -167,6 +167,12 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     boolean showInAppKeyboard(boolean fromFocus);
 
+    /** Whether the user's keyboard is up now. */
+    default boolean isKeyboardUp() { return false; }
+
+    /** The "Auto keyboard" setting: whether a text field taking focus raises the keyboard. */
+    default boolean fieldsRaiseKeyboard() { return true; }
+
     /** Puts the in-app keyboard down, with the same distinction. */
     boolean hideInAppKeyboard(boolean fromFocus);
 
