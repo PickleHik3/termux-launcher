@@ -34,8 +34,43 @@ public class TopStatusBarTest {
         assertEquals(Math.round(44f * DENSITY), StatusPlacement.topBarHeightPx(DENSITY));
     }
 
+    /**
+     * The values pill along the bar's end, from the widest value's and the temperature's width at
+     * the reading's size (dp): the same ReadingDetail fit as the dock's, with the bar's own room.
+     */
+    private static float valuesPillPx(float widestDp, float weatherDp) {
+        float weather = ReadingGlyphLayout.weatherWidthPx(DENSITY, weatherDp * DENSITY);
+        return ReadingSpread.pillWidthPx(ControlBarView.READING_COMPACT_DP * DENSITY, DENSITY, weather, 1f,
+            ReadingPill.END_PAD_DP * DENSITY, ReadingDetail.valuePx(true, DENSITY, widestDp * DENSITY));
+    }
+
+    /** The pages pill of {@code pips} pips, each as wide as a number at the segments' size allows. */
+    private static float pagesPx(int pips) {
+        float cell = PageSegments.cellPx(8f * DENSITY, DENSITY);
+        return WindowPips.packedPx(pips, cell, ControlBarView.MARK_GAP_DP * DENSITY);
+    }
+
+    /**
+     * #493: in the top status bar values fit at 412 dp, beside the AI page and two Home pages.
+     * "100%" at 14.5 sp in tabular figures is about 36 dp; "-12°" about 30 dp (generous).
+     */
     @Test
-    public void itsLengthIsTheWindowLessASideMarginEachSide() {
+    public void valuesFitInTheTopBarAt412Dp() {
+        float bar = TopStatusBar.widthPx(412f * DENSITY, DENSITY);
+        assertTrue(TopStatusBar.showValues(true, valuesPillPx(36f, 30f), bar, pagesPx(3), DENSITY));
+        // Glyphs were asked for: none.
+        assertFalse(TopStatusBar.showValues(false, valuesPillPx(36f, 30f), bar, pagesPx(3), DENSITY));
+    }
+
+    /** Values are a wish: with many Home pages the pill falls back to its glyphs, the bar never grows. */
+    @Test
+    public void manyPagesLeaveTheTopBarItsGlyphs() {
+        float bar = TopStatusBar.widthPx(412f * DENSITY, DENSITY);
+        assertFalse(TopStatusBar.showValues(true, valuesPillPx(36f, 30f), bar, pagesPx(8), DENSITY));
+    }
+
+    @Test
+    public void itsLengthIsTheWindowLessASideMarginEachSideAt412Dp() {
         assertEquals((412f - 2f * TopStatusBar.SIDE_MARGIN_DP) * DENSITY, TopStatusBar.widthPx(412f * DENSITY, DENSITY), 1e-3f);
         assertEquals(0f, TopStatusBar.widthPx(10f, DENSITY), 0f);
     }
