@@ -96,6 +96,32 @@ public final class TerminalView extends View {
     private boolean mReportedFocus;
 
     /**
+     * How long a pane has to stay hidden before its program is told (DECSET 2033). Becoming visible
+     * is reported at once; the wait keeps a scrub across several Terl columns from flipping a
+     * program between its hidden and full frame rate.
+     */
+    static final long HIDDEN_REPORT_DWELL_MS = 200;
+
+    /** The pane is hidden by the Overview being fully open. */
+    public static final int HIDDEN_BY_OVERVIEW = 1;
+    /** The pane is hidden by a Linux window standing over the Terminal page. */
+    public static final int HIDDEN_BY_LINUX_WINDOW = 1 << 1;
+    /** The pane is hidden by its Terl column being wholly off screen. */
+    public static final int HIDDEN_BY_TERL_COLUMN = 1 << 2;
+
+    /** The {@code HIDDEN_BY_*} inputs that say the pane cannot be seen right now. */
+    private int mHiddenBy;
+    /** What the program was last told: 1 visible, 0 hidden, -1 nothing yet (a new session). */
+    private int mReportedVisible = -1;
+    /** The answer the latest update computed; the dwell reports it only if it is still hidden. */
+    private boolean mVisibleNow = true;
+    private boolean mHiddenReportPending;
+    private final Runnable mReportHidden = () -> {
+        mHiddenReportPending = false;
+        if (!mVisibleNow) sendVisibility(false);
+    };
+
+    /**
      * Whether this pane's cursor trail listener is turned on: the preference and the device's
      * power state, folded together by whoever installed the listener. Kept here rather than only
      * forwarded, so a listener installed after the policy already ran (a pane created mid-session)
@@ -893,6 +919,15 @@ public final class TerminalView extends View {
         if (mReportedFocus && mEmulator != null)
             mEmulator.onFocusChanged(false);
         mReportedFocus = false;
+        // Likewise the session leaving the view can no longer be seen through it, and the one
+        // arriving is told its state from scratch.
+        if (mHiddenReportPending) {
+            removeCallbacks(mReportHidden);
+            mHiddenReportPending = false;
+        }
+        if (mEmulator != null && mReportedVisible != 0)
+            mEmulator.onVisibilityChanged(false);
+        mReportedVisible = -1;
         mTermSession = session;
         mEmulator = null;
         updateKittyAnimationVisibility();
@@ -5462,7 +5497,9 @@ public final class TerminalView extends View {
      * coming back to its pane picks it up where it would have been.
      */
     private void updateKittyAnimationVisibility() {
-        boolean onScreen = !mWallOffScreen && isShown() && getWindowVisibility() == View.VISIBLE;
+        boolean onScreen = !mWallOffScreen && mHiddenBy == 0 && isShown()
+            && getWindowVisibility() == View.VISIBLE;
+        reportVisibility(onScreen);
         TerminalSession target = onScreen && mEmulator != null ? mTermSession : null;
         if (mKittyAnimatingSession != null && mKittyAnimatingSession != target) {
             TerminalEmulator emulator = mKittyAnimatingSession.getEmulator();
@@ -5478,6 +5515,44 @@ public final class TerminalView extends View {
             target.getEmulator().setTopRowProvider(() -> mTopRow);
             target.getEmulator().setKittyAnimationsVisible(true);
         }
+    }
+
+    /**
+     * Whether the program can be told its pane is visible (DECSET 2033), from the same boolean
+     * that pauses kitty animation. Visible is reported at once; hidden only once it has stayed
+     * hidden for {@link #HIDDEN_REPORT_DWELL_MS}, and a pending hidden report is dropped when the
+     * pane comes back. Repeats of the same answer write nothing, so several inputs changing in one
+     * frame give one report.
+     */
+    private void reportVisibility(boolean visible) {
+        mVisibleNow = visible;
+        if (visible) {
+            if (mHiddenReportPending) {
+                removeCallbacks(mReportHidden);
+                mHiddenReportPending = false;
+            }
+            if (mReportedVisible != 1) sendVisibility(true);
+        } else if (mReportedVisible != 0 && !mHiddenReportPending) {
+            mHiddenReportPending = true;
+            postDelayed(mReportHidden, HIDDEN_REPORT_DWELL_MS);
+        }
+    }
+
+    private void sendVisibility(boolean visible) {
+        if (mEmulator == null) return;
+        mReportedVisible = visible ? 1 : 0;
+        mEmulator.onVisibilityChanged(visible);
+    }
+
+    /**
+     * Set or clear one reason the pane cannot be seen ({@code HIDDEN_BY_*}), on top of the wall
+     * ({@link #setWallPageOffScreen}) and the view's own visibility. Call it on change only.
+     */
+    public void setPaneHiddenBy(int source, boolean hidden) {
+        int next = hidden ? (mHiddenBy | source) : (mHiddenBy & ~source);
+        if (next == mHiddenBy) return;
+        mHiddenBy = next;
+        updateKittyAnimationVisibility();
     }
 
     /**
