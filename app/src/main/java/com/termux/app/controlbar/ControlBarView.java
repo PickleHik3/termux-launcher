@@ -76,12 +76,15 @@ public final class ControlBarView extends View {
         default void onPinnedAppHeld(int index, @NonNull Rect cell) {
         }
 
-        /** A tap on the reading slot: the next reading. */
-        default void onReading() {
+        /**
+         * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
+         * when the status group's glyphs are shown ({@code glyph} is null where none was touched).
+         */
+        default void onReading(@Nullable ReadingKind glyph) {
         }
 
-        /** A hold on the reading slot, whose pill is {@code cell} in the bar: the card of every reading. */
-        default void onReadingHeld(@NonNull Rect cell) {
+        /** A hold on the reading slot, whose pill is {@code cell} in the bar: the status popover. */
+        default void onReadingHeld(@NonNull Rect cell, @Nullable ReadingKind glyph) {
         }
 
         /** A hold on the place badge (a Workspace's number and icon): its menu. */
@@ -462,6 +465,8 @@ public final class ControlBarView extends View {
     private static final int TOUCH_TOOL = 2;
     private static final int TOUCH_PINNED = 3;
     private static final int TOUCH_READING = 4;
+    /** The status glyph the touch on the reading slot went down on; null for none (#494). */
+    @Nullable private ReadingKind mReadingGlyph;
     private static final int TOUCH_BADGE = 5;
     /** The press began on the place badge. */
     private boolean mDownOnBadge;
@@ -1762,6 +1767,9 @@ public final class ControlBarView extends View {
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (!mReading.isEmpty() && mReading.contains(x, y)) {
                     mTouch = TOUCH_READING;
+                    // The glyph under the finger is the popover's tab (#494).
+                    mReadingGlyph = ReadingDrawer.glyphsShown(mReadingValue, mGlyphs)
+                        ? mReadingDrawer.glyphAt(x, y) : null;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
                     // Home's badge too: its tap opens the Workspace list (review of round 3).
@@ -1955,7 +1963,7 @@ public final class ControlBarView extends View {
                     mListener.onPinnedApp(mPinnedFirst + index);
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onReading();
+                    mListener.onReading(mReadingGlyph);
                 } else if (touch == TOUCH_BADGE && mListEnabled) {
                     // A tap on the Workspace chip opens the Workspace list, which stays for a tap.
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -2067,7 +2075,7 @@ public final class ControlBarView extends View {
         if (mTouch == TOUCH_READING) {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            mListener.onReadingHeld(readingCell());
+            mListener.onReadingHeld(readingCell(), mReadingGlyph);
             return;
         }
         if (mTouch != TOUCH_PINNED || mTouchIndex < 0) return;
@@ -2513,7 +2521,7 @@ public final class ControlBarView extends View {
             mListener.onListHeldOpen();
             return true;
         }
-        if (id == READING_NODE) mListener.onReading();
+        if (id == READING_NODE) mListener.onReading(null);
         else if (id >= APP_BASE) mListener.onPinnedApp(mPinnedFirst + id - APP_BASE);
         else if (id >= TOOL_BASE) mListener.onTool(mToolOrder.get(id - TOOL_BASE));
         else mListener.onMark(id);
@@ -2711,7 +2719,7 @@ public final class ControlBarView extends View {
             }
             if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && id == READING_NODE
                     && !mReading.isEmpty()) {
-                mListener.onReadingHeld(readingCell());
+                mListener.onReadingHeld(readingCell(), null);
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }
