@@ -258,7 +258,17 @@ public final class TerlGlassWear {
             if (granted != null) cover(glass, worn);
             routeChrome(glass, worn);
         } else if (glass != null) {
-            glass.undeclare(worn.element);
+            if (worn.samples && worn.anchor.isAttachedToWindow()) {
+                // No Live to ask for: the stored frame stands. It is still the wallpaper drawn, so
+                // the element is a Wallpaper surface in its layer, as the slabs are (ADR 0029).
+                Worn w = worn;
+                glass.declare(worn.element, Collections.singletonList(new GlassEntry(worn.element,
+                    worn.anchor, GlassKind.WALLPAPER, worn.priority, worn.layer, null,
+                    kind -> onGranted(w))), false);
+            } else {
+                // Nothing sampled (an opaque glass) or no view in the window: no entry.
+                glass.undeclare(worn.element);
+            }
             worn.covered.setEmpty();
             worn.refused = false;
             unrouteChrome(glass, worn.element);
