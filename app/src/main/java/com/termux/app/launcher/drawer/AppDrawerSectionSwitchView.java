@@ -58,6 +58,9 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     private static final int BODY_STROKE_ALPHA = 33;
     /** The selected capsule: a stronger wash of the same ink. */
     private static final int SELECTED_FILL_ALPHA = 56;
+    /** In Terl's capsule: the body a faint wash (no hairline), the lit segment the accent's tint. */
+    private static final int CAPSULE_BODY_ALPHA = 20;
+    private static final int CAPSULE_SELECTED_ALPHA = 66;
     /** The label that is not selected: the ink at 65%. */
     private static final int OTHER_LABEL_ALPHA = 0xA6;
     private static final int OPAQUE = 255;
@@ -76,6 +79,11 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
 
     @Nullable private Callbacks mCallbacks;
     @Nullable private InkSource mInkSource;
+    @Nullable private InkSource mAccentSource;
+    /** Inside Terl's one capsule: its sizes and the accent-lit segment. */
+    private boolean mCapsule;
+    private final AppDrawerSectionSwitchGeometry.Layout mProbe =
+        new AppDrawerSectionSwitchGeometry.Layout();
     @Nullable private AppDrawerSectionPager mPager;
     private float mPosition;
     private float mScaledDensity;
@@ -124,6 +132,31 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     public void setInkSource(@Nullable InkSource source) {
         mInkSource = source;
         invalidate();
+    }
+
+    /** The scheme accent the capsule's lit segment is tinted with; read at draw time. */
+    public void setAccentSource(@Nullable InkSource source) {
+        mAccentSource = source;
+        invalidate();
+    }
+
+    /**
+     * Stands inside Terl's one capsule: 44dp tall, the lit segment the accent's tint, the body a
+     * faint wash with no hairline of its own (the capsule has the rim). Off is the stacked switch.
+     */
+    public void setCapsuleStyle(boolean capsule) {
+        if (mCapsule == capsule) return;
+        mCapsule = capsule;
+        measureLabels();
+        requestLayout();
+        invalidate();
+    }
+
+    /** The width the switch takes under {@code capPx} (zero or less: no cap); no layout. */
+    public int widthForCap(int capPx) {
+        AppDrawerSectionSwitchGeometry.compute(mProbe, mLabelMeasured[0], mLabelMeasured[1],
+            mDensity, capPx, false, mCapsule);
+        return (int) Math.ceil(mProbe.width);
     }
 
     /** Follows {@code pager}'s position and settled section from now on. */
@@ -177,8 +210,9 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
         mText.setTextSize(AppDrawerSectionSwitchGeometry.TEXT_SP * mScaledDensity);
         for (int i = 0; i < 2; i++) mLabelMeasured[i] = mText.measureText(mLabels[i]);
         Paint.FontMetrics metrics = mText.getFontMetrics();
-        mBaseline = AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity * 0.5f
-            - (metrics.ascent + metrics.descent) * 0.5f;
+        float height = mCapsule ? AppDrawerSectionSwitchGeometry.CAPSULE_HEIGHT_DP
+            : AppDrawerSectionSwitchGeometry.HEIGHT_DP;
+        mBaseline = height * mDensity * 0.5f - (metrics.ascent + metrics.descent) * 0.5f;
         mLaidOut = false;
     }
 
@@ -208,7 +242,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     /** The geometry and the labels as drawn (ellipsized last, only when the cap shortened them). */
     private void solve(int cap, boolean rtl) {
         AppDrawerSectionSwitchGeometry.compute(mLayout, mLabelMeasured[0], mLabelMeasured[1],
-            mDensity, cap, rtl);
+            mDensity, cap, rtl, mCapsule);
         mText.setTextSize(AppDrawerSectionSwitchGeometry.TEXT_SP * mScaledDensity);
         for (int i = 0; i < 2; i++) {
             mShown[i] = mLayout.labelWidth[i] >= mLabelMeasured[i] ? mLabels[i]
@@ -229,7 +263,11 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
         int ink = mInkSource != null ? mInkSource.ink() : Color.WHITE;
         float inset = mStroke.getStrokeWidth() * 0.5f;
         float radius = layout.height * 0.5f;
-        if (!mGlassShown) {
+        if (mCapsule) {
+            mRect.set(0f, 0f, layout.width, layout.height);
+            mFill.setColor(withAlpha(ink, CAPSULE_BODY_ALPHA));
+            canvas.drawRoundRect(mRect, radius, radius, mFill);
+        } else if (!mGlassShown) {
             mRect.set(inset, inset, layout.width - inset, layout.height - inset);
             mFill.setColor(withAlpha(ink, BODY_FILL_ALPHA));
             canvas.drawRoundRect(mRect, radius, radius, mFill);
@@ -241,7 +279,12 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
             layout.capsuleTop, AppDrawerSectionSwitchGeometry.capsuleRight(layout, mPosition),
             layout.capsuleBottom);
         float capsuleRadius = (layout.capsuleBottom - layout.capsuleTop) * 0.5f;
-        mFill.setColor(withAlpha(ink, SELECTED_FILL_ALPHA));
+        int accent = mAccentSource != null ? mAccentSource.ink() : Color.TRANSPARENT;
+        if (mCapsule && Color.alpha(accent) != 0) {
+            mFill.setColor(ColorUtils.setAlphaComponent(accent, CAPSULE_SELECTED_ALPHA));
+        } else {
+            mFill.setColor(withAlpha(ink, SELECTED_FILL_ALPHA));
+        }
         canvas.drawRoundRect(mRect, capsuleRadius, capsuleRadius, mFill);
 
         mText.setTextSize(AppDrawerSectionSwitchGeometry.TEXT_SP * mScaledDensity);

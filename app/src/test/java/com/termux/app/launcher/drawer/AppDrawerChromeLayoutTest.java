@@ -245,15 +245,72 @@ public class AppDrawerChromeLayoutTest {
             100, bottom, 40, 2000, false, false, switchDown));
     }
 
-    /** The chips stand above the search bar at the bottom; the top keeps only its margin. */
-    @Test public void theSwitchAtTheBottomStandsAboveTheSearchBar() {
-        AppDrawerChromeLayout.Result r = sheet(true, true);
-        int search = Math.round(46f * 2f);
-        int gap = Math.round(8f * 2f);
-        assertEquals(0, r.switchTopPx);
-        assertEquals(40 + search + gap, r.switchBottomMarginPx);
+    /**
+     * Terl's sheet: one capsule (56dp, 12dp from the sheet's edges) holds the search and the
+     * switch, which stands inside it at its right end; the list ends 12dp above the capsule.
+     */
+    @Test public void theSheetsSwitchStandsInsideTheOneCapsule() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false));
+        assertTrue(r.capsule != null);
+        assertEquals(112, r.searchHeightPx);
+        assertEquals(1080 - 2 * 24, r.searchWidthPx);
+        assertEquals("12dp from the sheet's bottom, whatever the old inset", 24,
+            r.searchBottomMarginPx);
+        assertEquals(24, r.barLeftPx);
+        assertEquals(2000 - 24 - 112, r.barTopPx);
+        assertEquals("the switch is 44dp tall", 88, r.switchHeightPx);
+        assertEquals("centred in the capsule", 24 + 12, r.switchBottomMarginPx);
+        assertEquals("6dp in from the capsule's right end", 24 + 12, r.switchRightMarginPx);
         assertEquals(Math.round(12f * 2f), r.contentTopPx);
-        assertEquals(40 + search + Math.round(10f * 2f) + 100 + gap, r.foldBandPx);
+        assertEquals(24 + 112 + 24, r.contentBottomPx);
+        assertEquals(r.contentBottomPx, r.foldBandPx);
+        assertEquals(300, r.capsule.controlRightPx - r.capsule.controlLeftPx);
+        assertEquals(r.capsule.trailingReservePx(), 12 + 300 + 12);
+    }
+
+    /** The grid gains the old switch row: the band under it is smaller than the stack was. */
+    @Test public void theSheetsBandIsSmallerThanTheStackedControls() {
+        AppDrawerChromeLayout.Result stacked = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 32, 2000, false, false,
+                false));
+        AppDrawerChromeLayout.Result capsule = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 32, 2000, false, false,
+                true));
+        // The stack: inset, 46dp bar, 10dp, plus 40dp switch and 8dp above the bar.
+        int oldBand = 32 + 92 + 20 + 80 + 16;
+        assertTrue(capsule.contentBottomPx < oldBand);
+        assertTrue(capsule.contentBottomPx <= stacked.contentBottomPx + 80);
+    }
+
+    /** A query puts the round clear button where the switch stood. */
+    @Test public void aQueryPutsTheClearButtonInTheCapsule() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, true));
+        assertEquals(AppDrawerCapsuleLayout.Control.CLEAR, r.capsule.control);
+        assertEquals(88, r.capsule.controlRightPx - r.capsule.controlLeftPx);
+    }
+
+    /** Keyboard up: the capsule rides 12dp above the keyboard's top and the list ends above it. */
+    @Test public void theSheetsCapsuleRidesTheKeyboardsTop() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, 1200, 300, false));
+        assertEquals(2000 - 1200 + 24, r.searchBottomMarginPx);
+        assertEquals(1200 - 24 - 112, r.barTopPx);
+        assertTrue(2000 - r.contentBottomPx < r.barTopPx);
+    }
+
+    /** Before the first layout the height is unknown: margins from the bottom are already right. */
+    @Test public void theSheetsMarginsHoldBeforeTheFirstLayout() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 0, false, false,
+                true, 500, 300, false));
+        assertEquals(24, r.searchBottomMarginPx);
+        assertEquals(24 + 112 + 24, r.contentBottomPx);
+        assertEquals(0, r.barTopPx);
     }
 
     /** Without the bar at the bottom the switch stays at the top, as before. */
@@ -267,8 +324,8 @@ public class AppDrawerChromeLayoutTest {
 
     /**
      * Round 3: with the keyboard up the chips stood over the icons. Terl's sheet ends its list
-     * above the chips and the search, whatever the bottom inset (the prototype's column); v1's
-     * capsule still floats over a list that runs to the card's edge.
+     * above the capsule (the prototype's column); v1's capsule still floats over a list that runs
+     * to the card's edge.
      */
     @Test public void terlsSheetEndsTheListAboveItsChipsAndSearch() {
         AppDrawerChromeLayout.Result raised = AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(
