@@ -61,14 +61,30 @@ final class WindowPipDrawer {
      */
     void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
               float stripStart, float bandFrom, float bandTo, boolean rail, long carried) {
+        draw(canvas, rows, strip, stripStart, bandFrom, bandTo, rail, carried, true, 1f);
+    }
+
+    /**
+     * {@link #draw(Canvas, ControlBarRows, MarkStrip, float, float, float, boolean, long)}; without
+     * {@code chrome} the track and the focused pip's accent disc are left to the caller (the dock's
+     * move between Home and a Workspace draws one pill and one travelling thumb, {@link PlaceMorph})
+     * and the focused pip's content takes {@code litInk} (0..1) of the ink on the accent.
+     */
+    void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
+              float stripStart, float bandFrom, float bandTo, boolean rail, long carried, boolean chrome,
+              float litInk) {
         int n = Math.min(strip.count(), rows.marks.size());
         if (n == 0) return;
         float density = mKit.density;
         float height = PageSegments.heightPx(bandTo - bandFrom, density);
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
         // The track: one capsule behind every pip, as the Home pages' numbers stand on theirs.
-        set(mScratch, rail, stripStart + strip.cellStart(0), top, stripStart + strip.cellEnd(n - 1), top + height);
-        mKit.capsule.draw(canvas, mScratch, height / 2f, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+        if (chrome) {
+            set(mScratch, rail, stripStart + strip.cellStart(0), top, stripStart + strip.cellEnd(n - 1),
+                top + height);
+            mKit.capsule.draw(canvas, mScratch, height / 2f, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+        }
+        int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = WindowPips.onAccent(mKit.accent);
         TileMiniature tiles = rows.tiles;
         for (int i = 0; i < n; i++) {
@@ -79,13 +95,12 @@ final class WindowPipDrawer {
             set(mDisc, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
             float scale = WindowPips.scale(end - start, height, density);
             boolean carriedHere = mark.target == carried;
-            if (mark.lit || carriedHere) {
+            if ((mark.lit && chrome) || (carriedHere && !mark.lit)) {
                 mFill.setStyle(Paint.Style.FILL);
                 mFill.setColor(mark.lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.accent, 110));
                 canvas.drawOval(mDisc, mFill);
             }
-            int ink = mark.lit ? onAccent
-                : ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
+            int ink = !mark.lit ? idle : chrome ? onAccent : PillThumb.blend(idle, onAccent, litInk);
             if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * 0.45f));
             if (tiles == null || mark.tile < 0 || tiles.alone()) {
                 mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, WindowPips.GLYPH_DP * density * scale, ink);

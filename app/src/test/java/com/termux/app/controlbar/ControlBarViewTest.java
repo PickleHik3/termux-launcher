@@ -125,6 +125,33 @@ public class ControlBarViewTest {
         org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
     }
 
+    /**
+     * #489: Home to a Workspace is one dock changing height, not a swap: the move starts on its
+     * own clock, its rows ride the outline's top, it asks for no layout and it ends by itself.
+     */
+    @Config(sdk = Build.VERSION_CODES.Q)
+    @Test public void homeToAWorkspaceIsOneMoveThatEnds() {
+        activity.setContentView(view);
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1)));
+        view.setForm(ControlBarForm.TWO_ROWS);
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 120);
+        // The setup's Workspace to this Home was a move too: it is over once its time is up.
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(PlaceMorph.HEIGHT_MS,
+            java.util.concurrent.TimeUnit.MILLISECONDS);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        org.junit.Assert.assertFalse(view.placeMoving(now));
+
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 2)));
+        view.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(view.placeMoving(now));
+        org.junit.Assert.assertFalse(view.isLayoutRequested());
+        // The rows stand from the outline's top, which starts at Home's.
+        assertEquals(view.getHeight() - 120f, view.contentTopPx(), 1f);
+        org.junit.Assert.assertFalse(view.placeMoving(now + PlaceMorph.HEIGHT_MS));
+    }
+
     /** Mark {@code index}'s centre at mdpi: window pips are 28dp cells 2dp apart after the badge. */
     private float markX(int index) {
         return firstMarkLeft() + index * 30f + 14f;
