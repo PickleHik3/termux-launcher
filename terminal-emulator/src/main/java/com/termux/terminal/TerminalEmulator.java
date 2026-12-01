@@ -357,6 +357,14 @@ public final class TerminalEmulator {
      */
     private static final int DECSET_BIT_TOUCH_REPORTS = 1 << 20;
 
+    /**
+     * DECSET 2033 - visibility reports, the convention Ghostty, kitty and foot share. While it is
+     * set the program hears {@code CSI ? 999 ; 1 n} (potentially visible) or {@code ; 2 n} (not
+     * visible) when it is enabled and whenever {@link #onVisibilityChanged(boolean)} flips the
+     * answer; {@code CSI ? 998 n} asks for it once, mode or not.
+     */
+    private static final int DECSET_BIT_VISIBILITY_REPORTS = 1 << 21;
+
     /** {@link #sendTouchEvent} kinds: a pointer went down, moved, went up, or was cancelled. */
     public static final int TOUCH_DOWN = 0;
     public static final int TOUCH_MOVE = 1;
@@ -914,6 +922,8 @@ public final class TerminalEmulator {
                 return DECSET_BIT_COLOR_PREFERENCE_NOTIFICATIONS;
             case 2048:
                 return DECSET_BIT_IN_BAND_RESIZE_NOTIFICATIONS;
+            case 2033:
+                return DECSET_BIT_VISIBILITY_REPORTS;
             case 7727:
                 return DECSET_BIT_DICTATION_MARKS;
             case 5522:
@@ -1380,6 +1390,33 @@ public final class TerminalEmulator {
         }
     }
 
+    /** Whether the pane can be seen, as last told by {@link #onVisibilityChanged}; true until told. */
+    private boolean mViewVisible = true;
+
+    private static String visibilityReport(boolean visible) {
+        return visible ? "\033[?999;1n" : "\033[?999;2n";
+    }
+
+    /**
+     * The pane can or cannot be seen by the user (the view's single answer, shared with kitty
+     * animation pause). A program that enabled mode 2033 hears the change; nothing is written for
+     * a repeat of the same value or while the mode is off. The state belongs to the host, so a
+     * terminal reset keeps it.
+     */
+    public void onVisibilityChanged(boolean visible) {
+        if (mGhostty != null) {
+            flushBatchedOutput();
+            byte[] report = mGhostty.setVisible(visible);
+            mViewVisible = visible;
+            if (report != null) mSession.write(report, 0, report.length);
+            return;
+        }
+        boolean changed = visible != mViewVisible;
+        mViewVisible = visible;
+        if (changed && isDecsetInternalBitSet(DECSET_BIT_VISIBILITY_REPORTS))
+            mSession.write(visibilityReport(visible));
+    }
+
     public void sendPasteEvent(List<String> mimeTypes) {
         mKittyClipboard.pasteEvent(mimeTypes, System.currentTimeMillis(), mKittyClipboardHandler);
     }
@@ -1683,6 +1720,7 @@ public final class TerminalEmulator {
         {GhosttyNative.MODE_MOUSE_SGR_PIXELS, DECSET_BIT_MOUSE_PROTOCOL_SGR_PIXELS},
         {GhosttyNative.MODE_BRACKETED_PASTE, DECSET_BIT_BRACKETED_PASTE_MODE},
         {GhosttyNative.MODE_PASTE_EVENTS, DECSET_BIT_PASTE_EVENTS},
+        {GhosttyNative.MODE_REPORT_VISIBILITY, DECSET_BIT_VISIBILITY_REPORTS},
     };
 
     /** Where {@link #useGhosttyCore} reads {@link GhosttyCore#INPUT_PROPERTY} from; tests replace it. */
@@ -3124,6 +3162,10 @@ public final class TerminalEmulator {
                         // Extended Cursor Position (DECXCPR - http://www.vt100.net/docs/vt510-rm/DECXCPR). Page=1.
                         mSession.write(String.format(Locale.US, "\033[?%d;%d;1R", mCursorRow + 1, mCursorCol + 1));
                         break;
+                    case 998:
+                        // Visibility query, answered whether or not mode 2033 is set.
+                        mSession.write(visibilityReport(mViewVisible));
+                        break;
                     case 996:
                         // Color preference query, answered whether or not mode 2031 is set:
                         // "CSI ? 997 ; 1 n" for a dark default background, ";2" for a light one.
@@ -3344,6 +3386,11 @@ public final class TerminalEmulator {
                 // program that just asked does not have to wait for a resize to learn it.
                 if (setting)
                     sendInBandResizeReport();
+                break;
+            case 2033:
+                // Visibility reports. Every set reports the current state, even when already on.
+                if (setting)
+                    mSession.write(visibilityReport(mViewVisible));
                 break;
             case 7727:
                 // Dictation marks - setting bit is enough, the dictation code reads it.

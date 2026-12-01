@@ -202,6 +202,11 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
         return mHandle != 0 ? GhosttyNative.nativeSetColorScheme(mHandle, dark) : null;
     }
 
+    /** Say whether the pane can be seen; returns the 2033 report to write when it flipped under that mode, else null. */
+    byte[] setVisible(boolean visible) {
+        return mHandle != 0 ? GhosttyNative.nativeSetVisible(mHandle, visible) : null;
+    }
+
     /** The TERM the session exports, which XTGETTCAP TN answers with. */
     void setTerminfoName(String name) {
         if (mHandle != 0 && name != null && !name.isEmpty())
