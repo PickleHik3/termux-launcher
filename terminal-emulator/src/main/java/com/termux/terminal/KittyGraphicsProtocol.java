@@ -512,23 +512,39 @@ final class KittyGraphicsProtocol {
     }
 
     private static final class TempRoot {
-        static final String PATH = protocolTempRoot(System.getProperty("java.io.tmpdir"), System.getenv("TMPDIR"));
+        static final String PATH = protocolTempRoot(System.getProperty("java.io.tmpdir"), System.getenv("TMPDIR"), SHELL_DATA_DIR);
     }
+
+    /** Where the shell's paths ({@code $PREFIX}, {@code $HOME}) put the app's data: {@code /data/data/<package>}. */
+    private static final String SHELL_DATA_DIR = "/data/data";
 
     /**
      * {@link #protocolTempRoot()} from the app's cache directory (the app's {@code java.io.tmpdir},
-     * beside its {@code files}) and {@code $TMPDIR} as the fallback.
+     * beside its {@code files}) and {@code $TMPDIR} as the fallback. Android hands the app its
+     * directories as {@code /data/user/0/<package>}, a second mount of the tree every program in a
+     * pane names as {@code /data/data/<package>}; Ghostty compares paths, not files, so the root is
+     * given in the shell's form whenever {@code shellDataDir} holds the same directory.
      */
     @Nullable
-    static String protocolTempRoot(@Nullable String appCacheDir, @Nullable String tmpdir) {
+    static String protocolTempRoot(@Nullable String appCacheDir, @Nullable String tmpdir, @Nullable String shellDataDir) {
         File dir = null;
+        File shellForm = null;
         if (appCacheDir != null && !appCacheDir.isEmpty()) {
-            File parent = new File(appCacheDir).getParentFile();
-            if (parent != null) dir = new File(parent, "files");
+            File app = new File(appCacheDir).getParentFile();
+            if (app != null) {
+                dir = new File(app, "files");
+                if (shellDataDir != null) shellForm = new File(new File(shellDataDir, app.getName()), "files");
+            }
         }
-        if ((dir == null || !dir.isDirectory()) && tmpdir != null && !tmpdir.isEmpty()) dir = new File(tmpdir);
+        if ((dir == null || !dir.isDirectory()) && tmpdir != null && !tmpdir.isEmpty()) {
+            dir = new File(tmpdir);
+            shellForm = null;
+        }
         if (dir == null || !dir.isDirectory()) return null;
         try {
+            if (shellForm != null && shellForm.isDirectory()
+                && java.nio.file.Files.isSameFile(shellForm.toPath(), dir.toPath()))
+                return shellForm.getCanonicalPath();
             return dir.getCanonicalPath();
         } catch (IOException | SecurityException e) {
             return null;
