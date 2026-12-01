@@ -37,6 +37,14 @@ public class WindowPillTest {
     }
 
     @Test
+    public void theMinimizeGlyphIsADashOnTheCentreLine() throws Exception {
+        java.io.File file = new java.io.File("src/main/res/drawable/ic_pill_minimise.xml");
+        String xml = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue("a level dash at y=12 of 24", xml.contains("pathData=\"M7,12h10\""));
+        assertTrue(xml.contains("android:viewportHeight=\"24\""));
+    }
+
+    @Test
     public void theExpandedCapsuleHoldsMinimizeMaximizeCloseAndTheChevronInThatOrder() {
         WindowPill.Box capsule = WindowPill.expanded(WIDTH, D);
         assertEquals(40f * D, capsule.height(), EPS);

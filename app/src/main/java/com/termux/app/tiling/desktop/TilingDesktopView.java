@@ -2339,7 +2339,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether a window of this page is full screen: the page stands in the full room. */
         boolean mFullScreen;
         @NonNull private final FrameLayout mViewport;
-        @NonNull private final FrameLayout mStrip;
+        /** The windows' strip; it also draws the rest handles, so they move with it. */
+        @NonNull final FrameLayout mStrip;
         /** The page's own Floats, over its tiles and its New terminal. */
         @NonNull private final FrameLayout mFloatHost;
         @NonNull final FloatLayer mFloats;
@@ -2352,7 +2353,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             GlassAnchor.markCarrier(this);
             mViewport = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
             mViewport.setClipChildren(true);
-            mStrip = new com.termux.app.chrome.LiveBackdropFrameLayout(context);
+            mStrip = new com.termux.app.chrome.LiveBackdropFrameLayout(context) {
+                @Override
+                protected void dispatchDraw(Canvas canvas) {
+                    super.dispatchDraw(canvas);
+                    drawRestHandles(canvas);
+                }
+            };
             mStrip.setClipChildren(false);
             GlassAnchor.markCarrier(mStrip);
             mViewport.addView(mStrip, new LayoutParams(0, 0));
@@ -2460,37 +2467,32 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 e.getValue().setBayBox(bay == null || bay >= boxes.size() ? null : boxes.get(bay));
             }
             mEdges = edges;
-            invalidate();
+            mStrip.invalidate();
         }
 
         /** Hides the handles at rest while an edge is dragged (its own handle follows the finger). */
         void setHandlesShown(boolean shown) {
             if (mHandlesShown == shown) return;
             mHandlesShown = shown;
-            invalidate();
+            mStrip.invalidate();
         }
 
-        @Override
-        protected void dispatchDraw(Canvas canvas) {
-            super.dispatchDraw(canvas);
+        /**
+         * At rest, the thinnest pill in each gap between windows (2 x 32 dp): a grab handle. Drawn
+         * by the strip in its own coordinates, so it moves with the strip's slide and the viewport
+         * clips it as it clips the windows.
+         */
+        private void drawRestHandles(@NonNull Canvas canvas) {
             if (!mHandlesShown || mEdges.isEmpty() || mFullScreen) return;
-            // At rest, the thinnest pill in each gap between windows (2 x 32 dp): a grab handle.
-            LayoutParams viewport = (LayoutParams) mViewport.getLayoutParams();
-            float dx = viewport.leftMargin + mStrip.getTranslationX();
-            float dy = viewport.topMargin;
             float breadth = REST_HANDLE_BREADTH_DP * mDensity;
             float length = REST_HANDLE_LENGTH_DP * mDensity;
-            canvas.save();
-            canvas.clipRect(viewport.leftMargin, viewport.topMargin, viewport.leftMargin + viewport.width,
-                viewport.topMargin + viewport.height);
             for (Bays.Edge e : mEdges) {
-                float cx = (e.left + e.right) / 2f + dx;
-                float cy = (e.top + e.bottom) / 2f + dy;
+                float cx = (e.left + e.right) / 2f;
+                float cy = (e.top + e.bottom) / 2f;
                 float hw = (e.horizontal ? length : breadth) / 2f;
                 float hh = (e.horizontal ? breadth : length) / 2f;
                 canvas.drawRoundRect(cx - hw, cy - hh, cx + hw, cy + hh, breadth / 2f, breadth / 2f, mRestHandle);
             }
-            canvas.restore();
         }
 
         /**

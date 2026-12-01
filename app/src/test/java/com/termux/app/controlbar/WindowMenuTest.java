@@ -158,6 +158,68 @@ public class WindowMenuTest {
         assertEquals(Arrays.asList(1f / 3f, 0.5f, 2f / 3f, 1f), widths);
     }
 
+    private static com.termux.app.tiling.Bays.Shape shape(long[] ids, float... panes) {
+        return new com.termux.app.tiling.Bays.Shape(ids, panes, 0.6f);
+    }
+
+    @Test
+    public void aPaneTakingAThirdOfItsBayStandsAtAThird() {
+        // The gap between panes takes a little: a third is a touch under a third.
+        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
+            shape(new long[] {1, 2}, 0f, 0f, 0.32f, 1f, 0.34f, 0f, 1f, 1f));
+
+        assertEquals(1f / 3f, WindowMenu.sizeOf(bays, 1), 0f);
+        assertEquals(2f / 3f, WindowMenu.sizeOf(bays, 2), 0f);
+    }
+
+    @Test
+    public void aStackedPaneStandsAtItsShareOfTheHeight() {
+        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
+            shape(new long[] {1, 2}, 0f, 0f, 1f, 0.49f, 0f, 0.51f, 1f, 1f));
+
+        assertEquals(0.5f, WindowMenu.sizeOf(bays, 2), 0f);
+    }
+
+    @Test
+    public void aWholeBayIsFull() {
+        assertEquals(1f, WindowMenu.sizeOf(Arrays.asList(shape(new long[] {1}, 0f, 0f, 1f, 1f)), 1), 0f);
+    }
+
+    @Test
+    public void aSizeThatMatchesNoPresetIsNone() {
+        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
+            shape(new long[] {1, 2}, 0f, 0f, 0.4f, 1f, 0.42f, 0f, 1f, 1f));
+
+        assertEquals(WindowMenu.NO_SIZE, WindowMenu.sizeOf(bays, 1), 0f);
+    }
+
+    @Test
+    public void aPaneSplitBothWaysIsNone() {
+        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
+            shape(new long[] {1, 2, 3}, 0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 0.5f, 0.5f, 0.5f, 1f, 1f));
+
+        assertEquals(WindowMenu.NO_SIZE, WindowMenu.sizeOf(bays, 2), 0f);
+    }
+
+    @Test
+    public void aWindowInNoBayIsNone() {
+        assertEquals(WindowMenu.NO_SIZE, WindowMenu.sizeOf(Arrays.asList(shape(new long[] {1}, 0f, 0f, 1f, 1f)), 9),
+            0f);
+    }
+
+    @Test
+    public void theMenuCarriesTheSizeOfATileAndNoneForAFloat() {
+        TilingStack stack = stack();
+        long a = stack.open(SHELL);
+        stack.open(SHELL);
+        List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
+            shape(new long[] {a, a + 1}, 0f, 0f, 0.49f, 1f, 0.51f, 0f, 1f, 1f));
+
+        assertEquals(0.5f, WindowMenu.subjectOf(stack, a, false, null, bays).size, 0f);
+        stack.setFloat(a, true);
+        assertEquals(WindowMenu.NO_SIZE, WindowMenu.subjectOf(stack, a, false, null, bays).size, 0f);
+    }
+
     @Test
     public void anUnknownWindowHasNoMenu() {
         assertNull(WindowMenu.subjectOf(stack(), 42L, false));
