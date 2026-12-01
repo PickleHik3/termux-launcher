@@ -57,7 +57,7 @@ public class TerlEditModeSearchTest {
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
         assertEquals("GLOBAL", editModeHit("margin", "Margin").card);
-        assertEquals("WALLPAPER", editModeHit("dim", "Dim").card);
+        assertEquals("WALLPAPER", editModeHit("dim", "Dim behind windows").card);
         assertEquals("HOME", editModeHit("columns", "Columns").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom opacity").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom blur").card);
@@ -84,7 +84,7 @@ public class TerlEditModeSearchTest {
     @Test
     public void theNavigatorRoutesAHitToEditModeWithItsCardExtra() {
         FragmentActivity activity = Robolectric.buildActivity(FragmentActivity.class).get();
-        TerlSettingsSearch.Entry hit = editModeHit("opacity", "Workspace opacity");
+        TerlSettingsSearch.Entry hit = editModeHit("opacity", "Windows opacity");
         TerlSettingsNavigator.open(activity, hit);
         Intent started = shadowOf(activity).getNextStartedActivity();
         assertNotNull(started);

@@ -26835,7 +26835,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (isFinishing() || isDestroyed()) return;
             // The setup cards and the editor's card sheet never stand over each other.
             if (mSetupWizard != null) mSetupWizard.stepAsideForEditor();
-            mAppearance.open(com.termux.app.surfaces.EditorCard.forKey(section), place);
+            com.termux.app.surfaces.EditorCard card =
+                com.termux.app.surfaces.EditorCard.forKey(section);
+            // Under Terl there is one look editor: edit mode, on the card that matches.
+            if (isTerlDesktopOn())
+                mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(card));
+            else mAppearance.open(card, place);
             // The editor stands in its own layer, which the cursor's count does not watch.
             syncTrackpadSheet();
         };
@@ -27107,12 +27112,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyHomeWallpaperInPlace(choice.photo);
             }
 
+            // Under Terl the look shortcuts lead to edit mode's Global card, which holds the
+            // look and the icon pack.
             @Override public void onOpenLook() {
-                mAppearance.open();
+                if (isTerlDesktopOn()) mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(null));
+                else mAppearance.open();
             }
 
             @Override public void onOpenIcons() {
-                mAppearance.open();
+                if (isTerlDesktopOn()) mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(null));
+                else mAppearance.open();
             }
         };
     }
