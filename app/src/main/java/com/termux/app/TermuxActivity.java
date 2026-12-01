@@ -17109,7 +17109,41 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (store == null) return;
                 store.setWidgetColumns(PlaceOrientation.PORTRAIT,
                     Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, columns)));
-                applyWidgetGridPreference();
+                applyGridChangeRestorably();
+            }
+
+            // One grid for both orientations (ADR 0020 §12): the portrait one is the grid.
+            @Override public int rows() {
+                PlaceLayoutStore store = placeLayoutStore();
+                return store == null ? MIN_ROWS : store.widgetRows(PlaceOrientation.PORTRAIT);
+            }
+
+            @Override public void setRows(int rows) {
+                PlaceLayoutStore store = placeLayoutStore();
+                if (store == null) return;
+                store.setWidgetRows(PlaceOrientation.PORTRAIT,
+                    Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows)));
+                applyGridChangeRestorably();
+            }
+
+            @Override public int maxColumns() {
+                return mWidgetPaneController == null ? MAX_COLUMNS
+                    : Math.min(MAX_COLUMNS, mWidgetPaneController.gridCaps().maxColumns);
+            }
+
+            @Override public int maxRows() {
+                return mWidgetPaneController == null ? MAX_ROWS
+                    : Math.min(MAX_ROWS, mWidgetPaneController.gridCaps().maxRows);
+            }
+
+            /** The grid pass, its reflow kept so that stepping back or Revert restores the wall. */
+            private void applyGridChangeRestorably() {
+                if (mWidgetPaneController == null) {
+                    applyWidgetGridPreference();
+                } else {
+                    mWidgetPaneController.restorableGridChange(
+                        TermuxActivity.this::applyWidgetGridPreference);
+                }
             }
 
             @NonNull @Override public String labels() {

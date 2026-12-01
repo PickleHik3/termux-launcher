@@ -799,32 +799,7 @@ public final class LauncherWidgetRepository {
     private static LinkedHashMap<Integer, LauncherWidgetRecord> reflow(
             @NonNull Map<Integer, LauncherWidgetRecord> source,
             @NonNull WidgetGridDefinition next, @NonNull int[] pages) {
-        LinkedHashMap<Integer, LauncherWidgetRecord> relaid = new LinkedHashMap<>();
-        for (LauncherWidgetRecord record : source.values()) {
-            WidgetCellRect cell = record.cell;
-            int columnSpan = Math.min(cell.columnSpan(), next.columns);
-            int rowSpan = Math.min(cell.rowSpan(), next.rows);
-            int left = Math.max(0, Math.min(cell.left, next.columns - columnSpan));
-            int top = Math.max(0, Math.min(cell.top, next.rows - rowSpan));
-            WidgetCellRect kept = new WidgetCellRect(left, top, left + columnSpan, top + rowSpan);
-            int page = record.page;
-            List<LauncherWidgetRecord> onPage = recordsOnPage(relaid, page);
-            if (WidgetGridPlacementPolicy.canPlace(next, onPage, kept,
-                WidgetGridPlacementPolicy.IGNORE_NONE)) {
-                relaid.put(record.appWidgetId, record.withCell(kept));
-                continue;
-            }
-            WidgetGridPlacementPolicy.Result placement =
-                WidgetGridPlacementPolicy.findPlacement(next, onPage, columnSpan, rowSpan);
-            if (placement.outcome != WidgetGridPlacementPolicy.Outcome.PLACED) {
-                page = pages[0]++;
-                placement = WidgetGridPlacementPolicy.findPlacement(next,
-                    Collections.emptyList(), columnSpan, rowSpan);
-            }
-            if (placement.rect == null) return null;
-            relaid.put(record.appWidgetId, record.withPage(page).withCell(placement.rect));
-        }
-        return relaid;
+        return WidgetGridReflow.reflow(source, next, pages);
     }
 
     /**
