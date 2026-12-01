@@ -3359,6 +3359,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mGlass.setMemoryShort(false);
         // Live window residency: the rings are rebuilt around the place in front.
         if (mTilingDesktop != null) mTilingDesktop.onResume();
+        // Back in front: the Terl window in focus is seen, and what it wanted acknowledged (#488).
+        scheduleTerlMarks();
         mHomePress.onResume();
         // The wallpaper clock ticks only while the launcher is in front.
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(true);
@@ -16131,6 +16133,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneController = new com.termux.app.terminal.TerminalPaneController(
             new PaneHost(), paneHost, getLayoutInflater());
         mPaneController.setGeometryScheduler(mGeometry);
+        mPaneController.setPaneMarkListener(this::scheduleTerlMarks);
         mPaneController.setHomePageIds(() -> wallPages().homePageIdsForRepository());
         mPaneController.setHomeFloatGlass(new com.termux.app.terminal.TerminalPaneController.FloatGlass() {
             @Nullable @Override
@@ -33822,6 +33825,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public void attentionChanged() {
                     if (mPaneController != null) mPaneController.repaintLinuxPaneBorders();
+                    scheduleTerlMarks();
                 }
                 @Override public void offerForceClose(@NonNull String appName, @NonNull Runnable forceClose) {
                     com.termux.app.notice.AppNotice.undoable(TermuxActivity.this,
@@ -34762,6 +34766,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         java.util.HashSet<Integer> live = new java.util.HashSet<>(pids);
+        // Terl's shells are hosted floats: alive too, so their marks and phases are kept.
+        if (mPaneController != null) {
+            for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
+                for (TerminalSession shell : mPaneController.shellsOf(window)) {
+                    if (shell.getPid() > 0) live.add(shell.getPid());
+                }
+            }
+        }
         mShellPhases.retain(live);
         mAgentStatuses.retain(live);
         if (mPaneController != null) mPaneController.retainPaneAttention(live);
@@ -35231,6 +35243,89 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return emulator != null && emulator.isAlternateBufferActive();
     }
 
+    // ---- Terl window state marks (#488) ----------------------------------------------------------
+
+    /** Where Terl's windows read their state marks: their panes, and the Linux windows host. */
+    private final class TerlMarks implements com.termux.app.tiling.desktop.TilingDesktop.MarkSource {
+        @NonNull @Override
+        public com.termux.app.terminal.WindowStateMark shellMark(@NonNull TerminalSession shell) {
+            return mPaneController == null ? com.termux.app.terminal.WindowStateMark.NONE
+                : mPaneController.paneMark(shell);
+        }
+
+        @NonNull @Override public com.termux.app.terminal.WindowStateMark linuxMark(long linuxId) {
+            return mLinuxWindows != null && mLinuxWindows.asksForUser(linuxId)
+                ? com.termux.app.terminal.WindowStateMark.ATTENTION : com.termux.app.terminal.WindowStateMark.NONE;
+        }
+
+        @Override public void marksMayHaveChanged() {
+            scheduleTerlMarks();
+        }
+    }
+
+    private boolean mTerlMarksPending;
+    private final Runnable mTerlMarksRefresh = () -> {
+        mTerlMarksPending = false;
+        refreshTerlMarks();
+    };
+
+    /** One coalesced pass of {@link #refreshTerlMarks}, after the change that asked for it. */
+    void scheduleTerlMarks() {
+        if (mTilingDesktop == null || mTerlMarksPending) return;
+        mTerlMarksPending = true;
+        mShellActivityHandler.post(mTerlMarksRefresh);
+    }
+
+    /**
+     * The Terl window the user is looking at is acknowledged (what it asked for, a finish), by the
+     * rule focusing a pane on screen keeps; then every window's mark is read again and drawn.
+     */
+    private void refreshTerlMarks() {
+        if (mTilingDesktop == null) return;
+        TerminalSession seen = seenTerlShell();
+        if (seen != null && mPaneController != null) {
+            mShellPhases.markSeen(seen.getPid());
+            mPaneController.acknowledgePane(seen);
+        }
+        mTilingDesktop.refreshMarks();
+    }
+
+    /** The Terl shell the user is looking at: the launcher is in front and its window focused; or null. */
+    @Nullable
+    private TerminalSession seenTerlShell() {
+        return mTilingDesktop == null || !mIsVisible ? null : mTilingDesktop.seenShell();
+    }
+
+    /**
+     * Feeds Terl's shells to the phase tracker, as {@link #observeWindowPhases} feeds v1's windows:
+     * a command that went quiet after a stretch of work while unseen finishes its pane, one that
+     * stopped on a question asks for the user, and working again takes either back.
+     */
+    private void observeTerlPhases(long nowMs) {
+        if (mTilingDesktop == null || mPaneController == null) return;
+        TerminalSession seen = seenTerlShell();
+        for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
+            if (!com.termux.app.tiling.TilingHostedIds.isTilingWindow(window.hostedWidgetId())) continue;
+            for (TerminalSession shell : mPaneController.shellsOf(window)) {
+                int pid = shell.getPid();
+                if (pid <= 0) continue;
+                com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+                    mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(pid);
+                com.termux.app.statusbar.ShellPhaseTracker.Phase phase = mShellPhases.observe(pid, nowMs,
+                    isPaneWorking(shell, pid, nowMs), info != null, info != null && info.idle,
+                    () -> screenLooksLikeQuestion(shell), shell == seen);
+                Boolean finished = com.termux.app.terminal.WindowStateMark.finishedBy(phase);
+                if (finished != null) mPaneController.setPaneFinished(shell, finished);
+                Boolean asks = com.termux.app.terminal.WindowStateMark.asksBy(phase);
+                if (asks != null) {
+                    mPaneController.setPaneAttention(shell,
+                        com.termux.app.terminal.PaneAttention.Cause.QUESTION, asks);
+                }
+            }
+        }
+        scheduleShellPhaseJudgement();
+    }
+
     /**
      * Record output from {@code session} and schedule one coalesced refresh of the working
      * indication.
@@ -35268,6 +35363,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mShellActivityRefreshPending = false;
         // A shell's title or folder changed: the window headers say it (Terl).
         if (mTilingDesktop != null) mTilingDesktop.refreshHeaders();
+        // Terl's shells: a command that finished or stopped on a question while unseen marks its
+        // window (#488), judged as the window bar judges v1's.
+        observeTerlPhases(android.os.SystemClock.uptimeMillis());
         boolean labelPollOwed = mWindowLabelPollOwed;
         mWindowLabelPollOwed = false;
         com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
@@ -38666,6 +38764,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTilingDesktop = new com.termux.app.tiling.desktop.TilingDesktop(this, new TilingHost(),
             com.termux.app.tiling.TilingDesktopStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             useAs().showsHomePage());
+        mTilingDesktop.setMarkSource(new TerlMarks());
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         // The Workspaces end above the control bar, which stands on the accessory stack: the bar's

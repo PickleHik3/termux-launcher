@@ -9,7 +9,9 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
+import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.WindowMarkLook;
 
 import java.util.Map;
 
@@ -19,7 +21,8 @@ import java.util.Map;
  * TileMiniature}) with its window's tile filled and the others as faint outlines; a window alone
  * in the tiling, or one with no tile (minimised, floating), wears its app glyph instead. The
  * focused window's pip is filled with the accent, its content in the ink that reads on it; the
- * carried one is tinted with the accent; a minimised one is dimmed. Geometry is {@link WindowPips}'s;
+ * carried one is tinted with the accent; a minimised one is dimmed. A window's state (#488) stands
+ * on its pip's top right: a solid dot for needs attention, a ring for finished. Geometry is {@link WindowPips}'s;
  * nothing is allocated per frame.
  */
 final class WindowPipDrawer {
@@ -89,10 +92,39 @@ final class WindowPipDrawer {
             } else {
                 drawMiniature(canvas, tiles, mark.tile, scale, ink);
             }
-            // #488: a window's state mark (needs attention, finished) draws here, on the pip's
-            // top right: WindowPips.cornerMark(mDisc.left, mDisc.top, mDisc.right, mDisc.bottom, ...).
+            if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, scale);
         }
         mFill.setStyle(Paint.Style.FILL);
+    }
+
+    /**
+     * A window's state mark (#488) on its pip's top right ({@link WindowPips#cornerMark}): a solid
+     * amber dot when it needs attention, a green ring when it finished, each in a halo of the bar's
+     * backing so it stands off the pip's fill.
+     */
+    private void drawStateMark(@NonNull Canvas canvas, @NonNull WindowStateMark state, float scale) {
+        float density = mKit.density;
+        WindowPips.cornerMark(mDisc.left, mDisc.top, mDisc.right, mDisc.bottom, scale, density, mBox);
+        float cx = (mBox[0] + mBox[2]) / 2f;
+        float cy = (mBox[1] + mBox[3]) / 2f;
+        float r = (mBox[2] - mBox[0]) / 2f;
+        if (r <= 0f) return;
+        int backing = ColorUtils.setAlphaComponent(mKit.capsuleBacking, 255);
+        mFill.setStyle(Paint.Style.FILL);
+        mFill.setColor(backing);
+        canvas.drawCircle(cx, cy, r + WindowMarkLook.PIP_HALO_DP * density * scale, mFill);
+        int colour = WindowMarkLook.pipColour(state);
+        if (WindowMarkLook.pipSolid(state)) {
+            mFill.setColor(colour);
+            canvas.drawCircle(cx, cy, r, mFill);
+        } else {
+            float stroke = Math.min(r, WindowMarkLook.PIP_RING_DP * density * scale);
+            mFill.setStyle(Paint.Style.STROKE);
+            mFill.setStrokeWidth(stroke);
+            mFill.setColor(colour);
+            canvas.drawCircle(cx, cy, r - stroke / 2f, mFill);
+            mFill.setStyle(Paint.Style.FILL);
+        }
     }
 
     /**
