@@ -55,6 +55,22 @@ public class SynchronizedUpdateTest extends TerminalTestCase {
             && remaining <= TerminalEmulator.SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS);
     }
 
+    /**
+     * A frame carrying a picture over a slow link takes several hundred milliseconds; the hold must
+     * outlast it (Ghostty holds for a second), or the gap between frames is painted.
+     */
+    public void testHoldOutlastsASlowFrame() {
+        withTerminalSized(5, 3);
+        assertEquals(1000, TerminalEmulator.SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS);
+        enterString("\033[?2026h");
+        int before = mOutput.screenChanges;
+        enterString("abc");
+        assertTrue("Still held right after it began", mTerminal.isScreenUpdateHeld());
+        long remaining = mTerminal.screenUpdateHoldRemainingMillis();
+        assertTrue("Remaining=" + remaining, remaining > 800);
+        assertEquals("Nothing delivered before the hold runs out", before, mOutput.screenChanges);
+    }
+
     /** DECRQM: 1 while held, 2 once it is not. */
     public void testDecrqmReportsTheMode() {
         withTerminalSized(5, 3);
