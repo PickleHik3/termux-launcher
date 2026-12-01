@@ -1840,6 +1840,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         gestureMark = null;
         publishEditChanges();
         iconLiftSession = false;
+        syncNewPageCue(null);
         folderCarryId = 0;
         folderCarrySource = null;
         pane.hideWidgetEditOverlay();
@@ -2056,6 +2057,29 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * and it is the drop that keeps it.
      */
     private void watchPageEdge(@NonNull PageTurn turn, float rawX) {
+        watchEdgeBand(turn, rawX);
+        syncNewPageCue(turn);
+    }
+
+    /**
+     * The trailing edge's new-page cue for the drag {@code turn} (null: none under way): up while
+     * the drag is over the last page and may still make one past it, filled while the finger rests
+     * in that band. Only past the last page: the leading edge never makes a page.
+     */
+    private void syncNewPageCue(@Nullable PageTurn turn) {
+        int pages = widgets.repository().pageCount();
+        boolean offered = turn != null && !layoutLocked && turn.page == pages - 1
+            && canTurnTo(turn, pages, 1);
+        // Most renders have no drag and no cue: the layer is not made for them.
+        if (!offered && !newPageCueShown) return;
+        newPageCueShown = offered;
+        pane.widgetDragLayer().setNewPageCue(offered ? 1 : 0, offered && turn.edgeDirection > 0);
+    }
+
+    /** The drag layer is showing the new-page cue. */
+    private boolean newPageCueShown;
+
+    private void watchEdgeBand(@NonNull PageTurn turn, float rawX) {
         pane.getLocationOnScreen(paneLocation);
         float x = rawX - paneLocation[0];
         float band = dp(EDGE_BAND_DP);
@@ -2181,7 +2205,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!pane.widgetDragLayer().lift(cell, carried)) return false;
         if (liftOverlay != null && liftOverlay.isCarrying()) {
             // The overlay already carries the icon over the page's edge: one picture, not two.
-            pane.widgetDragLayer().setAlpha(0f);
+            pane.widgetDragLayer().setPictureHidden(true);
             dragLayerHidden = true;
         }
         cell.setTranslationX(0f);
@@ -2260,6 +2284,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void endMoveDrag(boolean canceled) {
+        syncNewPageCue(null);
         int over = edit.dropTarget;
         List<HomeDropTargets.Target> targets = dropKinds;
         hideDropTargets();
@@ -2724,7 +2749,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             new android.graphics.drawable.BitmapDrawable(pane.getResources(), bitmap);
         if (!overlay.carry(picture, bitmap.getWidth(), bitmap.getHeight(),
                 -bitmap.getWidth() / 2f, -bitmap.getHeight() / 2f, rawX, rawY)) return;
-        pane.widgetDragLayer().setAlpha(0f);
+        pane.widgetDragLayer().setPictureHidden(true);
         dragLayerHidden = true;
     }
 
@@ -2741,7 +2766,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (liftOverlay != null) liftOverlay.release();
         if (carriedCell != null) carriedCell.setAlpha(1f);
         carriedCell = null;
-        if (dragLayerHidden) pane.widgetDragLayer().setAlpha(1f);
+        if (dragLayerHidden) pane.widgetDragLayer().setPictureHidden(false);
         dragLayerHidden = false;
     }
 
@@ -3101,6 +3126,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void endCarry(float rawX, float rawY, boolean canceled) {
         CarryState state = carry;
         carry = null;
+        syncNewPageCue(null);
         if (state == null) return;
         pane.removeCallbacks(edgeFlip);
         state.turn.edgeDirection = 0;
@@ -3425,6 +3451,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private boolean endAppDrop(float rawX, float rawY, boolean canceled) {
         AppDropState state = appDrop;
         appDrop = null;
+        syncNewPageCue(null);
         if (state == null) return false;
         state.drop.follow(null);
         pane.removeCallbacks(edgeFlip);
@@ -3487,6 +3514,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         AppDropState state = appDrop;
         if (state == null) return;
         appDrop = null;
+        syncNewPageCue(null);
         state.drop.follow(null);
         leaveAppDropDock(state);
         pane.removeCallbacks(edgeFlip);
@@ -3503,6 +3531,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         CarryState state = carry;
         if (state == null) return;
         carry = null;
+        syncNewPageCue(null);
         pane.removeCallbacks(edgeFlip);
         pane.endCarry();
         pane.widgetDragLayer().setGhost(null, true);
@@ -3632,6 +3661,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // session end. Only a widget that is gone ends it here.
         restoreEditChrome();
         syncEditSession();
+        // A turn has moved the drag onto another page: the cue follows; a drag that ended takes it.
+        syncNewPageCue(dragTurn());
         host.onWidgetPageRendered();
     }
 
