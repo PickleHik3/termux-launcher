@@ -88,6 +88,31 @@ public final class DisplayKeys {
         return true;
     }
 
+    /**
+     * Whether the Display takes the phone's keyboard when it is the window in front, wherever it
+     * stands: {@code displayInFront} is the caller's (the wall's Display place, or Terl's Display
+     * window, which the wall does not lay out).
+     */
+    public boolean takesSystemKeyboardInFront(boolean displayInFront) {
+        return com.termux.app.x11.DisplayKeyboardRoute.decide(mHost.androidKeyboardEnabled(),
+            displayInFront, mDisplayServer.isRunning(),
+            mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isEnabled())
+            == com.termux.app.x11.DisplayKeyboardRoute.Target.SYSTEM_IME;
+    }
+
+    /**
+     * Raise or lower the phone's keyboard over the display's view for a layer over it that types
+     * (the command palette): the view keeps the focus, and what the keyboard commits is offered to
+     * the open layer before X ({@code LorieHost.textLeftForX}). False when there is no display view.
+     */
+    public boolean applySystemKeyboardForLayer(boolean show) {
+        com.termux.x11.LorieView display = displayView();
+        if (display == null) return false;
+        if (show) mHost.onSystemImeRequested();
+        display.setKeyboardVisible(show);
+        return true;
+    }
+
     /** The keyboard key, while the Display place takes the phone's keyboard. */
     public boolean toggleDisplaySystemKeyboard() {
         if (!displayTakesSystemKeyboard()) return false;

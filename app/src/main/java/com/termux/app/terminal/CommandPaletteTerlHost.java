@@ -35,9 +35,21 @@ public interface CommandPaletteTerlHost {
     /** Opens the drawer sheet (All apps). */
     default void openDrawer() { }
 
-    /** Whether a terminal window is in front: the terminal's own actions are offered then. */
-    default boolean terminalInFront() {
+    /**
+     * Whether the Terl desktop is on: every way into the palette then opens this one
+     * ({@link CommandPaletteDoor#presentation}).
+     */
+    default boolean desktopOn() {
         return false;
+    }
+
+    /**
+     * The kind of window in front: the terminal's own actions are offered over a terminal pane
+     * ({@link CommandPaletteDoor#offersTerminalRows}).
+     */
+    @NonNull
+    default CommandPaletteDoor.Front front() {
+        return CommandPaletteDoor.Front.OTHER;
     }
 
     /**

@@ -88,6 +88,10 @@ public final class SheetsController {
         /** A new activity half of each sheet's seam, made when that sheet is first built. */
         @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost();
         @NonNull com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost();
+        /** What the palette asks of the Terl desktop; the no-op one off Terl and in tests. */
+        @NonNull default com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() {
+            return com.termux.app.terminal.CommandPaletteTerlHost.NONE;
+        }
         @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost();
         @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost();
         /** The dock row the drawer choreographs with; null before it is made. */
@@ -551,6 +555,8 @@ public final class SheetsController {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
                 mHost.newCommandPaletteHost());
             mCommandPalette.setHomeHost(mHost.newPaletteHomeHost());
+            // Installed from the start, so every door knows whether Terl's one palette is the one.
+            mCommandPalette.setTerlHost(mHost.newPaletteTerlHost());
         }
         return mCommandPalette;
     }
@@ -957,6 +963,11 @@ public final class SheetsController {
         com.termux.app.terminal.TerminalCommandPaletteController palette =
             getCommandPaletteController();
         if (palette.isOpen()) return;
+        // Under Terl the control bar's palette, which raises (and lowers) its own keyboard.
+        if (palette.opensBarInstead(com.termux.app.terminal.CommandPaletteContext.HOME)) {
+            palette.openFromBar();
+            return;
+        }
         if (keyboardWasUp || !mHost.raiseInAppKeyboard()) {
             // Nothing raised (already up, or no in-app keyboard to raise): the palette alone.
             palette.showHomeOverlay(true);

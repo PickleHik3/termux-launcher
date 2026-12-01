@@ -36,6 +36,8 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     int floatingStyleReads;
     int drawerCloses;
     int sheetDismissals;
+    /** The shell behind asked for, as an unmatched ⏎ does before it writes there. */
+    int sessionAsks;
     int contactsRequests;
     /** Whether a wallpaper frost is there to lay (the stored frame). */
     boolean frostLays;
@@ -104,6 +106,7 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     }
 
     @Nullable @Override public TerminalSession currentSession() {
+        sessionAsks++;
         return null;
     }
 

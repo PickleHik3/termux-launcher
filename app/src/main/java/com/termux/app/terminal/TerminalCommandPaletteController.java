@@ -412,6 +412,8 @@ public final class TerminalCommandPaletteController
     @NonNull private CommandPaletteTerlHost mTerlHost = CommandPaletteTerlHost.NONE;
     /** The control bar's search raised its keyboard, which goes down again with the palette. */
     private boolean mTerlRaisedKeyboard;
+    /** What a door that opens the control bar's palette typed already, put in once it opens. */
+    @Nullable private String mBarInitialQuery;
     /** Global's look for this show while the control bar's search is open under Terl, else null. */
     @Nullable private CommandPaletteTerlHost.Material mTerlMaterial;
     /** The keyboard's glass, the palette's own outside the control bar's search. */
@@ -470,8 +472,15 @@ public final class TerminalCommandPaletteController
         toggle(CommandPaletteContext.TERMINAL);
     }
 
-    /** As {@link #toggle()}, opening with the row set for {@code where}. */
+    /**
+     * As {@link #toggle()}, opening with the row set for {@code where}; under Terl the control
+     * bar's palette, through its own door ({@link CommandPaletteDoor}).
+     */
     public void toggle(@NonNull CommandPaletteContext where) {
+        if (opensBarInstead(where)) {
+            toggleFromBar();
+            return;
+        }
         if (mOpen) {
             collapse();
             return;
@@ -487,6 +496,14 @@ public final class TerminalCommandPaletteController
     /** Installs what the control bar's search asks of the Terl desktop; null puts back the no-op. */
     public void setTerlHost(@Nullable CommandPaletteTerlHost host) {
         mTerlHost = host == null ? CommandPaletteTerlHost.NONE : host;
+    }
+
+    /**
+     * Whether a door asking for {@code where} opens the control bar's palette instead: under Terl
+     * there is one palette ({@link CommandPaletteDoor#redirectsToBar}).
+     */
+    public boolean opensBarInstead(@NonNull CommandPaletteContext where) {
+        return CommandPaletteDoor.redirectsToBar(mTerlHost.desktopOn(), where);
     }
 
     /** The control bar's search, its leader binding or the Super key: opens the palette, or puts it away. */
@@ -505,8 +522,14 @@ public final class TerminalCommandPaletteController
      * so it opens once the keyboard stands where it will be.
      */
     public void openFromBar() {
+        openFromBar(null);
+    }
+
+    /** As {@link #openFromBar()}, with {@code initialQuery} already typed when there is one. */
+    public void openFromBar(@Nullable String initialQuery) {
         // Open, or waiting a frame for the keyboard it raised: a second door changes nothing.
         if (mOpen || mTerlRaisedKeyboard) return;
+        mBarInitialQuery = initialQuery;
         if (!mTerlHost.raiseKeyboard()) {
             showFromBar(false);
             return;
@@ -520,9 +543,15 @@ public final class TerminalCommandPaletteController
 
     private void showFromBar(boolean raised) {
         mTerlRaisedKeyboard = raised;
+        String query = mBarInitialQuery;
+        mBarInitialQuery = null;
         show(CommandPaletteContext.CONTROL_BAR);
         // A palette that could not open must not leave its keyboard behind.
-        if (!mOpen) endTerlOverlay();
+        if (!mOpen) {
+            endTerlOverlay();
+            return;
+        }
+        if (query != null) appendText(query);
     }
 
     /** The palette closed: the keyboard the control bar's search raised goes down with it. */
@@ -540,6 +569,10 @@ public final class TerminalCommandPaletteController
      */
     public boolean openHomeWithTypedText(@NonNull String text) {
         if (!CommandPaletteHomeSet.opensOnTyped(mOpen, text)) return false;
+        if (opensBarInstead(CommandPaletteContext.HOME)) {
+            openFromBar(text);
+            return true;
+        }
         show(CommandPaletteContext.HOME);
         if (!mOpen) return false;
         appendText(text);
@@ -565,6 +598,10 @@ public final class TerminalCommandPaletteController
     public void showHomeOverlay(boolean keyboardWasUp) {
         // Already up: the pairing it opened with stands.
         if (mOpen) return;
+        if (opensBarInstead(CommandPaletteContext.HOME)) {
+            openFromBar();
+            return;
+        }
         mHomeOverlay.opened(keyboardWasUp);
         show(CommandPaletteContext.HOME);
         // A palette that could not open must not leave its keyboard behind.
@@ -580,6 +617,10 @@ public final class TerminalCommandPaletteController
      */
     public void openFromField(@Nullable String initialQuery, boolean withKeyboard) {
         if (mOpen) return;
+        if (opensBarInstead(CommandPaletteContext.HOME)) {
+            openFromBar(initialQuery == null || initialQuery.isEmpty() ? null : initialQuery);
+            return;
+        }
         String query = initialQuery == null ? "" : initialQuery;
         CommandPaletteHomeOverlay.FieldOpen how = CommandPaletteHomeOverlay.fieldOpen(withKeyboard,
             mHomeHost.isKeyboardUp());
@@ -638,7 +679,7 @@ public final class TerminalCommandPaletteController
             // The bar's search leads with the apps (CommandPaletteTerlSet, built per query); the
             // actions follow, the terminal's own only while a terminal is in front.
             mEntries.addAll(TerminalCommandPalette.buildToolEntries(mUiContext,
-                !mTerlHost.terminalInFront()));
+                !CommandPaletteDoor.offersTerminalRows(mTerlHost.front())));
             mEntries.addAll(TerminalCommandPalette.buildSessionEntries(mPaletteHost));
         } else if (where == CommandPaletteContext.HOME) {
             mEntries.addAll(CommandPaletteHomeSet.orderedForHome(
@@ -2738,7 +2779,8 @@ public final class TerminalCommandPaletteController
         // Home has no shell in front of the user to hand the query to, nor has the bar's search
         // with no terminal in front.
         if (mContext == CommandPaletteContext.HOME) return;
-        if (mContext == CommandPaletteContext.CONTROL_BAR && !mTerlHost.terminalInFront()) return;
+        if (mContext == CommandPaletteContext.CONTROL_BAR
+            && !CommandPaletteDoor.offersTerminalRows(mTerlHost.front())) return;
         if (command.isEmpty()) return;
         com.termux.terminal.TerminalSession session = mPaletteHost.currentSession();
         if (session == null) {
