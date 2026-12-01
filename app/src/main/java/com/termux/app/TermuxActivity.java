@@ -31836,7 +31836,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean isDisplayTypingTargetInFront(boolean wallOnDisplay) {
         return com.termux.app.x11.DisplayTypingTarget.inFront(wallOnDisplay,
-            mTilingDesktop == null ? null : mTilingDesktop.frontKind());
+            mTilingDesktop != null
+                && mTilingDesktop.frontKind() == com.termux.app.tiling.WindowKind.DISPLAY);
     }
 
     /**

@@ -1,9 +1,5 @@
 package com.termux.app.x11;
 
-import androidx.annotation.Nullable;
-
-import com.termux.app.tiling.WindowKind;
-
 /**
  * The one answer to "is a Display the typing target in front". The wall answers it with its
  * Display page; Terl has no such page, so there it is the kind of the window in front on the
@@ -17,10 +13,9 @@ public final class DisplayTypingTarget {
 
     /**
      * @param wallOnDisplayPage the wall rests on (or has committed to) its Display page
-     * @param terlFrontKind     the kind of the window in front under Terl; null off Terl or
-     *                          when the place in front has none
+     * @param terlFrontIsDisplay the window in front on Terl's desktop is a Display; false off Terl
      */
-    public static boolean inFront(boolean wallOnDisplayPage, @Nullable WindowKind terlFrontKind) {
-        return wallOnDisplayPage || terlFrontKind == WindowKind.DISPLAY;
+    public static boolean inFront(boolean wallOnDisplayPage, boolean terlFrontIsDisplay) {
+        return wallOnDisplayPage || terlFrontIsDisplay;
     }
 }
