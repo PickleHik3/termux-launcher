@@ -29955,6 +29955,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.setLanding(new com.termux.app.wall.WallLanding() {
             @Override public void landed(
                     @NonNull com.termux.app.page.PageKind page) {
+                // At rest the pill agrees with the page in front, whatever the commit read (#485).
+                if (mControlBar != null) mControlBar.onFrontChanged();
                 if (MotionLog.enabled) {
                     MotionLog.log("wall-page-settled", "page=" + page);
                     mMotionInvariantHandler.removeCallbacks(mMotionInvariantTick);
@@ -29986,6 +29988,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.page.PageKind page) {
                 // A page change by any other means puts the key's page bar away.
                 if (mPageBar != null) mPageBar.close();
+                // Onto or off the AI page: the bar's pages pill thumb sets off now (#485).
+                if (mControlBar != null) mControlBar.onFrontChanged();
                 // A landing still waiting for its post lands before the page changes again.
                 flushLandedFrameSettle();
                 // One window-bar refresh for the whole change, however many syncs ask.
@@ -31938,6 +31942,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The AI page (ADR 0043) from Settings, terl.conf or launcherctl: placed and laid out.
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_AI_PAGE.equals(key)) {
                 if (mPaneWallController != null) mPaneWallController.refreshPages();
+                // The bar's pages pill gains or drops the Assistant mark (#485).
+                if (mControlBar != null) mControlBar.onFrontChanged();
                 return;
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_X11_DISPLAY_AUTOSTART.equals(key)) {
@@ -38780,6 +38786,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }, windowId -> openEditMode(com.termux.app.editmode.EditModeDoor.WINDOWS)));
         mControlBar.setTintSource(this::controlBarTint);
+        // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
+        mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
+            @Override public boolean on() {
+                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+            }
+
+            @Override public boolean front() {
+                return mPaneWallController != null
+                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+            }
+
+            @Override public void show() {
+                if (on()) terlAiPageHost().goToPage();
+            }
+        });
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);
         if (v1DockBackdrop != null) releaseV1DockGlass(v1DockBackdrop);

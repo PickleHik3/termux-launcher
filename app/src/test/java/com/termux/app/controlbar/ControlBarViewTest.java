@@ -98,6 +98,30 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, 96);
     }
 
+    /**
+     * #485: on screen, Home's page in front changing in the same pill sets the accent thumb
+     * travelling there; a pill that changed (the AI page's Assistant mark came) stands it there.
+     */
+    @Test public void homesThumbTravelsToThePageInFrontAndStandsOnANewPill() {
+        activity.setContentView(view);
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 120);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        assertEquals(0, view.pillThumb().lit());
+        org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
+
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1)));
+        assertEquals(1, view.pillThumb().lit());
+        assertTrue(view.pillThumb().movingAt(now));
+        org.junit.Assert.assertFalse(view.pillThumb().movingAt(now + PillThumb.TRAVEL_MS));
+
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1, true, false)));
+        assertEquals(2, view.pillThumb().lit());
+        org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
+    }
+
     /** Mark {@code index}'s centre at mdpi: window pips are 28dp cells 2dp apart after the badge. */
     private float markX(int index) {
         return firstMarkLeft() + index * 30f + 14f;

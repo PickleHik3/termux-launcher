@@ -417,6 +417,12 @@ public final class ControlBarView extends View {
     @Nullable private ValueAnimator mPressAnimator;
     @Nullable private ValueAnimator mPageAnimator;
     @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
+    /** An app page settling after a swipe: emphasized decelerate (board "Motion", #485). */
+    @NonNull private final PathInterpolator mPageEase = new PathInterpolator(
+        CubicCurve.EMPHASIZED_DECELERATE.x1(), CubicCurve.EMPHASIZED_DECELERATE.y1(),
+        CubicCurve.EMPHASIZED_DECELERATE.x2(), CubicCurve.EMPHASIZED_DECELERATE.y2());
+    /** Home's pages pill's accent thumb (#485): it travels to the page in front. */
+    @NonNull private final PillThumb mPillThumb = new PillThumb();
     /** Reflections drawn: off under battery saver and the system's contrast asks. */
     private boolean mReflections = true;
     @NonNull private final BuiltinWidgetGlass.SystemWatch mSystemWatch;
@@ -517,7 +523,7 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
-        mMarks = new MarkDrawer(mKit);
+        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
@@ -584,6 +590,7 @@ public final class ControlBarView extends View {
         // Home and a Workspace are two states: the parts fade over the morph between them.
         boolean placeChanged = mRows == null || mRows.home != rows.home;
         if (placeChanged) snapshotForMorph();
+        moveThumb(mRows, rows);
         mRows = rows;
         if (placeChanged) retargetMorph(true);
         place();
@@ -593,6 +600,36 @@ public final class ControlBarView extends View {
     @Nullable
     ControlBarRows rows() {
         return mRows;
+    }
+
+    /**
+     * Home's page in front changed in the same pill: its thumb travels there on the emphasized
+     * curve, or cross-fades with animation off or reduced motion (#485). A new pill (Home came,
+     * a page or the AI page came or went) or a bar not on screen stands it there at once.
+     */
+    private void moveThumb(@Nullable ControlBarRows before, @NonNull ControlBarRows after) {
+        int lit = after.home ? after.litIndex() : -1;
+        boolean samePill = before != null && before.home && after.home
+            && before.marks.size() == after.marks.size()
+            && before.homePageMarks() == after.homePageMarks();
+        if (!samePill || !isAttachedToWindow() || getHeight() <= 0) {
+            mPillThumb.snap(lit);
+            return;
+        }
+        Context context = getContext();
+        boolean fade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
+            ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
+        long duration = PillThumb.durationMs(fade, com.termux.app.AnimationSpeed.multiplier(context));
+        if (mPillThumb.retarget(lit, android.view.animation.AnimationUtils.currentAnimationTimeMillis(),
+                fade, duration)) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    /** Home's pill thumb, for tests. */
+    @NonNull
+    PillThumb pillThumb() {
+        return mPillThumb;
     }
 
     /** The bar's shape; nothing happens when it is the one shown. */
@@ -1438,7 +1475,7 @@ public final class ControlBarView extends View {
                     // Home's numbered segments show only with more than one Home page.
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
-                    float cell = rows.home ? mMarks.segmentCellPx(rows.marks.size()) : pipCell();
+                    float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
                     mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
                     break;
                 case TOOLS:
@@ -1562,8 +1599,14 @@ public final class ControlBarView extends View {
         ControlBarRows rows = mRows;
         if (rows == null) return;
         mPlace.drawBadge(canvas, rows, mPlaceBacking);
-        if (rows.home) mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo);
-        else mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (rows.home) {
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now);
+            // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
+            if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
+        } else {
+            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried);
+        }
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
             readingRestT());
         if (mDeckShown) {
@@ -2264,7 +2307,7 @@ public final class ControlBarView extends View {
         if (animator != null) return animator;
         animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
-        animator.setInterpolator(mEase);
+        animator.setInterpolator(mPageEase);
         // The fraction, not the boxed value: a frame allocates nothing.
         animator.addUpdateListener(a -> {
             mPagePos = mPageFrom + (mPageTo - mPageFrom) * a.getAnimatedFraction();
@@ -2448,8 +2491,9 @@ public final class ControlBarView extends View {
         }
         if (id < 0 || id >= mStrip.count()) return null;
         ControlBarRows.Mark mark = rows.marks.get(id);
+        if (mark.isAssistant()) return context.getString(R.string.control_bar_assistant_page);
         if (mark.kind == null) {
-            return context.getString(R.string.control_bar_home_page, id + 1, rows.marks.size());
+            return context.getString(R.string.control_bar_home_page, (int) mark.target + 1, rows.homePageMarks());
         }
         String name = mark.name != null && !mark.name.isEmpty() ? mark.name : context.getString(kindLabel(mark.kind));
         return context.getString(mark.lit ? R.string.control_bar_window_focused : R.string.control_bar_window,

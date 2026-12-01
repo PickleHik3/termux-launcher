@@ -269,6 +269,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         };
     }
 
+    /**
+     * The AI page left of Home 1 (ADR 0043), as Home's pages pill shows it: the Assistant mark
+     * before 1 while it is on, lit while it is in front (#485).
+     */
+    public interface AiPage {
+        /** Whether the AI page is on. */
+        boolean on();
+
+        /** Whether the AI page is the page in front. */
+        boolean front();
+
+        /** Goes to the AI page. */
+        void show();
+    }
+
     /** What the bar needs from the activity; at most a handful of methods. */
     public interface Host {
         /** How many Home pages there are. */
@@ -358,6 +373,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setGestureWatch(@Nullable GestureWatch watch) {
         mWatch = watch;
     }
+
+    /** The AI page Home's pages pill reads; null for none. The next front change shows it. */
+    public void setAiPage(@Nullable AiPage aiPage) {
+        mAiPage = aiPage;
+    }
+
+    @Nullable private AiPage mAiPage;
 
     /** How many marks the bar shows now. */
     public int markCount() {
@@ -970,7 +992,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private ControlBarFront front() {
         Place place = mDesktop.front();
-        if (place.isHome()) return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront());
+        if (place.isHome()) {
+            AiPage aiPage = mAiPage;
+            boolean ai = aiPage != null && aiPage.on();
+            return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai,
+                ai && aiPage.front());
+        }
         List<ControlBarFront.Window> windows = new ArrayList<>();
         for (TilingWindow window : mDesktop.frontWindows()) {
             windows.add(new ControlBarFront.Window(window.id(), window.kind(), window.name(), window.isMinimised()));
@@ -988,7 +1015,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (rows == null || index < 0 || index >= rows.marks.size()) return;
         long target = rows.marks.get(index).target;
         if (rows.home) {
-            mHost.showHomePage((int) target);
+            if (rows.marks.get(index).isAssistant()) {
+                if (mAiPage != null) mAiPage.show();
+            } else {
+                mHost.showHomePage((int) target);
+            }
             onFrontChanged();
         } else {
             mDesktop.focusWindow(target);
