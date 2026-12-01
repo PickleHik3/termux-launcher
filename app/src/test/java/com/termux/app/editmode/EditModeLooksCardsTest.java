@@ -436,7 +436,7 @@ public class EditModeLooksCardsTest {
     @Test public void withChangesTheTickCountsAndEachGlyphIsNamed() {
         controller.open(Card.HOME);
         idle();
-        View five = find(layer, "5");
+        View five = find(layer, "More columns");
         assertNotNull(five);
         five.performClick();
         idle();
