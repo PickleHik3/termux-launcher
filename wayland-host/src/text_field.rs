@@ -4,8 +4,107 @@
 //! it; `android::text_input` speaks the protocol and feeds it.
 
 /// The longest text one `commit_string` or `preedit_string` carries: a Wayland message is at
-/// most 4096 bytes, header and length included. Longer texts from the launcher are dropped.
+/// most 4096 bytes, header and length included. Longer typed text goes in several
+/// `commit_string` + `done` cycles ([`split_text`]); a longer preedit is cut ([`truncate_text`]).
 pub const MAX_TEXT_BYTES: usize = 4000;
+
+/// One text input's protocol state: what its app sent, what the last `commit` applied, and the
+/// serial `done` carries back. Pure, so `cargo test` covers the enter, leave and commit rules.
+#[derive(Debug, Default)]
+pub struct InputState {
+    /// Commits the client sent, entered or not: `done` carries it back.
+    pub serial: u32,
+    pub pending: Pending,
+    pub state: Committed,
+    /// `enter` was sent for the current focus.
+    pub entered: bool,
+}
+
+impl InputState {
+    pub fn new(entered: bool) -> Self {
+        InputState { entered, ..InputState::default() }
+    }
+
+    pub fn enter(&mut self) {
+        self.entered = true;
+    }
+
+    /// A text input that left is disabled until its app enables it again.
+    pub fn leave(&mut self) {
+        self.entered = false;
+        self.state = Committed::default();
+        self.pending = Pending::default();
+    }
+
+    /// The app's `commit`. Counted even while not entered, so `done` stays in step with the app;
+    /// requests between leave and the next enter are ignored, as the protocol says. Returns None
+    /// when not entered, else whether this commit enabled the text input (again).
+    pub fn commit(&mut self) -> Option<bool> {
+        self.serial = self.serial.wrapping_add(1);
+        let pending = std::mem::take(&mut self.pending);
+        if !self.entered {
+            return None;
+        }
+        let renewed = pending.enable == Some(true);
+        self.state.apply(pending);
+        Some(renewed)
+    }
+
+    /// Whether the launcher may type into this text input.
+    pub fn is_active(&self) -> bool {
+        self.entered && self.state.enabled
+    }
+
+    /// The field this text input is for the launcher, as window `window`'s.
+    pub fn field(&self, window: i64) -> Option<Field> {
+        self.is_active().then(|| Field { window, hint: self.state.hint, purpose: self.state.purpose })
+    }
+}
+
+/// `text` cut into pieces of at most `max` bytes, never inside a code point and, where a piece
+/// has room to give, not between a character and the combining mark, joiner or variation selector
+/// that goes with it. A `max` below 4 bytes is taken as 4.
+pub fn split_text(text: &str, max: usize) -> Vec<&str> {
+    let max = max.max(4);
+    let mut pieces = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        if rest.len() <= max {
+            pieces.push(rest);
+            break;
+        }
+        let mut at = floor_boundary(rest, max);
+        // Keep a cluster whole: step back while the piece would end inside one.
+        let mut back = at;
+        while back > 0 {
+            let next_continues = rest[back..].chars().next().map_or(false, continues_cluster);
+            let after_joiner = rest[..back].chars().next_back() == Some('\u{200D}');
+            if !next_continues && !after_joiner {
+                break;
+            }
+            back = floor_boundary(rest, back - 1);
+        }
+        // A cluster longer than the piece is cut at the byte limit instead.
+        if back > 0 {
+            at = back;
+        }
+        pieces.push(&rest[..at]);
+        rest = &rest[at..];
+    }
+    pieces
+}
+
+/// `text` cut to at most `max` bytes at a code point boundary.
+pub fn truncate_text(text: &str, max: usize) -> &str {
+    &text[..floor_boundary(text, max)]
+}
+
+/// Whether `c` belongs with the character before it: a combining mark, a joiner, a variation
+/// selector or an emoji skin tone.
+fn continues_cluster(c: char) -> bool {
+    matches!(c as u32,
+        0x0300..=0x036F | 0x200D | 0xFE00..=0xFE0F | 0x1F3FB..=0x1F3FF | 0x20D0..=0x20FF)
+}
 
 /// What a text input sends before its next `commit`; `commit` applies it whole.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -281,5 +380,156 @@ mod tests {
         assert_eq!(utf16_to_byte("aé😀", 4), 7);
         assert_eq!(utf16_to_byte("aé😀", 9), 7);
         assert_eq!(utf16_to_byte("abc", -1), -1);
+    }
+
+    // The dispatch rules of `android::text_input`, on the pure state it feeds.
+
+    /// What the launcher hears for one window after a commit, as `text_input_changed` works it out.
+    fn hear(t: &mut FieldTracker, input: &InputState, renewed: bool) -> (Option<i64>, Option<Field>) {
+        t.update(input.field(5), renewed)
+    }
+
+    #[test]
+    fn a_text_input_made_while_its_client_is_focused_starts_entered() {
+        assert!(InputState::new(true).entered);
+        assert!(!InputState::new(false).entered);
+    }
+
+    #[test]
+    fn enabling_after_enter_tells_the_launcher_the_field() {
+        let mut input = InputState::new(false);
+        let mut t = FieldTracker::default();
+        input.enter();
+        input.pending.enable = Some(true);
+        input.pending.content = Some((0x80, 8));
+        let renewed = input.commit().unwrap();
+        assert!(renewed);
+        assert_eq!(hear(&mut t, &input, renewed), (None, Some(Field { window: 5, hint: 0x80, purpose: 8 })));
+    }
+
+    #[test]
+    fn leaving_disables_the_field_until_the_app_enables_it_again() {
+        let mut input = InputState::new(true);
+        let mut t = FieldTracker::default();
+        input.pending.enable = Some(true);
+        let renewed = input.commit().unwrap();
+        hear(&mut t, &input, renewed);
+        input.pending.content = Some((1, 2));
+        input.leave();
+        assert!(!input.entered);
+        assert_eq!(input.state, Committed::default());
+        assert_eq!(input.pending, Pending::default());
+        assert_eq!(hear(&mut t, &input, false), (Some(5), None));
+        input.enter();
+        assert_eq!(hear(&mut t, &input, false), (None, None));
+    }
+
+    #[test]
+    fn disabling_tells_the_launcher_the_field_left() {
+        let mut input = InputState::new(true);
+        let mut t = FieldTracker::default();
+        input.pending.enable = Some(true);
+        let renewed = input.commit().unwrap();
+        hear(&mut t, &input, renewed);
+        input.pending.enable = Some(false);
+        let renewed = input.commit().unwrap();
+        assert!(!renewed);
+        assert_eq!(hear(&mut t, &input, renewed), (Some(5), None));
+    }
+
+    #[test]
+    fn enable_and_disable_in_one_commit_tell_nothing() {
+        let mut input = InputState::new(true);
+        let mut t = FieldTracker::default();
+        input.pending.enable = Some(true);
+        input.pending.enable = Some(false);
+        let renewed = input.commit().unwrap();
+        assert!(!renewed);
+        assert!(!input.is_active());
+        assert_eq!(hear(&mut t, &input, renewed), (None, None));
+    }
+
+    #[test]
+    fn the_done_serial_counts_every_commit_even_those_made_while_not_entered() {
+        let mut input = InputState::new(false);
+        input.pending.enable = Some(true);
+        assert_eq!(input.commit(), None);
+        assert!(!input.state.enabled, "a commit while not entered applies nothing");
+        assert_eq!(input.commit(), None);
+        input.enter();
+        assert_eq!(input.commit(), Some(false));
+        assert_eq!(input.serial, 3);
+    }
+
+    #[test]
+    fn requests_sent_while_not_entered_do_not_survive_into_the_next_enter() {
+        let mut input = InputState::new(true);
+        input.pending.enable = Some(true);
+        input.leave();
+        input.enter();
+        input.commit();
+        assert!(!input.is_active());
+    }
+
+    #[test]
+    fn short_text_is_one_piece() {
+        assert_eq!(split_text("hello", 4000), vec!["hello"]);
+        assert!(split_text("", 4000).is_empty());
+    }
+
+    #[test]
+    fn long_text_splits_into_pieces_that_rejoin_to_the_text() {
+        let text = "ab".repeat(5000);
+        let pieces = split_text(&text, MAX_TEXT_BYTES);
+        assert!(pieces.len() >= 3);
+        assert!(pieces.iter().all(|p| p.len() <= MAX_TEXT_BYTES));
+        assert_eq!(pieces.concat(), text);
+    }
+
+    #[test]
+    fn a_split_never_lands_inside_a_code_point() {
+        // 3-byte characters against a 4-byte limit: every cut would land inside one at 4.
+        let text = "€".repeat(40);
+        let pieces = split_text(&text, 4);
+        assert!(pieces.iter().all(|p| p.len() <= 4 && !p.is_empty()));
+        assert_eq!(pieces.concat(), text);
+        // 4-byte emoji at the 4000 limit.
+        let text = format!("a{}", "😀".repeat(2000));
+        let pieces = split_text(&text, MAX_TEXT_BYTES);
+        assert!(pieces.iter().all(|p| p.len() <= MAX_TEXT_BYTES));
+        assert_eq!(pieces.concat(), text);
+    }
+
+    #[test]
+    fn a_split_keeps_a_combining_mark_with_its_letter() {
+        // "ee\u{301}": the accent must not start a piece.
+        let text = "aaae\u{301}aaa";
+        let pieces = split_text(text, 4);
+        assert_eq!(pieces.concat(), text);
+        assert!(pieces.iter().all(|p| !p.starts_with('\u{301}')), "{pieces:?}");
+    }
+
+    #[test]
+    fn a_split_keeps_a_joined_emoji_together_when_it_fits() {
+        let family = "👨\u{200D}👩";
+        let text = format!("ab{family}cd");
+        let pieces = split_text(&text, 12);
+        assert_eq!(pieces.concat(), text);
+        assert!(pieces.iter().any(|p| p.contains(family)), "{pieces:?}");
+    }
+
+    #[test]
+    fn a_cluster_longer_than_a_piece_is_still_cut() {
+        let text = format!("a{}", "\u{301}".repeat(10));
+        let pieces = split_text(&text, 8);
+        assert!(pieces.iter().all(|p| p.len() <= 8));
+        assert_eq!(pieces.concat(), text);
+    }
+
+    #[test]
+    fn a_long_preedit_is_cut_at_a_boundary() {
+        assert_eq!(truncate_text("abc", 10), "abc");
+        assert_eq!(truncate_text("aé", 2), "a");
+        assert_eq!(truncate_text("😀😀", 5), "😀");
     }
 }
