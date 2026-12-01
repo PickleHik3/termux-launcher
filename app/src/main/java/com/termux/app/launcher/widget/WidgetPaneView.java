@@ -758,6 +758,11 @@ public final class WidgetPaneView extends FrameLayout
         boolean dragTurnsPages();
         /** Turns the page under the drag: +1 the next page, -1 the previous one. */
         void turnDragPage(int direction);
+        /**
+         * A second finger tapped at ({@code rawX}, {@code rawY}) on screen while the drag is held:
+         * the item there joins the carry, or leaves it ({@link HomeMultiPick}).
+         */
+        default void tapDuringDrag(float rawX, float rawY) { }
     }
 
     @Nullable private DragPager dragPager;
@@ -768,6 +773,7 @@ public final class WidgetPaneView extends FrameLayout
      */
     private int pagingFingers;
     private final DragPageSwipe dragSwipe = new DragPageSwipe();
+    private final int[] tapAt = new int[2];
     @Nullable private VelocityTracker dragSwipeVelocity;
 
     public void setDragPager(@Nullable DragPager value) { dragPager = value; }
@@ -850,6 +856,12 @@ public final class WidgetPaneView extends FrameLayout
                 if (id < 0 || id >= 32 || (pagingFingers & (1 << id)) == 0) return false;
                 pagingFingers &= ~(1 << id);
                 if (dragSwipe.tracking() && dragSwipe.pointerId() == id) {
+                    float x = event.getX(index), y = event.getY(index);
+                    if (dragSwipe.isTap(x, y, touchSlop) && dragPager != null
+                        && dragTurnsPages()) {
+                        getLocationOnScreen(tapAt);
+                        dragPager.tapDuringDrag(tapAt[0] + x, tapAt[1] + y);
+                    }
                     float velocityX = 0f;
                     if (dragSwipeVelocity != null) {
                         dragSwipeVelocity.addMovement(event);

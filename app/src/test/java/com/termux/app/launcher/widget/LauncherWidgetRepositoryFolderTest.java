@@ -328,4 +328,38 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(4, new JSONObject(memory.value).getInt("version"));
     }
 
+    @Test public void anAppCarriedOutOfATwoAppFolderGoesBackAndTheFolderReturns() {
+        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = wall(memory);
+        LauncherWidgetRecord folder = repository.mergeIntoFolder(-1, -2, "Folder");
+        assertNotNull(folder);
+        LauncherWidgetRecord placed = repository.removeFromFolder(folder.appWidgetId,
+            MAPS.stableId(), 0);
+        assertNotNull(placed);
+        assertTrue("dissolved into Clock's icon", repository.get(folder.appWidgetId).isApp());
+
+        assertTrue(repository.restoreFolder(folder, placed.appWidgetId, MAPS.stableId()));
+        LauncherWidgetRecord back = repository.get(folder.appWidgetId);
+        assertTrue(back.isFolder());
+        assertEquals(folder.cell, back.cell);
+        assertEquals(folder.page, back.page);
+        assertEquals(MAPS.stableId(), back.folderApps().get(0).stableId());
+        assertEquals(CLOCK.stableId(), back.folderApps().get(1).stableId());
+        assertNull("the carried icon went", repository.get(placed.appWidgetId));
+    }
+
+    @Test public void aFolderChangedSinceTheCarryIsNotPutBack() {
+        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = wall(memory);
+        LauncherWidgetRecord folder = repository.mergeIntoFolder(-1, -2, "Folder");
+        LauncherWidgetRecord placed = repository.removeFromFolder(folder.appWidgetId,
+            MAPS.stableId(), 0);
+        assertNotNull(placed);
+        assertTrue(repository.removeRecord(folder.appWidgetId));
+        long revision = repository.revision();
+
+        assertFalse(repository.restoreFolder(folder, placed.appWidgetId, MAPS.stableId()));
+        assertEquals(revision, repository.revision());
+        assertNotNull("the icon stays where it was placed", repository.get(placed.appWidgetId));
+    }
 }

@@ -40,6 +40,8 @@
     <string name="home_item_removed">Removed from Home</string>
     <string name="home_item_removed_undo_hint">Tap to undo</string>
     <string name="home_item_restore_failed">Couldn’t put it back</string>
+    <string name="home_multi_pick_add">Add to moving items</string>
+    <string name="home_multi_pick_moved">%1$d items moved</string>
     <!-- A folder on a Home page: the name it takes when its first app has no label, and the row a
          long press on one of its apps offers. -->
     <string name="home_folder_default_name">Folder</string>

@@ -18,6 +18,7 @@ import com.termux.R;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -172,6 +173,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * An icon put there moves: it leaves Home.
          */
         @Nullable default com.termux.app.dock.DockDrop dockDrop() { return null; }
+        /**
+         * Whether a second finger's tap adds Home items to a carry (a multi-pick,
+         * {@link HomeMultiPick}): Terl's Home only; v1 keeps its single carry.
+         */
+        default boolean multiPickOn() { return false; }
     }
 
     /** Where a Home folder's rename lands; the activity's rename intake commits through it. */
@@ -240,6 +246,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 return WidgetPaneController.this.dragTurnsPages();
             }
             @Override public void turnDragPage(int direction) { swipeDragPage(direction); }
+            @Override public void tapDuringDrag(float rawX, float rawY) {
+                WidgetPaneController.this.tapDuringDrag(rawX, rawY);
+            }
         });
         catalog.setBuiltinSource(builtins);
         pane.grid().addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> onWallLayout());
@@ -1170,10 +1179,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * rules settle what is left, as Remove from folder does) and goes on as an icon lifted off
      * Home, so the drop does everything a Home drag's does: a cell, another icon or folder after
      * the rest, another page at the edges, the dock, Remove or Uninstall. The icon is placed as
-     * Remove from folder places it, the page in front first, and that is where a drop that lands
-     * nowhere leaves it. While it is carried the finger's events come from the popup's cell
-     * ({@link HomeFolderPopup.Callbacks#onDragOutMove}), and the icon's own cell stays hidden, as
-     * a widget's does while it crosses pages. False, with nothing changed, when Home is busy with
+     * Remove from folder places it, the page in front first; a drop that lands nowhere (a
+     * cancel, a refused drop) flies it back into the folder at its old place
+     * ({@link #flyBackIntoFolder}). While it is carried the finger's events come from the popup's
+     * cell ({@link HomeFolderPopup.Callbacks#onDragOutMove}), and the icon's own cell stays
+     * hidden, as a widget's does while it crosses pages. False, with nothing changed, when Home is busy with
      * another drag or the app could not be taken out.
      */
     private boolean carryOutOfFolder(int folderId, @NonNull String stableId,
@@ -1181,6 +1191,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (layoutLocked || edit != null || carry != null || appDrop != null || hold != null) {
             return false;
         }
+        LauncherWidgetRecord before = widgets.repository().get(folderId);
         LauncherWidgetRecord placed = widgets.removeFromFolder(folderId, stableId, currentPage);
         LauncherWidgetRecord record = placed == null ? null
             : widgets.repository().get(placed.appWidgetId);
@@ -1213,6 +1224,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.turn.page = currentPage;
         folderCarryId = record.appWidgetId;
         folderCarrySource = source;
+        folderReturn = before == null ? null
+            : new FolderReturn(before, record.appWidgetId, stableId);
         Rect carried = new Rect(home);
         carried.offset(Math.round(rawX - edit.dragStartRawX), Math.round(rawY - edit.dragStartRawY));
         pane.widgetDragLayer().lift(source, carried);
@@ -1223,6 +1236,349 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         overlay.setDragging(true);
         moveDrag(rawX, rawY);
         return true;
+    }
+
+    /** A folder as it stood before an app was carried out of it, to fly the app back into. */
+    private static final class FolderReturn {
+        @NonNull final LauncherWidgetRecord before;
+        final int placedId;
+        @NonNull final String stableId;
+
+        FolderReturn(@NonNull LauncherWidgetRecord before, int placedId, @NonNull String stableId) {
+            this.before = before;
+            this.placedId = placedId;
+            this.stableId = stableId;
+        }
+    }
+
+    /** Set while an app carried out of a folder is held; cleared when the session ends. */
+    @Nullable private FolderReturn folderReturn;
+
+    /**
+     * The carried app goes back into its folder at its old place, and the folder comes back if
+     * taking the app out dissolved it; the picture flies onto the folder's cell. False, with
+     * nothing done, when the folder has changed since and cannot be put back.
+     */
+    private boolean flyBackIntoFolder(@NonNull FolderReturn back, boolean lifted) {
+        if (!widgets.restoreFolder(back.before, back.placedId, back.stableId)) return false;
+        folderReturn = null;
+        pane.widgetEditOverlay().clearRefusal();
+        if (lifted) returnDraggedCell(back.placedId);
+        clearDisplacementPreview(false);
+        edit.turn.createdPage = -1;
+        trimPages();
+        LauncherWidgetRecord folder = widgets.repository().get(back.before.appWidgetId);
+        if (folder != null) currentPage = folder.page;
+        clampCurrentPage();
+        render();
+        exitEditMode(false);
+        if (lifted) {
+            pane.widgetDragLayer().drop(folder == null ? null : paneBounds(folder.cell),
+                !host.reducedMotion());
+        }
+        return true;
+    }
+
+    // ---- Multi-pick: a carry of several items (HomeMultiPick) ----------------------------------
+
+    /** The held stack while a carry has picked more items; null for an ordinary carry. */
+    @Nullable private HomeMultiPick stack;
+    /** Pictures of the two items fanned behind the carried one, by id; nothing else is kept. */
+    private final Map<Integer, android.graphics.Bitmap> stackPictures = new HashMap<>();
+    /** Cells given the "Add to moving items" action while a carry is held, with its action id. */
+    private final Map<View, Integer> stackActionCells = new HashMap<>();
+
+    /** Whether a carry is held that more items may join. */
+    private boolean stackOpen() {
+        return !destroyed && host.multiPickOn() && !layoutLocked && edit != null
+            && edit.dragStartBounds != null && carry == null && appDrop == null;
+    }
+
+    /**
+     * A second finger tapped while a carry is held: an item on the page under it joins the stack;
+     * the empty place a picked item left sends that item back.
+     */
+    void tapDuringDrag(float rawX, float rawY) {
+        if (!stackOpen()) return;
+        pane.getLocationOnScreen(paneLocation);
+        int x = Math.round(rawX - paneLocation[0]);
+        int y = Math.round(rawY - paneLocation[1]);
+        int page = edit.turn.page;
+        if (stack != null) {
+            for (HomeMultiPick.Item item : stack.items()) {
+                if (item == stack.first() || item.origin.page != page) continue;
+                if (paneBounds(item.origin.cell).contains(x, y)) {
+                    unpickFromStack(item.id());
+                    return;
+                }
+            }
+        }
+        for (LauncherWidgetRecord other : widgets.repository().recordsOnPage(page)) {
+            if (other.appWidgetId == edit.appWidgetId) continue;
+            if (stack != null && stack.contains(other.appWidgetId)) continue;
+            if (paneBounds(other.cell).contains(x, y)) {
+                pickIntoStack(other.appWidgetId);
+                return;
+            }
+        }
+    }
+
+    /**
+     * The item {@code appWidgetId} flies into the held stack: its cell shows empty, and the carried
+     * picture counts it. The carried item rides the drag layer from here on, as across pages.
+     */
+    boolean pickIntoStack(int appWidgetId) {
+        if (!stackOpen() || appWidgetId == edit.appWidgetId) return false;
+        LauncherWidgetRepository repository = widgets.repository();
+        LauncherWidgetRecord record = repository.get(appWidgetId);
+        LauncherWidgetRecord carried = repository.get(edit.appWidgetId);
+        if (record == null || carried == null) return false;
+        if (stack != null && stack.contains(appWidgetId)) return false;
+        if (!edit.lifted && !liftDraggedWidget(carried)) return false;
+        if (stack == null) stack = new HomeMultiPick(carried);
+        if (!stack.add(record)) return false;
+        clearMergeTarget();
+        clearDisplacementPreview(false);
+        WidgetCellView cell = pane.grid().cellForId(appWidgetId);
+        Rect from = null;
+        if (cell != null) {
+            if (stack.size() <= 3) {
+                android.graphics.Bitmap shot = WidgetDragLayerView.photograph(cell);
+                if (shot != null) stackPictures.put(appWidgetId, shot);
+            }
+            from = paneBounds(record.cell);
+            cell.setVisibility(View.INVISIBLE);
+        }
+        Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
+        syncStackPicture(stack.size() <= 3 ? from : null);
+        syncStackedCells();
+        updateDragCandidate(carried);
+        return true;
+    }
+
+    /** The picked item {@code appWidgetId} goes back to its place and leaves the stack. */
+    private void unpickFromStack(int appWidgetId) {
+        if (stack == null || stack.remove(appWidgetId) == null) return;
+        stackPictures.remove(appWidgetId);
+        WidgetCellView cell = pane.grid().cellForId(appWidgetId);
+        if (cell != null) cell.setVisibility(View.VISIBLE);
+        Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
+        syncStackPicture(null);
+        syncStackedCells();
+    }
+
+    /** The drag layer's fan and badge for the stack as it now stands. */
+    private void syncStackPicture(@Nullable Rect arriving) {
+        HomeMultiPick held = stack;
+        if (held == null) return;
+        List<HomeMultiPick.Item> items = held.items();
+        android.graphics.Bitmap[] behind = new android.graphics.Bitmap[2];
+        for (int i = 1; i < items.size() && i <= 2; i++) {
+            int id = items.get(i).id();
+            android.graphics.Bitmap shot = stackPictures.get(id);
+            if (shot == null) {
+                // Moved up into the fan by a send-back: photographed now if its cell is drawn.
+                WidgetCellView cell = pane.grid().cellForId(id);
+                shot = cell == null ? null : WidgetDragLayerView.photograph(cell);
+                if (shot != null) stackPictures.put(id, shot);
+            }
+            behind[i - 1] = shot;
+        }
+        // Only the fanned ones are kept.
+        java.util.Iterator<Integer> kept = stackPictures.keySet().iterator();
+        while (kept.hasNext()) {
+            int id = kept.next();
+            int index = -1;
+            for (int i = 0; i < items.size(); i++) if (items.get(i).id() == id) index = i;
+            if (index < 1 || index > 2) kept.remove();
+        }
+        pane.widgetDragLayer().setStack(held.size(), behind[0], behind[1], arriving,
+            !host.reducedMotion());
+    }
+
+    /**
+     * Keeps the places the stack's items left empty on the page drawn, and while a carry is held
+     * gives every other item on it the "Add to moving items" action.
+     */
+    private void syncStackedCells() {
+        HomeMultiPick held = stack;
+        if (held != null) {
+            for (HomeMultiPick.Item item : held.items()) {
+                if (item == held.first()) continue;
+                WidgetCellView cell = pane.grid().cellForId(item.id());
+                if (cell != null) cell.setVisibility(View.INVISIBLE);
+            }
+        }
+        clearStackActions();
+        if (!stackOpen()) return;
+        String label = pane.getContext().getString(R.string.home_multi_pick_add);
+        for (LauncherWidgetRecord other : widgets.repository().recordsOnPage(edit.turn.page)) {
+            int id = other.appWidgetId;
+            if (id == edit.appWidgetId || (held != null && held.contains(id))) continue;
+            WidgetCellView cell = pane.grid().cellForId(id);
+            if (cell == null) continue;
+            int action = androidx.core.view.ViewCompat.addAccessibilityAction(cell, label,
+                (view, arguments) -> pickIntoStack(id));
+            if (action != View.NO_ID) stackActionCells.put(cell, action);
+        }
+    }
+
+    /**
+     * Lets the stack go without moving anything: every picked item's place shows again, the fan
+     * and the badge go, and the pictures are let go.
+     */
+    private void endStack() {
+        HomeMultiPick held = stack;
+        stack = null;
+        stackPictures.clear();
+        if (held != null) {
+            for (HomeMultiPick.Item item : held.items()) {
+                if (item == held.first()) continue;
+                WidgetCellView cell = pane.grid().cellForId(item.id());
+                if (cell != null) cell.setVisibility(View.VISIBLE);
+            }
+            pane.widgetDragLayer().setStack(1, null, null, null, false);
+        }
+        clearStackActions();
+    }
+
+    /** Takes the "Add to moving items" action off every cell that has it. */
+    private void clearStackActions() {
+        for (Map.Entry<View, Integer> marked : stackActionCells.entrySet()) {
+            androidx.core.view.ViewCompat.removeAccessibilityAction(marked.getKey(),
+                marked.getValue());
+        }
+        stackActionCells.clear();
+    }
+
+    /**
+     * A stack of more than one is let go ({@link HomeMultiPick}): on the dock its apps are pinned
+     * in pick order; on an app or folder, when every item is an app, they join it; on a cell they
+     * are laid out from there; anywhere else (a cancel, the Remove or Uninstall target, off the
+     * grid) every item flies back. One write, and a Home drop offers one Undo for all of it.
+     */
+    private void endStackDrop(boolean canceled) {
+        HomeMultiPick held = stack;
+        LauncherWidgetRepository repository = widgets.repository();
+        syncNewPageCue(null);
+        boolean overTarget = edit.dropTarget >= 0;
+        hideDropTargets();
+        pane.removeCallbacks(edgeFlip);
+        edit.turn.edgeDirection = 0;
+        int appWidgetId = edit.appWidgetId;
+        boolean lifted = edit.lifted;
+        SafeLauncherAppWidgetHostView hostView = safeHostViewFor(appWidgetId);
+        if (hostView != null) hostView.endDeferringUpdates();
+        boolean overDock = edit.overDock;
+        edit.overDock = false;
+        com.termux.app.dock.DockDrop dock = host.dockDrop();
+        LauncherWidgetRecord mergeTarget = edit.mergeTargetId == 0 ? null
+            : repository.get(edit.mergeTargetId);
+        boolean mergeArmed = mergeTarget != null
+            && SystemClock.uptimeMillis() - edit.mergeSince >= HomeFolderPolicy.MERGE_HOVER_MS;
+        clearMergeTarget();
+        WidgetEditPolicy.Candidate candidate = edit.moveCandidate;
+        int page = edit.turn.page;
+        edit.moveCandidate = null;
+        edit.dragStartBounds = null;
+        edit.turn.createdPage = -1;
+        clearDisplacementPreview(false);
+        pane.widgetEditOverlay().clearRefusal();
+        int pagesBefore = repository.pageCount();
+        List<LauncherWidgetRecord> before = new ArrayList<>();
+        for (HomeMultiPick.Item item : held.items()) {
+            LauncherWidgetRecord now = repository.get(item.id());
+            if (now != null) before.add(now);
+        }
+        boolean moved = false;
+        boolean undoable = false;
+        if (!canceled && overDock && dock != null) {
+            List<Integer> taken = new ArrayList<>();
+            for (HomeMultiPick.Item item : held.dockInsertOrder()) {
+                com.termux.app.launcher.model.AppRef app = item.origin.appRef();
+                if (app != null && dock.dropApp(app, edit.lastRawX, edit.lastRawY)) {
+                    taken.add(item.id());
+                }
+            }
+            dock.leave();
+            moved = !taken.isEmpty() && repository.replaceRecords(taken,
+                Collections.<LauncherWidgetRecord>emptyList(), pagesBefore);
+        } else {
+            if (overDock && dock != null) dock.leave();
+            LauncherWidgetRecord folder = !canceled && mergeArmed
+                ? held.mergedFolder(mergeTarget, folderCapacity, folderFallbackName()) : null;
+            if (folder != null) {
+                before.add(mergeTarget);
+                List<Integer> gone = new ArrayList<>();
+                for (HomeMultiPick.Item item : held.items()) gone.add(item.id());
+                moved = repository.replaceRecords(gone, Collections.singletonList(folder),
+                    pagesBefore);
+                undoable = moved;
+            } else if (!canceled && !overTarget && candidate != null) {
+                HomeMultiPick.Layout layout = held.layout(repository.gridDefinition(),
+                    repository.pageCount(), page, candidate.rect.left, candidate.rect.top,
+                    repository::recordsOnPage);
+                List<LauncherWidgetRecord> put = new ArrayList<>();
+                for (HomeMultiPick.Placement placement : layout.placements) {
+                    LauncherWidgetRecord now = repository.get(placement.id);
+                    if (now != null) put.add(now.withPage(placement.page).withCell(placement.cell));
+                }
+                moved = repository.replaceRecords(Collections.<Integer>emptyList(), put,
+                    layout.pageCount);
+                undoable = moved;
+            }
+        }
+        endStack();
+        if (lifted) returnDraggedCell(appWidgetId);
+        trimPages();
+        LauncherWidgetRecord landed = repository.get(appWidgetId);
+        if (landed != null) currentPage = landed.page;
+        else if (mergeTarget != null && undoable) {
+            LauncherWidgetRecord folder = repository.get(mergeTarget.appWidgetId);
+            if (folder != null) currentPage = folder.page;
+        }
+        clampCurrentPage();
+        edit.turn.page = currentPage;
+        WidgetEditOverlayView overlay = pane.widgetEditOverlay();
+        overlay.setDragging(false);
+        overlay.setGhostBounds(null);
+        render();
+        if (iconLiftSession || landed == null) exitEditMode(false);
+        if (lifted) {
+            Rect home = landed != null && landed.page == currentPage ? paneBounds(landed.cell)
+                : null;
+            pane.widgetDragLayer().drop(home, !host.reducedMotion());
+        }
+        if (moved && undoable && iconLiftSession) offerStackUndo(before, pagesBefore);
+        else if (moved && undoable) publishEditChanges();
+    }
+
+    /** One Undo for a whole multi-pick drop ({@link HomeItemUndo#restoreMoved}). */
+    private void offerStackUndo(@NonNull List<LauncherWidgetRecord> before, int pagesBefore) {
+        HomeItemUndo.MoveSnapshot snapshot = new HomeItemUndo.MoveSnapshot(before, pagesBefore);
+        android.content.Context context = pane.getContext();
+        com.termux.app.notice.AppNotice.undoable(context,
+            context.getString(R.string.home_multi_pick_moved, before.size()),
+            context.getString(R.string.home_item_removed_undo_hint),
+            () -> restoreStack(snapshot), HomeItemUndo.HOLD_MS);
+    }
+
+    /** The Undo: every item goes back where it was picked, and the page turns to the first. */
+    private void restoreStack(@NonNull HomeItemUndo.MoveSnapshot snapshot) {
+        if (destroyed) return;
+        if (edit != null) exitEditMode();
+        if (!HomeItemUndo.restoreMoved(widgets.repository(), snapshot)) {
+            pane.showNotice(pane.getContext().getString(R.string.home_item_restore_failed));
+            return;
+        }
+        trimPages();
+        if (!snapshot.before.isEmpty()) {
+            LauncherWidgetRecord first = widgets.repository().get(
+                snapshot.before.get(0).appWidgetId);
+            if (first != null) currentPage = first.page;
+        }
+        clampCurrentPage();
+        render();
     }
 
     /** The name a folder takes when its first app has no label. */
@@ -1881,6 +2237,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clearMergeTarget();
         hideDropTargets();
         leaveDock();
+        endStack();
         if (edit != null && edit.lifted) returnDraggedCell(edit.appWidgetId);
         if (releaseDragLayer) pane.releaseWidgetDragLayer();
         clearDisplacementPreview(false);
@@ -1893,6 +2250,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         syncNewPageCue(null);
         folderCarryId = 0;
         folderCarrySource = null;
+        folderReturn = null;
         pane.hideWidgetEditOverlay();
         syncEditSession();
     }
@@ -1991,6 +2349,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // covered by SafeLauncherAppWidgetHostView's own 1 s timeout.
         SafeLauncherAppWidgetHostView hostView = safeHostViewFor(edit.appWidgetId);
         if (hostView != null) hostView.beginDeferringUpdates();
+        syncStackedCells();
     }
 
     /** The live host view for {@code appWidgetId}, or null when there is none or it is not ours. */
@@ -2085,6 +2444,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return;
         }
         clearMergeTarget();
+        if (stack != null && stack.size() > 1) {
+            // A stack lays out from the cell under it and pushes nothing aside: the ghost marks
+            // where the first item goes.
+            previewDisplacement(Collections.emptyMap());
+            overlay.clearRefusal();
+            overlay.setGhostBounds(paneBounds(edit.moveCandidate.rect), true);
+            return;
+        }
         showRefusal(edit.moveCandidate.refusedBy, edit.turn.page);
         if (edit.moveCandidate.valid) {
             overlay.setGhostBounds(paneBounds(edit.moveCandidate.rect), true);
@@ -2334,6 +2701,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void endMoveDrag(boolean canceled) {
+        if (stack != null && stack.size() > 1) {
+            endStackDrop(canceled);
+            return;
+        }
+        endStack();
         syncNewPageCue(null);
         int over = edit.dropTarget;
         List<HomeDropTargets.Target> targets = dropKinds;
@@ -2374,6 +2746,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (!canceled && record != null && candidate != null && candidate.valid
             && (crossed || !candidate.rect.equals(record.cell))) {
             committed = commitMove(record, candidate, target);
+        }
+        // An app carried out of a folder that lands nowhere flies back into it (ADR 0015 §5).
+        boolean settledHere = committed || (!canceled && record != null && candidate != null
+            && candidate.valid && !crossed && candidate.rect.equals(record.cell));
+        FolderReturn back = folderReturn;
+        if (!settledHere && back != null && back.placedId == appWidgetId
+            && flyBackIntoFolder(back, lifted)) {
+            return;
         }
         // Dropped over a page with no room for it: the widget goes home, and so does the page.
         boolean blocked = crossed && !committed && !canceled;
@@ -3710,6 +4090,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         for (LauncherWidgetRecord record : widgets.repository().records()) live.add(record.appWidgetId);
         builtins.retainOnly(live);
         appIcons.retainOnly(live);
+        // The places a multi-pick's items left stay empty on whatever page is drawn.
+        syncStackedCells();
         // A render hides the edit chrome. While a session is open and its widget is still on the
         // page - after a commit, a grid resize from the page's own tab, another widget arriving -
         // the chrome comes straight back at the widget's new bounds, and the host never hears the

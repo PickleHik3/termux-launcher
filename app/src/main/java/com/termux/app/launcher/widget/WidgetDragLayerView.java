@@ -68,6 +68,21 @@ public final class WidgetDragLayerView extends View {
     private boolean newPageArmed;
     /** The carried picture is drawn elsewhere for now ({@link LiftOverlay}); the cue still shows. */
     private boolean pictureHidden;
+    /**
+     * A multi-pick ({@link HomeMultiPick}): up to two of the other picked items fanned behind the
+     * picture, the second picked nearest, and how many the stack holds, badged on the picture
+     * once it is more than one.
+     */
+    private final Bitmap[] fan = new Bitmap[2];
+    private int stackCount = 1;
+    /** The newest fanned item flies in from its cell: where it set off, and how far it is. */
+    private final Rect flyFrom = new Rect();
+    private int flyingSlot = -1;
+    private float flyFraction = 1f;
+    @Nullable private ValueAnimator fly;
+    private final Rect fanScratch = new Rect();
+    private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint badgeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public WidgetDragLayerView(@NonNull Context context) {
         super(context);
@@ -85,6 +100,12 @@ public final class WidgetDragLayerView extends View {
         blockedFillPaint.setColor(0x33FF6B6B);
         cueArmedPaint.setStyle(Paint.Style.FILL);
         cueArmedPaint.setColor(0x40FFFFFF);
+        badgePaint.setStyle(Paint.Style.FILL);
+        badgePaint.setColor(0xFFFFFFFF);
+        badgeTextPaint.setColor(0xFF000000);
+        badgeTextPaint.setTextAlign(Paint.Align.CENTER);
+        badgeTextPaint.setTextSize(dp(11f));
+        badgeTextPaint.setFakeBoldText(true);
         setVisibility(GONE);
         setClickable(false);
         setFocusable(false);
@@ -193,6 +214,82 @@ public final class WidgetDragLayerView extends View {
         invalidate();
     }
 
+    /**
+     * The stack a multi-pick carries: {@code count} items in all, {@code first} and
+     * {@code second} the pictures fanned behind the carried one (null for none). With
+     * {@code arrivingFrom} the newest of them flies in from there, in this view's coordinates.
+     */
+    public void setStack(int count, @Nullable Bitmap first, @Nullable Bitmap second,
+                         @Nullable Rect arrivingFrom, boolean animate) {
+        stackCount = Math.max(1, count);
+        fan[0] = first;
+        fan[1] = second;
+        cancelFly();
+        int slot = second != null ? 1 : first != null ? 0 : -1;
+        if (arrivingFrom != null && animate && slot >= 0) {
+            flyFrom.set(arrivingFrom);
+            flyingSlot = slot;
+            flyFraction = 0f;
+            ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setDuration(200);
+            animator.setInterpolator(new DecelerateInterpolator());
+            animator.addUpdateListener(animation -> {
+                flyFraction = (float) animation.getAnimatedValue();
+                invalidate();
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(@NonNull Animator animation) {
+                    if (fly == animation) {
+                        fly = null;
+                        flyingSlot = -1;
+                        flyFraction = 1f;
+                    }
+                }
+            });
+            fly = animator;
+            animator.start();
+        }
+        invalidate();
+    }
+
+    /** How many items the carried stack holds; 1 for an ordinary carry. */
+    public int stackCount() { return stackCount; }
+
+    /** How many pictures are fanned behind the carried one. */
+    public int fanCount() { return (fan[0] != null ? 1 : 0) + (fan[1] != null ? 1 : 0); }
+
+    /**
+     * Photographs {@code cell} for the fan; null when it has no size yet or there is no memory
+     * for it.
+     */
+    @Nullable
+    public static Bitmap photograph(@NonNull View cell) {
+        if (cell.getWidth() <= 0 || cell.getHeight() <= 0) return null;
+        try {
+            Bitmap shot = Bitmap.createBitmap(cell.getWidth(), cell.getHeight(),
+                Bitmap.Config.ARGB_8888);
+            cell.draw(new Canvas(shot));
+            return shot;
+        } catch (RuntimeException | OutOfMemoryError failure) {
+            return null;
+        }
+    }
+
+    private void cancelFly() {
+        ValueAnimator animator = fly;
+        fly = null;
+        flyingSlot = -1;
+        flyFraction = 1f;
+        if (animator != null) animator.cancel();
+    }
+
+    private void clearStack() {
+        cancelFly();
+        fan[0] = null;
+        fan[1] = null;
+        stackCount = 1;
+    }
+
     /** Where the picture is now, in this view's coordinates. */
     @NonNull public Rect pictureBounds() { return new Rect(bounds); }
 
@@ -259,6 +356,7 @@ public final class WidgetDragLayerView extends View {
 
     private void release() {
         settle = null;
+        clearStack();
         picture = null;
         icon = null;
         ghostOnly = false;
@@ -300,7 +398,44 @@ public final class WidgetDragLayerView extends View {
         }
         Bitmap drawn = picture;
         if (drawn == null || drawn.isRecycled()) return;
+        // The fan behind, farthest first: each one a step down and to the side, turned a little.
+        for (int slot = fan.length - 1; slot >= 0; slot--) {
+            Bitmap behind = fan[slot];
+            if (behind == null || behind.isRecycled()) continue;
+            fanSlotBounds(slot, fanScratch);
+            float angle = slot == 0 ? 6f : -6f;
+            if (slot == flyingSlot && flyFraction < 1f) {
+                fanScratch.set(lerp(flyFrom.left, fanScratch.left, flyFraction),
+                    lerp(flyFrom.top, fanScratch.top, flyFraction),
+                    lerp(flyFrom.right, fanScratch.right, flyFraction),
+                    lerp(flyFrom.bottom, fanScratch.bottom, flyFraction));
+                angle *= flyFraction;
+            }
+            int save = canvas.save();
+            canvas.rotate(angle, fanScratch.exactCenterX(), fanScratch.exactCenterY());
+            canvas.drawBitmap(behind, null, fanScratch, null);
+            canvas.restoreToCount(save);
+        }
         canvas.drawBitmap(drawn, null, bounds, null);
+        if (stackCount > 1) drawBadge(canvas);
+    }
+
+    /** Fan slot {@code slot}'s place: the picture's own size, a step down and to one side. */
+    private void fanSlotBounds(int slot, @NonNull Rect out) {
+        int step = Math.round(dp(6f)) * (slot + 1);
+        out.set(bounds);
+        out.offset(slot == 0 ? step : -step, step);
+    }
+
+    /** The stack's count in a small round badge on the picture's top end corner. */
+    private void drawBadge(@NonNull Canvas canvas) {
+        float radius = dp(10f);
+        float cx = bounds.right - radius * 0.6f;
+        float cy = bounds.top + radius * 0.6f;
+        canvas.drawCircle(cx, cy, radius, badgePaint);
+        String label = stackCount > 99 ? "99+" : Integer.toString(stackCount);
+        float baseline = cy - (badgeTextPaint.descent() + badgeTextPaint.ascent()) / 2f;
+        canvas.drawText(label, cx, baseline, badgeTextPaint);
     }
 
     /**
@@ -324,6 +459,7 @@ public final class WidgetDragLayerView extends View {
 
     @Override protected void onDetachedFromWindow() {
         cancelSettle();
+        clearStack();
         picture = null;
         icon = null;
         ghostOnly = false;

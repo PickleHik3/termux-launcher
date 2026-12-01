@@ -130,6 +130,74 @@ public final class HomeItemUndo {
         return new Result(record.withPage(plan.page));
     }
 
+    /**
+     * What one multi-pick drop changed: every record it moved, merged or replaced, as it stood
+     * before, and the page count then. The Undo puts all of them back in one step.
+     */
+    public static final class MoveSnapshot {
+        @NonNull public final List<LauncherWidgetRecord> before;
+        public final int pageCount;
+
+        public MoveSnapshot(@NonNull List<LauncherWidgetRecord> before, int pageCount) {
+            this.before = Collections.unmodifiableList(new ArrayList<>(before));
+            this.pageCount = pageCount;
+        }
+    }
+
+    /**
+     * Where each record of {@code snapshot} goes back to, in order, measured against Home as it is
+     * now ({@code pages}) with the snapshot's own records left out: its old cell when that is free,
+     * else the nearest free place as {@link #plan} finds one. A widget that is no longer on Home is
+     * left out, since its host id has gone with it. Null when one of them has nowhere to go.
+     */
+    @Nullable
+    public static List<LauncherWidgetRecord> planMovedBack(@NonNull MoveSnapshot snapshot,
+            @NonNull WidgetGridDefinition grid, int pageCount,
+            @NonNull HomeItemPlacementPolicy.Pages pages,
+            @NonNull java.util.function.IntPredicate stillOnHome) {
+        java.util.Set<Integer> leaving = new java.util.HashSet<>();
+        for (LauncherWidgetRecord was : snapshot.before) leaving.add(was.appWidgetId);
+        List<LauncherWidgetRecord> placed = new ArrayList<>();
+        HomeItemPlacementPolicy.Pages without = page -> {
+            List<LauncherWidgetRecord> out = new ArrayList<>();
+            if (page < pageCount) {
+                for (LauncherWidgetRecord record : pages.onPage(page)) {
+                    if (!leaving.contains(record.appWidgetId)) out.add(record);
+                }
+            }
+            for (LauncherWidgetRecord record : placed) if (record.page == page) out.add(record);
+            return out;
+        };
+        int count = Math.max(pageCount, snapshot.pageCount);
+        for (LauncherWidgetRecord was : snapshot.before) {
+            boolean widget = !was.isApp() && !was.isFolder() && !was.isBuiltin();
+            if (widget && !stillOnHome.test(was.appWidgetId)) continue;
+            Plan plan = plan(new Snapshot(was, false), grid, count, without);
+            if (plan == null) return null;
+            if (plan.appendsPage) count++;
+            placed.add(was.withPage(plan.page).withCell(plan.cell));
+        }
+        return placed;
+    }
+
+    /**
+     * Puts a multi-pick drop back ({@link #planMovedBack}) in one commit. False, with nothing
+     * changed, when there is nowhere to put something or the store refused. Pages left empty are
+     * the caller's to trim.
+     */
+    public static boolean restoreMoved(@NonNull LauncherWidgetRepository repository,
+                                       @NonNull MoveSnapshot snapshot) {
+        int count = repository.pageCount();
+        List<LauncherWidgetRecord> back = planMovedBack(snapshot, repository.gridDefinition(),
+            count, repository::recordsOnPage, id -> repository.get(id) != null);
+        if (back == null) return false;
+        int pages = Math.max(count, snapshot.pageCount);
+        for (LauncherWidgetRecord record : back) pages = Math.max(pages, record.page + 1);
+        List<Integer> remove = new ArrayList<>();
+        for (LauncherWidgetRecord was : snapshot.before) remove.add(was.appWidgetId);
+        return repository.replaceRecords(remove, back, pages);
+    }
+
     /** {@code record} under {@code id}: itself when the key is its own. */
     @NonNull
     static LauncherWidgetRecord rekeyed(@NonNull LauncherWidgetRecord record, int id) {

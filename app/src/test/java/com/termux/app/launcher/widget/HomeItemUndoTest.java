@@ -193,4 +193,68 @@ public class HomeItemUndoTest {
         assertTrue(plan.appendsPage);
         assertEquals(false, plan.insertsPage);
     }
+
+    @Test
+    public void aMultiPickDropComesBackWholeInOneStep() {
+        LauncherWidgetRepository repository = home();
+        LauncherWidgetRecord maps = repository.get(-1);
+        LauncherWidgetRecord clock = repository.get(-2);
+        assertTrue(repository.replaceRecords(java.util.Collections.<Integer>emptyList(),
+            java.util.Arrays.asList(maps.withPage(1).withCell(cell(2, 2)),
+                clock.withPage(1).withCell(cell(3, 2))), 2));
+        assertEquals(2, repository.pageCount());
+        long revision = repository.revision();
+
+        assertTrue(HomeItemUndo.restoreMoved(repository, new HomeItemUndo.MoveSnapshot(
+            java.util.Arrays.asList(maps, clock), 1)));
+
+        assertEquals("one write", revision + 1, repository.revision());
+        assertEquals(0, repository.get(-1).page);
+        assertEquals(cell(0, 0), repository.get(-1).cell);
+        assertEquals(0, repository.get(-2).page);
+        assertEquals(cell(1, 0), repository.get(-2).cell);
+    }
+
+    @Test
+    public void aMergedDropComesBackAsTheIconsItTook() {
+        LauncherWidgetRepository repository = home();
+        assertNotNull(repository.addAppAt(MAIL, 0, cell(2, 0), label("Mail")));
+        LauncherWidgetRecord maps = repository.get(-1);
+        LauncherWidgetRecord clock = repository.get(-2);
+        LauncherWidgetRecord mail = repository.get(-3);
+        HomeMultiPick stack = new HomeMultiPick(maps);
+        stack.add(clock);
+        LauncherWidgetRecord folder = stack.mergedFolder(mail, 16, "Folder");
+        assertNotNull(folder);
+        assertTrue(repository.replaceRecords(java.util.Arrays.asList(-1, -2),
+            java.util.Collections.singletonList(folder), 1));
+        assertEquals(1, repository.records().size());
+
+        assertTrue(HomeItemUndo.restoreMoved(repository, new HomeItemUndo.MoveSnapshot(
+            java.util.Arrays.asList(maps, clock, mail), 1)));
+
+        assertEquals(3, repository.records().size());
+        assertTrue(repository.get(-3).isApp());
+        assertEquals(cell(0, 0), repository.get(-1).cell);
+        assertEquals(cell(1, 0), repository.get(-2).cell);
+    }
+
+    @Test
+    public void aPlaceTakenSinceSendsThatItemToTheNearestFreeCell() {
+        LauncherWidgetRepository repository = home();
+        LauncherWidgetRecord maps = repository.get(-1);
+        LauncherWidgetRecord clock = repository.get(-2);
+        assertTrue(repository.replaceRecords(java.util.Collections.<Integer>emptyList(),
+            java.util.Arrays.asList(maps.withCell(cell(3, 3)), clock.withCell(cell(2, 3))), 1));
+        assertNotNull(repository.addAppAt(MAIL, 0, cell(0, 0), label("Mail")));
+
+        assertTrue(HomeItemUndo.restoreMoved(repository, new HomeItemUndo.MoveSnapshot(
+            java.util.Arrays.asList(maps, clock), 1)));
+
+        assertEquals(cell(0, 0), repository.get(-3).cell);
+        assertFalse(cell(0, 0).equals(repository.get(-1).cell));
+        assertFalse(repository.get(-1).cell.equals(repository.get(-2).cell));
+        assertEquals(0, repository.get(-1).page);
+        assertEquals(0, repository.get(-2).page);
+    }
 }
