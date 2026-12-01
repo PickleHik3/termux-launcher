@@ -114,8 +114,8 @@ use super::log::{lerror, linfo, lwarn};
 use super::source::{self, fourcc_name, Desc, DmabufMaps, Kind};
 use super::window::{trace_counter, NativeWindow, TraceSection};
 
-/// The compositor thread's nice value: Android's THREAD_PRIORITY_DISPLAY.
-const COMPOSITOR_NICE: libc::c_int = -4;
+/// The vsync thread's nice value: Android's THREAD_PRIORITY_DISPLAY.
+const VSYNC_NICE: libc::c_int = -4;
 /// A hidden toplevel's waiting frame callbacks and buffers are let go this often.
 const KEEPALIVE: Duration = Duration::from_secs(1);
 /// At most one copy-time line per toplevel per this interval, while the copy log is on.
@@ -723,13 +723,6 @@ pub fn spawn(
     let stopping = Arc::new(AtomicBool::new(false));
     let stop_requested = stopping.clone();
     let thread = std::thread::Builder::new().name("tl-wayland".into()).spawn(move || {
-        // Android's display priority: without it the frame tick waits behind busy clients (measured
-        // 19 to 27 ms late at p95 under a scrolling GTK terminal). Xwayland, spawned from this
-        // thread, inherits it. A refusal is harmless: the thread keeps the default.
-        // SAFETY: plain syscalls on the calling thread.
-        unsafe {
-            libc::setpriority(libc::PRIO_PROCESS, libc::gettid() as libc::id_t, COMPOSITOR_NICE);
-        }
         let Some((events, report_end)) = events() else {
             let _ = signal_tx.send(Err("cannot attach to the VM".into()));
             return;
@@ -965,7 +958,7 @@ fn setup(
 /// The vsync thread with its ping and backstop timer in the compositor's loop; None (frames
 /// follow the timer, as before) when any part is missing.
 fn start_vsync(loop_handle: &LoopHandle<'static, State>) -> Option<super::vsync::Vsync> {
-    let (vsync, ping, timer) = super::vsync::Vsync::start(COMPOSITOR_NICE)?;
+    let (vsync, ping, timer) = super::vsync::Vsync::start(VSYNC_NICE)?;
     let ping_token = match loop_handle.insert_source(ping, |_, _, state| state.on_vsync()) {
         Ok(t) => t,
         Err(e) => {
@@ -1147,7 +1140,6 @@ impl State {
         self.toplevels[i].window = window;
         self.toplevels[i].handover.set_target(token, has_window);
         if has_window {
-            self.request_frame_rate(i);
             // A fresh Surface is blank: show the held buffer on the next tick.
             if !self.toplevels[i].paced.repaint() && self.toplevels[i].shell.is_initial_configure_sent() {
                 // Nothing held yet: a configure makes most clients draw.
@@ -1171,26 +1163,6 @@ impl State {
         }
         if let Some(token) = token {
             self.events.surface_presented(id, token);
-        }
-    }
-
-    /// Tells Android the rate the host paces at for toplevel `i`'s window, when it has one.
-    fn request_frame_rate(&mut self, i: usize) {
-        let Some(hz) = crate::vsync::requested_frame_rate_hz(self.frame_period) else { return };
-        let t = &mut self.toplevels[i];
-        if let Some(w) = t.window.as_mut() {
-            if w.set_frame_rate(hz) {
-                trace_counter("Wl.frameRateHz", Some(t.id), hz as i64);
-            }
-        }
-    }
-
-    /// The pacing period moved: shown windows hear the new rate once it differs by more than the step.
-    fn request_frame_rates(&mut self) {
-        for i in 0..self.toplevels.len() {
-            if self.toplevels[i].visible {
-                self.request_frame_rate(i);
-            }
         }
     }
 
@@ -1628,7 +1600,6 @@ impl State {
         let fresh = self.pacer.on_vsync(t);
         self.frame_period = self.pacer.period();
         trace_counter("Wl.vsyncPeriodUs", None, self.frame_period.as_micros() as i64);
-        self.request_frame_rates();
         if self.waiting().0 {
             if fresh {
                 let next = self.tick(Some(t));

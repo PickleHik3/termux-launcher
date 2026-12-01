@@ -3,7 +3,6 @@
 use std::os::raw::{c_int, c_void};
 use std::time::Instant;
 
-use super::log::lwarn;
 use crate::pixels;
 
 #[repr(C)]
@@ -117,36 +116,11 @@ pub fn trace_counter(prefix: &str, id: Option<i64>, value: i64) {
     unsafe { set(name.as_ptr() as *const std::os::raw::c_char, value) }
 }
 
-type SetFrameRate = unsafe extern "C" fn(*mut ANativeWindow, f32, i8) -> c_int;
-
-/// `ANativeWindow_setFrameRate` (libnativewindow, reached through libandroid; API 30), looked up
-/// once. Absent on API 26-29, where asking for a rate does nothing.
-fn set_frame_rate_fn() -> Option<SetFrameRate> {
-    static FN: std::sync::OnceLock<Option<SetFrameRate>> = std::sync::OnceLock::new();
-    *FN.get_or_init(|| {
-        // SAFETY: dlsym with a NUL-terminated name; a non-null result has this C signature.
-        unsafe {
-            let sym = libc::dlsym(libc::RTLD_DEFAULT, b"ANativeWindow_setFrameRate\0".as_ptr() as *const std::os::raw::c_char);
-            if sym.is_null() {
-                None
-            } else {
-                Some(std::mem::transmute::<*mut c_void, SetFrameRate>(sym))
-            }
-        }
-    })
-}
-
-/// ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT.
-const FRAME_RATE_COMPATIBILITY_DEFAULT: i8 = 0;
-
 /// One reference on an ANativeWindow, released on drop. Used only on the compositor thread
 /// after it is handed over.
 pub struct NativeWindow {
     ptr: *mut ANativeWindow,
     geometry: (i32, i32),
-    /// The last frame rate sent to the system, 0 before the first.
-    frame_rate: f32,
-    frame_rate_failed: bool,
 }
 
 // The window is created on the JNI thread and then only touched by the compositor thread.
@@ -168,29 +142,8 @@ impl NativeWindow {
         if ptr.is_null() {
             None
         } else {
-            Some(NativeWindow { ptr, geometry: (0, 0), frame_rate: 0.0, frame_rate_failed: false })
+            Some(NativeWindow { ptr, geometry: (0, 0) })
         }
-    }
-
-    /// Tells the system the rate this window posts at, so its consumer is not held lower. Skipped
-    /// when within `FRAME_RATE_STEP_HZ` of the last rate sent, or when the system lacks the call.
-    /// Returns true when a request was sent.
-    pub fn set_frame_rate(&mut self, hz: f32) -> bool {
-        if (hz - self.frame_rate).abs() <= crate::vsync::FRAME_RATE_STEP_HZ {
-            return false;
-        }
-        let Some(set) = set_frame_rate_fn() else { return false };
-        // SAFETY: `ptr` is a live window reference held by `self`.
-        let rc = unsafe { set(self.ptr, hz, FRAME_RATE_COMPATIBILITY_DEFAULT) };
-        if rc != 0 {
-            if !self.frame_rate_failed {
-                self.frame_rate_failed = true;
-                lwarn!("setFrameRate({hz}) failed: {rc}");
-            }
-            return false;
-        }
-        self.frame_rate = hz;
-        true
     }
 
     /// Copies a `width` x `height` client image (`stride` bytes per row) into the window and
