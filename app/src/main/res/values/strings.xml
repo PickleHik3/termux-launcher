@@ -3760,7 +3760,7 @@
     <string name="help_term_keys_title">Extra keys</string>
     <string name="help_term_keys_definition">The strip of keys and actions beside the terminal.</string>
     <string name="help_term_palette_title">Command palette</string>
-    <string name="help_term_palette_definition">A searchable list of everything the launcher can do.</string>
+    <string name="help_term_palette_definition">One search for your apps, actions, contacts and open windows.</string>
     <string name="help_term_form_title">Keyboard form</string>
     <string name="help_term_form_definition">The keyboard sits docked at the bottom, floats above everything or splits in two.</string>
     <string name="help_term_mouse_title">Mouse mode</string>
