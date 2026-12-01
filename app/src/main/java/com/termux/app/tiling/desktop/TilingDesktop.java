@@ -20,6 +20,7 @@ import com.termux.app.terminal.DwindleTilingPolicy;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.PushPreview;
+import com.termux.app.tiling.KeyboardFold;
 import com.termux.app.tiling.KeyboardRoom;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.LinuxRelaunch;
@@ -2896,10 +2897,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
             // Keyboard up (ADR 0048 §6): laid out for the room with it down, the focused window takes
-            // the room above it and the others are covered, not resized.
-            KeyboardRoom.Covered covered = fullScreen != null || viewport.height <= mRoom.height() + 0.5f ? null
-                : KeyboardRoom.over(shown, state.focused, scroll, mRoom.width(), mRoom.height(),
-                    viewport.gap, mDensity);
+            // the room above it and the others are covered, not resized; or, folding (#487), they
+            // fold into tabs above the dock. Worked out per render and never stored, so keyboard
+            // down gives back the layout as laid out.
+            KeyboardFold.Arranged covered = fullScreen != null ? null
+                : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
+                    viewport.height, mRoom.height(), viewport.gap, mDensity);
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldBays(number, layout, scroll, viewport.width);
@@ -2909,8 +2912,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
             page.setCovers(covered == null ? Collections.<Long, KeyboardRoom.Shown>emptyMap() : covered.covers);
+            page.setFoldTabs(covered == null ? Collections.<KeyboardFold.Tab>emptyList() : covered.tabs,
+                foldTabsOf(covered));
             // Each bay clips its own windows; the edges between them carry the handles (ADR 0048).
-            boolean bayed = fullScreen == null && maxed == layout;
+            // Folded, the focused window stands over every bay.
+            boolean bayed = fullScreen == null && maxed == layout && (covered == null || !covered.folded());
             Map<Long, Integer> bayOf = new HashMap<>();
             if (bayed) for (Bays.Placed p : arranged.placed) bayOf.put(p.id, p.bay);
             page.setBays(arranged.bays, bayOf, bayed && covered == null ? arranged.edges
@@ -3330,6 +3336,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 TilingWindow window = mStack.window(id);
                 if (window != null) tabs.put(id, headerTab(window));
             }
+        }
+        return tabs;
+    }
+
+    /** The folded windows' tabs (#487), each named as its header tab is; empty when nothing folds. */
+    @NonNull
+    private Map<Long, TilingTabStrip.Tab> foldTabsOf(@Nullable KeyboardFold.Arranged arranged) {
+        if (arranged == null || !arranged.folded()) return Collections.emptyMap();
+        Map<Long, TilingTabStrip.Tab> tabs = new HashMap<>();
+        for (KeyboardFold.Tab tab : arranged.tabs) {
+            TilingWindow window = mStack.window(tab.windowId);
+            if (window != null) tabs.put(tab.windowId, headerTab(window));
         }
         return tabs;
     }

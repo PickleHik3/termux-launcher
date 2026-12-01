@@ -122,9 +122,9 @@ public class ControlBarViewTest {
         org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
     }
 
-    /** Mark {@code index}'s centre at mdpi: marks are 32dp cells 2dp apart after the badge. */
+    /** Mark {@code index}'s centre at mdpi: window pips are 28dp cells 2dp apart after the badge. */
     private float markX(int index) {
-        return firstMarkLeft() + index * 34f + 16f;
+        return firstMarkLeft() + index * 30f + 14f;
     }
 
     /** The badge (side 6, then 8 + number + 6 + icon 17 + 10) and 6dp of air. */
@@ -355,6 +355,7 @@ public class ControlBarViewTest {
     }
 
     @Test public void theMarksToolsAndPinnedAppsAreNodesTalkBackCanTap() {
+        assertEquals("Terminal, focused, window 1 of 3", view.labelOf(0).toString());
         assertEquals("Terminal, window 2 of 3", view.labelOf(1).toString());
         assertEquals(1, view.virtualViewAt(markX(1), 26f));
         assertEquals("New terminal", view.labelOf(ControlBarView.TOOL_BASE).toString());
@@ -439,19 +440,19 @@ public class ControlBarViewTest {
         view.layout(0, 0, 52, 400);
     }
 
-    @Test public void aWorkspacesRailStacksTheMiniaturesAfterTheChipAtTheRowsBreadth() {
+    @Test public void aWorkspacesRailStacksThePipsAfterTheChipAtTheRowsBreadth() {
         railOfTwoLandscapeBays();
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         android.graphics.RectF first = view.zoneBounds(ControlBarRows.Zone.MARKS);
         android.graphics.RectF tools = view.zoneBounds(ControlBarRows.Zone.TOOLS);
-        assertTrue("the miniatures start below the chip", first.top >= badge.bottom);
+        assertTrue("the pips start below the chip", first.top >= badge.bottom);
         assertTrue("then the tools", tools.top >= first.bottom);
-        // Across the rail its inner breadth (52 less 4 + 4); a 2:1 bay is 32 across, so 16 along.
+        // Across the rail its inner breadth (52 less 4 + 4); a pip is as long as the pages' track.
         assertEquals(4f, first.left, 0.01f);
         assertEquals(48f, first.right, 0.01f);
-        assertEquals(16f, first.height(), 0.01f);
+        assertEquals(PageSegments.HEIGHT_DP, first.height(), 0.01f);
         android.graphics.Rect second = view.markCell(1);
-        assertEquals("the same gap as on the row", Math.round(first.bottom + 6f), second.top);
+        assertEquals("the same gap as on the row", Math.round(first.bottom + 2f), second.top);
         view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(52, 400,
             android.graphics.Bitmap.Config.ARGB_8888)));
     }

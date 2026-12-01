@@ -114,6 +114,10 @@
         <item>Plain</item>
         <item>Even</item>
     </string-array>
+    <string-array name="terl_settings_keyboard_opens_labels">
+        <item>Stay in place</item>
+        <item>Fold into tabs</item>
+    </string-array>
     <string-array name="terl_settings_bell_labels">
         <item>Vibrate</item>
         <item>Beep</item>
@@ -146,9 +150,12 @@
         <item>Off</item>
     </string-array>
 
-    <!-- The root: search, then the groups, then the Changed filter. -->
+    <!-- The root: search, then Edit Home &amp; looks and the groups. -->
     <string name="terl_settings_search_hint">Search settings</string>
+    <string name="terl_settings_edit_summary">Change how Home and the windows look, where you see them</string>
     <string name="terl_settings_changed_title">Changed</string>
+    <string name="terl_settings_changed_row_title">Changed settings</string>
+    <string name="terl_settings_changed_row_summary">See what differs from its default, and reset it</string>
     <string name="terl_settings_changed_none">Every setting is at its default</string>
     <plurals name="terl_settings_changed_count">
         <item quantity="one">%d setting differs from its default</item>
