@@ -441,6 +441,7 @@ Run when the developer says they are off the phone; one session per comparison, 
 ## pane-text-field
 
 - 2026-12-01 · feat/pane-text-field-keyboard · Pong, terminal-browser focused in a pane, Auto keyboard on (Settings, Linux apps, Input). Tap a text box in a page: the launcher's keyboard rises. Tap outside the box: it lowers a moment later, with no flicker when moving from one box straight to another. A keyboard you opened by hand stays up when you leave a box, and a box tapped while it is up leaves it up afterwards. Auto keyboard off: nothing rises or lowers. The browser pane on another Workspace or behind Overview, and a browser pane that is not the focused one: its boxes move nothing. Moving focus to another pane while a box is focused leaves the keyboard as it is. Closing the browser with a box focused lowers nothing. Not seen on a device. · pong
+- #491: status glyphs (chip, memory, battery, cloud) at 16 dp read as one weight; fills wear primary/tertiary/secondary incl. wallpaper scheme; amber/red only at 70/85% load and 20/10% battery; unknown shows a dash.
 
 ## physical-surface-home-menu (#484)
 
