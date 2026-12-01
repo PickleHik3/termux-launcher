@@ -975,12 +975,22 @@ public final class Bays {
         public final float aspect;
         /** The window a move into the bay lands on: the one focused there last, else its first. */
         public final long lead;
+        /**
+         * Per window, its part of the split it sits in (the one {@link #withSize} sets), at home; 1
+         * for a bay of one. Empty when unknown (a miniature drawn without a tree).
+         */
+        @NonNull public final float[] shares;
 
         public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect) {
             this(ids, panes, aspect, ids.length == 0 ? NONE : ids[0]);
         }
 
         public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect, long lead) {
+            this(ids, panes, aspect, lead, new float[0]);
+        }
+
+        public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect, long lead, @NonNull float[] shares) {
+            this.shares = shares;
             this.ids = ids;
             this.panes = panes;
             this.aspect = aspect;
@@ -998,7 +1008,7 @@ public final class Bays {
             if (!(o instanceof Shape)) return false;
             Shape that = (Shape) o;
             return java.util.Arrays.equals(ids, that.ids) && java.util.Arrays.equals(panes, that.panes)
-                && aspect == that.aspect && lead == that.lead;
+                && aspect == that.aspect && lead == that.lead && java.util.Arrays.equals(shares, that.shares);
         }
 
         @Override
@@ -1027,9 +1037,27 @@ public final class Bays {
                 panes[i * 4 + 3] = p.bottom / height;
             }
             long[] recent = state.bays.get(b).recent;
-            out.add(new Shape(ids, panes, bayWidth / height, recent.length > 0 ? recent[0] : ids.length > 0 ? ids[0] : NONE));
+            float[] shares = new float[ids.length];
+            java.util.Arrays.fill(shares, 1f);
+            sharesInto(state.bays.get(b).root, ids, shares);
+            out.add(new Shape(ids, panes, bayWidth / height,
+                recent.length > 0 ? recent[0] : ids.length > 0 ? ids[0] : NONE, shares));
         }
         return out;
+    }
+
+    /** Writes each leaf's share of its own split (first part {@code share}, second the rest) into {@code out} by {@code ids}' order. */
+    private static void sharesInto(@NonNull Node node, @NonNull long[] ids, @NonNull float[] out) {
+        if (!(node instanceof Split)) return;
+        Split split = (Split) node;
+        if (split.first instanceof Leaf) setShare(ids, out, ((Leaf) split.first).id, split.share);
+        if (split.second instanceof Leaf) setShare(ids, out, ((Leaf) split.second).id, 1f - split.share);
+        sharesInto(split.first, ids, out);
+        sharesInto(split.second, ids, out);
+    }
+
+    private static void setShare(@NonNull long[] ids, @NonNull float[] out, long id, float share) {
+        for (int i = 0; i < ids.length; i++) if (ids[i] == id) out[i] = share;
     }
 
     /** Builds a picture of a bay from its tree: a leaf per window, a split per pair of parts. */

@@ -92,7 +92,7 @@ public class WindowMenuViewTest {
         long b = stack.open(WindowSpec.shell(null));
         // A half-and-half bay: a is the half at the start.
         List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(new com.termux.app.tiling.Bays.Shape(
-            new long[] {a, b}, new float[] {0f, 0f, 0.49f, 1f, 0.51f, 0f, 1f, 1f}, 0.6f));
+            new long[] {a, b}, new float[] {0f, 0f, 0.49f, 1f, 0.51f, 0f, 1f, 1f}, 0.6f, a, new float[] {0.5f, 0.5f}));
 
         card.showBelow(new View(activity), new Rect(), WindowMenu.subjectOf(stack, a, false, null, bays), "Terminal");
 
