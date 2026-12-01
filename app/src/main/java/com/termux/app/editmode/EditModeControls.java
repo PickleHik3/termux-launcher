@@ -62,6 +62,16 @@ public final class EditModeControls {
             null, R.string.edit_mode_keyboard_height));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_SPACING), kb,
             com.termux.app.settings.KeySpacingAdapter.ID, R.string.edit_mode_key_spacing));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.KEYBOARD_FORM), kb,
+            null, R.string.edit_mode_keyboard_form));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING), kb,
+            null, R.string.editor_row_bottom_padding));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_WIDTH), kb,
+            null, R.string.appearance_row_keyboard_width));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_FLOAT_HEIGHT), kb,
+            null, R.string.appearance_row_keyboard_float_height));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), kb,
+            null, R.string.appearance_row_keyboard_split_gap));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.EXTRA_KEYS), kb,
             "terl.extra_keys", R.string.edit_mode_extra_keys));
         own(list, TerlSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
