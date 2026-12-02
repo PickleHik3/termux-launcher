@@ -174,13 +174,26 @@ public class NavigationDropTest {
             new NavigationDrop.Tile(2, 1, 420f, 0f, 820f, 800f));
         float[] span = {0f, 0f, 820f, 800f};
 
-        NavigationDrop.Drop drop = NavigationDrop.pastEnd(tiles, 1L, 30f, span);
+        NavigationDrop.Drop drop = NavigationDrop.pastEnd(tiles, 1L, true, 30f, span);
 
         assertEquals(NavigationDrop.Type.COLUMN, drop.type);
         assertEquals(2L, drop.targetId);
         assertEquals(NavigationDrop.Side.RIGHT, drop.side);
         assertEquals(820f, drop.right, 0f);
         // Already alone in the last bay: nothing would change.
-        assertEquals(NavigationDrop.Type.NONE, NavigationDrop.pastEnd(tiles, 2L, 30f, span).type);
+        assertEquals(NavigationDrop.Type.NONE, NavigationDrop.pastEnd(tiles, 2L, true, 30f, span).type);
+    }
+
+    @Test
+    public void aTabTornFromTheLastBaysGroupStillMakesABayPastIt() {
+        List<NavigationDrop.Tile> tiles = Arrays.asList(
+            new NavigationDrop.Tile(1, 0, 0f, 0f, 400f, 800f),
+            new NavigationDrop.Tile(2, 1, 420f, 0f, 820f, 800f));
+        float[] span = {0f, 0f, 820f, 800f};
+
+        NavigationDrop.Drop drop = NavigationDrop.pastEnd(tiles, 2L, false, 30f, span);
+
+        assertEquals(NavigationDrop.Type.COLUMN, drop.type);
+        assertEquals(NavigationDrop.Side.RIGHT, drop.side);
     }
 }

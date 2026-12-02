@@ -155,7 +155,8 @@ public final class NavigationDrop {
      * when {@code carried} is already alone in the last bay. No windows: the place's first bay.
      */
     @NonNull
-    public static Drop pastEnd(@NonNull List<Tile> tiles, long carried, float catchPx, @NonNull float[] span) {
+    public static Drop pastEnd(@NonNull List<Tile> tiles, long carried, boolean leavesNothing, float catchPx,
+                               @NonNull float[] span) {
         if (tiles.isEmpty()) return new Drop(Type.COLUMN, NO_WINDOW, Side.LEFT, span[0], span[1], span[2], span[3]);
         TreeMap<Integer, List<Tile>> columns = new TreeMap<>();
         for (Tile tile : tiles) {
@@ -164,7 +165,7 @@ public final class NavigationDrop {
             column.add(tile);
         }
         List<Tile> last = columns.lastEntry().getValue();
-        if (last.size() == 1 && last.get(0).windowId == carried) return Drop.NOTHING;
+        if (leavesNothing && last.size() == 1 && last.get(0).windowId == carried) return Drop.NOTHING;
         float right = rightOf(last);
         return new Drop(Type.COLUMN, staying(last, carried).windowId, Side.RIGHT, right - catchPx, span[1], right,
             span[3]);

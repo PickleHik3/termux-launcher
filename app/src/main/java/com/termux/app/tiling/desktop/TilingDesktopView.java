@@ -2412,7 +2412,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             if (mEndBay) {
                 // Held at the row's end: the drop is the new bay past it, lit as a gap's band is.
-                mDropAt = NavigationDrop.pastEnd(tiles, mCarried, NAVIGATION_GAP_CATCH_DP * mDensity, span);
+                mDropAt = NavigationDrop.pastEnd(tiles, mCarried, carriedLeavesNothing(),
+                    NAVIGATION_GAP_CATCH_DP * mDensity, span);
                 mDropSlot = -1;
                 showDropHint(null, -1, null);
                 return;
@@ -2537,6 +2538,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return scrollOf(level, page) >= Math.max(0f, layout.stripWidth - roomOf(page).width()) - 0.5f;
     }
 
+    /** Whether lifting the carried window empties its bay: a whole window or a lone tab, not one tab of a group that stays behind. */
+    private boolean carriedLeavesNothing() {
+        if (mCarryWhole) return true;
+        WindowFrame frame = frameOf(mCarried);
+        return frame == null || !frame.hasTabBar() || frame.mTabBar.tabCount() <= 1;
+    }
+
     /** Whether letting go past the row's end would change anything: not when the carried window is alone in the last bay. */
     private boolean endBayOpen(@NonNull ScrollingLayoutPolicy.Layout layout) {
         int last = -1;
@@ -2553,7 +2561,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 carriedIn |= p.windowId == mCarried;
             }
         }
-        return last >= 0 && !(inLast == 1 && carriedIn);
+        return last >= 0 && !(inLast == 1 && carriedIn && carriedLeavesNothing());
     }
 
     /** One place toward {@code edge}: a room's width along the strip, or the next Workspace. */

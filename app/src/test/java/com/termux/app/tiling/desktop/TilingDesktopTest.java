@@ -2557,6 +2557,35 @@ public class TilingDesktopTest {
         assertTrue("the dwell at the edge moved the place on", (Float) fieldOf(view(desktop), "mPosition") > before);
     }
 
+    @Test public void shownTabCanTearPastItsOwnLastBay() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, 2);
+        android.graphics.Rect tab = new android.graphics.Rect();
+        top.mTabBar.tabBounds(top.mTabBar.shownIndex(), tab);
+        int[] at = inRoot(top);
+        float x = at[0] + tab.exactCenterX();
+        float y = at[1] + tab.exactCenterY();
+        float tear = TitleBar.tearPx(activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, view(desktop).getWidth() - 2f, y + tear + 40f);
+        assertTrue("the tear began a carry", desktop.isNavigating());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
+        assertEquals("the siblings stay, so the end bay arms", Boolean.TRUE, fieldOf(view(desktop), "mEndBay"));
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 9100, view(desktop).getWidth() - 2f, y + tear + 40f);
+        desktop.onRoomChanged();
+        idle();
+
+        int[] stayed = bounds(frame(desktop, 1));
+        int[] landed = bounds(frame(desktop, 2));
+        assertTrue("the torn tab stands in a new bay right of the group it left", landed[0] >= stayed[0] + stayed[2]);
+    }
+
     @Test public void endBayDwellDoesNotOverrideAnInwardRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

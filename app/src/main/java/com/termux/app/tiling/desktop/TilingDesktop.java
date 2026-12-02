@@ -2297,13 +2297,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     private boolean placeDropped(long windowId, long targetId, @NonNull NavigationDrop.Side side, boolean newBay) {
         Place place = mStack.placeOf(targetId);
-        if (place == null || place.isHome() || windowId == targetId) return false;
+        if (place == null || place.isHome()) return false;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
         if (workspace == null) return false;
         if (!place.equals(mStack.placeOf(windowId)) && !mStack.moveWindow(windowId, place)) return false;
         // A window that shared a tile leaves it first: it lands as a window of its own.
         int group = groupIndexOf(workspace, windowId);
-        if (group >= 0 && workspace.groups().get(group).windows().size() > 1) mStack.moveWithin(windowId, group + 1);
+        boolean shared = group >= 0 && workspace.groups().get(group).windows().size() > 1;
+        if (windowId == targetId && !shared) return false;
+        if (shared) {
+            mStack.moveWithin(windowId, group + 1);
+            // Dropped past its own tile: the tabs that stayed behind are the target now.
+            if (windowId == targetId) targetId = workspace.groups().get(group).active().id();
+        }
         Bays.Metrics metrics = metrics();
         Bays.State bays = baysOf(workspace, metrics);
         Bays.State placed;
