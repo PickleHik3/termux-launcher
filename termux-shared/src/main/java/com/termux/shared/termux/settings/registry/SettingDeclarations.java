@@ -805,7 +805,8 @@ public final class SettingDeclarations {
         TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, 1,
         TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP, SettingRefresh.RESTYLE).described("Gap",
         "The air between windows, in dp.")
-        .saidAs("windows are too close together", "put more space between the windows").notOffered();
+        .saidAs("windows are too close together", "put more space between the windows").notOffered()
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     /** The windows' own corner radius in dp: desktop tiles, apart from Global's Corners. */
     @NonNull
@@ -814,7 +815,8 @@ public final class SettingDeclarations {
         TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, 1,
         TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_CORNERS, SettingRefresh.RESTYLE).described("Corners",
         "How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners.")
-        .saidAs("make the windows square", "the windows are too round").notOffered();
+        .saidAs("make the windows square", "the windows are too round").notOffered()
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     /** Which edge of its window the titlebar sits on. */
     @NonNull
@@ -824,7 +826,8 @@ public final class SettingDeclarations {
         Arrays.asList(TERMUX_APP.TERL_WINDOWS_TITLE_BAR_TOP, TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM),
         TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR, false, SettingRefresh.RESTYLE)
         .described("Title bar", "Whether each window's title bar sits at its top or its bottom edge.")
-        .saidAs("put the window title bar at the bottom", "move the window title bars").notOffered();
+        .saidAs("put the window title bar at the bottom", "move the window title bars").notOffered()
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     /** How much an unfocused window is dimmed, in percent (#423). */
     @NonNull

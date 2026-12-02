@@ -4930,6 +4930,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Nullable @Override public com.termux.app.look.TerlGlass.Worn windows() {
                     return homeFloatWindowsLook();
                 }
+                @Override public int cornerDp() {
+                    return mPreferences == null ? -1 : mPreferences.getTerlWindowsCornersDp();
+                }
                 @Override public boolean wallpaperMode() { return shouldUseWallpaperPassthroughMode(); }
                 @Nullable @Override public Bitmap frame(int blurDp) {
                     Bitmap frame = windowGlassFrame(blurDp);

@@ -38,6 +38,7 @@ public class HomeFloatStyleTest {
         @Override public int paneGlassGrainStrength() { return 7; }
         @Override public float paneGlassCornerRadiusPx() { return 0f; }
         @Override public int paneGapDp() { return 0; }
+        @Override public int paneCornerRadiusDp() { return 26; }
         @Override public boolean paneGlassCrossfade() { return true; }
         @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) { return 0x55; }
         @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
@@ -49,6 +50,8 @@ public class HomeFloatStyleTest {
         TerlGlass.Worn windows;
         boolean wallpaper = true;
         int framesAsked;
+        int corners = -1;
+        @Override public int cornerDp() { return corners; }
         @Nullable @Override public TerlGlass.Worn windows() { return windows; }
         @Override public boolean wallpaperMode() { return wallpaper; }
         @Nullable @Override public Bitmap frame(int blurDp) { framesAsked++; return null; }
@@ -65,6 +68,20 @@ public class HomeFloatStyleTest {
     private TerlGlass.Worn windows() {
         store.pick(TerlLooks.FROSTED, true);
         return TerlGlass.resolve(TerlSurface.WINDOWS, store);
+    }
+
+    @Test
+    public void workspaceCornersApplyOnlyToTheFloat() {
+        Base base = new Base();
+        Source source = new Source();
+        source.corners = 4;
+        HomeFloatStyle style = new HomeFloatStyle(base, source);
+        assertEquals("Terl off: the base's", 26, style.paneCornerRadiusDp());
+        source.windows = windows();
+        assertEquals("the float wears the windows' Corners", 4, style.paneCornerRadiusDp());
+        source.corners = 0;
+        assertEquals("0 is square, not unset", 0, style.paneCornerRadiusDp());
+        assertEquals("Home's own style keeps its radius", 26, base.paneCornerRadiusDp());
     }
 
     @Test
