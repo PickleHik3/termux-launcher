@@ -23372,6 +23372,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderFor(anchor, folderId, deck);
         }
 
+        @Override public boolean isFolderOpen(@NonNull String folderId) {
+            return mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(folderId);
+        }
+
+        @Override public void folderMoved(@NonNull View anchor) {
+            if (mSuggestionBarView != null) mSuggestionBarView.moveFolderPopup(anchor);
+        }
+
+        @Override public void closeFolder() {
+            if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
+        }
+
         @Override public void holdFolder(@NonNull String folderId, @NonNull View anchor,
                                          @NonNull com.termux.app.launcher.folder.DockFolderDeck deck) {
             if (mSuggestionBarView != null) {
@@ -23622,18 +23634,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // terl-back: SHEET
         // The control bar's sheets: the card of every reading (#428) and a held mark's window menu
-        // (#425), and the Home hold menu. Back puts the open one away, before edit mode's own.
+        // (#425), the Home hold menu, and a dock folder's popup. Back puts the open one away,
+        // before edit mode's own.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return closeHomeHoldMenu() || (mControlBar != null && mControlBar.closeSheet());
+                return closeHomeHoldMenu() || (mControlBar != null && mControlBar.closeSheet())
+                    || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup());
             }
             @Override public boolean isOpen() {
                 return (mHomeHoldMenu != null && mHomeHoldMenu.isOpen())
-                    || (mControlBar != null && mControlBar.isSheetOpen());
+                    || (mControlBar != null && mControlBar.isSheetOpen())
+                    || (mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(null));
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 closeHomeHoldMenu();
                 if (mControlBar != null) mControlBar.closeSheet();
+                if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
             }
             // Each is a sheet that goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
