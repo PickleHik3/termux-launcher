@@ -24,10 +24,13 @@ import androidx.annotation.Nullable;
  */
 public final class AppDrawerChromeLayout {
 
-    /** The drawer's side padding: the margin of the search bar and the switch's widest extent. */
-    public static final float SIDE_MARGIN_DP = AppDrawerCapsuleLayout.EDGE_DP;
+    /**
+     * The drawer's side padding: the margin of the search bar and the switch's widest extent; the
+     * same as the first element's top margin, so the bar keeps one gap to both edges of its corner.
+     */
+    public static final float SIDE_MARGIN_DP = 12f;
     /** The first element's top margin: the search bar's, or the switch's when it is shown. */
-    public static final float TOP_MARGIN_DP = AppDrawerCapsuleLayout.EDGE_DP;
+    public static final float TOP_MARGIN_DP = SIDE_MARGIN_DP;
     /** The search bar's height. */
     public static final float SEARCH_HEIGHT_DP = AppDrawerSearchPillView.HEIGHT_DP;
     /** The search bar's share of the width between the side margins. */

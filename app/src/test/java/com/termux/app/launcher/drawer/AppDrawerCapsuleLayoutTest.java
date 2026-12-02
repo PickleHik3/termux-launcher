@@ -26,9 +26,9 @@ public class AppDrawerCapsuleLayoutTest {
     @Test public void theCapsuleStands12dpInFromTheSheetsSidesAndBottom() {
         AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f),
             AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
-        assertEquals(px(12f), r.capsuleLeftPx);
-        assertEquals(px(374f) - px(12f), r.capsuleRightPx);
-        assertEquals(px(776f) - px(12f), r.capsuleBottomPx);
+        assertEquals(px(6f), r.capsuleLeftPx);
+        assertEquals(px(374f) - px(6f), r.capsuleRightPx);
+        assertEquals(px(776f) - px(6f), r.capsuleBottomPx);
         assertEquals(px(56f), r.capsuleHeightPx());
     }
 
@@ -79,7 +79,7 @@ public class AppDrawerCapsuleLayoutTest {
         int keyboardTop = px(500f);
         AppDrawerCapsuleLayout.Result r = solve(px(374f), px(776f), keyboardTop,
             AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
-        assertEquals(keyboardTop - px(12f), r.capsuleBottomPx);
+        assertEquals(keyboardTop - px(6f), r.capsuleBottomPx);
         assertTrue(r.capsuleBottomPx <= keyboardTop);
         assertTrue(r.gridBottomPx < r.capsuleTopPx);
         assertTrue("the grid above keeps room to scroll", r.gridBottomPx - r.gridTopPx > px(200f));
@@ -92,7 +92,7 @@ public class AppDrawerCapsuleLayoutTest {
         AppDrawerCapsuleLayout.Result up = solve(px(374f), px(420f), px(428f),
             AppDrawerCapsuleLayout.Control.CLEAR, 0);
         assertEquals(down.capsuleBottomPx, up.capsuleBottomPx);
-        assertEquals(px(420f) - px(12f), up.capsuleBottomPx);
+        assertEquals(px(420f) - px(6f), up.capsuleBottomPx);
     }
 
     /** Keyboard down again: back at the sheet's bottom. */
@@ -102,7 +102,7 @@ public class AppDrawerCapsuleLayoutTest {
         AppDrawerCapsuleLayout.Result down = solve(px(374f), px(776f),
             AppDrawerCapsuleLayout.NO_KEYBOARD, AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
         assertTrue(up.capsuleBottomPx < down.capsuleBottomPx);
-        assertEquals(px(776f) - px(12f), down.capsuleBottomPx);
+        assertEquals(px(776f) - px(6f), down.capsuleBottomPx);
     }
 
     /** A sheet with an offset origin keeps every edge relative to it. */
@@ -111,8 +111,8 @@ public class AppDrawerCapsuleLayoutTest {
             new AppDrawerCapsuleLayout.Input(D, 100, 200, 100 + px(374f), 200 + px(776f),
                 AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f),
                 AppDrawerCapsuleLayout.Control.SWITCH, px(170f)));
-        assertEquals(100 + px(12f), r.capsuleLeftPx);
-        assertEquals(200 + px(776f) - px(12f), r.capsuleBottomPx);
+        assertEquals(100 + px(6f), r.capsuleLeftPx);
+        assertEquals(200 + px(776f) - px(6f), r.capsuleBottomPx);
         assertEquals(200 + px(12f), r.gridTopPx);
     }
 
@@ -120,7 +120,7 @@ public class AppDrawerCapsuleLayoutTest {
     @Test public void aTinySheetKeepsTheCapsuleInside() {
         AppDrawerCapsuleLayout.Result r = solve(px(374f), px(40f), px(20f),
             AppDrawerCapsuleLayout.Control.SWITCH, px(170f));
-        assertEquals(px(12f), r.capsuleTopPx);
+        assertEquals(px(6f), r.capsuleTopPx);
         assertTrue(r.gridBottomPx >= r.gridTopPx);
     }
 
@@ -261,10 +261,10 @@ public class AppDrawerCapsuleLayoutTest {
         return AppDrawerCapsuleLayout.segmentRadiusPx(controlR(sheetDp) * D, 3f * D, 38f * D, D) / D;
     }
 
-    /** The capsule's corner is the sheet's less the 12dp gap, floored at 4dp, up to a pill. */
+    /** The capsule's corner is the sheet's less the 6dp gap, floored at 4dp, up to a pill. */
     @Test public void theCapsuleFollowsTheSheetsCorner() {
-        assertEquals(12f, capsuleR(24f), 0.01f);
-        assertEquals(4f, capsuleR(12f), 0.01f);
+        assertEquals(18f, capsuleR(24f), 0.01f);
+        assertEquals(6f, capsuleR(12f), 0.01f);
         assertEquals(28f, capsuleR(48f), 0.01f);
         assertEquals("a square sheet floors at 4dp", 4f, capsuleR(0f), 0.01f);
         assertEquals("never rounder than a pill", 28f, capsuleR(200f), 0.01f);
@@ -272,7 +272,7 @@ public class AppDrawerCapsuleLayoutTest {
 
     /** The switch and the clear button are the capsule's corner less the 6dp padding. */
     @Test public void theControlsAreConcentricWithTheCapsule() {
-        assertEquals(6f, controlR(24f), 0.01f);
+        assertEquals(12f, controlR(24f), 0.01f);
         assertEquals(4f, controlR(12f), 0.01f);
         assertEquals(22f, controlR(48f), 0.01f);
         assertEquals(4f, controlR(0f), 0.01f);
@@ -280,7 +280,7 @@ public class AppDrawerCapsuleLayoutTest {
 
     /** A segment is the switch's corner less its 3dp inset, floored at 4dp. */
     @Test public void theSegmentIsConcentricWithTheSwitch() {
-        assertEquals(4f, segmentR(24f), 0.01f);
+        assertEquals(9f, segmentR(24f), 0.01f);
         assertEquals(19f, segmentR(48f), 0.01f);
         assertEquals(4f, segmentR(0f), 0.01f);
     }

@@ -27,7 +27,7 @@ public final class AppDrawerCapsuleLayout {
     /** The capsule's height. */
     public static final float HEIGHT_DP = 56f;
     /** From the sheet's sides and bottom, or from the keyboard's top. */
-    public static final float EDGE_DP = 12f;
+    public static final float EDGE_DP = 6f;
     /** Inside the capsule, round the switch and the clear button. */
     public static final float PADDING_DP = 6f;
     /** The switch's and the clear button's height (the clear button is as wide). */
