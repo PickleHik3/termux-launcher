@@ -1499,6 +1499,36 @@ public class TilingDesktopTest {
         assertNull("the Home float is gone", desktop.stack().window(home));
     }
 
+    @Test public void aHomeFloatWhoseShellRunsAProgramAsksThenLeavesNoPaneOrShell() {
+        TilingDesktop desktop = start();
+        // Window 1 has a live shell; sent to Home it is a Float there.
+        assertTrue(desktop.moveWindow(1, Place.home(0)));
+        idle();
+        long home = 1;
+        assertTrue("a Float on Home", desktop.stack().placeOf(home).isHome());
+        TerminalSession shell = host.live.get(desktop.handleOf(home));
+        assertNotNull(shell);
+        host.busy.add(shell);
+
+        desktop.onWindowButton(home, TilingTabStrip.Button.CLOSE, new android.graphics.Rect());
+        assertEquals("asked first", 1, host.asked.size());
+        assertNotNull("nothing closes before the answer", desktop.stack().window(home));
+        host.asked.get(0).run();
+
+        assertNull(desktop.stack().window(home));
+        assertEquals(java.util.Collections.singletonList(shell), host.killed);
+        assertNull("no hosted pane is left", host.panes.hostedFloatFor(TilingHostedIds.hostedId(home)));
+    }
+
+    @Test public void aHomeFloatCannotGoFullScreen() {
+        // The stack refuses full screen on Home, so a full-screen Home Float cannot arise; the
+        // renderer's guard on it is only a backstop.
+        TilingDesktop desktop = start();
+        desktop.newFloatHere();
+        idle();
+        assertFalse(desktop.stack().setFullScreen(desktop.stack().focusedWindowId(), true));
+    }
+
     // --- the other kinds (#419) ---
 
     @Test public void aLinuxAppOpensAsAWindowAfterTheFocusedOneAndTakesTheKeyboard() {

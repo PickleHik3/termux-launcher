@@ -1025,8 +1025,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     public void closeWindowAsked(long windowId) {
         if (mDestroyed || !focusWindow(windowId)) return;
-        // Closed by id: a Float on Home is focused but closeFocused only looks at a Workspace in front.
-        closeAsked(windowId);
+        // A Float on Home is focused but closeFocused only looks at a Workspace in front: it closes by id.
+        Place place = mStack.placeOf(windowId);
+        if (place != null && place.isHome()) closeAsked(windowId);
+        else closeFocused();
     }
 
 
@@ -3015,7 +3017,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     /**
-     * Closes window {@code id} of the Workspace in front and its shell, asking first as
+     * Closes window {@code id} (of the Workspace in front, or a Float on Home) and its shell, asking first as
      * {@link #closeFocused} does; focus stays where it is unless it was on this window.
      */
     private void closeAsked(long id) {
@@ -3387,7 +3389,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                     : mStack.current().homePage();
                 // While the pinned layer shows, Home's pinned Floats stand in it instead.
                 for (TilingWindow window : mStack.homeFloats(page))
-                    if ((!pinnedOver || !window.isPinned()) && !window.isMinimised()) home.add(window);
+                    if ((!pinnedOver || !window.isPinned()) && !window.isMinimised() && !window.isFullScreen())
+                        home.add(window);
             }
             mView.setHomeFloats(layer, floatSpecs(home, homeRoom,
                 workspaceFront ? TilingStack.NO_WINDOW : focused, shown, 0), homeRoom);

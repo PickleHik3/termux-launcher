@@ -2573,10 +2573,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             case RIGHT:
                 if (page == null) return;
                 // One dwell is the neighbouring bay, however wide it is.
+                float room = roomOf(page).width();
+                boolean forward = edge == NavigationEdgePan.Edge.RIGHT;
                 ScrollingLayoutPolicy.Layout layout = layoutOf(page);
-                if (layout == null) return;
+                if (layout == null || layout.placements.isEmpty()) {
+                    panBy(forward ? room : -room, 0f);
+                    break;
+                }
                 float scroll = scrollOf(level, page);
-                panBy(layout.adjacentBayScroll(scroll, edge == NavigationEdgePan.Edge.RIGHT) - scroll, 0f);
+                panBy(layout.adjacentBayScroll(scroll, forward, room) - scroll, 0f);
                 break;
             case TOP:
                 panBy(0f, (level - 1 - mPosition) * getHeight());

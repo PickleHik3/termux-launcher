@@ -75,20 +75,28 @@ public final class ScrollingLayoutPolicy {
         }
 
         /**
-         * The scroll that brings the bay next to the leftmost one still showing at the viewport's
-         * left edge to that edge, toward the later bays when {@code forward}: one bay, whatever
-         * the bays' widths. The scroll as given when there is no such bay.
+         * The scroll one bay on from {@code scroll}, in a room {@code room} wide, kept inside the
+         * strip: toward the later bays when {@code forward}, its next bay's left edge; backward,
+         * the start of the bay at the viewport's left edge when it is scrolled into, else the
+         * bay before. Whatever the bays' widths. The scroll as given when there is no such bay.
          */
-        public float adjacentBayScroll(float scroll, boolean forward) {
+        public float adjacentBayScroll(float scroll, boolean forward, float room) {
             float eps = 1f;
+            float most = Math.max(0f, stripWidth - room);
             // The leftmost bay with any of itself right of the viewport's left edge.
             int current = Integer.MAX_VALUE;
             for (Placement p : placements) if (p.right > scroll + eps && p.column < current) current = p.column;
             if (current == Integer.MAX_VALUE) return scroll;
-            int target = forward ? current + 1 : current - 1;
+            float own = bayLeft(current);
+            if (!forward && own < scroll - eps) return Math.max(0f, Math.min(most, own));
+            float left = bayLeft(forward ? current + 1 : current - 1);
+            return left == Float.MAX_VALUE ? scroll : Math.max(0f, Math.min(most, left));
+        }
+
+        private float bayLeft(int column) {
             float left = Float.MAX_VALUE;
-            for (Placement p : placements) if (p.column == target && p.left < left) left = p.left;
-            return left == Float.MAX_VALUE ? scroll : left;
+            for (Placement p : placements) if (p.column == column && p.left < left) left = p.left;
+            return left;
         }
     }
 

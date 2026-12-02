@@ -19,11 +19,13 @@ public class ScrollingLayoutPolicyTest {
     @Test public void carryDwellMovesToAdjacentBay() {
         ScrollingLayoutPolicy.Layout layout = unequal();
 
-        assertEquals("the narrow bay, not a room's width on", 1040f, layout.adjacentBayScroll(0f, true), 0f);
-        assertEquals("then the next, not past it", 1360f, layout.adjacentBayScroll(1040f, true), 0f);
-        assertEquals("nothing after the last", 1360f, layout.adjacentBayScroll(1360f, true), 0f);
-        assertEquals("back one bay", 1040f, layout.adjacentBayScroll(1360f, false), 0f);
-        assertEquals("back to the first", 20f, layout.adjacentBayScroll(1040f, false), 0f);
-        assertEquals("nothing before the first", 0f, layout.adjacentBayScroll(0f, false), 0f);
+        assertEquals("the narrow bay, not a room's width on", 1040f, layout.adjacentBayScroll(0f, true, 1000f), 0f);
+        assertEquals("then the next, kept inside the strip", 1360f, layout.adjacentBayScroll(1040f, true, 1000f), 0f);
+        assertEquals("nothing after the last", 1360f, layout.adjacentBayScroll(1360f, true, 1000f), 0f);
+        assertEquals("back one bay", 1040f, layout.adjacentBayScroll(1360f, false, 1000f), 0f);
+        assertEquals("back to the first", 20f, layout.adjacentBayScroll(1040f, false, 1000f), 0f);
+        assertEquals("nothing before the first", 0f, layout.adjacentBayScroll(0f, false, 1000f), 0f);
+        assertEquals("from mid-bay, back goes to its start first", 1040f, layout.adjacentBayScroll(1200f, false, 1000f), 0f);
+        assertEquals("never past the strip's end", 880f, layout.adjacentBayScroll(0f, true, 1500f), 0f);
     }
 }
