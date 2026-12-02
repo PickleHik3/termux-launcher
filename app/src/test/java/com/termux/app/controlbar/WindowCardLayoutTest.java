@@ -59,13 +59,13 @@ public class WindowCardLayoutTest {
         // Home, three Workspaces and New beside a label at font scale 1.3: 203 dp of room.
         int room = Math.round(203 * density);
         int chip = WindowCardLayout.chipWidthPx(5, room, density);
-        org.junit.Assert.assertTrue(chip >= Math.round(WindowCardLayout.CHIP_MIN_WIDTH_DP * density));
-        org.junit.Assert.assertTrue(chip < Math.round(WindowCardLayout.CHIP_WIDTH_DP * density));
-        org.junit.Assert.assertTrue(WindowCardLayout.chipsWidthPx(5, chip, density) <= room);
+        // (406 - 4 gaps of 16) / 5 chips.
+        assertEquals(68, chip);
+        assertEquals(404, WindowCardLayout.chipsWidthPx(5, chip, density));
     }
 
     @Test public void chipsThatFitKeepTheirWidthAndManyScrollAtTheLeast() {
-        org.junit.Assert.assertEquals(88, WindowCardLayout.chipWidthPx(3, 600, 2f));
-        org.junit.Assert.assertEquals(64, WindowCardLayout.chipWidthPx(12, 300, 2f));
+        assertEquals(88, WindowCardLayout.chipWidthPx(3, 600, 2f));
+        assertEquals(64, WindowCardLayout.chipWidthPx(12, 300, 2f));
     }
 }

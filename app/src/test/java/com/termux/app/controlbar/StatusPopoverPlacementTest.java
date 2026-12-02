@@ -110,8 +110,12 @@ public class StatusPopoverPlacementTest {
 
     @Test public void theGapIsKeptFromTheDocksDrawnTopNotTheReadingCells() {
         // The dock's drawn top (762) stands 9 above its reading cell (771): the popover ends 8 above 762.
-        Box group = new Box(200, StatusPopoverPlacement.anchorTop(771, 762), 401, 814);
+        Box group = new Box(200, StatusPopoverPlacement.anchorTop(771, 762, false), 401, 814);
         Result r = place(group, StatusPopoverPlacement.NO_KEYBOARD, 300, 320, false);
         assertEquals(754, r.box.bottom);
+    }
+
+    @Test public void aRailKeepsTheCellAsItsAnchor() {
+        assertEquals(771, StatusPopoverPlacement.anchorTop(771, 762, true));
     }
 }

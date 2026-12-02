@@ -887,9 +887,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mFull.claimsTouch(onBar(rawX, rawY));
     }
 
+    private final RaisedBarStream mRaisedStream = new RaisedBarStream();
+
+    /**
+     * Whether this window touch event belongs to the raised bar's stream: decided on the down, held
+     * to the lift. Asked first by the window, ahead of every other claim.
+     */
+    public boolean raisedBarStream(@NonNull android.view.MotionEvent ev) {
+        int action = ev.getActionMasked();
+        return mRaisedStream.claims(action,
+            action == android.view.MotionEvent.ACTION_DOWN && raisedBarClaims(ev.getRawX(), ev.getRawY()));
+    }
+
     /** A touch began at screen point ({@code rawX}, {@code rawY}): outside a raised bar it drops back, on it the idle time starts again. */
     public void onWindowTouchDown(float rawX, float rawY) {
         if (mFull.mode() != FullScreenBar.Mode.RAISED) return;
+        // A bar that is not on screen has no extent to decide against: no decision.
+        if (mView.getVisibility() != View.VISIBLE || !mView.isAttachedToWindow()) return;
         if (onBar(rawX, rawY)) {
             scheduleIdle();
             return;
@@ -1642,7 +1656,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The dock stands above its reading cell by its padding: the gap is kept from the dock's
         // drawn top, not the cell's.
         android.graphics.Rect anchor = new android.graphics.Rect(cell);
-        if (bar == mView) anchor.top = StatusPopoverPlacement.anchorTop(cell.top, mView.drawnTopPx());
+        if (bar == mView) {
+            anchor.top = StatusPopoverPlacement.anchorTop(cell.top, mView.drawnTopPx(), mView.form().isRail());
+        }
         if (!mReadingCard.show(bar, anchor, tab)) return;
         mReadings.setCardOpen(true);
         sheetOpened();

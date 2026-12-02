@@ -154,13 +154,13 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
-    @Test public void theRaisedBarDropsBackOnATapOutsideNotOnOne() {
+    @Test public void aTouchWhileTheBarIsNotOnScreenDecidesNothing() {
         enterFullScreen();
         raiseByHandle();
-        // The bar was never laid out here: its bounds are empty, so any point is outside.
+        // The bar was never attached here: with no extent to test against there is no decision.
         bar.onWindowTouchDown(5f, 5f);
-        assertFalse(barShown());
-        assertTrue(handleShown());
+        assertTrue(barShown());
+        assertFalse(handleShown());
     }
 
     @Test public void aTapOutsideDoesNothingWhileTheBarIsNotRaised() {

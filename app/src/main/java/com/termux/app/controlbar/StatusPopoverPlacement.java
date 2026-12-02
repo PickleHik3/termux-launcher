@@ -30,9 +30,12 @@ public final class StatusPopoverPlacement {
     /** What {@link #place} answers when no keyboard stands. */
     public static final int NO_KEYBOARD = Integer.MAX_VALUE;
 
-    /** The anchor's top for a dock: the reading cell's, or the dock's drawn top when that stands higher. */
-    public static int anchorTop(int cellTop, int drawnTop) {
-        return Math.min(cellTop, drawnTop);
+    /**
+     * The anchor's top: for a dock along the bottom, the reading cell's or the dock's drawn top when
+     * that stands higher; a rail keeps the cell's.
+     */
+    public static int anchorTop(int cellTop, int drawnTop, boolean rail) {
+        return rail ? cellTop : Math.min(cellTop, drawnTop);
     }
 
     /** A rect, left/top inclusive, right/bottom exclusive. */
