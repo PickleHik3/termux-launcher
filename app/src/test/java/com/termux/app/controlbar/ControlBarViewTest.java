@@ -1248,4 +1248,18 @@ public class ControlBarViewTest {
         }
         System.out.println(out);
     }
+
+    @Test public void theBadgeStandsAsFarFromTheSideAsFromTheTop() {
+        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        assertEquals(10f, badge.top, 0.5f);
+        assertEquals(badge.top, badge.left, 0.5f);
+    }
+
+    @Test public void aLineEndingInToolsKeepsTheSidePad() {
+        float[] out = new float[1 + 4 * 64];
+        int n = view.stateRects(out);
+        float right = 0f;
+        for (int i = 0; i < n; i++) right = Math.max(right, out[1 + i * 4 + 2]);
+        assertEquals(388f - ControlBarView.SIDE_PAD_DP, right, 0.5f);
+    }
 }

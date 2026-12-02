@@ -45,18 +45,19 @@ public final class TopStatusBar {
     }
 
     /** The room the indicators' pill has: the bar less its padding, the pages pill and the gap between. */
-    public static float readingRoomPx(float barPx, float pagesPx, float density) {
+    public static float readingRoomPx(float barPx, float barHeightPx, float pagesPx, float density) {
         int zones = pagesPx > 0f ? 2 : 1;
-        return ReadingDetail.roomPx(barPx - 2f * endPadPx(StatusPlacement.TOP_BAR_DP * density, density), 0f, Math.max(0f, pagesPx), zones,
-            GAP_DP * density);
+        return ReadingDetail.roomPx(barPx - 2f * endPadPx(barHeightPx, density), 0f,
+            Math.max(0f, pagesPx), zones, GAP_DP * density);
     }
 
     /**
      * Whether the values stand beside the glyphs in the bar ({@link ReadingDetail#showValues}):
      * wanted, and the pill holding them, {@code valuesPillPx} long, fits the room the pages leave.
      */
-    public static boolean showValues(boolean wanted, float valuesPillPx, float barPx, float pagesPx,
-                                     float density) {
-        return ReadingDetail.showValues(wanted, false, valuesPillPx, readingRoomPx(barPx, pagesPx, density));
+    public static boolean showValues(boolean wanted, float valuesPillPx, float barPx,
+                                     float barHeightPx, float pagesPx, float density) {
+        return ReadingDetail.showValues(wanted, false, valuesPillPx,
+            readingRoomPx(barPx, barHeightPx, pagesPx, density));
     }
 }

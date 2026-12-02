@@ -498,6 +498,8 @@ public final class ControlBarView extends View {
     private float mCapsuleGapPx;
     private float mCapsuleHeightPx;
     private float mCapsuleRadiusPx = -1f;
+    /** The badge's and the reading's corner (-1: a pill). */
+    private float mPillRadiusPx = -1f;
     /** Standing flush with the screen's bottom (margin 0): the bottom corners are square. */
     private boolean mFlush;
     /** Edit mode's hand on the bar: while set, a tap on the bar calls it and nothing else answers. */
@@ -1152,6 +1154,7 @@ public final class ControlBarView extends View {
     public void setFlush(boolean flush) {
         if (mFlush == flush) return;
         mFlush = flush;
+        updateCapsuleRadii();
         invalidateOutline();
     }
 
@@ -1709,6 +1712,9 @@ public final class ControlBarView extends View {
         mWorkspaceLeft.setEmpty();
         mWorkspaceRight.setEmpty();
         mCapsuleGapPx = 0f;
+        mCapsuleRadiusPx = -1f;
+        mPillGapPx = 0f;
+        mReadingLineRoomPx = 0f;
         mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
@@ -1723,9 +1729,8 @@ public final class ControlBarView extends View {
         boolean tall = mKit.form == ControlBarForm.TWO_ROWS;
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows.home);
         float shared = Math.max(0f, height - mAzBandPx - 2 * cardPad) / lines.size();
-        mPillGapPx = 0f;
-        mReadingLineRoomPx = 0f;
         if (!mKit.form.isRail()) {
+            // Only the top row holds the badge and the reading (one line in every form), so one gap.
             for (List<ControlBarRows.Zone> line : lines) {
                 if (!lineHasPills(line)) continue;
                 float row = lineRowPx(line, tall, place, shared);
@@ -1833,18 +1838,24 @@ public final class ControlBarView extends View {
     /**
      * How far {@code line}'s first (or last) zone stands from the card's edge, px: its side's inset
      * and, for a pill, its top's: a part centred in its row keeps one gap to both. A tools row
-     * ({@link ControlBarRows.Zone#TOOLS} in two rows) has its own deck or capsules and keeps the
-     * side pad.
+     * ({@link ControlBarRows.Zone#TOOLS} in two rows) has its own deck or capsules, and any other
+     * zone keeps the side pad.
      */
     private float endGapPx(@NonNull List<ControlBarRows.Zone> line, boolean last, float cardPadPx,
                            float rowPx) {
         ControlBarRows.Zone zone = line.get(last ? line.size() - 1 : 0);
+        if (zone != ControlBarRows.Zone.PLACE && zone != ControlBarRows.Zone.READING) return dp(SIDE_PAD_DP);
         return ControlBarPlacement.edgeGapPx(cardPadPx, rowPx, zoneAcrossPx(zone, dp(TOOL_DP)));
     }
 
-    /** The corner the card is drawn with at rest, px. */
-    private float cardCornerPx() {
+    /** The corner the card's top is drawn with at rest, px. */
+    private float topCornerPx() {
         return ControlBarMorph.topCornerPx(mCornerPx, getHeight());
+    }
+
+    /** The corner the card's bottom is drawn with at rest, px: square while the bar is flush. */
+    private float bottomCornerPx() {
+        return ControlBarMorph.bottomCornerPx(mFlush, mCornerPx, getHeight());
     }
 
     /**
@@ -1854,13 +1865,30 @@ public final class ControlBarView extends View {
      */
     private void updateCapsuleRadii() {
         float density = dp(1f);
-        float card = cardCornerPx();
+        // The pills stand in the top corners; the capsules and the deck in the bottom ones.
         float pill = mPillGapPx <= 0f ? -1f
-            : ConcentricCorner.radiusPx(card, mPillGapPx, dp(BADGE_HEIGHT_DP), density);
+            : ConcentricCorner.radiusPx(topCornerPx(), mPillGapPx, dp(BADGE_HEIGHT_DP), density);
+        float capsule = mCapsuleGapPx <= 0f ? -1f
+            : ConcentricCorner.radiusPx(bottomCornerPx(), mCapsuleGapPx, mCapsuleHeightPx, density);
+        boolean changed = pill != mPillRadiusPx || capsule != mCapsuleRadiusPx;
+        mPillRadiusPx = pill;
+        mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
         mReadingDrawer.setCornerPx(pill);
-        mCapsuleRadiusPx = mCapsuleGapPx <= 0f ? -1f
-            : ConcentricCorner.radiusPx(card, mCapsuleGapPx, mCapsuleHeightPx, density);
+        if (mDeckShown) {
+            float was = mDeck.radiusPx;
+            followDeckCorner();
+            if (mDeck.radiusPx != was) {
+                mDeckDrawer.setGeometry(mDeck);
+                changed = true;
+            }
+        }
+        if (changed) invalidate();
+    }
+
+    /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
+    private void followDeckCorner() {
+        mDeck.followCorner(bottomCornerPx(), dp(ControlBarPlacement.PAD_DP), mKit.density);
     }
 
     /** Whether the two rows' bottom row is Home's App deck: on Home, holding the pinned apps. */
@@ -1885,7 +1913,7 @@ public final class ControlBarView extends View {
         }
         mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinned.size(),
             mKit.density, mAppsPerPage);
-        mDeck.followCorner(cardCornerPx(), dp(ControlBarPlacement.PAD_DP), mKit.density);
+        followDeckCorner();
         // An app carried in from outside over a short deck opens one more cell to land in.
         if (mDeckOpenCell) mDeck.spread(mPinned.size() + 1);
         float cy = mDeck.iconCentreY;

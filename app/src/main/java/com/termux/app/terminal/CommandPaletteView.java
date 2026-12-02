@@ -32,6 +32,7 @@ import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
+import com.termux.app.chrome.ConcentricCorner;
 import com.termux.app.chrome.GlassTokens;
 import com.termux.app.FocusOutlineRenderer;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
@@ -950,8 +951,9 @@ public final class CommandPaletteView extends View {
         RectF tile = tileRect(index, top);
         boolean focused = index == mFocusIndex;
         int rowAlpha = row.enabled ? alpha : alpha / 2;
-        float radius = com.termux.app.chrome.ConcentricCorner.radiusPx(mRadius,
-            dp(CommandPaletteTiles.SIDE_PAD_DP), tile.height(), dp(1f));
+        // The tile keeps SIDE_PAD (= VERTICAL_PAD) from the frame on both axes, as tileRect lays it.
+        float radius = ConcentricCorner.radiusPx(mRadius, dp(CommandPaletteTiles.SIDE_PAD_DP),
+            tile.height(), dp(1f));
         mFill.setShader(null);
         mFill.setColor(withBodyAlpha(focused ? mTileFocusFill : mTileFill, alpha));
         canvas.drawRoundRect(tile, radius, radius, mFill);

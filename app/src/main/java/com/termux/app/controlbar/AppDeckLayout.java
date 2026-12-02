@@ -1,5 +1,7 @@
 package com.termux.app.controlbar;
 
+import com.termux.app.chrome.ConcentricCorner;
+
 /**
  * Where Home's App deck and its tools pill stand in the bar's bottom row, pure, the one owner of
  * the deck's numbers (control bar refinement, "Home bar"). The deck is an inset plane holding the
@@ -231,7 +233,7 @@ public final class AppDeckLayout {
          * {@link #RADIUS_DP} default.
          */
         public void followCorner(float cardCornerPx, float cardPadPx, float density) {
-            radiusPx = com.termux.app.chrome.ConcentricCorner.radiusPx(cardCornerPx,
+            radiusPx = ConcentricCorner.radiusPx(cardCornerPx,
                 cardPadPx + INSET_DP * density, deckBottom - deckTop, density);
         }
 

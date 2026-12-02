@@ -289,7 +289,8 @@ final class TopStatusBarView extends View {
                 float weather = ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx);
                 float valuesPill = ReadingSpread.pillWidthPx(design, density, weather, 1f,
                     dp(ReadingPill.END_PAD_DP), ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
-                mValuesShown = TopStatusBar.showValues(mValuesWanted, valuesPill, width, pages, density);
+                mValuesShown = TopStatusBar.showValues(mValuesWanted, valuesPill, width, height, pages,
+                    density);
                 float valuePx = ReadingDetail.valuePx(mValuesShown, density, mValueTextPx);
                 pill = ReadingSpread.pillWidthPx(design, density, weather, 1f, dp(ReadingPill.END_PAD_DP), valuePx,
                     mGlyphs);

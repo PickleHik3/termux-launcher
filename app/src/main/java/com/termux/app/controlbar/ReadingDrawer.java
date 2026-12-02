@@ -45,6 +45,8 @@ final class ReadingDrawer {
     /** The pill being drawn: the slot's rect, or the morphing one. */
     @NonNull private RectF mPill;
     private float mSpreadT = 1f;
+    /** The pill's corner, px; negative for a full pill. */
+    private float mCornerPx = -1f;
     /** How far each glyph's cell grows for its value along a row ({@link ReadingDetail#valuePx}); 0 draws glyphs alone. */
     private float mValuePx;
     /** Where the glyphs were last drawn, for {@link #glyphAt}: their centres, the divider, the weather's line. */
@@ -210,14 +212,12 @@ final class ReadingDrawer {
         mCornerPx = cornerPx;
     }
 
-    private float mCornerPx = -1f;
-
     /**
      * The reading slot: a pill with the reading's icon and the reading whole, its number and unit,
      * in every form (round 5: the one row and the rail cut "100%" to "100"). The rail stacks the
      * reading under the icon, made smaller where the rail is narrower than it.
      */
-        void drawReading(@NonNull Canvas canvas, @Nullable ReadingValue readingValue,
+    void drawReading(@NonNull Canvas canvas, @Nullable ReadingValue readingValue,
                      @Nullable ReadingGlyphs glyphs, float weatherTextPx, @NonNull RectF pill,
                      float spreadT) {
         mPill = pill;

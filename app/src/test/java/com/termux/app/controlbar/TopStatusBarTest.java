@@ -10,6 +10,7 @@ import org.junit.Test;
 public class TopStatusBarTest {
 
     private static final float DENSITY = 2.625f;
+    private static final float BAR_H = StatusPlacement.TOP_BAR_DP * DENSITY;
 
     @Test
     public void itStandsOnlyOnTopOnHomeWithTheDockShown() {
@@ -57,16 +58,16 @@ public class TopStatusBarTest {
     @Test
     public void valuesFitInTheTopBarAt412Dp() {
         float bar = TopStatusBar.widthPx(412f * DENSITY, DENSITY);
-        assertTrue(TopStatusBar.showValues(true, valuesPillPx(36f, 30f), bar, pagesPx(3), DENSITY));
+        assertTrue(TopStatusBar.showValues(true, valuesPillPx(36f, 30f), bar, BAR_H, pagesPx(3), DENSITY));
         // Glyphs were asked for: none.
-        assertFalse(TopStatusBar.showValues(false, valuesPillPx(36f, 30f), bar, pagesPx(3), DENSITY));
+        assertFalse(TopStatusBar.showValues(false, valuesPillPx(36f, 30f), bar, BAR_H, pagesPx(3), DENSITY));
     }
 
     /** Values are a wish: with many Home pages the pill falls back to its glyphs, the bar never grows. */
     @Test
     public void manyPagesLeaveTheTopBarItsGlyphs() {
         float bar = TopStatusBar.widthPx(412f * DENSITY, DENSITY);
-        assertFalse(TopStatusBar.showValues(true, valuesPillPx(36f, 30f), bar, pagesPx(8), DENSITY));
+        assertFalse(TopStatusBar.showValues(true, valuesPillPx(36f, 30f), bar, BAR_H, pagesPx(8), DENSITY));
     }
 
     @Test
@@ -112,9 +113,9 @@ public class TopStatusBarTest {
         float pages = 82f * DENSITY;
         float pad = 8f * DENSITY;
         float expected = bar - 2f * pad - pages - TopStatusBar.GAP_DP * DENSITY;
-        assertEquals(expected, TopStatusBar.readingRoomPx(bar, pages, DENSITY), 1e-3f);
+        assertEquals(expected, TopStatusBar.readingRoomPx(bar, BAR_H, pages, DENSITY), 1e-3f);
         // With a single Home page there is no pages pill and no gap.
-        assertEquals(bar - 2f * pad, TopStatusBar.readingRoomPx(bar, 0f, DENSITY), 1e-3f);
+        assertEquals(bar - 2f * pad, TopStatusBar.readingRoomPx(bar, BAR_H, 0f, DENSITY), 1e-3f);
     }
 
     /** The pills stand as far from the bar's ends as from its top, so their corner is concentric. */
@@ -126,5 +127,13 @@ public class TopStatusBarTest {
         assertEquals((bar - pill) / 2f, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
         // The bar is a capsule (corner bar/2), the pill's corner pill/2: concentric at that gap.
         assertEquals(bar / 2f - TopStatusBar.endPadPx(bar, DENSITY), pill / 2f, 1e-3f);
+    }
+
+    @Test
+    public void theIndicatorsRoomReadsTheRealBarHeight() {
+        float bar = 388f * DENSITY;
+        float tall = 52f * DENSITY;
+        // 52 dp bar, 28 dp pills: 12 dp at each end.
+        assertEquals(bar - 2f * 12f * DENSITY, TopStatusBar.readingRoomPx(bar, tall, 0f, DENSITY), 1e-3f);
     }
 }
