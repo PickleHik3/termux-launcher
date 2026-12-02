@@ -4041,4 +4041,34 @@ public class TilingDesktopTest {
             || desktop.stack().focusedWindowId() != focused);
         assertTrue("no carry, no navigation mode", !desktop.isNavigating());
     }
+
+    // ---- the row swipe through the real touch path -------------------------------------------------
+
+    /**
+     * A sideways swipe on a tile terminal's text, dispatched from the root as a finger makes it
+     * (about 200 dp over 250 ms), steps the row one bay: the terminal hosted in the frame must not
+     * keep the frame from claiming it.
+     */
+    @Test public void aSidewaysSwipeOnATerminalsTextStepsTheRowOneBay() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1000));
+        assertEquals("the fourth window, alone in the second bay, has focus", 4, desktop.frontFocusedWindowId());
+        TerminalView terminal = host.panes.getViewForSession(host.live.get(desktop.handleOf(4)));
+        assertNotNull(terminal);
+        int[] at = inRoot(terminal);
+        float x = at[0] + terminal.getWidth() * 0.3f;
+        float y = at[1] + terminal.getHeight() / 2f;
+
+        // The finger goes right: the bay to the left comes in.
+        drag(x, y, 400f, 0f, 15, () -> { });
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1000));
+
+        long focused = desktop.frontFocusedWindowId();
+        assertTrue("focus left the second bay, now on " + focused, focused != 4);
+        assertTrue("it went to a window of the first bay", focused >= 1 && focused <= 3);
+    }
 }
