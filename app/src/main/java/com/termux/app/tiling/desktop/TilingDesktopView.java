@@ -22,6 +22,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -42,6 +43,7 @@ import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Bays;
 import com.termux.app.tiling.PushPreview;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
+import com.termux.app.tiling.RowSwipePolicy;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingLivePolicy;
@@ -111,6 +113,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** A finger landed on window {@code windowId}'s frame; the frame's content gets the touch too. */
         void onWindowPressed(long windowId);
+
+        /**
+         * Whether a finger on tile {@code windowId}'s body may become a row swipe
+         * ({@link com.termux.app.tiling.RowSwipePolicy}): the window is a terminal whose
+         * program and selection give a sideways drag away. Asked as the finger lands and at the claim.
+         */
+        default boolean terminalGivesSwipe(long windowId) {
+            return false;
+        }
+
+        /** A row swipe on tile {@code windowId} lifted: the row steps one bay {@code step} (-1 left, 1 right). */
+        default void onTerminalSwipe(long windowId, int step) {}
 
         /** The empty Workspace's New terminal was tapped. */
         void onNewTerminalPressed();
@@ -3592,12 +3606,99 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mTabTouch = true;
                 return true;
             }
-            return false;
+            return !mInFloat && mWindowTap == null && watchSwipe(ev);
+        }
+
+        // ---- the row swipe (spec terl-tiling-rework decision 5) ----
+
+        private static final int SWIPE_IDLE = 0;
+        /** A finger on a terminal that gives sideways drags away, not yet decided. */
+        private static final int SWIPE_WATCHING = 1;
+        /** Claimed: the frame has the gesture, the terminal had a cancel. */
+        private static final int SWIPE_CLAIMED = 2;
+        /** Claimed, then a second finger: nothing steps, the frame keeps the gesture to its end. */
+        private static final int SWIPE_SPENT = 3;
+        private int mSwipe = SWIPE_IDLE;
+        private float mSwipeDownX;
+        private float mSwipeDownY;
+        private long mSwipeDownTime;
+        /** Made on the first watched touch and kept: one per frame, cleared per gesture. */
+        @Nullable private VelocityTracker mSwipeVelocity;
+
+        /**
+         * Watches a touch on the body until {@link RowSwipePolicy#start} decides; true once it
+         * claims, which takes the gesture from the terminal. A Float's body never pages a row.
+         */
+        private boolean watchSwipe(@NonNull MotionEvent ev) {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    mSwipe = mListener.terminalGivesSwipe(mWindowId) ? SWIPE_WATCHING : SWIPE_IDLE;
+                    if (mSwipe == SWIPE_WATCHING) {
+                        mSwipeDownX = ev.getX();
+                        mSwipeDownY = ev.getY();
+                        mSwipeDownTime = ev.getEventTime();
+                        if (mSwipeVelocity == null) mSwipeVelocity = VelocityTracker.obtain();
+                        mSwipeVelocity.clear();
+                        mSwipeVelocity.addMovement(ev);
+                    }
+                    return false;
+                case MotionEvent.ACTION_MOVE:
+                case MotionEvent.ACTION_POINTER_DOWN: {
+                    if (mSwipe != SWIPE_WATCHING) return false;
+                    if (mSwipeVelocity != null) mSwipeVelocity.addMovement(ev);
+                    RowSwipePolicy.Start start = RowSwipePolicy.start(ev.getX() - mSwipeDownX,
+                        ev.getY() - mSwipeDownY, ev.getEventTime() - mSwipeDownTime, ev.getPointerCount(),
+                        mTouchSlop, ViewConfiguration.getLongPressTimeout());
+                    if (start == RowSwipePolicy.Start.WAIT) return false;
+                    // Asked again at the claim: a selection or mouse tracking may have begun meanwhile.
+                    if (start == RowSwipePolicy.Start.YIELD || !mListener.terminalGivesSwipe(mWindowId)) {
+                        mSwipe = SWIPE_IDLE;
+                        return false;
+                    }
+                    mSwipe = SWIPE_CLAIMED;
+                    return true;
+                }
+                default:
+                    mSwipe = SWIPE_IDLE;
+                    return false;
+            }
+        }
+
+        /** The claimed row swipe's events, to its lift; true while it has the gesture. */
+        private boolean onSwipeTouch(@NonNull MotionEvent ev) {
+            if (mSwipe != SWIPE_CLAIMED && mSwipe != SWIPE_SPENT) return false;
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    if (mSwipeVelocity != null) mSwipeVelocity.addMovement(ev);
+                    break;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    mSwipe = SWIPE_SPENT;
+                    break;
+                case MotionEvent.ACTION_UP: {
+                    int step = 0;
+                    if (mSwipe == SWIPE_CLAIMED && mSwipeVelocity != null) {
+                        mSwipeVelocity.addMovement(ev);
+                        mSwipeVelocity.computeCurrentVelocity(1000);
+                        step = RowSwipePolicy.release(ev.getX() - mSwipeDownX, mSwipeVelocity.getXVelocity(),
+                            RowSwipePolicy.COMMIT_DP * mDensity, RowSwipePolicy.FLING_DP_PER_S * mDensity);
+                    }
+                    mSwipe = SWIPE_IDLE;
+                    if (step != 0) mListener.onTerminalSwipe(mWindowId, step);
+                    break;
+                }
+                case MotionEvent.ACTION_CANCEL:
+                    mSwipe = SWIPE_IDLE;
+                    break;
+                default:
+                    break;
+            }
+            return true;
         }
 
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent ev) {
+            if (onSwipeTouch(ev)) return true;
             if (mTabTouch && mWindowTap == null && mTabBar != null) {
                 int action = ev.getActionMasked();
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mTabTouch = false;

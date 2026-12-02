@@ -6,7 +6,7 @@ amends: 0048 §2 (a bay no longer fills by a fixed loop)
 
 # New windows split where you are
 
-Spec: `project-docs/active/terl-tiling-rework-2026-12-02.md`, decisions 1 to 4. Builds on ADR 0048.
+Spec: `project-docs/active/terl-tiling-rework-2026-12-02.md`, decisions 1 to 5. Builds on ADR 0048.
 
 ADR 0048 filled a bay by a fixed loop: one window, two rows, the bottom row split in two, then a
 new bay, whatever had focus. In use it did not feel natural: the new window landed where the loop
@@ -31,6 +31,14 @@ users the keys were made for already know.
    focused window there (0 is 10). Focusing window N keeps its tool (`window.go.N`) but no
    default chord: a leader-relative stroke is stored under Ctrl+Alt, so leader+Alt+N cannot be
    told from leader+N.
+
+5. **A sideways swipe on a terminal pages the row** (spec decision 5, added 2026-12-02). A
+   clearly sideways swipe on a terminal tile's text moves the row one bay and focuses the window
+   focused last in the bay that lands (`Bays.bayStep`, `RowSwipePolicy`); nothing past the
+   first or last bay. The view rests on whole bays, so a bay is the whole step. The terminal keeps
+   the swipe while it selects or a program tracks the mouse; Linux app windows keep their own
+   swipes and the border hold. This reverses the 2026-11-27 rule that nothing on a window's body
+   changes the place, for terminals only: their text has no sideways use of its own.
 
 By hand nothing changes: dragging a window or a gap keeps ADR 0048 §3, and splits from the window
 card or leader+J still go down to the least pane.

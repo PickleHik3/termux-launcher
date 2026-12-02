@@ -1,0 +1,78 @@
+package com.termux.app.tiling;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.terminal.TerminalBodySwipe;
+
+/**
+ * The row swipe (spec terl-tiling-rework decision 5): a sideways swipe on a terminal window's
+ * text moves the Workspace's row one bay and focuses the window that lands ({@link Bays#bayStep}).
+ * Terminals only; a Linux app's window keeps its own swipes.
+ *
+ * <p>Two questions, both pure. {@link #start} is asked on every move until it decides: whether the
+ * finger has set off sideways enough to be the row's rather than the terminal's. {@link #release}
+ * is asked as the claimed finger lifts: which way the row steps, or not at all. The terminal keeps
+ * everything else: a tap, a vertical scroll (the angle), the long press and the selection it
+ * starts (a still finger past the long-press time), a pinch (a second finger), and every drag while
+ * the program tracks the mouse or asks for touch reports, or the window is in mouse mode (the
+ * caller asks {@link TerminalBodySwipe#yieldsSideways} as the finger lands and again at the claim).
+ * The window's edge bands and gaps are the border hold's and never reach here, and Android's back
+ * gesture takes its own edge before the window sees it.
+ */
+public final class RowSwipePolicy {
+
+    private RowSwipePolicy() {}
+
+    /**
+     * How far a claimed swipe travels across, in dp, to step the row when lifted slowly. About a
+     * finger's width past the touch slop, so a short nudge does nothing.
+     */
+    public static final float COMMIT_DP = 64f;
+
+    /**
+     * How fast a claimed swipe moves across at the lift, in dp per second, to step the row however
+     * short it was (ViewPager's least fling). A flick back against the travel steps nothing.
+     */
+    public static final float FLING_DP_PER_S = 400f;
+
+    /** What a moving finger decides ({@link #start}). */
+    public enum Start {
+        /** Still within the touch slop and before the long press: watch on. */
+        WAIT,
+        /** It set off sideways: the row takes the gesture and the terminal is sent a cancel. */
+        CLAIM,
+        /** The terminal's: it set off up or down, a second finger came, or the long press is the terminal's. */
+        YIELD
+    }
+
+    /**
+     * A finger down on a terminal that gives a sideways swipe away has moved ({@code dx},
+     * {@code dy}) px from where it landed, {@code heldMs} after it landed, with {@code pointers}
+     * fingers down. Past the touch slop {@code slopPx} it claims when at least
+     * {@link TerminalBodySwipe#SIDEWAYS_RATIO} times as far across as up or down (about 34 degrees
+     * off the horizontal at most); else it yields. A finger still in the slop at the long press
+     * ({@code longPressMs}) yields: the long press is the terminal's.
+     */
+    @NonNull
+    public static Start start(float dx, float dy, long heldMs, int pointers, float slopPx, long longPressMs) {
+        if (pointers > 1) return Start.YIELD;
+        if (dx * dx + dy * dy <= slopPx * slopPx) {
+            return heldMs >= longPressMs ? Start.YIELD : Start.WAIT;
+        }
+        return TerminalBodySwipe.isSideways(dx, dy) ? Start.CLAIM : Start.YIELD;
+    }
+
+    /**
+     * The bay step a claimed swipe makes as it lifts, having travelled {@code dx} px across and
+     * moving {@code vx} px/s across at the lift: 1 (the bay to the right, the finger having gone
+     * left), -1 (the bay to the left) or 0. A fast lift ({@code flingPx} px/s or more) steps the
+     * way the travel went only when it still moves that way; a slow one steps once the travel
+     * reaches {@code commitPx}.
+     */
+    public static int release(float dx, float vx, float commitPx, float flingPx) {
+        if (dx == 0f) return 0;
+        int step = dx < 0f ? 1 : -1;
+        if (Math.abs(vx) >= flingPx) return (vx < 0f) == (dx < 0f) ? step : 0;
+        return Math.abs(dx) >= commitPx ? step : 0;
+    }
+}

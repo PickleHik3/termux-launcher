@@ -42,7 +42,8 @@ while it is selecting text, a program is tracking the mouse or asked for touch r
 mode is on; taps, the long press, vertical scrolls and pinches are always the terminal's. Any pane
 of a split pages the row, never between panes. Not on the display window's picture. On by default:
 Settings › Home › Gestures › Swipe on the terminal to switch windows (the Home float's
-is always on). One rule, `TerminalBodySwipe`.
+is always on). One rule, `TerminalBodySwipe`. Under the tiling desktop a terminal tile's swipe is the
+**Row swipe** instead.
 _Avoid_: terminal swipe, text swipe, rule B
 
 **Bottom stack**:
@@ -679,6 +680,18 @@ right, as leader+Shift+Return always does (ADR 0050). With the Workspace's **Aut
 new window is a bay of its own. Windows pushed aside by a resize stay inside their own bay. Spec:
 `project-docs/active/tiling-wall-2026-11-30.md`, `project-docs/active/terl-tiling-rework-2026-12-02.md`.
 _Avoid_: screen (the phone's display), group (that is a **Tab group**), frame, column
+
+**Row swipe** (tiling desktop, decided 2026-12-02, ADR 0050 §5):
+A clearly sideways swipe on a terminal **window**'s text in a **Workspace**: the row moves one **bay**
+that way and the window focused last in the bay that lands takes focus (finger left, the bay to the
+right). Clearly sideways is the **body swipe**'s rule (1.5 times as far across as up or down at the
+touch slop); it steps on a lift past 64 dp or a flick of 400 dp/s the way it travelled. Nothing past
+the first or last bay. The terminal keeps taps, the long press, vertical scrolls, pinches, and every
+drag while it is selecting text, a program tracks the mouse or asked for touch reports, or mouse mode
+is on. Terminals only: a Linux app's window, the Display and a **Float** keep their own swipes and use
+the **border hold**. A screen reader gets Next window and Previous window on the terminal instead.
+Code: `RowSwipePolicy`, `Bays.bayStep`.
+_Avoid_: body swipe (v1's wall paging), page swipe
 
 **Auto tile** (tiling desktop, ADR 0050):
 A **Workspace**'s switch, on by default and kept with it: on, a new window splits the focused one

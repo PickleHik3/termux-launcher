@@ -975,6 +975,25 @@ public final class Bays {
         return pick(state.bays.get(next), candidates, false);
     }
 
+    /**
+     * The window a row swipe from {@code id} lands on: in the bay {@code step} places from its own
+     * (-1 left, 1 right), the one focused last there, else its first in fill order. {@link #NONE}
+     * past the first or last bay (no wrap) and for a window outside the bays (a Float). The view
+     * rests on whole bays, so one bay is the whole step; focus there scrolls the row as any focus
+     * does ({@link #focus}, the shown bays following it). Allocation-free.
+     */
+    public static long bayStep(@NonNull State state, long id, int step) {
+        int b = state.bayOf(id);
+        if (b < 0 || step == 0) return NONE;
+        int next = b + (step < 0 ? -1 : 1);
+        if (next < 0 || next >= state.bays.size()) return NONE;
+        Bay bay = state.bays.get(next);
+        for (long recent : bay.recent) if (find(bay.root, recent)) return recent;
+        Node node = bay.root;
+        while (node instanceof Split) node = ((Split) node).first;
+        return ((Leaf) node).id;
+    }
+
     private static long pick(@NonNull Bay bay, @NonNull List<Placed> candidates, boolean bottomLeft) {
         for (long recent : bay.recent) for (Placed p : candidates) if (p.id == recent) return p.id;
         Placed best = null;

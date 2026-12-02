@@ -445,6 +445,29 @@ public class BaysTest {
     }
 
     @Test
+    public void aRowSwipeLandsOnTheNextBaysLastFocusedWindow() {
+        // Bay 0 holds 1, 2, 3 (portrait cap); bay 1 holds 4 and 5.
+        Bays.State state = open(1, 2, 3, 4, 5);
+        assertEquals(0, state.bayOf(3));
+        assertEquals(1, state.bayOf(5));
+        assertEquals(5, Bays.bayStep(state, 1, 1));
+        assertEquals(3, Bays.bayStep(state, 4, -1));
+        state = Bays.focus(state, 2);
+        assertEquals(2, Bays.bayStep(state, 5, -1));
+        state = Bays.focus(state, 4);
+        assertEquals(4, Bays.bayStep(state, 2, 1));
+    }
+
+    @Test
+    public void aRowSwipePastTheEndsOrFromOutsideTheBaysGoesNowhere() {
+        Bays.State state = open(1, 2, 3, 4);
+        assertEquals(Bays.NONE, Bays.bayStep(state, 1, -1));
+        assertEquals(Bays.NONE, Bays.bayStep(state, 4, 1));
+        assertEquals(Bays.NONE, Bays.bayStep(state, 99, 1));
+        assertEquals(Bays.NONE, Bays.bayStep(state, 1, 0));
+    }
+
+    @Test
     public void upAndDownMoveInsideTheBayAndAtItsEdgeLeaveIt() {
         Bays.State state = open(1, 2, 3);
         assertEquals(1, Bays.neighbour(state, 3, Bays.UP, PHONE));
