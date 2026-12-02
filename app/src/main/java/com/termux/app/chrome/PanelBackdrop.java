@@ -201,6 +201,22 @@ public final class PanelBackdrop {
         mScene = scene;
     }
 
+    /** Told the kind an open panel holds after a policy event moved it (see {@link #setKindListener}). */
+    public interface KindListener {
+        void onKind(@Nullable PanelBackdropPolicy.Kind kind);
+    }
+
+    @Nullable private KindListener mKindListener;
+
+    /**
+     * Who is told when a policy event (Live switched off, memory short, the slot taken) puts the
+     * open panel up again as another kind: a popup under Terl turns to its solid card when its Live
+     * picture goes. Not called for {@link #open} or {@link #close}, whose callers have the answer.
+     */
+    public void setKindListener(@Nullable KindListener listener) {
+        mKindListener = listener;
+    }
+
     /**
      * A colour laid over the picture, as a dim the panel's old blur recorded beneath it (the
      * drawer's scene dim, which is its host's background and so is never in a recording).
@@ -322,6 +338,8 @@ public final class PanelBackdrop {
         boolean moving = mMoving;
         present(mRecorder, mRecorder != null && pictured(), granted);
         mMoving = moving;
+        KindListener listener = mKindListener;
+        if (listener != null) listener.onKind(mKind);
     }
 
     /** The panel's motion started or stopped; a Snapshot is retaken when it comes to rest. */

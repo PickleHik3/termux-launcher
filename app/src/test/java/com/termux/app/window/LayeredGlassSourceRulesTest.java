@@ -48,7 +48,9 @@ public class LayeredGlassSourceRulesTest {
         "app/launcher/drawer/AppDrawerController.java",
         "app/terminal/TerminalCommandPaletteController.java",
         "app/terminal/TerminalSheetController.java",
-        "app/launcher/popup/AnchoredMenu.java");
+        "app/launcher/popup/AnchoredMenu.java",
+        // a popup's glass slab under Terl (decisions 9 and 10): Live in the sheets layer
+        "app/launcher/popup/PopupGlass.java");
 
     private static final Pattern PANEL_FLAG = Pattern.compile("\\b(mPanelRadius|panelRadius)\\b");
     private static final Pattern RECORD_ONE = Pattern.compile("\\brecordOne\\b");

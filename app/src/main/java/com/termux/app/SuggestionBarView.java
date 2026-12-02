@@ -7851,6 +7851,12 @@ public final class SuggestionBarView extends GridLayout
         // IME target). The handoff that follows removes the embedded keyboard before an inline reply
         // asks for IME focus.
         detachedMenuSurface.placeAtAnchor(notificationPopupWindow, anchor, true);
+        if (notificationPopupWindow instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
+            // In the launcher's layer nothing resizes for the system keyboard: the popup is placed
+            // again above it whenever it comes, goes or changes height.
+            ((com.termux.app.launcher.popup.LayerPopupWindow) notificationPopupWindow).setOnImeMoved(
+                () -> detachedMenuSurface.moveToAnchor(holder[0], anchor));
+        }
         applyNotificationPopupDim(notificationPopupWindow);
         if (notificationPopupInteractionListener != null)
             notificationPopupInteractionListener.onNotificationPopupShown();
@@ -7911,7 +7917,16 @@ public final class SuggestionBarView extends GridLayout
         return context instanceof Activity ? (Activity) context : null;
     }
 
+    /** How much the notification popup dims what is behind it. */
+    private static final float NOTIFICATION_POPUP_DIM = 0.74f;
+
     private void applyNotificationPopupDim(@NonNull PopupWindow popup) {
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
+            // Under Terl the popup stands in the launcher's own window: its root is the
+            // launcher's, so the dim is drawn in the layer rather than asked of a window.
+            ((com.termux.app.launcher.popup.LayerPopupWindow) popup).setDimBehind(NOTIFICATION_POPUP_DIM);
+            return;
+        }
         View content = popup.getContentView();
         if (content == null) return;
         content.post(() -> {
@@ -7921,7 +7936,7 @@ public final class SuggestionBarView extends GridLayout
             if (!(rawParams instanceof WindowManager.LayoutParams)) return;
             WindowManager.LayoutParams params = (WindowManager.LayoutParams) rawParams;
             params.flags |= WindowManager.LayoutParams.FLAG_DIM_BEHIND;
-            params.dimAmount = 0.74f;
+            params.dimAmount = NOTIFICATION_POPUP_DIM;
             WindowManager windowManager =
                 (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
             if (windowManager != null) {
@@ -7941,6 +7956,9 @@ public final class SuggestionBarView extends GridLayout
     private void enableNotificationReplyInput(@NonNull EditText reply) {
         PopupWindow popup = notificationPopupWindow;
         if (popup == null || !popup.isShowing()) return;
+        // The launcher takes the system keyboard's hold before it shows (AGENTS.md: the system IME).
+        if (notificationPopupInteractionListener != null)
+            notificationPopupInteractionListener.onSystemImeRequested();
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
@@ -7959,6 +7977,13 @@ public final class SuggestionBarView extends GridLayout
         PopupWindow popup = appContextMenu.window();
         if (popup == null || !appContextMenu.takeAppMenuTyping()) return;
         View content = popup.getContentView();
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow && content != null) {
+            // In the launcher's layer the card hears the keyboard from the activity's own insets
+            // pass, not from insets that would have to reach it through the sheets host.
+            ((com.termux.app.launcher.popup.LayerPopupWindow) popup).setOnImeMoved(() -> {
+                if (appContextMenu.window() == popup) appContextMenu.refitAppMenu(content);
+            });
+        }
         if (content != null) {
             // Fitted again only when the frame the keyboard leaves has changed (AnchoredMenu).
             ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {

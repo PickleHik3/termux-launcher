@@ -246,15 +246,17 @@ public class WindowSourceRulesTest {
         // Z doubles as draw order: the layer number replaces it
         "app/help/HelpOverlayView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/launcher/popup/AnchoredMenu.java:3",
+        "app/launcher/popup/AnchoredMenu.java:5",
         // elevation for a shadow or lift: classify when its layer moves
         "app/launcher/popup/AppMenuCard.java:3",
+        // the rows' shadows cleared where the card stands on its Terl glass slab
+        "app/launcher/popup/AppMenuCardView.java:1",
         // the panel's shadow, and a held app's lift shadow (it draws over the others by child order)
         "app/launcher/widget/HomeFolderPopup.java:4",
         // lift shadow of the carried cell (it draws over its neighbours by child order)
         "app/launcher/widget/WidgetPaneController.java:6",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/launcher/widget/builtin/NotificationsWidgetView.java:1",
+        "app/launcher/widget/builtin/NotificationsWidgetView.java:3",
         // elevation for a shadow or lift: classify when its layer moves
         "app/material/M3.java:2",
         // elevation for a shadow or lift: classify when its layer moves
