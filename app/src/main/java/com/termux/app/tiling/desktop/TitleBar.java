@@ -1,0 +1,204 @@
+package com.termux.app.tiling.desktop;
+
+import androidx.annotation.NonNull;
+
+/**
+ * A Terl window's titlebar geometry (spec {@code terl-title-bar-2026-12-02.md}): one thin bar flush
+ * with the window's top edge, or its bottom edge when the bar is set to the bottom; the name or a
+ * tab group's tabs on its left, the window pill on its right; the pill's four buttons and a tab's
+ * Close pill float just off the bar, under it (over it when the bar is at the bottom). Pure: the
+ * frame draws the answer and asks again only when its size or the look changes.
+ *
+ * <p>Coordinates are the frame's, in px from its top left.
+ */
+final class TitleBar {
+
+    /** The bar's height at 1x text, in dp. */
+    static final float BAR_DP = 18f;
+    /** The largest the font scale grows the bar and its labels. */
+    static final float TEXT_SCALE_CAP = 1.3f;
+    /** The window pill, in dp: a short capsule centred in the bar's height. */
+    static final float PILL_WIDTH_DP = 24f;
+    static final float PILL_HEIGHT_DP = 6f;
+    /** How far a press beside the pill still takes it, in dp. */
+    static final float PILL_REACH_DP = 8f;
+    /** The room the name (or the first tab) keeps from the window's side, in dp. */
+    static final float NAME_PAD_DP = 8f;
+    /** The room between the tabs and the pill's reach, in dp. */
+    static final float ROOM_GAP_DP = 4f;
+    /** A floating button's size, the room between buttons, and the air between them and the bar, in dp. */
+    static final float BUTTON_DP = 26f;
+    static final float BUTTON_GAP_DP = 2f;
+    static final float FLOAT_GAP_DP = 4f;
+    /** How many buttons the pill grows into: minimise, maximise, float and close. */
+    static final int BUTTONS = 4;
+    /** How far a tab is pulled off its row before it tears away into a carry, in dp. */
+    static final float TEAR_DP = 24f;
+    /** The share of the pull a tab shows while it still holds to its row. */
+    static final float STICK = 0.25f;
+
+    /** A rectangle in the frame, px. */
+    static final class Box {
+        final float left;
+        final float top;
+        final float right;
+        final float bottom;
+
+        Box(float left, float top, float right, float bottom) {
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+        }
+
+        float width() {
+            return right - left;
+        }
+
+        float height() {
+            return bottom - top;
+        }
+
+        float centerX() {
+            return (left + right) / 2f;
+        }
+
+        float centerY() {
+            return (top + bottom) / 2f;
+        }
+
+        boolean contains(float x, float y) {
+            return x >= left && x < right && y >= top && y < bottom;
+        }
+    }
+
+    private TitleBar() {}
+
+    /** The font scale as the bar follows it: at least 1, at most {@link #TEXT_SCALE_CAP}. */
+    static float textScale(float fontScale) {
+        float scale = fontScale > 0f ? fontScale : 1f;
+        return Math.max(1f, Math.min(scale, TEXT_SCALE_CAP));
+    }
+
+    /** The bar's height in px, grown with the text. */
+    static float barPx(float density, float fontScale) {
+        return BAR_DP * textScale(fontScale) * density;
+    }
+
+    /** The bar of a frame {@code width} x {@code height}: flush with its top, or its bottom when {@code atBottom}. */
+    @NonNull
+    static Box bar(float width, float height, float barPx, boolean atBottom) {
+        float w = Math.max(0f, width);
+        float h = Math.max(0f, height);
+        float b = Math.min(Math.max(0f, barPx), h);
+        return atBottom ? new Box(0f, h - b, w, h) : new Box(0f, 0f, w, b);
+    }
+
+    /** Where the bar's hairline lies, px: the bar's edge facing the window's content. */
+    static float hairlineY(@NonNull Box bar, boolean atBottom) {
+        return atBottom ? bar.top : bar.bottom;
+    }
+
+    /**
+     * The pill's room from the bar's right inner edge, px: the same as its room above and below,
+     * or further in where the window's corner of radius {@code cornerPx} would cut it.
+     */
+    static float pillPadPx(float barPx, float cornerPx, float density) {
+        float even = Math.max(0f, (barPx - PILL_HEIGHT_DP * density) / 2f);
+        return NameStripPolicy.leadPx(cornerPx, even, even);
+    }
+
+    /** The window pill of a frame {@code width} wide whose bar is {@code bar}. */
+    @NonNull
+    static Box pill(float width, @NonNull Box bar, float cornerPx, float density) {
+        float right = Math.max(0f, width) - pillPadPx(bar.height(), cornerPx, density);
+        float w = PILL_WIDTH_DP * density;
+        float h = PILL_HEIGHT_DP * density;
+        float cy = bar.centerY();
+        return new Box(right - w, cy - h / 2f, right, cy + h / 2f);
+    }
+
+    /** Where a press takes the pill: the bar's height, from a little left of the pill to the frame's right. */
+    @NonNull
+    static Box pillTouch(float width, @NonNull Box bar, @NonNull Box pill, float density) {
+        return new Box(Math.max(0f, pill.left - PILL_REACH_DP * density), bar.top, Math.max(0f, width), bar.bottom);
+    }
+
+    /** Where the name or the first tab starts, px from the frame's left: clear of the window's corner. */
+    static float leadPx(float barPx, float cornerPx, float iconPx, float density) {
+        float iconTop = Math.max(0f, (barPx - iconPx) / 2f);
+        return NameStripPolicy.leadPx(cornerPx, iconTop, NAME_PAD_DP * density);
+    }
+
+    /** The room the name or the tabs have, px: from {@code leadPx} to a gap short of the pill's reach. */
+    static float roomPx(float leadPx, @NonNull Box pillTouch, float density) {
+        return Math.max(0f, pillTouch.left - ROOM_GAP_DP * density - leadPx);
+    }
+
+    /** The four buttons' row width, px. */
+    static float buttonsWidthPx(float density) {
+        return BUTTONS * BUTTON_DP * density + (BUTTONS - 1) * BUTTON_GAP_DP * density;
+    }
+
+    /**
+     * The four buttons the pill grows into: just under the bar (over it when {@code atBottom}),
+     * their right edge under the pill's, kept inside the frame's left where they fit.
+     */
+    @NonNull
+    static Box buttons(float width, @NonNull Box bar, @NonNull Box pill, float density, boolean atBottom) {
+        float w = buttonsWidthPx(density);
+        float right = pill.right;
+        float left = right - w;
+        if (left < 0f && w <= Math.max(0f, width)) {
+            left = 0f;
+            right = w;
+        }
+        return floating(left, right, bar, density, atBottom);
+    }
+
+    /** A tab's Close pill: one button under the tab from {@code tabLeft} to {@code tabRight}, kept inside the frame. */
+    @NonNull
+    static Box closePill(float tabLeft, float tabRight, float width, @NonNull Box bar, float density,
+                         boolean atBottom) {
+        float w = BUTTON_DP * density;
+        float half = w / 2f;
+        float frame = Math.max(0f, width);
+        float cx = (tabLeft + tabRight) / 2f;
+        if (frame >= w) cx = Math.max(half, Math.min(frame - half, cx));
+        return floating(cx - half, cx + half, bar, density, atBottom);
+    }
+
+    @NonNull
+    private static Box floating(float left, float right, @NonNull Box bar, float density, boolean atBottom) {
+        float b = BUTTON_DP * density;
+        float gap = FLOAT_GAP_DP * density;
+        float top = atBottom ? bar.top - gap - b : bar.bottom + gap;
+        return new Box(left, top, right, top + b);
+    }
+
+    /** How far a tab is pulled across its row before it tears away, px. */
+    static float tearPx(float density) {
+        return TEAR_DP * density;
+    }
+
+    /** Whether a tab pulled {@code dy} px across its row tears away into a carry. */
+    static boolean tears(float dy, float tearPx) {
+        return Math.abs(dy) >= tearPx;
+    }
+
+    /** The offset across the row a tab pulled {@code dy} px shows while it holds to its row. */
+    static float held(float dy, float tearPx) {
+        float most = Math.max(0f, tearPx) * STICK;
+        return Math.max(-most, Math.min(most, dy * STICK));
+    }
+
+    /**
+     * The tab a slide of tab {@code from} to insertion slot {@code slot} lands beside (its index),
+     * and whether it goes before it: {@code {index, before ? 1 : 0}}; null when it stays where it is.
+     */
+    static int[] reorder(int from, int slot, int count) {
+        if (from < 0 || from >= count || slot < 0 || slot > count) return null;
+        if (slot == from || slot == from + 1) return null;
+        return slot < from ? new int[] {slot, 1} : new int[] {slot - 1, 0};
+    }
+}
