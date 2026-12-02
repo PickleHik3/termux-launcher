@@ -169,31 +169,95 @@ public class AppDrawerCapsuleViewTest {
     }
 
     /**
-     * Browsing folds the capsule into a centred pill as tall as it, the switch gone; a section
-     * change brings it back whole, the switch back.
+     * Browsing folds the capsule into a smaller centred pill as tall as it that keeps the switch:
+     * the magnifier, then the switch riding in with the right edge (a translation, no layout); a
+     * section change brings it back whole.
      */
-    @Test public void browsingFoldsTheCapsuleIntoACentredPill() {
+    @Test public void browsingFoldsTheCapsuleIntoACentredPillThatKeepsTheSwitch() {
         AppDrawerSearchPillView pill = content.getSearchPill();
         View sectionSwitch = content.getSectionSwitch();
+        int restingRight = sectionSwitch.getRight();
+        int padding = Math.round(AppDrawerCapsuleLayout.PADDING_DP * density());
+        int gap = Math.round(AppDrawerCapsuleLayout.CONTROL_GAP_DP * density());
         content.browseForTest();
         settle();
         android.graphics.RectF drawn = new android.graphics.RectF();
         pill.getDrawnRect(drawn);
         assertEquals("centred", WIDTH / 2f, drawn.centerX(), 1f);
-        assertEquals("its content's width, a circle at least",
-            Math.max(pill.foldedWidthPx(), pill.getHeight()), drawn.width(), 1f);
+        assertEquals("the magnifier, the gap, the switch and the padding",
+            pill.foldedLeadPx() + gap + sectionSwitch.getWidth() + padding, drawn.width(), 1f);
         assertEquals("as tall as the capsule", pill.getHeight(), drawn.height(), 0f);
-        assertTrue(drawn.width() < pill.getWidth());
-        assertEquals(View.INVISIBLE, sectionSwitch.getVisibility());
-        assertEquals(0f, sectionSwitch.getAlpha(), 0f);
+        assertTrue("smaller than the capsule", drawn.width() < pill.getWidth());
+        assertEquals(View.VISIBLE, sectionSwitch.getVisibility());
+        assertEquals(1f, sectionSwitch.getAlpha(), 0f);
+        assertEquals("laid out where it stood", restingRight, sectionSwitch.getRight());
+        assertEquals("rides in with the right edge", drawn.right - padding,
+            sectionSwitch.getRight() + sectionSwitch.getTranslationX(), 1f);
+        assertTrue("after the magnifier",
+            sectionSwitch.getLeft() + sectionSwitch.getTranslationX()
+                >= drawn.left + pill.foldedLeadPx());
         assertEquals("the grid stays where it was", HEIGHT, content.getGrid().getBottom());
 
         content.setSection(AppDrawerSection.CATEGORIES);
         settle();
         pill.getDrawnRect(drawn);
         assertEquals("a section change unfolds it", pill.getWidth(), drawn.width(), 0f);
-        assertEquals(View.VISIBLE, sectionSwitch.getVisibility());
-        assertEquals(1f, sectionSwitch.getAlpha(), 0f);
+        assertEquals(0f, sectionSwitch.getTranslationX(), 0f);
+    }
+
+    /** Folded, a tap on the switch switches the section; a tap on the magnifier opens search. */
+    @Test public void theFoldedPillsSwitchSwitchesAndItsMagnifierOpensSearch() {
+        AppDrawerSearchPillView pill = content.getSearchPill();
+        View sectionSwitch = content.getSectionSwitch();
+        int[] asked = {0};
+        content.setSearchKeyboardRequestListener(() -> asked[0]++);
+        assertEquals(AppDrawerSection.APPS, content.getSection());
+        content.browseForTest();
+        settle();
+        // The far segment (Categories), where the switch now stands.
+        float x = sectionSwitch.getLeft() + sectionSwitch.getTranslationX()
+            + sectionSwitch.getWidth() * 0.75f;
+        float y = (sectionSwitch.getTop() + sectionSwitch.getBottom()) / 2f;
+        tap(x, y);
+        settle();
+        assertEquals(AppDrawerSection.CATEGORIES, content.getSection());
+        assertEquals("the switch is not the search", 0, asked[0]);
+
+        content.browseForTest();
+        settle();
+        android.graphics.RectF drawn = new android.graphics.RectF();
+        pill.getDrawnRect(drawn);
+        assertTrue("folded again", drawn.width() < pill.getWidth());
+        tap(drawn.left + pill.foldedLeadPx() / 2f, drawn.centerY());
+        settle();
+        assertEquals("the magnifier asks for the keyboard", 1, asked[0]);
+        pill.getDrawnRect(drawn);
+        assertEquals("and opens the capsule", pill.getWidth(), drawn.width(), 0f);
+    }
+
+    /** Without the switch (a type with no sections) the folded pill is the magnifier and its hint. */
+    @Test public void withoutTheSwitchTheFoldedPillIsTheMagnifierAndItsHint() {
+        content.setViewType(AppDrawerViewType.VERTICAL);
+        layout();
+        AppDrawerSearchPillView pill = content.getSearchPill();
+        content.browseForTest();
+        settle();
+        android.graphics.RectF drawn = new android.graphics.RectF();
+        pill.getDrawnRect(drawn);
+        assertEquals(Math.max(pill.foldedWidthPx(), pill.getHeight()), drawn.width(), 1f);
+        assertEquals(View.GONE, content.getSectionSwitch().getVisibility());
+    }
+
+    private void tap(float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 50,
+            android.view.MotionEvent.ACTION_UP, x, y, 0);
+        content.dispatchTouchEvent(down);
+        content.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
     }
 
     /** The keyboard coming up unfolds it, and while up keeps it whole. */

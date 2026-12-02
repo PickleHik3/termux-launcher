@@ -175,8 +175,9 @@ public final class AppDrawerContentView extends FrameLayout
         // The capsule folds to its centred pill, the bar to the corner button: a change of
         // place starts whole.
         if (mSearchCollapsed || mSearchFold > 0f) setSearchCollapsed(false, false);
-        // Off the sheet the stacked switch never fades with the fold.
+        // Off the sheet the stacked switch never fades or rides with the fold.
         if (!enabled && mSectionSwitch.getAlpha() != 1f) mSectionSwitch.setAlpha(1f);
+        if (!enabled && mSectionSwitch.getTranslationX() != 0f) mSectionSwitch.setTranslationX(0f);
         bindNoResultsText();
         applyViewType();
     }
@@ -1243,7 +1244,8 @@ public final class AppDrawerContentView extends FrameLayout
         applySearchBarParams(mPill, r, gravity);
         applySearchBarParams(mInput, r, gravity);
         AppDrawerCapsuleLayout.Result capsule = r.capsule;
-        mPill.setCapsule(capsule != null, capsule == null ? 0f : capsule.trailingReservePx());
+        mPill.setCapsule(capsule != null, capsule == null ? 0f : capsule.trailingReservePx(),
+            capsule != null && capsule.foldKeepsSwitch);
         // The field has the keyboard while it is up over the drawer: the capsule's accent ring.
         mPill.setFocusOutline(capsule != null
             && mKeyboardTopPx != AppDrawerCapsuleLayout.NO_KEYBOARD);
@@ -1301,13 +1303,22 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Terl's capsule's switch fades as the capsule narrows, gone by the fold the hint is gone by;
-     * folded it is not drawn and takes no tap over the pill. Alpha and INVISIBLE only (no layout);
-     * a switch laid away (GONE) is left alone.
+     * Terl's capsule's switch in the fold. The folded pill keeps it
+     * ({@link AppDrawerCapsuleLayout.Result#foldKeepsSwitch}): it rides in with the capsule's right
+     * edge, a translation only, and keeps its taps. Otherwise it fades as the capsule narrows, gone
+     * by the fold the hint is gone by; folded it is not drawn and takes no tap over the pill. Alpha,
+     * translation and INVISIBLE only (no layout); a switch laid away (GONE) is left alone.
      */
     private void applyCapsuleSwitchFold() {
         if (!mSwitchAtBottom || mSectionSwitch.getVisibility() == GONE) return;
-        float alpha = 1f - Math.min(1f, mSearchFold / AppDrawerSearchPillView.HINT_FADE_END_FOLD);
+        AppDrawerChromeLayout.Result r = mChromeResult;
+        AppDrawerCapsuleLayout.Result capsule = r == null ? null : r.capsule;
+        boolean keeps = capsule != null && capsule.foldKeepsSwitch;
+        // The capsule's right edge in the fold, from where it stands whole.
+        float shift = keeps ? mSearchMorph.drawnRight - capsule.capsuleWidthPx() : 0f;
+        if (mSectionSwitch.getTranslationX() != shift) mSectionSwitch.setTranslationX(shift);
+        float alpha = keeps ? 1f
+            : 1f - Math.min(1f, mSearchFold / AppDrawerSearchPillView.HINT_FADE_END_FOLD);
         if (mSectionSwitch.getAlpha() != alpha) mSectionSwitch.setAlpha(alpha);
         setVisibilityIfChanged(mSectionSwitch, alpha > 0f ? VISIBLE : INVISIBLE);
     }
@@ -1421,7 +1432,8 @@ public final class AppDrawerContentView extends FrameLayout
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(mDensity, getWidth(),
             shown, switchHeight, mSearchAtBottom, mBottomInsetPx, getHeight(),
             searchButtonAtLeft(), mSearchCollapsed, mSwitchAtBottom, mKeyboardTopPx, switchWidth,
-            hasQuery(), mSwitchAtBottom ? mPill.foldedWidthPx() : 0));
+            hasQuery(), mSwitchAtBottom ? mPill.foldedWidthPx() : 0,
+            mSwitchAtBottom ? mPill.foldedLeadPx() : 0));
     }
 
     /** Settings › Search bar at the bottom; read once per open. */
