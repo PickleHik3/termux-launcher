@@ -130,8 +130,6 @@ final class TilingTabStrip {
     /** A tab's Close pill. */
     private static final Button[] TAB_BUTTONS = {Button.CLOSE_TAB};
 
-    /** The time between steps of a row scrolled by a sliding finger, in ms. */
-    private static final long EDGE_SCROLL_MS = 16L;
     /** The pin mark after a pinned Float's name, in dp. */
     static final float PIN_DP = 10f;
     /** A tab's glyph, in dp. */
@@ -252,11 +250,9 @@ final class TilingTabStrip {
     /** The row's scroll as the touch went down, and the finger's frame x now: a scrolled row carries the tab. */
     private float mDownScroll;
     private float mFingerX;
-    private boolean mEdgePosted;
     private boolean mHeld;
     private boolean mMoved;
     private final Runnable mHold = this::onHold;
-    private final Runnable mEdgeScroll = this::edgeScrollStep;
     @Nullable private WindowButtons mButtons;
 
     TilingTabStrip(@NonNull View host, @NonNull Listener listener, int ink, int accent) {
@@ -347,8 +343,6 @@ final class TilingTabStrip {
             return;
         }
         mHost.removeCallbacks(mHold);
-        mHost.removeCallbacks(mEdgeScroll);
-        mEdgePosted = false;
         mSliding = false;
         mSlideDx = 0f;
         mSlideDy = 0f;
@@ -781,8 +775,6 @@ final class TilingTabStrip {
                     ? mTabs.get(mDownIndex).windowId : TilingStack.NO_WINDOW;
                 mDownScroll = mScroll;
                 mFingerX = mDownX;
-                mHost.removeCallbacks(mEdgeScroll);
-                mEdgePosted = false;
                 if (mDownOn == ON_TAB || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
                 return true;
             }
@@ -810,14 +802,12 @@ final class TilingTabStrip {
                         long window = mTabs.get(mDownIndex).windowId;
                         mSliding = false;
                         mHeld = true;
-                        mHost.removeCallbacks(mEdgeScroll);
-                        mEdgePosted = false;
                         mListener.onTabHeld(window, ev.getRawX(), ev.getRawY());
                     } else {
                         mFingerX = ev.getX();
                         mSlideDx = dx + (mScroll - mDownScroll);
                         mSlideDy = dy;
-                        postEdgeScroll();
+                        edgeScrollStep();
                     }
                     mHost.invalidate();
                 }
@@ -826,8 +816,6 @@ final class TilingTabStrip {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 mHost.removeCallbacks(mHold);
-                mHost.removeCallbacks(mEdgeScroll);
-                mEdgePosted = false;
                 boolean up = ev.getActionMasked() == MotionEvent.ACTION_UP;
                 int on = mDownOn;
                 int index = mDownIndex;
@@ -857,18 +845,8 @@ final class TilingTabStrip {
         }
     }
 
-    /** A finger sliding a tab near an end of an overflowing row scrolls it, until it moves away or lifts. */
-    private void postEdgeScroll() {
-        if (mEdgePosted || mFit == null) return;
-        if (TitleBar.edgeScrollStepPx(mFingerX, mLead, mLead + mRoom, mDensity) == 0f) return;
-        mEdgePosted = true;
-        // A finger holding at the row's end steps it every 16 ms until it lifts or moves away.
-        mHost.postDelayed(mEdgeScroll, EDGE_SCROLL_MS);
-    }
-
-    /** One step of that scroll; the tab stays under the finger. Package-private for tests. */
+    /** A finger sliding a tab into an end zone of an overflowing row scrolls it, a step per move (deeper is faster); the tab stays under the finger. */
     void edgeScrollStep() {
-        mEdgePosted = false;
         TabStripLayout.Tabs fit = mFit;
         if (!mSliding || fit == null) return;
         float step = TitleBar.edgeScrollStepPx(mFingerX, mLead, mLead + mRoom, mDensity);
@@ -877,7 +855,6 @@ final class TilingTabStrip {
         mScroll = next;
         mSlideDx = (mFingerX - mDownX) + (mScroll - mDownScroll);
         mHost.invalidate();
-        postEdgeScroll();
     }
 
     /** The row's scroll, px, for tests. */
@@ -972,8 +949,6 @@ final class TilingTabStrip {
     /** The bar leaves its frame: no hold, slide or floating button outlives it. */
     void release() {
         mHost.removeCallbacks(mHold);
-        mHost.removeCallbacks(mEdgeScroll);
-        mEdgePosted = false;
         if (mButtons != null) mButtons.dismiss();
         mCardOpen = false;
         mSliding = false;

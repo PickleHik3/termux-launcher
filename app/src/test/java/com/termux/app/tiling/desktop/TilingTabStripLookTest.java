@@ -210,7 +210,7 @@ public class TilingTabStripLookTest {
         strip.tabBounds(0, first);
         touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
         touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f, y);
-        for (int i = 0; i < 400; i++) strip.edgeScrollStep();
+        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f + (i % 2), y);
         touch(strip, android.view.MotionEvent.ACTION_CANCEL, 350f, y);
         assertTrue("the row scrolled", strip.scrollPx() > 0f);
         strip.tabBounds(13, last);
