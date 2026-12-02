@@ -1025,7 +1025,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     public void closeWindowAsked(long windowId) {
         if (mDestroyed || !focusWindow(windowId)) return;
-        closeFocused();
+        // Closed by id: a Float on Home is focused but closeFocused only looks at a Workspace in front.
+        closeAsked(windowId);
     }
 
 
@@ -3367,13 +3368,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             if (workspace == null) continue;
             List<TilingWindow> own = new ArrayList<>();
             if (laidOut) for (TilingWindow window : workspace.floats())
-                if (!window.isPinned() && !window.isMinimised()) own.add(window);
+                if (!window.isPinned() && !window.isMinimised() && !window.isFullScreen()) own.add(window);
             long pageFocus = workspaceFront && level == currentLevel() ? focused : TilingStack.NO_WINDOW;
             mView.pageAt(level).setFloats(floatSpecs(own, room, pageFocus, shown, level), room);
         }
         List<TilingWindow> pinned = new ArrayList<>();
         if (pinnedOver && laidOut) for (TilingWindow window : mStack.pinnedFloats())
-            if (!window.isMinimised()) pinned.add(window);
+            if (!window.isMinimised() && !window.isFullScreen()) pinned.add(window);
         mView.setPinnedFloats(floatSpecs(pinned, room, focused, shown, PINNED_LEVEL), room);
         ViewGroup layer = mHasHome ? mHost.homeFloatLayer() : null;
         if (layer != null) {
