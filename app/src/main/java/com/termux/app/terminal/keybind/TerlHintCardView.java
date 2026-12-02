@@ -416,7 +416,6 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
             case WIDTH_NUDGE: return R.string.terl_hints_width_nudge;
             case HEIGHT_NUDGE: return R.string.terl_hints_height_nudge;
             case FULL_WIDTH: return R.string.terl_hints_full_width;
-            case WINDOW_GO: return R.string.terl_hints_window_go;
             case GO: return R.string.terl_hints_go;
             case SEND: return R.string.terl_hints_send;
             case WORKSPACE_STEP: return R.string.terl_hints_workspace_step;

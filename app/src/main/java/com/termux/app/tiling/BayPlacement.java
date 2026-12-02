@@ -46,10 +46,24 @@ public final class BayPlacement {
      */
     public static Kind place(boolean autoTile, int baySize, boolean wide, float width, float height, float gap,
                              float minWidth, float minHeight) {
-        if (!autoTile || baySize <= 0 || baySize >= cap(wide) || width <= 0f || height <= 0f) return Kind.NEW_BAY;
+        if (!autoTile || baySize <= 0 || baySize >= cap(wide)) return Kind.NEW_BAY;
+        // Not measured yet (a restore before the first layout): the cap still rules and bays split
+        // along their own orientation, so the windows do not each become a bay that never re-tiles.
+        if (width <= 0f || height <= 0f) return wide ? Kind.SPLIT_BESIDE : Kind.SPLIT_BELOW;
         boolean beside = width > height;
-        float half = ((beside ? width : height) - gap) / 2f;
-        if (half <= 0f || half < (beside ? minWidth : minHeight)) return Kind.NEW_BAY;
+        if (!fitsHalf(beside ? width : height, gap, beside ? minWidth : minHeight)) return Kind.NEW_BAY;
         return beside ? Kind.SPLIT_BESIDE : Kind.SPLIT_BELOW;
+    }
+
+    /** Slack in px for a half that lands a fraction of a pixel under the least pane. */
+    private static final float EPS = 0.5f;
+
+    /**
+     * Whether a window {@code extent} px long along the split's axis can split into two halves of
+     * at least {@code min}: the one test {@link #place} and {@link Bays#split} share.
+     */
+    public static boolean fitsHalf(float extent, float gap, float min) {
+        float half = (extent - gap) / 2f;
+        return half > 0f && half >= min - EPS;
     }
 }

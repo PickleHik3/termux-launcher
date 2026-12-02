@@ -363,6 +363,14 @@ public final class Bays {
      * (or the tile holding it) takes focus; the view moves to show its bay. Focus that moved brings
      * a pushed window into view ({@link #focus}); focus that stayed leaves every push as it is.
      * {@code autoTile} is the Workspace's switch: off, every new window is a bay of its own.
+     *
+     * <p>A bay already holding {@link BayPlacement#cap} windows or more (manual splits go past it, a
+     * landscape bay of 4 turned to portrait has a cap of 3) is never split further by new windows:
+     * the next one opens a bay right of it. Unmeasured {@code metrics} (zero size) place by the cap
+     * alone.
+     *
+     * <p>This 4-arg overload assumes Auto tile is on: a caller previewing a Workspace must use the
+     * 5-arg overload with that Workspace's own switch, or the preview disagrees with the real layout.
      */
     @NonNull
     public static State sync(@NonNull List<long[]> tiles, @Nullable State previous, long focused,
@@ -566,8 +574,8 @@ public final class Bays {
         Placed at = null;
         for (Placed p : arrange(state, metrics).placed) if (p.id == id) at = p;
         if (at == null) return null;
-        float half = beside ? (at.right - at.left - metrics.gap) / 2f : (at.bottom - at.top - metrics.gap) / 2f;
-        if (half < (beside ? metrics.minWidth : metrics.minHeight) - EPS || half <= 0f) return null;
+        if (!BayPlacement.fitsHalf(beside ? at.right - at.left : at.bottom - at.top, metrics.gap,
+            beside ? metrics.minWidth : metrics.minHeight)) return null;
         boolean turned = metrics.wide();
         Bay bay = state.bays.get(b);
         Node root = replaceLeaf(bay.root, id, Split.even(!beside ^ turned, new Leaf(id), new Leaf(newId)));

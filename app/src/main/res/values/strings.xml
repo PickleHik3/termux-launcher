@@ -2876,7 +2876,6 @@
     <string name="terl_hints_height_nudge">Shorter / taller</string>
     <string name="terl_hints_full_width">Full width</string>
     <string name="terl_hints_workspace_step">Workspace above / below</string>
-    <string name="terl_hints_window_go">Window</string>
     <string name="terl_hints_close">Close</string>
     <string name="terl_hints_focus">Focus</string>
     <string name="terl_hints_move">Move</string>

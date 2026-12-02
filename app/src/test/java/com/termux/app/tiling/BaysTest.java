@@ -163,6 +163,40 @@ public class BaysTest {
     }
 
     @Test
+    public void windowsRestoredBeforeTheFirstMeasureFillABayByTheCapNotABayEach() {
+        Bays.Metrics unmeasured = new Bays.Metrics(0f, 0f, GAP, 1f, 0f, 0f);
+        Bays.State state = Bays.sync(tiles(1, 2, 3, 4), null, 1, unmeasured);
+        assertEquals(2, state.bays.size());
+        assertEquals(3, state.bays.get(0).size());
+        assertEquals(4, state.bays.get(1).windows()[0]);
+    }
+
+    @Test
+    public void aBayHoldingMoreThanItsCapTakesNoMoreWindows() {
+        Bays.State state = open(1, 2, 3);
+        state = Bays.split(state, 3, 4, true, PHONE);
+        assertEquals(4, state.bays.get(0).size());
+        state = Bays.sync(tiles(1, 2, 3, 4, 5), state, 4, PHONE);
+        assertEquals(2, state.bays.size());
+        assertEquals(5, state.bays.get(1).windows()[0]);
+    }
+
+    @Test
+    public void aLandscapeBayOfFourTurnedPortraitOpensANewBayForTheNextWindow() {
+        Bays.Metrics wide = new Bays.Metrics(800f, 400f, GAP, 1f, 0f, 0f);
+        Bays.State state = null;
+        for (int n = 1; n <= 4; n++) {
+            long[] ids = new long[n];
+            for (int i = 0; i < n; i++) ids[i] = i + 1;
+            state = Bays.sync(tiles(ids), state, n, wide);
+        }
+        assertEquals(1, state.bays.size());
+        state = Bays.sync(tiles(1, 2, 3, 4, 5), state, 4, PHONE);
+        assertEquals(2, state.bays.size());
+        assertEquals(5, state.bays.get(1).windows()[0]);
+    }
+
+    @Test
     public void withAutoTileOffEveryNewWindowIsABayToTheRight() {
         Bays.State state = Bays.sync(tiles(1), null, 1, PHONE, false);
         state = Bays.sync(tiles(1, 2), state, 2, PHONE, false);

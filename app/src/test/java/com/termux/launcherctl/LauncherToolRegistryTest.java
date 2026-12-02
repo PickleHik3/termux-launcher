@@ -82,7 +82,7 @@ public class LauncherToolRegistryTest {
         // ADR 0037).
         LauncherToolRegistry.setTerlDesktop(false);
         assertEquals(97, registry.getUiTools().size());
-        assertEquals(152, registry.getUiTools(true).size());
+        assertEquals(153, registry.getUiTools(true).size());
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools())
             assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
         for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
@@ -90,7 +90,7 @@ public class LauncherToolRegistryTest {
                 assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
         LauncherToolRegistry.setTerlDesktop(true);
         try {
-            assertEquals(152, registry.getUiTools().size());
+            assertEquals(153, registry.getUiTools().size());
             for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
                 for (LauncherToolRegistry.ToolMetadata tool : group)
                     assertFalse(tool.name, LauncherToolRegistry.isRetiredUnderTerl(tool.name));

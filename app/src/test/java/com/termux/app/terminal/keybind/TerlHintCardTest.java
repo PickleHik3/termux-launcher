@@ -115,7 +115,7 @@ public class TerlHintCardTest {
         // ADR 0050: leader+N Workspace N, leader+Shift+N sends there; window N has no default chord.
         assertEquals("1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
         assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.SEND).capsText());
-        assertNull("no default window-N chord", row(card, TerlHintCard.Family.WINDOW_GO));
+        assertNull("window.go.N has no hint row", TerlHintCard.familyOf("window.go.3"));
         assertEquals("PgUp PgDn", row(card, TerlHintCard.Family.WORKSPACE_STEP).capsText());
         assertEquals("V", row(card, TerlHintCard.Family.FLOAT).capsText());
         assertEquals("F", row(card, TerlHintCard.Family.FULL_SCREEN).capsText());

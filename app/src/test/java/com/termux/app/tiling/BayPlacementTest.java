@@ -39,8 +39,10 @@ public class BayPlacementTest {
     }
 
     @Test
-    public void noBayOrAnUnmeasuredRoomOpensANewBay() {
+    public void noBayOpensANewBayAndAnUnmeasuredRoomSplitsByTheCap() {
         assertEquals(BayPlacement.Kind.NEW_BAY, BayPlacement.place(true, 0, false, 400f, 800f, GAP, 0f, 0f));
-        assertEquals(BayPlacement.Kind.NEW_BAY, BayPlacement.place(true, 1, false, 0f, 0f, GAP, 0f, 0f));
+        assertEquals(BayPlacement.Kind.SPLIT_BELOW, BayPlacement.place(true, 1, false, 0f, 0f, GAP, 0f, 0f));
+        assertEquals(BayPlacement.Kind.SPLIT_BESIDE, BayPlacement.place(true, 1, true, 0f, 0f, GAP, 0f, 0f));
+        assertEquals(BayPlacement.Kind.NEW_BAY, BayPlacement.place(true, 3, false, 0f, 0f, GAP, 0f, 0f));
     }
 }

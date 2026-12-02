@@ -53,6 +53,7 @@ public final class TilingInput {
             // A new full-screen bay right of the one in front (ADR 0050), and Split (from Home both
             // open the waiting Workspace, as a new window does).
             case LauncherToolRegistry.TOOL_WINDOW_NEW_BAY:
+            case LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT:
                 return Command.NEW_TERMINAL_BAY;
             case LauncherToolRegistry.TOOL_WINDOW_SPLIT:
                 return Command.SPLIT;

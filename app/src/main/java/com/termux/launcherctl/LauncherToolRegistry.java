@@ -434,6 +434,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WINDOW_TAB = "window.tab";
     /** The desktop opens a new full-screen window right of the one in front (ADR 0050, leader+Shift+Enter). */
     public static final String TOOL_WINDOW_NEW_BAY = "window.new_bay";
+    /** Retired alias of {@link #TOOL_WINDOW_NEW_BAY}: a stored binding or extra key naming it still opens a bay to the right. */
+    public static final String TOOL_WINDOW_NEW_LEFT = "window.new_left";
     /** The desktop splits the focused window along its longer side (round 3, the bar's split tool). */
     public static final String TOOL_WINDOW_SPLIT = "window.split";
     // Round 3's chord table (K1-K10, terl-decisions-2026-11-28.md): each a Terl desktop tool.
@@ -666,6 +668,12 @@ public final class LauncherToolRegistry {
             CATEGORY_WINDOW, R.string.tool_window_tab, 0, null, REQUIRES_TERL);
         addUi(map, TOOL_WINDOW_NEW_BAY,
             "Open a new full-screen terminal window to the right of the one in front.",
+            schemaEmpty(),
+            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
+            CATEGORY_WINDOW, R.string.tool_window_new_bay, 0, null, REQUIRES_TERL);
+        addUi(map, TOOL_WINDOW_NEW_LEFT,
+            "Retired alias of window.new_bay: opens a new full-screen terminal window to the right of the one"
+                + " in front; kept so a binding naming it still reads.",
             schemaEmpty(),
             ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_window_new_bay, 0, null, REQUIRES_TERL);
@@ -1636,6 +1644,7 @@ public final class LauncherToolRegistry {
             case TOOL_WINDOW_MOVE_DOWN:
             case TOOL_WINDOW_TAB:
             case TOOL_WINDOW_NEW_BAY:
+            case TOOL_WINDOW_NEW_LEFT:
             case TOOL_WINDOW_SPLIT:
             case TOOL_WINDOW_SPLIT_OTHER:
             case TOOL_WINDOW_CONSUME_LEFT:

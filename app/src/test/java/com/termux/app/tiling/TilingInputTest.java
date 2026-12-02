@@ -254,6 +254,9 @@ public class TilingInputTest {
     public void newBayAndSplitAreTheirOwnCommandsFromHomeToo() {
         assertEquals(TilingInput.Command.NEW_TERMINAL_BAY,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW_BAY, false));
+        // The retired window.new_left still opens a bay to the right.
+        assertEquals(TilingInput.Command.NEW_TERMINAL_BAY,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT, false));
         assertEquals(TilingInput.Command.SPLIT,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_SPLIT, true));
     }
