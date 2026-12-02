@@ -230,8 +230,9 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         GlassSurfaceFactory glass = mChrome.glass();
         // Under Terl a Card-form widget also wears Terl's Tint colour.
         if (mHost.spec() == null) {
-            glass = glass.withLook(SheetLook.widgetLook(
-                SheetLook.terlLook(mHost.preferences()), glass.look()));
+            com.termux.app.look.TerlLookStore terlLook = SheetLook.terlLook(mHost.preferences());
+            // Terl off: nothing is built or read here.
+            if (terlLook != null) glass = glass.withLook(SheetLook.widgetLook(terlLook, glass.look()));
         }
         return glass.look(spec.tintPercent)
             .flatTint(spec.surfaceColor(mHost.glassBaseColor()));
