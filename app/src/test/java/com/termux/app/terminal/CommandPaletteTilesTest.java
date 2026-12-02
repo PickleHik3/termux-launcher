@@ -44,13 +44,13 @@ public class CommandPaletteTilesTest {
         float cap = CommandPaletteTiles.RESULTS_CAP_DP;
         assertEquals(0f, CommandPaletteTiles.wantedResultsHeightDp(0, 2, cap), 0f);
         // One line: pad + tile + pad.
-        assertEquals(12f + 49f, CommandPaletteTiles.wantedResultsHeightDp(1, 2, cap), 0.01f);
-        assertEquals(12f + 49f, CommandPaletteTiles.wantedResultsHeightDp(2, 2, cap), 0.01f);
+        assertEquals(20f + 49f, CommandPaletteTiles.wantedResultsHeightDp(1, 2, cap), 0.01f);
+        assertEquals(20f + 49f, CommandPaletteTiles.wantedResultsHeightDp(2, 2, cap), 0.01f);
         // Two lines add a tile and a gap.
-        assertEquals(12f + 2f * 49f + 4f, CommandPaletteTiles.wantedResultsHeightDp(3, 2, cap), 0.01f);
+        assertEquals(20f + 2f * 49f + 4f, CommandPaletteTiles.wantedResultsHeightDp(3, 2, cap), 0.01f);
         assertEquals(cap, CommandPaletteTiles.wantedResultsHeightDp(40, 2, cap), 0f);
         // One column takes more lines for the same count.
-        assertEquals(12f + 3f * 49f + 8f, CommandPaletteTiles.wantedResultsHeightDp(3, 1, cap), 0.01f);
+        assertEquals(20f + 3f * 49f + 8f, CommandPaletteTiles.wantedResultsHeightDp(3, 1, cap), 0.01f);
     }
 
     @Test
@@ -75,12 +75,17 @@ public class CommandPaletteTilesTest {
         float[] height = new float[4];
         int[] col = new int[4];
         float content = CommandPaletteTiles.layout(entry, 4, 2, top, height, col);
-        assertEquals(6f, top[0], 0f);
-        assertEquals(6f + 49f + 4f, top[1], 0.01f);
+        assertEquals(10f, top[0], 0f);
+        assertEquals(10f + 49f + 4f, top[1], 0.01f);
         assertEquals(22f, height[1], 0f);
         assertEquals(top[1] + 22f + 4f, top[2], 0.01f);
         assertEquals(1, col[3]);
-        assertEquals(top[2] + 49f + 6f, content, 0.01f);
+        assertEquals(top[2] + 49f + 10f, content, 0.01f);
+    }
+
+    @Test
+    public void aCornerTileKeepsOneGapToBothEdges() {
+        assertEquals(CommandPaletteTiles.SIDE_PAD_DP, CommandPaletteTiles.VERTICAL_PAD_DP, 0f);
     }
 
     @Test

@@ -31,6 +31,7 @@ import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.R;
 import com.termux.app.ReducedMotion;
+import com.termux.app.chrome.ConcentricCorner;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckBead;
 import com.termux.app.launcher.notifications.NotificationDots;
@@ -489,6 +490,14 @@ public final class ControlBarView extends View {
     /** The tool drawn lit (navigation mode's while it is on, #433), or null. */
     @Nullable private ControlBarTool mLitTool;
     private float mCornerPx;
+    /** The gap the top row's pills keep from the card's top and sides, px; 0 on the rail. */
+    private float mPillGapPx;
+    /** The room of the line holding the reading, between its ends' gaps, px; 0 before a placement. */
+    private float mReadingLineRoomPx;
+    /** A Workspace's capsules: the gap they keep from the card's edge, their height, their corner (-1: a pill). */
+    private float mCapsuleGapPx;
+    private float mCapsuleHeightPx;
+    private float mCapsuleRadiusPx = -1f;
     /** Standing flush with the screen's bottom (margin 0): the bottom corners are square. */
     private boolean mFlush;
     /** Edit mode's hand on the bar: while set, a tap on the bar calls it and nothing else answers. */
@@ -1176,6 +1185,7 @@ public final class ControlBarView extends View {
     public void setCornerRadiusPx(float radiusPx) {
         if (mCornerPx == radiusPx) return;
         mCornerPx = radiusPx;
+        updateCapsuleRadii();
         invalidateOutline();
     }
 
@@ -1698,13 +1708,38 @@ public final class ControlBarView extends View {
         mPinnedFirst = 0;
         mWorkspaceLeft.setEmpty();
         mWorkspaceRight.setEmpty();
+        mCapsuleGapPx = 0f;
         mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
         List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home,
             mStatusInDock);
+        // Rows share the height between the card's padding, each zone on its row's centre; Home's
+        // A–Z letters, when they are a row of the card, take the band above the bottom padding.
+        float cardPad = dp(ControlBarPlacement.PAD_DP);
+        float side = dp(SIDE_PAD_DP);
+        // Two rows are Placement's own heights (the bar is laid out to their sum), Home's app row
+        // alone among them (status out of the dock); one row is the room.
+        boolean tall = mKit.form == ControlBarForm.TWO_ROWS;
+        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows.home);
+        float shared = Math.max(0f, height - mAzBandPx - 2 * cardPad) / lines.size();
+        mPillGapPx = 0f;
+        mReadingLineRoomPx = 0f;
+        if (!mKit.form.isRail()) {
+            for (List<ControlBarRows.Zone> line : lines) {
+                if (!lineHasPills(line)) continue;
+                float row = lineRowPx(line, tall, place, shared);
+                mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, row, dp(BADGE_HEIGHT_DP));
+                if (line.contains(ControlBarRows.Zone.READING)) {
+                    mReadingLineRoomPx = width - endGapPx(line, false, cardPad, row)
+                        - endGapPx(line, true, cardPad, row);
+                }
+            }
+        }
+        updateCapsuleRadii();
         // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
-        mValuesShown = valuesFit(rows, lines, width - 2f * dp(SIDE_PAD_DP));
+        mValuesShown = valuesFit(rows, lines, mReadingLineRoomPx > 0f ? mReadingLineRoomPx
+            : width - 2f * side);
         mReadingDrawer.setValuePx(valuePx());
         if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
         mReadingPlacedPx = readingRowLength(mReadingValue);
@@ -1721,20 +1756,10 @@ public final class ControlBarView extends View {
             }
             return;
         }
-        // Rows share the height between the card's padding, each zone on its row's centre; Home's
-        // A–Z letters, when they are a row of the card, take the band above the bottom padding.
-        float pad = dp(ControlBarPlacement.PAD_DP);
-        float side = dp(SIDE_PAD_DP);
-        // Two rows are Placement's own heights (the bar is laid out to their sum), Home's app row
-        // alone among them (status out of the dock); one row is the room.
-        boolean tall = mKit.form == ControlBarForm.TWO_ROWS;
-        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows.home);
-        float shared = Math.max(0f, height - mAzBandPx - 2 * pad) / lines.size();
-        float top = pad;
+        float top = cardPad;
         for (int i = 0; i < lines.size(); i++) {
             boolean bottomRow = tall && lines.get(i).contains(ControlBarRows.Zone.TOOLS);
-            float row = !tall ? shared : dp(bottomRow ? ControlBarPlacement.bottomRowDp(place)
-                : ControlBarPlacement.topRowDp());
+            float row = lineRowPx(lines.get(i), tall, place, shared);
             if (lines.get(i).contains(ControlBarRows.Zone.MARKS)) {
                 mStripBandFrom = top;
                 mStripBandTo = top + row;
@@ -1742,9 +1767,11 @@ public final class ControlBarView extends View {
             if (bottomRow && deckForm(rows)) {
                 placeDeckLine(rows, lines.get(i), top, top + row, side, width - side);
             } else if (bottomRow) {
-                placeCapsuleLine(rows, lines.get(i), top + row / 2f, side, width - side);
+                placeCapsuleLine(rows, lines.get(i), top + row / 2f, side, width - side, row, cardPad);
             } else {
-                placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP), side, width - side);
+                // Each end stands as far from the card's side as its zone does from the top.
+                placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP),
+                    endGapPx(lines.get(i), false, cardPad, row), width - endGapPx(lines.get(i), true, cardPad, row));
             }
             top += row;
         }
@@ -1756,7 +1783,7 @@ public final class ControlBarView extends View {
      * search in the right one. Tools the row has no room for are left out, the window's menu last.
      */
     private void placeCapsuleLine(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
-                                  float centre, float start, float end) {
+                                  float centre, float start, float end, float rowPx, float cardPadPx) {
         List<ControlBarTool> left = new ArrayList<>(rows.tools.size());
         for (ControlBarTool each : rows.tools) if (each != ControlBarTool.PINNED_APPS) left.add(each);
         int right = 0;
@@ -1786,6 +1813,54 @@ public final class ControlBarView extends View {
         if (plan.leftCount > 0) mWorkspaceLeft.set(plan.leftStart, centre - half, plan.leftEnd, centre + half);
         if (plan.rightCount > 0) mWorkspaceRight.set(plan.rightStart, centre - half, plan.rightEnd, centre + half);
         mTools.setLitInset(dp(WORKSPACE_LIT_INSET_DP));
+        mCapsuleGapPx = ControlBarPlacement.edgeGapPx(cardPadPx, rowPx, plan.targetPx);
+        mCapsuleHeightPx = plan.targetPx;
+        updateCapsuleRadii();
+    }
+
+    /** The height of {@code line}'s row: Placement's own in two rows, else the shared room. */
+    private float lineRowPx(@NonNull List<ControlBarRows.Zone> line, boolean tall,
+                            @NonNull ControlBarPlacement.Place place, float sharedPx) {
+        if (!tall) return sharedPx;
+        return dp(line.contains(ControlBarRows.Zone.TOOLS) ? ControlBarPlacement.bottomRowDp(place)
+            : ControlBarPlacement.topRowDp());
+    }
+
+    private static boolean lineHasPills(@NonNull List<ControlBarRows.Zone> line) {
+        return line.contains(ControlBarRows.Zone.PLACE) || line.contains(ControlBarRows.Zone.READING);
+    }
+
+    /**
+     * How far {@code line}'s first (or last) zone stands from the card's edge, px: its side's inset
+     * and, for a pill, its top's: a part centred in its row keeps one gap to both. A tools row
+     * ({@link ControlBarRows.Zone#TOOLS} in two rows) has its own deck or capsules and keeps the
+     * side pad.
+     */
+    private float endGapPx(@NonNull List<ControlBarRows.Zone> line, boolean last, float cardPadPx,
+                           float rowPx) {
+        ControlBarRows.Zone zone = line.get(last ? line.size() - 1 : 0);
+        return ControlBarPlacement.edgeGapPx(cardPadPx, rowPx, zoneAcrossPx(zone, dp(TOOL_DP)));
+    }
+
+    /** The corner the card is drawn with at rest, px. */
+    private float cardCornerPx() {
+        return ControlBarMorph.topCornerPx(mCornerPx, getHeight());
+    }
+
+    /**
+     * Sets the badge's, the reading's and a Workspace's capsules' corner from the card's: each is
+     * concentric with it at the gap it keeps from the card's edge. Worked out when the bar is
+     * placed or its corner set, never per frame.
+     */
+    private void updateCapsuleRadii() {
+        float density = dp(1f);
+        float card = cardCornerPx();
+        float pill = mPillGapPx <= 0f ? -1f
+            : ConcentricCorner.radiusPx(card, mPillGapPx, dp(BADGE_HEIGHT_DP), density);
+        mPlace.setCornerPx(pill);
+        mReadingDrawer.setCornerPx(pill);
+        mCapsuleRadiusPx = mCapsuleGapPx <= 0f ? -1f
+            : ConcentricCorner.radiusPx(card, mCapsuleGapPx, mCapsuleHeightPx, density);
     }
 
     /** Whether the two rows' bottom row is Home's App deck: on Home, holding the pinned apps. */
@@ -1810,6 +1885,7 @@ public final class ControlBarView extends View {
         }
         mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinned.size(),
             mKit.density, mAppsPerPage);
+        mDeck.followCorner(cardCornerPx(), dp(ControlBarPlacement.PAD_DP), mKit.density);
         // An app carried in from outside over a short deck opens one more cell to land in.
         if (mDeckOpenCell) mDeck.spread(mPinned.size() + 1);
         float cy = mDeck.iconCentreY;
@@ -1953,7 +2029,7 @@ public final class ControlBarView extends View {
         boolean home = rows != null && rows.home && mKit.form == ControlBarForm.TWO_ROWS;
         if (!home) return 1f;
         return ReadingSpread.restT(true, readingPillWidthPx(designPx, 0f),
-            getWidth() - 2f * dp(SIDE_PAD_DP));
+            mReadingLineRoomPx > 0f ? mReadingLineRoomPx : getWidth() - 2f * dp(SIDE_PAD_DP));
     }
 
     private float readingRestT() {
@@ -2135,13 +2211,17 @@ public final class ControlBarView extends View {
         }
     }
 
+    /** A zone's size across a row: the badge and the reading slot are pills, a tool a square cell. */
+    private float zoneAcrossPx(@NonNull ControlBarRows.Zone zone, float tool) {
+        return zone == ControlBarRows.Zone.PLACE || zone == ControlBarRows.Zone.READING
+            ? dp(BADGE_HEIGHT_DP) : tool;
+    }
+
     /** A zone's cell from {@code a} to {@code b} along its line, centred across it. */
     @NonNull
     private RectF cell(boolean vertical, float centre, @NonNull ControlBarRows.Zone zone, float tool,
                        float a, float b) {
-        // The badge and the reading slot are pills; a tool is a square cell.
-        float across = !vertical && (zone == ControlBarRows.Zone.PLACE
-            || zone == ControlBarRows.Zone.READING) ? dp(BADGE_HEIGHT_DP) : tool;
+        float across = vertical ? tool : zoneAcrossPx(zone, tool);
         return vertical ? new RectF(centre - across / 2f, a, centre + across / 2f, b)
             : new RectF(a, centre - across / 2f, b, centre + across / 2f);
     }
@@ -2311,7 +2391,9 @@ public final class ControlBarView extends View {
 
     private void drawWorkspaceCapsule(@NonNull Canvas canvas, @NonNull RectF capsule) {
         if (capsule.isEmpty()) return;
-        mKit.capsule.draw(canvas, capsule, capsule.height() / 2f, mKit.capsuleBacking, mKit.ink,
+        float radius = mCapsuleRadiusPx < 0f ? capsule.height() / 2f
+            : Math.min(mCapsuleRadiusPx, capsule.height() / 2f);
+        mKit.capsule.draw(canvas, capsule, radius, mKit.capsuleBacking, mKit.ink,
             CapsuleLook.Role.TOOLS);
     }
 

@@ -268,7 +268,7 @@ final class TopStatusBarView extends View {
         int width = getWidth();
         int height = getHeight();
         mBar.set(0f, 0f, width, height);
-        float pad = dp(TopStatusBar.PAD_DP);
+        float pad = TopStatusBar.endPadPx(height, mKit.density);
         ControlBarRows rows = mRows;
         int shown = rows == null || !rows.home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
         float cell = rows == null ? 0f : mMarks.segmentCellPx(rows.homePageMarks());

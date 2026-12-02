@@ -110,9 +110,21 @@ public class TopStatusBarTest {
     public void theIndicatorsRoomIsTheBarLessItsPaddingThePagesAndTheGap() {
         float bar = 388f * DENSITY;
         float pages = 82f * DENSITY;
-        float expected = bar - 2f * TopStatusBar.PAD_DP * DENSITY - pages - TopStatusBar.GAP_DP * DENSITY;
+        float pad = 8f * DENSITY;
+        float expected = bar - 2f * pad - pages - TopStatusBar.GAP_DP * DENSITY;
         assertEquals(expected, TopStatusBar.readingRoomPx(bar, pages, DENSITY), 1e-3f);
         // With a single Home page there is no pages pill and no gap.
-        assertEquals(bar - 2f * TopStatusBar.PAD_DP * DENSITY, TopStatusBar.readingRoomPx(bar, 0f, DENSITY), 1e-3f);
+        assertEquals(bar - 2f * pad, TopStatusBar.readingRoomPx(bar, 0f, DENSITY), 1e-3f);
+    }
+
+    /** The pills stand as far from the bar's ends as from its top, so their corner is concentric. */
+    @Test
+    public void thePillsAreAsFarFromTheEndsAsFromTheTop() {
+        float bar = StatusPlacement.TOP_BAR_DP * DENSITY;
+        float pill = PageSegments.heightPx(bar, DENSITY);
+        assertEquals(8f * DENSITY, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
+        assertEquals((bar - pill) / 2f, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
+        // The bar is a capsule (corner bar/2), the pill's corner pill/2: concentric at that gap.
+        assertEquals(bar / 2f - TopStatusBar.endPadPx(bar, DENSITY), pill / 2f, 1e-3f);
     }
 }

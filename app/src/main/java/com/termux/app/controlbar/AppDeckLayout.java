@@ -225,6 +225,17 @@ public final class AppDeckLayout {
         }
 
         /**
+         * Makes the deck's and the pill's corner concentric with the card's: {@code cardCornerPx}
+         * less the gap they keep from the card's edge, the card's {@code cardPadPx} and the
+         * {@link #INSET_DP} the deck stands in. Called after {@code place}, which leaves the
+         * {@link #RADIUS_DP} default.
+         */
+        public void followCorner(float cardCornerPx, float cardPadPx, float density) {
+            radiusPx = com.termux.app.chrome.ConcentricCorner.radiusPx(cardCornerPx,
+                cardPadPx + INSET_DP * density, deckBottom - deckTop, density);
+        }
+
+        /**
          * Shares the row among the leading cells and {@code shown} apps: a full page's cells when
          * the apps take more than one page, else one cell an app (at least one, never past a
          * page). A carried app opens one more cell while it is over a short deck.

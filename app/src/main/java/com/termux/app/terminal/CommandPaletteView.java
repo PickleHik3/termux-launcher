@@ -950,7 +950,8 @@ public final class CommandPaletteView extends View {
         RectF tile = tileRect(index, top);
         boolean focused = index == mFocusIndex;
         int rowAlpha = row.enabled ? alpha : alpha / 2;
-        float radius = dp(CommandPaletteTiles.TILE_RADIUS_DP);
+        float radius = com.termux.app.chrome.ConcentricCorner.radiusPx(mRadius,
+            dp(CommandPaletteTiles.SIDE_PAD_DP), tile.height(), dp(1f));
         mFill.setShader(null);
         mFill.setColor(withBodyAlpha(focused ? mTileFocusFill : mTileFill, alpha));
         canvas.drawRoundRect(tile, radius, radius, mFill);
