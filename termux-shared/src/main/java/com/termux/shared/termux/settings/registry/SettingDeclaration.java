@@ -320,6 +320,8 @@ public final class SettingDeclaration {
     @Nullable
     String parseChoice(@NonNull String text) {
         String name = text.trim().toLowerCase(Locale.ROOT);
-        return choices.contains(name) ? name : null;
+        if (choices.contains(name)) return name;
+        String retired = SettingDeclarations.retiredChoice(id, name);
+        return retired != null && choices.contains(retired) ? retired : null;
     }
 }

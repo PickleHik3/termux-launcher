@@ -7,7 +7,6 @@
     <string name="settings_home_page_transition_slide">Slide</string>
     <string name="settings_home_page_transition_depth">Depth</string>
     <string name="settings_home_page_transition_fade">Fade</string>
-    <string name="settings_home_page_transition_carousel">Carousel</string>
     <string name="settings_home_page_transition_stack">Stack</string>
 
     <!-- Gestures (F6) -->

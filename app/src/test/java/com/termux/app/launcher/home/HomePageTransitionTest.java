@@ -95,14 +95,8 @@ public class HomePageTransitionTest {
     }
 
     @Test
-    public void carouselTurnsAboutTheSharedEdge() {
-        HomePageTransition.Transform leftward = at(HomePageTransition.CAROUSEL, -0.5f, true);
-        assertEquals(-500f, leftward.translationX, EPS);
-        assertEquals(-0.5f * HomePageTransition.CAROUSEL_DEGREES, leftward.rotationY, EPS);
-        assertEquals(1f, leftward.pivotXFraction, EPS);
-        HomePageTransition.Transform rightward = at(HomePageTransition.CAROUSEL, 0.25f, true);
-        assertEquals(0f, rightward.pivotXFraction, EPS);
-        assertTrue(Math.abs(rightward.rotationY) < 90f);
+    public void aRetiredCarouselReadsAsSlide() {
+        assertEquals(HomePageTransition.SLIDE, HomePageTransition.fromValue("carousel"));
     }
 
     @Test
