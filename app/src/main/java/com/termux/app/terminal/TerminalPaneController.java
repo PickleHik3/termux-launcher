@@ -6584,7 +6584,8 @@ public class TerminalPaneController {
             container.titlebar().dress(mSurfaceStyle, radiusPx);
             syncFloatLiveGlass(container);
         }
-        boolean homeGlass = homeFloatGlassActive();
+        // Asked only with floats to dress: it reads the settings when Terl is off.
+        boolean homeGlass = !mHomeFloatContainers.isEmpty() && homeFloatGlassActive();
         for (FloatingPaneContainer container : mHomeFloatContainers.values()) {
             container.titlebar().dress(homeFloatStyle(), radiusPx);
             container.dressFill(homeGlass);
