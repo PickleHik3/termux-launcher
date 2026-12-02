@@ -95,13 +95,16 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         @NonNull final String pick;
         @Nullable final X11GpuProfileStore.Results results;
         final boolean scriptInstalled;
+        /** Linux apps open in Windows: results shown are the windowed ones. */
+        final boolean windows;
 
         Facts(@NonNull X11GpuProbe.Result gpu, @NonNull String pick,
-              @Nullable X11GpuProfileStore.Results results, boolean scriptInstalled) {
+              @Nullable X11GpuProfileStore.Results results, boolean scriptInstalled, boolean windows) {
             this.gpu = gpu;
             this.pick = pick;
             this.results = results;
             this.scriptInstalled = scriptInstalled;
+            this.windows = windows;
         }
     }
 
@@ -269,7 +272,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
                 X11GpuProbe.Result gpu = override != null ? override : X11GpuProbe.probe(app);
                 kept.importResults(new File(X11GpuProfileStore.RESULTS_FILE_PATH));
                 gathered = new Facts(gpu, kept.pick(), kept.results(),
-                    new File(X11CliInstaller.GPU_SETUP_SCRIPT_PATH).isFile());
+                    new File(X11CliInstaller.GPU_SETUP_SCRIPT_PATH).isFile(), X11GpuProfileStore.opensInWindows(app));
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage("GraphicsAcceleration", "The graphics page could not be read", e);
                 return;
@@ -288,7 +291,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         Facts f = facts;
         X11GpuProfileStore kept = store;
         if (f == null || kept == null) return;
-        facts = new Facts(f.gpu, kept.pick(), f.results, f.scriptInstalled);
+        facts = new Facts(f.gpu, kept.pick(), f.results, f.scriptInstalled, f.windows);
         rebuild();
     }
 
@@ -335,8 +338,9 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             null, resolves, false));
         for (X11GpuProbe.Recommendation r : f.gpu.ranked) {
             boolean freeze = f.gpu.knownFreeze && r.profile != X11GpuProbe.Profile.SOFTWARE;
+            X11GpuProfileStore.Score score = f.results == null ? null : f.results.get(r.profile.id);
             rows.add(new ProfileRow(r.profile.id, r, r.profile.id.equals(f.pick),
-                f.results == null ? null : f.results.get(r.profile.id), null, freeze));
+                score == null ? null : score.forRoute(f.windows), null, freeze));
         }
         return rows;
     }
@@ -644,8 +648,9 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         if (f == null || context == null || !f.scriptInstalled || executor.isShutdown()) return;
         if (X11GpuBenchmarkRun.get(context).isActive() || confirmDialog != null) return;
         Context app = context.getApplicationContext();
-        String table = f.gpu.toTable();
+        X11GpuProbe.Result gpu = f.gpu;
         executor.execute(() -> {
+            String table = gpu.toTable(X11GpuProfileStore.opensInWindows(app));
             // A script written by an older build would refuse --estimate or --profiles and stop at
             // once; the launcher rewrites it on its next start (X11CliInstaller), so say that instead.
             if (!knowsPageOptions(new File(X11CliInstaller.GPU_SETUP_SCRIPT_PATH))) {
@@ -675,9 +680,11 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         Context context = requireContext();
         Context app = context.getApplicationContext();
         X11GpuBenchmarkRun.Estimate estimate = new X11GpuBenchmarkRun.Estimate();
+        Facts f = facts;
+        boolean windows = f != null && f.windows;
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.settings_x11_gpu_confirm_title)
-            .setMessage(confirmMessage(context, null))
+            .setMessage(confirmMessage(context, null, windows))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.settings_x11_gpu_confirm_run, (d, which) -> start(app))
             .create();
@@ -694,7 +701,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             X11GpuBenchmarkEstimate sizes = estimate.run(app, X11CliInstaller.GPU_SETUP_SCRIPT_PATH, TABLE_PATH);
             handler.post(() -> {
                 if (confirmDialog != dialog || !dialog.isShowing()) return;
-                dialog.setMessage(confirmMessage(dialog.getContext(), sizes));
+                dialog.setMessage(confirmMessage(dialog.getContext(), sizes, windows));
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(true);
             });
         }, "x11-gpu-estimate");
@@ -706,6 +713,14 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
     @VisibleForTesting
     @NonNull
     static String confirmMessage(@NonNull Context context, @Nullable X11GpuBenchmarkEstimate sizes) {
+        return confirmMessage(context, sizes, false);
+    }
+
+    /** The same; {@code windows} adds that test windows open for a moment (Linux apps open in Windows). */
+    @VisibleForTesting
+    @NonNull
+    static String confirmMessage(@NonNull Context context, @Nullable X11GpuBenchmarkEstimate sizes,
+                                 boolean windows) {
         StringBuilder text = new StringBuilder();
         if (sizes == null) {
             text.append(context.getString(R.string.settings_x11_gpu_confirm_working));
@@ -719,7 +734,9 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
                 text.append('\n').append(context.getString(R.string.settings_x11_gpu_confirm_partial));
             }
         }
-        return text.append("\n\n").append(context.getString(R.string.settings_x11_gpu_confirm_note)).toString();
+        text.append("\n\n").append(context.getString(R.string.settings_x11_gpu_confirm_note));
+        if (windows) text.append(' ').append(context.getString(R.string.settings_x11_gpu_confirm_windows));
+        return text.toString();
     }
 
     private static void sizeLine(@NonNull Context context, @NonNull StringBuilder text, int line, long bytes) {
@@ -751,13 +768,16 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
 
     /**
      * Whether the installed benchmark script takes the options this page runs it with:
-     * {@code --profiles=} and {@code --estimate}. File work.
+     * {@code --profiles=} and {@code --estimate}, and tests in windows when Linux apps open in
+     * Windows ({@code --wayland-env}): an older one would choose by the off-screen test alone.
+     * File work.
      */
     @VisibleForTesting
     static boolean knowsPageOptions(@NonNull File script) {
         try {
             String text = new String(Files.readAllBytes(script.toPath()), StandardCharsets.UTF_8);
-            return text.contains("--profiles=*)") && text.contains("--estimate");
+            return text.contains("--profiles=*)") && text.contains("--estimate")
+                && text.contains("--wayland-env");
         } catch (Exception e) {
             return false;
         }
@@ -807,6 +827,13 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
     @NonNull
     static String rowSummary(@NonNull Context context, @NonNull X11GpuProbe.Result gpu, @NonNull String pick,
                              @Nullable X11GpuProfileStore.Results results) {
+        return rowSummary(context, gpu, pick, results, X11GpuProfileStore.opensInWindows(context));
+    }
+
+    /** The same, the result shown being the one for where Linux apps open ({@code windows}). */
+    @NonNull
+    static String rowSummary(@NonNull Context context, @NonNull X11GpuProbe.Result gpu, @NonNull String pick,
+                             @Nullable X11GpuProfileStore.Results results, boolean windows) {
         X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, pick, false);
         X11GpuProbe.Profile used = choice.profile != null ? choice.profile : X11GpuProbe.Profile.SOFTWARE;
         X11GpuProbe.Profile picked = X11GpuProbe.Profile.of(pick);
@@ -814,9 +841,11 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             ? context.getString(R.string.settings_x11_gpu_auto_named, profileName(context, used))
             : profileName(context, picked);
         X11GpuProbe.Profile measured = picked != null ? picked : used;
+        X11GpuProfileStore.Score score = results == null ? null : results.get(measured.id);
         return context.getString(R.string.settings_x11_gpu_row_summary, label,
-            scoreText(context, results == null ? null : results.get(measured.id)));
+            scoreText(context, score == null ? null : score.forRoute(windows)));
     }
+
 
     // ---- tests ----
 
