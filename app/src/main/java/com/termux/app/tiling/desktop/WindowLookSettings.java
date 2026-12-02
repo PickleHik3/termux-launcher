@@ -101,6 +101,16 @@ public final class WindowLookSettings implements WindowLook.Source {
         mGroundTint = tint;
     }
 
+    @Nullable private GroundTint mShellTint;
+
+    public void setShellTint(@Nullable GroundTint tint) {
+        mShellTint = tint;
+    }
+
+    @Override public int shellGroundColour(int background) {
+        return mShellTint == null ? background : mShellTint.mix(background);
+    }
+
     @Override public int groundColour(int surface) {
         return mGroundTint == null ? surface : mGroundTint.mix(surface);
     }

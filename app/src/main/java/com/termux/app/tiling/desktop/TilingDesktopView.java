@@ -3621,6 +3621,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** A terminal's ground is the Windows glass, as a Linux frame's is: side by side they match. */
+        @Override public int groundColour(int paletteBackground) {
+            return mLook.shellGroundColour(paletteBackground);
+        }
+
         @Override public int groundAlpha() {
             return WindowLook.glassAlpha(mLook.glassOpacity());
         }

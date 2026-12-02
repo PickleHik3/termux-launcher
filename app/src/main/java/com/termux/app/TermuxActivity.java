@@ -4859,6 +4859,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable private com.termux.app.terminal.PaneSurfaceStyle mHomeFloatStyle;
+
+    /** The legibility veil of a terminal pane over {@code tint}: the terminal's own, or a Home float's under Terl. */
+    private int terminalPaneVeil(@NonNull Rect rootRect, @NonNull Object key, int tint) {
+        if (mChrome == null || !shouldUseWallpaperPassthroughMode()) return Color.TRANSPARENT;
+        updateEvenOutPolicy();
+        int foreground = com.termux.terminal.TerminalColors.COLOR_SCHEME
+            .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
+        return mChrome.ink().terminalPane(rootRect, key, tint,
+            com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
+            com.termux.app.chrome.OnGlass.opaque(foreground),
+            com.termux.app.terminal.PaneGlass.dimTerminalInk(foreground)).veil;
+    }
     /** The stored frame the Home floats paint from under Terl; kept out of the cache's recycler. */
     @Nullable private Bitmap mHomeFloatFrame;
 
@@ -4890,6 +4902,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         | (resolveTerminalSurfaceColor() & 0x00FFFFFF);
                     return terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(windows))
                         .look(windows.tintAmountPercent).flatTint(surface);
+                }
+                @Override public int veil(@NonNull Rect rootRect, @NonNull Object key, int tint) {
+                    return terminalPaneVeil(rootRect, key, tint);
                 }
                 @Nullable @Override public Drawable grainLayer(int percent) {
                     return percent > 0 ? mChrome.glass().grainLayer(percent) : null;
@@ -4999,14 +5014,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // wallpaper the text stands on the palette's own background (terminalTextGround)
                 // and nothing is measured; a pane with no slab is asked too (PaneGlass), so the
                 // ground follows its tint under every Look.
-                if (mChrome == null || !shouldUseWallpaperPassthroughMode()) return Color.TRANSPARENT;
-                updateEvenOutPolicy();
-                int foreground = com.termux.terminal.TerminalColors.COLOR_SCHEME
-                    .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
-                return mChrome.ink().terminalPane(rootRect, key, paneGlassTintColor(),
-                    com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
-                    com.termux.app.chrome.OnGlass.opaque(foreground),
-                    com.termux.app.terminal.PaneGlass.dimTerminalInk(foreground)).veil;
+                return terminalPaneVeil(rootRect, key, paneGlassTintColor());
             }
 
             @Override @Nullable
@@ -39176,6 +39184,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return chip == null ? "" : chip.appId;
                 }, () -> runOnUiThread(this::applyWindowLook));
             mWindowLook.setGlass(this::windowGlass);
+            mWindowLook.setShellTint(background -> {
+                // A shell's ground is the palette's background: the Tint moves it by what the Tint
+                // adds to the glass's own ink, so the foreground colours are never touched.
+                com.termux.app.look.TerlGlass.Worn windows = com.termux.app.look.TerlGlass.resolve(
+                    com.termux.app.look.TerlSurface.WINDOWS, terlLooks());
+                if (mChrome == null || windows.tintAmountPercent <= 0) return background;
+                com.termux.app.chrome.GlassSurfaceFactory glass = terlTintedGlass(
+                    com.termux.app.chrome.TerlGlassSpecs.hueName(windows));
+                return com.termux.app.tiling.desktop.WindowLook.withTintShift(background,
+                    glass.look(0).tintBase(background),
+                    glass.look(windows.tintAmountPercent).tintBase(background));
+            });
             mWindowLook.setGroundTint(surface -> {
                 // A flat window ground (Blur 0, Solid) takes the Tint as the glass does: Auto at no
                 // amount leaves the surface colour as it was.

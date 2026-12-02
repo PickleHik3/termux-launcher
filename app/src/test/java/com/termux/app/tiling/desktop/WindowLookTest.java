@@ -97,6 +97,20 @@ public class WindowLookTest {
         assertEquals(0xFF12FF56, settings.groundColour(0xFF123456));
     }
 
+    @Test public void aShellGroundTakesTheTintShiftAndKeepsItsAlphaAndAutoIsUntouched() {
+        // No Tint: full equals zero, the palette background stays exactly as it was.
+        assertEquals(0x80102030, WindowLook.withTintShift(0x80102030, 0xFF404040, 0xFF404040));
+        // A Tint adds (full - zero) per channel to the palette's own colour.
+        assertEquals(0x80203040, WindowLook.withTintShift(0x80102030, 0xFF404040, 0xFF505050));
+        // Clamped at both ends.
+        assertEquals(0xFFFF0020, WindowLook.withTintShift(0xFFF00010, 0xFF000010, 0xFF200020));
+        com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop
+            .WindowLookSettings(null, null, null, id -> "");
+        assertEquals(0xFF111111, settings.shellGroundColour(0xFF111111));
+        settings.setShellTint(bg -> bg + 1);
+        assertEquals(0xFF111112, settings.shellGroundColour(0xFF111111));
+    }
+
     private static WindowLook.Source tinted(String key) {
         return new WindowLook.Source() {
             @Override public int gapDp() { return 8; }

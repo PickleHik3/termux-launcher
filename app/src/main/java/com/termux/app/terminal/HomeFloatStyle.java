@@ -34,6 +34,8 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         /** The tint colour a float wears: the Tint's mix over the surface at the Windows Opacity. */
         int tintColour(@NonNull TerlGlass.Worn windows);
         @Nullable Drawable grainLayer(int percent);
+        /** The legibility veil of the terminal pane {@code key} names over a ground tinted {@code tint}. */
+        int veil(@NonNull Rect rootRect, @NonNull Object key, int tint);
     }
 
     @NonNull private final PaneSurfaceStyle mBase;
@@ -78,9 +80,16 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     // Everything below is the base's.
     @Override public boolean paneBorderEnabled() { return mBase.paneBorderEnabled(); }
     @NonNull @Override public Rect paneGlassBlurFrameRect() { return mBase.paneGlassBlurFrameRect(); }
-    @Nullable @Override public ColorFilter paneGlassFrostFilter() { return mBase.paneGlassFrostFilter(); }
-    @Override public int paneGlassVeil(@NonNull Rect r) { return mBase.paneGlassVeil(r); }
-    @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) { return mBase.paneGlassVeil(r, key); }
+    @Nullable @Override public ColorFilter paneGlassFrostFilter() {
+        TerlGlass.Worn w = mSource.windows();
+        return w == null ? mBase.paneGlassFrostFilter()
+            : com.termux.app.chrome.GlassFilters.frost(w.opacityPercent);
+    }
+    @Override public int paneGlassVeil(@NonNull Rect r) { return paneGlassVeil(r, new Rect(r)); }
+    @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) {
+        TerlGlass.Worn w = mSource.windows();
+        return w == null ? mBase.paneGlassVeil(r, key) : mSource.veil(r, key, mSource.tintColour(w));
+    }
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return mBase.paneGlassEvenOut(r); }
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
         return mBase.paneGlassEvenOut(r, key);
