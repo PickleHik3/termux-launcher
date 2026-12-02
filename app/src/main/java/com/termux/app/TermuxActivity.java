@@ -17132,6 +17132,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences == null) return null;
                 switch (key) {
                     case MARGIN: return mPreferences.getTerlMarginDp();
+                    case WINDOW_CORNERS: return mPreferences.getTerlWindowsCornersDp();
+                    case TITLE_BAR: return mPreferences.isTerlWindowsTitleBarAtBottom() ? "bottom" : "top";
                     case UNFOCUSED_DIM: return mPreferences.getTerlWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTerlWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -17192,6 +17194,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences == null) return;
                 switch (key) {
                     case MARGIN: mPreferences.setTerlMarginDp((Integer) value); break;
+                    case WINDOW_CORNERS: mPreferences.setTerlWindowsCornersDp((Integer) value); break;
+                    case TITLE_BAR: mPreferences.setTerlWindowsTitleBar((String) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTerlWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTerlWindowsRimColour((String) value); break;
                     case CONTRAST:

@@ -41,7 +41,9 @@ public class WindowLookSettingsTest {
     }
 
     @Test public void theDefaultsAreTheTicketsOwn() {
-        assertEquals(8, look.gapDp());
+        assertEquals(4, look.gapDp());
+        assertEquals("tiles are nearly square", 4, look.cornerDp());
+        assertFalse(look.titleBarAtBottom());
         assertTrue(look.rimOn());
         assertEquals("accent", look.rimColour());
         assertEquals(0, look.unfocusedDimPercent());
@@ -98,7 +100,48 @@ public class WindowLookSettingsTest {
             com.termux.app.controlbar.ControlBarPlacement.marginDp(null));
     }
 
+    @Test public void theWindowsOwnCornersIgnoreGlobalsAndTheTitleBarSideIsStored() {
+        look = new WindowLookSettings(prefs, new StoredTerlLookStore(new MemoryLookStore()), apps, id -> "app");
+        prefs.setTerlWindowsCornersDp(9);
+        assertEquals(9, look.cornerDp());
+        prefs.setTerlWindowsCornersDp(-3);
+        assertEquals("no negative radius", 0, look.cornerDp());
+        prefs.setTerlWindowsCornersDp(99);
+        assertEquals(48, look.cornerDp());
+        prefs.setTerlWindowsTitleBar("bottom");
+        assertTrue(look.titleBarAtBottom());
+        prefs.setTerlWindowsTitleBar("junk");
+        assertFalse(look.titleBarAtBottom());
+        assertTrue(WindowLook.fingerprint(look).contains("/false/"));
+    }
+
+    @Test public void aFreshInstallWearsTheTilesAndAnUpgradeKeepsWhatItSaw() {
+        android.content.SharedPreferences raw = prefs.getSharedPreferences();
+        WindowLookPin.run(raw, true);
+        assertEquals(4, look.gapDp());
+        assertEquals(4, look.cornerDp());
+        assertFalse(look.titleBarAtBottom());
+
+        raw.edit().clear().putInt("terl.look.corners", 20).putBoolean("used", true).commit();
+        WindowLookPin.run(raw, false);
+        assertEquals("the stored Global corners", 20, look.cornerDp());
+        assertEquals("the old Gap", 8, look.gapDp());
+        prefs.setTerlWindowsCornersDp(6);
+        WindowLookPin.run(raw, false);
+        assertEquals("the pin runs once", 6, look.cornerDp());
+    }
+
+    @Test public void anUpgradeKeepsAStoredGapAndTheGlobalDefaultCorners() {
+        android.content.SharedPreferences raw = prefs.getSharedPreferences();
+        raw.edit().clear().putInt("terl_windows_gap", 12).putBoolean("used", true).commit();
+        WindowLookPin.run(raw, false);
+        assertEquals(12, look.gapDp());
+        assertEquals(StoredTerlLookStore.DEFAULT_CORNER_DP, look.cornerDp());
+    }
+
     @Test public void onlyTheWindowsKeysAreRead() {
+        assertTrue(WindowLookSettings.readsKey("terl_windows_corners"));
+        assertTrue(WindowLookSettings.readsKey("terl_windows_title_bar"));
         assertTrue(WindowLookSettings.readsKey("terl_windows_rim"));
         assertTrue(WindowLookSettings.readsKey("terl_linux_opacity"));
         assertTrue(WindowLookSettings.readsKey("x11_app_opacity_firefox"));

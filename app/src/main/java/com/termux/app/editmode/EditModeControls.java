@@ -127,6 +127,10 @@ public final class EditModeControls {
             "windows.rim", R.string.edit_mode_rim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,
             "windows.rim_colour", R.string.edit_mode_rim_colour));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.WINDOW_CORNERS), win,
+            "windows.corners", R.string.edit_mode_corners));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,
+            "windows.title_bar", R.string.edit_mode_title_bar));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), win,
             "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,

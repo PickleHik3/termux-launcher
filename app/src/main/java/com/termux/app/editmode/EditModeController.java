@@ -430,6 +430,7 @@ public final class EditModeController {
     /** The Workspace card's open tab: false is Window, true is Text. */
     private boolean mTextTabShown;
     @NonNull private final List<Chip> mRimChips = new ArrayList<>();
+    @NonNull private final List<Chip> mTitleBarChips = new ArrayList<>();
     @NonNull private final List<Chip> mKeyboardFormChips = new ArrayList<>();
     /** The Keyboard card's rows a form adds: Width and Floating height, Split gap. */
     @Nullable private LinearLayout mKeyboardFloatingRows;
@@ -764,6 +765,7 @@ public final class EditModeController {
         mKeyboardFloatingRows = null;
         mKeyboardSplitRows = null;
         mRimChips.clear();
+        mTitleBarChips.clear();
         mContrastChips.clear();
         mTrailChips.clear();
         mEffectChips.clear();
@@ -2733,7 +2735,7 @@ public final class EditModeController {
     /**
      * The Workspace card (#451, the Windows card until #482), one card for every window kind.
      * Window tab: Opacity and Blur (the
-     * windows' own, with Follow Global), Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every window at
+     * windows' own, with Follow Global), Corners (the windows' own; Global's rule everything else), the Title bar's side, Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every window at
      * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
      * written where Settings writes them, so every terminal wears them as the card changes.
      */
@@ -2769,6 +2771,15 @@ public final class EditModeController {
         window.addView(scrolling(context, choiceRow(context, mRimChips, EditSession.Keyed.RIM_COLOUR,
             context.getResources().getStringArray(R.array.edit_mode_rim_colour_values),
             context.getResources().getStringArray(R.array.edit_mode_rim_colour_entries))));
+        mRows.add(addSliderRow(context, window,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.WINDOW_CORNERS), null, null, 0,
+            CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
+            () -> keyedNumber(keyed, EditSession.Keyed.WINDOW_CORNERS)));
+        window.addView(rowLabel(context, R.string.edit_mode_title_bar));
+        window.addView(choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
+            new String[] {"top", "bottom"}, new String[] {
+                context.getString(R.string.edit_mode_title_bar_top),
+                context.getString(R.string.edit_mode_title_bar_bottom)}));
         mRows.add(addSliderRow(context, window,
             EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
@@ -2967,6 +2978,7 @@ public final class EditModeController {
         if (mWindowTabChip != null) showChip(mWindowTabChip, !mTextTabShown, accent);
         if (mTextTabChip != null) showChip(mTextTabChip, mTextTabShown, accent);
         for (Chip chip : mRimChips) showKeyedChip(chip, keyed, accent);
+        for (Chip chip : mTitleBarChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTrailChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mEffectChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mFontChips) showKeyedChip(chip, keyed, accent);

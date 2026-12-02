@@ -55,7 +55,7 @@ public class WindowLookTest {
     }
 
     @Test public void theDefaultsAreTheDesktopsOwn() {
-        assertEquals(8, WindowLook.DEFAULT.gapDp());
+        assertEquals(4, WindowLook.DEFAULT.gapDp());
         assertEquals(0, WindowLook.DEFAULT.unfocusedDimPercent());
         assertEquals(100, WindowLook.DEFAULT.linuxOpacity("any"));
     }

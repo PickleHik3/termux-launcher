@@ -991,6 +991,15 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR, true));
     }
 
+    /** Writes the titlebar's side: {@code bottom}, else {@code top}. */
+    public void setTerlWindowsTitleBar(@NonNull String side) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
+            TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM.equals(side)
+                ? TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM
+                : TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_TOP, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_UNFOCUSED_DIM}. */
     public int getTerlWindowsUnfocusedDim() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM,
