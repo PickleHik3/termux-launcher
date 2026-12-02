@@ -11,7 +11,6 @@ import com.termux.app.look.StoredTerlLookStore;
 import com.termux.app.look.TerlGlass;
 import com.termux.app.look.TerlLookStore;
 import com.termux.app.look.TerlLooks;
-import com.termux.app.look.TerlProperty;
 import com.termux.app.look.TerlSurface;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 

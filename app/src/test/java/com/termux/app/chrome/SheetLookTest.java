@@ -14,7 +14,7 @@ import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
-/** Terl on or off for the sheets, the widgets and a float: the Terl look, or the v1 answer as it was. */
+/** Terl on or off for the sheets and the widgets: the Terl look, or the v1 answer as it was. */
 public class SheetLookTest {
 
     private final TerlLookStore terl = new StoredTerlLookStore(new MemoryLookStore());
