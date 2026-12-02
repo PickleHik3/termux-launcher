@@ -118,6 +118,44 @@ public class ItemWriterTest {
             Arrays.asList(app(0, "m", new Place.Dock(0)), app(0, "n", new Place.Dock(0)))));
         roundTrip(new ItemCommand.Rename(10, "Games"));
         roundTrip(new ItemCommand.Restyle(10, new LauncherItem.Look(null, 4, 4, true, 0xFF00FF00)));
+        roundTrip(new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Add(app(0, "z", new Place.Dock(1))),
+            new ItemCommand.Add(folder(0, "G", new Place.Dock(2)),
+                Arrays.asList(app(0, "m", new Place.Dock(0)), app(0, "n", new Place.Dock(0)))))));
+        roundTrip(new ItemCommand.Batch(Arrays.asList(new ItemCommand.Merge(1, 20, "New"),
+            new ItemCommand.Merge(2, 20, "New"))));
+    }
+
+    @Test public void aBatchOfAddsLandsInOrderAsOneCommand() {
+        ItemWriter.Result r = apply(start(), new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Add(app(0, "z", new Place.Dock(1))),
+            new ItemCommand.Add(folder(0, "G", new Place.Dock(2)),
+                Arrays.asList(app(0, "m", new Place.Dock(0)), app(0, "n", new Place.Dock(0)))))));
+        assertEquals(ItemWriter.Status.DONE, r.status);
+        assertEquals(Arrays.asList("a", "z", "G", "b", "c", "d", "F"), dock(r.snapshot));
+    }
+
+    @Test public void aBatchWithOneRefusedPartChangesNothing() {
+        ItemWriter.Result r = apply(start(), new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Add(app(0, "z", new Place.Dock(1))),
+            new ItemCommand.Add(app(0, "a", new Place.Dock(2))))));
+        assertEquals(ItemWriter.Status.NOT_ALLOWED, r.status);
+        assertEquals(Arrays.asList("a", "b", "c", "d", "F"), dock(r.snapshot));
+    }
+
+    @Test public void aBatchOfMergesOntoOneIconMakesOneFolderTargetFirst() {
+        ItemWriter.Result r = apply(start(), new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Merge(1, 20, "Picked"), new ItemCommand.Merge(2, 20, "Picked"))));
+        assertEquals(ItemWriter.Status.DONE, r.status);
+        assertEquals(Arrays.asList("h", "a", "b"), members(r.snapshot, r.madeId));
+        assertEquals("Picked", r.snapshot.get(r.madeId).title);
+        assertEquals(Arrays.asList("c", "d", "F"), dock(r.snapshot));
+    }
+
+    @Test public void aBatchHoldsNoBatchNorRestore() {
+        assertEquals(ItemWriter.Status.NOT_ALLOWED, apply(start(), new ItemCommand.Batch(
+            Collections.singletonList(new ItemCommand.Batch(Collections.<ItemCommand>emptyList()))))
+            .status);
     }
 
     @Test public void aMoveAlongTheDockCountsTheRankOnceTheItemHasLeft() {

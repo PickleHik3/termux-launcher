@@ -35,7 +35,9 @@ import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckBead;
 import com.termux.app.launcher.notifications.NotificationDots;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
-import com.termux.app.dock.DockDrop;
+import com.termux.app.launcher.items.ItemTarget;
+import com.termux.app.launcher.items.ItemTargets;
+import com.termux.app.launcher.items.Payload;
 import com.termux.app.dock.DockDropPolicy;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedFolderItem;
@@ -100,27 +102,14 @@ public final class ControlBarView extends View {
         }
 
         /**
-         * {@code app}, carried in from Home or the drawer, was let go over the deck: it is pinned
-         * at index {@code at} of the pins. False when it was not (it is pinned already).
+         * {@code p}, carried in from Home or the drawer, was let go over the deck at
+         * {@code landing} ({@link #deckTarget}): pinned there, into the pin there, or after the
+         * last. Refused when nothing went.
          */
-        default boolean onDeckInsert(@NonNull AppRef app, int at) {
-            return false;
-        }
-
-        /**
-         * {@code app}, carried in from Home or the drawer, rested on pin {@code into} and was let go
-         * there: it goes into that pin as a folder. False when it did not.
-         */
-        default boolean onDeckMerge(@NonNull AppRef app, int into) {
-            return false;
-        }
-
-        /**
-         * {@code folder}, carried in from Home, was let go over the deck: it is pinned at index
-         * {@code at} of the pins as it is. False when it was not.
-         */
-        default boolean onDeckInsertFolder(@NonNull PinnedFolderItem folder, int at) {
-            return false;
+        @NonNull
+        default ItemTarget.Dropped onDeckDrop(@NonNull Payload p,
+                                              @NonNull ItemTarget.Landing landing) {
+            return ItemTarget.Dropped.REFUSED;
         }
 
         /**
@@ -2928,47 +2917,60 @@ public final class ControlBarView extends View {
      * lifted pin moves along: {@link DeckDropModel} says where the icons stand and where it lands.
      */
     @NonNull
-    DockDrop dockDrop() {
-        return mDockDrop;
+    ItemTarget deckTarget() {
+        return mDeckTarget;
     }
 
-    @NonNull private final DockDrop mDockDrop = new DockDrop() {
-        @Override public boolean hoverApp(float rawX, float rawY) {
-            return deckHover(rawX, rawY, false);
+    @NonNull private final ItemTarget mDeckTarget = new ItemTarget() {
+        @NonNull @Override public ItemTargets.Kind kind() {
+            return ItemTargets.Kind.DOCK;
         }
 
-        @Override public boolean takesFolders() {
-            return true;
+        @Override public boolean accepts(@NonNull Payload p) {
+            return deckTakes() && ItemTargets.takes(ItemTargets.Kind.DOCK, p);
         }
 
-        @Override public boolean hoverFolder(float rawX, float rawY) {
-            return deckHover(rawX, rawY, true);
-        }
-
-        @Override public boolean dropFolder(@NonNull PinnedFolderItem folder, float rawX,
-                                            float rawY) {
-            if (mLiftSource >= 0 || !deckHover(rawX, rawY, true)) return false;
-            int at = mDrop.release();
-            // No pin is armed for a folder; were one, a folder in a folder is refused.
-            boolean onPin = mDrop.mergeTarget() >= 0;
-            endDrop();
-            return !onPin && at >= 0 && mListener.onDeckInsertFolder(folder, at);
+        @Override public boolean hover(@NonNull Payload p, float rawX, float rawY) {
+            if (!ItemTargets.takes(ItemTargets.Kind.DOCK, p)) {
+                deckLeave();
+                return false;
+            }
+            return deckHover(rawX, rawY, !ItemTargets.armsMerge(ItemTargets.Kind.DOCK, p));
         }
 
         @Override public void leave() {
             deckLeave();
         }
 
-        @Override public boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
-            if (mLiftSource >= 0 || !deckHover(rawX, rawY, false)) return false;
+        @Nullable @Override
+        public ItemTarget.Landing landing(@NonNull Payload p, float rawX, float rawY) {
+            if (mLiftSource >= 0 || !hover(p, rawX, rawY)) return null;
             int at = mDrop.release();
             int into = mDrop.mergeTarget();
             // The icons stand where the new pin leaves them: no slide back first.
             endDrop();
-            if (into >= 0) return mListener.onDeckMerge(app, into);
-            return at >= 0 && mListener.onDeckInsert(app, at);
+            if (into >= 0) {
+                // Only a single app arms a pin; a folder never goes into a folder.
+                return ItemTargets.armsMerge(ItemTargets.Kind.DOCK, p)
+                    ? ItemTarget.Landing.merge(into) : null;
+            }
+            return at >= 0 ? ItemTarget.Landing.insert(at) : null;
+        }
+
+        @Nullable @Override public ItemTarget.Landing landingAt(@NonNull Payload p) {
+            return accepts(p) ? ItemTarget.Landing.append() : null;
+        }
+
+        @NonNull @Override
+        public ItemTarget.Dropped drop(@NonNull Payload p, @NonNull ItemTarget.Landing landing) {
+            return mListener.onDeckDrop(p, landing);
         }
     };
+
+    /** A pin lifted off the deck (or out of a dock folder) is carried at a point: the row parts. */
+    boolean hoverLiftedApp(float rawX, float rawY) {
+        return deckHover(rawX, rawY, false);
+    }
 
     /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
     boolean deckTakes() {

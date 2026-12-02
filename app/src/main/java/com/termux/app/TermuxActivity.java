@@ -34207,23 +34207,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean dockTakesItems() {
                     return !isTerlDesktopOn() || (mControlBar != null && mControlBar.deckTakes());
                 }
-                @Override public boolean dockAppends() {
-                    return isTerlDesktopOn();
-                }
-                @Override public boolean appendToDock(@NonNull com.termux.app.launcher.model.AppRef app) {
-                    return mControlBar != null && mControlBar.appendToDeck(app);
-                }
-                @Override public boolean dockDropPoint(@NonNull float[] outXy) {
-                    View dock = isTerlDesktopOn() ? (mControlBar == null ? null : mControlBar.view())
-                        : mSuggestionBarView;
-                    if (dock == null || !dock.isShown() || dock.getWidth() == 0) return false;
-                    int[] at = dockAt;
-                    dock.getLocationOnScreen(at);
-                    // The far end, mid-height: the slot after the last icon.
-                    outXy[0] = at[0] + dock.getWidth() - 1;
-                    outXy[1] = at[1] + dock.getHeight() / 2f;
-                    return true;
-                }
                 // The widget grid lives on the wall's Widgets page, and nowhere else.
                 @Override public boolean isWidgetSurfaceShowing() {
                     return mPages.isCommitted(com.termux.app.page.PageKind.HOME);
@@ -34362,9 +34345,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 // A Home icon dragged onto the dock goes into its pinned row.
                 @Override public boolean multiPickOn() { return isTerlDesktopOn(); }
-                @Override @Nullable public com.termux.app.dock.DockDrop dockDrop() {
-                    if (isTerlDesktopOn()) return mControlBar == null ? null : mControlBar.dockDrop();
-                    return mSuggestionBarView == null ? null : mSuggestionBarView.dockDrop();
+                @Override @Nullable public com.termux.app.launcher.items.ItemTarget dockTarget() {
+                    if (isTerlDesktopOn()) return mControlBar == null ? null : mControlBar.dockTarget();
+                    return mSuggestionBarView == null ? null : mSuggestionBarView.dockTarget();
                 }
                 @Override public void beginHomeFolderRename(@NonNull String name,
                         @NonNull FolderRenameTitleView title,
