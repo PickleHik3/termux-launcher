@@ -21,7 +21,7 @@ public class TerlGlassTest {
             for (TerlSurface surface : TerlSurface.values()) {
                 TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
                 int opacity = store.global(TerlProperty.OPACITY);
-                if (surface == TerlSurface.SHEETS) opacity = Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, opacity);
+                opacity = TerlGlass.readableOpacityPercent(surface, opacity);
                 assertEquals(id + " " + surface, opacity, worn.opacityPercent);
                 assertEquals(id + " " + surface, store.global(TerlProperty.BLUR), worn.blurDp);
                 assertEquals(TerlBlurStops.grainPercent(worn.blurDp), worn.grainPercent);
@@ -69,6 +69,23 @@ public class TerlGlassTest {
         assertEquals(10, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
         store.setOwn(TerlSurface.HOME_WIDGETS, TerlProperty.OPACITY, 90);
         assertEquals(10, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
+    }
+
+    @Test
+    public void barAndKeyboardKeepClearAboveALowFloorSheetsKeepTheirOwn() {
+        store.pick(TerlLooks.CLEAR, true);
+        int look = store.global(TerlProperty.OPACITY);
+        assertEquals(30, TerlGlass.READABLE_OPACITY_FLOOR_PERCENT);
+        assertEquals(true, look < TerlGlass.READABLE_OPACITY_FLOOR_PERCENT);
+        assertEquals(30, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).opacityPercent);
+        assertEquals(30, TerlGlass.resolve(TerlSurface.KEYBOARD, store).opacityPercent);
+        assertEquals(60, TerlGlass.resolve(TerlSurface.SHEETS, store).opacityPercent);
+        assertEquals(look, TerlGlass.resolve(TerlSurface.WINDOWS, store).opacityPercent);
+        assertEquals(look, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
+        // Above the floor the Look's own number stands (Frosted is not touched).
+        store.setCustomValue(TerlProperty.OPACITY, 45);
+        store.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(45, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).opacityPercent);
     }
 
     @Test

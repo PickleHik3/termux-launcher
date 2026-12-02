@@ -59,6 +59,19 @@ public final class WindowLook {
         @NonNull
         default String tintKey() { return ""; }
 
+        /**
+         * {@code surface}, the colour a flat window ground (no blur, so no glass) is laid in, with
+         * the Terl Tint mixed in as the sheets and the blurred route mix it; {@code surface} as it
+         * is for Auto at no amount. The alpha of {@code surface} is kept.
+         */
+        default int groundColour(int surface) { return surface; }
+
+        /**
+         * A shell window's ground: the terminal palette's {@code background} with the Terl Tint
+         * mixed in, the palette's foreground untouched; {@code background} as it is for Auto.
+         */
+        default int shellGroundColour(int background) { return background; }
+
         boolean rimOn();
 
         /** The rim's colour name ({@code accent} or a named colour). */
@@ -195,6 +208,20 @@ public final class WindowLook {
             int opacityPercent, int tintAmountPercent) {
         return groundSpec(element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent),
             blurDp, opacityPercent);
+    }
+
+    /**
+     * {@code background} moved by what the Tint adds: {@code full} less {@code zero} per channel
+     * ({@code zero} is the same ink at no Tint), so a palette ground takes the hue without taking
+     * the glass's own ink. Alpha is {@code background}'s.
+     */
+    public static int withTintShift(int background, int zero, int full) {
+        int rgb = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int c = ((background >> shift) & 0xFF) + ((full >> shift) & 0xFF) - ((zero >> shift) & 0xFF);
+            rgb |= Math.max(0, Math.min(255, c)) << shift;
+        }
+        return (background & 0xFF000000) | rgb;
     }
 
     /** The window glass's alpha (0 to 255) from the Windows surface's Opacity in percent. */
