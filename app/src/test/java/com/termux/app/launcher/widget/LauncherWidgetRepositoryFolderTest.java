@@ -66,8 +66,9 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(clock.cell, folder.cell);
         assertEquals("Maps", folder.folderName());
         assertEquals(2, folder.folderApps().size());
-        assertEquals(MAPS.stableId(), folder.folderApps().get(0).stableId());
-        assertEquals("Clock", folder.folderApps().get(1).label);
+        // The target first, the dropped app second (as the dock makes them).
+        assertEquals(CLOCK.stableId(), folder.folderApps().get(0).stableId());
+        assertEquals("Maps", folder.folderApps().get(1).label);
         assertNull("the dropped icon went in the same commit", repository.get(-1));
         assertEquals(before + 1, repository.revision());
         assertEquals(2, repository.records().size());
@@ -97,14 +98,14 @@ public class LauncherWidgetRepositoryFolderTest {
         assertFalse(folder.hasPlatformId());
         assertEquals(LauncherWidgetRecord.FOLDER_PROVIDER, folder.provider);
         assertEquals("Maps", folder.folderName());
-        AppRef first = folder.folderApps().get(0).app();
+        AppRef first = folder.folderApps().get(1).app();
         assertEquals(MAPS.stableId(), first.stableId());
         assertEquals(10, first.userId);
         assertEquals(7L, first.userSerialNumber);
         assertTrue(first.clonedProfile);
         assertEquals("Work", first.profileLabel);
-        assertEquals("Maps", folder.folderApps().get(0).label);
-        assertEquals("Clock", folder.folderApps().get(1).label);
+        assertEquals("Clock", folder.folderApps().get(0).label);
+        assertEquals("Maps", folder.folderApps().get(1).label);
         assertEquals(LauncherWidgetRecord.Kind.APP_WIDGET, reloaded.get(7).kind);
     }
 
@@ -176,20 +177,20 @@ public class LauncherWidgetRepositoryFolderTest {
         assertNotNull(repository.mergeIntoFolder(-1, -2, "Folder"));
         LauncherWidgetRecord mail = repository.addApp(MAIL, 0, label("Mail"));
         assertNotNull(repository.mergeIntoFolder(mail.appWidgetId, -2, "Folder"));
-        // Maps, Clock, Mail.
+        // Clock, Maps, Mail.
         long before = repository.revision();
 
         assertTrue(repository.moveInFolder(-2, MAIL.stableId(), 0));
         assertEquals("one commit", before + 1, repository.revision());
         LauncherWidgetRecord folder = repository.get(-2);
         assertEquals(MAIL.stableId(), folder.folderApps().get(0).stableId());
-        assertEquals(MAPS.stableId(), folder.folderApps().get(1).stableId());
-        assertEquals(CLOCK.stableId(), folder.folderApps().get(2).stableId());
+        assertEquals(CLOCK.stableId(), folder.folderApps().get(1).stableId());
+        assertEquals(MAPS.stableId(), folder.folderApps().get(2).stableId());
 
         LauncherWidgetRecord read = new LauncherWidgetRepository(memory).get(-2);
         assertEquals("the order survives a restart", MAIL.stableId(),
             read.folderApps().get(0).stableId());
-        assertEquals(CLOCK.stableId(), read.folderApps().get(2).stableId());
+        assertEquals(MAPS.stableId(), read.folderApps().get(2).stableId());
 
         String stored = memory.value;
         assertTrue("already there", repository.moveInFolder(-2, MAIL.stableId(), 0));
@@ -354,8 +355,8 @@ public class LauncherWidgetRepositoryFolderTest {
             JSONObject record = records.getJSONObject(i);
             if (!"FOLDER".equals(record.getString("kind"))) continue;
             JSONArray apps = record.getJSONObject("folder").getJSONArray("apps");
-            // The second app is unreadable: only Maps survives.
-            apps.put(1, new JSONObject().put("label", "broken"));
+            // The first app (Clock, the target) is unreadable: only Maps survives.
+            apps.put(0, new JSONObject().put("label", "broken"));
         }
         memory.value = root.toString();
 
@@ -390,8 +391,8 @@ public class LauncherWidgetRepositoryFolderTest {
         assertTrue(back.isFolder());
         assertEquals(folder.cell, back.cell);
         assertEquals(folder.page, back.page);
-        assertEquals(MAPS.stableId(), back.folderApps().get(0).stableId());
-        assertEquals(CLOCK.stableId(), back.folderApps().get(1).stableId());
+        assertEquals(CLOCK.stableId(), back.folderApps().get(0).stableId());
+        assertEquals(MAPS.stableId(), back.folderApps().get(1).stableId());
         assertNull("the carried icon went", repository.get(placed.appWidgetId));
     }
 
