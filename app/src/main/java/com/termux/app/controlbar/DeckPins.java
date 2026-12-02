@@ -61,12 +61,23 @@ public final class DeckPins {
      */
     public static int storeIndex(@NonNull List<PinnedItem> stored, @NonNull List<String> shown,
                                  int deckIndex) {
+        List<String> keys = new ArrayList<>(stored.size());
+        for (PinnedItem item : stored) keys.add(key(item));
+        return rankOf(keys, shown, deckIndex);
+    }
+
+    /**
+     * {@link #storeIndex} over the keys of the stored pins in order ({@code stored}): the dock rank
+     * a pin put at deck index {@code deckIndex} takes.
+     */
+    public static int rankOf(@NonNull List<String> stored, @NonNull List<String> shown,
+                             int deckIndex) {
         if (deckIndex >= 0 && deckIndex < shown.size()) {
-            int at = indexOf(stored, shown.get(deckIndex));
+            int at = stored.indexOf(shown.get(deckIndex));
             if (at >= 0) return at;
         }
         for (int i = Math.min(deckIndex, shown.size()) - 1; i >= 0; i--) {
-            int at = indexOf(stored, shown.get(i));
+            int at = stored.indexOf(shown.get(i));
             if (at >= 0) return at + 1;
         }
         return stored.size();

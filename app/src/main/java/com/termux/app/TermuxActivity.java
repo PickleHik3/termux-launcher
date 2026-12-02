@@ -23527,16 +23527,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean placeOnHome(
-                @NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
+                @NonNull com.termux.app.launcher.model.LauncherAppEntry app,
+                @NonNull com.termux.app.launcher.items.ItemUndo.PutBack undone) {
             if (mWidgetPaneController == null) return false;
             // As the App menu's Add to Home: Home comes forward and names the page.
             if (mTilingDesktop != null) mTilingDesktop.home();
-            return mWidgetPaneController.addAppShowing(app) >= 0;
+            return mWidgetPaneController.addAppShowing(app, undone) >= 0;
         }
 
         @Override public boolean placeFolderOnHome(
                 @NonNull com.termux.app.launcher.items.FolderTransfer.HomeFolder folder,
-                @NonNull Runnable undone) {
+                @NonNull com.termux.app.launcher.items.FolderTransfer.PutBack undone) {
             if (mWidgetPaneController == null) return false;
             if (mTilingDesktop != null) mTilingDesktop.home();
             return mWidgetPaneController.addFolderShowing(folder, undone);

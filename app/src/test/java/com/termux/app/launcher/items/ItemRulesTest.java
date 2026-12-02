@@ -213,19 +213,19 @@ public class ItemRulesTest {
     }
 
     /**
-     * DIFFERENCE for the developer: Home's merge puts the dropped app first
-     * ({@code HomeFolderPolicy.merge}); the dock's puts the target first ({@code DeckPins.merge},
-     * whose comment says Home does the same, which it does not). The model follows the spec (1.3,
-     * "target first") until the developer says otherwise.
+     * The developer's decision (2026-12-02): a new folder's order is the target first, the app
+     * dropped onto it second, on Home ({@code HomeFolderPolicy.merge}), on the dock
+     * ({@code DeckPins.merge}) and in the model ({@code ItemRules.mergedOrder}).
      */
     @Test
-    public void mergeOrderDiffersBetweenHomeAndTheDock() {
+    public void mergeOrderIsTargetFirstOnHomeTheDockAndTheModel() {
         AppRef dropped = ref("dropped");
         AppRef target = ref("target");
 
         List<FolderApp> home = HomeFolderPolicy.merge(new FolderApp(dropped, "D"),
             new FolderApp(target, "T"), "F").apps;
-        assertEquals(dropped.stableId(), home.get(0).stableId());
+        assertEquals(target.stableId(), home.get(0).stableId());
+        assertEquals(dropped.stableId(), home.get(1).stableId());
 
         List<PinnedItem> stored = new ArrayList<>();
         stored.add(new PinnedAppItem(target));
