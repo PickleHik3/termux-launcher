@@ -41,8 +41,6 @@ import com.termux.R;
  */
 public final class AppDrawerSearchPillView extends View {
 
-    /** The focus outline's width: the board's 1.5dp accent ring. */
-
     /** The pill's two taps. Both are display-surface reports; the pill changes nothing itself. */
     public interface Callbacks {
 
@@ -123,7 +121,7 @@ public final class AppDrawerSearchPillView extends View {
      */
     private boolean mFoldKeepsSwitch;
     /** The field has the keyboard: the accent outline (the capsule's only). */
-    private boolean mFocusOutline;
+    private boolean mFieldFocused;
 
     public AppDrawerSearchPillView(@NonNull Context context) {
         super(context);
@@ -216,14 +214,14 @@ public final class AppDrawerSearchPillView extends View {
     }
 
     /** The search glyph takes the accent while the field has the keyboard; the capsule has no ring. */
-    public void setFocusOutline(boolean shown) {
-        if (mFocusOutline == shown) return;
-        mFocusOutline = shown;
+    public void setFieldFocused(boolean shown) {
+        if (mFieldFocused == shown) return;
+        mFieldFocused = shown;
         invalidate();
     }
 
-    public boolean isFocusOutlineShown() {
-        return mFocusOutline;
+    public boolean isFieldFocused() {
+        return mFieldFocused;
     }
 
     /** The ink the capsule's text is drawn in: solved on the glass, else the scheme's. */
@@ -233,7 +231,7 @@ public final class AppDrawerSearchPillView extends View {
             ContextCompat.getColor(getContext(), R.color.termux_on_surface));
     }
 
-    /** The accent the caret, the focus outline and the switch's lit segment wear. */
+    /** The accent the caret, the focused magnifier and the switch's lit segment wear. */
     public int accentColor() {
         if (mGlassShown && Color.alpha(mAccent) != 0) return mAccent;
         return MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary,
@@ -347,7 +345,7 @@ public final class AppDrawerSearchPillView extends View {
         float baseline = (height * 0.5f) - ((metrics.ascent + metrics.descent) * 0.5f);
         // Leading search glyph at half strength, then the query/hint after a small gap.
         mText.setTextSize(SEARCH_GLYPH_SP * mScaledDensity);
-        mText.setColor(mFocusOutline ? accent : ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
+        mText.setColor(mFieldFocused ? accent : ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
         float glyphWidth = mText.measureText(SEARCH_GLYPH);
         // The glyph rides from the leading edge to the middle of the capsule as it folds; in
         // Terl's capsule it keeps the narrowing leading edge, the short hint beside it.

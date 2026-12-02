@@ -20,6 +20,7 @@ import com.termux.app.chrome.ChromeShade;
 final class AppDrawerGlassBeadDrawable extends Drawable {
 
     private static final int WASH_SEED = 0x26FFFFFF;
+    private static final int WASH_FLOOR = 0x26;
     private static final int WASH_REST = 0x08FFFFFF;
 
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -36,7 +37,12 @@ final class AppDrawerGlassBeadDrawable extends Drawable {
 
     /** Re-reads the chrome's tokens: its polarity moves with a theme or wallpaper change. */
     void resolveColors() {
-        mFill.setColor(ChromeShade.stateFill(WASH_SEED, WASH_REST));
+        int wash = ChromeShade.stateFill(WASH_SEED, WASH_REST);
+        // The plate has no lit edge to carry it: never fainter than the wash the bead had.
+        if (android.graphics.Color.alpha(wash) < WASH_FLOOR) {
+            wash = (wash & 0x00FFFFFF) | (WASH_FLOOR << 24);
+        }
+        mFill.setColor(wash);
         invalidateSelf();
     }
 
