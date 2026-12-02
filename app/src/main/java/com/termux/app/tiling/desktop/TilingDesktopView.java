@@ -645,6 +645,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return floating == null ? null : floating.mContent;
     }
 
+    /** One open Float: its window id and its frame. */
+    interface FloatVisitor {
+        void onFloat(long windowId, @NonNull FloatFrame frame);
+    }
+
+    /** Every open Float of every layer (Workspace pages, pinned, Home's), in no order. */
+    void forEachFloat(@NonNull FloatVisitor visitor) {
+        for (Page page : mPages.values())
+            for (Map.Entry<Long, FloatFrame> e : page.mFloats.mFrames.entrySet()) visitor.onFloat(e.getKey(), e.getValue());
+        for (Map.Entry<Long, FloatFrame> e : mPinned.mFrames.entrySet()) visitor.onFloat(e.getKey(), e.getValue());
+        if (mHomeFloats != null)
+            for (Map.Entry<Long, FloatFrame> e : mHomeFloats.mFrames.entrySet()) visitor.onFloat(e.getKey(), e.getValue());
+    }
+
     /** The Float frame of window {@code windowId} in any layer, or null. */
     @Nullable
     FloatFrame floatFrameOf(long windowId) {
@@ -4106,19 +4120,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mFocused) applyFloatRim();
         }
 
+        /** The bar and the content description say {@code name} (and {@code tab}) at once; true when the bar changed. */
+        private boolean relabelBar(@NonNull String name, @NonNull TilingTabStrip.Tab tab) {
+            if (mBarTab.size() != 1 || !mBarTab.get(0).equals(tab)) {
+                mBarTab.clear();
+                mBarTab.add(tab);
+            }
+            boolean drawn = mBar.set(mBarTab, mWindowId, false);
+            if (getContentDescription() == null || !name.contentEquals(getContentDescription()))
+                setContentDescription(name);
+            return drawn;
+        }
+
+        /** A rename or a new title: the open Float's bar and description follow without a render. */
+        void relabel(@NonNull String name, @NonNull TilingTabStrip.Tab tab) {
+            if (relabelBar(name, tab)) invalidate();
+        }
+
         /** Stands at {@code spec}'s box in {@code room}; nothing is set that is already so. */
         void show(@NonNull FloatSpec spec, @NonNull FloatGeometry.Room room) {
-            if (mBarTab.size() != 1 || !mBarTab.get(0).equals(spec.tab)) {
-                mBarTab.clear();
-                mBarTab.add(spec.tab);
-            }
-            boolean drawn = mBar.set(mBarTab, spec.windowId, false);
+            boolean drawn = relabelBar(spec.name, spec.tab);
             drawn |= mBar.setFocused(spec.focused);
             drawn |= mBar.setActions(true, spec.home);
             drawn |= mBar.setPinned(spec.pinned);
             if (drawn) invalidate();
-            if (getContentDescription() == null || !spec.name.contentEquals(getContentDescription()))
-                setContentDescription(spec.name);
             mPinned = spec.pinned;
             if (mFocused != spec.focused) {
                 mFocused = spec.focused;

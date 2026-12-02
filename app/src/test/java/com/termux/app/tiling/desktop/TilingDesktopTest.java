@@ -4112,6 +4112,27 @@ public class TilingDesktopTest {
         assertTrue(floatFrame(desktop, 2).mBar.pinBox() == null);
     }
 
+    @Test public void renamingAFloatUpdatesItsExistingTitlebar() {
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        desktop.setNameAsker((current, named) -> named.accept("Build box"));
+
+        desktop.renameWindowAsked(2);
+
+        assertSame("the same Float, not a rebuilt one", floating, floatFrame(desktop, 2));
+        assertEquals("Build box", floating.mBar.barName());
+        assertEquals("Build box", String.valueOf(floating.getContentDescription()));
+
+        assertTrue(desktop.toggleFrontPin());
+        idle();
+        desktop.setNameAsker((current, named) -> named.accept("Pinned box"));
+        desktop.renameWindowAsked(2);
+        assertEquals("Pinned box", floatFrame(desktop, 2).mBar.barName());
+        assertEquals("Pinned box", String.valueOf(floatFrame(desktop, 2).getContentDescription()));
+    }
+
     @Test public void aPillWearsTheAccentWhileItsCardIsOpen() {
         TilingDesktop desktop = twoRows();
         TilingDesktopView.WindowFrame top = frame(desktop, 1);

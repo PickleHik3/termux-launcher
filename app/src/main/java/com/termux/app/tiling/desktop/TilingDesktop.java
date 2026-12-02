@@ -3668,6 +3668,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             mView.pageAt(e.getKey()).setTabStrips(e.getValue(), tabsOf(e.getValue()),
                 maximised == null ? Collections.<Long>emptySet() : maximised);
         }
+        // An open Float's bar and description are not a tile's header: they say the new name too.
+        mView.forEachFloat((id, frame) -> {
+            TilingWindow window = mStack.window(id);
+            if (window != null) frame.relabel(tabName(window), headerTab(window));
+        });
     }
 
     /** Each tab of {@code strips} as its header shows it: icon, label and full folder. */
