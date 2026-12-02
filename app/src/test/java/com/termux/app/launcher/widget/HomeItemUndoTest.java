@@ -257,4 +257,38 @@ public class HomeItemUndoTest {
         assertEquals(0, repository.get(-1).page);
         assertEquals(0, repository.get(-2).page);
     }
+
+    private static LauncherWidgetRecord widget(int id, int page, WidgetCellRect cell) {
+        return new LauncherWidgetRecord(id, WidgetTestFixtures.PROVIDER, 0,
+            LauncherWidgetRecord.State.ACTIVE, cell, page, null, null);
+    }
+
+    @Test
+    public void aMultiPickWithAWidgetAndAFolderComesBackWhole() {
+        LauncherWidgetRepository repository = home();
+        assertNotNull(repository.addAppAt(MAIL, 0, cell(2, 0), label("Mail")));
+        LauncherWidgetRecord folder = LauncherWidgetRecord.folder(-4, "Tools",
+            java.util.Arrays.asList(
+                new LauncherWidgetRecord.FolderApp(MAPS, "Maps"),
+                new LauncherWidgetRecord.FolderApp(CLOCK, "Clock")),
+            cell(0, 1), 0);
+        LauncherWidgetRecord widget = widget(7, 0, new WidgetCellRect(2, 2, 4, 4));
+        assertTrue(repository.putRecords(java.util.Arrays.asList(folder, widget)));
+        LauncherWidgetRecord mail = repository.get(-3);
+
+        assertTrue(repository.replaceRecords(java.util.Collections.<Integer>emptyList(),
+            java.util.Arrays.asList(folder.withPage(1).withCell(cell(0, 0)),
+                widget.withPage(1).withCell(new WidgetCellRect(2, 2, 4, 4)),
+                mail.withPage(1).withCell(cell(1, 0))), 2));
+
+        assertTrue(HomeItemUndo.restoreMoved(repository, new HomeItemUndo.MoveSnapshot(
+            java.util.Arrays.asList(folder, widget, mail), 1)));
+
+        assertEquals(0, repository.get(7).page);
+        assertEquals(new WidgetCellRect(2, 2, 4, 4), repository.get(7).cell);
+        assertTrue(repository.get(-4).isFolder());
+        assertEquals(0, repository.get(-4).page);
+        assertEquals(cell(0, 1), repository.get(-4).cell);
+        assertEquals(0, repository.get(-3).page);
+    }
 }
