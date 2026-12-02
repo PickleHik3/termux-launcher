@@ -48,6 +48,28 @@ public class TilingTabStripLookTest {
         assertFalse(strip.pinMarkReady());
     }
 
+    @Test public void drawAndHitTestsOnlyReadTheLayoutPreparedWhenInputsChange() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("one", "two", "three"), 2, false);
+        strip.prepare();
+        int laid = strip.layoutCount();
+        assertTrue("the inputs' change laid it out", laid > 0);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(600, 200, android.graphics.Bitmap.Config.ARGB_8888));
+
+        strip.draw(canvas);
+        strip.takesTouch(10f, 10f);
+        strip.touchRects(600f, new float[4], 0);
+        strip.insertionAt(100f);
+
+        assertEquals("draw and hit tests laid nothing out", laid, strip.layoutCount());
+        strip.set(tabs("one", "two"), 1, false);
+        strip.draw(canvas);
+        assertEquals("a change not yet prepared is not laid out by drawing", laid, strip.layoutCount());
+        strip.prepare();
+        assertEquals(laid + 1, strip.layoutCount());
+    }
+
     @Test public void aLookTheBarAlreadyWearsChangesNothing() {
         TilingTabStrip strip = strip();
         assertTrue(strip.setLook(24f, 60, 0xFF101010));
@@ -121,11 +143,13 @@ public class TilingTabStripLookTest {
     @Test public void theBarIsTheTopBandAndMovesToTheBottomWhenAsked() {
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("vim"), 1, false);
+        strip.prepare();
         float bar = strip.heightPx();
         assertTrue(strip.takesTouch(10f, 1f));
         assertFalse("the content is the window's", strip.takesTouch(10f, bar + 1f));
         assertTrue(strip.setAtBottom(true));
         assertTrue(strip.atBottom());
+        strip.prepare();
         assertFalse(strip.takesTouch(10f, 1f));
         assertTrue(strip.takesTouch(10f, 199f));
         assertEquals(200f - bar, strip.barBox().top, 0.5f);

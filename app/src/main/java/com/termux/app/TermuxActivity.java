@@ -39929,8 +39929,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
             terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor));
-        // A window header's ⋯ opens the same menu a held mark does.
-        mTilingDesktop.setWindowMenuOpener(mControlBar::openWindowMenuOnScreen);
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
         if (mSuggestionBarView != null) {

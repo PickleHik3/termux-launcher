@@ -911,7 +911,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
         // Navigation mode: windows take no input, every touch is the mode's.
-        if (mNavigating) return true;
+        if (mNavigating) {
+            int action = ev.getActionMasked();
+            // A header's strip lifted a window and the finger let go before another move: this event
+            // is the first the desktop sees, and Android hands the child a cancel instead of passing it
+            // to onTouchEvent. The desktop ends the carry here, the one owner of the drop.
+            if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                && mCarried != NavigationDrop.NO_WINDOW) {
+                onNavigationTouch(ev);
+            }
+            return true;
+        }
         if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return mTracking;
         if (mMotion != null) return true;
         // A Float above the tiles takes its own touches: its content, its strip and its corner.
@@ -2395,6 +2405,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float sy = py - room.top;
             mDropAt = NavigationDrop.at(tiles, mCarried, sx, sy, NAVIGATION_GAP_CATCH_DP * mDensity, span);
             mDropLevel = level;
+            // The arming was at the edge: a finger moved or lifted inside since makes no bay.
+            if (mEndBay && mEdgePan.edgeAt(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
+                getHeight() - mInsetBottom, edgesAllowed()) != NavigationEdgePan.Edge.RIGHT) {
+                mEndBay = false;
+            }
             if (mEndBay) {
                 // Held at the row's end: the drop is the new bay past it, lit as a gap's band is.
                 mDropAt = NavigationDrop.pastEnd(tiles, mCarried, NAVIGATION_GAP_CATCH_DP * mDensity, span);
@@ -3165,9 +3180,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
             float radius = radiusPx();
-            if (radius == mRadiusPx) return;
+            if (radius == mRadiusPx) {
+                if (mTabBar != null) mTabBar.prepare();
+                return;
+            }
             mRadiusPx = radius;
             if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), windowTint(this))) invalidate();
+            if (mTabBar != null) mTabBar.prepare();
             mRim.setCornerRadius(radius);
             if (mGlass != null) mGlass.setCornerRadius(radius);
             else if (mGlassBlur > 0 || mGround == GROUND_SHELL) wearGround();
@@ -3241,6 +3260,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The titlebar's side changed: the bar, the content's inset and the outline follow. */
         void titleBarMoved() {
             if (mTabBar == null || !mTabBar.setAtBottom(titleBarAtBottom())) return;
+            mTabBar.prepare();
             mTabBar.dismissButtons();
             syncTerminalInset();
             invalidateOutline();
@@ -3258,7 +3278,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (content != null) content.setAlpha(WindowLook.linuxAlpha(mLinuxOpacity));
             }
             wearGround();
-            if (mTabBar != null) mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
+            if (mTabBar != null) {
+                mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
+                mTabBar.prepare();
+            }
             invalidate();
         }
 
@@ -3326,6 +3349,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             changed |= mTabBar.set(tabs, shown, maximised);
             changed |= mTabBar.setFocused(mFocused);
             changed |= mTabBar.setCardOpen(shown == mCardWindow);
+            mTabBar.prepare();
             if (changed || !mTabBarOn) {
                 mTabBarOn = true;
                 if (mHeaderAccess != null) mHeaderAccess.invalidateRoot();
@@ -4155,12 +4179,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             super.onSizeChanged(w, h, oldw, oldh);
             // A small Float clamps its corner: the bar's pill and name keep clear of it.
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
+            mBar.prepare();
         }
 
         /** The titlebar's side changed: the bar and its content's margin swap sides, its controls open the other way. */
         void titleBarMoved() {
             boolean atBottom = titleBarAtBottom();
             if (!mBar.setAtBottom(atBottom)) return;
+            mBar.prepare();
             mBar.dismissButtons();
             int bar = Math.round(titleBarPx());
             LayoutParams content = (LayoutParams) mContent.getLayoutParams();
@@ -4177,6 +4203,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             applyFloatRim();
             invalidateOutline();
             mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this));
+            mBar.prepare();
             invalidate();
             mContent.restyle();
         }
@@ -4202,6 +4229,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mBarTab.add(tab);
             }
             boolean drawn = mBar.set(mBarTab, mWindowId, false);
+            mBar.prepare();
             if (getContentDescription() == null || !name.contentEquals(getContentDescription()))
                 setContentDescription(name);
             return drawn;
@@ -4218,6 +4246,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             drawn |= mBar.setFocused(spec.focused);
             drawn |= mBar.setActions(true, spec.home);
             drawn |= mBar.setPinned(spec.pinned);
+            mBar.prepare();
             if (drawn) invalidate();
             mPinned = spec.pinned;
             if (mFocused != spec.focused) {
@@ -4298,8 +4327,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A hold on the titlebar that has not moved: its name is renamed. */
         private void onBarHold() {
             if (!mDownOnBar || mDragging || mDrag == DRAG_NONE) return;
-            mDownOnBar = false;
+            // A hold on the pill is declined and stays a press: its release opens the controls.
             if (mBar.holdAt(mDownX)) {
+                mDownOnBar = false;
                 endDrag();
                 offsetBy(0f, 0f);
             }

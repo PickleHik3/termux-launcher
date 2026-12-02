@@ -430,13 +430,32 @@ final class TilingTabStrip {
         return lit ? mInk : ColorUtils.setAlphaComponent(mInk, QUIET_INK_ALPHA);
     }
 
-    private void ensureLaidOut() {
+    /**
+     * Lays the bar out for the host's size now, when its size or an input (tabs, side, look, pin)
+     * changed since the last layout. The owner calls it where those change (a size change, a batch of
+     * setters); draw and the hit tests only read what it prepared and never fit a label themselves.
+     */
+    void prepare() {
         int width = mHost.getWidth();
         int height = mHost.getHeight();
+        if (width <= 0 || height <= 0) return;
         if (width != mLaidWidth || height != mLaidHeight) layOut(width, height);
     }
 
+    /** Slow-path readers (screen reader, tests, buttons) lay out first if nothing prepared the bar. */
+    private void ensureLaidOut() {
+        prepare();
+    }
+
+    /** How many times the bar has been laid out, for tests. */
+    int layoutCount() {
+        return mLayoutCount;
+    }
+
+    private int mLayoutCount;
+
     private void layOut(int width, int height) {
+        mLayoutCount++;
         mLaidWidth = width;
         mLaidHeight = height;
         mBar = TitleBar.bar(width, height, heightPx(), mAtBottom);
@@ -526,7 +545,6 @@ final class TilingTabStrip {
     /** Draws the bar along the frame's top (or bottom); the frame's outline cuts its outer corners. */
     void draw(@NonNull Canvas canvas) {
         if (mTabs.isEmpty()) return;
-        ensureLaidOut();
         TitleBar.Box bar = mBar;
         // The window's own glass is under it: the bar lays a step more tint over it.
         mFill.setColor(mBarColour);
@@ -681,7 +699,6 @@ final class TilingTabStrip {
 
     /** The insertion slot (0..tabs) for frame x: a sole window's bar splits it at its middle. */
     int insertionAt(float frameX) {
-        ensureLaidOut();
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return frameX < mLaidWidth / 2f ? 0 : 1;
         return TabStripLayout.insertionAt(fit, frameX - mLead + mScroll);
@@ -700,7 +717,6 @@ final class TilingTabStrip {
     /** Whether a touch going down at frame ({@code x}, {@code y}) is the bar's. */
     boolean takesTouch(float x, float y) {
         if (mTabs.isEmpty()) return false;
-        ensureLaidOut();
         return mBar.contains(x, y);
     }
 
@@ -710,7 +726,6 @@ final class TilingTabStrip {
      */
     int touchRects(float width, @NonNull float[] out, int at) {
         if (mTabs.isEmpty()) return 0;
-        ensureLaidOut();
         out[at] = 0f;
         out[at + 1] = mBar.top;
         out[at + 2] = width;
@@ -721,7 +736,6 @@ final class TilingTabStrip {
     /** What frame x lies on in the bar: a tab, the pill, or the grip (a name or the free bar). */
     private int partAt(float x, @NonNull int[] index) {
         index[0] = -1;
-        ensureLaidOut();
         if (x >= mPillTouch.left) return ON_PILL;
         TabStripLayout.Tabs fit = mFit;
         if (fit != null) {
@@ -766,7 +780,6 @@ final class TilingTabStrip {
     boolean onTouch(@NonNull MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
-                ensureLaidOut();
                 mDownX = ev.getX();
                 mDownY = ev.getY();
                 mDownRawX = ev.getRawX();

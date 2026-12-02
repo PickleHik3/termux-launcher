@@ -2483,6 +2483,103 @@ public class TilingDesktopTest {
             (Long) fieldOf(view(desktop), "mCarried"));
     }
 
+    @Test public void aTabTornAndReleasedAtOnceEndsTheCarry() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, 2);
+        android.graphics.Rect tab = new android.graphics.Rect();
+        top.mTabBar.tabBounds(0, tab);
+        int[] at = inRoot(top);
+        float x = at[0] + tab.exactCenterX();
+        float y = at[1] + tab.exactCenterY();
+        float tear = TitleBar.tearPx(activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x + 40f, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 32, x + 40f, y + tear + 40f);
+        assertTrue("the tear began a carry", desktop.isNavigating());
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 40, x + 40f, y + tear + 40f);
+        idle();
+
+        assertFalse("the release ended the mode", desktop.isNavigating());
+        assertEquals((Long) com.termux.app.tiling.navigation.NavigationDrop.NO_WINDOW,
+            (Long) fieldOf(view(desktop), "mCarried"));
+    }
+
+    @Test public void aPillLiftedAndReleasedAtOnceEndsTheCarry() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, 2);
+        TitleBar.Box pill = top.mTabBar.pillBox();
+        int[] at = inRoot(top);
+        float x = at[0] + pill.centerX();
+        float y = at[1] + pill.centerY();
+        long t0 = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x - 60f, y + 60f);
+        assertTrue("the lift began a carry", desktop.isNavigating());
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 24, x - 60f, y + 60f);
+        idle();
+
+        assertFalse("the release ended the mode", desktop.isNavigating());
+        assertEquals((Long) com.termux.app.tiling.navigation.NavigationDrop.NO_WINDOW,
+            (Long) fieldOf(view(desktop), "mCarried"));
+    }
+
+    @Test public void endBayDwellDoesNotOverrideAnInwardRelease() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        int[] before = bounds(frame(desktop, 1));
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(),
+            view(desktop).getWidth() - 2f, 600f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
+        assertEquals("the dwell armed the bay", Boolean.TRUE, fieldOf(view(desktop), "mEndBay"));
+        // Quick inward move and release, before the next edge tick.
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
+        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
+        idle();
+
+        assertArrayEquals("no bay was made: the window stands where it was", before, bounds(frame(desktop, 1)));
+    }
+
+    @Test public void floatPillReleaseAfterHoldTimeoutOpensControls() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.toggleFrontFloat();
+        desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        TitleBar.Box pill = floating.mBar.pillBox();
+        float x = left(floating) + pill.centerX();
+        float y = top(floating) + pill.centerY();
+        long now = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 100L));
+        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x, y);
+        idle();
+
+        assertTrue("a long still press on the pill opens its controls", floatFrame(desktop, 2).mBar.buttonsShowing());
+    }
+
     @Test public void aWindowDroppedOnAnotherWindowsTopHalfStandsAboveIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -4085,8 +4182,6 @@ public class TilingDesktopTest {
 
     @Test public void aClickOnAPillShowsItsButtonsNotTheCard() {
         TilingDesktop desktop = twoRows();
-        java.util.List<Long> opened = new java.util.ArrayList<>();
-        desktop.setWindowMenuOpener((id, anchor) -> opened.add(id));
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
         TilingDesktopView.WindowFrame top = frame(desktop, 1);
         int[] at = inRoot(top);
@@ -4101,7 +4196,6 @@ public class TilingDesktopTest {
 
         assertEquals("the pill's own tap took the window", 1, desktop.stack().focusedWindowId());
         assertTrue("its four buttons float off the bar", top.mTabBar.buttonsShowing());
-        assertTrue("the card opens only from the bar's pip", opened.isEmpty());
     }
 
     @Test public void theTitlebarTakesItsRowsFromTheWindow() {

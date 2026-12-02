@@ -2543,19 +2543,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return mNavigating;
     }
 
-    /** Opens a window's menu from its header's ⋯; the control bar answers. */
-    public interface WindowMenuOpener {
-        /** Opens window {@code windowId}'s menu by {@code anchor}, a rect on screen. */
-        void openWindowMenu(long windowId, @NonNull android.graphics.Rect anchor);
-    }
-
-    @Nullable private WindowMenuOpener mMenuOpener;
-
-    /** Who opens the window menu for a header's ⋯; null for none. */
-    public void setWindowMenuOpener(@Nullable WindowMenuOpener opener) {
-        mMenuOpener = opener;
-    }
-
     /** Window {@code windowId}'s card opened ({@code open}) or closed (#496): its pill wears the accent while open. */
     public void setWindowCardOpen(long windowId, boolean open) {
         if (mDestroyed) return;
