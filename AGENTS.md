@@ -71,7 +71,7 @@ Before calling a change done, say which of these applied:
   absorption and which surface the nav strip mirrors.
 - **One pane and many.** Small panes clamp their own radius (`PaneShape.radiusForBounds`).
 - **Inherited and detached.** Every surface property can follow Base or override it; setters
-  write through the link on purpose.
+  write through the link on purpose (`TermuxAppSharedPreferences` resolves the inheritance).
 - **Reverse states.** A way in needs a way out and a way to see it.
 - **Themes and scheme.** Light, dark, black, Material You, and the launcher's scheme chrome
   (`LauncherSchemeTheme.isSchemeChromeActive()`); chrome that reads system palette resources
@@ -84,24 +84,17 @@ Before calling a change done, say which of these applied:
   first: that takes the `system-ime` Hold (`SystemImeRide`), and only an owned keyboard's insets
   move the layout. A request whose keyboard never shows backs off at the Hold's 1.5 s backstop.
 
-## Where code lives
+## Agent docs
 
-- `app/` (Java, `com.termux`): `app/` holds `TermuxActivity` and the dock and glass views;
-  `app/terminal/` panes, find/copy, `inappkeyboard/`; `app/surfaces/` the Appearance editor;
-  `app/layouteditor/` the layout session (`LayoutEditorController`, `LayoutEditorPlan`);
-  `app/launcher/` catalogue, icons, paging, A–Z; `app/chrome|dock|statusbar|notice|theme|settings|tour/`;
-  `ai/`, `launcherctl/`, `privileged/` ([lane rules](docs/agents/privileged-lane.md)), `filepicker/`.
-- `terminal-emulator/` (upstream-shaped), `terminal-view/`, `termux-shared/` (constants,
-  `TermuxAppSharedPreferences`, which also resolves surface inheritance).
-- Vendored: `termux-am-library/`, `inapp-keyboard/` (Unexpected-Keyboard, package
-  `juloo.keyboard2`; every local deviation goes in `inapp-keyboard/UPSTREAM.md`).
-- `docs/` user guides, ADRs, agent docs and glossary; `project-docs/` developer specs
-  (`active/`, `reference/`, `verification/`, `backlog.md`; index in `project-docs/README.md`).
-- Agent docs, read when the task needs them: [building and installing](docs/agents/building.md),
-  [testing and device checks](docs/agents/testing.md), [releasing](docs/agents/releasing.md),
-  [performance](docs/agents/performance.md), [device map](docs/agents/device-map.md),
-  [tlstore](docs/agents/tlstore.md), [issue tracker](docs/agents/issue-tracker.md),
-  [Linux apps](docs/agents/linux-apps.md) (either display, sound for Linux programs, proot-distro).
+Read when the task needs them: [building and installing](docs/agents/building.md), [testing and
+device checks](docs/agents/testing.md), [releasing](docs/agents/releasing.md),
+[performance](docs/agents/performance.md), [device map](docs/agents/device-map.md),
+[tlstore](docs/agents/tlstore.md), [Linux apps](docs/agents/linux-apps.md) (either display, sound
+for Linux programs, proot-distro), the [privileged lane rules](docs/agents/privileged-lane.md)
+before touching `privileged/`, and for GitHub issues on `PickleHik3/termux-launcher` the [issue
+tracker](docs/agents/issue-tracker.md) and [triage labels](docs/agents/triage-labels.md). Domain
+terms and ADRs: [domain.md](docs/agents/domain.md). `inapp-keyboard/` is vendored
+Unexpected-Keyboard (`juloo.keyboard2`): every local deviation goes in `inapp-keyboard/UPSTREAM.md`.
 
 ## Building and verifying
 
@@ -208,8 +201,3 @@ merge into it, push it or reset it.
   fix, what you ran, and any native-library, signing, bootstrap or compatibility impact.
 - Durable plans and decisions go in `project-docs/active/`, then `project-docs/reference/` once
   delivered. Agent scratch stays out of the tree; the merged commit is the record.
-- Never commit `build/` or `.gradle/` content.
-
-Issues: GitHub on `PickleHik3/termux-launcher` ([issue-tracker.md](docs/agents/issue-tracker.md),
-[triage-labels.md](docs/agents/triage-labels.md)). Domain terms and ADRs:
-[domain.md](docs/agents/domain.md).
