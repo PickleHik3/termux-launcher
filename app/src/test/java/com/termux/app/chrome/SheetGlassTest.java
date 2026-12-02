@@ -36,11 +36,11 @@ public class SheetGlassTest {
     public void terlGlassCarriesItsBlurStopsGrain() {
         ElementGlass global = SheetGlass.global(global(70));
         for (int blur : new int[] {0, 5, 12, 25, 36}) {
-            GlassStack.Spec spec = SheetGlass.terlSpec(global, 24f, null, blur, 60);
+            GlassStack.Spec spec = SheetGlass.terlSpec(global, 24f, null, blur, 60, true);
             assertEquals(blur, spec.blurRadiusDp);
             assertEquals(com.termux.app.look.TerlBlurStops.grainPercent(blur), spec.grainPercent);
         }
-        assertEquals(0, SheetGlass.terlSpec(global, 24f, null, 0, 60).grainPercent);
+        assertEquals(0, SheetGlass.terlSpec(global, 24f, null, 0, 60, true).grainPercent);
     }
 
     @Test

@@ -16333,12 +16333,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .forName(door, com.termux.app.surfaces.EditorDoor.SECTION_INTENT)
             .log(com.termux.app.surfaces.EditorCard.forKey(initialSection));
         // A shader door: the picker comes up and its live host opens that shader's editor.
-        if (com.termux.app.chrome.wallpaper.ShaderEditorRequest.send(shader))
-            openWallpaperDoor(com.termux.app.editmode.WallpaperDoorPlan.SHADER_DOOR_PICKS_PICTURE);
+        boolean shaderDoor = com.termux.app.chrome.wallpaper.ShaderEditorRequest.send(shader);
+        if (shaderDoor) resumeWallpaper(null);
         else openAppearanceSurface(initialSection, null, null);
         // A Settings row's door: closing the editor goes back to Settings.
-        // Edit mode has no way back to Settings, so only the v1 editor is told.
-        if (fromSettings && !isTerlDesktopOn()) mAppearanceFromSettings = true;
+        // Edit mode has no way back to Settings, so only the v1 editor (the picker's) is told.
+        if (fromSettings && (shaderDoor || !isTerlDesktopOn())) mAppearanceFromSettings = true;
     }
 
     /** Settings' "Appearance" row: the launcher comes forward with the Appearance surface open. */
@@ -16428,7 +16428,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 break;
             case WALLPAPER:
-                openWallpaperDoor(true);
+                resumeWallpaper(null);
                 break;
             case SETTINGS:
             default:
@@ -26850,26 +26850,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         else open.run();
     }
 
-    /** A Wallpaper door: the picker, or under Terl edit mode's Wallpaper card ({@link WallpaperDoorPlan}). */
-    private void openWallpaperDoor(boolean picksPicture) {
-        com.termux.app.editmode.WallpaperDoorPlan.Action action =
-            com.termux.app.editmode.WallpaperDoorPlan.of(isTerlDesktopOn(), picksPicture);
-        if (action == com.termux.app.editmode.WallpaperDoorPlan.Action.PICKER) {
-            resumeWallpaper(null);
-            return;
-        }
-        mAppearanceFromSettings = false;
-        View root = findViewById(R.id.activity_termux_root_view);
-        Runnable open = () -> {
-            if (isFinishing() || isDestroyed()) return;
-            mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
-            if (action == com.termux.app.editmode.WallpaperDoorPlan.Action.CARD_AND_CHANGE)
-                mEditModeWallpaper.changePicture();
-        };
-        if (root != null) root.post(open);
-        else open.run();
-    }
-
     /**
      * The editor opens on the Global card with the picker over it: for a Wallpaper door
      * ({@code restore} null), or when the picker's Photo… came back and the session it interrupted
@@ -26900,8 +26880,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * so the door that follows opens the editor without a wait.
      */
     private void prepareWallpaperDoor() {
-        // Under Terl the door opens edit mode's card, which never uses the v1 picker prepared here.
-        if (isTerlDesktopOn()) return;
         mOverviewRestore = null;
         mAppearance.prepareWallpaper();
     }
@@ -27675,7 +27653,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.surfaces.EditorCard card = door.route(currentWallPlace(), null);
         if (door.opensWallpaperPicker()) {
             // The picker over that card, as the wizard opens it; its Done closes the editor.
-            openWallpaperDoor(door.opensWallpaperPicker());
+            resumeWallpaper(null);
             return;
         }
         openSurfaceEditor(card);
