@@ -213,9 +213,7 @@ public final class LayerPopupWindow extends PopupWindow {
         ViewParent was = mFrame.getParent();
         if (was instanceof ViewGroup && was != host) ((ViewGroup) was).removeView(mFrame);
         if (mFrame.getParent() == null) {
-            // Under the rename chip, which a rename started in the popup stands over.
-            View chip = host.findViewById(R.id.terminal_rename_chip_host);
-            int at = chip != null && chip.getParent() == host ? host.indexOfChild(chip) : -1;
+            int at = insertIndex(host);
             host.addView(mFrame, at, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
@@ -228,6 +226,19 @@ public final class LayerPopupWindow extends PopupWindow {
         mRegistry = popups;
         if (popups != null) popups.add(this);
         announceIfModal();
+    }
+
+    /**
+     * Where a popup joins its layer: on top of everything there (-1, appended), except that the
+     * rename chip, when it is the last child, stays over the popup (a rename started in the popup
+     * stands over it). A view added after the chip (Overview) is below the popup. The order is
+     * fixed when the popup shows: a view added to the layer later stands over it.
+     */
+    static int insertIndex(@NonNull ViewGroup host) {
+        View chip = host.findViewById(R.id.terminal_rename_chip_host);
+        if (chip == null || chip.getParent() != host) return -1;
+        int index = host.indexOfChild(chip);
+        return index == host.getChildCount() - 1 ? index : -1;
     }
 
     private void enter() {
@@ -601,6 +612,12 @@ public final class LayerPopupWindow extends PopupWindow {
             if (!mShowing || !LayerPopupWindow.this.isTouchable()) return false;
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
+                // TLNIGHT diag (revert after one pong capture): where a press lands against the card.
+                android.util.Log.i("TLNIGHT", "popup down x=" + event.getX() + " y=" + event.getY()
+                    + " onCard=" + onCard(event.getX(), event.getY()) + " showing=" + mShowing
+                    + " slot=" + mSlot.getX() + "," + mSlot.getY() + " " + mSlot.getWidth() + "x" + mSlot.getHeight()
+                    + " focusable=" + LayerPopupWindow.this.isFocusable()
+                    + " outside=" + LayerPopupWindow.this.isOutsideTouchable());
                 if (onCard(event.getX(), event.getY())) {
                     mGesture = GESTURE_INSIDE;
                 } else if (LayerPopupWindow.this.isFocusable()) {
