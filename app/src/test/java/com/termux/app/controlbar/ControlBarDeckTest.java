@@ -216,4 +216,15 @@ public class ControlBarDeckTest {
         tap(iconX(2), g.iconCentreY);
         assertEquals(Arrays.asList("tool " + ControlBarTool.DRAWER, "app 2"), heard);
     }
+
+    @Test public void theDecksCornerFollowsTheCardsBottomCornerAndSquaresWhenFlush() {
+        view.setCornerRadiusPx(26f);
+        assertEquals(20f, deck().radiusPx, 1e-3f);
+        view.setFlush(true);
+        assertEquals("square bottom corners leave the floor", 4f, deck().radiusPx, 1e-3f);
+        view.setFlush(false);
+        assertEquals(20f, deck().radiusPx, 1e-3f);
+        view.setCornerRadiusPx(12f);
+        assertEquals(6f, deck().radiusPx, 1e-3f);
+    }
 }

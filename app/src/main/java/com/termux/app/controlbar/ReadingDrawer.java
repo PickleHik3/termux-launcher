@@ -45,6 +45,8 @@ final class ReadingDrawer {
     /** The pill being drawn: the slot's rect, or the morphing one. */
     @NonNull private RectF mPill;
     private float mSpreadT = 1f;
+    /** The pill's corner, px; negative for a full pill. */
+    private float mCornerPx = -1f;
     /** How far each glyph's cell grows for its value along a row ({@link ReadingDetail#valuePx}); 0 draws glyphs alone. */
     private float mValuePx;
     /** Where the glyphs were last drawn, for {@link #glyphAt}: their centres, the divider, the weather's line. */
@@ -205,6 +207,11 @@ final class ReadingDrawer {
         return glyphs != null && value != null && value.kind.isGlyph();
     }
 
+    /** The pill's corner, px; negative for a full pill (the rail's, the top status bar's). */
+    void setCornerPx(float cornerPx) {
+        mCornerPx = cornerPx;
+    }
+
     /**
      * The reading slot: a pill with the reading's icon and the reading whole, its number and unit,
      * in every form (round 5: the one row and the rail cut "100%" to "100"). The rail stacks the
@@ -216,7 +223,8 @@ final class ReadingDrawer {
         mPill = pill;
         mSpreadT = spreadT;
         if (mPill.isEmpty()) return;
-        float radius = Math.min(mPill.height(), mPill.width()) / 2f;
+        float half = Math.min(mPill.height(), mPill.width()) / 2f;
+        float radius = mCornerPx < 0f ? half : Math.min(mCornerPx, half);
         // Its own backing, away from the ink: the reading stays legible at the bar's end, where
         // the wallpaper may be unlike the face the ink was chosen on (round 6).
         mKit.capsule.draw(canvas, mPill, radius, ReadingPill.backingColor(mKit.ink), mKit.ink,

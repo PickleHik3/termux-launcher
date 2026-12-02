@@ -63,6 +63,16 @@ public final class ControlBarPlacement {
         return ROW_DP;
     }
 
+    /**
+     * How far a part {@code acrossPx} tall stands from the card's edge when it is centred in a row
+     * {@code rowPx} tall under the card's {@code padPx}: its gap to the top or bottom edge, and the
+     * inset a line keeps at the end that part stands at, so the part is as far from the side as from
+     * the top (and its corner is concentric, {@code ConcentricCorner}).
+     */
+    public static float edgeGapPx(float padPx, float rowPx, float acrossPx) {
+        return padPx + Math.max(0f, rowPx - acrossPx) / 2f;
+    }
+
     /** The bottom row's height of a two-row bar in {@code place}, in dp. */
     public static float bottomRowDp(@NonNull Place place) {
         return place == Place.HOME ? HOME_BOTTOM_ROW_DP : WORKSPACE_BOTTOM_ROW_DP;

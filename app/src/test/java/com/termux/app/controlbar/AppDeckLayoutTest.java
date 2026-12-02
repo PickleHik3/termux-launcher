@@ -189,4 +189,19 @@ public class AppDeckLayoutTest {
         paged.spread(7);
         assertEquals("a paged deck already spreads a full page", 4, paged.cells);
     }
+
+    @Test
+    public void theDeckAndPillCornerFollowTheCardsLessTheirGap() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(6f, 354f, 48f, 116f, 40f, 6f, 2, 0, 5, 1f, 0);
+        // The card's padding 4 plus the deck's inset 2: 6 dp from the edge.
+        g.followCorner(26f, 4f, 1f);
+        assertEquals(20f, g.radiusPx, EPS);
+        g.followCorner(12f, 4f, 1f);
+        assertEquals(6f, g.radiusPx, EPS);
+        g.followCorner(48f, 4f, 1f);
+        assertEquals("capped at half the deck", 32f, g.radiusPx, EPS);
+        g.followCorner(4f, 4f, 1f);
+        assertEquals("never below 4 dp", 4f, g.radiusPx, EPS);
+    }
 }

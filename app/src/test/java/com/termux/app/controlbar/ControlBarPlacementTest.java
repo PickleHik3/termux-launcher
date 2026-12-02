@@ -149,4 +149,14 @@ public class ControlBarPlacementTest {
         }
         assertEquals(44f, ControlBarPlacement.topRowDp(), 0f);
     }
+
+    @Test
+    public void aPartKeepsTheCardsPaddingPlusItsAirInTheRow() {
+        // A 40 dp tool in the 44 dp row: 6 dp, the side pad. A 32 dp pill: 10 dp.
+        assertEquals(6f, ControlBarPlacement.edgeGapPx(4f, 44f, 40f), 1e-4f);
+        assertEquals(10f, ControlBarPlacement.edgeGapPx(4f, 44f, 32f), 1e-4f);
+        // A Workspace's 48 dp capsule in its 52 dp row: 6 dp.
+        assertEquals(6f, ControlBarPlacement.edgeGapPx(4f, 52f, 48f), 1e-4f);
+        assertEquals(4f, ControlBarPlacement.edgeGapPx(4f, 40f, 48f), 1e-4f);
+    }
 }

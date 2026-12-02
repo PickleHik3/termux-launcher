@@ -172,13 +172,13 @@ public class ControlBarViewTest {
         return firstMarkLeft() + index * 30f + 14f;
     }
 
-    /** The badge (side 6, then 8 + number + 6 + icon 17 + 10) and 6dp of air. */
+    /** The badge (side 10, as far as from the top, then 8 + number + 6 + icon 17 + 10) and 6dp of air. */
     private float firstMarkLeft() {
         android.graphics.Paint text = new android.graphics.Paint();
         text.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,
             android.graphics.Typeface.BOLD));
         text.setTextSize(15f);
-        return 6f + 8f + 17f + 10f + 6f + text.measureText("1") + 6f;
+        return 10f + 8f + 17f + 10f + 6f + text.measureText("1") + 6f;
     }
 
     @Test public void aTapOnAMarkGoesToIt() {
@@ -1247,5 +1247,19 @@ public class ControlBarViewTest {
                 .append(',').append(r[o + 2]).append(',').append(r[o + 3] + top);
         }
         System.out.println(out);
+    }
+
+    @Test public void theBadgeStandsAsFarFromTheSideAsFromTheTop() {
+        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        assertEquals(10f, badge.top, 0.5f);
+        assertEquals(badge.top, badge.left, 0.5f);
+    }
+
+    @Test public void aLineEndingInToolsKeepsTheSidePad() {
+        float[] out = new float[1 + 4 * 64];
+        int n = view.stateRects(out);
+        float right = 0f;
+        for (int i = 0; i < n; i++) right = Math.max(right, out[1 + i * 4 + 2]);
+        assertEquals(388f - ControlBarView.SIDE_PAD_DP, right, 0.5f);
     }
 }

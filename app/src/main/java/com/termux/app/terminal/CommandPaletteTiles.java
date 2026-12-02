@@ -10,11 +10,13 @@ final class CommandPaletteTiles {
 
     static final float TILE_H_DP = 49f;
     static final float TILE_GAP_DP = 4f;
-    static final float TILE_RADIUS_DP = 15f;
     static final float ICON_DP = 29f;
-    /** Inset of the grid from the frame's sides, and above and below the first and last line. */
+    /**
+     * Inset of the grid from the frame's sides, and the same above and below the first and last
+     * line: a tile in a corner keeps one gap to both edges, and its corner is the frame's less it.
+     */
     static final float SIDE_PAD_DP = 10f;
-    static final float VERTICAL_PAD_DP = 6f;
+    static final float VERTICAL_PAD_DP = SIDE_PAD_DP;
     /** A category's full-width rule between two runs of tiles. */
     static final float DIVIDER_H_DP = 22f;
     /** The most the results ask for before they scroll inside. */

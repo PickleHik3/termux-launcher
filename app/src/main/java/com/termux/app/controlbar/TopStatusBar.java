@@ -14,8 +14,14 @@ public final class TopStatusBar {
 
     /** The air between the bar and each side of the screen, dp. */
     public static final float SIDE_MARGIN_DP = 12f;
-    /** The air inside the bar at each end, dp. */
-    public static final float PAD_DP = 6f;
+    /**
+     * The air inside the bar at each end, px: what its pills keep above and below, so each stands
+     * as far from the end as from the top and its corner is concentric with the bar's.
+     */
+    public static float endPadPx(float barHeightPx, float density) {
+        return ControlBarPlacement.edgeGapPx(0f, barHeightPx, PageSegments.heightPx(barHeightPx, density));
+    }
+
     /** The air between the pages pill and the indicators, dp. */
     public static final float GAP_DP = 8f;
 
@@ -39,18 +45,19 @@ public final class TopStatusBar {
     }
 
     /** The room the indicators' pill has: the bar less its padding, the pages pill and the gap between. */
-    public static float readingRoomPx(float barPx, float pagesPx, float density) {
+    public static float readingRoomPx(float barPx, float barHeightPx, float pagesPx, float density) {
         int zones = pagesPx > 0f ? 2 : 1;
-        return ReadingDetail.roomPx(barPx - 2f * PAD_DP * density, 0f, Math.max(0f, pagesPx), zones,
-            GAP_DP * density);
+        return ReadingDetail.roomPx(barPx - 2f * endPadPx(barHeightPx, density), 0f,
+            Math.max(0f, pagesPx), zones, GAP_DP * density);
     }
 
     /**
      * Whether the values stand beside the glyphs in the bar ({@link ReadingDetail#showValues}):
      * wanted, and the pill holding them, {@code valuesPillPx} long, fits the room the pages leave.
      */
-    public static boolean showValues(boolean wanted, float valuesPillPx, float barPx, float pagesPx,
-                                     float density) {
-        return ReadingDetail.showValues(wanted, false, valuesPillPx, readingRoomPx(barPx, pagesPx, density));
+    public static boolean showValues(boolean wanted, float valuesPillPx, float barPx,
+                                     float barHeightPx, float pagesPx, float density) {
+        return ReadingDetail.showValues(wanted, false, valuesPillPx,
+            readingRoomPx(barPx, barHeightPx, pagesPx, density));
     }
 }
