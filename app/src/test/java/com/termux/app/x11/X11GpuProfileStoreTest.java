@@ -90,6 +90,44 @@ public class X11GpuProfileStoreTest {
         assertFalse("the same file again changes nothing", store.importResults(file));
     }
 
+    /**
+     * A run under Windows adds the native window's and the X11 window's results; they survive the
+     * store, and the page shows the one for where Linux apps open.
+     */
+    @Test public void windowResultsAreReadKeptAndShownForWindows() throws Exception {
+        File file = temp.newFile("x11-gpu-results.tsv");
+        Files.write(file.toPath(), ("software\tok\t15\tllvmpipe\tok\t9\tllvmpipe\tok\t11\tllvmpipe\n"
+            + "turnip-zink\tok\t192\tzink Adreno\tok\t160\tzink Adreno\tok\t400\tzink Adreno\n"
+            + "virgl\tok\t180\tvirgl\tcrashed\t0\t\t\t\t\n"
+            + "vulkan-wrapper\tok\t150\tzink wrapper\tok\t90\tzink wrapper\ttimed-out\t0\t\n"
+            + "virgl-angle\tcrashed\t0\t\t\t\t\t\t\t\n").getBytes(StandardCharsets.UTF_8));
+        X11GpuProfileStore store = new X11GpuProfileStore(context);
+        assertTrue(store.importResults(file));
+        X11GpuProfileStore.Results kept = new X11GpuProfileStore(context).results();
+        assertNotNull(kept);
+
+        X11GpuProfileStore.Score turnip = kept.get("turnip-zink");
+        assertEquals("Single screen shows the off-screen test", 192, turnip.forRoute(false).score);
+        assertEquals("Windows shows the native window", 160, turnip.forRoute(true).score);
+        assertEquals(400, turnip.xWindow.score);
+        assertEquals(X11GpuProfileStore.Outcome.CRASHED, kept.get("virgl").forRoute(true).outcome);
+        assertNull("not tried in an X11 window", kept.get("virgl").xWindow);
+        assertEquals("an X11 window that did not finish is what Windows shows",
+            X11GpuProfileStore.Outcome.TIMED_OUT, kept.get("vulkan-wrapper").forRoute(true).outcome);
+        assertEquals("a way that failed off-screen keeps that result for Windows",
+            X11GpuProfileStore.Outcome.CRASHED, kept.get("virgl-angle").forRoute(true).outcome);
+    }
+
+    /** A run on Single screen (or by an older script) has four columns: Windows reads as not measured. */
+    @Test public void fourColumnsAreNotMeasuredInAWindow() {
+        X11GpuProfileStore.Results read = X11GpuProfileStore.Results.parse(
+            "software\tok\t15\tllvmpipe\nturnip-zink\tok\t192\tzink\n", 1L);
+        assertNotNull(read);
+        assertNull(read.get("turnip-zink").window);
+        assertNull(read.get("turnip-zink").forRoute(true));
+        assertEquals(192, read.get("turnip-zink").forRoute(false).score);
+    }
+
     @Test public void aFileWithNothingReadableIsNoResult() {
         assertNull(X11GpuProfileStore.Results.parse("# only a header\n\n", 1L));
         assertFalse(new X11GpuProfileStore(context).importResults(new File(temp.getRoot(), "missing.tsv")));

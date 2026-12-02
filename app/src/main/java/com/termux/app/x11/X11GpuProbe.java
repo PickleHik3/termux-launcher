@@ -232,10 +232,21 @@ public final class X11GpuProbe {
          */
         @NonNull
         public String toTable() {
+            return toTable(false);
+        }
+
+        /**
+         * {@link #toTable()} with {@code ROUTE}, where Linux apps open: {@code windows} when the
+         * stored choice is Windows (Wayland Display), else {@code single-screen}. The script adds
+         * its windowed pass only for Windows, and a profile that fails there cannot win.
+         */
+        @NonNull
+        public String toTable(boolean windows) {
             StringBuilder out = new StringBuilder();
             out.append("# The graphics profiles that fit ").append(gpu)
                 .append(", best first; written by the launcher.\n");
             out.append("GPU_NAME=").append(ProotDistro.singleQuote(gpu)).append('\n');
+            out.append("ROUTE=").append(windows ? ROUTE_WINDOWS : ROUTE_SINGLE_SCREEN).append('\n');
             StringBuilder candidates = new StringBuilder();
             for (Recommendation r : ranked) {
                 if (r.profile == Profile.SOFTWARE) continue;
@@ -263,6 +274,10 @@ public final class X11GpuProbe {
             return out.toString();
         }
     }
+
+    /** The benchmark table's {@code ROUTE} values ({@link Result#toTable(boolean)}). */
+    public static final String ROUTE_WINDOWS = "windows";
+    public static final String ROUTE_SINGLE_SCREEN = "single-screen";
 
     /** {@code FEATURE_VULKAN_HARDWARE_VERSION} for Vulkan 1.3, the least Zink on the wrapper runs on. */
     static final int VULKAN_1_3 = 0x403000;

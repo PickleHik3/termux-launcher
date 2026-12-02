@@ -77,11 +77,40 @@ public final class X11GpuProfileStore {
         /** The GL renderer the test drew with, as glmark2 named it; empty when unknown. */
         @NonNull public final String renderer;
 
+        /**
+         * The windowed pass under Windows (Wayland Display), when the run had one: a native client
+         * ({@link #window}) and an X11 client through the X server windows share
+         * ({@link #xWindow}). Null when not measured.
+         */
+        @Nullable public final Score window;
+        @Nullable public final Score xWindow;
+
         public Score(@NonNull String profile, @NonNull Outcome outcome, int score, @NonNull String renderer) {
+            this(profile, outcome, score, renderer, null, null);
+        }
+
+        public Score(@NonNull String profile, @NonNull Outcome outcome, int score, @NonNull String renderer,
+                     @Nullable Score window, @Nullable Score xWindow) {
             this.profile = profile;
             this.outcome = outcome;
             this.score = score;
             this.renderer = renderer;
+            this.window = window;
+            this.xWindow = xWindow;
+        }
+
+        /**
+         * What this profile did where Linux apps open: the off-screen test for Single screen;
+         * for Windows the native window's result, or the X11 window's when that one did not
+         * finish while the native one did. A profile that did not finish off-screen is not tried
+         * in a window, so that result stands. Null when Windows was not measured.
+         */
+        @Nullable
+        public Score forRoute(boolean windows) {
+            if (!windows) return this;
+            if (window == null) return outcome == Outcome.OK ? null : this;
+            if (window.outcome == Outcome.OK && xWindow != null && xWindow.outcome != Outcome.OK) return xWindow;
+            return window;
         }
     }
 
@@ -103,6 +132,9 @@ public final class X11GpuProfileStore {
         /**
          * The script's file: {@code profile <tab> outcome <tab> score <tab> renderer} per line,
          * {@code #} lines ignored, unknown profiles or outcomes skipped. Null when no line reads.
+         * A run under Windows adds six columns, the native window's then the X11 window's
+         * {@code outcome <tab> score <tab> renderer}, empty where it was not measured; a reader
+         * that knows only the first four still reads the line.
          */
         @Nullable
         public static Results parse(@NonNull String text, long timestamp) {
@@ -121,17 +153,53 @@ public final class X11GpuProfileStore {
                     score = 0;
                 }
                 String renderer = fields.length > 3 ? fields[3].trim() : "";
-                scores.put(profile.id, new Score(profile.id, outcome, Math.max(0, score), renderer));
+                scores.put(profile.id, new Score(profile.id, outcome, Math.max(0, score), renderer,
+                    windowed(profile.id, fields, 4), windowed(profile.id, fields, 7)));
             }
             return scores.isEmpty() ? null : new Results(timestamp, scores);
+        }
+
+        /** The windowed run in {@code fields} from {@code at} (outcome, score, renderer), or null. */
+        @Nullable
+        private static Score windowed(@NonNull String profile, @NonNull String[] fields, int at) {
+            if (fields.length <= at) return null;
+            Outcome outcome = Outcome.of(fields[at].trim());
+            if (outcome == null) return null;
+            int score = 0;
+            if (fields.length > at + 1) {
+                try {
+                    score = Math.max(0, Integer.parseInt(fields[at + 1].trim()));
+                } catch (NumberFormatException ignored) {
+                    // Not a number: no score.
+                }
+            }
+            String renderer = fields.length > at + 2 ? fields[at + 2].trim() : "";
+            return new Score(profile, outcome, score, renderer);
+        }
+
+        @NonNull
+        private static JSONObject runJson(@NonNull Score score) throws JSONException {
+            return new JSONObject().put("profile", score.profile).put("outcome", score.outcome.id)
+                .put("score", score.score).put("renderer", score.renderer);
+        }
+
+        @Nullable
+        private static Score runFromJson(@NonNull String profile, @Nullable JSONObject item) {
+            if (item == null) return null;
+            Outcome outcome = Outcome.of(item.optString("outcome", ""));
+            return outcome == null ? null
+                : new Score(profile, outcome, item.optInt("score", 0), item.optString("renderer", ""));
         }
 
         @NonNull
         JSONObject toJson() throws JSONException {
             JSONArray array = new JSONArray();
             for (Score score : byProfile.values()) {
-                array.put(new JSONObject().put("profile", score.profile).put("outcome", score.outcome.id)
-                    .put("score", score.score).put("renderer", score.renderer));
+                // Fields are only added, so an older launcher reads its four.
+                JSONObject item = runJson(score);
+                if (score.window != null) item.put("window", runJson(score.window));
+                if (score.xWindow != null) item.put("x_window", runJson(score.xWindow));
+                array.put(item);
             }
             return new JSONObject().put("timestamp", timestamp).put("profiles", array);
         }
@@ -148,10 +216,20 @@ public final class X11GpuProfileStore {
                 Outcome outcome = Outcome.of(item.optString("outcome", ""));
                 if (profile == null || outcome == null) continue;
                 scores.put(profile.id, new Score(profile.id, outcome, item.optInt("score", 0),
-                    item.optString("renderer", "")));
+                    item.optString("renderer", ""), runFromJson(profile.id, item.optJSONObject("window")),
+                    runFromJson(profile.id, item.optJSONObject("x_window"))));
             }
             return scores.isEmpty() ? null : new Results(json.optLong("timestamp", 0L), scores);
         }
+    }
+
+    /**
+     * Whether Linux apps open in Windows (Wayland Display) in this build: the benchmark then tests
+     * in a window too, and the page shows those results. Reads preferences.
+     */
+    public static boolean opensInWindows(@NonNull Context context) {
+        return com.termux.app.wayland.LinuxDisplayBackend.current(context)
+            == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
     }
 
     @NonNull private final SharedPreferences sharedPreferences;

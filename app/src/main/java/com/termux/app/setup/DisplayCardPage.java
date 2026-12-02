@@ -562,12 +562,14 @@ final class DisplayCardPage implements SetupCardPage {
     private void startBenchmark() {
         X11GpuProbe.Result probe = sProbe;
         if (probe == null || mBenchStarting) return;
-        String table = probe.toTable();
+        Context app = mContext.getApplicationContext();
         mBenchStarting = true;
         mImportStarted = false;
         render();
         EXECUTOR.execute(() -> {
             boolean written;
+            // Off the main thread: where Linux apps open is read from the preferences.
+            String table = probe.toTable(X11GpuProfileStore.opensInWindows(app));
             try {
                 File file = new File(TABLE_PATH);
                 File parent = file.getParentFile();
