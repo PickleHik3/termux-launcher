@@ -155,7 +155,7 @@ public final class SheetLook {
      * (its own Blur where set), else {@code v1Dp}.
      */
     public static int floatBlurDp(@Nullable TerlLookStore terl, int v1Dp) {
-        return terl == null ? v1Dp : terl.value(TerlSurface.WINDOWS, TerlProperty.BLUR);
+        return terl == null ? v1Dp : TerlGlass.resolve(TerlSurface.WINDOWS, terl).blurDp;
     }
 
     /** {@link #floatBlurDp(TerlLookStore, int)} over the live preferences. */

@@ -15,4 +15,10 @@ public final class WallpaperDoorPlan {
         if (!terlOn) return Action.PICKER;
         return picksPicture ? Action.CARD_AND_CHANGE : Action.CARD;
     }
+
+    /**
+     * The shader notification's Edit picks a picture: the picker's live host is what opens the
+     * shader editor ({@code ShaderEditorRequest.attach}), so under Terl the door must start Change.
+     */
+    public static final boolean SHADER_DOOR_PICKS_PICTURE = true;
 }
