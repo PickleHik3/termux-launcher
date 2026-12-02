@@ -66,6 +66,27 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return com.termux.app.terminal.WindowStateMark.NONE;
         }
 
+        /**
+         * Every Workspace that exists, the one in front included, in number order, each with the
+         * most urgent state its windows wear: the Workspaces capsule's numbers. Empty for none.
+         */
+        @NonNull default List<ControlBarFront.Workspace> workspaces() {
+            return java.util.Collections.emptyList();
+        }
+
+        /** Goes to Workspace {@code number}; false when there is none. */
+        default boolean goToWorkspace(int number) {
+            return false;
+        }
+
+        /**
+         * The folded windows' tabs (#487) of the Workspace in front while the keyboard is up with
+         * Fold into tabs; empty otherwise.
+         */
+        @NonNull default List<ControlBarFront.FoldTab> frontFoldTabs() {
+            return java.util.Collections.emptyList();
+        }
+
         boolean focusWindow(long windowId);
 
         void split();
@@ -245,6 +266,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @NonNull @Override public com.termux.app.terminal.WindowStateMark windowMark(long windowId) {
                 return desktop.windowMark(windowId);
             }
+            @NonNull @Override public List<ControlBarFront.Workspace> workspaces() { return workspacesOf(desktop); }
+            @Override public boolean goToWorkspace(int number) {
+                return number >= 1 && desktop.goTo(Place.workspace(number));
+            }
+            @NonNull @Override public List<ControlBarFront.FoldTab> frontFoldTabs() {
+                List<com.termux.app.tiling.KeyboardFold.Tab> tabs = desktop.frontFoldTabs();
+                if (tabs.isEmpty()) return java.util.Collections.emptyList();
+                java.util.Map<Long, TilingWindow> byId = new java.util.HashMap<>();
+                for (TilingWindow window : desktop.frontWindows()) byId.put(window.id(), window);
+                List<ControlBarFront.FoldTab> out = new ArrayList<>(tabs.size());
+                for (com.termux.app.tiling.KeyboardFold.Tab tab : tabs) {
+                    TilingWindow window = byId.get(tab.windowId);
+                    if (window == null) continue;
+                    out.add(new ControlBarFront.FoldTab(tab.windowId, tab.number, window.kind(),
+                        desktop.foldTabName(tab.windowId), desktop.windowMark(tab.windowId)));
+                }
+                return out;
+            }
             @Override public boolean focusWindow(long windowId) { return desktop.focusWindow(windowId); }
             @Override public void split() { desktop.split(); }
             @Override public void newTerminal() { desktop.run(TilingInput.Command.NEW_TERMINAL); }
@@ -271,6 +310,36 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * The AI page left of Home 1 (ADR 0043), as Home's pages pill shows it: the Assistant mark
      * before 1 while it is on, lit while it is in front (#485).
      */
+    /**
+     * Every Workspace of {@code desktop} that holds a window, and the one in front, in number order,
+     * each with the most urgent state its windows wear (#488).
+     */
+    @NonNull
+    static List<ControlBarFront.Workspace> workspacesOf(@NonNull TilingDesktop desktop) {
+        int count = desktop.workspaceCount();
+        Place front = desktop.front();
+        int frontNumber = front.isHome() ? 0 : front.workspaceNumber();
+        com.termux.app.terminal.WindowStateMark[] states = new com.termux.app.terminal.WindowStateMark[count + 1];
+        for (TilingWindow window : desktop.windows()) {
+            com.termux.app.terminal.WindowStateMark mark = desktop.windowMark(window.id());
+            if (mark == com.termux.app.terminal.WindowStateMark.NONE) continue;
+            Place place = desktop.placeOfWindow(window.id());
+            if (place == null || place.isHome()) continue;
+            int number = place.workspaceNumber();
+            if (number < 1 || number > count) continue;
+            states[number] = states[number] == null ? mark
+                : com.termux.app.terminal.WindowStateMark.fold(states[number], mark);
+        }
+        List<ControlBarFront.Workspace> out = new ArrayList<>(count);
+        for (int number = 1; number <= count; number++) {
+            // The waiting (empty) Workspace shows only while it is the one in front.
+            if (number != frontNumber && !desktop.workspaceHolds(number, false)) continue;
+            out.add(new ControlBarFront.Workspace(number, states[number] == null
+                ? com.termux.app.terminal.WindowStateMark.NONE : states[number]));
+        }
+        return out;
+    }
+
     public interface AiPage {
         /** Whether the AI page is on. */
         boolean on();
@@ -1051,10 +1120,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         TilingWindow main = mDesktop.frontMainWindow();
         return ControlBarFront.workspace(place.workspaceNumber(), main == null ? null : main.kind(),
-            windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName()).withBays(mDesktop.frontBays());
+            windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName()).withBays(mDesktop.frontBays())
+            .withWorkspaces(mDesktop.workspaces()).withFoldTabs(mDesktop.frontFoldTabs());
     }
 
     // ---- what a touch on the view asks -----------------------------------------------------------
+
+    /** A Workspace's number in the Workspaces capsule was tapped: that Workspace comes in front. */
+    @Override
+    public void onWorkspace(int number) {
+        mDesktop.goToWorkspace(number);
+    }
+
+    /** A folded window's tab in the bar was tapped (#487): its window swaps in. */
+    @Override
+    public void onFoldTab(long windowId) {
+        mDesktop.focusWindow(windowId);
+    }
 
     @Override
     public void onMark(int index) {

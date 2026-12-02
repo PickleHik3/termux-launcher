@@ -172,13 +172,21 @@ public class ControlBarViewTest {
         return firstMarkLeft() + index * 30f + 14f;
     }
 
-    /** The badge (side 6, then 8 + number + 6 + icon 17 + 10) and 6dp of air. */
+    /**
+     * The Workspaces capsule (side 6, the plate 3 in), then on the plate the front's number between
+     * its pads (7 each): the first pip starts there (decision 6).
+     */
     private float firstMarkLeft() {
         android.graphics.Paint text = new android.graphics.Paint();
         text.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,
             android.graphics.Typeface.BOLD));
         text.setTextSize(15f);
-        return 6f + 8f + 17f + 10f + 6f + text.measureText("1") + 6f;
+        return 6f + PageSegments.TRACK_PAD_DP + PageSegments.PAD_DP + text.measureText("1") + PageSegments.PAD_DP;
+    }
+
+    /** On the front Workspace's number, on its plate before the pips. */
+    private float frontNumberX() {
+        return firstMarkLeft() - PageSegments.PAD_DP - 2f;
     }
 
     @Test public void aTapOnAMarkGoesToIt() {
@@ -455,7 +463,7 @@ public class ControlBarViewTest {
         assertTrue(label.length() < 40);
     }
 
-    @Test public void aWorkspacesOneRowHoldsTheChipTheMiniaturesTheToolsNavigationAndSearch() {
+    @Test public void aWorkspacesOneRowHoldsTheCapsuleWithItsPipsTheToolsNavigationAndSearch() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
@@ -463,8 +471,9 @@ public class ControlBarViewTest {
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         android.graphics.RectF marks = view.zoneBounds(ControlBarRows.Zone.MARKS);
         android.graphics.RectF tools = view.zoneBounds(ControlBarRows.Zone.TOOLS);
-        assertTrue("the miniatures start after the chip", marks.left >= badge.right);
-        assertTrue("then the tools", tools.left >= marks.left);
+        // The pips stand on the front's plate inside the Workspaces capsule (decision 6).
+        assertTrue("the pips are in the capsule", marks.left >= badge.left && marks.right <= badge.right);
+        assertTrue("then the tools", tools.left >= badge.right);
         assertTrue("no readings on a Workspace", view.zoneBounds(ControlBarRows.Zone.READING).isEmpty());
         tap(388f - 6f - 20f, 26f);
         tap(388f - 6f - 46f - 20f, 26f);
@@ -485,16 +494,17 @@ public class ControlBarViewTest {
         view.layout(0, 0, 52, 400);
     }
 
-    @Test public void aWorkspacesRailStacksThePipsAfterTheChipAtTheRowsBreadth() {
+    @Test public void aWorkspacesRailStacksThePipsInTheCapsuleAtTheToolsBreadth() {
         railOfTwoLandscapeBays();
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         android.graphics.RectF first = view.zoneBounds(ControlBarRows.Zone.MARKS);
         android.graphics.RectF tools = view.zoneBounds(ControlBarRows.Zone.TOOLS);
-        assertTrue("the pips start below the chip", first.top >= badge.bottom);
-        assertTrue("then the tools", tools.top >= first.bottom);
-        // Across the rail its inner breadth (52 less 4 + 4); a pip is as long as the pages' track.
-        assertEquals(4f, first.left, 0.01f);
-        assertEquals(48f, first.right, 0.01f);
+        assertTrue("the pips are in the capsule", first.top >= badge.top && first.bottom <= badge.bottom);
+        assertTrue("then the tools", tools.top >= badge.bottom);
+        // Across the rail the capsule is the tools' 40 wide; the plate stands 3 in from it, and a
+        // pip is as long as the pages' track.
+        assertEquals(26f - 20f + PageSegments.TRACK_PAD_DP, first.left, 0.01f);
+        assertEquals(26f + 20f - PageSegments.TRACK_PAD_DP, first.right, 0.01f);
         assertEquals(PageSegments.HEIGHT_DP, first.height(), 0.01f);
         android.graphics.Rect second = view.markCell(1);
         assertEquals("the same gap as on the row", Math.round(first.bottom + 2f), second.top);
@@ -580,6 +590,12 @@ public class ControlBarViewTest {
                 float lineCentre = -1f;
                 for (ControlBarRows.Zone zone : line) {
                     android.graphics.RectF cell = view.zoneBounds(zone);
+                    if (zone == ControlBarRows.Zone.MARKS && line.contains(ControlBarRows.Zone.PLACE)) {
+                        // A Workspace's pips stand in its capsule (decision 6).
+                        assertTrue(form + " stands the pips in the capsule",
+                            view.zoneBounds(ControlBarRows.Zone.PLACE).contains(cell));
+                        continue;
+                    }
                     assertTrue(form + " draws " + zone, !cell.isEmpty());
                     float along = form.isRail() ? cell.centerY() : cell.centerX();
                     assertTrue(form + ": " + zone + " after the zone before it", along > last);
@@ -589,10 +605,16 @@ public class ControlBarViewTest {
                 assertTrue(form + ": each line below the one before", lineCentre > lastLine);
                 lastLine = lineCentre;
             }
-            // What the form leaves out is not drawn.
+            // What the form leaves out is not drawn; a Workspace's pips stand inside its capsule.
             for (ControlBarRows.Zone zone : ControlBarRows.Zone.values()) {
                 boolean held = false;
                 for (java.util.List<ControlBarRows.Zone> line : lines) held |= line.contains(zone);
+                if (!held && zone == ControlBarRows.Zone.MARKS && lines.get(0).contains(ControlBarRows.Zone.PLACE)
+                        && !lines.get(0).contains(ControlBarRows.Zone.READING)) {
+                    assertTrue(form + " stands the pips in the capsule",
+                        view.zoneBounds(ControlBarRows.Zone.PLACE).contains(view.zoneBounds(zone)));
+                    continue;
+                }
                 if (!held) assertTrue(form + " leaves out " + zone, view.zoneBounds(zone).isEmpty());
             }
         }
@@ -617,7 +639,8 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, 96);
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertTrue(!badge.isEmpty());
-        hold(badge.centerX(), badge.centerY());
+        // The front's number on its plate (its pips hold for their windows).
+        hold(frontNumberX(), badge.centerY());
         assertEquals(Arrays.asList("place held"), heard);
 
         heard.clear();
@@ -983,10 +1006,10 @@ public class ControlBarViewTest {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
         view.layout(0, 0, 388, 96);
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
-        hold(badge.centerX(), badge.centerY());
+        hold(frontNumberX(), badge.centerY());
         hold(readingX(), readingY());
         assertEquals(Arrays.asList("place held", "reading held"), heard);
-        assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(badge.centerX(), badge.centerY()));
+        assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(frontNumberX(), badge.centerY()));
         assertEquals(ControlBarView.READING_NODE, view.virtualViewAt(readingX(), readingY()));
         assertTrue(ControlBarView.BADGE_NODE != ControlBarView.READING_NODE);
         assertTrue("the badge has no tap", !view.clickVirtualView(ControlBarView.BADGE_NODE));

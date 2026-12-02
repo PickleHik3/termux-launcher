@@ -14,11 +14,11 @@ import java.util.Map;
 /**
  * What the windows of a tiled Workspace do while the keyboard is up (#487, Settings › Workspace ›
  * When the keyboard opens). Stay in place covers them as {@link KeyboardRoom} does. Fold into
- * tabs, the default, gives the focused window the whole room above the keyboard, less a row of tabs at its
- * bottom, just above the dock; every other window becomes one tab in that row, in the Workspace's
- * order, and its frame is hidden at the size it was laid out at, so its content neither resizes
- * nor restarts. A tap on a tab focuses its window, and the fold is worked out again for the new
- * focus.
+ * tabs, the default, gives the focused window the whole room above the keyboard; every other window
+ * becomes one tab, in the Workspace's order, which the control bar shows in its own row in place of
+ * its parts (spec terl-tiling-rework, decision 7), and its frame is hidden at the size it was laid
+ * out at, so its content neither resizes nor restarts. A tap on a tab focuses its window, and the
+ * fold is worked out again for the new focus.
  *
  * <p>Pure, and worked out at every render from the layout for the room with the keyboard down:
  * nothing it answers is stored, so with the keyboard down ({@link #arrange} answers null) the
@@ -26,14 +26,9 @@ import java.util.Map;
  * between the states is the view's.
  *
  * <p>Coordinates are {@link KeyboardRoom}'s: windows along the strip, x from the strip's start and
- * y from the room's top; the tabs in the view's own, x from the view's left.
+ * y from the room's top.
  */
 public final class KeyboardFold {
-
-    /** The row of tabs' height, in dp (the board "Workspace · keyboard up"). */
-    public static final float ROW_DP = 36f;
-    /** A tab's corner radius, in dp (the board's). */
-    public static final float TAB_RADIUS_DP = 14f;
 
     private static final float EPS = 0.5f;
 
@@ -48,22 +43,26 @@ public final class KeyboardFold {
         }
     }
 
-    /** One folded window's tab: its window, its place in the Workspace from 1, and its box in the view. */
+    /** One folded window's tab: its window and its place in the Workspace, from 1. */
     public static final class Tab {
         public final long windowId;
         public final int number;
-        public final float left;
-        public final float top;
-        public final float right;
-        public final float bottom;
 
-        Tab(long windowId, int number, float left, float top, float right, float bottom) {
+        public Tab(long windowId, int number) {
             this.windowId = windowId;
             this.number = number;
-            this.left = left;
-            this.top = top;
-            this.right = right;
-            this.bottom = bottom;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof Tab)) return false;
+            Tab that = (Tab) other;
+            return windowId == that.windowId && number == that.number;
+        }
+
+        @Override
+        public int hashCode() {
+            return Long.hashCode(windowId) * 31 + number;
         }
     }
 
@@ -104,7 +103,7 @@ public final class KeyboardFold {
                                    float density) {
         if (visibleBottom >= laidHeight - EPS) return null;
         if (mode == Mode.FOLD && layout.placements.size() > 1) {
-            Arranged folded = fold(layout, focused, scroll, viewWidth, visibleBottom, gap, density);
+            Arranged folded = fold(layout, focused, scroll, viewWidth, visibleBottom);
             if (folded != null) return folded;
         }
         KeyboardRoom.Covered covered = KeyboardRoom.over(layout, focused, scroll, viewWidth, visibleBottom, gap,
@@ -115,16 +114,13 @@ public final class KeyboardFold {
 
     @Nullable
     private static Arranged fold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
-                                 float viewWidth, float visibleBottom, float gap, float density) {
+                                 float viewWidth, float visibleBottom) {
         int shown = -1;
         for (int i = 0; i < layout.placements.size(); i++) {
             if (layout.placements.get(i).windowId == focused) shown = i;
         }
         if (shown < 0) return null;
-        float row = ROW_DP * density;
-        float rowTop = visibleBottom - row;
         int count = layout.placements.size() - 1;
-        float tabWidth = Math.max(0f, (viewWidth - gap * (count - 1)) / count);
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         Map<Long, KeyboardRoom.Shown> covers = new HashMap<>();
         List<Tab> tabs = new ArrayList<>(count);
@@ -132,15 +128,14 @@ public final class KeyboardFold {
             ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
             if (i == shown) {
                 placements.add(new ScrollingLayoutPolicy.Placement(p.windowId, p.column, p.row, scroll, 0f,
-                    scroll + viewWidth, Math.max(0f, rowTop - gap)));
+                    scroll + viewWidth, Math.max(0f, visibleBottom)));
                 continue;
             }
             placements.add(p);
             // Hidden where it stands, at its own size: moved nowhere and clipped to nothing.
             covers.put(p.windowId, new KeyboardRoom.Shown(p.windowId, p.left, p.top, p.right, p.bottom, 0f, 0f,
                 0f, 0f, 0f, 0f));
-            float left = tabs.size() * (tabWidth + gap);
-            tabs.add(new Tab(p.windowId, i + 1, left, rowTop, left + tabWidth, visibleBottom));
+            tabs.add(new Tab(p.windowId, i + 1));
         }
         return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth), covers, tabs);
     }

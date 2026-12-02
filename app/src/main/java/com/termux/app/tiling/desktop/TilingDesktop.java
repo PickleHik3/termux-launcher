@@ -3084,6 +3084,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         Map<Long, TilingDesktopView.WindowFrame> liveFrames = new HashMap<>();
         Map<TilingWorkspace, Bays.State> states = new IdentityHashMap<>();
         Bays.Metrics metrics = metrics();
+        List<KeyboardFold.Tab> frontFoldTabs = Collections.emptyList();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
@@ -3116,8 +3117,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
             // Keyboard up (ADR 0048 §6): laid out for the room with it down, the focused window takes
             // the room above it and the others are covered, not resized; or, folding (#487), they
-            // fold into tabs above the dock. Worked out per render and never stored, so keyboard
-            // down gives back the layout as laid out.
+            // fold into tabs, which the bar shows in its row. Worked out per render and never stored,
+            // so keyboard down gives back the layout as laid out.
             KeyboardFold.Arranged covered = fullScreen != null ? null
                 : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
                     viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity);
@@ -3130,8 +3131,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
             page.setCovers(covered == null ? Collections.<Long, KeyboardRoom.Shown>emptyMap() : covered.covers);
-            page.setFoldTabs(covered == null ? Collections.<KeyboardFold.Tab>emptyList() : covered.tabs,
-                foldTabsOf(covered));
+            if (number == current) {
+                frontFoldTabs = covered == null ? Collections.<KeyboardFold.Tab>emptyList() : covered.tabs;
+            }
             // Each bay clips its own windows; the edges between them carry the handles (ADR 0048).
             // Folded, the focused window stands over every bay.
             boolean bayed = fullScreen == null && maxed == layout && (covered == null || !covered.folded());
@@ -3169,6 +3171,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 }
             }
         }
+        mFrontFoldTabs = frontFoldTabs;
         mBays.clear();
         mBays.putAll(states);
         mView.keepPages(liveLevels);
@@ -3560,16 +3563,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return tabs;
     }
 
-    /** The folded windows' tabs (#487), each named as its header tab is; empty when nothing folds. */
+    /** The folded windows' tabs (#487) of the Workspace in front, as the last render left them. */
+    @NonNull private List<KeyboardFold.Tab> mFrontFoldTabs = Collections.emptyList();
+
+    /**
+     * The folded windows' tabs (#487) of the Workspace in front while the keyboard is up with Fold
+     * into tabs, in the Workspace's order; empty otherwise. The control bar shows them in its row.
+     */
     @NonNull
-    private Map<Long, TilingTabStrip.Tab> foldTabsOf(@Nullable KeyboardFold.Arranged arranged) {
-        if (arranged == null || !arranged.folded()) return Collections.emptyMap();
-        Map<Long, TilingTabStrip.Tab> tabs = new HashMap<>();
-        for (KeyboardFold.Tab tab : arranged.tabs) {
-            TilingWindow window = mStack.window(tab.windowId);
-            if (window != null) tabs.put(tab.windowId, headerTab(window));
-        }
-        return tabs;
+    public List<KeyboardFold.Tab> frontFoldTabs() {
+        return mDestroyed || !isWorkspaceInFront() ? Collections.<KeyboardFold.Tab>emptyList() : mFrontFoldTabs;
+    }
+
+    /** Window {@code windowId}'s name on its folded tab, as its header tab says it; null for none. */
+    @Nullable
+    public String foldTabName(long windowId) {
+        TilingWindow window = mStack.window(windowId);
+        return window == null ? null : headerTab(window).name;
     }
 
     /**
@@ -3655,29 +3665,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (!mDestroyed) render();
     }
 
-    /**
-     * The top, in screen px, of the folded window tabs (#487) standing over the bar and the
-     * keyboard in the Workspace in front; NaN when none shows (Home in front, keyboard down).
-     */
-    public float foldTabsTopOnScreen() {
-        if (mDestroyed || !isWorkspaceInFront() || !mView.hasPage(currentLevel())) return Float.NaN;
-        return mView.pageAt(currentLevel()).foldTabsTopOnScreen(mFoldTabsAt);
-    }
-
-    /** {@link #foldTabsTopOnScreen}'s scratch. */
-    private final int[] mFoldTabsAt = new int[2];
-
     /** The keyboard's height the running move travels over, px; 0 at rest. */
     private int mKeyboardMoveTravelPx;
 
     /**
-     * One frame of the keyboard's move: the row of tabs stands {@code riseLeftPx} below its place
-     * at the keyboard-up rest, on the keyboard's top ({@code KeyboardMove#riseLeftPx}).
+     * One frame of the keyboard's move ({@code KeyboardMove#riseLeftPx}): the windows' visible
+     * bottom follows the keyboard's top.
      */
     public void keyboardMoveFrame(float riseLeftPx) {
         if (mDestroyed || !mView.hasPage(currentLevel())) return;
         TilingDesktopView.Page page = mView.pageAt(currentLevel());
-        page.setFoldRowOffset(Math.max(0f, riseLeftPx));
         // Every window's visible bottom, strips and slivers included, ends on the keyboard's top:
         // a clip, drawn, never a layout (KeyboardMove#keyboardTopPx over the held room).
         page.setKeyboardEdge(com.termux.app.controlbar.KeyboardMove.keyboardTopPx(mRoom.bottom,
@@ -3689,7 +3686,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return;
         if (mView.hasPage(currentLevel())) {
             TilingDesktopView.Page page = mView.pageAt(currentLevel());
-            page.setFoldRowOffset(0f);
             page.setKeyboardEdge(Float.NaN);
         }
         mKeyboardMoveTravelPx = 0;

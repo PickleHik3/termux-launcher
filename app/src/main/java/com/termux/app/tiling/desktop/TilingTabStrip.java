@@ -117,7 +117,7 @@ final class TilingTabStrip {
     static final float LABEL_PAD_DP = 8f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
-    /** The keyboard fold row's capsule ground (KeyboardFoldRow); the tab capsules follow the look instead. */
+    /** The ground an edge's alpha is measured against; the tab capsules follow the look instead. */
     static final int CAPSULE_SURFACE_ALPHA = 0xD9;
     /** The shown tab's accent tint over that ground: with its label's contrast, all that marks it. */
     static final int SELECTED_ALPHA = 0x66;

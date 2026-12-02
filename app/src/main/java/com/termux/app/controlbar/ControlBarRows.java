@@ -67,7 +67,12 @@ public final class ControlBarRows {
         /** Navigation mode. */
         NAVIGATION,
         /** Search. */
-        SEARCH
+        SEARCH,
+        /**
+         * The folded windows' tabs (#487): with the keyboard up and Fold into tabs, they take the
+         * Workspace's row whole and its other parts step aside.
+         */
+        FOLD_TABS
     }
 
     private static final List<List<Zone>> TWO_ROW_LINES = Collections.unmodifiableList(Arrays.asList(
@@ -85,13 +90,26 @@ public final class ControlBarRows {
         Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.NAVIGATION,
             Zone.SEARCH)));
     /**
-     * A Workspace's one row (spec "The tiling wall"), and its rail with the same stacked: the chip,
-     * the window pips right after it, the tools, navigation and search; no readings (Android's
-     * own bar shows them).
+     * A Workspace's one row (spec "The tiling wall"), and its rail with the same stacked: the
+     * Workspaces capsule (its window pips on the front's plate, {@link WorkspaceCapsule}), the
+     * tools, navigation and search; no readings (Android's own bar shows them).
      */
     private static final List<List<Zone>> WORKSPACE_ROW_LINES = Collections.singletonList(
-        Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.MARKS, Zone.TOOLS, Zone.NAVIGATION,
-            Zone.SEARCH)));
+        Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.NAVIGATION, Zone.SEARCH)));
+    /** A Workspace's row while its windows are folded into tabs (#487): the tabs alone. */
+    private static final List<List<Zone>> FOLD_LINES = Collections.singletonList(
+        Collections.singletonList(Zone.FOLD_TABS));
+
+    /**
+     * {@link #lines(ControlBarForm, boolean, boolean, boolean)} for {@code rows}: a Workspace whose
+     * windows are folded into tabs (#487) holds the tabs alone, in a row or down the rail.
+     */
+    @NonNull
+    public static List<List<Zone>> lines(@NonNull ControlBarRows rows, @NonNull ControlBarForm form, boolean reading,
+                                         boolean statusInDock) {
+        if (rows.folded()) return FOLD_LINES;
+        return lines(form, reading, rows.home, statusInDock);
+    }
 
     /**
      * The zones {@code form} holds, a line each, in order: a row's from left to right, the rail's
@@ -224,6 +242,18 @@ public final class ControlBarRows {
      * filled (#486); null on Home or a front without bays.
      */
     @Nullable public final TileMiniature tiles;
+    /** Every Workspace that exists, the one in front included, in number order; empty on Home. */
+    @NonNull public final List<ControlBarFront.Workspace> workspaces;
+    /** The first window whose pip shows ({@link WorkspaceCapsule#firstPip}); 0 on Home. */
+    public final int pipFirst;
+    /** How many pips show (at most {@link WorkspaceCapsule#MOST_PIPS}); every mark on Home. */
+    public final int pipCount;
+    /** The windows the "+n" counts; 0 for none. */
+    public final int hiddenPips;
+    /** The most urgent state among the windows the "+n" counts (#488). */
+    @NonNull public final WindowStateMark hiddenState;
+    /** The folded windows' tabs (#487); empty while nothing is folded and on Home. */
+    @NonNull public final List<ControlBarFront.FoldTab> foldTabs;
     /** The tools for what is in front, before {@link #trailing}. */
     @NonNull public final List<ControlBarTool> tools;
     /** {@link #TRAILING}. */
@@ -243,6 +273,34 @@ public final class ControlBarRows {
     private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
                            @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
                            @NonNull List<ControlBarTool> tools) {
+        this(home, workspaceNumber, badgeKind, placeName, marks, tiles, tools,
+            Collections.<ControlBarFront.Workspace>emptyList(), Collections.<ControlBarFront.FoldTab>emptyList());
+    }
+
+    private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
+                           @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
+                           @NonNull List<ControlBarTool> tools, @NonNull List<ControlBarFront.Workspace> workspaces,
+                           @NonNull List<ControlBarFront.FoldTab> foldTabs) {
+        this.workspaces = workspaces;
+        this.foldTabs = foldTabs;
+        if (home) {
+            pipFirst = 0;
+            pipCount = marks.size();
+            hiddenPips = 0;
+            hiddenState = WindowStateMark.NONE;
+        } else {
+            int lit = -1;
+            for (int i = 0; i < marks.size(); i++) if (marks.get(i).lit) lit = i;
+            pipFirst = WorkspaceCapsule.firstPip(marks.size(), lit);
+            pipCount = WorkspaceCapsule.shownPips(marks.size());
+            hiddenPips = WorkspaceCapsule.hiddenPips(marks.size());
+            WindowStateMark hidden = WindowStateMark.NONE;
+            for (int i = 0; i < marks.size(); i++) {
+                if (i >= pipFirst && i < pipFirst + pipCount) continue;
+                hidden = WindowStateMark.fold(hidden, marks.get(i).state);
+            }
+            hiddenState = hidden;
+        }
         this.tiles = tiles;
         this.placeName = placeName;
         this.home = home;
@@ -264,7 +322,7 @@ public final class ControlBarRows {
         first.add(tool);
         for (ControlBarTool other : tools) if (other != tool) first.add(other);
         return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, tiles,
-            Collections.unmodifiableList(first));
+            Collections.unmodifiableList(first), workspaces, foldTabs);
     }
 
     @NonNull
@@ -333,7 +391,7 @@ public final class ControlBarRows {
         // With no window focused the first one's tools stand, as focus falls there.
         if (focusedKind == null && !front.windows.isEmpty()) focusedKind = front.windows.get(0).kind;
         return new ControlBarRows(false, front.workspaceNumber, front.mainKind, front.workspaceName,
-            marks, tiles, toolsFor(focusedKind, stored));
+            marks, tiles, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs);
     }
 
     /**
@@ -362,6 +420,17 @@ public final class ControlBarRows {
         return n;
     }
 
+    /** Whether the Workspace's windows are folded into tabs (#487): its row holds the tabs alone. */
+    public boolean folded() {
+        return !home && !foldTabs.isEmpty();
+    }
+
+    /** The index in {@link #workspaces} of the Workspace in front, or -1 when it is not listed. */
+    public int frontWorkspaceIndex() {
+        for (int i = 0; i < workspaces.size(); i++) if (workspaces.get(i).number == workspaceNumber) return i;
+        return -1;
+    }
+
     /** The lit mark's index, or -1. */
     public int litIndex() {
         for (int i = 0; i < marks.size(); i++) if (marks.get(i).lit) return i;
@@ -374,11 +443,12 @@ public final class ControlBarRows {
         ControlBarRows that = (ControlBarRows) other;
         return home == that.home && workspaceNumber == that.workspaceNumber
             && badgeKind == that.badgeKind && java.util.Objects.equals(placeName, that.placeName)
-            && marks.equals(that.marks) && tools.equals(that.tools) && Objects.equals(tiles, that.tiles);
+            && marks.equals(that.marks) && tools.equals(that.tools) && Objects.equals(tiles, that.tiles)
+            && workspaces.equals(that.workspaces) && foldTabs.equals(that.foldTabs);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(home, workspaceNumber, badgeKind, placeName, marks, tools);
+        return Objects.hash(home, workspaceNumber, badgeKind, placeName, marks, tools, workspaces, foldTabs);
     }
 }
