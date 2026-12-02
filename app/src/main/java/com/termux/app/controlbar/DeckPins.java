@@ -224,6 +224,7 @@ public final class DeckPins {
         copy.tintOverrideEnabled = folder.tintOverrideEnabled;
         copy.tintColor = folder.tintColor;
         copy.drawerAnchor = folder.drawerAnchor;
+        copy.dockOnly = folder.dockOnly;
         copy.apps.addAll(folder.apps);
         return copy;
     }
