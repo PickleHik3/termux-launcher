@@ -2592,6 +2592,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Shows the page's own Floats ({@code floats}, in {@code room}), over its tiles. */
         void setFloats(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
             mFloats.set(floats, room);
+            applyCrowd();
+        }
+
+        /** Tells each window whether it shares the page: only a window whose answer changed restyles. */
+        private void applyCrowd() {
+            boolean crowded = FocusRim.crowded(mFrames.size() + mFloats.mFrames.size());
+            for (WindowFrame frame : mFrames.values()) frame.setCrowded(crowded);
+            for (FloatFrame floating : mFloats.mFrames.values()) floating.setCrowded(crowded);
         }
 
         /** Where the windows stand: the room inside the page's air ({@link #setRoom}), in the page's coordinates. */
@@ -2801,6 +2809,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (WindowFrame frame : dropped) mStrip.removeView(frame);
             mFrames.clear();
             mFrames.putAll(keep);
+            applyCrowd();
             LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
             int stripWidth = (int) Math.ceil(layout.stripWidth);
             int stripHeight = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -3109,6 +3118,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private boolean mRimLaid;
+        /** Two or more windows share the Workspace: the focused one's rim is the focus cue ({@link FocusRim}). */
+        private boolean mCrowded;
+
+        /** Only a change of the count restyles the rim; a focus change restyles the two windows involved. */
+        void setCrowded(boolean crowded) {
+            if (mCrowded == crowded) return;
+            mCrowded = crowded;
+            if (mFocused) applyRim();
+        }
+
+        private int focusRimColour() {
+            int colour = WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
+            return androidx.core.graphics.ColorUtils.setAlphaComponent(colour,
+                FocusRim.alpha(mFocused, mCrowded, colour));
+        }
         /** A Float's content has no rim of its own (the Float wears it); this is its focus, for the dim. */
         private boolean mDimFocus;
 
@@ -3119,9 +3143,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private void applyRim() {
-            int width = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
-            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT
-                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+            int width = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
+            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT : focusRimColour());
             mRimLaid = true;
         }
 
@@ -3419,10 +3442,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void prepareDragBox(int reachPx) {
             mDragGround.setColor(dragGroundColour());
             mLiveReach = Math.max(0, reachPx);
-            int rim = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
+            int rim = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
             mDragRim.setStrokeWidth(rim);
-            mDragRim.setColor(rim == 0 ? Color.TRANSPARENT
-                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+            mDragRim.setColor(rim == 0 ? Color.TRANSPARENT : focusRimColour());
         }
 
         /**
@@ -3836,9 +3858,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private void applyFloatRim() {
-            int width = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
+            int width = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
+            int colour = WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
             mRim.setStroke(width, width == 0 ? Color.TRANSPARENT
-                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+                : androidx.core.graphics.ColorUtils.setAlphaComponent(colour,
+                    FocusRim.alpha(mFocused, mCrowded, colour)));
+        }
+
+        private boolean mCrowded;
+
+        void setCrowded(boolean crowded) {
+            if (mCrowded == crowded) return;
+            mCrowded = crowded;
+            if (mFocused) applyFloatRim();
         }
 
         /** Stands at {@code spec}'s box in {@code room}; nothing is set that is already so. */
