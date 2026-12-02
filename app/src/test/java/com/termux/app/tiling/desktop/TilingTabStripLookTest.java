@@ -153,6 +153,73 @@ public class TilingTabStripLookTest {
         assertEquals(600, slot.right);
     }
 
+    private static TilingTabStrip recording(java.util.List<Long> pressed, java.util.List<Long> torn) {
+        View host = new View(ApplicationProvider.getApplicationContext());
+        TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
+            @Override public void onTabPressed(long windowId) { pressed.add(windowId); }
+            @Override public void onTabHeld(long windowId, float rawX, float rawY) { torn.add(windowId); }
+            @Override public void onGripHeld(long shownId, float rawX, float rawY) { }
+            @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
+                                           @NonNull Rect anchor) { }
+            @Override public void onTabMove(long windowId, int step) { }
+            @Override public void onTabDetach(long windowId) { }
+        }, 0xFFFFFFFF, 0xFF3366CC);
+        host.layout(0, 0, 400, 200);
+        return strip;
+    }
+
+    private static boolean touch(TilingTabStrip strip, int action, float x, float y) {
+        android.view.MotionEvent ev = android.view.MotionEvent.obtain(0L, 0L, action, x, y, 0);
+        try {
+            return strip.onTouch(ev);
+        } finally {
+            ev.recycle();
+        }
+    }
+
+    @Test public void tabRemovedDuringSlideCancelsGesture() {
+        java.util.List<Long> pressed = new java.util.ArrayList<>();
+        java.util.List<Long> torn = new java.util.ArrayList<>();
+        TilingTabStrip strip = recording(pressed, torn);
+        strip.set(tabs("a", "b", "c"), 1, false);
+        Rect last = new Rect();
+        strip.tabBounds(2, last);
+        float y = strip.barBox().centerY();
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, last.exactCenterX(), y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, last.exactCenterX() - 30f, y);
+        // The dragged tab's window closes under the finger.
+        strip.set(tabs("a", "b"), 1, false);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, last.exactCenterX() - 30f, y + 60f);
+        touch(strip, android.view.MotionEvent.ACTION_UP, last.exactCenterX() - 30f, y + 60f);
+        assertTrue("nothing is carried", torn.isEmpty());
+        assertTrue("nothing is pressed", pressed.isEmpty());
+    }
+
+    @Test public void overflowTabCanBeReachedByTouch() {
+        java.util.List<Long> pressed = new java.util.ArrayList<>();
+        java.util.List<Long> torn = new java.util.ArrayList<>();
+        TilingTabStrip strip = recording(pressed, torn);
+        String[] names = new String[14];
+        for (int i = 0; i < names.length; i++) names[i] = "t" + i;
+        strip.set(tabs(names), 1, false);
+        Rect last = new Rect();
+        strip.tabBounds(13, last);
+        assertTrue("the last tab is off the row at first", last.isEmpty() || last.width() < 4);
+        float y = strip.barBox().centerY();
+        Rect first = new Rect();
+        strip.tabBounds(0, first);
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f, y);
+        for (int i = 0; i < 400; i++) strip.edgeScrollStep();
+        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 350f, y);
+        assertTrue("the row scrolled", strip.scrollPx() > 0f);
+        strip.tabBounds(13, last);
+        assertFalse("the last tab is in view", last.isEmpty());
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, last.exactCenterX(), y);
+        touch(strip, android.view.MotionEvent.ACTION_UP, last.exactCenterX(), y);
+        assertEquals(java.util.Collections.singletonList(14L), pressed);
+    }
+
     @Test public void theHairlineReadsAsBeforeAtFullGroundAndThinsBelowIt() {
         assertTrue(TilingTabStrip.edgeAlpha(0xD9) == 0x40);
         assertTrue("full opacity draws 0x40", TilingTabStrip.edgeAlpha(255) == 0x40);

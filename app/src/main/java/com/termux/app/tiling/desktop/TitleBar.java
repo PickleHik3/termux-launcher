@@ -135,9 +135,15 @@ final class TitleBar {
         return Math.max(0f, pillTouch.left - ROOM_GAP_DP * density - leadPx);
     }
 
+    /** A row of {@code count} buttons' width, px. */
+    static float buttonsWidthPx(float density, int count) {
+        int n = Math.max(1, count);
+        return n * BUTTON_DP * density + (n - 1) * BUTTON_GAP_DP * density;
+    }
+
     /** The four buttons' row width, px. */
     static float buttonsWidthPx(float density) {
-        return BUTTONS * BUTTON_DP * density + (BUTTONS - 1) * BUTTON_GAP_DP * density;
+        return buttonsWidthPx(density, BUTTONS);
     }
 
     /**
@@ -146,7 +152,14 @@ final class TitleBar {
      */
     @NonNull
     static Box buttons(float width, @NonNull Box bar, @NonNull Box pill, float density, boolean atBottom) {
-        float w = buttonsWidthPx(density);
+        return buttons(width, bar, pill, density, atBottom, BUTTONS);
+    }
+
+    /** The {@code count} buttons a window offers, placed as {@link #buttons(float, Box, Box, float, boolean)}. */
+    @NonNull
+    static Box buttons(float width, @NonNull Box bar, @NonNull Box pill, float density, boolean atBottom,
+                       int count) {
+        float w = buttonsWidthPx(density, count);
         float right = pill.right;
         float left = right - w;
         if (left < 0f && w <= Math.max(0f, width)) {
@@ -200,5 +213,37 @@ final class TitleBar {
         if (from < 0 || from >= count || slot < 0 || slot > count) return null;
         if (slot == from || slot == from + 1) return null;
         return slot < from ? new int[] {slot, 1} : new int[] {slot - 1, 0};
+    }
+
+    /** How far from the tab row's ends a sliding finger starts to scroll it, in dp. */
+    static final float EDGE_SCROLL_ZONE_DP = 28f;
+    /** The most the row scrolls in one step, in dp (at the row's very end). */
+    static final float EDGE_SCROLL_STEP_DP = 6f;
+
+    /**
+     * How far a tab row scrolls this step for a finger at {@code x} (the frame's) over a row from
+     * {@code rowLeft} to {@code rowRight}: negative toward the left end, positive toward the right,
+     * 0 in the middle; faster the closer to (or past) the end.
+     */
+    static float edgeScrollStepPx(float x, float rowLeft, float rowRight, float density) {
+        float zone = Math.min(EDGE_SCROLL_ZONE_DP * density, Math.max(0f, (rowRight - rowLeft) / 2f));
+        if (zone <= 0f) return 0f;
+        float max = EDGE_SCROLL_STEP_DP * density;
+        if (x < rowLeft + zone) return -max * Math.min(1f, (rowLeft + zone - x) / zone);
+        if (x > rowRight - zone) return max * Math.min(1f, (x - (rowRight - zone)) / zone);
+        return 0f;
+    }
+
+    /**
+     * The one-shot grow of the buttons' slab {@code to} out of the pill {@code from}: its scale
+     * about the slab's top left, then the shift of that corner to the pill's, as
+     * {@code {scaleX, scaleY, translateX, translateY}}; the slab starts here and eases to
+     * {@code {1, 1, 0, 0}}.
+     */
+    @NonNull
+    static float[] growFrom(@NonNull Box from, @NonNull Box to) {
+        float sx = to.width() > 0f ? Math.max(0f, Math.min(1f, from.width() / to.width())) : 1f;
+        float sy = to.height() > 0f ? Math.max(0f, Math.min(1f, from.height() / to.height())) : 1f;
+        return new float[] {sx, sy, from.left - to.left, from.top - to.top};
     }
 }

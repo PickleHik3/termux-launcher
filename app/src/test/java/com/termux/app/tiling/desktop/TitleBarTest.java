@@ -134,4 +134,26 @@ public class TitleBarTest {
         assertArrayEquals(new int[] {1, 0}, TitleBar.reorder(0, 2, 3));
         assertNull(TitleBar.reorder(0, 5, 3));
     }
+
+    @Test public void aFingerNearARowEndScrollsItTowardThatEnd() {
+        assertEquals(0f, TitleBar.edgeScrollStepPx(200f, 10f, 390f, D), 0f);
+        assertTrue(TitleBar.edgeScrollStepPx(20f, 10f, 390f, D) < 0f);
+        assertTrue(TitleBar.edgeScrollStepPx(380f, 10f, 390f, D) > 0f);
+        assertEquals("past the end it is fastest", TitleBar.EDGE_SCROLL_STEP_DP * D,
+            TitleBar.edgeScrollStepPx(500f, 10f, 390f, D), 0.001f);
+        assertTrue("closer is faster", TitleBar.edgeScrollStepPx(385f, 10f, 390f, D)
+            > TitleBar.edgeScrollStepPx(350f, 10f, 390f, D));
+    }
+
+    @Test public void theButtonsGrowOutOfThePillsBox() {
+        TitleBar.Box pill = new TitleBar.Box(300f, 15f, 348f, 27f);
+        TitleBar.Box slab = new TitleBar.Box(200f, 40f, 400f, 92f);
+        float[] g = TitleBar.growFrom(pill, slab);
+        assertEquals(48f / 200f, g[0], 0.0001f);
+        assertEquals(12f / 52f, g[1], 0.0001f);
+        // Scaled about the slab's corner and shifted, the slab covers the pill.
+        assertEquals(pill.left, slab.left + g[2], 0.001f);
+        assertEquals(pill.top, slab.top + g[3], 0.001f);
+        assertEquals(pill.right, slab.left + g[2] + slab.width() * g[0], 0.001f);
+    }
 }

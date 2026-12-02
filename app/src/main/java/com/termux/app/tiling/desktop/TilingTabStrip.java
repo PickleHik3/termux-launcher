@@ -224,9 +224,16 @@ final class TilingTabStrip {
     private boolean mSliding;
     private float mSlideDx;
     private float mSlideDy;
+    /** The window the touch went down on, so a change of the tabs under the finger finds it again. */
+    private long mDownWindow = TilingStack.NO_WINDOW;
+    /** The row's scroll as the touch went down, and the finger's frame x now: a scrolled row carries the tab. */
+    private float mDownScroll;
+    private float mFingerX;
+    private boolean mEdgePosted;
     private boolean mHeld;
     private boolean mMoved;
     private final Runnable mHold = this::onHold;
+    private final Runnable mEdgeScroll = this::edgeScrollStep;
     @Nullable private WindowButtons mButtons;
 
     TilingTabStrip(@NonNull View host, @NonNull Listener listener, int ink, int accent) {
@@ -285,6 +292,7 @@ final class TilingTabStrip {
         if (!tabsChanged && shown == mShown && maximised == mMaximised) return false;
         mMaximised = maximised;
         if (tabsChanged) {
+            followGestureInto(tabs);
             mTabs.clear();
             mTabs.addAll(tabs);
             mIcons.clear();
@@ -300,6 +308,30 @@ final class TilingTabStrip {
         }
         mLaidWidth = -1;
         return true;
+    }
+
+    /**
+     * The tabs are about to become {@code next} under a finger that went down on a tab: the touch
+     * follows its window to its new index, or ends where the window left (nothing is carried, slid
+     * or pressed for the rest of that touch).
+     */
+    private void followGestureInto(@NonNull List<Tab> next) {
+        if (mDownOn != ON_TAB) return;
+        int found = -1;
+        for (int i = 0; i < next.size(); i++) if (next.get(i).windowId == mDownWindow) found = i;
+        if (found >= 0) {
+            mDownIndex = found;
+            return;
+        }
+        mHost.removeCallbacks(mHold);
+        mHost.removeCallbacks(mEdgeScroll);
+        mEdgePosted = false;
+        mSliding = false;
+        mSlideDx = 0f;
+        mSlideDy = 0f;
+        mHeld = true;
+        mDownIndex = -1;
+        mDownWindow = TilingStack.NO_WINDOW;
     }
 
     /** The frame gained or lost focus: the pill's colour follows. True when it changed. */
@@ -674,6 +706,12 @@ final class TilingTabStrip {
                 mHost.removeCallbacks(mHold);
                 mDownOn = partAt(mDownX, mCursorHit);
                 mDownIndex = mCursorHit[0];
+                mDownWindow = mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()
+                    ? mTabs.get(mDownIndex).windowId : TilingStack.NO_WINDOW;
+                mDownScroll = mScroll;
+                mFingerX = mDownX;
+                mHost.removeCallbacks(mEdgeScroll);
+                mEdgePosted = false;
                 if (mDownOn == ON_TAB || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
                 return true;
             }
@@ -695,16 +733,20 @@ final class TilingTabStrip {
                     mSliding = true;
                     if (mHost.getParent() != null) mHost.getParent().requestDisallowInterceptTouchEvent(true);
                 }
-                if (mSliding) {
+                if (mSliding && mDownIndex >= 0 && mDownIndex < mTabs.size()) {
                     if (TitleBar.tears(dy, TitleBar.tearPx(mDensity))) {
                         // Pulled off its row: the tab tears away into a carry.
                         long window = mTabs.get(mDownIndex).windowId;
                         mSliding = false;
                         mHeld = true;
+                        mHost.removeCallbacks(mEdgeScroll);
+                        mEdgePosted = false;
                         mListener.onTabHeld(window, ev.getRawX(), ev.getRawY());
                     } else {
-                        mSlideDx = dx;
+                        mFingerX = ev.getX();
+                        mSlideDx = dx + (mScroll - mDownScroll);
                         mSlideDy = dy;
+                        postEdgeScroll();
                     }
                     mHost.invalidate();
                 }
@@ -713,6 +755,8 @@ final class TilingTabStrip {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 mHost.removeCallbacks(mHold);
+                mHost.removeCallbacks(mEdgeScroll);
+                mEdgePosted = false;
                 boolean up = ev.getActionMasked() == MotionEvent.ACTION_UP;
                 int on = mDownOn;
                 int index = mDownIndex;
@@ -740,6 +784,33 @@ final class TilingTabStrip {
             default:
                 return true;
         }
+    }
+
+    /** A finger sliding a tab near an end of an overflowing row scrolls it, until it moves away or lifts. */
+    private void postEdgeScroll() {
+        if (mEdgePosted || mFit == null) return;
+        if (TitleBar.edgeScrollStepPx(mFingerX, mLead, mLead + mRoom, mDensity) == 0f) return;
+        mEdgePosted = true;
+        mHost.postOnAnimation(mEdgeScroll);
+    }
+
+    /** One step of that scroll; the tab stays under the finger. Package-private for tests. */
+    void edgeScrollStep() {
+        mEdgePosted = false;
+        TabStripLayout.Tabs fit = mFit;
+        if (!mSliding || fit == null) return;
+        float step = TitleBar.edgeScrollStepPx(mFingerX, mLead, mLead + mRoom, mDensity);
+        float next = TabStripLayout.clampScroll(fit, mRoom, mScroll + step);
+        if (step == 0f || next == mScroll) return;
+        mScroll = next;
+        mSlideDx = (mFingerX - mDownX) + (mScroll - mDownScroll);
+        mHost.invalidate();
+        postEdgeScroll();
+    }
+
+    /** The row's scroll, px, for tests. */
+    float scrollPx() {
+        return mScroll;
     }
 
     /** The insertion slot the sliding tab's middle stands over now. */
@@ -824,6 +895,8 @@ final class TilingTabStrip {
     /** The bar leaves its frame: no hold, slide or floating button outlives it. */
     void release() {
         mHost.removeCallbacks(mHold);
+        mHost.removeCallbacks(mEdgeScroll);
+        mEdgePosted = false;
         if (mButtons != null) mButtons.dismiss();
         mCardOpen = false;
         mSliding = false;
