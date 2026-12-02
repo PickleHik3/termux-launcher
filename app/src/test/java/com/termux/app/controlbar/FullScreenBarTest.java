@@ -86,4 +86,14 @@ public class FullScreenBarTest {
         assertFalse(bar.enter());
         assertEquals(FullScreenBar.Mode.RAISED, bar.mode());
     }
+
+    @Test public void aRaisedBarTakesTheTouchesOnItAndNoOtherState() {
+        FullScreenBar bar = new FullScreenBar();
+        assertFalse(bar.claimsTouch(true));
+        bar.enter();
+        assertFalse(bar.claimsTouch(true));
+        bar.slideUp();
+        assertTrue(bar.claimsTouch(true));
+        assertFalse(bar.claimsTouch(false));
+    }
 }

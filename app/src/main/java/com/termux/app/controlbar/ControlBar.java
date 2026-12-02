@@ -862,14 +862,31 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         scheduleIdle();
     }
 
-    /** A touch began at screen point ({@code rawX}, {@code rawY}): outside a raised bar it drops back. */
-    public void onWindowTouchDown(float rawX, float rawY) {
-        if (mFull.mode() != FullScreenBar.Mode.RAISED) return;
+    /** Whether screen point ({@code rawX}, {@code rawY}) is on the bar as it stands now, raised or not. */
+    private boolean onBar(float rawX, float rawY) {
+        if (mView.getVisibility() != View.VISIBLE || !mView.isAttachedToWindow()) return false;
         int[] at = new int[2];
         mView.getLocationOnScreen(at);
-        boolean inside = rawX >= at[0] && rawX < at[0] + mView.getWidth()
+        return rawX >= at[0] && rawX < at[0] + mView.getWidth()
             && rawY >= at[1] && rawY < at[1] + mView.getHeight();
-        if (!inside && !keepsRaised()) dropRaised(mFull.tapOutside());
+    }
+
+    /**
+     * Whether a finger down at screen point ({@code rawX}, {@code rawY}) lands on the raised bar:
+     * that stream is the bar's whole, ahead of the window's own claims and the terminal under it.
+     */
+    public boolean raisedBarClaims(float rawX, float rawY) {
+        return mFull.claimsTouch(onBar(rawX, rawY));
+    }
+
+    /** A touch began at screen point ({@code rawX}, {@code rawY}): outside a raised bar it drops back, on it the idle time starts again. */
+    public void onWindowTouchDown(float rawX, float rawY) {
+        if (mFull.mode() != FullScreenBar.Mode.RAISED) return;
+        if (onBar(rawX, rawY)) {
+            scheduleIdle();
+            return;
+        }
+        if (!keepsRaised()) dropRaised(mFull.tapOutside());
     }
 
     private void scheduleIdle() {
