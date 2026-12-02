@@ -26,8 +26,8 @@ public final class AppMenuRowDrawable extends Drawable {
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private final float[] radii = new float[8];
-    private final float topRadius;
-    private final float bottomRadius;
+    private float topRadius;
+    private float bottomRadius;
     private boolean highlighted;
 
     public AppMenuRowDrawable(int shade, int stateLayer, float topRadius, float bottomRadius) {
@@ -35,6 +35,23 @@ public final class AppMenuRowDrawable extends Drawable {
         layer.setColor(stateLayer);
         this.topRadius = topRadius;
         this.bottomRadius = bottomRadius;
+    }
+
+    /**
+     * The radius a corner takes over the glass slab: a join corner (at most {@code joinPx}) goes
+     * square so stacked rows read as one surface with no nicks down the card's sides; the group's
+     * outer corners and a lone row's pill keep theirs.
+     */
+    static float glassRadius(float radius, float joinPx) {
+        return radius <= joinPx ? 0f : radius;
+    }
+
+    /** On glass: squares the join corners (see {@link #glassRadius}). Before first draw. */
+    void squareJoins(float joinPx) {
+        topRadius = glassRadius(topRadius, joinPx);
+        bottomRadius = glassRadius(bottomRadius, joinPx);
+        if (!rect.isEmpty()) onBoundsChange(getBounds());
+        invalidateSelf();
     }
 
     public int shade() {

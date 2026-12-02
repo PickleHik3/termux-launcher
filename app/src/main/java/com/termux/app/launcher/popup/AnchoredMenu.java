@@ -139,12 +139,13 @@ public final class AnchoredMenu {
     public PopupWindow showAppMenu(@NonNull AppMenuCard card, @NonNull Rect anchorRect,
                                    @Nullable Runnable onDismiss,
                                    @NonNull CharSequence paneTitle) {
+        boolean layered = dressAppMenu(card);
         AppMenuGeometry.Placement placement = placeAppMenu(card, anchorRect, visibleFrame());
         AppMenuCardView content = card.view;
 
-        PopupWindow popup = new PopupWindow(content, placement.windowWidth,
-            placement.windowHeight, false);
-        // No plate, no glass: the rows are the surface, and the window only holds them.
+        PopupWindow popup = newWindow(content, placement.windowWidth, placement.windowHeight,
+            layered);
+        // No plate (under Terl the card's own glass slab, ahead): the window only holds the rows.
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setElevation(0f);
         popup.setAnimationStyle(0);
@@ -203,9 +204,10 @@ public final class AnchoredMenu {
         int height = AppMenuGeometry.sideWindowHeight(card.measureContentHeight(), frame.height(),
             shadowRoom, AnchoredMenuGeometry.dp(density, AppMenuGeometry.EDGE_MARGIN_DP), scrolls);
         int width = card.width + 2 * shadowRoom;
+        boolean layered = dressAppMenu(card);
         card.view.applySide(shadowRoom, scrolls[0]);
 
-        PopupWindow popup = new PopupWindow(card.view, width, height, false);
+        PopupWindow popup = newWindow(card.view, width, height, layered);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setElevation(0f);
         popup.setAnimationStyle(0);
@@ -301,6 +303,64 @@ public final class AnchoredMenu {
         path.cubicTo(0.05f, 0.7f, 0.2f, 1.03f, 0.5f, 1.03f);
         path.cubicTo(0.7f, 1.03f, 0.85f, 1f, 1f, 1f);
         return path;
+    }
+
+    // ------------------------------------------------------------------ Terl glass
+
+    /** Whether the launcher runs Terl now. */
+    private boolean terl() {
+        return PopupGlass.terlOn(host.getContext());
+    }
+
+    /** Whether a popup opened now stands in the launcher's window layer ({@link PopupGlassPolicy}). */
+    private boolean hostedInLayer(boolean terl) {
+        return PopupGlassPolicy.hostedInLayer(terl, com.termux.app.window.WindowLayers.layerOf(host));
+    }
+
+    /** The popup's window: a view in the layer when {@code layered}, else a window of its own. */
+    @NonNull
+    private PopupWindow newWindow(@NonNull View content, int width, int height, boolean layered) {
+        return layered ? new LayerPopupWindow(host, content, width, height)
+            : new PopupWindow(content, width, height, false);
+    }
+
+    /**
+     * Under Terl the App menu stands on the Look's glass ({@link AppMenuCardView#wearGlass}), Live
+     * where it is in the layer, the solid Tint card elsewhere. Whether it stands in the layer; false
+     * with Terl off, where the card is as it always was.
+     */
+    private boolean dressAppMenu(@NonNull AppMenuCard card) {
+        boolean terl = terl();
+        boolean layered = hostedInLayer(terl);
+        if (!terl || card.view.wearsGlass()) return layered;
+        int tintBase = card.groupShades.length == 0 ? 0 : card.groupShades[0];
+        PopupGlass.Look look = popupLook(tintBase, 0);
+        PopupGlass glass = new PopupGlass(host.getContext(), host, look,
+            PopupGlassPolicy.asksLive(true, layered, look.blurDp));
+        card.view.wearGlass(glass.root());
+        return layered;
+    }
+
+    /**
+     * The sheets' glass of the Terl Look a popup wears: the theme's numbers when it carries Terl's
+     * (its corners set), else the Look read afresh; {@code minimumOpacityPercent} floors it.
+     */
+    @NonNull
+    private PopupGlass.Look popupLook(int tintBase, int minimumOpacityPercent) {
+        float corner = theme.cornerRadiusPx();
+        if (corner < 0f) {
+            PopupGlass.Look terl = PopupGlass.terlLook(host.getContext(), tintBase);
+            if (terl != null) {
+                return new PopupGlass.Look(AnchoredMenuGeometry.clamp(
+                    Math.max(terl.opacityPercent, minimumOpacityPercent), 0, 100),
+                    terl.blurDp, terl.grainPercent, terl.cornerRadiusPx, terl.tintRgb);
+            }
+            corner = 0f;
+        }
+        int opacity = AnchoredMenuGeometry.clamp(
+            Math.max(theme.opacityPercent(), minimumOpacityPercent), 0, 100);
+        return new PopupGlass.Look(opacity, theme.blurEnabled() ? theme.blurRadiusDp() : 0,
+            theme.grainPercent(), corner, theme.plateTint(tintBase));
     }
 
     /**
@@ -425,6 +485,14 @@ public final class AnchoredMenu {
             keys.getLocationOnScreen(keyboardAt);
             AnchoredMenuGeometry.standOnKeyboard(visibleFrame, keyboardAt[1],
                 keyboardAt[1] + keys.getHeight());
+        }
+        // A popup in the launcher's own layer is not resized for the system keyboard as a popup
+        // window was: it stands above the keyboard's top, which the activity passes on.
+        int imeTop = LayerPopups.imeTopInWindow(host);
+        if (imeTop != Integer.MAX_VALUE) {
+            host.getRootView().getLocationOnScreen(keyboardAt);
+            visibleFrame.bottom = Math.max(visibleFrame.top,
+                Math.min(visibleFrame.bottom, keyboardAt[1] + imeTop));
         }
         return visibleFrame;
     }
@@ -639,10 +707,28 @@ public final class AnchoredMenu {
         scrollView.addView(content, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        PopupWindow popup = new PopupWindow(host.getContext());
+        boolean terl = terl();
+        boolean layered = hostedInLayer(terl);
+        PopupWindow popup = layered
+            ? new LayerPopupWindow(host, null, desiredWidth, desiredHeight)
+            : new PopupWindow(host.getContext());
         popup.setWidth(desiredWidth);
         popup.setHeight(desiredHeight);
-        if (theme.blurEnabled() && theme.blurRadiusDp() > 0) {
+        if (terl) {
+            // Under Terl: the Look's glass, Live in the window's layer, else the solid Tint card.
+            PopupGlass.Look look = popupLook(spec.tintBase, spec.minimumOpacityPercent);
+            PopupGlass glass = new PopupGlass(host.getContext(), host, look,
+                PopupGlassPolicy.asksLive(true, layered, look.blurDp));
+            FrameLayout popupRoot = glass.root();
+            popupRoot.addView(scrollView, new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
+            float elevation = host.getResources().getDimension(
+                com.google.android.material.R.dimen.m3_comp_menu_container_elevation);
+            // In the layer the slab casts its own shadow; a window casts it for its content.
+            if (layered) popupRoot.setElevation(elevation);
+            popup.setContentView(popupRoot);
+            popup.setBackgroundDrawable(null);
+            popup.setElevation(elevation);
+        } else if (theme.blurEnabled() && theme.blurRadiusDp() > 0) {
             // The optional glass plate: a blur under a tinted medium-corner surface. The plain
             // path below is the stock menu surface.
             FrameLayout popupRoot = new FrameLayout(host.getContext());
