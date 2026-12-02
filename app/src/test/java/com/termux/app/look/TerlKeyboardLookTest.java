@@ -26,9 +26,13 @@ public class TerlKeyboardLookTest {
     @Test
     public void switchedOnTheKeyboardWearsItsOwnValues() {
         on = true;
-        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 33);
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 80);
         store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 4);
-        assertEquals(33, look.opacityPercent(71));
+        assertEquals(80, look.opacityPercent(71));
+        // Readable first: a thinner own tint is held to the floor.
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 12);
+        assertEquals(TerlGlass.READABLE_OPACITY_FLOOR_PERCENT, look.opacityPercent(71));
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 80);
         // 4 dp is kept on its nearest stop, 5 dp.
         assertEquals(5, look.blurDp(18));
         assertFalse(look.opacityFollowsDock(true));
@@ -50,7 +54,8 @@ public class TerlKeyboardLookTest {
     @Test
     public void switchedOnWithNoOwnValueTheKeyboardWearsGlobal() {
         on = true;
-        assertEquals(store.global(TerlProperty.OPACITY), look.opacityPercent(71));
+        assertEquals(Math.max(TerlGlass.READABLE_OPACITY_FLOOR_PERCENT, store.global(TerlProperty.OPACITY)),
+            look.opacityPercent(71));
         assertEquals(store.global(TerlProperty.BLUR), look.blurDp(18));
     }
 
