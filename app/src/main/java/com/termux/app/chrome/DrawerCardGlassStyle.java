@@ -107,9 +107,18 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     }
 
     private float opacity() {
-        TermuxAppSharedPreferences preferences = mHost.preferences();
-        // As AppDrawerController.prepareOverlay reads it for the plane's tint.
-        return preferences == null ? 0.5f : SheetGlass.of(preferences).tintAlpha();
+        return opacityOf(mHost.preferences() == null ? null : sheets());
+    }
+
+    /** The sheets' look as {@code AppDrawerController.prepareOverlay} reads it for the plane. */
+    @NonNull
+    private SheetLook.Look sheets() {
+        return SheetLook.sheets(mHost.preferences());
+    }
+
+    /** The switch's tint opacity from the sheets' look: the plane's number; 0.5 with no store. */
+    static float opacityOf(@Nullable SheetLook.Look sheets) {
+        return sheets == null ? 0.5f : sheets.tintAlpha();
     }
 
     /** The frost's own test ({@code WallpaperFrostPainter.applyFrost}'s {@code wanted}). */
@@ -163,8 +172,16 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     }
 
     @Override public int paneGlassTintColor() {
-        return AppDrawerSectionSwitchGlass.tint(GlassBackdropTint.colorFor(1f),
-            mHost.glassBaseColor(), opacity());
+        TermuxAppSharedPreferences preferences = mHost.preferences();
+        int base = mHost.glassBaseColor();
+        if (preferences != null) {
+            int accent = com.google.android.material.color.MaterialColors.getColor(mContext,
+                androidx.appcompat.R.attr.colorPrimary,
+                androidx.core.content.ContextCompat.getColor(mContext, com.termux.R.color.termux_primary));
+            // Under Terl the base also carries the Tint colour, as the plane's does.
+            base = sheets().tinted(mContext, GlassLook.of(preferences), base, accent);
+        }
+        return AppDrawerSectionSwitchGlass.tint(GlassBackdropTint.colorFor(1f), base, opacity());
     }
 
     @Override @Nullable public Drawable paneGlassGrainLayer() {
@@ -176,7 +193,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         TermuxAppSharedPreferences preferences = mHost.preferences();
         return preferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN
-            : SheetGlass.of(preferences).grainPercent;
+            : sheets().grainPercent;
     }
 
     @Override public boolean paneGlassRimWanted() {
@@ -221,7 +238,7 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
                                                            int graphicInk) {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         int opacityPercent = preferences == null ? Math.round(opacity() * 100f)
-            : SheetGlass.of(preferences).opacityPercent;
+            : sheets().opacityPercent;
         return mChrome.ink().widget(rootRect, body, veilColor, textInk, graphicInk,
             opacityPercent);
     }
