@@ -151,6 +151,54 @@ public class ControlBarDeckCarryTest {
         assertEquals(Arrays.asList("insert pkg.new at 2"), heard);
     }
 
+    /** A platform drag event as the system hands it to a view, at view point (x, y). */
+    private static android.view.DragEvent dragEvent(int action, float x, float y, Object local) {
+        try {
+            Class<?> permissions = Class.forName("com.android.internal.view.IDragAndDropPermissions");
+            return org.robolectric.util.ReflectionHelpers.callStaticMethod(android.view.DragEvent.class,
+                "obtain",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class, action),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, x),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class, y),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(Object.class, local),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(
+                    android.content.ClipDescription.class, null),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(
+                    android.content.ClipData.class, null),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(permissions, null),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(boolean.class, false));
+        } catch (ClassNotFoundException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test public void anAppFromTheDrawerLetGoOnTheBarIsPinnedThere() {
+        // The drawer handed its drag to Home; Home follows it as WidgetPaneController does, driving
+        // the deck through dockDrop(). Over the bar the platform tells only the bar where the
+        // finger is, so the bar must pass every point and the release on.
+        com.termux.app.launcher.widget.HomeAppDrop drop = new com.termux.app.launcher.widget.HomeAppDrop(
+            new AppRef("pkg.drawer", "pkg.drawer.Main"), "Drawer app", new ColorDrawable(0xFF000000), 48);
+        drop.follow(new com.termux.app.launcher.widget.HomeAppDrop.Follower() {
+            @Override public void moveTo(float rawX, float rawY) {
+                heard.add("over " + view.dockDrop().hoverApp(rawX, rawY));
+            }
+            @Override public boolean releaseAt(float rawX, float rawY) {
+                return view.dockDrop().dropApp(drop.app, rawX, rawY);
+            }
+        });
+        float x = slotX(1, 0.75f);
+        float y = view.contentTopPx() + deck().iconCentreY;
+        assertTrue(view.dispatchDragEvent(dragEvent(android.view.DragEvent.ACTION_DRAG_STARTED, x, y, drop)));
+        assertTrue(view.dispatchDragEvent(dragEvent(android.view.DragEvent.ACTION_DRAG_LOCATION, x, y, drop)));
+        assertTrue(view.dispatchDragEvent(dragEvent(android.view.DragEvent.ACTION_DROP, x, y, drop)));
+        assertEquals(Arrays.asList("over true", "insert pkg.drawer at 2"), heard);
+    }
+
+    @Test public void aDragThatIsNotAnAppFromTheDrawerIsNotTheBars() {
+        assertFalse(view.dispatchDragEvent(dragEvent(android.view.DragEvent.ACTION_DRAG_STARTED,
+            10f, 10f, "something else")));
+    }
+
     @Test public void farAboveTheDeckIsHomesNotTheDecks() {
         float y = rawY(deck().deckTop) - 200f;
         assertFalse(view.overDeck(rawX(slotX(1, 0.5f)), y));
