@@ -5,7 +5,9 @@ import android.graphics.Rect;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.widget.HomeAppDrop;
 import com.termux.app.notice.TerminalDress;
 
@@ -49,11 +51,24 @@ public interface DeckHost {
     default void requestUninstall(@NonNull AppRef app) {
     }
 
-    /** A tap on dock folder {@code folderId}'s tile: its apps in a popup over {@code anchor}. */
-    default void openFolder(@NonNull String folderId, @NonNull android.view.View anchor) {
+    /**
+     * A tap on dock folder {@code folderId}'s tile: its apps in a popup over {@code anchor}, which
+     * writes its changes and hands an app dragged out of it to {@code deck}.
+     */
+    default void openFolder(@NonNull String folderId, @NonNull android.view.View anchor,
+                            @NonNull DockFolderDeck deck) {
     }
 
-    /** A hold on dock folder {@code folderId}'s tile: its menu over {@code anchor}. */
-    default void holdFolder(@NonNull String folderId, @NonNull android.view.View anchor) {
+    /** A hold on dock folder {@code folderId}'s tile: its menu over {@code anchor}, writing through {@code deck}. */
+    default void holdFolder(@NonNull String folderId, @NonNull android.view.View anchor,
+                            @NonNull DockFolderDeck deck) {
+    }
+
+    /**
+     * Puts {@code app} on Home, on the page in front when it has room (a screen reader's Move to
+     * Home on a pin). False when Home could not take it.
+     */
+    default boolean placeOnHome(@NonNull LauncherAppEntry app) {
+        return false;
     }
 }

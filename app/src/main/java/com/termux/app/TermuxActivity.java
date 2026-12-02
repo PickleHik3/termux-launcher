@@ -23367,12 +23367,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
         }
 
-        @Override public void openFolder(@NonNull String folderId, @NonNull View anchor) {
-            if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderFor(anchor, folderId);
+        @Override public void openFolder(@NonNull String folderId, @NonNull View anchor,
+                                         @NonNull com.termux.app.launcher.folder.DockFolderDeck deck) {
+            if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderFor(anchor, folderId, deck);
         }
 
-        @Override public void holdFolder(@NonNull String folderId, @NonNull View anchor) {
-            if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderMenuFor(anchor, folderId);
+        @Override public void holdFolder(@NonNull String folderId, @NonNull View anchor,
+                                         @NonNull com.termux.app.launcher.folder.DockFolderDeck deck) {
+            if (mSuggestionBarView != null) {
+                mSuggestionBarView.showDockFolderMenuFor(anchor, folderId, deck);
+            }
+        }
+
+        @Override public boolean placeOnHome(
+                @NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
+            if (mWidgetPaneController == null) return false;
+            // As the App menu's Add to Home: Home comes forward and names the page.
+            if (mTilingDesktop != null) mTilingDesktop.home();
+            return mWidgetPaneController.addAppShowing(app) >= 0;
         }
 
         @Override public void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {

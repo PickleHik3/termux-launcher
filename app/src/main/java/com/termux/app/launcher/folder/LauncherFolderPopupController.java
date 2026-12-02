@@ -145,6 +145,21 @@ public final class LauncherFolderPopupController {
         current.update();
     }
 
+    /**
+     * Hides the popup's panel while an app dragged out of it is carried on by the finger that is
+     * still in its window: the window stays up and touchable, so the stream is not cancelled, and
+     * the owner dismisses it for real ({@link #dismissImmediate()}) when the finger lifts.
+     */
+    public void hideForCarry() {
+        PopupWindow current = popup;
+        View root = current == null ? null : current.getContentView();
+        if (root == null) return;
+        hiddenForDrag = true;
+        removePreDraw();
+        if (motion != null) motion.cancel();
+        root.setAlpha(0f);
+    }
+
     public void dismissImmediate() {
         PopupWindow current = popup;
         if (current == null) return;

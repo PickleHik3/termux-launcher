@@ -11,4 +11,11 @@
     <string name="dock_already_has_app">Already in the dock</string>
     <!-- An app icon dragged out of the dock onto Remove; the notice's tap puts it back. -->
     <string name="dock_item_removed">Removed from the dock</string>
+    <!-- A screen reader's actions on an app or folder on Terl's App deck: the moves a drag makes. -->
+    <string name="deck_pin_move_left">Move left</string>
+    <string name="deck_pin_move_right">Move right</string>
+    <string name="deck_pin_move_home">Move to Home</string>
+    <string name="deck_pin_remove">Remove from dock</string>
+    <!-- A screen reader's name for the App deck's last cell, which shows the next apps. -->
+    <string name="control_bar_more_apps">More apps</string>
 </resources>
