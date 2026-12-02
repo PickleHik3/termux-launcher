@@ -467,6 +467,12 @@ public final class ControlBarView extends View {
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
     @NonNull private String mWeatherMeasured = "";
+    /**
+     * The reading pill's row length its cell was last placed with, px; NaN until placed. The one
+     * glyphs object changes in place (a reading switched off or on), so a glyph change compares
+     * against this rather than a length read before it arrived.
+     */
+    private float mReadingPlacedPx = Float.NaN;
     @Nullable private ControlBarRows mRows;
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
     @NonNull private final Access mAccess;
@@ -857,7 +863,7 @@ public final class ControlBarView extends View {
 
     /**
      * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}). Redraws; the pill
-     * is placed again only when the temperature's text changes its length.
+     * is placed again only when its length moved (the temperature, a reading switched off or on).
      */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
@@ -866,12 +872,13 @@ public final class ControlBarView extends View {
         if (mReadingShown) glyphs.setValues(mValuesShown || mReadingDrawer.calm());
         if (first && mValuesWanted) place();
         String weather = glyphs.weather();
-        float before = readingRowLength(mReadingValue);
         if (!weather.equals(mWeatherMeasured)) {
             mWeatherMeasured = weather;
             mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
         }
-        if (readingRowLength(mReadingValue) != before) place();
+        // Placed again once when the pill's length moved: the temperature's text, or a reading
+        // switched off or back on (Calm's line holds only the readings that are on).
+        if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) place();
         invalidate();
     }
 
@@ -1690,6 +1697,7 @@ public final class ControlBarView extends View {
         mValuesShown = valuesFit(rows, lines, width - 2f * dp(SIDE_PAD_DP));
         mReadingDrawer.setValuePx(valuePx());
         if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
+        mReadingPlacedPx = readingRowLength(mReadingValue);
         if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);

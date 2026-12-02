@@ -901,6 +901,35 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("reading CPU", "reading WEATHER"), heard);
     }
 
+    /**
+     * Memory switched off and back on (round 1202b): the one glyphs object changes in place, and
+     * Calm's pill is placed again at its whole length, inside the bar, not left at the length it had
+     * without memory.
+     */
+    @Test public void calmPillIsPlacedAgainWhenAReadingIsSwitchedOffAndBackOn() {
+        view.setStatusStyle(true);
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(42, 60, 100, false, "21°");
+        glyphs.setShape(true, true, true, false);
+        view.setReadingGlyphs(glyphs);
+        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 96);
+        float whole = view.zoneBounds(ControlBarRows.Zone.READING).width();
+
+        glyphs.setShape(true, false, true, false);
+        view.setReadingGlyphs(glyphs);
+        float without = view.zoneBounds(ControlBarRows.Zone.READING).width();
+        assertTrue("memory off shortens the pill (" + without + " < " + whole + ")", without < whole);
+
+        glyphs.setShape(true, true, true, false);
+        view.setReadingGlyphs(glyphs);
+        android.graphics.RectF back = view.zoneBounds(ControlBarRows.Zone.READING);
+        assertEquals("memory back on restores the pill's length", whole, back.width(), 0.5f);
+        assertTrue("the pill (" + back + ") stays inside the bar", back.left >= 0f && back.right <= 388f);
+    }
+
     @Test public void holdingTheReadingSlotAsksForTheCardAndTheTapThatFollowsIsSpent() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
         view.layout(0, 0, 388, 96);
