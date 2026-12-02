@@ -17,11 +17,11 @@ public class KeyboardMoveFoldParityTest {
     private static final float EPS = 1e-3f;
 
     /**
-     * Parity: the fold read at the move's end is the fold of the keyboard-up rest, and its row of
-     * tabs, carried by what the keyboard has still to rise, stands on the keyboard's top all the way.
+     * Parity: the fold read at the move's end is the fold of the keyboard-up rest; its tabs stand
+     * in the bar's row (decision 7), which rides the keyboard itself.
      */
     @Test
-    public void theFoldTheMoveShowsIsTheUpRestsAndItsRowRidesTheKeyboard() {
+    public void theFoldTheMoveShowsIsTheUpRests() {
         float density = 2f;
         float width = 800f;
         float down = 1600f;
@@ -35,14 +35,8 @@ public class KeyboardMoveFoldParityTest {
         assertNotNull(rest);
         assertNotNull(moving);
         assertTrue(moving.folded());
-        assertEquals(rest.tabs.get(0).bottom, moving.tabs.get(0).bottom, EPS);
+        assertEquals(rest.tabs, moving.tabs);
         assertEquals(rest.layout.placements.get(0).bottom, moving.layout.placements.get(0).bottom, EPS);
-        float rowBottom = moving.tabs.get(0).bottom;
-        for (int i = 0; i <= 10; i++) {
-            float reveal = i / 10f;
-            assertEquals(KeyboardMove.roomBottomPx(reveal, down, up),
-                rowBottom + KeyboardMove.riseLeftPx(reveal, down, up), EPS);
-        }
     }
 
     private static ScrollingLayoutPolicy.Layout twoWindows(float width, float height, float gap) {

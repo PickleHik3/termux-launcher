@@ -153,6 +153,14 @@ public final class ControlBarView extends View {
         default void onMarksSlid() {
         }
 
+        /** A tap on another Workspace's number in the Workspaces capsule: go there. */
+        default void onWorkspace(int number) {
+        }
+
+        /** A tap on a folded window's tab (#487): that window swaps in. */
+        default void onFoldTab(long windowId) {
+        }
+
         /**
          * A hold anywhere else on the bar (its free room, a tool, Home's badge): Overview (#430).
          * Marks, pinned apps, the reading slot and a Workspace's badge keep holds of their own.
@@ -510,6 +518,12 @@ public final class ControlBarView extends View {
     @NonNull private final RectF mReading = new RectF();
     /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
+    /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
+    @NonNull private final WorkspaceCapsuleDrawer mCapsule;
+    /** The folded windows' tabs in the Workspace's row while the keyboard is up (#487). */
+    @NonNull private final FoldTabDrawer mFoldTabs;
+    /** The first window whose pip shows ({@link ControlBarRows#pipFirst}): a strip index plus it is a mark's. */
+    private int mPipFirst;
     @NonNull private final RectF mWorkspaceRight = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     /** The room the marks' strip has, from {@link #mStripStart}: the marks and the air after them. */
@@ -657,6 +671,12 @@ public final class ControlBarView extends View {
     private static final int TOUCH_MARK_ROW = 7;
     /** The run's next-apps cell (one row or the rail, with more pins than fit). */
     private static final int TOUCH_RUN_MORE = 8;
+    /** Another Workspace's number in the Workspaces capsule: a tap goes there. */
+    private static final int TOUCH_WORKSPACE = 9;
+    /** A folded window's tab (#487): a tap swaps its window in. */
+    private static final int TOUCH_FOLD_TAB = 10;
+    /** The Workspace or the window {@link #TOUCH_WORKSPACE} or {@link #TOUCH_FOLD_TAB} went down on. */
+    private long mTouchTarget = -1L;
     private int mTouch = TOUCH_NONE;
     private int mTouchIndex = -1;
     /** A mark's hold ran (#425): its menu opened, and a move now carries the mark. */
@@ -710,6 +730,8 @@ public final class ControlBarView extends View {
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
+        mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
+        mFoldTabs = new FoldTabDrawer(mKit, mKindIcons, mTools);
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
@@ -1190,6 +1212,8 @@ public final class ControlBarView extends View {
         mCornerPx = radiusPx;
         updateCapsuleRadii();
         invalidateOutline();
+        // The Workspaces capsule and the folded tabs nest their corners in the card's.
+        invalidate();
     }
 
     /** The band at the card's bottom Home's A–Z letters stand in (a row of the card), px; 0 for none. */
@@ -1584,8 +1608,8 @@ public final class ControlBarView extends View {
             return PlaceMorph.pagesPill(mStrip, mStripStart, mStripBandFrom, mStripBandTo,
                 mPillThumb.slotAt(now), mKit.density, track, thumb, mPillAlong);
         }
-        return PlaceMorph.windowPill(mStrip, rows.marks.size(), mStripStart, mStripBandFrom, mStripBandTo,
-            rows.litIndex(), mKit.density, track, thumb);
+        return PlaceMorph.windowPill(mStrip, rows.pipCount, mStripStart, mStripBandFrom, mStripBandTo,
+            rows.litIndex() - mPipFirst, mKit.density, track, thumb);
     }
 
     /**
@@ -1711,6 +1735,9 @@ public final class ControlBarView extends View {
         mPinnedFirst = 0;
         mWorkspaceLeft.setEmpty();
         mWorkspaceRight.setEmpty();
+        mCapsule.clear();
+        mFoldTabs.clear();
+        mPipFirst = 0;
         mCapsuleGapPx = 0f;
         mCapsuleRadiusPx = -1f;
         mPillGapPx = 0f;
@@ -1718,7 +1745,7 @@ public final class ControlBarView extends View {
         mTools.setLitInset(0f);
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
-        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(mKit.form, mReadingShown, rows.home,
+        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(rows, mKit.form, mReadingShown,
             mStatusInDock);
         // Rows share the height between the card's padding, each zone on its row's centre; Home's
         // A–Z letters, when they are a row of the card, take the band above the bottom padding.
@@ -1736,8 +1763,8 @@ public final class ControlBarView extends View {
                 float row = lineRowPx(line, tall, place, shared);
                 mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, row, dp(BADGE_HEIGHT_DP));
                 if (line.contains(ControlBarRows.Zone.READING)) {
-                    mReadingLineRoomPx = width - endGapPx(line, false, cardPad, row)
-                        - endGapPx(line, true, cardPad, row);
+                    mReadingLineRoomPx = width - endGapPx(rows, line, false, cardPad, row)
+                        - endGapPx(rows, line, true, cardPad, row);
                 }
             }
         }
@@ -1776,7 +1803,7 @@ public final class ControlBarView extends View {
             } else {
                 // Each end stands as far from the card's side as its zone does from the top.
                 placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP),
-                    endGapPx(lines.get(i), false, cardPad, row), width - endGapPx(lines.get(i), true, cardPad, row));
+                    endGapPx(rows, lines.get(i), false, cardPad, row), width - endGapPx(rows, lines.get(i), true, cardPad, row));
             }
             top += row;
         }
@@ -1841,11 +1868,14 @@ public final class ControlBarView extends View {
      * ({@link ControlBarRows.Zone#TOOLS} in two rows) has its own deck or capsules, and any other
      * zone keeps the side pad.
      */
-    private float endGapPx(@NonNull List<ControlBarRows.Zone> line, boolean last, float cardPadPx,
-                           float rowPx) {
+    private float endGapPx(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> line,
+                           boolean last, float cardPadPx, float rowPx) {
         ControlBarRows.Zone zone = line.get(last ? line.size() - 1 : 0);
         if (zone != ControlBarRows.Zone.PLACE && zone != ControlBarRows.Zone.READING) return dp(SIDE_PAD_DP);
-        return ControlBarPlacement.edgeGapPx(cardPadPx, rowPx, zoneAcrossPx(zone, dp(TOOL_DP)));
+        // A Workspace's place zone is its capsule, as tall as a tool, not the badge.
+        float across = zone == ControlBarRows.Zone.PLACE && !rows.home ? dp(TOOL_DP)
+            : zoneAcrossPx(zone, dp(TOOL_DP));
+        return ControlBarPlacement.edgeGapPx(cardPadPx, rowPx, across);
     }
 
     /** The corner the card's top is drawn with at rest, px. */
@@ -1875,6 +1905,9 @@ public final class ControlBarView extends View {
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
         mReadingDrawer.setCornerPx(pill);
+        // The Workspaces capsule and the folded tabs stand in the top corner, like the badge.
+        changed |= mCapsule.followCorner(topCornerPx(), density);
+        changed |= mFoldTabs.followCorner(topCornerPx(), density);
         if (mDeckShown) {
             float was = mDeck.radiusPx;
             followDeckCorner();
@@ -1975,6 +2008,8 @@ public final class ControlBarView extends View {
                 RectF first = new RectF();
                 stripCell(0, first);
                 return first;
+            case FOLD_TABS:
+                return mFoldTabs.cells.isEmpty() ? new RectF() : new RectF(mFoldTabs.cells.get(0));
             case TOOLS:
                 if (!mPinnedCells.isEmpty()) return new RectF(mPinnedCells.get(0));
                 for (int i = 0; i < mToolOrder.size(); i++) {
@@ -2141,6 +2176,14 @@ public final class ControlBarView extends View {
         }
         float cursor = start;
         for (int i = 0; i < fill && i < zones.size(); i++) {
+            if (zones.get(i) == ControlBarRows.Zone.PLACE && !rows.home) {
+                // The Workspaces capsule: as long as it needs, short of the tools' wanted room.
+                float room = limit - cursor - (fill < zones.size() ? fillWantPx(rows, zones.get(fill), tool) + gap : 0f);
+                float length = placeCapsule(rows, vertical, centre, tool, cursor, room);
+                cells[i] = cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, cursor, cursor + length);
+                cursor += length + gap;
+                continue;
+            }
             float length = zoneLength(rows, zones.get(i), vertical, tool);
             cells[i] = cell(vertical, centre, zones.get(i), tool, cursor, cursor + length);
             cursor += length + gap;
@@ -2163,6 +2206,12 @@ public final class ControlBarView extends View {
                     mToolOrder.add(ControlBarTool.SEARCH);
                     break;
                 case MARKS:
+                    // A Workspace's pips already stand in its capsule (decision 6); the room this
+                    // zone would fill is still the marks' row, where a sideways swipe steps.
+                    if (mCapsule.shown()) {
+                        if (i >= fill) mStripRoom = Math.max(mStripRoom, limit - mStripStart);
+                        break;
+                    }
                     // Marks run along a row (the two rows' top, a Workspace's one row) or down a
                     // Workspace's rail. Placed before the line's filling zone (a Workspace's tools), its own cell; else
                     // the room left between the zones packed from each end.
@@ -2181,10 +2230,70 @@ public final class ControlBarView extends View {
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
                     break;
+                case FOLD_TABS: {
+                    // The folded tabs take the row whole (decision 7), the tools' breadth across it.
+                    RectF across = cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, start, end);
+                    float from = vertical ? across.left : across.top;
+                    float to = vertical ? across.right : across.bottom;
+                    mFoldTabs.place(rows.foldTabs, vertical, start, end, from, to, gap, start,
+                        acrossInset(vertical, from, to));
+                    break;
+                }
                 default:
                     break;
             }
         }
+    }
+
+    /** The room between the card's outline and a part from {@code from} to {@code to} across its line. */
+    private float acrossInset(boolean vertical, float from, float to) {
+        float breadth = vertical ? getWidth() : contentHeightPx();
+        return Math.max(0f, Math.min(from, breadth - to));
+    }
+
+    /**
+     * Places the Workspaces capsule ({@link WorkspaceCapsule}) from {@code start} along its line,
+     * at most {@code maxPx} long, the tools' breadth across it: the capsule, the front's plate and
+     * its window pips' strip, and every other Workspace's number. Answers its length.
+     */
+    private float placeCapsule(@NonNull ControlBarRows rows, boolean vertical, float centre, float tool,
+                               float start, float maxPx) {
+        RectF across = cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, start, start);
+        float from = vertical ? across.left : across.top;
+        float to = vertical ? across.right : across.bottom;
+        float inset = dp(PageSegments.TRACK_PAD_DP);
+        mStripBandFrom = from + inset;
+        mStripBandTo = to - inset;
+        float plate = Math.max(0f, mStripBandTo - mStripBandFrom);
+        float pipCell = pipCell();
+        int count = rows.workspaces.size();
+        int front = rows.frontWorkspaceIndex();
+        float[] numbers;
+        if (front < 0) {
+            // Not listed (a front the desktop has not told of): the front's number alone.
+            numbers = new float[] {numberLength(rows.workspaceNumber, vertical)};
+            front = 0;
+        } else {
+            numbers = new float[count];
+            for (int i = 0; i < count; i++) numbers[i] = numberLength(rows.workspaces.get(i).number, vertical);
+        }
+        float more = rows.hiddenPips > 0 ? (vertical ? textHeight()
+            : mKit.text.measureText(WorkspaceCapsuleDrawer.moreLabel(rows.hiddenPips))) : 0f;
+        float ellipsis = vertical ? textHeight() : mKit.text.measureText(WorkspaceCapsuleDrawer.ELLIPSIS);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers, front, rows.pipCount, pipCell,
+            dp(MARK_GAP_DP), more, ellipsis, dp(PageSegments.PAD_DP), plate, inset, maxPx);
+        mCapsule.place(rows, plan, vertical, start, from, to, inset, start, acrossInset(vertical, from, to));
+        mStripStart = start + plan.pipsStart;
+        mStripRoom = plan.pipsRoom;
+        mStripRail = vertical;
+        mPipFirst = rows.pipFirst;
+        mStrip = new MarkStrip(rows.pipCount, pipCell, dp(MARK_GAP_DP), mStripRoom);
+        return plan.lengthPx;
+    }
+
+    /** A Workspace's number's length along the capsule's line. */
+    private float numberLength(int number, boolean vertical) {
+        return vertical ? textHeight() : mKit.text.measureText(String.valueOf(number));
     }
 
     /** The front's tools, or the pinned apps, as many as fit from {@code from} to {@code to}. */
@@ -2366,7 +2475,12 @@ public final class ControlBarView extends View {
 
     /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
     private void drawTopRow(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
-        mPlace.drawBadge(canvas, rows, mPlaceBacking);
+        if (rows.folded()) {
+            mFoldTabs.draw(canvas);
+            return;
+        }
+        if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
+        else mCapsule.draw(canvas, mPlaceBacking);
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (rows.home) {
             mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
@@ -2508,14 +2622,25 @@ public final class ControlBarView extends View {
                 mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
                     && y >= mDeck.deckTop && y <= mDeck.deckBottom;
                 boolean topRow = topRowLive();
-                if (topRow && mStrip.count() > 0 && inStripBand(x, y)
+                if (topRow && (mTouchTarget = mFoldTabs.windowAt(x, y)) >= 0L) {
+                    mTouch = TOUCH_FOLD_TAB;
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (topRow && mFoldTabs.moreAt(x, y)) {
+                    // The "+n" of folded tabs that did not fit: a tap is the badge's, the Switcher.
+                    mTouch = TOUCH_BADGE;
+                    mDownOnBadge = true;
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (topRow && mStrip.count() > 0 && inStripBand(x, y)
                         && mSlide.down(mStrip, alongStrip(x, y))) {
                     mTouch = TOUCH_MARKS;
-                    mTouchIndex = mStrip.indexAt(alongStrip(x, y));
+                    mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (topRow && onMarkRow(x, y)) {
                     mTouch = TOUCH_MARK_ROW;
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (topRow && (mTouchTarget = mCapsule.numberAt(x, y)) >= 0L) {
+                    mTouch = TOUCH_WORKSPACE;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchIndex = hit(mToolCells, x, y)) >= 0) {
                     mTouch = TOUCH_TOOL;
@@ -2665,7 +2790,7 @@ public final class ControlBarView extends View {
                     return true;
                 }
                 if (mTouch == TOUCH_MARKS) {
-                    int index = mSlide.move(alongStrip(x, y));
+                    int index = markOfStrip(mSlide.move(alongStrip(x, y)));
                     // A slide along the marks is no hold.
                     if (mSlide.sliding()) removeCallbacks(mHold);
                     // A minimised window's mark is passed over: only a tap shows it again (#425).
@@ -2745,7 +2870,7 @@ public final class ControlBarView extends View {
                     // A swipe that reached no other mark (from the row's last one outward, say)
                     // still goes one window along its way.
                     int swipe = mSlide.swipe(alongStrip(x, y));
-                    int tap = mSlide.up();
+                    int tap = markOfStrip(mSlide.up());
                     if (tap >= 0) mListener.onMark(tap);
                     else if (swipe != 0) stepMark(swipe);
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
@@ -2754,6 +2879,12 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_RUN_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     nextRunPage();
+                } else if (touch == TOUCH_WORKSPACE && mTouchTarget >= 0L) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onWorkspace((int) mTouchTarget);
+                } else if (touch == TOUCH_FOLD_TAB && mTouchTarget >= 0L) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onFoldTab(mTouchTarget);
                 } else if (touch == TOUCH_PINNED) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onPinnedApp(mPinnedFirst + index);
@@ -2844,7 +2975,7 @@ public final class ControlBarView extends View {
     private void fireHold() {
         if (mTouch == TOUCH_MARKS) {
             int index = mTouchIndex;
-            if (index < 0 || index >= mStrip.count() || mSlide.sliding()) return;
+            if (!pipShown(index) || mSlide.sliding()) return;
             mMarkHeld = true;
             // The tap that would follow is spent; the finger now carries the mark if it moves.
             mSlide.cancel();
@@ -2858,7 +2989,8 @@ public final class ControlBarView extends View {
             mSearchHeld = true;
             return;
         }
-        if (mTouch == TOUCH_BAR || mTouch == TOUCH_TOOL || mTouch == TOUCH_MARK_ROW) {
+        if (mTouch == TOUCH_BAR || mTouch == TOUCH_TOOL || mTouch == TOUCH_MARK_ROW
+            || mTouch == TOUCH_WORKSPACE || mTouch == TOUCH_FOLD_TAB) {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onBarHeld();
@@ -2868,7 +3000,7 @@ public final class ControlBarView extends View {
             mTouch = TOUCH_NONE;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             // Home's badge has no menu: its hold is the bar's, Overview.
-            if (badgeHoldable()) mListener.onPlaceHeld();
+            if (badgeHoldable() && (mRows == null || !mRows.folded())) mListener.onPlaceHeld();
             else mListener.onBarHeld();
             return;
         }
@@ -2913,7 +3045,7 @@ public final class ControlBarView extends View {
             mListener.onMarkLifted(event.getRawX(), event.getRawY());
             return;
         }
-        int onto = mStrip.nearestIndex(alongStrip(x, y));
+        int onto = markOfStrip(mStrip.nearestIndex(alongStrip(x, y)));
         if (onto < 0 || onto == mCarriedIndex || onto == mReorderAsked) return;
         mReorderAsked = onto;
         mListener.onMarkReorder(mCarriedIndex, onto);
@@ -2952,7 +3084,7 @@ public final class ControlBarView extends View {
     @NonNull
     Rect markCell(int index) {
         RectF cell = new RectF();
-        stripCell(index, cell);
+        stripCell(index - mPipFirst, cell);
         return new Rect(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right), Math.round(cell.bottom));
     }
 
@@ -3752,6 +3884,16 @@ public final class ControlBarView extends View {
     static final int MARK_ACTION_MAX = 256;
     /** The run's next-apps cell, read as "More apps" and tapped to turn to them. */
     static final int RUN_MORE_NODE = 6000;
+    /** Another Workspace's number in the Workspaces capsule, from this id on. */
+    static final int WORKSPACE_BASE = 7000;
+    /** The capsule's "..." cell for Workspaces that did not fit: the Switcher's tap. */
+    static final int WORKSPACES_MORE_NODE = 6001;
+    /** The folded tabs' "+n" cell for windows that did not fit: the Switcher's tap. */
+    static final int FOLD_MORE_NODE = 6002;
+    /** A folded window's tab (#487), from this id on. */
+    static final int FOLD_TAB_BASE = 8000;
+    /** How many ids each of those bases spans. */
+    static final int NODE_SPAN = 1000;
     /**
      * A pin's moves as a screen reader's custom actions: Move left, Move right, Move to Home and
      * Remove from dock, from here ({@link Listener#onPinAction}'s actions added to it).
@@ -3773,6 +3915,16 @@ public final class ControlBarView extends View {
     /** A window pip's cell along the strip, square across its band ({@link WindowPips#cellPx}). */
     private float pipCell() {
         return WindowPips.cellPx(mStripBandTo - mStripBandFrom, mKit.density);
+    }
+
+    /** Mark {@code strip}'s index in the rows: a strip index plus the first pip shown; NONE stays. */
+    private int markOfStrip(int strip) {
+        return strip < 0 ? strip : strip + mPipFirst;
+    }
+
+    /** Whether mark {@code index}'s pip shows. */
+    private boolean pipShown(int index) {
+        return index >= mPipFirst && index < mPipFirst + mStrip.count();
     }
 
     /** How far along the strip ({@code x}, {@code y}) is from its start: x along a row, y down the rail. */
@@ -3797,11 +3949,22 @@ public final class ControlBarView extends View {
     /** The virtual node under {@code (x, y)}, or {@link ExploreByTouchHelper#INVALID_ID}. */
     int virtualViewAt(float x, float y) {
         boolean topRow = topRowLive();
-        if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
+        if (topRow) {
+            for (int i = 0; i < mFoldTabs.cells.size(); i++) {
+                if (mFoldTabs.cells.get(i).contains(x, y)) return FOLD_TAB_BASE + i;
+            }
+            if (mFoldTabs.moreAt(x, y)) return FOLD_MORE_NODE;
+            if (mCapsule.ellipsisAt(x, y)) return WORKSPACES_MORE_NODE;
+            for (int i = 0; i < mCapsule.cells.size(); i++) {
+                if (mCapsule.cells.get(i).contains(x, y)) return WORKSPACE_BASE + i;
+            }
+        }
         if (topRow && mStrip.count() > 0 && inStripBand(x, y)) {
-            int mark = mStrip.indexAt(alongStrip(x, y));
+            int mark = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
             if (mark >= 0) return mark;
         }
+        // The capsule's own node: what is left of it once its pips and numbers have answered.
+        if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
         if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
         int tool = hit(mToolCells, x, y);
         if (tool >= 0) return TOOL_BASE + tool;
@@ -3829,6 +3992,28 @@ public final class ControlBarView extends View {
         if (id == RUN_MORE_NODE) {
             return mRunMore.isEmpty() ? null : context.getString(R.string.control_bar_more_apps);
         }
+        if (id == WORKSPACES_MORE_NODE) {
+            return mCapsule.hiddenNumbers <= 0 ? null : context.getResources().getQuantityString(
+                R.plurals.control_bar_workspaces_hidden, mCapsule.hiddenNumbers, mCapsule.hiddenNumbers);
+        }
+        if (id == FOLD_MORE_NODE) {
+            return mFoldTabs.hidden <= 0 ? null : context.getResources().getQuantityString(
+                R.plurals.control_bar_tabs_hidden, mFoldTabs.hidden, mFoldTabs.hidden);
+        }
+        if (id >= FOLD_TAB_BASE && id < FOLD_TAB_BASE + NODE_SPAN) {
+            int index = id - FOLD_TAB_BASE;
+            return index < mFoldTabs.cells.size() ? mFoldTabs.spoken(context, index) : null;
+        }
+        if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
+            int index = id - WORKSPACE_BASE;
+            if (index >= mCapsule.cells.size()) return null;
+            String name = context.getString(R.string.workspace_list_unnamed, mCapsule.numberOf(index));
+            com.termux.app.terminal.WindowStateMark state = mCapsule.stateOf(index);
+            if (state == com.termux.app.terminal.WindowStateMark.NONE) return name;
+            return context.getString(R.string.window_state_spoken, name, context.getString(
+                state == com.termux.app.terminal.WindowStateMark.FINISHED
+                    ? R.string.window_state_finished : R.string.window_state_attention));
+        }
         if (id == READING_NODE) {
             if (mReading.isEmpty()) return null;
             ReadingValue value = mReadingValue;
@@ -3846,7 +4031,7 @@ public final class ControlBarView extends View {
             int index = id - TOOL_BASE;
             return index < mToolOrder.size() ? context.getString(toolLabel(mToolOrder.get(index))) : null;
         }
-        if (id < 0 || id >= mStrip.count()) return null;
+        if (!pipShown(id) || id >= rows.marks.size()) return null;
         ControlBarRows.Mark mark = rows.marks.get(id);
         if (mark.isAssistant()) return context.getString(R.string.control_bar_assistant_page);
         if (mark.kind == null) {
@@ -3863,15 +4048,24 @@ public final class ControlBarView extends View {
 
     /** Runs node {@code id}'s tap; false for an id with no node. */
     boolean clickVirtualView(int id) {
-        if (labelOf(id) == null || (id == BADGE_NODE && !mListEnabled) || id == DECK_NODE) return false;
+        boolean opensList = id == BADGE_NODE || id == WORKSPACES_MORE_NODE || id == FOLD_MORE_NODE;
+        if (labelOf(id) == null || (opensList && !mListEnabled) || id == DECK_NODE) return false;
         // In edit mode a node's click is the bar's tap: it opens the card and launches nothing.
         if (mEditTap != null) {
             mEditTap.run();
             return true;
         }
         // The Workspace chip's tap: the Workspace list, up for a choice.
-        if (id == BADGE_NODE) {
+        if (id == BADGE_NODE || id == WORKSPACES_MORE_NODE || id == FOLD_MORE_NODE) {
             mListener.onListHeldOpen();
+            return true;
+        }
+        if (id >= FOLD_TAB_BASE && id < FOLD_TAB_BASE + NODE_SPAN) {
+            mListener.onFoldTab(mFoldTabs.tab(id - FOLD_TAB_BASE).windowId);
+            return true;
+        }
+        if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
+            mListener.onWorkspace(mCapsule.numberOf(id - WORKSPACE_BASE));
             return true;
         }
         if (id == RUN_MORE_NODE) nextRunPage();
@@ -3890,12 +4084,22 @@ public final class ControlBarView extends View {
                 mDeck.deckBottom) : null;
         }
         if (id == RUN_MORE_NODE) return mRunMore.isEmpty() ? null : mRunMore;
+        if (id == WORKSPACES_MORE_NODE) return mCapsule.hiddenNumbers > 0 ? mCapsule.ellipsis : null;
+        if (id == FOLD_MORE_NODE) return mFoldTabs.hidden > 0 ? mFoldTabs.more : null;
+        if (id >= FOLD_TAB_BASE && id < FOLD_TAB_BASE + NODE_SPAN) {
+            int index = id - FOLD_TAB_BASE;
+            return index < mFoldTabs.cells.size() ? mFoldTabs.cells.get(index) : null;
+        }
+        if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
+            int index = id - WORKSPACE_BASE;
+            return index < mCapsule.cells.size() ? mCapsule.cells.get(index) : null;
+        }
         if (id == READING_NODE) return mReading.isEmpty() ? null : mReading;
         if (id >= APP_BASE) return id - APP_BASE < mPinnedCells.size() ? mPinnedCells.get(id - APP_BASE) : null;
         if (id >= TOOL_BASE) return id - TOOL_BASE < mToolCells.size() ? mToolCells.get(id - TOOL_BASE) : null;
-        if (id < 0 || id >= mStrip.count()) return null;
+        if (!pipShown(id)) return null;
         RectF cell = new RectF();
-        stripCell(id, cell);
+        stripCell(id - mPipFirst, cell);
         return cell;
     }
 
@@ -3989,7 +4193,11 @@ public final class ControlBarView extends View {
         protected void getVisibleVirtualViews(List<Integer> ids) {
             // Home's top row folded away over the keyboard has no nodes.
             boolean topRow = topRowLive();
-            if (topRow) for (int i = 0; i < mStrip.count(); i++) ids.add(i);
+            if (topRow) for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);
+            if (topRow) for (int i = 0; i < mFoldTabs.cells.size(); i++) ids.add(FOLD_TAB_BASE + i);
+            if (topRow) for (int i = 0; i < mCapsule.cells.size(); i++) ids.add(WORKSPACE_BASE + i);
+            if (topRow && mCapsule.hiddenNumbers > 0) ids.add(WORKSPACES_MORE_NODE);
+            if (topRow && mFoldTabs.hidden > 0) ids.add(FOLD_MORE_NODE);
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
@@ -4126,7 +4334,7 @@ public final class ControlBarView extends View {
                 return true;
             }
             ControlBarRows rows = mRows;
-            boolean mark = id >= 0 && id < TOOL_BASE && rows != null && !rows.home && id < mStrip.count();
+            boolean mark = id >= 0 && id < TOOL_BASE && rows != null && !rows.home && pipShown(id);
             if (mark && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) {
                 mListener.onMarkHeld(id, markCell(id));
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);

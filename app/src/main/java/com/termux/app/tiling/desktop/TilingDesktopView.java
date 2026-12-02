@@ -452,9 +452,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mMarks = marks;
         invalidateMarked(this, before, marks);
         if (outside != null) invalidateMarked(outside, before, marks);
-        for (Page page : mPages.values()) {
-            if (page.mFoldRow != null) page.mFoldRow.setMarks(marks);
-        }
     }
 
     /** Window {@code windowId}'s state mark. */
@@ -2765,42 +2762,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private boolean mHasCovers;
-
-        /** The row the other windows fold into while the keyboard is up (#487); made the first time. */
-        @Nullable private KeyboardFoldRow mFoldRow;
-
-        /**
-         * Folded (#487): {@code tabs}, each named by {@code names}, stand in a row over the
-         * viewport's bottom, above the dock; none hides the row. Set after {@link #setCovers}.
-         */
-        void setFoldTabs(@NonNull List<com.termux.app.tiling.KeyboardFold.Tab> tabs,
-                         @NonNull Map<Long, TilingTabStrip.Tab> names) {
-            if (tabs.isEmpty()) {
-                if (mFoldRow != null && mFoldRow.getVisibility() != GONE) mFoldRow.setVisibility(GONE);
-                return;
-            }
-            if (mFoldRow == null) {
-                mFoldRow = new KeyboardFoldRow(getContext(), mListener::onTabPressed);
-                mFoldRow.setMarks(mMarks);
-                mViewport.addView(mFoldRow, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
-            }
-            mFoldRow.set(tabs, names);
-            if (mFoldRow.getVisibility() != VISIBLE) mFoldRow.setVisibility(VISIBLE);
-        }
-
-        /** The top of the folded window tabs on screen, px; NaN when none shows. */
-        float foldTabsTopOnScreen(@NonNull int[] at) {
-            return mFoldRow == null ? Float.NaN : mFoldRow.tabsTopOnScreen(at);
-        }
-
-        /**
-         * While the keyboard moves (#490) the row of tabs stands on its top: {@code px} below its
-         * place at the keyboard-up rest. A translation only; 0 at rest.
-         */
-        void setFoldRowOffset(float px) {
-            if (mFoldRow != null && mFoldRow.getTranslationY() != px) mFoldRow.setTranslationY(px);
-        }
 
         /** The clip {@link #setKeyboardEdge} sets, reused. */
         @NonNull private final android.graphics.Rect mKeyboardEdgeClip = new android.graphics.Rect();

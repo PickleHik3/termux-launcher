@@ -16,8 +16,8 @@ import com.termux.app.tiling.WindowMarkLook;
 import java.util.Map;
 
 /**
- * Draws a Workspace's window pips in the control bar (#486): one capsule track as the Home pages
- * wear it, and on it a round pip per window. A pip draws the whole tiling small ({@link
+ * Draws a Workspace's window pips in the control bar (#486) on the Workspaces capsule's lit plate
+ * ({@link WorkspaceCapsule}): a round pip per window shown, from the rows' {@code pipFirst}. A pip draws the whole tiling small ({@link
  * TileMiniature}) with its window's tile filled and the others as faint outlines; a window alone
  * in the tiling, or one with no tile (minimised, floating), wears its app glyph instead. The
  * focused window's pip is filled with the accent, its content in the ink that reads on it; the
@@ -65,30 +65,26 @@ final class WindowPipDrawer {
     }
 
     /**
-     * {@link #draw(Canvas, ControlBarRows, MarkStrip, float, float, float, boolean, long)}; without
-     * {@code chrome} the track and the focused pip's accent disc are left to the caller (the dock's
-     * move between Home and a Workspace draws one pill and one travelling thumb, {@link PlaceMorph})
-     * and the focused pip's content takes {@code litInk} (0..1) of the ink on the accent.
+     * {@link #draw(Canvas, ControlBarRows, MarkStrip, float, float, float, boolean, long)}; the
+     * plate behind the pips is the capsule's ({@link WorkspaceCapsuleDrawer}). Without
+     * {@code chrome} the focused pip's accent disc is left to the caller (the dock's move between
+     * Home and a Workspace draws one pill and one travelling thumb, {@link PlaceMorph}) and the
+     * focused pip's content takes {@code litInk} (0..1) of the ink on the accent.
      */
     void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
               float stripStart, float bandFrom, float bandTo, boolean rail, long carried, boolean chrome,
               float litInk) {
-        int n = Math.min(strip.count(), rows.marks.size());
-        if (n == 0) return;
+        int first = rows.pipFirst;
+        int n = Math.min(strip.count(), rows.marks.size() - first);
+        if (n <= 0) return;
         float density = mKit.density;
         float height = PageSegments.heightPx(bandTo - bandFrom, density);
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
-        // The track: one capsule behind every pip, as the Home pages' numbers stand on theirs.
-        if (chrome) {
-            set(mScratch, rail, stripStart + strip.cellStart(0), top, stripStart + strip.cellEnd(n - 1),
-                top + height);
-            mKit.capsule.draw(canvas, mScratch, height / 2f, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
-        }
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = WindowPips.onAccent(mKit.accent);
         TileMiniature tiles = rows.tiles;
         for (int i = 0; i < n; i++) {
-            ControlBarRows.Mark mark = rows.marks.get(i);
+            ControlBarRows.Mark mark = rows.marks.get(first + i);
             float start = stripStart + strip.cellStart(i);
             float end = stripStart + strip.cellEnd(i);
             WindowPips.disc(start, end, top, height, density, mEdges);
@@ -107,7 +103,7 @@ final class WindowPipDrawer {
             } else {
                 drawMiniature(canvas, tiles, mark.tile, scale, ink);
             }
-            if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, scale);
+            if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
         }
         mFill.setStyle(Paint.Style.FILL);
     }
@@ -117,9 +113,9 @@ final class WindowPipDrawer {
      * amber dot when it needs attention, a green ring when it finished, each in a halo of the bar's
      * backing so it stands off the pip's fill.
      */
-    private void drawStateMark(@NonNull Canvas canvas, @NonNull WindowStateMark state, float scale) {
+    void drawStateMark(@NonNull Canvas canvas, @NonNull WindowStateMark state, @NonNull RectF disc, float scale) {
         float density = mKit.density;
-        WindowPips.cornerMark(mDisc.left, mDisc.top, mDisc.right, mDisc.bottom, scale, density, mBox);
+        WindowPips.cornerMark(disc.left, disc.top, disc.right, disc.bottom, scale, density, mBox);
         float cx = (mBox[0] + mBox[2]) / 2f;
         float cy = (mBox[1] + mBox[3]) / 2f;
         float r = (mBox[2] - mBox[0]) / 2f;

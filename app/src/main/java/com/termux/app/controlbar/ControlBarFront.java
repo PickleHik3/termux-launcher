@@ -62,6 +62,66 @@ public final class ControlBarFront {
         }
     }
 
+    /** A Workspace that exists, as the Workspaces capsule names it: its number and its windows' state. */
+    public static final class Workspace {
+        public final int number;
+        /** The most urgent state any of its windows wears (#488); a number alone shows it. */
+        @NonNull public final WindowStateMark state;
+
+        public Workspace(int number, @NonNull WindowStateMark state) {
+            this.number = number;
+            this.state = state;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof Workspace)) return false;
+            Workspace that = (Workspace) other;
+            return number == that.number && state == that.state;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(number, state);
+        }
+    }
+
+    /**
+     * A folded window's tab (#487) while the keyboard is up with Fold into tabs: the bar shows the
+     * tabs in its row in place of its parts.
+     */
+    public static final class FoldTab {
+        public final long windowId;
+        /** Its window's place in the Workspace, from 1. */
+        public final int number;
+        @NonNull public final WindowKind kind;
+        /** The window's header name; empty for none. */
+        @NonNull public final String name;
+        @NonNull public final WindowStateMark state;
+
+        public FoldTab(long windowId, int number, @NonNull WindowKind kind, @Nullable String name,
+                       @NonNull WindowStateMark state) {
+            this.windowId = windowId;
+            this.number = number;
+            this.kind = kind;
+            this.name = name == null ? "" : name;
+            this.state = state;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof FoldTab)) return false;
+            FoldTab that = (FoldTab) other;
+            return windowId == that.windowId && number == that.number && kind == that.kind
+                && name.equals(that.name) && state == that.state;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(windowId, number, kind, name, state);
+        }
+    }
+
     final boolean home;
     final int homePageCount;
     final int homePage;
@@ -77,6 +137,10 @@ public final class ControlBarFront {
     final boolean aiPage;
     /** The AI page is the page in front. Home only, and only while {@link #aiPage}. */
     final boolean aiFront;
+    /** Every Workspace that exists, the one in front included, in number order; empty on Home. */
+    @NonNull final List<Workspace> workspaces;
+    /** The folded windows' tabs while the keyboard is up (#487); empty otherwise and on Home. */
+    @NonNull final List<FoldTab> foldTabs;
 
     private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
                             @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId) {
@@ -101,6 +165,19 @@ public final class ControlBarFront {
                             @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId,
                             @Nullable String workspaceName, @NonNull List<com.termux.app.tiling.Bays.Shape> bays,
                             boolean aiPage, boolean aiFront) {
+        this(home, homePageCount, homePage, workspaceNumber, mainKind, windows, focusedId, workspaceName, bays,
+            aiPage, aiFront, Collections.<Workspace>emptyList(), Collections.<FoldTab>emptyList());
+    }
+
+    private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
+                            @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId,
+                            @Nullable String workspaceName, @NonNull List<com.termux.app.tiling.Bays.Shape> bays,
+                            boolean aiPage, boolean aiFront, @NonNull List<Workspace> workspaces,
+                            @NonNull List<FoldTab> foldTabs) {
+        this.workspaces = home ? Collections.<Workspace>emptyList()
+            : Collections.unmodifiableList(new ArrayList<>(workspaces));
+        this.foldTabs = home ? Collections.<FoldTab>emptyList()
+            : Collections.unmodifiableList(new ArrayList<>(foldTabs));
         this.aiPage = home && aiPage;
         this.aiFront = this.aiPage && aiFront;
         this.bays = Collections.unmodifiableList(new ArrayList<>(bays));
@@ -146,7 +223,7 @@ public final class ControlBarFront {
     public ControlBarFront named(@Nullable String name) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
-            focusedId, name, bays);
+            focusedId, name, bays, false, false, workspaces, foldTabs);
     }
 
     /** This Workspace front with its bays' shapes ({@link com.termux.app.tiling.Bays#shapes}); Home keeps none. */
@@ -154,6 +231,25 @@ public final class ControlBarFront {
     public ControlBarFront withBays(@NonNull List<com.termux.app.tiling.Bays.Shape> shapes) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
-            focusedId, workspaceName, shapes);
+            focusedId, workspaceName, shapes, false, false, workspaces, foldTabs);
+    }
+
+    /**
+     * This Workspace front with every Workspace that exists ({@code all}, in number order, the one
+     * in front included), for the Workspaces capsule; Home keeps none.
+     */
+    @NonNull
+    public ControlBarFront withWorkspaces(@NonNull List<Workspace> all) {
+        if (home) return this;
+        return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
+            focusedId, workspaceName, bays, false, false, all, foldTabs);
+    }
+
+    /** This Workspace front with its folded windows' tabs (#487); Home keeps none. */
+    @NonNull
+    public ControlBarFront withFoldTabs(@NonNull List<FoldTab> tabs) {
+        if (home) return this;
+        return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
+            focusedId, workspaceName, bays, false, false, workspaces, tabs);
     }
 }

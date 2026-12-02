@@ -701,15 +701,29 @@ Close asks first when the window's shell is running a program. Sizes (a third, a
 are the gaps' handles and the width keys; tabbing and stacking are the pill's drag.
 _Avoid_: window menu, chevron menu, context menu
 
-**Window pip** (tiling desktop, #486):
-A Workspace's mark for one **window** in the control bar: a round pip on one capsule track, in the
-style of the Home pages' numbers. A pip draws the whole tiling small, its own window's tile filled
-and the others as faint outlines; a window alone in the tiling, or one with no tile (minimised,
-floating), wears its app glyph. Past four tiles the outlines drop and the pip draws the tiling's
-frame with its own tile at its place. The focused window's pip is filled with the accent. A tap
-focuses the window; a hold opens its menu and carries it. Code: `WindowPips`, `TileMiniature`,
+**Window pip** (tiling desktop, #486; moved into the **Workspaces capsule** 2026-12-02):
+A Workspace's mark for one **window** in the control bar: a round pip on the front Workspace's lit
+plate in the **Workspaces capsule**, after its number. At most four pips show; the other windows
+read as "+n" after them (with a state mark when one of them wears one), and the four slide only as
+far as keeps the focused window's pip in view. A pip draws the whole tiling small, its own window's
+tile filled and the others as faint outlines; a window alone in the tiling, or one with no tile
+(minimised, floating), wears its app glyph. Past four tiles the outlines drop and the pip draws the
+tiling's frame with its own tile at its place. The focused window's pip is filled with the accent.
+A tap focuses the window; a hold opens its menu and carries it. Code: `WindowPips`, `TileMiniature`,
 `WindowPipDrawer` in `com.termux.app.controlbar`.
 _Avoid_: miniature (the bays drawn in their real shape, which pips replaced), dot, chip, pill (alone)
+
+**Workspaces capsule** (tiling desktop, decided and built 2026-12-02, spec
+`project-docs/active/terl-tiling-rework-2026-12-02.md` decision 6):
+The control bar's first capsule on a Workspace: every Workspace that exists, in number order. The one
+in front stands expanded on a lit glass plate: its number, then its **window pips**. Every other
+Workspace is its number alone, with a state mark when any of its windows wears one; a tap goes
+there. A tap on the front's number opens the **Switcher**, a hold its menu. Its corners are
+concentric with the bar's (the bar's radius less the room between them), and the plate's with the
+capsule's. Numbers furthest from the front drop out first when the row is short. There is no pip
+row of its own. Code: `WorkspaceCapsule` (pure), `WorkspaceCapsuleDrawer` in
+`com.termux.app.controlbar`.
+_Avoid_: place badge, chip, Workspace pill, pip track
 
 **Window state mark** (tiling desktop, #488):
 What a **window** whose program signalled a state wears wherever it is shown: a badge at its frame's
@@ -733,11 +747,16 @@ longer raises it. It ends with a swipe up on the keyboard pill, or when the laun
 Only the user's own drag starts it.
 _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 
-**Folded tabs** (tiling desktop, #487):
-With Settings › Workspace › When the keyboard opens set to Fold into tabs, the row of tabs above the
-dock while the keyboard is up: the focused **window** takes the room and every other window of the
-Workspace is one tab, numbered by its place. A tap swaps that window in; closing the keyboard puts
-every window back as it was. Fold into tabs is the default; Stay in place keeps the strips and slivers instead.
+**Folded tabs** (tiling desktop, #487; moved into the bar 2026-12-02, spec decision 7):
+With Settings › Workspace › When the keyboard opens set to Fold into tabs, the tabs that stand in the
+control bar's row while the keyboard is up, in place of the bar's parts: while folded the tabs are
+the whole bar, and the **Workspaces capsule** and the tools return when the keyboard goes down. Each
+tab is a capsule of the bar's glass: the focused **window** takes the room and every other window of
+the Workspace is one tab, "number · name", numbered by its place, at least 48dp long. When they do
+not fit, the tabs around the focused window show and one "+n" cell opens the Switcher. A tap swaps
+that window in; closing the keyboard puts every window back as it was. There is no row of its own above the bar. Fold into tabs is the default; Stay in place keeps
+the strips and slivers instead. Code: `KeyboardFold` (`com.termux.app.tiling`), `FoldTabs`,
+`FoldTabDrawer` (`com.termux.app.controlbar`).
 _Avoid_: tab group (windows sharing one tile), tab strip, minimised
 
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):

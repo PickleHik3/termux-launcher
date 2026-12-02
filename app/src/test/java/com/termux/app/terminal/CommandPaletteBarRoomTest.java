@@ -120,36 +120,16 @@ public class CommandPaletteBarRoomTest {
     }
 
     @Test
-    public void foldedTabsOverTheBarKeepTheGlassAboveThem() {
-        // Keyboard up (bar row at 1110, keys from 1210): a Workspace's folded tabs stand at 1020.
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(1080f, 0f, 2400f, 20f, 1110f, 1060f,
-            1210f, 1020f, INSET, 0f, MAX);
-        assertEquals("the glass ends on the tabs' top", 1020f, room.freeBottom, 0f);
-        assertEquals(1020f, room.anchor, 0f);
-        assertEquals("in the bar's glass the content stands the tabs' height above the row",
-            90f, room.liftAbove(1110f), 0f);
-    }
-
-    @Test
-    public void withNoRowsOverTheBarTheContentEndsOnTheRow() {
-        // Keyboard down: no tabs; up with none folded: the same.
+    public void withNothingOverTheBarTheContentEndsOnTheRow() {
+        // Keyboard down, and up: the content ends on the bar's row.
         CommandPaletteBarRoom down = CommandPaletteBarRoom.of(1080f, 0f, 2400f, 20f, 2200f, 1060f,
-            NONE, NONE, INSET, 0f, MAX);
+            NONE, INSET, 0f, MAX);
         assertEquals(0f, down.liftAbove(2200f), 0f);
         CommandPaletteBarRoom up = CommandPaletteBarRoom.of(1080f, 0f, 2400f, 20f, 1110f, 1060f,
-            1210f, NONE, INSET, 0f, MAX);
+            1210f, INSET, 0f, MAX);
         assertEquals(1110f, up.anchor, 0f);
         assertEquals(0f, up.liftAbove(1110f), 0f);
         assertEquals("no bar: nothing to lift off", 0f, up.liftAbove(NONE), 0f);
-    }
-
-    @Test
-    public void rowsBelowTheBarsTopChangeNothing() {
-        // A row lower than the bar's top (never between the glass and the bar) does not move it.
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
-            800f, INSET, STRIP, MAX);
-        assertEquals(780f, room.freeBottom, 0f);
-        assertEquals(0f, room.liftAbove(780f), 0f);
     }
 
     @Test
@@ -174,7 +154,7 @@ public class CommandPaletteBarRoomTest {
         assertEquals(8f, CommandPaletteBarRoom.sideInsetPx(0f, 400f, 8f, 392f, INSET), 0f);
         // The sides follow it; the top keeps its own inset.
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
-            NONE, 24f, INSET, STRIP, 1000f);
+            24f, INSET, STRIP, 1000f);
         assertEquals(24f, room.left, 0f);
         assertEquals(376f, room.right, 0f);
         assertEquals(INSET, room.top, 0f);

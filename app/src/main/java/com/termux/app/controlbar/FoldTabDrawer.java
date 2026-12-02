@@ -1,0 +1,200 @@
+package com.termux.app.controlbar;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+
+import androidx.annotation.NonNull;
+import com.termux.app.chrome.ConcentricCorner;
+
+import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.WindowMarkLook;
+import com.termux.app.tiling.WindowMarkPainter;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Holds and draws the folded windows' tabs (#487) in the bar's row ({@link FoldTabs}): each a
+ * capsule in the bar's capsule glass, so the tabs wear the bar's glass, with its window's kind
+ * glyph, its "number · name" label and, after it, the window's state badge (#488). Labels are cut
+ * when the tabs are placed; nothing is allocated per frame.
+ */
+final class FoldTabDrawer {
+    @NonNull private final BarDrawKit mKit;
+    @NonNull private final Map<WindowKind, Drawable> mKindIcons;
+    @NonNull private final ToolDrawer mTools;
+    @NonNull final List<RectF> cells = new ArrayList<>();
+    @NonNull private final List<ControlBarFront.FoldTab> mTabs = new ArrayList<>();
+    @NonNull private final List<String> mLabels = new ArrayList<>();
+    @NonNull private final WindowMarkPainter mMarkPainter = new WindowMarkPainter();
+    @NonNull private final float[] mBadge = new float[4];
+    @NonNull private final float[] mSpan = new float[2];
+    @NonNull private final RectF mGlyph = new RectF();
+    @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
+    /** The "+n" cell for the tabs that did not fit: empty with none; a tap on it opens the Switcher. */
+    @NonNull final RectF more = new RectF();
+    /** How many tabs the "+n" cell stands for. */
+    int hidden;
+    @NonNull private int[] mNumbers = new int[8];
+    private boolean mRail;
+    private float mInsetAlong;
+    private float mInsetAcross;
+
+    FoldTabDrawer(@NonNull BarDrawKit kit, @NonNull Map<WindowKind, Drawable> kindIcons, @NonNull ToolDrawer tools) {
+        mKit = kit;
+        mKindIcons = kindIcons;
+        mTools = tools;
+    }
+
+    void clear() {
+        cells.clear();
+        mTabs.clear();
+        mLabels.clear();
+        more.setEmpty();
+        hidden = 0;
+    }
+
+    /**
+     * Places {@code tabs} on a line from {@code start} to {@code end} (x on a row, y down the
+     * rail), across from {@code acrossFrom} to {@code acrossTo}, {@code gapPx} between two;
+     * {@code insetAlong} and {@code insetAcross} are the room between the bar's outline and the
+     * tabs, which their corners nest by.
+     */
+    void place(@NonNull List<ControlBarFront.FoldTab> tabs, boolean rail, float start, float end, float acrossFrom,
+               float acrossTo, float gapPx, float insetAlong, float insetAcross) {
+        clear();
+        mRail = rail;
+        mInsetAlong = insetAlong;
+        mInsetAcross = insetAcross;
+        float density = mKit.density;
+        int count = tabs.size();
+        if (mNumbers.length < count) mNumbers = new int[count];
+        for (int i = 0; i < count; i++) mNumbers[i] = tabs.get(i).number;
+        // Each tab keeps at least its minimum: when they do not fit, the ones around the focused
+        // window show and one "+n" cell opens the Switcher for the rest.
+        FoldTabs.Window window = FoldTabs.window(count, FoldTabs.anchor(mNumbers, count), end - start, gapPx,
+            FoldTabs.MIN_TAB_DP * density);
+        for (int i = 0; i < window.shown; i++) {
+            ControlBarFront.FoldTab tab = tabs.get(window.first + i);
+            FoldTabs.cell(i, window.slots(), start, end, gapPx, mSpan);
+            RectF cell = span(acrossFrom, acrossTo);
+            cells.add(cell);
+            mTabs.add(tab);
+            // Down the rail a tab is too narrow for words: its glyph and number stand alone.
+            float room = cell.width() - 2f * FoldTabs.PAD_DP * density - FoldTabs.GLYPH_DP * density
+                - FoldTabs.LABEL_GAP_DP * density
+                - (WindowMarkLook.draws(tab.state) ? WindowMarkLook.tabRoomPx(density) : 0f);
+            String name = rail ? "" : tab.name;
+            mLabels.add(FoldTabs.label(tab.number, name, room, mKit.text::measureText));
+        }
+        if (window.hidden > 0) {
+            FoldTabs.cell(window.shown, window.slots(), start, end, gapPx, mSpan);
+            more.set(span(acrossFrom, acrossTo));
+            hidden = window.hidden;
+        }
+    }
+
+    @NonNull
+    private RectF span(float acrossFrom, float acrossTo) {
+        return mRail ? new RectF(acrossFrom, mSpan[0], acrossTo, mSpan[1])
+            : new RectF(mSpan[0], acrossFrom, mSpan[1], acrossTo);
+    }
+
+    /** Whether ({@code x}, {@code y}) is on the "+n" cell. */
+    boolean moreAt(float x, float y) {
+        return !more.isEmpty() && more.contains(x, y);
+    }
+
+    /** The window whose tab holds ({@code x}, {@code y}), or -1. */
+    long windowAt(float x, float y) {
+        for (int i = 0; i < cells.size(); i++) if (cells.get(i).contains(x, y)) return mTabs.get(i).windowId;
+        return -1L;
+    }
+
+    @NonNull
+    ControlBarFront.FoldTab tab(int index) {
+        return mTabs.get(index);
+    }
+
+    /** "+n": the tabs that did not fit. */
+    @NonNull
+    static String moreLabel(int hidden) {
+        return "+" + hidden;
+    }
+
+    private float mCorner;
+
+    /**
+     * Takes the tabs' corner concentric with the bar's {@code barCornerPx} (the nearer edge's gap
+     * sets it); true when it moved.
+     */
+    boolean followCorner(float barCornerPx, float density) {
+        float across = 0f;
+        if (!cells.isEmpty()) across = mRail ? cells.get(0).width() : cells.get(0).height();
+        else if (!more.isEmpty()) across = mRail ? more.width() : more.height();
+        float corner = ConcentricCorner.radiusPx(barCornerPx, Math.min(mInsetAlong, mInsetAcross), across, density);
+        boolean changed = corner != mCorner;
+        mCorner = corner;
+        return changed;
+    }
+
+    /** The tabs: each a capsule of the bar's glass, concentric with the bar's corner. */
+    void draw(@NonNull Canvas canvas) {
+        float density = mKit.density;
+        Paint text = mKit.text;
+        for (int i = 0; i < cells.size(); i++) {
+            RectF cell = cells.get(i);
+            float corner = mCorner;
+            mKit.capsule.draw(canvas, cell, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            ControlBarFront.FoldTab tab = mTabs.get(i);
+            String label = mLabels.get(i);
+            float glyph = FoldTabs.GLYPH_DP * density;
+            float gap = FoldTabs.LABEL_GAP_DP * density;
+            boolean marked = WindowMarkLook.draws(tab.state);
+            float labelWidth = label == null ? 0f : text.measureText(label);
+            float content = glyph + (label == null ? 0f : gap + labelWidth)
+                + (marked ? WindowMarkLook.tabRoomPx(density) : 0f);
+            float left = Math.max(cell.left + FoldTabs.PAD_DP * density, cell.centerX() - content / 2f);
+            mGlyph.set(left, cell.centerY() - glyph / 2f, left + glyph, cell.centerY() + glyph / 2f);
+            mTools.drawIcon(canvas, mKindIcons.get(tab.kind), mGlyph, glyph, mKit.ink);
+            float labelEnd = left + glyph;
+            if (label != null) {
+                text.setColor(mKit.ink);
+                text.getFontMetrics(mMetrics);
+                canvas.drawText(label, left + glyph + gap,
+                    cell.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
+                labelEnd += gap + labelWidth;
+            }
+            if (marked) {
+                WindowMarkLook.tabBadge(labelEnd, cell.height(), density, mBadge);
+                mMarkPainter.draw(canvas, tab.state, mBadge[0], cell.top + mBadge[1], mBadge[2],
+                    cell.top + mBadge[3], density);
+            }
+        }
+        if (!more.isEmpty()) {
+            float corner = mCorner;
+            mKit.capsule.draw(canvas, more, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            String label = moreLabel(hidden);
+            text.setColor(mKit.ink);
+            text.getFontMetrics(mMetrics);
+            canvas.drawText(label, more.centerX() - text.measureText(label) / 2f,
+                more.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
+        }
+    }
+
+    /** What tab {@code index} is spoken as: its label whole, and its window's state. */
+    @NonNull
+    String spoken(@NonNull android.content.Context context, int index) {
+        ControlBarFront.FoldTab tab = mTabs.get(index);
+        String label = tab.name.isEmpty() ? Integer.toString(tab.number)
+            : tab.number + FoldTabs.SEPARATOR + tab.name;
+        if (tab.state == WindowStateMark.NONE) return label;
+        return context.getString(com.termux.R.string.window_state_spoken, label, context.getString(
+            tab.state == WindowStateMark.FINISHED ? com.termux.R.string.window_state_finished
+                : com.termux.R.string.window_state_attention));
+    }
+}

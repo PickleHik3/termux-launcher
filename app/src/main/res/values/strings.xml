@@ -1228,6 +1228,14 @@
     <string name="control_bar_kind_assistant">Assistant</string>
     <string name="control_bar_workspace_menu">Workspace menu</string>
     <string name="control_bar_workspace_list">Workspace list</string>
+    <plurals name="control_bar_workspaces_hidden">
+        <item quantity="one">%d more Workspace</item>
+        <item quantity="other">%d more Workspaces</item>
+    </plurals>
+    <plurals name="control_bar_tabs_hidden">
+        <item quantity="one">%d more window</item>
+        <item quantity="other">%d more windows</item>
+    </plurals>
     <!-- The place badge's screen-reader actions: the Switcher's steps without the joystick. -->
     <string name="control_bar_place_above">Go to the place above</string>
     <string name="control_bar_place_below">Go to the place below</string>

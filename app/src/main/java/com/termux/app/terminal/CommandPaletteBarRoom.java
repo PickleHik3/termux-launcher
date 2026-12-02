@@ -43,22 +43,8 @@ final class CommandPaletteBarRoom {
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
                                     float barTop, float barRight, float keysTop, float insetPx,
                                     float stripReservePx, float maxWidthPx) {
-        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, keysTop, Float.NaN,
-            insetPx, stripReservePx, maxWidthPx);
-    }
-
-    /**
-     * {@link #of(float, float, float, float, float, float, float, float, float, float)} with the
-     * place's own rows standing over the bar and the keys: {@code rowsTop} is the top of the
-     * highest of them (a Workspace's folded window tabs while the keyboard is up), NaN for none.
-     * The glass ends above them, so nothing of it lies under a row that takes its own taps.
-     */
-    @NonNull
-    static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
-                                    float barTop, float barRight, float keysTop, float rowsTop,
-                                    float insetPx, float stripReservePx, float maxWidthPx) {
-        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, keysTop, rowsTop,
-            insetPx, insetPx, stripReservePx, maxWidthPx);
+        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, keysTop, insetPx, insetPx,
+            stripReservePx, maxWidthPx);
     }
 
     /**
@@ -67,7 +53,7 @@ final class CommandPaletteBarRoom {
      */
     @NonNull
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
-                                    float barTop, float barRight, float keysTop, float rowsTop,
+                                    float barTop, float barRight, float keysTop,
                                     float sideInsetPx, float topInsetPx, float stripReservePx,
                                     float maxWidthPx) {
         float insetPx = sideInsetPx;
@@ -84,7 +70,6 @@ final class CommandPaletteBarRoom {
             }
         }
         if (!Float.isNaN(keysTop)) freeBottom = Math.min(freeBottom, keysTop);
-        if (!Float.isNaN(rowsTop)) freeBottom = Math.min(freeBottom, rowsTop);
         float left = freeLeft + insetPx;
         float right = freeRight - insetPx;
         if (right - left > maxWidthPx) {

@@ -27,7 +27,6 @@ public class KeyboardFoldTest {
     private static final float H = 1000f;
     private static final float V = 600f;
     private static final float GAP = 8f;
-    private static final float ROW = KeyboardFold.ROW_DP;
 
     private static ScrollingLayoutPolicy.Placement at(long id, int column, int row,
                                                       float l, float t, float r, float b) {
@@ -68,11 +67,12 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void foldGivesTheFocusedWindowTheRoomAboveTheRowOfTabs() {
+    public void foldGivesTheFocusedWindowTheWholeRoomAboveTheKeyboard() {
+        // The tabs stand in the bar's row (decision 7): no row of their own above it.
         KeyboardFold.Arranged arranged = fold(three(), 1);
         assertNotNull(arranged);
         assertTrue(arranged.folded());
-        assertBounds(placed(arranged, 1), 0, 0, W, V - ROW - GAP);
+        assertBounds(placed(arranged, 1), 0, 0, W, V);
     }
 
     @Test
@@ -93,22 +93,6 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void theTabsShareTheRowAboveTheKeyboardEquallyWithTheWindowGapBetween() {
-        KeyboardFold.Arranged arranged = fold(three(), 1);
-        KeyboardFold.Tab a = arranged.tabs.get(0);
-        KeyboardFold.Tab b = arranged.tabs.get(1);
-        float width = (W - GAP) / 2f;
-        assertEquals(0f, a.left, EPS);
-        assertEquals(width, a.right, EPS);
-        assertEquals(width + GAP, b.left, EPS);
-        assertEquals(W, b.right, EPS);
-        for (KeyboardFold.Tab tab : arranged.tabs) {
-            assertEquals(V - ROW, tab.top, EPS);
-            assertEquals(V, tab.bottom, EPS);
-        }
-    }
-
-    @Test
     public void aTabIsNumberedByItsWindowsPlaceInTheWorkspace() {
         KeyboardFold.Arranged arranged = fold(three(), 2);
         assertEquals(1, arranged.tabs.get(0).number);
@@ -120,7 +104,7 @@ public class KeyboardFoldTest {
         // A tap focuses the tab's window: the fold is worked out again for the new focus.
         KeyboardFold.Arranged swapped = fold(three(), 3);
         assertTrue(Arrays.equals(new long[] {1, 2}, tabIds(swapped)));
-        assertBounds(placed(swapped, 3), 0, 0, W, V - ROW - GAP);
+        assertBounds(placed(swapped, 3), 0, 0, W, V);
         assertBounds(placed(swapped, 1), 0, 0, W, 496);
         assertTrue(swapped.covers.containsKey(1L));
         assertFalse(swapped.covers.containsKey(3L));
@@ -130,9 +114,7 @@ public class KeyboardFoldTest {
     public void twoWindowsFoldIntoOneWindowAndOneTab() {
         KeyboardFold.Arranged arranged = fold(layout(at(1, 0, 0, 0, 0, W, 496), at(2, 0, 1, 0, 504, W, H)), 2);
         assertTrue(Arrays.equals(new long[] {1}, tabIds(arranged)));
-        assertEquals(0f, arranged.tabs.get(0).left, EPS);
-        assertEquals(W, arranged.tabs.get(0).right, EPS);
-        assertBounds(placed(arranged, 2), 0, 0, W, V - ROW - GAP);
+        assertBounds(placed(arranged, 2), 0, 0, W, V);
     }
 
     @Test
@@ -150,21 +132,19 @@ public class KeyboardFoldTest {
         KeyboardFold.Arranged arranged = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, columns, 2, W + GAP, W, H, V,
             GAP, 1f);
         assertNotNull(arranged);
-        assertBounds(placed(arranged, 2), W + GAP, 0, 2 * W + GAP, V - ROW - GAP);
-        // A window off the view folds too: every other window is a tab, in the view's coordinates.
+        assertBounds(placed(arranged, 2), W + GAP, 0, 2 * W + GAP, V);
+        // A window off the view folds too: every other window is a tab.
         assertTrue(Arrays.equals(new long[] {1}, tabIds(arranged)));
-        assertEquals(0f, arranged.tabs.get(0).left, EPS);
-        assertEquals(W, arranged.tabs.get(0).right, EPS);
     }
 
     @Test
-    public void theRowAndTheGapsFollowTheDensity() {
+    public void theRoomFollowsTheDensity() {
         ScrollingLayoutPolicy.Layout scaled = layout(at(1, 0, 0, 0, 0, 2 * W, 992), at(2, 0, 1, 0, 1008, 2 * W, 2 * H));
         KeyboardFold.Arranged arranged = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, scaled, 1, 0f, 2 * W, 2 * H,
             2 * V, 2 * GAP, 2f);
         assertNotNull(arranged);
-        assertBounds(placed(arranged, 1), 0, 0, 2 * W, 2 * V - 2 * ROW - 2 * GAP);
-        assertEquals(2 * V - 2 * ROW, arranged.tabs.get(0).top, EPS);
+        assertBounds(placed(arranged, 1), 0, 0, 2 * W, 2 * V);
+        assertEquals(1, arranged.tabs.size());
     }
 
     @Test
