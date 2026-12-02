@@ -41,4 +41,10 @@ public class CalmStatusLayoutTest {
         assertEquals(22f, CalmStatusLayout.fillPx(22f, 140), 0.001f);
         assertEquals(0f, CalmStatusLayout.fillPx(22f, ReadingGlyphs.UNKNOWN), 0f);
     }
+
+    @Test public void valuesReplaceTheMeterCaptionsAndGlyphsKeepThem() {
+        org.junit.Assert.assertEquals("23%", CalmStatusLayout.caption(true, "CPU", "23%"));
+        org.junit.Assert.assertEquals("CPU", CalmStatusLayout.caption(false, "CPU", "23%"));
+        org.junit.Assert.assertEquals("CPU", CalmStatusLayout.caption(true, "CPU", ""));
+    }
 }

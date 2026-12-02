@@ -937,12 +937,13 @@ public final class ControlBarView extends View {
 
     /**
      * Whether the indicators want their values beside them (#493). A wish: the bar places again and
-     * shows them only where the pill holding them fits its line; the bar's height never moves. Only
-     * Expressive draws them; Calm always shows the battery's percent.
+     * shows them only where the pill holding them fits its line; the bar's height never moves. Expressive
+     * draws them beside its glyphs; Calm reads them over its meters.
      */
     void setReadingDetail(boolean values) {
         if (values == mValuesWanted) return;
         mValuesWanted = values;
+        mReadingDrawer.setCalmValues(values);
         place();
         invalidate();
     }

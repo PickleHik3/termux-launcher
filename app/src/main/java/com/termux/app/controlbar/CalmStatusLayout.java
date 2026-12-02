@@ -38,6 +38,11 @@ public final class CalmStatusLayout {
     public static final int WIDTH = 5;
     public static final int SIZE = 6;
 
+    /** What a meter reads over its bar: its percent when the Indicators show values, else its caption. */
+    public static String caption(boolean values, String caption, String valueText) {
+        return values && valueText != null && !valueText.isEmpty() ? valueText : caption;
+    }
+
     /** A glyph with its text after it, px; 0 when there is neither. */
     public static float glyphCellPx(float density, float textPx, boolean glyph) {
         if (!glyph) return 0f;
