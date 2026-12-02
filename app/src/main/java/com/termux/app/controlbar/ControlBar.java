@@ -683,6 +683,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.invalidate();
     }
 
+    /**
+     * How far Home's top row has folded away over the keyboard, 0 to 1: the keyboard's reveal on
+     * the frame the bar rides ({@link ControlBarFold#fraction}).
+     */
+    public void fold(float fold) {
+        mView.setFold(fold);
+    }
+
     /** How far edit mode lifts the bar above its strip, in px. */
     private float mEditLiftPx;
 
