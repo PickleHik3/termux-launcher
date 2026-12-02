@@ -19,7 +19,7 @@ import java.util.Collections;
 
 /**
  * The glass a v1-built surface wears, asked here instead of the v1 look grid: the drawer and the
- * held app's menu (the sheets), Home's widgets, and a Home float's blur. Under Terl each is built
+ * held app's menu (the sheets) and Home's widgets. Under Terl each is built
  * from {@link TerlGlass#resolve} over the Terl look, so a Look, Custom, the Tint and Corners move
  * them as they move the bar; with Terl off the caller's v1 answer comes back untouched.
  *
