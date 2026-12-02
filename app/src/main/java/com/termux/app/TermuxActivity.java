@@ -40339,9 +40339,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (insets != null && com.termux.app.controlbar.StatusPlacement.TOP.equals(barStatusPlace())) {
             int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
                 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+            // The status bar as it shows, as the top bar itself reads it (TopStatusBarView.follow).
+            int statusBar = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, wall)
+                .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
             band = com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true,
-                Math.max(insets.getStableInsetTop(), insets.getSystemWindowInsetTop()), cutout,
-                getResources().getDisplayMetrics().density);
+                statusBar, cutout, getResources().getDisplayMetrics().density);
             int[] at = new int[2];
             wall.getLocationInWindow(at);
             pageTop = at[1] + wall.getPaddingTop();

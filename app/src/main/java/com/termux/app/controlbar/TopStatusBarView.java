@@ -226,32 +226,53 @@ final class TopStatusBarView extends View {
 
     // ---- placing ---------------------------------------------------------------------------------
 
-    /** Where the bar stands: below Android's status bar and cutout, wherever the keyboard is. */
+    /**
+     * Where the bar stands: below Android's status bar and cutout, wherever the keyboard is. The
+     * chrome layer starts below the root's status-bar padding, so where it starts is read after
+     * every layout pass, once it is known, rather than at attach (when it still reads 0 and the bar
+     * stood a whole status bar too low).
+     */
+    @NonNull private final android.view.ViewTreeObserver.OnGlobalLayoutListener mFollowLayout =
+        this::follow;
+    /** Where the layer stands in the window, reused by every {@link #follow}. */
+    @NonNull private final int[] mLayerAt = new int[2];
+
     @NonNull
     @Override
     public WindowInsets onApplyWindowInsets(@NonNull WindowInsets insets) {
-        follow(insets);
+        // The root consumes the system insets before they reach the layers; read the window's own.
+        follow();
         return super.onApplyWindowInsets(insets);
     }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        WindowInsets insets = getRootWindowInsets();
-        if (insets != null) follow(insets);
+        getViewTreeObserver().addOnGlobalLayoutListener(mFollowLayout);
+        follow();
     }
 
-    private void follow(@NonNull WindowInsets insets) {
-        int status = Math.max(insets.getStableInsetTop(), insets.getSystemWindowInsetTop());
+    @Override
+    protected void onDetachedFromWindow() {
+        getViewTreeObserver().removeOnGlobalLayoutListener(mFollowLayout);
+        super.onDetachedFromWindow();
+    }
+
+    private void follow() {
+        if (getVisibility() != VISIBLE) return;
+        WindowInsets insets = getRootWindowInsets();
+        if (insets == null) return;
+        // The status bar as it shows: hidden (fullscreen), it leaves no band to stand under.
+        int status = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, this)
+            .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
         int cutout = 0;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && insets.getDisplayCutout() != null) {
             cutout = insets.getDisplayCutout().getSafeInsetTop();
         }
         int layerTop = 0;
         if (getParent() instanceof View) {
-            int[] at = new int[2];
-            ((View) getParent()).getLocationInWindow(at);
-            layerTop = at[1];
+            ((View) getParent()).getLocationInWindow(mLayerAt);
+            layerTop = mLayerAt[1];
         }
         float top = TopStatusBar.topInLayerPx(status, cutout, layerTop, mKit.density);
         if (getTranslationY() != top) setTranslationY(top);
