@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.dock.DockDropPolicy;
 import com.termux.app.launcher.data.LauncherFolderMutator;
+import com.termux.app.launcher.folder.FolderDragOrder;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.PinnedItem;
@@ -159,5 +160,97 @@ public final class DeckPins {
         if (target instanceof PinnedFolderItem) return ((PinnedFolderItem) target).canAdd(app.appRef);
         return target instanceof PinnedAppItem
             && !((PinnedAppItem) target).appRef.stableId().equals(app.appRef.stableId());
+    }
+
+    // ---- an app inside a dock folder ---------------------------------------------------------------
+
+    /** The dock folder {@code folderId} as a top-level pin of {@code stored}, or null. */
+    @Nullable
+    public static PinnedFolderItem folder(@NonNull List<PinnedItem> stored, @NonNull String folderId) {
+        int at = indexOf(stored, folderKey(folderId));
+        return at < 0 ? null : (PinnedFolderItem) stored.get(at);
+    }
+
+    /** Where app {@code stableId} sits in {@code folder}, or -1. */
+    public static int memberIndex(@NonNull PinnedFolderItem folder, @NonNull String stableId) {
+        for (int i = 0; i < folder.apps.size(); i++) {
+            PinnedAppItem app = folder.apps.get(i);
+            if (app != null && stableId.equals(app.appRef.stableId())) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * Moves app {@code stableId} to slot {@code to} of folder {@code folderId}, the apps between
+     * closing up ({@link FolderDragOrder#move}). False when nothing moved.
+     */
+    public static boolean moveInFolder(@NonNull List<PinnedItem> stored, @NonNull String folderId,
+                                       @NonNull String stableId, int to) {
+        PinnedFolderItem folder = folder(stored, folderId);
+        if (folder == null) return false;
+        return FolderDragOrder.move(folder.apps, memberIndex(folder, stableId), to);
+    }
+
+    /**
+     * Takes app {@code stableId} out of folder {@code folderId}: the app, or null when the folder
+     * does not hold it. The store's save dissolves a folder left with one app.
+     */
+    @Nullable
+    public static PinnedAppItem takeFromFolder(@NonNull List<PinnedItem> stored,
+                                               @NonNull String folderId, @NonNull String stableId) {
+        PinnedFolderItem folder = folder(stored, folderId);
+        int at = folder == null ? -1 : memberIndex(folder, stableId);
+        return at < 0 ? null : folder.apps.remove(at);
+    }
+
+    /** A copy of {@code folder} to put back later: its shape and its apps as they are now. */
+    @NonNull
+    public static PinnedFolderItem snapshot(@NonNull PinnedFolderItem folder) {
+        PinnedFolderItem copy = new PinnedFolderItem(folder.id, folder.title);
+        copy.rows = folder.rows;
+        copy.cols = folder.cols;
+        copy.tintOverrideEnabled = folder.tintOverrideEnabled;
+        copy.tintColor = folder.tintColor;
+        copy.drawerAnchor = folder.drawerAnchor;
+        copy.apps.addAll(folder.apps);
+        return copy;
+    }
+
+    /**
+     * Puts {@code member}, taken out of {@code before} (its {@link #snapshot}, standing at store
+     * index {@code folderIndex}) from slot {@code memberIndex}, back into it: into the folder when
+     * it is still there; into the folder made again, in the place of the one app it dissolved
+     * into; else, the folder gone, back on the dock in the folder's place. False when the app is
+     * on the dock or in that folder already.
+     */
+    public static boolean putBack(@NonNull List<PinnedItem> stored, @NonNull PinnedFolderItem before,
+                                  int folderIndex, @NonNull PinnedAppItem member, int memberIndex) {
+        String id = member.appRef.stableId();
+        if (indexOf(stored, id) >= 0) return false;
+        PinnedFolderItem folder = folder(stored, before.id);
+        if (folder != null) {
+            if (folder.containsApp(member.appRef)) return false;
+            folder.apps.add(Math.max(0, Math.min(memberIndex, folder.apps.size())), member);
+            return true;
+        }
+        for (int i = 0; i < stored.size(); i++) {
+            PinnedItem item = stored.get(i);
+            if (!(item instanceof PinnedAppItem)) continue;
+            String survivor = ((PinnedAppItem) item).appRef.stableId();
+            if (survivor.equals(id) || memberIndex(before, survivor) < 0) continue;
+            PinnedFolderItem again = snapshot(before);
+            again.apps.clear();
+            for (PinnedAppItem app : before.apps) {
+                String key = app.appRef.stableId();
+                if (key.equals(id) || key.equals(survivor)) again.apps.add(app);
+            }
+            if (memberIndex(again, id) < 0) {
+                again.apps.add(Math.max(0, Math.min(memberIndex, again.apps.size())), member);
+            }
+            stored.set(i, again);
+            return true;
+        }
+        stored.add(DockDropPolicy.restoreIndex(folderIndex, stored.size()), member);
+        return true;
     }
 }
