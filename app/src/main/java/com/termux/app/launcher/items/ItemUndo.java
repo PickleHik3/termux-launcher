@@ -24,6 +24,19 @@ public final class ItemUndo {
         boolean undo();
     }
 
+    /**
+     * One store's side of undoing a move into another store (an app pin moved to Home): it puts
+     * its item back first, so the other side lets its copy go only once it is back.
+     */
+    public interface PutBack {
+        /**
+         * Puts the item back; what takes it off again (when the other side then fails to let its
+         * copy go, so the item is never in both nor in neither), or null when this side refused
+         * and nothing changed.
+         */
+        @Nullable Runnable putBack();
+    }
+
     /** The notices the Undo speaks through. */
     public interface Notices {
         /**

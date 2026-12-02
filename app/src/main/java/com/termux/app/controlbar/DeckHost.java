@@ -80,9 +80,11 @@ public interface DeckHost {
 
     /**
      * Puts {@code app} on Home, on the page in front when it has room (a screen reader's Move to
-     * Home on a pin). False when Home could not take it.
+     * Home on a pin), offering an Undo that pins it back through {@code undone} and then takes it
+     * off Home. False when Home could not take it.
      */
-    default boolean placeOnHome(@NonNull LauncherAppEntry app) {
+    default boolean placeOnHome(@NonNull LauncherAppEntry app,
+                                @NonNull com.termux.app.launcher.items.ItemUndo.PutBack undone) {
         return false;
     }
 

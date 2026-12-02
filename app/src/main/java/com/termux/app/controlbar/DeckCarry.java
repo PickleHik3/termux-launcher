@@ -118,6 +118,8 @@ final class DeckCarry implements DockFolderDeck {
             if (entry == null) return false;
             drop = new HomeAppDrop(entry.appRef, entry.label == null ? "" : entry.label,
                 picture, sizePx);
+            ItemUndo.PutBack putBack = appPutBack(key);
+            if (putBack != null) drop.fromDock(putBack);
             uninstallable = LiftOverlay.canUninstall(context, entry.appRef);
             app = entry.appRef;
         }
@@ -196,6 +198,39 @@ final class DeckCarry implements DockFolderDeck {
             if (dockFolder(writer.snapshot(), now.id) != null) return null;
             ItemWriter.Result result = writer.commitQuiet(LegacyItemBackend.addFolder(now, rank));
             ItemCommand.Restore inverse = result.inverse;
+            if (!result.done() || inverse == null) return null;
+            mRefresh.run();
+            return () -> {
+                writer.commitQuiet(inverse);
+                mRefresh.run();
+            };
+        };
+    }
+
+    /**
+     * The dock's side of undoing an app pin's move to Home: the pin keyed {@code key}, as it is
+     * now (its icon override with it), goes back where it stands now, and what Home is given back
+     * takes it off again. Null when the dock holds no such app pin.
+     */
+    @Nullable
+    private ItemUndo.PutBack appPutBack(@NonNull String key) {
+        ItemSnapshot snapshot = writer().snapshot();
+        PinnedAppItem pin = null;
+        for (LauncherItem item : snapshot.children(Container.DOCK)) {
+            if (item.kind == ItemKind.APP && key.equals(LegacyItemBackend.keyOf(item))) {
+                pin = LegacyItemBackend.pinOf(item);
+                break;
+            }
+        }
+        if (pin == null) return null;
+        PinnedAppItem app = pin;
+        int rank = rankOf(snapshot, key);
+        return () -> {
+            ItemWriter writer = writer();
+            ItemWriter.Result result = writer.commitQuiet(new ItemCommand.Add(
+                LegacyItemBackend.appItem(0, app, new Place.Dock(rank))));
+            ItemCommand.Restore inverse = result.inverse;
+            // Refused when the dock has the app again (pinned since): nothing to put back.
             if (!result.done() || inverse == null) return null;
             mRefresh.run();
             return () -> {
@@ -328,8 +363,9 @@ final class DeckCarry implements DockFolderDeck {
                 String folderId = mView.pinnedFolderId(index);
                 if (folderId != null) return folderToHome(folderId);
                 LauncherAppEntry entry = mView.pinnedEntry(index);
-                if (entry == null) return false;
-                if (!mHost.placeOnHome(entry)) return false;
+                ItemUndo.PutBack putBack = appPutBack(key);
+                if (entry == null || putBack == null) return false;
+                if (!mHost.placeOnHome(entry, putBack)) return false;
                 unpin(key, false);
                 return true;
             }

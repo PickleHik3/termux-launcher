@@ -92,6 +92,7 @@ public final class HomeAppDrop {
     @Nullable private java.util.List<LauncherWidgetRecord.FolderApp> folder;
     @Nullable private android.os.Bundle folderOptions;
     @Nullable private com.termux.app.launcher.items.FolderTransfer.PutBack folderUndone;
+    @Nullable private com.termux.app.launcher.items.ItemUndo.PutBack appUndone;
 
     public HomeAppDrop(@NonNull AppRef app, @NonNull String label, @NonNull Drawable icon,
                        int liftPx) {
@@ -155,6 +156,21 @@ public final class HomeAppDrop {
     /** What the dock does when the folder's move to Home is undone, or null. */
     @Nullable public com.termux.app.launcher.items.FolderTransfer.PutBack folderUndone() {
         return folderUndone;
+    }
+
+    /**
+     * Makes this the drop of an app pin carried off the dock: when Home's placing it is undone,
+     * {@code undone} pins it back first, and only then does Home take its icon off.
+     */
+    @NonNull
+    public HomeAppDrop fromDock(@NonNull com.termux.app.launcher.items.ItemUndo.PutBack undone) {
+        this.appUndone = undone;
+        return this;
+    }
+
+    /** What the dock does when the app's move to Home is undone, or null. */
+    @Nullable public com.termux.app.launcher.items.ItemUndo.PutBack appUndone() {
+        return appUndone;
     }
 
     /** Home took the drag over and follows it through {@code follower}; null once it ended. */
