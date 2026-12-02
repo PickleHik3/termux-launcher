@@ -81,6 +81,27 @@ public class WindowLookTest {
         org.junit.Assert.assertNotEquals(base, WindowLook.fingerprint(wider));
     }
 
+    @Test public void aTintChangeChangesTheFingerprintAndNothingLeavesItAlone() {
+        String base = WindowLook.fingerprint(tinted("auto/30"));
+        assertEquals(base, WindowLook.fingerprint(tinted("auto/30")));
+        org.junit.Assert.assertNotEquals(base, WindowLook.fingerprint(tinted("secondary/30")));
+        org.junit.Assert.assertNotEquals(base, WindowLook.fingerprint(tinted("auto/50")));
+    }
+
+    private static WindowLook.Source tinted(String key) {
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 46; }
+            @Override public boolean rimOn() { return true; }
+            @androidx.annotation.NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@androidx.annotation.NonNull String appId) { return 100; }
+            @androidx.annotation.NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @androidx.annotation.NonNull @Override public String tintKey() { return key; }
+        };
+    }
+
     /** Round 3: navigation mode dims the windows (the prototype's brightness .82), not the screen. */
     @org.junit.Test public void navigationModeDimsEveryWindowTheFocusedOneToo() {
         // Review of round 3: the prototype darkens every window, the focused one too.
