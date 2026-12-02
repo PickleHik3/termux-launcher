@@ -31,7 +31,9 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Now playing | `bar.show_media` | false, true | true | Shows what is playing in the dock's status, in the weather's place. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
 | Status | `bar.status_place` | dock, top, hidden | dock | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
-| Margin | `windows.gap` | 0 to 24 | 8 | The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush. |
+| Margin | `windows.gap` | 0 to 24 | 4 | The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush. |
+| Corners | `windows.corners` | 0 to 48 | 4 | How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners. |
+| Title bar | `windows.title_bar` | top, bottom | top | Whether each window's title bar sits at its top or its bottom edge. |
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Rim colour | `windows.rim_colour` | accent, white, red, orange, green, blue | accent | The colour of the focused window's rim. Accent follows the Tint. |
 | Unfocused dim | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows without the keys are darkened, in percent. |
