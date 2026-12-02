@@ -668,6 +668,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * its own glass ({@link #holdsPalette}).
      */
     public void setPalette(float heightPx) {
+        if (heightPx > 0f && !mView.paletteOpen()) {
+            android.util.Log.i("TLNIGHT", "palette bar t=" + android.os.SystemClock.uptimeMillis()
+                + " folded=" + (mRows != null && mRows.folded())
+                + " foldTabs=" + (mRows == null ? -1 : mRows.foldTabs.size()) + " home=" + (mRows != null && mRows.home)
+                + " form=" + mView.form() + " rowTop=" + mView.contentTopPx() + " viewH=" + mView.getHeight()
+                + " paletteH=" + heightPx + " zones=" + (mRows == null ? "null"
+                    : ControlBarRows.lines(mRows, mView.form(), true, mView.statusInDock())));
+        }
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
