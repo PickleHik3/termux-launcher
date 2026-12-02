@@ -29,7 +29,7 @@ public class AppDrawerChromeLayoutTest {
             assertEquals(top, r.searchTopPx);
             assertEquals(height, r.searchHeightPx);
             assertEquals(top + height + Math.round(10f * d), r.contentTopPx);
-            assertEquals(Math.round(16f * d), r.sideMarginPx);
+            assertEquals(Math.round(12f * d), r.sideMarginPx);
             assertEquals(0, r.switchTopPx);
             assertEquals(0, r.switchHeightPx);
         }
@@ -50,23 +50,23 @@ public class AppDrawerChromeLayoutTest {
 
     @Test public void maxWidthIsBetweenTheSideMargins() {
         AppDrawerChromeLayout.Result r = resolve(2f, 1000, true, 80);
-        assertEquals(1000 - 2 * 32, r.switchMaxWidthPx);
+        assertEquals(1000 - 2 * 24, r.switchMaxWidthPx);
         assertEquals(0, resolve(2f, 0, true, 80).switchMaxWidthPx);
     }
 
     @Test public void aPhoneBarIsACentredCapsuleNotEdgeToEdge() {
-        // 360dp phone: 328dp between the margins, 78% of it.
+        // 360dp phone: 336dp between the margins, 78% of it.
         AppDrawerChromeLayout.Result r = resolve(3f, 360 * 3, false, 0);
-        assertEquals(Math.round(328 * 3 * 0.78f), r.searchWidthPx);
-        assertTrue(r.searchWidthPx < (360 - 32) * 3);
+        assertEquals(Math.round(336 * 3 * 0.78f), r.searchWidthPx);
+        assertTrue(r.searchWidthPx < (360 - 24) * 3);
         assertEquals(0, (360 * 3 - r.searchWidthPx) % 2);
     }
 
     @Test public void aNarrowPaneKeepsTheMinimumWhileTheMarginsAllow() {
         // 250dp between the margins: 78% would be 195dp, the floor is 220dp.
-        assertEquals(220 * 2, resolve(2f, (250 + 32) * 2, false, 0).searchWidthPx);
+        assertEquals(220 * 2, resolve(2f, (250 + 24) * 2, false, 0).searchWidthPx);
         // Narrower than the floor: the bar takes what the margins leave.
-        assertEquals(200 * 2, resolve(2f, (200 + 32) * 2, false, 0).searchWidthPx);
+        assertEquals(200 * 2, resolve(2f, (200 + 24) * 2, false, 0).searchWidthPx);
     }
 
     @Test public void theBottomBarHasTheSameWidthAsTheTopOne() {
@@ -81,7 +81,7 @@ public class AppDrawerChromeLayoutTest {
         assertEquals(360 * 2, r.searchWidthPx);
         // Centred: the same room on both sides.
         assertEquals(0, (1200 - r.searchWidthPx) % 2);
-        assertEquals(1200 - 2 * 32, r.switchMaxWidthPx);
+        assertEquals(1200 - 2 * 24, r.switchMaxWidthPx);
     }
 
     @Test public void topPlacementIgnoresTheInsetForTheBarAndKeepsToday() {
@@ -138,7 +138,7 @@ public class AppDrawerChromeLayoutTest {
         AppDrawerChromeLayout.Result left = fold(false, 40, true, false);
         AppDrawerChromeLayout.Result right = fold(false, 40, false, false);
         int size = Math.round(46f * 2f);
-        int side = Math.round(16f * 2f);
+        int side = Math.round(12f * 2f);
         assertEquals(size, left.buttonSizePx);
         assertEquals(side, left.buttonLeftPx);
         assertEquals(1080 - side - size, right.buttonLeftPx);
@@ -230,7 +230,7 @@ public class AppDrawerChromeLayoutTest {
         AppDrawerChromeLayout.Result folded = fold(false, 40, true, true);
         assertEquals(40, open.innerBottomInsetPx);
         assertTrue(folded.innerBottomInsetPx
-            >= Math.round(16f * 2f) + folded.buttonSizePx + Math.round(10f * 2f));
+            >= Math.round(12f * 2f) + folded.buttonSizePx + Math.round(10f * 2f));
         // The top band and the content's top never move with the fold.
         assertEquals(open.contentTopPx, folded.contentTopPx);
         // A bar at the bottom has its band already; nothing changes.
