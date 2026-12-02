@@ -3274,8 +3274,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.launcher.popup.LayerPopups.Stream mLayerPopupStream =
         new com.termux.app.launcher.popup.LayerPopups.Stream();
 
-    /** Set when a Back press closed a layer popup, so its release is the launcher's too. */
-    private boolean mLayerPopupBackUp;
+    /** Set when Back put the keyboard down or closed a layer popup, so its release is the launcher's too. */
+    private boolean mBackTakenAboveWindows;
 
     /** The popups standing in this window's layer; null before the window has a decor. */
     @Nullable
@@ -18716,11 +18716,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void hideKeyboard() {
-            // The keyboard's own hide key: in mouse mode it puts the keyboard back behind the
-            // touchpad rather than taking the frame the two share away.
-            if (mTouchpad.applyDisplayFrameKeyboard(false)) return;
-            if (mInAppKeyboard != null)
-                mInAppKeyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+            hideKeyboardByHand();
         }
 
         @Override
@@ -23715,22 +23711,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private com.termux.app.chrome.OverlayRegistry createOverlayRegistry() {
         com.termux.app.chrome.OverlayRegistry registry = new com.termux.app.chrome.OverlayRegistry();
-        // A lifted Linux window goes back first: Back or a home press is a cancelled carry.
+        // terl-back: KEYBOARD
+        // Terl's Back order (project-docs/reference/launcher/back-order.md, TerlBackPolicy.ORDER),
+        // one thing per press: the keyboard, a popup, a carried window, the hint card, search, edit
+        // mode, the Switcher, quick reply, the bar's sheets, Overview, the drawer, navigation mode,
+        // full screen, the window in front. The keyboard goes down alone; what it typed into stays.
+        // The key routes take the first two before any window hears Back (takeBackBeforeWindows).
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                if (mLinuxWindows == null || !mLinuxWindows.isCarrying()) return false;
-                mLinuxWindows.cancelCarry();
-                return true;
+                return closeKeyboardForBack();
             }
-            @Override public boolean isOpen() {
-                return mLinuxWindows != null && mLinuxWindows.isCarrying();
-            }
-            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mLinuxWindows != null) mLinuxWindows.cancelCarry();
-            }
-            // The lifted picture is a drawing over the wall, not a card: nothing exits with it.
+            // Not a layer over the page: keys and typing go on to what the keyboard types into.
+            // None: the keyboard is not a member of the Home exit.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
+        // terl-back: POPUP
         // A focusable popup in the layer (a reply composer, a status card) is a layer over the
         // page: its keys stay with its focused view. Back closes the newest popup, focusable or
         // not (a menu card too).
@@ -23750,10 +23745,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A popup is not a member of the Home exit: it closes at once.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
+        // terl-back: CARRY
+        // A lifted Linux window: Back or a home press is a cancelled carry.
+        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+            @Override public boolean onBack() {
+                if (mLinuxWindows == null || !mLinuxWindows.isCarrying()) return false;
+                mLinuxWindows.cancelCarry();
+                return true;
+            }
+            @Override public boolean isOpen() {
+                return mLinuxWindows != null && mLinuxWindows.isCarrying();
+            }
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                if (mLinuxWindows != null) mLinuxWindows.cancelCarry();
+            }
+            // The lifted picture is a drawing over the wall, not a card: nothing exits with it.
+            @Override public void exitViews(@NonNull java.util.List<View> out) { }
+        });
         // terl-back: HINT_CARD
-        // Terl's Back order (#434, TerlBackPolicy.ORDER): the hint card, search, edit mode, list,
-        // sheets, Overview, the drawer sheet, navigation mode, full screen. The hint card stands over
-        // everything while it shows; one raised with ? has no hold to let go, so Back takes it down.
+        // The hint card stands over the windows and their layers while it shows; one raised with ?
+        // has no hold to let go, so Back takes it down.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
                 if (mTerlHintCard == null || !mTerlHintCard.isVisible()) return false;
@@ -24208,6 +24219,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // None: a Back rule only, nothing is drawn.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
+        // terl-back: PAGE
         // The page tail of the Back chain (ADR 0030 section 3): everything above is raised over
         // the page; then the front page's Back, then Home page 1. Reads mPages when asked, never
         // when registered, because this runs at field initialisation.
@@ -32006,6 +32018,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // With the scancode workaround off the view reads keys before the activity: the
         // launcher's strokes are offered to the binding table first here, as they are there.
         if (offerLeaderGate(event)) return true;
+        if (takeBackBeforeWindows(event)) return true;
         int keyCode = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_UP) {
             // Asked even with every layer gone: the press a layer took ended it, and its
@@ -32213,20 +32226,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Navigation mode (#433): no window takes a key; Back and a layer over the page go on.
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
             mTilingDesktop.isNavigating(), event.isSystem(), mOverlays.anyOpen())) return true;
-        // Back closes a popup standing in the layer before any window (Display, Linux app,
-        // terminal) hears it, focusable or not; its release goes with it.
-        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
-                if (popups != null && popups.onBack()) {
-                    mLayerPopupBackUp = true;
-                    return true;
-                }
-            } else if (event.getAction() == KeyEvent.ACTION_UP && mLayerPopupBackUp) {
-                mLayerPopupBackUp = false;
-                return true;
-            }
-        }
+        if (takeBackBeforeWindows(event)) return true;
         if (routeKeyToTerlLinuxWindow(event)) return true;
         if (routeKeyNobodyHolds(event)) {
             // DIAG(back-path): revert before merge.
@@ -32244,6 +32244,61 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : String.valueOf(mPages.committedKind())));
         }
         return took;
+    }
+
+    /**
+     * The top of the Back order (project-docs/reference/launcher/back-order.md), taken before any
+     * window (Display, Linux app, terminal) hears Back: the launcher's keyboard goes down alone,
+     * else the newest popup in the layer closes, focusable or not. The release goes with the press.
+     * Both key routes ask it: the activity's, and the Display view's that may read keys first.
+     */
+    private boolean takeBackBeforeWindows(@NonNull KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_BACK) return false;
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            if (!mBackTakenAboveWindows) return false;
+            mBackTakenAboveWindows = false;
+            return true;
+        }
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+        // A held Back's repeats belong to the press that was taken.
+        if (event.getRepeatCount() > 0) return mBackTakenAboveWindows;
+        // terl-back-key: KEYBOARD
+        if (closeKeyboardForBack()) {
+            mBackTakenAboveWindows = true;
+            return true;
+        }
+        // terl-back-key: POPUP
+        com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
+        if (popups != null && popups.onBack()) {
+            mBackTakenAboveWindows = true;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Back's first step under Terl: the launcher's keyboard goes down, alone, as its hide key puts
+     * it down; whatever it was typing into stays for the next press ({@link
+     * com.termux.app.chrome.TerlBackPolicy#keyboardTakesBack}).
+     */
+    private boolean closeKeyboardForBack() {
+        boolean onHome = mTilingDesktop != null ? !mTilingDesktop.isWorkspaceInFront()
+            : mPages.isCommitted(com.termux.app.page.PageKind.HOME);
+        if (!com.termux.app.chrome.TerlBackPolicy.keyboardTakesBack(isTerlDesktopOn(),
+                committedKeyboardVisible(), onHome, isHomeKeyboardAlwaysOn())) return false;
+        hideKeyboardByHand();
+        if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
+        return true;
+    }
+
+    /**
+     * The keyboard put down by hand (its hide key, Back): in mouse mode it goes back behind the
+     * touchpad rather than taking the frame the two share away.
+     */
+    private void hideKeyboardByHand() {
+        if (mTouchpad.applyDisplayFrameKeyboard(false)) return;
+        if (mInAppKeyboard != null)
+            mInAppKeyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
     }
 
     private final com.termux.app.leader.LeaderGate mLeaderGate = new com.termux.app.leader.LeaderGate();

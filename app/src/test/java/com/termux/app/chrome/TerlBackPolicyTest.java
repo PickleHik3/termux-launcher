@@ -39,4 +39,67 @@ public class TerlBackPolicyTest {
         assertEquals(OVERVIEW, TerlBackPolicy.topmost(EnumSet.of(OVERVIEW, FULL_SCREEN)));
         assertEquals(NAVIGATION_MODE, TerlBackPolicy.topmost(EnumSet.of(FULL_SCREEN, NAVIGATION_MODE)));
     }
+
+    // The developer's order (2026-12-02): the keyboard, then search, then the open sheet, then the page.
+
+    @Test public void theKeyboardGoesBeforeASheetUnderIt() {
+        assertEquals(KEYBOARD, TerlBackPolicy.topmost(EnumSet.of(KEYBOARD, DRAWER_SHEET, PAGE)));
+        assertEquals(KEYBOARD, TerlBackPolicy.topmost(EnumSet.of(KEYBOARD, SHEET)));
+        // Its next press reaches the sheet, alone.
+        assertEquals(DRAWER_SHEET, TerlBackPolicy.topmost(EnumSet.of(DRAWER_SHEET, PAGE)));
+    }
+
+    @Test public void theKeyboardGoesBeforeTheSearchItTypesInto() {
+        assertEquals(KEYBOARD, TerlBackPolicy.topmost(EnumSet.of(KEYBOARD, SEARCH)));
+        assertEquals(SEARCH, TerlBackPolicy.topmost(EnumSet.of(SEARCH)));
+    }
+
+    @Test public void thePaletteOverTheDrawerGoesFirst() {
+        assertEquals(SEARCH, TerlBackPolicy.topmost(EnumSet.of(SEARCH, DRAWER_SHEET)));
+    }
+
+    @Test public void aPopupOverTheDockWithTheKeyboardUpGoesAfterTheKeyboard() {
+        assertEquals(KEYBOARD, TerlBackPolicy.topmost(EnumSet.of(POPUP, KEYBOARD)));
+        assertEquals(POPUP, TerlBackPolicy.topmost(EnumSet.of(POPUP, PAGE)));
+        // A popup opened from the palette or the drawer closes before them.
+        assertEquals(POPUP, TerlBackPolicy.topmost(EnumSet.of(POPUP, SEARCH, DRAWER_SHEET)));
+    }
+
+    @Test public void editModeWithTheKeyboardUpPutsTheKeyboardDownFirst() {
+        assertEquals(KEYBOARD, TerlBackPolicy.topmost(EnumSet.of(KEYBOARD, EDIT_MODE)));
+        assertEquals(EDIT_MODE, TerlBackPolicy.topmost(EnumSet.of(EDIT_MODE, PAGE)));
+    }
+
+    @Test public void navigationModeAndFullScreenGoBeforeTheWindowsOwnBack() {
+        assertEquals(KEYBOARD, TerlBackPolicy.topmost(EnumSet.of(KEYBOARD, NAVIGATION_MODE, PAGE)));
+        assertEquals(NAVIGATION_MODE, TerlBackPolicy.topmost(EnumSet.of(NAVIGATION_MODE, PAGE)));
+        assertEquals(FULL_SCREEN, TerlBackPolicy.topmost(EnumSet.of(FULL_SCREEN, PAGE)));
+    }
+
+    @Test public void theKeyboardIsFirstAndTheWindowLast() {
+        assertEquals(KEYBOARD, TerlBackPolicy.ORDER[0]);
+        assertEquals(PAGE, TerlBackPolicy.ORDER[TerlBackPolicy.ORDER.length - 1]);
+    }
+
+    @Test public void backPutsTheKeyboardDownWheneverItIsUpUnderTerl() {
+        // A terminal, a Linux window or the Display in front.
+        assertTrue(TerlBackPolicy.keyboardTakesBack(true, true, false, false));
+        assertTrue(TerlBackPolicy.keyboardTakesBack(true, true, false, true));
+        // Home.
+        assertTrue(TerlBackPolicy.keyboardTakesBack(true, true, true, false));
+    }
+
+    @Test public void homesAlwaysOnKeyboardStaysUp() {
+        assertFalse(TerlBackPolicy.keyboardTakesBack(true, true, true, true));
+    }
+
+    @Test public void aKeyboardThatIsDownTakesNothing() {
+        assertFalse(TerlBackPolicy.keyboardTakesBack(true, false, false, false));
+        assertFalse(TerlBackPolicy.keyboardTakesBack(true, false, true, false));
+    }
+
+    @Test public void withTerlOffV1sRuleStands() {
+        assertFalse(TerlBackPolicy.keyboardTakesBack(false, true, false, false));
+        assertFalse(TerlBackPolicy.keyboardTakesBack(false, true, true, false));
+    }
 }
