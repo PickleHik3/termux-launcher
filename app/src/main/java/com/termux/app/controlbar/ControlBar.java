@@ -107,6 +107,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The four-arrow button: navigation mode on, or off again. */
         default void toggleNavigation() {
         }
+
+        /** Whether there is a place {@code step} (-1 up, 1 down) from the one in front. */
+        default boolean canStepPlace(int step) {
+            return false;
+        }
+
+        /** Goes to the place {@code step} from the one in front; false when there is none. */
+        default boolean stepPlace(int step) {
+            return false;
+        }
     }
 
     /** What a held mark's window menu and drag do to window {@code windowId} (#425). */
@@ -148,6 +158,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Window {@code windowId}'s card opened ({@code open}) or closed: its pill wears the accent while it is open. */
         default void cardShown(long windowId, boolean open) {}
+
+        /** The moves a drag makes for window {@code windowId}, each only where it acts ({@link TilingDesktop#windowMoves}). */
+        @NonNull
+        default List<com.termux.app.tiling.desktop.WindowMove> moves(long windowId) {
+            return java.util.Collections.emptyList();
+        }
+
+        /** Runs {@code move} on window {@code windowId} ({@link TilingDesktop#runWindowMove}); true when it acted. */
+        default boolean runMove(long windowId, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+            return false;
+        }
     }
 
     /** The tiling desktop's own answers for a window's card. */
@@ -193,6 +214,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public void cardShown(long windowId, boolean open) {
                 desktop.setWindowCardOpen(windowId, open);
             }
+            @NonNull @Override public List<com.termux.app.tiling.desktop.WindowMove> moves(long windowId) {
+                return desktop.windowMoves(windowId);
+            }
+            @Override public boolean runMove(long windowId, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+                return desktop.runWindowMove(windowId, move);
+            }
         };
     }
 
@@ -232,6 +259,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
             @Override public void toggleNavigation() { desktop.toggleNavigation(); }
+            @Override public boolean canStepPlace(int step) { return desktop.canStepPlace(step); }
+            @Override public boolean stepPlace(int step) { return desktop.stepPlaceAsked(step); }
 
             @NonNull private final WindowActions mActions = windowActionsOf(desktop);
             @NonNull @Override public WindowActions windowActions() { return mActions; }
@@ -1909,6 +1938,50 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onMarkAction(int index, @NonNull WindowMenu.Row row) {
         long window = windowOfMark(index);
         if (window >= 0) onWindowMenuRow(window, row);
+    }
+
+    /** The window's moves the menu does not already hold (Float and Send to are its rows). */
+    @NonNull
+    @Override
+    public List<com.termux.app.tiling.desktop.WindowMove> markMoves(int index) {
+        long window = windowOfMark(index);
+        WindowActions actions = window < 0 ? null : mDesktop.windowActions();
+        if (actions == null) return java.util.Collections.emptyList();
+        List<com.termux.app.tiling.desktop.WindowMove> out = new java.util.ArrayList<>();
+        for (com.termux.app.tiling.desktop.WindowMove move : actions.moves(window)) {
+            if (!MarkMoves.inMenu(move.kind)) out.add(move);
+        }
+        return out;
+    }
+
+    @Override
+    public boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+        long window = windowOfMark(index);
+        WindowActions actions = window < 0 ? null : mDesktop.windowActions();
+        return actions != null && actions.runMove(window, move);
+    }
+
+    @Nullable
+    @Override
+    public String markActionDone(int index, @NonNull WindowMenu.Row row) {
+        return MarkMoves.spoken(mView.getContext(), row);
+    }
+
+    @Override
+    public boolean canStepPlace(int step) {
+        return mDesktop.canStepPlace(step);
+    }
+
+    @Nullable
+    @Override
+    public String onStepPlace(int step) {
+        if (!mDesktop.stepPlace(step)) return null;
+        Place front = mDesktop.front();
+        android.content.Context context = mView.getContext();
+        if (front.isHome()) return context.getString(com.termux.R.string.workspace_list_home);
+        String name = mDesktop.frontName();
+        return name != null && !name.trim().isEmpty() ? name
+            : context.getString(com.termux.R.string.workspace_list_unnamed, front.workspaceNumber());
     }
 
     @Override

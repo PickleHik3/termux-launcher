@@ -94,8 +94,51 @@ final class WindowPill {
     /** The resting pill's touch rectangle in a frame {@code width} wide: its top band, centred. */
     @NonNull
     static Box resting(float width, float density) {
-        float half = TOUCH_WIDTH_DP * density / 2f;
+        return resting(width, density, 0f);
+    }
+
+    /**
+     * The resting pill's touch rectangle in a frame {@code width} wide, at least as wide as the pill
+     * drawn there ({@code drawnWidth} px, the focused window's name pill), so all of it takes a tap.
+     */
+    @NonNull
+    static Box resting(float width, float density, float drawnWidth) {
+        float half = Math.max(TOUCH_WIDTH_DP * density, drawnWidth) / 2f;
         float cx = Math.max(0f, width) / 2f;
         return new Box(cx - half, 0f, cx + half, TOUCH_HEIGHT_DP * density / 2f);
+    }
+
+    // ---- the focused window's name (grill 12-02, the focus cue) --------------------------------------
+
+    /** The name's text size, in sp before the header's font-scale cap. */
+    static final float NAME_TEXT_SP = 11f;
+    /** The room the name keeps from the pill's ends, and above and below it, in dp. */
+    static final float NAME_PAD_DP = 8f;
+    static final float NAME_PAD_Y_DP = 3f;
+    /** The widest a name pill grows, in dp; a longer name ends in an ellipsis. */
+    static final float NAME_MAX_WIDTH_DP = 160f;
+    /** The least room a name pill leaves to the frame's sides, in dp. */
+    static final float NAME_SIDE_DP = 12f;
+
+    /**
+     * The room a name has inside the pill of a frame {@code width} wide, px: the pill as wide as it
+     * may grow, less its padding. Zero or less when the frame is too narrow for any name.
+     */
+    static float nameRoomPx(float width, float density) {
+        float most = Math.min(NAME_MAX_WIDTH_DP * density, Math.max(0f, width) - 2f * NAME_SIDE_DP * density);
+        return most - 2f * NAME_PAD_DP * density;
+    }
+
+    /**
+     * The focused window's pill holding its name, {@code textWidth} by {@code textHeight} px:
+     * centred on the border like the resting pill, from the same top, never narrower than it.
+     */
+    @NonNull
+    static Box named(float width, float textWidth, float textHeight, float density) {
+        float w = Math.max(REST_WIDTH_DP * density, textWidth + 2f * NAME_PAD_DP * density);
+        float h = Math.max(REST_HEIGHT_DP * density, textHeight + 2f * NAME_PAD_Y_DP * density);
+        float top = REST_TOP_DP * density;
+        float cx = Math.max(0f, width) / 2f;
+        return new Box(cx - w / 2f, top, cx + w / 2f, top + h);
     }
 }

@@ -32,6 +32,9 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
     private static final int ACTION_LEFT = R.id.tiling_header_action_move_left;
     private static final int ACTION_RIGHT = R.id.tiling_header_action_move_right;
     private static final int ACTION_DETACH = R.id.tiling_header_action_detach;
+    /** The window's moves ({@link WindowMove}), one action id each from here, clear of the framework's ids. */
+    static final int ACTION_MOVE_BASE = 0x01000400;
+    static final int ACTION_MOVE_MAX = 64;
 
     @NonNull private final View mHost;
     @NonNull private final Source mSource;
@@ -85,6 +88,7 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
             node.setContentDescription(mHost.getResources().getString(R.string.tiling_header_grip_description));
             int top = Math.round(header.heightPx());
             mBounds.set(0, 0, mHost.getWidth(), Math.max(1, top));
+            if (header.tabCount() > 0) addMoves(node, header, header.tab(header.shownIndex()).windowId);
         } else if (id < header.tabCount()) {
             TilingTabStrip.Tab tab = header.tab(id);
             header.tabBounds(id, mBounds);
@@ -102,6 +106,7 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
                 ACTION_RIGHT, mHost.getResources().getString(R.string.tiling_header_move_right)));
             if (header.tabCount() > 1) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                 ACTION_DETACH, mHost.getResources().getString(R.string.tiling_header_detach)));
+            if (id == header.shownIndex()) addMoves(node, header, tab.windowId);
         } else {
             mBounds.set(0, 0, 1, 1);
             node.setContentDescription("");
@@ -119,6 +124,10 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
             header.press(header.control(k), k);
             return true;
         }
+        if (action >= ACTION_MOVE_BASE && action < ACTION_MOVE_BASE + ACTION_MOVE_MAX && header.tabCount() > 0
+                && (id == GRIP || id == header.shownIndex())) {
+            return runMove(header, header.tab(header.shownIndex()).windowId, action - ACTION_MOVE_BASE);
+        }
         if (id == GRIP || id < 0 || id >= header.tabCount()) return false;
         long window = header.tab(id).windowId;
         if (action == AccessibilityNodeInfoCompat.ACTION_CLICK) {
@@ -134,6 +143,29 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
             return true;
         }
         return false;
+    }
+
+    /**
+     * The window's moves a gesture makes (drag the pill, a gap handle, a Float), each an action of
+     * its own, offered only where it acts ({@link TilingDesktop#windowMoves}).
+     */
+    private void addMoves(@NonNull AccessibilityNodeInfoCompat node, @NonNull TilingTabStrip header, long window) {
+        List<WindowMove> moves = header.listener().windowMoves(window);
+        for (int i = 0; i < moves.size() && i < ACTION_MOVE_MAX; i++) {
+            node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(ACTION_MOVE_BASE + i,
+                moves.get(i).label(mHost.getResources())));
+        }
+    }
+
+    /** Runs move {@code index} of the window's list as offered, and says what it did. */
+    @SuppressWarnings("deprecation")
+    private boolean runMove(@NonNull TilingTabStrip header, long window, int index) {
+        List<WindowMove> moves = header.listener().windowMoves(window);
+        if (index < 0 || index >= moves.size()) return false;
+        WindowMove move = moves.get(index);
+        if (!header.listener().onWindowMove(window, move)) return false;
+        mHost.announceForAccessibility(move.done(mHost.getResources()));
+        return true;
     }
 
     private static int controlName(@NonNull TilingTabStrip.Button button, boolean maximised) {

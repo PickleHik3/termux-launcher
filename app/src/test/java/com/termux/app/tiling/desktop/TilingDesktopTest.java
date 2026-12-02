@@ -329,6 +329,112 @@ public class TilingDesktopTest {
         assertEquals(whole[3], right[3]);
     }
 
+    // ---- a window's moves without a gesture (grill 12-02) --------------------------------------------
+
+    @Test public void aScreenReaderOffersATilesMovesOnlyWhereTheyAct() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+
+        List<WindowMove> right = desktop.windowMoves(2);
+        assertTrue(right.contains(WindowMove.of(WindowMove.Kind.MOVE_LEFT)));
+        assertFalse("nothing further right", right.contains(WindowMove.of(WindowMove.Kind.MOVE_RIGHT)));
+        // On this phone the split stacks the two in one bay: the neighbour is above.
+        assertTrue(right.toString(), right.contains(WindowMove.of(WindowMove.Kind.SWAP_UP)));
+        assertFalse(right.contains(WindowMove.of(WindowMove.Kind.SWAP_DOWN)));
+        assertFalse("no bay beside", right.contains(WindowMove.of(WindowMove.Kind.SWAP_LEFT)));
+        assertFalse(right.contains(WindowMove.of(WindowMove.Kind.SWAP_RIGHT)));
+        assertTrue(right.contains(WindowMove.of(WindowMove.Kind.FLOAT)));
+        assertFalse(right.contains(WindowMove.of(WindowMove.Kind.TILE)));
+        assertTrue("the waiting Workspace", right.contains(WindowMove.toWorkspace(2)));
+        assertFalse("not its own Workspace", right.contains(WindowMove.toWorkspace(1)));
+        assertFalse("a move not offered does nothing", desktop.runWindowMove(2, WindowMove.of(WindowMove.Kind.MOVE_RIGHT)));
+        assertTrue("nothing off the Workspace in front", desktop.windowMoves(99).isEmpty());
+    }
+
+    @Test public void aScreenReadersMoveLeftIsTheMarksDragAndItsSwapKeepsTheSizes() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+
+        assertTrue(desktop.runWindowMove(2, WindowMove.of(WindowMove.Kind.MOVE_LEFT)));
+        idle();
+        TilingWorkspace one = desktop.stack().workspace(1);
+        assertEquals("as a mark dragged onto its neighbour", 2, one.groups().get(0).active().id());
+
+        int[] one1 = bounds(frame(desktop, 1));
+        int[] one2 = bounds(frame(desktop, 2));
+        WindowMove swap = null;
+        for (WindowMove move : desktop.windowMoves(1)) if (WindowMoves.swapDirection(move.kind) >= 0) swap = move;
+        assertNotNull("two windows in a bay have a neighbour to swap with", swap);
+        assertTrue(desktop.runWindowMove(1, swap));
+        idle();
+        assertArrayEquals("1 stands where 2 stood", one2, bounds(frame(desktop, 1)));
+        assertArrayEquals(one1, bounds(frame(desktop, 2)));
+    }
+
+    @Test public void aScreenReadersSizeStepMovesTheEdgeAGapHandleDrags() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+        int[] before = bounds(frame(desktop, 1));
+
+        WindowMove step = null;
+        for (WindowMove move : desktop.windowMoves(1)) {
+            if (move.kind == WindowMove.Kind.WIDER || move.kind == WindowMove.Kind.NARROWER
+                || move.kind == WindowMove.Kind.TALLER || move.kind == WindowMove.Kind.SHORTER) step = move;
+        }
+        assertNotNull("the edge between the two can move", step);
+        assertTrue(desktop.runWindowMove(1, step));
+        idle();
+        int[] after = bounds(frame(desktop, 1));
+        boolean across = step.kind == WindowMove.Kind.WIDER || step.kind == WindowMove.Kind.NARROWER;
+        boolean grows = step.kind == WindowMove.Kind.WIDER || step.kind == WindowMove.Kind.TALLER;
+        int was = across ? before[2] : before[3];
+        int now = across ? after[2] : after[3];
+        assertTrue(step + ": " + was + " -> " + now, grows ? now > was : now < was);
+    }
+
+    @Test public void aScreenReaderFloatsAWindowStepsItsBoxAndSendsItAway() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.split();
+        idle();
+
+        assertTrue(desktop.runWindowMove(2, WindowMove.of(WindowMove.Kind.FLOAT)));
+        idle();
+        assertTrue(desktop.stack().window(2).isFloat());
+        List<WindowMove> floating = desktop.windowMoves(2);
+        assertTrue(floating.contains(WindowMove.of(WindowMove.Kind.TILE)));
+        assertFalse("a Float has no tile swaps", floating.contains(WindowMove.of(WindowMove.Kind.SWAP_LEFT)));
+        WindowMove step = null;
+        for (WindowMove move : floating) {
+            if (move.kind == WindowMove.Kind.MOVE_LEFT || move.kind == WindowMove.Kind.MOVE_RIGHT
+                || move.kind == WindowMove.Kind.MOVE_UP || move.kind == WindowMove.Kind.MOVE_DOWN) step = move;
+        }
+        assertNotNull("a Float can step somewhere", step);
+        com.termux.app.tiling.FloatGeometry.Box box = desktop.stack().window(2).floatBox();
+        assertTrue(desktop.runWindowMove(2, step));
+        idle();
+        assertFalse(WindowMoves.sameBox(box, desktop.stack().window(2).floatBox()));
+
+        assertTrue(desktop.runWindowMove(2, WindowMove.toWorkspace(2)));
+        idle();
+        assertEquals(Place.workspace(2), desktop.stack().placeOf(2));
+    }
+
+    @Test public void thePlaceBadgeStepsThroughThePlaces() {
+        TilingDesktop desktop = start();
+        assertFalse("nothing above Home", desktop.canStepPlace(-1));
+        assertTrue(desktop.stepPlaceAsked(1));
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertTrue(desktop.canStepPlace(-1));
+    }
+
     @Test public void moveRightTakesAStackedWindowOutAsAColumnOfItsOwnAtTheStacksWidth() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

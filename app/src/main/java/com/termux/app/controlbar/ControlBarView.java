@@ -251,6 +251,43 @@ public final class ControlBarView extends View {
         default void onMarkAction(int index, @NonNull WindowMenu.Row row) {
         }
 
+        /**
+         * The moves a drag makes that mark {@code index}'s menu does not hold (grill 12-02): along
+         * the tile order as a mark's drag, swaps and sizes as the gap handles; each only where it acts.
+         */
+        @NonNull
+        default List<com.termux.app.tiling.desktop.WindowMove> markMoves(int index) {
+            return Collections.emptyList();
+        }
+
+        /** A screen reader ran {@code move} on mark {@code index}'s window; true when it acted. */
+        default boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+            return false;
+        }
+
+        /**
+         * What a screen reader is told once mark {@code index}'s menu row {@code row} ran ("Floating",
+         * "Moved to Workspace 2"); null to say nothing, as for a row that asks first or opens something.
+         */
+        @Nullable
+        default String markActionDone(int index, @NonNull WindowMenu.Row row) {
+            return null;
+        }
+
+        /**
+         * Whether the place badge can step {@code step} (-1 up, 1 down) through the places, as the
+         * Switcher's joystick steps them.
+         */
+        default boolean canStepPlace(int step) {
+            return false;
+        }
+
+        /** Steps the place in front {@code step} through the places; the place it landed on as spoken, or null when it did not move. */
+        @Nullable
+        default String onStepPlace(int step) {
+            return null;
+        }
+
         /** A held mark began to move with the finger: it is carried. */
         default void onMarkDragStart(int index) {
         }
@@ -3344,6 +3381,9 @@ public final class ControlBarView extends View {
      * Remove from dock, from here ({@link Listener#onPinAction}'s actions added to it).
      */
     static final int PIN_ACTION_BASE = MARK_ACTION_BASE + MARK_ACTION_MAX;
+    /** A mark's moves a drag makes ({@link Listener#markMoves}), one action id each from here. */
+    static final int MOVE_ACTION_BASE = MARK_ACTION_BASE + 2 * MARK_ACTION_MAX;
+    static final int MOVE_ACTION_MAX = 64;
 
     /** The place the badge names, as it is spoken: "Home", the Workspace's name or "Workspace N". */
     @NonNull
@@ -3604,6 +3644,19 @@ public final class ControlBarView extends View {
                         AccessibilityNodeInfoCompat.ACTION_CLICK,
                         getContext().getString(R.string.control_bar_workspace_list)));
                 }
+                // The Switcher's steps through the places, without the joystick: the place above
+                // (back) and below (forward), each only where there is one.
+                if (mEditTap == null) {
+                    boolean up = mListener.canStepPlace(-1);
+                    boolean down = mListener.canStepPlace(1);
+                    if (up || down) node.setScrollable(true);
+                    if (up) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+                        getContext().getString(R.string.control_bar_place_above)));
+                    if (down) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
+                        getContext().getString(R.string.control_bar_place_below)));
+                }
                 return;
             }
             if (id == DECK_NODE) {
@@ -3651,6 +3704,12 @@ public final class ControlBarView extends View {
                     for (int i = 0; i < actions.size(); i++) {
                         node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                             MARK_ACTION_BASE + i, WindowMenuView.label(getContext(), actions.get(i), true)));
+                    }
+                    // The moves a drag makes, for a screen reader or Switch Access.
+                    List<com.termux.app.tiling.desktop.WindowMove> moves = mListener.markMoves(id);
+                    for (int i = 0; i < moves.size() && i < MOVE_ACTION_MAX; i++) {
+                        node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            MOVE_ACTION_BASE + i, moves.get(i).label(getResources())));
                     }
                 }
             }
@@ -3700,7 +3759,27 @@ public final class ControlBarView extends View {
                 List<WindowMenu.Row> actions = mListener.markActions(id);
                 int index = action - MARK_ACTION_BASE;
                 if (index >= actions.size()) return false;
-                mListener.onMarkAction(id, actions.get(index));
+                WindowMenu.Row row = actions.get(index);
+                // Read before it runs: the row speaks of the window as it stood.
+                String done = mListener.markActionDone(id, row);
+                mListener.onMarkAction(id, row);
+                if (done != null) announce(done);
+                return true;
+            }
+            if (mark && action >= MOVE_ACTION_BASE && action < MOVE_ACTION_BASE + MOVE_ACTION_MAX) {
+                List<com.termux.app.tiling.desktop.WindowMove> moves = mListener.markMoves(id);
+                int index = action - MOVE_ACTION_BASE;
+                if (index >= moves.size() || !mListener.onMarkMove(id, moves.get(index))) return false;
+                announce(moves.get(index).done(getResources()));
+                return true;
+            }
+            if (id == BADGE_NODE && (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
+                    || action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD)) {
+                int step = action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD ? 1 : -1;
+                if (mEditTap != null || !mListener.canStepPlace(step)) return false;
+                String landed = mListener.onStepPlace(step);
+                if (landed == null) return false;
+                announce(landed);
                 return true;
             }
             if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false;
@@ -3708,6 +3787,12 @@ public final class ControlBarView extends View {
             if (done) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
             return done;
         }
+    }
+
+    /** Says {@code text} to a screen reader: what an action did. */
+    @SuppressWarnings("deprecation")
+    private void announce(@NonNull CharSequence text) {
+        announceForAccessibility(text);
     }
 
     /** The pin node {@code id} stands for, or -1 for a node that is no pin. */

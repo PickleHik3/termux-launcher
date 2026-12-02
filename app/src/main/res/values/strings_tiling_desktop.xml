@@ -16,6 +16,37 @@
     <string name="tiling_header_move_left">Move tab left</string>
     <string name="tiling_header_move_right">Move tab right</string>
     <string name="tiling_header_detach">Move to its own window</string>
+    <!-- A window's moves in a screen reader's actions menu (every gesture has one), and what is said once done. -->
+    <string name="window_move_left">Move left</string>
+    <string name="window_move_right">Move right</string>
+    <string name="window_move_up">Move up</string>
+    <string name="window_move_down">Move down</string>
+    <string name="window_swap_left">Swap with the window on the left</string>
+    <string name="window_swap_right">Swap with the window on the right</string>
+    <string name="window_swap_up">Swap with the window above</string>
+    <string name="window_swap_down">Swap with the window below</string>
+    <string name="window_make_wider">Make wider</string>
+    <string name="window_make_narrower">Make narrower</string>
+    <string name="window_make_taller">Make taller</string>
+    <string name="window_make_shorter">Make shorter</string>
+    <string name="window_float">Float above the tiles</string>
+    <string name="window_tile">Put back in the tiles</string>
+    <string name="window_move_to_workspace">Move to Workspace %1$d</string>
+    <string name="window_moved_left">Moved left</string>
+    <string name="window_moved_right">Moved right</string>
+    <string name="window_moved_up">Moved up</string>
+    <string name="window_moved_down">Moved down</string>
+    <string name="window_swapped_left">Swapped with the window on the left</string>
+    <string name="window_swapped_right">Swapped with the window on the right</string>
+    <string name="window_swapped_up">Swapped with the window above</string>
+    <string name="window_swapped_down">Swapped with the window below</string>
+    <string name="window_wider">Wider</string>
+    <string name="window_narrower">Narrower</string>
+    <string name="window_taller">Taller</string>
+    <string name="window_shorter">Shorter</string>
+    <string name="window_floating">Floating</string>
+    <string name="window_tiled">Back in the tiles</string>
+    <string name="window_moved_to_workspace">Moved to Workspace %1$d</string>
     <!-- The pill shown when Workspace Trackpad mode goes on. -->
     <string name="tiling_trackpad_on">Trackpad on</string>
 </resources>
