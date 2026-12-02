@@ -313,4 +313,26 @@ public class ControlBarDeckCarryTest {
         assertTrue(view.runMoreCell().isEmpty());
         assertEquals(null, view.labelOf(ControlBarView.RUN_MORE_NODE));
     }
+
+    /** A short deck spreads one cell an app; an app carried in from Home opens one more to land in. */
+    @Test public void anAppCarriedOverAShortDeckOpensOneMoreCellAndClosesItOnLeaving() {
+        List<ControlBarView.PinnedApp> three = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            three.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "app" + i));
+        }
+        view.setPinnedApps(three);
+        assertEquals(3, deck().cells);
+        float spread = deck().targetPx;
+        float y = rawY(deck().iconCentreY);
+        assertTrue(view.dockDrop().hoverApp(rawX(slotX(1, 0.6f)), y));
+        assertEquals(4, deck().cells);
+        assertTrue(deck().targetPx < spread);
+        idle(com.termux.app.dock.DockReorderPolicy.PART_HOVER_MS + 400L);
+        // The finger is at the start of the third of four cells now: the last icon parts into the new one.
+        assertEquals(deck().targetPx, view.deckShift(2), 1e-3f);
+        assertTrue(deck().slotLeft(3) + deck().targetPx <= deck().deckRight + 1e-3f);
+        view.dockDrop().leave();
+        assertEquals(3, deck().cells);
+        assertEquals(spread, deck().targetPx, 1e-3f);
+    }
 }

@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -117,5 +118,75 @@ public class AppDeckLayoutTest {
             float cells = 2 * 40f * density;
             assertEquals(g.pillRight - g.pillLeft, cells + 2f * AppDeckLayout.PILL_PAD_DP * density, EPS);
         }
+    }
+
+    /**
+     * Places a 360 dp bar at density 1 (content 6 to 354, bottom row 48 to 116) with the drawer
+     * leading: the plane spans 6 to 260, its inside 10 to 256 (246 dp) holds five cells at 48.
+     */
+    private static AppDeckLayout.Geometry withDrawer(int apps) {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(6f, 354f, 48f, 116f, 40f, 6f, 2, 1, apps, 1f, 0);
+        return g;
+    }
+
+    @Test
+    public void thePlaneSpansTheRowFromItsStartToTheDividerWithTheDrawerInside() {
+        AppDeckLayout.Geometry g = withDrawer(3);
+        assertEquals(6f, g.plateLeft, EPS);
+        assertEquals(260f, g.deckRight, EPS);
+        assertEquals("the divider stands in the air between the plane and the pill",
+            (260f + 266f) / 2f - AppDeckLayout.DIVIDER_DP / 2f, g.dividerLeft(1f), EPS);
+        // The drawer is the spread's first cell, the apps the cells after it.
+        assertEquals(10f, g.leadingLeft(0), EPS);
+        assertEquals(g.leadingLeft(0) + g.targetPx, g.firstSlotLeft, EPS);
+        assertEquals("the apps' window starts after the drawer's cell", g.firstSlotLeft, g.deckLeft, EPS);
+    }
+
+    @Test
+    public void oneAppSharesTheRowWithTheDrawer() {
+        AppDeckLayout.Geometry g = withDrawer(1);
+        assertEquals(1, g.cells);
+        assertEquals(246f / 2f, g.targetPx, EPS);
+        assertEquals(10f + 123f, g.slotLeft(0), EPS);
+        assertEquals(1, g.pages);
+    }
+
+    @Test
+    public void threeAppsSpreadEvenlyAcrossTheWholeRow() {
+        AppDeckLayout.Geometry g = withDrawer(3);
+        assertEquals(3, g.cells);
+        assertEquals(246f / 4f, g.targetPx, EPS);
+        // The last app's cell ends at the plane's inner end: no empty bar after it.
+        assertEquals(256f, g.slotLeft(2) + g.targetPx, EPS);
+    }
+
+    @Test
+    public void manyAppsFillAPageAtTheTargetAndPage() {
+        // Five cells fit: the drawer and four apps a page.
+        AppDeckLayout.Geometry six = withDrawer(6);
+        assertEquals(4, six.perPage);
+        assertEquals(4, six.cells);
+        assertEquals(2, six.pages);
+        assertEquals(246f / 5f, six.targetPx, EPS);
+        assertTrue("a full page's cells never drop below the target", six.targetPx >= 48f);
+        AppDeckLayout.Geometry full = withDrawer(4);
+        assertEquals(1, full.pages);
+        assertEquals(six.targetPx, full.targetPx, EPS);
+        assertEquals(256f, full.slotLeft(3) + full.targetPx, EPS);
+        assertEquals("the drawer counts against the Dock card's Apps per page", 4, full.capacity);
+    }
+
+    @Test
+    public void aCarriedAppOpensOneMoreCellOnAShortDeckOnly() {
+        AppDeckLayout.Geometry g = withDrawer(3);
+        g.spread(4);
+        assertEquals(4, g.cells);
+        assertEquals(246f / 5f, g.targetPx, EPS);
+        g.spread(3);
+        assertEquals(246f / 4f, g.targetPx, EPS);
+        AppDeckLayout.Geometry paged = withDrawer(6);
+        paged.spread(7);
+        assertEquals("a paged deck already spreads a full page", 4, paged.cells);
     }
 }

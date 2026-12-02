@@ -143,8 +143,16 @@ public final class AppDeckLayout {
         return Math.max(0, Math.min(Math.max(0, pages - 1), target));
     }
 
-    /** Where the deck, the tools pill, the targets and the rail stand, in view pixels. */
+    /**
+     * Where the deck, the tools pill, the targets and the rail stand, in view pixels. The deck's
+     * plane spans the row from its start to the divider before the tools pill; Home's leading
+     * tools (the drawer) take its first cells and the pinned apps the rest, every cell an even
+     * share of the plane's inside (Peek's rule), so with few apps the gaps grow and a full page
+     * stands at the target it was counted at. The leading cells stay put; the apps page.
+     */
     public static final class Geometry {
+        /** The plane's left: the row's start. The paged apps stand from {@link #deckLeft}. */
+        public float plateLeft;
         public float deckLeft;
         public float deckTop;
         public float deckRight;
@@ -153,16 +161,23 @@ public final class AppDeckLayout {
         public float pillRight;
         /** The icons' centre line, which the tools pill's glyphs stand on too. */
         public float iconCentreY;
-        /** One target's width and the first target's left on every page. */
+        /** One cell's width and the first app cell's left on every page. */
         public float targetPx;
         public float firstSlotLeft;
+        /** The cells before the apps (the drawer), and the app cells the row is shared among. */
+        public int leading;
+        public int cells;
         public int perPage;
-        /** The most apps a page could hold here ({@link AppDeckLayout#capacity}). */
+        /** The most apps a page could hold here ({@link AppDeckLayout#capacity}, less the leading cells). */
         public int capacity;
         public int pages = 1;
         /** The rail's centre line, in the deck's bottom band. */
         public float railCentreY;
         public float radiusPx;
+        /** The plane's inside, between its padding, that the cells share. */
+        private float innerPx;
+        private float padPx;
+        private float fallbackTargetPx;
 
         /**
          * Places the deck from {@code left} to {@code right} in the row from {@code rowTop} to
@@ -171,38 +186,65 @@ public final class AppDeckLayout {
          */
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int apps, float density) {
-            place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, apps, density, 0);
+            place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, 0, apps, density, 0);
         }
 
         /** {@link #place(float, float, float, float, float, float, int, int, float)} holding {@code wanted} apps a page (0: as many as fit). */
         public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
                           float gapPx, int pillCells, int apps, float density, int wanted) {
+            place(left, right, rowTop, rowBottom, toolPx, gapPx, pillCells, 0, apps, density, wanted);
+        }
+
+        /**
+         * Places the deck as above with {@code leading} cells (Home's drawer) at the plane's start,
+         * before the apps, in the same even spread.
+         */
+        public void place(float left, float right, float rowTop, float rowBottom, float toolPx,
+                          float gapPx, int pillCells, int leading, int apps, float density, int wanted) {
             float pillWidth = pillCells > 0 ? pillCells * toolPx + 2f * PILL_PAD_DP * density : 0f;
             pillRight = right;
             pillLeft = right - pillWidth;
-            deckLeft = left;
+            plateLeft = left;
             deckRight = Math.max(left, pillCells > 0 ? pillLeft - gapPx : right);
             deckTop = rowTop + INSET_DP * density;
             deckBottom = Math.max(deckTop, rowBottom - INSET_DP * density);
             float band = RAIL_BAND_DP * density;
             iconCentreY = deckTop + Math.max(0f, deckBottom - deckTop - band) / 2f;
             railCentreY = deckBottom - band / 2f;
-            float inner = Math.max(0f, deckRight - deckLeft - 2f * PAD_DP * density);
-            float innerDp = density > 0f ? inner / density : 0f;
-            perPage = perPage(innerDp, wanted);
-            capacity = capacity(innerDp);
+            padPx = PAD_DP * density;
+            innerPx = Math.max(0f, deckRight - plateLeft - 2f * padPx);
+            float innerDp = density > 0f ? innerPx / density : 0f;
+            this.leading = Math.max(0, leading);
+            int most = Math.max(0, perPage(innerDp) - this.leading);
+            perPage = wanted <= 0 ? most : Math.min(wanted, most);
+            capacity = Math.max(0, capacity(innerDp) - this.leading);
             pages = pageCount(apps, perPage);
-            // The page's targets share the deck's whole width (Peek's rule): each icon centred in an
-            // equal cell, so the gaps between icons are even and a cell never drops below the
-            // target it was counted at. A short page fills from the first cell.
-            targetPx = perPage > 0 ? inner / perPage : targetDp(innerDp, wanted) * density;
-            firstSlotLeft = deckLeft + PAD_DP * density;
+            fallbackTargetPx = targetDp(innerDp, wanted) * density;
             radiusPx = RADIUS_DP * density;
+            spread(apps);
+        }
+
+        /**
+         * Shares the row among the leading cells and {@code shown} apps: a full page's cells when
+         * the apps take more than one page, else one cell an app (at least one, never past a
+         * page). A carried app opens one more cell while it is over a short deck.
+         */
+        public void spread(int shown) {
+            cells = perPage <= 0 ? 0 : pages > 1 ? perPage : Math.max(1, Math.min(perPage, shown));
+            targetPx = cells > 0 ? innerPx / (leading + cells) : fallbackTargetPx;
+            firstSlotLeft = plateLeft + padPx + leading * targetPx;
+            deckLeft = leading > 0 ? firstSlotLeft : plateLeft;
+        }
+
+        /** Leading cell {@code index}'s left (the drawer is cell 0). */
+        public float leadingLeft(int index) {
+            return plateLeft + padPx + index * targetPx;
         }
 
         /** Whether {@code other} stands exactly where this does, so nothing needs recording again. */
         public boolean samePlace(@androidx.annotation.NonNull Geometry other) {
-            return deckLeft == other.deckLeft && deckTop == other.deckTop
+            return plateLeft == other.plateLeft && leading == other.leading
+                && cells == other.cells && deckLeft == other.deckLeft && deckTop == other.deckTop
                 && deckRight == other.deckRight && deckBottom == other.deckBottom
                 && pillLeft == other.pillLeft && pillRight == other.pillRight
                 && iconCentreY == other.iconCentreY && targetPx == other.targetPx
@@ -213,6 +255,13 @@ public final class AppDeckLayout {
 
         /** Takes {@code other}'s place. */
         public void set(@androidx.annotation.NonNull Geometry other) {
+            plateLeft = other.plateLeft;
+            leading = other.leading;
+            cells = other.cells;
+            capacity = other.capacity;
+            innerPx = other.innerPx;
+            padPx = other.padPx;
+            fallbackTargetPx = other.fallbackTargetPx;
             deckLeft = other.deckLeft;
             deckTop = other.deckTop;
             deckRight = other.deckRight;
@@ -235,6 +284,11 @@ public final class AppDeckLayout {
 
         public float deckWidth() {
             return deckRight - deckLeft;
+        }
+
+        /** The plane's width, from the row's start to its end before the divider. */
+        public float plateWidth() {
+            return deckRight - plateLeft;
         }
 
         public float deckHeight() {
