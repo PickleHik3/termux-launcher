@@ -49,7 +49,7 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
     @Override
     protected int getVirtualViewAt(float x, float y) {
         TilingTabStrip header = mSource.header();
-        if (header == null || y >= header.heightPx()) return INVALID_ID;
+        if (header == null || !header.barBox().contains(x, y)) return INVALID_ID;
         for (int i = 0; i < header.tabCount(); i++) {
             header.tabBounds(i, mBounds);
             if (mBounds.contains((int) x, (int) y)) return i;
@@ -86,8 +86,8 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
             node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
         } else if (id == GRIP) {
             node.setContentDescription(mHost.getResources().getString(R.string.tiling_header_grip_description));
-            int top = Math.round(header.heightPx());
-            mBounds.set(0, 0, mHost.getWidth(), Math.max(1, top));
+            TitleBar.Box bar = header.barBox();
+            mBounds.set(0, Math.round(bar.top), mHost.getWidth(), Math.max(Math.round(bar.top) + 1, Math.round(bar.bottom)));
             if (header.tabCount() > 0) addMoves(node, header, header.tab(header.shownIndex()).windowId);
         } else if (id < header.tabCount()) {
             TilingTabStrip.Tab tab = header.tab(id);
@@ -169,13 +169,7 @@ final class WindowHeaderAccess extends ExploreByTouchHelper {
     }
 
     private static int controlName(@NonNull TilingTabStrip.Button button, boolean maximised) {
-        switch (button) {
-            case MINIMISE: return R.string.tiling_header_minimise;
-            case MAXIMISE: return maximised ? R.string.tiling_header_restore : R.string.tiling_header_maximise;
-            case CLOSE: return R.string.tiling_header_close;
-            case MORE:
-            default: return R.string.tiling_header_more;
-        }
+        return WindowButtons.nameOf(button, maximised);
     }
 
     private static int kindName(@NonNull WindowKind kind) {

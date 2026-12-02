@@ -165,6 +165,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A screen reader took tab {@code windowId} out of its group into a window of its own. */
         default void onTabDetach(long windowId) {}
 
+        /** A tab slid along its row: {@code windowId} goes beside {@code besideId}, before or after it. */
+        default void onTabSlid(long windowId, long besideId, boolean before) {}
+
         /** The moves a screen reader offers for window {@code windowId} ({@link TilingDesktop#windowMoves}). */
         @NonNull
         default List<WindowMove> windowMoves(long windowId) {
@@ -226,10 +229,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull final FloatGeometry.Box box;
         final boolean focused;
         final boolean pinned;
+        /** What its titlebar shows: its window's name and kind, as a tile's bar would. */
+        @NonNull final TilingTabStrip.Tab tab;
 
         FloatSpec(long windowId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
-                  boolean pinned) {
+                  boolean pinned, @NonNull TilingTabStrip.Tab tab) {
             this.windowId = windowId;
+            this.tab = tab;
             this.name = name;
             this.box = box;
             this.focused = focused;
@@ -239,14 +245,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The air around a Workspace's windows, which is also the border hold's band, in dp. */
     public static final float EDGE_DP = 12f;
+    /** A full-screen window's outer band that holds as the air does, in dp. */
+    static final float FULL_SCREEN_HOLD_DP = 12f;
     /** The gap between two columns, in dp. */
     public static final float GAP_DP = 8f;
     /** A window frame's corner radius, in dp. */
     public static final float CORNER_DP = 14f;
-    /** The room before a Float's title, in dp (the prototype's 10 px). */
-    static final float NAME_PAD_DP = 10f;
-    /** A Float's name strip along its top, which moves it, in dp. */
-    public static final float NAME_STRIP_DP = 22f;
     /** The square at a Float's bottom-right corner that sizes it, in dp. */
     static final float FLOAT_CORNER_DP = 32f;
     /** The band along a Float's sides and bottom that moves it, as its name strip does, in dp. */
@@ -387,6 +391,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         placePinned();
         placeHome();
         applyVisibility();
+    }
+
+    // ---- the titlebar (spec terl-title-bar-2026-12-02) --------------------------------------------
+
+    /** Whether every window's titlebar lies along its bottom edge: the one place the look's choice is read. */
+    boolean titleBarAtBottom() {
+        // titleBarAtBottom: wired after feat/terl-tile-look merges
+        return false;
+    }
+
+    /** The titlebar's height, px: the rows it takes from every window. */
+    float titleBarPx() {
+        float scaled = getResources().getDisplayMetrics().scaledDensity;
+        return TilingTabStrip.heightPx(mDensity, mDensity > 0f ? scaled / mDensity : 1f);
+    }
+
+    /** The colour a window's glass is tinted with: its titlebar wears it a step stronger. */
+    private int windowTint(@NonNull View view) {
+        return mLook.groundColour(com.google.android.material.color.MaterialColors.getColor(view,
+            com.google.android.material.R.attr.colorSurface, Color.BLACK));
     }
 
     // ---- what the controller sets ----------------------------------------------------------------
@@ -889,7 +913,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         // A full-screen window leaves no air round it: its own outer band holds instead.
         if (front != null && front.mFullScreen) {
             TilingInput.Zone edge = TilingInput.windowEdgeAt(x, y, getWidth(), mInsetTop,
-                getHeight() - mInsetBottom, room.left, room.top, room.right, room.bottom, EDGE_DP * mDensity);
+                getHeight() - mInsetBottom, room.left, room.top, room.right, room.bottom, FULL_SCREEN_HOLD_DP * mDensity);
             if (edge.kind != TilingInput.Zone.Kind.CONTENT) return edge;
         }
         List<Bays.Edge> edges = front == null ? java.util.Collections.<Bays.Edge>emptyList() : front.mEdges;
@@ -1070,7 +1094,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             getLocationInWindow(mTrackpadAt);
             int dx = mTrackpadAt[0];
             int dy = mTrackpadAt[1];
-            scene.floatStripPx = NAME_STRIP_DP * mDensity;
+            scene.floatStripPx = titleBarPx();
             scene.floatEdgePx = FLOAT_EDGE_DP * mDensity;
             scene.floatCornerPx = FLOAT_CORNER_DP * mDensity;
             Page front = mPages.get(Math.round(mPosition));
@@ -2581,6 +2605,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mListener.onTabDetach(windowId);
             }
 
+            @Override
+            public void onTabSlid(long windowId, long besideId, boolean before) {
+                mListener.onTabSlid(windowId, besideId, before);
+            }
+
             @NonNull
             @Override
             public List<WindowMove> windowMoves(long windowId) {
@@ -2960,8 +2989,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     int height = mDragHeight >= 0f ? Math.round(mDragHeight) : view.getHeight();
                     float radius = mDragWidth >= 0f
                         ? WindowLook.cornerPx(mLook.cornerDp(), mDensity, width, height) : radiusPx();
-                    // Under a Float's name strip the top corners are the strip's: square here.
-                    outline.setRoundRect(0, inFloat ? -Math.round(radius) : 0, width, height, radius);
+                    // Beside a Float's titlebar the corners on its side are the bar's: square here.
+                    int over = inFloat ? Math.round(radius) : 0;
+                    boolean barBelow = titleBarAtBottom();
+                    outline.setRoundRect(0, barBelow ? 0 : -over, width, height + (barBelow ? over : 0), radius);
                 }
             });
             setClipToOutline(true);
@@ -3045,7 +3076,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float radius = radiusPx();
             if (radius == mRadiusPx) return;
             mRadiusPx = radius;
-            if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity())) invalidate();
+            if (mTabBar != null && mTabBar.setLook(radius, mLook.glassOpacity(), windowTint(this))) invalidate();
             mRim.setCornerRadius(radius);
             if (mGlass != null) mGlass.setCornerRadius(radius);
             else if (mGlassBlur > 0 || mGround == GROUND_SHELL) wearGround();
@@ -3127,7 +3158,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (content != null) content.setAlpha(WindowLook.linuxAlpha(mLinuxOpacity));
             }
             wearGround();
-            if (mTabBar != null) mTabBar.setLook(radiusPx(), mLook.glassOpacity());
+            if (mTabBar != null) mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
             invalidate();
         }
 
@@ -3186,13 +3217,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar == null) {
                 int ink = com.google.android.material.color.MaterialColors.getColor(this,
                     com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
-                int surface = com.google.android.material.color.MaterialColors.getColor(this,
-                    com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY);
-                mTabBar = new TilingTabStrip(this, listener, ink, BorderGrabber.accent(getContext()), surface);
+                mTabBar = new TilingTabStrip(this, listener, ink, BorderGrabber.accent(getContext()));
                 mHeaderAccess = new WindowHeaderAccess(this, () -> hasTabBar() ? mTabBar : null);
                 androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
-            boolean changed = mTabBar.setLook(radiusPx(), mLook.glassOpacity());
+            boolean changed = mTabBar.setLook(radiusPx(), mLook.glassOpacity(), windowTint(this));
+            changed |= mTabBar.setAtBottom(titleBarAtBottom());
             changed |= mTabBar.set(tabs, shown, maximised);
             changed |= mTabBar.setFocused(mFocused);
             changed |= mTabBar.setCardOpen(shown == mCardWindow);
@@ -3314,7 +3344,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
             }
-            if (hasTabBar()) mTabBar.draw(canvas, getWidth());
+            if (hasTabBar()) mTabBar.draw(canvas);
             drawStateMark(canvas);
         }
 
@@ -3325,17 +3355,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private void drawStateMark(@NonNull Canvas canvas) {
             WindowStateMark mark = markOf(mWindowId);
             if (!WindowMarkLook.draws(mark)) return;
-            float band = hasTabBar() ? mTabBar.heightPx() : 0f;
+            float band = hasTabBar() && !mTabBar.atBottom() ? mTabBar.heightPx() : 0f;
             WindowMarkLook.frameBadge(shownWidth(), band, mDensity, mBadge);
             mMarkPainter.draw(canvas, mark, mBadge[0], mBadge[1], mBadge[2], mBadge[3], mDensity);
         }
 
         /**
-         * The window pill and the tab bar ride on the border and take no rows (ADR 0048 §5): no
-         * window keeps room for them. Clears what an older header set.
+         * The titlebar takes its rows from the window (spec terl-title-bar decision 1): the content
+         * stands under it, or over it when the bar is at the bottom. Set only when it changed.
          */
         void syncTerminalInset() {
-            if (getPaddingTop() != 0) setPadding(getPaddingLeft(), 0, getPaddingRight(), getPaddingBottom());
+            int bar = hasTabBar() ? Math.round(mTabBar.heightPx()) : 0;
+            boolean bottom = hasTabBar() && mTabBar.atBottom();
+            int top = bottom ? 0 : bar;
+            int below = bottom ? bar : 0;
+            if (getPaddingTop() != top || getPaddingBottom() != below) {
+                setPadding(getPaddingLeft(), top, getPaddingRight(), below);
+            }
         }
 
         @Nullable
@@ -3889,7 +3925,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         final long mWindowId;
         @NonNull final WindowFrame mContent;
-        @NonNull private final TextView mName;
+        /** Its titlebar: drawn over its top (or bottom) edge; a drag on it moves the Float. */
+        @NonNull final TilingTabStrip mBar;
+        @NonNull private final List<TilingTabStrip.Tab> mBarTab = new ArrayList<>(1);
+        /** The press went down on the titlebar: a tap there is the pill's, a hold renames. */
+        private boolean mDownOnBar;
+        private float mDownX;
+        @NonNull private final Runnable mBarHold = this::onBarHold;
         @NonNull private final GradientDrawable mRim = new GradientDrawable();
         @NonNull private final GradientDrawable mGhost = new GradientDrawable();
         @NonNull private final Paint mGrip = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3923,27 +3965,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mRim.setCornerRadius(radius);
             mRim.setColor(Color.TRANSPARENT);
             setForeground(mRim);
-            int strip = Math.round(NAME_STRIP_DP * mDensity);
-            mName = new TextView(context);
-            mName.setSingleLine(true);
-            mName.setEllipsize(TextUtils.TruncateAt.END);
-            mName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            mName.setTextColor(0xE6FFFFFF);
-            mName.setGravity(Gravity.CENTER_VERTICAL);
-            mName.setIncludeFontPadding(false);
-            int pad = Math.round(NameStripPolicy.floatTitleLeadPx(radius, RIM_DP * mDensity,
-                NAME_PAD_DP * mDensity));
-            mName.setPaddingRelative(pad, 0, pad, 0);
-            mName.setCompoundDrawablePadding(Math.round(4f * mDensity));
-            // The strip is a quiet line on the Float's own ground, not a band of its own. A screen
-            // reader finds it by the Float's name, with the moves its drags make as actions.
-            androidx.core.view.ViewCompat.setAccessibilityDelegate(mName, new FloatMoves());
-            addView(mName, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, strip, Gravity.TOP));
+            int bar = Math.round(titleBarPx());
+            boolean atBottom = titleBarAtBottom();
+            int ink = com.google.android.material.color.MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
+            mBar = new TilingTabStrip(this, new FloatBarListener(), ink, BorderGrabber.accent(context));
+            mBar.setAtBottom(atBottom);
+            mBar.setLook(radius, mLook.glassOpacity(), windowTint(this));
+            // A screen reader finds the bar by the Float's name, with the moves its drags make as actions.
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(this, new FloatMoves());
             mContent = new WindowFrame(context, windowId, true);
             mContent.setNavigationLook(mNavigating);
             LayoutParams content = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT);
-            content.topMargin = strip;
+            if (atBottom) content.bottomMargin = bar;
+            else content.topMargin = bar;
             addView(mContent, content);
             mGrip.setStyle(Paint.Style.STROKE);
             mGrip.setStrokeWidth(Math.max(1f, 1.5f * mDensity));
@@ -3960,43 +3996,45 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 getHeight() > 0 ? getHeight() : 1 << 16);
         }
 
-        /**
-         * The title clears the Float's corner and rim as a tile's name clears its window's
-         * ({@link NameStripPolicy#floatTitleLeadPx}); set only when it moved.
-         */
-        private void applyTitleLead() {
-            int lead = titleLeadPx();
-            if (mName.getPaddingStart() != lead || mName.getPaddingEnd() != lead)
-                mName.setPaddingRelative(lead, 0, lead, 0);
-        }
+        /** What the Float's titlebar asks: its buttons and Rename; a drag on it moves the Float itself. */
+        private final class FloatBarListener implements TilingTabStrip.Listener {
+            @Override public void onTabPressed(long windowId) { }
+            @Override public void onTabHeld(long windowId, float rawX, float rawY) { }
+            @Override public void onGripHeld(long shownId, float rawX, float rawY) { }
+            @Override public void onTabMove(long windowId, int step) { }
+            @Override public void onTabDetach(long windowId) { }
 
-        /** A title lead is posted for this size: one post per size change, none while one waits. */
-        private boolean mTitleLeadPosted;
+            @Override
+            public void onButton(long windowId, @NonNull TilingTabStrip.Button button, @NonNull Rect anchor) {
+                mListener.onWindowButton(windowId, button, anchor);
+            }
+
+            @NonNull
+            @Override
+            public List<WindowMove> windowMoves(long windowId) {
+                return mListener.windowMoves(windowId);
+            }
+
+            @Override
+            public boolean onWindowMove(long windowId, @NonNull WindowMove move) {
+                return mListener.onWindowMove(windowId, move);
+            }
+        }
 
         @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
-            // A small Float clamps its corner, so the lead follows its size: set after this layout,
-            // never from inside it (review P3-3), and only when it moves.
-            if (mTitleLeadPosted || titleLeadPx() == mName.getPaddingStart()) return;
-            mTitleLeadPosted = true;
-            post(() -> {
-                mTitleLeadPosted = false;
-                applyTitleLead();
-            });
+            // A small Float clamps its corner: the bar's pill and name keep clear of it.
+            if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
         }
 
-        private int titleLeadPx() {
-            // The rim the Float wears now, the focus cue's included.
-            int rim = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
-            return Math.round(NameStripPolicy.floatTitleLeadPx(floatRadiusPx(), rim, NAME_PAD_DP * mDensity));
-        }
-
-        /** Takes the look again: the Float's corners, rim and its content's. */
+        /** Takes the look again: the Float's corners, rim, titlebar and its content's. */
         void restyle() {
             mRim.setCornerRadius(floatRadiusPx());
             applyFloatRim();
             invalidateOutline();
+            mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this));
+            invalidate();
             mContent.restyle();
         }
 
@@ -4004,7 +4042,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int width = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
             int colour = WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
             mRim.setStroke(width, width == 0 ? Color.TRANSPARENT : colour);
-            applyTitleLead();
         }
 
         private boolean mCrowded;
@@ -4017,14 +4054,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Stands at {@code spec}'s box in {@code room}; nothing is set that is already so. */
         void show(@NonNull FloatSpec spec, @NonNull FloatGeometry.Room room) {
-            if (!spec.name.contentEquals(mName.getText())) mName.setText(spec.name);
+            if (mBarTab.size() != 1 || !mBarTab.get(0).equals(spec.tab)) {
+                mBarTab.clear();
+                mBarTab.add(spec.tab);
+            }
+            boolean drawn = mBar.set(mBarTab, spec.windowId, false);
+            drawn |= mBar.setFocused(spec.focused);
+            if (drawn) invalidate();
             if (getContentDescription() == null || !spec.name.contentEquals(getContentDescription()))
                 setContentDescription(spec.name);
-            if (mPinned != spec.pinned) {
-                mPinned = spec.pinned;
-                mName.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    spec.pinned ? R.drawable.ic_tiling_float_pinned_placeholder : 0, 0, 0, 0);
-            }
+            mPinned = spec.pinned;
             if (mFocused != spec.focused) {
                 mFocused = spec.focused;
                 applyFloatRim();
@@ -4085,6 +4124,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mListener.onWindowPressed(mWindowId);
             mDrag = dragAt(ev.getX(), ev.getY());
             if (mDrag == DRAG_NONE) return false;
+            // On the titlebar a drag moves the Float; a tap on its pill shows the buttons, a hold renames.
+            mDownOnBar = mBar.takesTouch(ev.getX(), ev.getY());
+            mDownX = ev.getX();
+            removeCallbacks(mBarHold);
+            if (mDownOnBar) postDelayed(mBarHold, ViewConfiguration.getLongPressTimeout());
             mDownRawX = ev.getRawX();
             mDownRawY = ev.getRawY();
             mDragBaseY = getTranslationY();
@@ -4095,10 +4139,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return true;
         }
 
-        /** What a press at ({@code x}, {@code y}) drags: the corner sizes, the name strip and the edges move. */
+        /** A hold on the titlebar that has not moved: its name is renamed. */
+        private void onBarHold() {
+            if (!mDownOnBar || mDragging || mDrag == DRAG_NONE) return;
+            mDownOnBar = false;
+            if (mBar.holdAt(mDownX)) {
+                endDrag();
+                offsetBy(0f, 0f);
+            }
+        }
+
+        /** What a press at ({@code x}, {@code y}) drags: the corner sizes, the titlebar and the edges move. */
         private int dragAt(float x, float y) {
+            if (mBar.takesTouch(x, y)) return DRAG_MOVE;
             // The rule the Workspace cursor reads too, so its shape tells what a press here does.
-            switch (CursorTarget.floatPartAt(getWidth(), getHeight(), x, y, NAME_STRIP_DP * mDensity,
+            switch (CursorTarget.floatPartAt(getWidth(), getHeight(), x, y, titleBarPx(),
                 FLOAT_EDGE_DP * mDensity, FLOAT_CORNER_DP * mDensity)) {
                 case FLOAT_CORNER:
                     return DRAG_RESIZE;
@@ -4138,8 +4193,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     drag(ev.getRawX() - mDownRawX, ev.getRawY() - mDownRawY);
                     return true;
                 case MotionEvent.ACTION_UP: {
+                    removeCallbacks(mBarHold);
+                    boolean tap = mDownOnBar && !mDragging;
+                    mDownOnBar = false;
                     FloatGeometry.Box box = mDragging ? mDragged : null;
                     endDrag();
+                    if (tap) mBar.tapAt(ev.getX());
                     if (box != null && !box.equals(mBox)) {
                         mBox = box;
                         // The offset stays until the new margins are laid out (onLayout).
@@ -4152,12 +4211,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     return true;
                 }
                 case MotionEvent.ACTION_CANCEL:
+                    removeCallbacks(mBarHold);
+                    mDownOnBar = false;
                     endDrag();
                     offsetBy(0f, 0f);
                     return true;
                 default:
                     return true;
             }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            removeCallbacks(mBarHold);
+            mBar.release();
+            super.onDetachedFromWindow();
         }
 
         private void drag(float dxPx, float dyPx) {
@@ -4195,6 +4263,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
+            mBar.draw(canvas);
             float w = getWidth();
             float h = getHeight();
             float inset = 5f * mDensity;

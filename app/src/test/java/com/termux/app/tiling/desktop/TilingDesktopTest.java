@@ -2031,8 +2031,11 @@ public class TilingDesktopTest {
         int[] origin = new int[2];
         content.getLocationInWindow(at);
         root.getLocationInWindow(origin);
-        float top = at[1] - origin[1];
-        float bottom = top + content.getHeight();
+        // The window's top is its titlebar's; the app stands under the bar.
+        View window = content;
+        while (!(window instanceof TilingDesktopView.WindowFrame)) window = (View) window.getParent();
+        float top = inRoot(window)[1];
+        float bottom = at[1] - origin[1] + content.getHeight();
         float x = at[0] - origin[0] + content.getWidth() / 2f;
 
         // The edge above it (the bay's two rows) takes a 24 dp strip, reaching over the window's top.
@@ -3968,15 +3971,16 @@ public class TilingDesktopTest {
         assertEquals(1f, frame(desktop, 1).getAlpha(), 0.001f);
     }
 
-    @Test public void aClickOnAPillOpensItsCardAsATapDoes() {
+    @Test public void aClickOnAPillShowsItsButtonsNotTheCard() {
         TilingDesktop desktop = twoRows();
         java.util.List<Long> opened = new java.util.ArrayList<>();
         desktop.setWindowMenuOpener((id, anchor) -> opened.add(id));
         WorkspaceTrackpad trackpad = trackpadOn(desktop);
         TilingDesktopView.WindowFrame top = frame(desktop, 1);
         int[] at = inRoot(top);
-        float x = at[0] + top.getWidth() / 2f;
-        float y = at[1] + 4f;
+        TitleBar.Box pill = top.mTabBar.pillBox();
+        float x = at[0] + pill.centerX();
+        float y = at[1] + pill.centerY();
         trackpad.warpForTest(x, y);
         long now = android.os.SystemClock.uptimeMillis();
         trackpad.button(TrackpadGesture.LEFT, true, now);
@@ -3984,7 +3988,15 @@ public class TilingDesktopTest {
         idle();
 
         assertEquals("the pill's own tap took the window", 1, desktop.stack().focusedWindowId());
-        assertEquals("and opened its card (#496)", java.util.Collections.singletonList(1L), opened);
+        assertTrue("its four buttons float off the bar", top.mTabBar.buttonsShowing());
+        assertTrue("the card opens only from the bar's pip", opened.isEmpty());
+    }
+
+    @Test public void theTitlebarTakesItsRowsFromTheWindow() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        assertEquals(Math.round(top.mTabBar.heightPx()), top.getPaddingTop());
+        assertEquals(0, top.getPaddingBottom());
     }
 
     @Test public void aPillWearsTheAccentWhileItsCardIsOpen() {

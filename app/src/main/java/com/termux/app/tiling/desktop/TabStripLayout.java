@@ -3,23 +3,14 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 
 /**
- * A tab group's tab bar on its window's top border (spec "The tiling wall", design A of the "Tab
- * group designs" board): it rides on the border, so it takes no rows from the window. It shrinks
- * like a browser's: every tab shows its icon and name while they fit; past that the shown tab keeps
- * its name and the others shrink to icons; past even that the bar scrolls, the shown tab kept whole.
+ * A tab group's tabs in the left of its window's titlebar ({@link TitleBar}). They shrink like a
+ * browser's: every tab shows its icon and name while they fit; past that the shown tab keeps its
+ * name and the others shrink to icons; past even that the row scrolls, the shown tab kept whole.
  * Pure: the frame applies the answer and asks again whenever the width, the tabs or the shown one
  * change.
  */
 final class TabStripLayout {
 
-    /** A tab's capsule height, in dp at 1× text. */
-    static final float BAR_DP = 26f;
-    /** The bar's top below the frame's top edge, in dp: it reads as lying on the border. */
-    static final float BAR_TOP_DP = 3f;
-    /** The room the bar keeps from the window's sides, in dp, clear of its corners. */
-    static final float SIDE_DP = 12f;
-    /** The even padding between the bar's capsule row and the tabs inside it, in dp. */
-    static final float ROW_PAD_DP = 3f;
     /** The gap between two tabs, in dp. */
     static final float GAP_DP = 4f;
     /** The narrowest tab that shows its name (glyph and a useful piece of it), in dp at 1× text. */
@@ -28,9 +19,7 @@ final class TabStripLayout {
     static final float COMPACT_DP = 32f;
     /** The widest a named tab grows, in dp. */
     static final float EXPANDED_MAX_DP = 220f;
-    /** A tab's label size, in sp. */
-    static final float TEXT_SP = 12f;
-    /** The largest the font scale grows the bar, its tabs and their labels. */
+    /** The largest the font scale grows the tabs' widths. */
     static final float TEXT_SCALE_CAP = 1.6f;
 
     /** What a touch lands on, for the cursor ({@link TilingTabStrip#partAt}). */
@@ -66,44 +55,6 @@ final class TabStripLayout {
     static float textScale(float fontScale) {
         float scale = fontScale > 0f ? fontScale : 1f;
         return Math.max(1f, Math.min(scale, TEXT_SCALE_CAP));
-    }
-
-    /** A tab's capsule height in px, grown with the text. */
-    static float barPx(float density, float fontScale) {
-        return BAR_DP * textScale(fontScale) * density;
-    }
-
-    /** The band along the window's top the bar stands in, px: its top offset and its capsules. */
-    static float heightPx(float density, float fontScale) {
-        return BAR_TOP_DP * density + barPx(density, fontScale);
-    }
-
-    /** The bar's room in a window {@code widthPx} wide: from {@link #SIDE_DP} to {@link #SIDE_DP} from its right. */
-    static float roomPx(float widthPx, float density) {
-        return Math.max(0f, widthPx - 2f * SIDE_DP * density);
-    }
-
-    /**
-     * The tabs' room inside the capsule row, px: {@link #roomPx} less the row's padding on both
-     * sides. The tabs start {@link #SIDE_DP} + {@link #ROW_PAD_DP} from the window's left.
-     */
-    static float tabsRoomPx(float widthPx, float density) {
-        return Math.max(0f, roomPx(widthPx, density) - 2f * ROW_PAD_DP * density);
-    }
-
-    /** The tabs' height inside the row, px: the row's less its padding above and below. */
-    static float tabPx(float density, float fontScale) {
-        return barPx(density, fontScale) - 2f * ROW_PAD_DP * density;
-    }
-
-    /**
-     * The capsule row's width, px: the tabs' content (or their room, when the bar scrolls) and
-     * the padding on both sides; never wider than {@link #roomPx}, so a pane narrower than its
-     * tabs gets a row as wide as the pane's room.
-     */
-    static float rowPx(@NonNull Tabs tabs, float widthPx, float density) {
-        float inner = Math.min(tabs.content, tabsRoomPx(widthPx, density));
-        return Math.min(roomPx(widthPx, density), inner + 2f * ROW_PAD_DP * density);
     }
 
     /** The narrowest named tab, in px: raised with the font scale. */

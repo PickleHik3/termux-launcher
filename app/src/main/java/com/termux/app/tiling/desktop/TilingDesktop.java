@@ -2575,20 +2575,33 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 focusWindow(windowId);
                 toggleWindowMaximised(windowId);
                 break;
+            case FLOAT:
+                // The window floats over its tiles, or a Float tiles again; Home's windows are all Floats.
+                if (focusWindow(windowId)) toggleFrontFloat();
+                break;
+            case RENAME:
+                renameWindowAsked(windowId);
+                break;
             case CLOSE:
+            case CLOSE_TAB:
+            default:
                 // A window of the Workspace in front closes where it stands: focus, and with it
-                // the keyboard, stays on the window typed in.
+                // the keyboard, stays on the window typed in. A running program asks first.
                 if (isWorkspaceInFront() && mStack.current().equals(mStack.placeOf(windowId))) closeAsked(windowId);
                 else closeWindowAsked(windowId);
                 break;
-            case MORE:
-            default: {
-                WindowMenuOpener opener = mMenuOpener;
-                focusWindow(windowId);
-                if (opener != null) opener.openWindowMenu(windowId, anchor);
-                break;
-            }
         }
+    }
+
+    @Override
+    public void onTabSlid(long windowId, long besideId, boolean before) {
+        if (mDestroyed || mStack.window(windowId) == null || mStack.window(besideId) == null) return;
+        long shown = shownTabOf(windowId);
+        int level = currentLevel();
+        if (!mStack.joinTab(windowId, besideId, before)) return;
+        // A reorder keeps the group's selection and focus (spec section 05).
+        if (shown != TilingStack.NO_WINDOW) mStack.focusWindow(shown);
+        afterRearrange(level);
     }
 
     @Override
@@ -3411,7 +3424,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 WindowResidency.effectAreaPx(box.width * mDensity, box.height * mDensity, margin), level, holds);
             if (!holds) continue;
             specs.add(new TilingDesktopView.FloatSpec(window.id(), tabName(window), box,
-                window.id() == focused, window.isPinned()));
+                window.id() == focused, window.isPinned(), headerTab(window)));
             shown.add(window.id());
         }
         return specs;
@@ -3627,8 +3640,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The header's height, in px: a tab group's strip and every single window's header. */
     private float headerPx() {
-        android.util.DisplayMetrics metrics = mView.getResources().getDisplayMetrics();
-        return TabStripLayout.heightPx(mDensity, mDensity > 0f ? metrics.scaledDensity / mDensity : 1f);
+        return mView.titleBarPx();
     }
 
     /** The headers of a page: its tab groups' {@code strips}, and one tab for each other window in {@code live}. */
