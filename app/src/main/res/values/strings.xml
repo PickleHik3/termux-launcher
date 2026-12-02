@@ -1252,6 +1252,7 @@
     <string name="az_rail">A to Z apps</string>
     <string name="workspace_list_home">Home</string>
     <string name="workspace_list_unnamed">Workspace %1$d</string>
+    <string name="workspace_menu_auto_tile">Auto tile</string>
     <string name="workspace_menu_layout">Layout</string>
     <string name="workspace_layout_scrolling">Scrolling</string>
     <string name="workspace_layout_dwindle">Dwindle</string>

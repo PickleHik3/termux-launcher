@@ -292,7 +292,8 @@ public final class StackOverviewModel {
         List<long[]> tileIds = com.termux.app.tiling.Bays.tilesOf(workspace);
         if (bays != null && !tileIds.isEmpty()) {
             com.termux.app.tiling.Bays.State synced = com.termux.app.tiling.Bays.sync(tileIds, bays,
-                com.termux.app.tiling.Bays.NONE, SCHEMATIC);
+                com.termux.app.tiling.Bays.NONE, SCHEMATIC,
+                workspace.autoTile());
             java.util.Map<Long, long[]> tileOf = new java.util.HashMap<>();
             for (long[] tile : tileIds) tileOf.put(tile[0], tile);
             List<CardFacts.Node> baysDrawn = com.termux.app.tiling.Bays.fold(synced,

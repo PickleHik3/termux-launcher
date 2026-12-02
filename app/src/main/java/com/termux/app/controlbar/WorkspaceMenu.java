@@ -20,26 +20,33 @@ final class WorkspaceMenu {
 
     /** What a chosen row asks for. */
     interface Choice {
+        /** The Auto tile switch was flipped to {@code on}. */
+        void onAutoTileChosen(boolean on);
+
         /** Save Workspace was chosen. */
         void onSaveChosen();
     }
 
+    private static final int GROUP_AUTO_TILE = 1;
     private static final int GROUP_SAVE = 2;
 
     private WorkspaceMenu() {}
 
     /**
-     * Shows the menu over {@code anchor}, Save Workspace only when {@code canSave} (it has
-     * windows); nothing when it would be empty. {@code onDismiss} runs as it goes. False when
-     * nothing was shown.
+     * Shows the menu over {@code anchor}: the Auto tile switch first, showing {@code autoTile}
+     * (ADR 0050), then Save Workspace when {@code canSave} (it has windows). {@code onDismiss}
+     * runs as it goes.
      */
-    static boolean show(@NonNull View anchor, boolean canSave, @NonNull Choice choice,
+    static boolean show(@NonNull View anchor, boolean canSave, boolean autoTile, @NonNull Choice choice,
                         @NonNull Runnable onDismiss) {
-        if (!canSave) return false;
         PopupMenu popup = new PopupMenu(anchor.getContext(), anchor, Gravity.START);
         Menu menu = popup.getMenu();
-        menu.add(GROUP_SAVE, 0, 0, R.string.workspace_menu_save);
+        populate(menu, canSave, autoTile);
         popup.setOnMenuItemClickListener(item -> {
+            if (item.getGroupId() == GROUP_AUTO_TILE) {
+                choice.onAutoTileChosen(!item.isChecked());
+                return true;
+            }
             if (item.getGroupId() != GROUP_SAVE) return false;
             choice.onSaveChosen();
             return true;
@@ -47,5 +54,13 @@ final class WorkspaceMenu {
         popup.setOnDismissListener(menu1 -> onDismiss.run());
         popup.show();
         return true;
+    }
+
+    /** The rows: Auto tile as a checkable (switch) row carrying the Workspace's state, then Save. */
+    static void populate(@NonNull Menu menu, boolean canSave, boolean autoTile) {
+        MenuItem auto = menu.add(GROUP_AUTO_TILE, 0, 0, R.string.workspace_menu_auto_tile);
+        auto.setCheckable(true);
+        auto.setChecked(autoTile);
+        if (canSave) menu.add(GROUP_SAVE, 0, 1, R.string.workspace_menu_save);
     }
 }
