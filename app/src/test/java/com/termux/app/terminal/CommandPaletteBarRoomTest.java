@@ -163,4 +163,20 @@ public class CommandPaletteBarRoomTest {
         assertEquals(CommandPaletteBarRoom.heightFor(true, 60f, 300f, 500f, 900f),
             CommandPaletteBarRoom.morphHeightFor(true, 60f, 300f, 500f, 900f, 0f), 0f);
     }
+
+    @Test
+    public void underTerlTheSidesAreTheMarginNeverBelowTheDocksAir() {
+        // No Terl Margin: the palette's own inset.
+        assertEquals(INSET, CommandPaletteBarRoom.sideInsetPx(Float.NaN, 400f, 8f, 392f, INSET), 0f);
+        // The Margin, past a Dock row standing 8 in.
+        assertEquals(24f, CommandPaletteBarRoom.sideInsetPx(24f, 400f, 8f, 392f, INSET), 0f);
+        // Margin 0 beside a Dock still standing 8 in: the Dock's air.
+        assertEquals(8f, CommandPaletteBarRoom.sideInsetPx(0f, 400f, 8f, 392f, INSET), 0f);
+        // The sides follow it; the top keeps its own inset.
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
+            NONE, 24f, INSET, STRIP, 1000f);
+        assertEquals(24f, room.left, 0f);
+        assertEquals(376f, room.right, 0f);
+        assertEquals(INSET, room.top, 0f);
+    }
 }

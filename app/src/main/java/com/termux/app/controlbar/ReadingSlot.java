@@ -14,7 +14,7 @@ import com.termux.app.statusbar.WeatherController;
 
 /**
  * The reading slot's brain (#428): which reading the bar shows, what each one reads now, and which
- * sources have to run for that. It builds on v1's sources and starts none of its own: CPU, GPU and
+ * sources have to run for that. It builds on v1's sources and starts none of its own: CPU and
  * memory come from the activity's one {@link SystemStatsController} (through {@link #onStats}), the
  * battery from {@link BatteryChipController}'s sticky broadcast, the weather from the activity's
  * {@link WeatherController} (through {@link #onWeather}) and media from {@link TopPaneFeed}'s
@@ -39,8 +39,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         boolean fahrenheit();
 
         /**
-         * The system sampler is wanted (or not) at the bar's cadence, with GPU and hardware read when
-         * {@code hardware}; {@code card} when the open card wants the faster cadence.
+         * The system sampler is wanted (or not) at the bar's cadence, with the hardware nodes
+         * (temperatures, clock speeds) read when {@code hardware}; {@code card} when the open card wants the faster cadence.
          */
         void samplerWanted(boolean wanted, boolean hardware, boolean card);
 
@@ -69,7 +69,6 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     @NonNull private final ReadingSet mSet = new ReadingSet();
     @NonNull private final BatteryChipController mBattery;
     @NonNull private final StatusBarStatSmoother mCpu = StatusBarStatSmoother.forCpuPercent();
-    @NonNull private final StatusBarStatSmoother mGpu = StatusBarStatSmoother.forGpuPercent();
     @NonNull private final StatusBarStatSmoother mMemory = StatusBarStatSmoother.forMemoryPercent();
 
     /** What the glyph cluster draws, kept current for the view; see {@link #changed}. */
@@ -163,11 +162,6 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
             mMemory.offer(memory, nowMs);
             mSet.put(ReadingKind.RAM, ReadingFormat.percent(ReadingKind.RAM, mMemory.publishedPercent()));
         }
-        if (mRunning.contains(ReadingKind.GPU)) {
-            mGpu.offer(stats.hardware != null ? stats.hardware.gpuBusyPercent
-                : StatusBarStatSmoother.UNKNOWN, nowMs);
-            mSet.put(ReadingKind.GPU, ReadingFormat.percent(ReadingKind.GPU, mGpu.publishedPercent()));
-        }
         if (mSamplerWanted) mDetails.onStats(stats, nowMs);
         sync();
         changed();
@@ -183,14 +177,31 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
 
     @Override
     public void onTopPaneFeedChanged() {
-        if (!mRunning.contains(ReadingKind.MEDIA)) return;
-        mSet.put(ReadingKind.MEDIA, TopPaneFeed.getMedia() != null ? ReadingFormat.media() : null);
+        if (!mObservingMedia) return;
+        if (mRunning.contains(ReadingKind.MEDIA)) {
+            mSet.put(ReadingKind.MEDIA, TopPaneFeed.getMedia() != null ? ReadingFormat.media() : null);
+        }
         changed();
     }
 
-    /** A tap: the next reading is shown and remembered. */
+    /**
+     * The readings switched off on the Dock card's Readings row: their sources stop for the bar
+     * (the open card still reads them) and a tap passes them by.
+     */
+    public void setOff(@NonNull java.util.Set<ReadingKind> off) {
+        if (mOff.equals(off)) return;
+        mOff.clear();
+        mOff.addAll(off);
+        sync();
+        changed();
+    }
+
+    /** A tap: the next reading is shown and remembered; one switched off is passed by. */
     public void next() {
         ReadingKind next = mSet.next(mChosen);
+        for (int i = 0; i < ReadingKind.values().length && mOff.contains(next) && next != mChosen; i++) {
+            next = mSet.next(next);
+        }
         if (next == mChosen) return;
         mChosen = next;
         mHost.remember(next);
@@ -235,7 +246,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private boolean wants(@NonNull ReadingKind kind) {
         if (!mOn || !mFront) return false;
         if (mCard) return true;
-        if (!mOnScreen) return false;
+        if (!mOnScreen || mOff.contains(kind)) return false;
         ReadingKind shown = mSet.effective(mChosen);
         // The glyph cluster shows CPU, RAM, battery and weather together: all four sources run.
         return shown == kind || (shown.isGlyph() && kind.isGlyph());
@@ -260,6 +271,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
 
     /** Which kinds' sources are running for the slot: a stop forgets the value, which nothing updates now. */
     @NonNull private final java.util.Set<ReadingKind> mRunning = java.util.EnumSet.noneOf(ReadingKind.class);
+    /** The readings switched off ({@link #setOff}). */
+    @NonNull private final java.util.Set<ReadingKind> mOff = java.util.EnumSet.noneOf(ReadingKind.class);
 
     private void transition(@NonNull ReadingKind kind, boolean wanted) {
         if (wanted == mRunning.contains(kind)) return;
@@ -273,11 +286,15 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     /** Starts the sources the shown reading and the card need, and stops the rest. */
     private void sync() {
         for (ReadingKind kind : ReadingKind.values()) transition(kind, wants(kind));
-        boolean stats = wants(ReadingKind.CPU) || wants(ReadingKind.RAM) || wants(ReadingKind.GPU);
-        boolean hardware = wants(ReadingKind.GPU);
+        boolean stats = wants(ReadingKind.CPU) || wants(ReadingKind.RAM);
+        // The hardware nodes feed only the open card's processor page (its temperature and speed).
+        boolean hardware = stats && mCard;
         boolean battery = wants(ReadingKind.BATTERY);
         boolean weather = wants(ReadingKind.WEATHER);
-        boolean media = wants(ReadingKind.MEDIA);
+        // The cluster also watches what is playing (Calm shows it in the weather's place) without
+        // making it a reading of its own: nothing playing must not mark media missing for a tap.
+        boolean media = wants(ReadingKind.MEDIA)
+            || (glyphsShown() && mOnScreen && !mOff.contains(ReadingKind.MEDIA));
         // The glyphs are a live gauge: they take the card's faster cadence (every 1.5 s), smoothed by
         // the same steps and holds as the numbers, so they follow the load without flicker.
         boolean fast = mCard || glyphsShown();
@@ -285,7 +302,6 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
             if (stats && !mSamplerWanted) {
                 // A sampler turned on shows the real value at once, not a glide out of an old one.
                 mCpu.reset();
-                mGpu.reset();
                 mMemory.reset();
             }
             // A stopped sampler's lines end there: a later run starts them afresh, never across a gap.
@@ -303,12 +319,11 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         }
         if (media != mObservingMedia) {
             mObservingMedia = media;
-            if (media) {
-                TopPaneFeed.addObserver(this);
-                mSet.put(ReadingKind.MEDIA, TopPaneFeed.getMedia() != null ? ReadingFormat.media() : null);
-            } else {
-                TopPaneFeed.removeObserver(this);
-            }
+            if (media) TopPaneFeed.addObserver(this);
+            else TopPaneFeed.removeObserver(this);
+        }
+        if (mRunning.contains(ReadingKind.MEDIA) && mSet.get(ReadingKind.MEDIA) == null) {
+            mSet.put(ReadingKind.MEDIA, TopPaneFeed.getMedia() != null ? ReadingFormat.media() : null);
         }
         if (weather) mHost.weatherWanted();
     }
@@ -317,13 +332,16 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private void changed() {
         ReadingValue value = mOn ? mSet.shown(mChosen) : null;
         if (value != null && value.kind.isGlyph() && mFront) {
-            ReadingValue weather = mSet.get(ReadingKind.WEATHER);
+            ReadingValue weather = mOff.contains(ReadingKind.WEATHER) ? null : mSet.get(ReadingKind.WEATHER);
             if (weather != mWeatherValue) {
                 mWeatherValue = weather;
                 mWeatherText = weather == null ? "" : weather.full();
             }
             boolean drawn = mGlyphs.update(number(ReadingKind.CPU), number(ReadingKind.RAM),
                 number(ReadingKind.BATTERY), mCharging, mWeatherText);
+            drawn |= mGlyphs.setShape(!mOff.contains(ReadingKind.CPU), !mOff.contains(ReadingKind.RAM),
+                !mOff.contains(ReadingKind.BATTERY),
+                !mOff.contains(ReadingKind.MEDIA) && TopPaneFeed.getMedia() != null);
             if (drawn || !mGlyphsTold) {
                 mGlyphsTold = true;
                 mSink.onGlyphs(mGlyphs);

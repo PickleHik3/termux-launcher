@@ -61,24 +61,36 @@ public final class DeckPins {
      */
     public static int storeIndex(@NonNull List<PinnedItem> stored, @NonNull List<String> shown,
                                  int deckIndex) {
+        List<String> keys = new ArrayList<>(stored.size());
+        for (PinnedItem item : stored) keys.add(key(item));
+        return rankOf(keys, shown, deckIndex);
+    }
+
+    /**
+     * {@link #storeIndex} over the keys of the stored pins in order ({@code stored}): the dock rank
+     * a pin put at deck index {@code deckIndex} takes.
+     */
+    public static int rankOf(@NonNull List<String> stored, @NonNull List<String> shown,
+                             int deckIndex) {
         if (deckIndex >= 0 && deckIndex < shown.size()) {
-            int at = indexOf(stored, shown.get(deckIndex));
+            int at = stored.indexOf(shown.get(deckIndex));
             if (at >= 0) return at;
         }
         for (int i = Math.min(deckIndex, shown.size()) - 1; i >= 0; i--) {
-            int at = indexOf(stored, shown.get(i));
+            int at = stored.indexOf(shown.get(i));
             if (at >= 0) return at + 1;
         }
         return stored.size();
     }
 
     /**
-     * Pins {@code pin} at deck index {@code deckIndex}. False, and nothing changes, when the app is
-     * a top-level pin already.
+     * Pins {@code pin} (an app or a folder) at deck index {@code deckIndex}. False, and nothing
+     * changes, when it is a top-level pin already (the same app, or a folder of the same id).
      */
     public static boolean insert(@NonNull List<PinnedItem> stored, @NonNull List<String> shown,
-                                 int deckIndex, @NonNull PinnedAppItem pin) {
-        if (indexOf(stored, pin.appRef.stableId()) >= 0) return false;
+                                 int deckIndex, @NonNull PinnedItem pin) {
+        String key = key(pin);
+        if (key == null || indexOf(stored, key) >= 0) return false;
         stored.add(storeIndex(stored, shown, deckIndex), pin);
         return true;
     }
@@ -212,6 +224,7 @@ public final class DeckPins {
         copy.tintOverrideEnabled = folder.tintOverrideEnabled;
         copy.tintColor = folder.tintColor;
         copy.drawerAnchor = folder.drawerAnchor;
+        copy.dockOnly = folder.dockOnly;
         copy.apps.addAll(folder.apps);
         return copy;
     }

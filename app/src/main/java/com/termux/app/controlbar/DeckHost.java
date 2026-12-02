@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.folder.DockFolderDeck;
+import com.termux.app.launcher.items.FolderTransfer;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.widget.HomeAppDrop;
@@ -77,11 +78,29 @@ public interface DeckHost {
                             @NonNull DockFolderDeck deck) {
     }
 
+    /** Home's carry that a dock pin can join (multi-pick); null where there is no Home. */
+    @androidx.annotation.Nullable
+    default com.termux.app.launcher.widget.WidgetPaneController.DockPicks homeDockPicks() {
+        return null;
+    }
+
     /**
      * Puts {@code app} on Home, on the page in front when it has room (a screen reader's Move to
-     * Home on a pin). False when Home could not take it.
+     * Home on a pin), offering an Undo that pins it back through {@code undone} and then takes it
+     * off Home. False when Home could not take it.
      */
-    default boolean placeOnHome(@NonNull LauncherAppEntry app) {
+    default boolean placeOnHome(@NonNull LauncherAppEntry app,
+                                @NonNull com.termux.app.launcher.items.ItemUndo.PutBack undone) {
+        return false;
+    }
+
+    /**
+     * Puts {@code folder} on Home, on the page in front when it has room (a screen reader's Move
+     * to Home on a folder tile), offering an Undo that pins it back through {@code undone} as Home
+     * holds it then and takes it off Home. False when Home could not take it.
+     */
+    default boolean placeFolderOnHome(@NonNull FolderTransfer.HomeFolder folder,
+                                      @NonNull FolderTransfer.PutBack undone) {
         return false;
     }
 }

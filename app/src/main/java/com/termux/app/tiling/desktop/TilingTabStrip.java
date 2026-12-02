@@ -63,6 +63,17 @@ final class TilingTabStrip {
 
         /** A screen reader asked to take {@code windowId} out of its group into a window of its own. */
         void onTabDetach(long windowId);
+
+        /** The moves a screen reader offers for {@code windowId} ({@link TilingDesktop#windowMoves}). */
+        @NonNull
+        default List<WindowMove> windowMoves(long windowId) {
+            return java.util.Collections.emptyList();
+        }
+
+        /** A screen reader ran {@code move} on {@code windowId}; true when it acted. */
+        default boolean onWindowMove(long windowId, @NonNull WindowMove move) {
+            return false;
+        }
     }
 
     /** One tab: its window, kind, label, full path (a terminal's folder; null otherwise) and own icon. */
@@ -139,6 +150,11 @@ final class TilingTabStrip {
     private final int mAccent;
     private final int mSurface;
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    /** The focused window's name in its pill, in the ink that reads on the accent. */
+    @NonNull private final TextPaint mNamePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final TabLabels.Measure mNameMeasure;
+    private final float mNameBaselineOffset;
+    private final float mNameTextHeight;
     @NonNull private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mCell = new RectF();
     @NonNull private final TabLabels.Measure mMeasure;
@@ -156,6 +172,9 @@ final class TilingTabStrip {
     // Laid out for one width; again when it, the tabs or the shown one change.
     private int mLaidWidth = -1;
     @Nullable private TabStripLayout.Tabs mFit;
+    /** The focused single window's name as its pill shows it (null: the plain pill), and its width. */
+    @Nullable private String mName;
+    private float mNameWidth;
     /** Each tab's label (null for an icon alone) and that label's width. */
     @NonNull private String[] mTexts = new String[0];
     @NonNull private float[] mTextWidths = new float[0];
@@ -209,6 +228,20 @@ final class TilingTabStrip {
         mMeasure = mText::measureText;
         Paint.FontMetrics fm = mText.getFontMetrics();
         mBaselineOffset = -(fm.ascent + fm.descent) / 2f;
+        mNamePaint.setTextSize(WindowPill.NAME_TEXT_SP * TabStripLayout.textScale(mFontScale) * mDensity);
+        mNamePaint.setColor(inkOnAccent(accent));
+        mNameMeasure = mNamePaint::measureText;
+        Paint.FontMetrics nm = mNamePaint.getFontMetrics();
+        mNameBaselineOffset = -(nm.ascent + nm.descent) / 2f;
+        mNameTextHeight = nm.descent - nm.ascent;
+    }
+
+    /** White or black, whichever reads better on {@code accent}: the name's ink on the focused pill. */
+    static int inkOnAccent(int accent) {
+        int opaque = ColorUtils.setAlphaComponent(accent, 0xFF);
+        return ColorUtils.calculateContrast(android.graphics.Color.WHITE, opaque)
+            >= ColorUtils.calculateContrast(android.graphics.Color.BLACK, opaque)
+            ? android.graphics.Color.WHITE : android.graphics.Color.BLACK;
     }
 
     /** Whether this is a single window's pill (true) or a tab group's bar. */
@@ -251,6 +284,8 @@ final class TilingTabStrip {
     boolean setFocused(boolean focused) {
         if (focused == mFocused) return false;
         mFocused = focused;
+        // The focused window's pill holds its name: lay it out again.
+        mLaidWidth = -1;
         return true;
     }
 
@@ -275,8 +310,11 @@ final class TilingTabStrip {
         int n = mTabs.size();
         if (n <= 1) {
             mFit = null;
+            layOutName(width);
             return;
         }
+        mName = null;
+        mNameWidth = 0f;
         float room = TabStripLayout.tabsRoomPx(width, mDensity);
         TabStripLayout.Tabs fit = TabStripLayout.tabs(room, n, mShownIndex, mDensity, mFontScale);
         mFit = fit;
@@ -302,6 +340,37 @@ final class TilingTabStrip {
         mScroll = mScrollToShown ? TabStripLayout.scrollToShow(fit, mShownIndex, room, mScroll)
             : TabStripLayout.clampScroll(fit, room, mScroll);
         mScrollToShown = false;
+    }
+
+    /**
+     * The focused window's name in its pill (grill 12-02, the focus cue): plain, cut with an
+     * ellipsis where the frame is narrow; none on a window without focus or too narrow for a letter.
+     */
+    private void layOutName(int width) {
+        mName = null;
+        mNameWidth = 0f;
+        if (!mFocused || mTabs.size() != 1) return;
+        String name = mTabs.get(0).name.trim();
+        float room = WindowPill.nameRoomPx(width, mDensity);
+        if (name.isEmpty() || room <= 0f) return;
+        String shown = mNamePaint.measureText(name) <= room ? name : TabLabels.end(name, room, mNameMeasure);
+        if (shown.isEmpty() || shown.equals(TabLabels.ELLIPSIS)) return;
+        mName = shown;
+        mNameWidth = mNamePaint.measureText(shown);
+    }
+
+    /** What the pill shows by name now, for tests; null for the plain pill. */
+    @Nullable
+    String pillName() {
+        ensureLaidOut();
+        return mName;
+    }
+
+    /** The resting pill's touch rectangle: at least as wide as the name pill drawn there. */
+    @NonNull
+    private WindowPill.Box restingTouch(float width) {
+        float drawn = mName == null ? 0f : WindowPill.named(width, mNameWidth, mNameTextHeight, mDensity).width();
+        return WindowPill.resting(width, mDensity, drawn);
     }
 
     private void ensureLaidOut() {
@@ -344,10 +413,15 @@ final class TilingTabStrip {
     }
 
     private void drawRestingPill(@NonNull Canvas canvas, int width) {
-        WindowPill.Box pill = WindowPill.rest(width, mDensity);
+        String name = mName;
+        WindowPill.Box pill = name == null ? WindowPill.rest(width, mDensity)
+            : WindowPill.named(width, mNameWidth, mNameTextHeight, mDensity);
         mFill.setColor(mFocused || mCardOpen ? mAccent : ColorUtils.setAlphaComponent(mInk, DIM_PILL_ALPHA));
         float r = pill.height() / 2f;
         canvas.drawRoundRect(pill.left, pill.top, pill.right, pill.bottom, r, r, mFill);
+        if (name != null) {
+            canvas.drawText(name, pill.centerX() - mNameWidth / 2f, pill.centerY() + mNameBaselineOffset, mNamePaint);
+        }
     }
 
     /**
@@ -481,7 +555,10 @@ final class TilingTabStrip {
     boolean takesTouch(float x, float y) {
         if (mTabs.isEmpty()) return false;
         float width = mHost.getWidth();
-        if (pill()) return WindowPill.resting(width, mDensity).contains(x, y);
+        if (pill()) {
+            ensureLaidOut();
+            return restingTouch(width).contains(x, y);
+        }
         return y >= 0f && y < TabStripLayout.heightPx(mDensity, mFontScale);
     }
 
@@ -492,7 +569,8 @@ final class TilingTabStrip {
     int touchRects(float width, @NonNull float[] out, int at) {
         if (mTabs.isEmpty()) return 0;
         if (pill()) {
-            WindowPill.Box r = WindowPill.resting(width, mDensity);
+            ensureLaidOut();
+            WindowPill.Box r = restingTouch(width);
             put(out, at, r.left, r.top, r.right, r.bottom);
         } else {
             put(out, at, 0f, 0f, width, TabStripLayout.heightPx(mDensity, mFontScale));
@@ -512,8 +590,9 @@ final class TilingTabStrip {
         index[0] = -1;
         float width = mHost.getWidth();
         if (pill()) {
-            float half = WindowPill.TOUCH_WIDTH_DP * mDensity / 2f;
-            return Math.abs(x - width / 2f) < half ? ON_GRIP : ON_NOTHING;
+            ensureLaidOut();
+            WindowPill.Box r = restingTouch(width);
+            return x >= r.left && x < r.right ? ON_GRIP : ON_NOTHING;
         }
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return ON_NOTHING;
@@ -773,9 +852,8 @@ final class TilingTabStrip {
         float width = mHost.getWidth();
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) {
-            float half = WindowPill.TOUCH_WIDTH_DP * mDensity / 2f;
-            out.set(Math.round(width / 2f - half), 0, Math.round(width / 2f + half),
-                Math.round(WindowPill.TOUCH_HEIGHT_DP * mDensity / 2f));
+            WindowPill.Box r = restingTouch(width);
+            out.set(Math.round(r.left), 0, Math.round(r.right), Math.round(r.bottom));
             return;
         }
         float left = roomLeft();

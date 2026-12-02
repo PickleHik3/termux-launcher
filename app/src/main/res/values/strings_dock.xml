@@ -11,6 +11,12 @@
     <string name="dock_already_has_app">Already in the dock</string>
     <!-- An app icon dragged out of the dock onto Remove; the notice's tap puts it back. -->
     <string name="dock_item_removed">Removed from the dock</string>
+    <!-- A pin moved along the dock, or out of a dock folder onto it; the notice's tap puts it back. -->
+    <string name="dock_item_moved">Moved in the dock</string>
+    <!-- An app put into a dock folder (a new one or one there); the notice's tap puts it back. -->
+    <string name="dock_item_into_folder">Added to folder</string>
+    <!-- An Undo whose icon was moved or changed since: nothing is put back. -->
+    <string name="item_undo_moved_since">Can’t undo: it has moved since</string>
     <!-- A screen reader's actions on an app or folder on Terl's App deck: the moves a drag makes. -->
     <string name="deck_pin_move_left">Move left</string>
     <string name="deck_pin_move_right">Move right</string>

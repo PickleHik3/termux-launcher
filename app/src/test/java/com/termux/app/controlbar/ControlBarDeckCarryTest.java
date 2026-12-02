@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -19,6 +20,8 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.launcher.items.ItemTarget;
+import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.model.AppRef;
 
 import org.junit.Before;
@@ -43,6 +46,8 @@ public class ControlBarDeckCarryTest {
     private final List<String> heard = new ArrayList<>();
     private ControlBarView view;
     private long t;
+    /** Whether the pins offer to join a carry held on Home. */
+    private boolean pickable;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -62,13 +67,18 @@ public class ControlBarDeckCarryTest {
             @Override public void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
                 heard.add("end " + (canceled ? "cancel" : "release"));
             }
+            @Override public boolean pinPickable(int index) { return pickable; }
             @Override public boolean onPinAction(int index, int action) {
                 heard.add("action " + index + " " + action);
                 return true;
             }
-            @Override public boolean onDeckInsert(@NonNull AppRef app, int at) {
-                heard.add("insert " + app.packageName + " at " + at);
-                return true;
+            @NonNull @Override public ItemTarget.Dropped onDeckDrop(@NonNull Payload p,
+                                                                    @NonNull ItemTarget.Landing landing) {
+                String what = p instanceof Payload.App ? ((Payload.App) p).app.packageName
+                    : p.kind().toString().toLowerCase(java.util.Locale.ROOT);
+                heard.add(landing.kind.toString().toLowerCase(java.util.Locale.ROOT) + " " + what
+                    + " at " + landing.index);
+                return ItemTarget.Dropped.taken(null);
             }
         });
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
@@ -142,12 +152,40 @@ public class ControlBarDeckCarryTest {
         assertEquals(Arrays.asList("held 0", "lift 0", "end cancel"), heard);
     }
 
+    private static final Payload PROBE = new Payload.App(new AppRef("pkg.probe", "pkg.probe.Main"));
+
+    /** An app carried over the deck at ({@code rawX}, {@code rawY}), as Home drives it. */
+    private boolean hoverApp(float rawX, float rawY) {
+        return view.deckTarget().hover(PROBE, rawX, rawY);
+    }
+
+    /** {@code app} let go over the deck: {@code drop(p, landing(p, x, y))}. */
+    private boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
+        Payload p = new Payload.App(app);
+        ItemTarget.Landing landing = view.deckTarget().landing(p, rawX, rawY);
+        return landing != null && view.deckTarget().drop(p, landing).taken;
+    }
+
+    @Test public void aFolderOrAStackLandsInTheGapAndScreenReadersAppend() {
+        float y = rawY(deck().iconCentreY);
+        Payload folder = new Payload.Folder(
+            new com.termux.app.launcher.model.PinnedFolderItem("f", "F"));
+        ItemTarget.Landing landing = view.deckTarget().landing(folder, rawX(slotX(1, 0.75f)), y);
+        assertEquals(ItemTarget.Landing.insert(2), landing);
+        Payload stack = new Payload.Stack(Arrays.asList(PROBE, folder,
+            new Payload.Widget(7)));
+        assertEquals(ItemTarget.Landing.insert(2),
+            view.deckTarget().landing(stack, rawX(slotX(1, 0.75f)), y));
+        assertEquals(ItemTarget.Landing.append(), view.deckTarget().landingAt(stack));
+        assertFalse("a widget alone is not the deck's",
+            view.deckTarget().hover(new Payload.Widget(7), rawX(slotX(1, 0.75f)), y));
+    }
+
     @Test public void anAppFromHomeIsPinnedInTheSlotUnderTheFinger() {
         float y = rawY(deck().iconCentreY);
         assertTrue(view.overDeck(rawX(slotX(1, 0.75f)), y));
-        assertTrue(view.dockDrop().hoverApp(rawX(slotX(1, 0.75f)), y));
-        assertTrue(view.dockDrop().dropApp(new AppRef("pkg.new", "pkg.new.Main"),
-            rawX(slotX(1, 0.75f)), y));
+        assertTrue(hoverApp(rawX(slotX(1, 0.75f)), y));
+        assertTrue(dropApp(new AppRef("pkg.new", "pkg.new.Main"), rawX(slotX(1, 0.75f)), y));
         assertEquals(Arrays.asList("insert pkg.new at 2"), heard);
     }
 
@@ -180,10 +218,10 @@ public class ControlBarDeckCarryTest {
             new AppRef("pkg.drawer", "pkg.drawer.Main"), "Drawer app", new ColorDrawable(0xFF000000), 48);
         drop.follow(new com.termux.app.launcher.widget.HomeAppDrop.Follower() {
             @Override public void moveTo(float rawX, float rawY) {
-                heard.add("over " + view.dockDrop().hoverApp(rawX, rawY));
+                heard.add("over " + hoverApp(rawX, rawY));
             }
             @Override public boolean releaseAt(float rawX, float rawY) {
-                return view.dockDrop().dropApp(drop.app, rawX, rawY);
+                return dropApp(drop.app, rawX, rawY);
             }
         });
         float x = slotX(1, 0.75f);
@@ -202,16 +240,16 @@ public class ControlBarDeckCarryTest {
     @Test public void farAboveTheDeckIsHomesNotTheDecks() {
         float y = rawY(deck().deckTop) - 200f;
         assertFalse(view.overDeck(rawX(slotX(1, 0.5f)), y));
-        assertFalse(view.dockDrop().hoverApp(rawX(slotX(1, 0.5f)), y));
+        assertFalse(hoverApp(rawX(slotX(1, 0.5f)), y));
     }
 
     @Test public void theIconsPartAroundTheGapOnceTheFingerSettles() {
         float y = rawY(deck().iconCentreY);
-        view.dockDrop().hoverApp(rawX(slotX(1, 0.75f)), y);
+        hoverApp(rawX(slotX(1, 0.75f)), y);
         idle(com.termux.app.dock.DockReorderPolicy.PART_HOVER_MS + 400L);
         assertEquals(0f, view.deckShift(1), 1e-3f);
         assertEquals(deck().targetPx, view.deckShift(2), 1e-3f);
-        view.dockDrop().leave();
+        view.deckTarget().leave();
         idle(400L);
         assertEquals(0f, view.deckShift(2), 1e-3f);
     }
@@ -312,5 +350,71 @@ public class ControlBarDeckCarryTest {
     @Test public void theRunsNextAppsCellIsNoNodeWhileEveryPinFits() {
         assertTrue(view.runMoreCell().isEmpty());
         assertEquals(null, view.labelOf(ControlBarView.RUN_MORE_NODE));
+    }
+
+    /** A short deck spreads one cell an app; an app carried in from Home opens one more to land in. */
+    @Test public void anAppCarriedOverAShortDeckOpensOneMoreCellAndClosesItOnLeaving() {
+        List<ControlBarView.PinnedApp> three = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            three.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "app" + i));
+        }
+        view.setPinnedApps(three);
+        assertEquals(3, deck().cells);
+        float spread = deck().targetPx;
+        float y = rawY(deck().iconCentreY);
+        assertTrue(hoverApp(rawX(slotX(1, 0.6f)), y));
+        assertEquals(4, deck().cells);
+        assertTrue(deck().targetPx < spread);
+        idle(com.termux.app.dock.DockReorderPolicy.PART_HOVER_MS + 400L);
+        // The finger is at the start of the third of four cells now: the last icon parts into the new one.
+        assertEquals(deck().targetPx, view.deckShift(2), 1e-3f);
+        assertTrue(deck().slotLeft(3) + deck().targetPx <= deck().deckRight + 1e-3f);
+        view.deckTarget().leave();
+        assertEquals(3, deck().cells);
+        assertEquals(spread, deck().targetPx, 1e-3f);
+    }
+
+    @Test public void whileHomeCarriesAnIconEachPinOffersToJoinIt() {
+        pickable = true;
+        assertEquals(Arrays.asList("Move right", "Remove from dock", "Add to moving items"),
+            actionLabels(ControlBarView.APP_BASE));
+        assertTrue(view.performNodeActionForTest(ControlBarView.APP_BASE,
+            ControlBarView.PIN_ACTION_BASE + ControlBarView.Listener.PIN_ADD_TO_MOVING));
+        assertEquals(Arrays.asList("action 0 4"), heard);
+    }
+
+    /** Twelve folder tiles: pins with a store key, as the deck's picks and places need. */
+    private void keyedPins(boolean reversed) {
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int n = 0; n < 12; n++) {
+            int i = reversed ? 11 - n : n;
+            apps.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "F " + i, null,
+                null, "f" + i));
+        }
+        view.setPinnedApps(apps);
+    }
+
+    @Test public void aPickedPinShowsEmptyInItsPlaceUntilItIsShownAgain() {
+        keyedPins(false);
+        String key = view.pinnedKey(2);
+        assertNotNull(key);
+        view.setPinPicked(key, true);
+        assertTrue(view.deckPicked(2));
+        assertFalse(view.deckPicked(1));
+        // The pins change under the pick: the empty place follows the pin, not the index.
+        keyedPins(true);
+        assertFalse(view.deckPicked(2));
+        assertTrue(view.deckPicked(9));
+        view.setPinPicked(key, false);
+        assertFalse(view.deckPicked(9));
+    }
+
+    @Test public void aLiftedPinsPlaceIsItsSlotOnScreen() {
+        keyedPins(false);
+        android.graphics.Rect place = new android.graphics.Rect();
+        assertTrue(view.pinPlaceOnScreen(view.pinnedKey(0), place));
+        assertFalse(place.isEmpty());
+        assertEquals(place.width(), place.height());
+        assertFalse(view.pinPlaceOnScreen("nothing", place));
     }
 }

@@ -919,6 +919,36 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, apps)), false);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_STATUS_STYLE}: calm or expressive. */
+    @NonNull
+    public String getTerlBarStatusStyle() {
+        String style = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_STYLE, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(style)
+            ? style : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_STYLE_CALM;
+    }
+
+    /** Writes {@link #getTerlBarStatusStyle}. */
+    public void setTerlBarStatusStyle(@NonNull String style) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE, style, false);
+    }
+
+    /**
+     * Whether the dock's status shows the reading kept under {@code key}, one of the
+     * {@code KEY_TERL_BAR_SHOW_*} keys; on by default.
+     */
+    public boolean isTerlBarReadingOn(@NonNull String key) {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, key,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_SHOW_READING);
+    }
+
+    /** Writes {@link #isTerlBarReadingOn}. */
+    public void setTerlBarReadingOn(@NonNull String key, boolean on) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, key, on, false);
+    }
+
     /** Writes {@link #getTerlBarReadingDetail}. */
     public void setTerlBarReadingDetail(@NonNull String detail) {
         SharedPreferenceUtils.setString(mSharedPreferences,

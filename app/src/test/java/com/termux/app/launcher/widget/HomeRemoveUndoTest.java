@@ -2,7 +2,9 @@ package com.termux.app.launcher.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Application;
@@ -38,6 +40,8 @@ public class HomeRemoveUndoTest {
     private static final AppRef CHROME = new AppRef("com.android.chrome",
         "com.google.android.apps.chrome.Main");
     private static final AppRef CLOCK = new AppRef("com.clock", "com.clock.Main");
+    private static final AppRef MAIL = new AppRef("com.mail", "com.mail.Main");
+    private static final AppRef NOTES = new AppRef("com.notes", "com.notes.Main");
 
     private static WidgetCellRect cell(int column, int row) {
         return new WidgetCellRect(column, row, column + 1, row + 1);
@@ -86,6 +90,52 @@ public class HomeRemoveUndoTest {
         fixture.tapTheNotice();
 
         fixture.assertChromeBack();
+    }
+
+    @Test public void anAppCarriedOutOfAFolderAndDroppedOnRemoveIsUndoneIntoTheFolder() {
+        Fixture fixture = new Fixture();
+        LauncherWidgetRepository repository = fixture.repository;
+        int folder = repository.allocateBuiltinId();
+        assertTrue(repository.putRecord(LauncherWidgetRecord.folder(folder, "Pair",
+            java.util.Arrays.asList(new LauncherWidgetRecord.FolderApp(MAIL, "Mail"),
+                new LauncherWidgetRecord.FolderApp(NOTES, "Notes")), cell(3, 3), 2)));
+        fixture.controller.onWidgetRepositoryChanged(
+            LauncherWidgetHostController.AddResult.IGNORED);
+        fixture.layOut();
+        View source = fixture.pane.grid().cellForId(folder);
+        assertNotNull(source);
+        int[] at = new int[2];
+        source.getLocationOnScreen(at);
+        float x = at[0] + source.getWidth() / 2f, y = at[1] + source.getHeight() / 2f;
+        Object carried = ReflectionHelpers.callInstanceMethod(fixture.controller,
+            "carryOutOfFolder",
+            ReflectionHelpers.ClassParameter.from(int.class, folder),
+            ReflectionHelpers.ClassParameter.from(String.class, MAIL.stableId()),
+            ReflectionHelpers.ClassParameter.from(View.class, source),
+            ReflectionHelpers.ClassParameter.from(float.class, x),
+            ReflectionHelpers.ClassParameter.from(float.class, y));
+        assertTrue("the app came out of the folder", (Boolean) carried);
+        assertFalse("taking one of two out dissolved the folder", repository.get(folder).isFolder());
+        Object edit = ReflectionHelpers.getField(fixture.controller, "edit");
+        ReflectionHelpers.setField(edit, "dropTarget", 0);
+        ReflectionHelpers.setField(fixture.controller, "dropKinds",
+            Collections.singletonList(HomeDropTargets.Target.REMOVE));
+        ReflectionHelpers.callInstanceMethod(fixture.controller, "endMoveDrag",
+            ReflectionHelpers.ClassParameter.from(boolean.class, false));
+        idle();
+
+        fixture.tapTheNotice();
+
+        LauncherWidgetRecord back = repository.get(folder);
+        assertNotNull(back);
+        assertTrue("the Undo put the folder back", back.isFolder());
+        assertEquals(2, back.folderApps().size());
+        assertEquals(MAIL.stableId(), back.folderApps().get(0).stableId());
+        for (LauncherWidgetRecord record : repository.records()) {
+            AppRef app = record.appRef();
+            assertFalse("Mail is not also an icon on Home",
+                app != null && MAIL.packageName.equals(app.packageName));
+        }
     }
 
     private static void idle() {

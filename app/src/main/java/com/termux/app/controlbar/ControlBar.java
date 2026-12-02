@@ -107,6 +107,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The four-arrow button: navigation mode on, or off again. */
         default void toggleNavigation() {
         }
+
+        /** Whether there is a place {@code step} (-1 up, 1 down) from the one in front. */
+        default boolean canStepPlace(int step) {
+            return false;
+        }
+
+        /** Goes to the place {@code step} from the one in front; false when there is none. */
+        default boolean stepPlace(int step) {
+            return false;
+        }
     }
 
     /** What a held mark's window menu and drag do to window {@code windowId} (#425). */
@@ -148,6 +158,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Window {@code windowId}'s card opened ({@code open}) or closed: its pill wears the accent while it is open. */
         default void cardShown(long windowId, boolean open) {}
+
+        /** The moves a drag makes for window {@code windowId}, each only where it acts ({@link TilingDesktop#windowMoves}). */
+        @NonNull
+        default List<com.termux.app.tiling.desktop.WindowMove> moves(long windowId) {
+            return java.util.Collections.emptyList();
+        }
+
+        /** Runs {@code move} on window {@code windowId} ({@link TilingDesktop#runWindowMove}); true when it acted. */
+        default boolean runMove(long windowId, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+            return false;
+        }
     }
 
     /** The tiling desktop's own answers for a window's card. */
@@ -193,6 +214,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public void cardShown(long windowId, boolean open) {
                 desktop.setWindowCardOpen(windowId, open);
             }
+            @NonNull @Override public List<com.termux.app.tiling.desktop.WindowMove> moves(long windowId) {
+                return desktop.windowMoves(windowId);
+            }
+            @Override public boolean runMove(long windowId, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+                return desktop.runWindowMove(windowId, move);
+            }
         };
     }
 
@@ -232,6 +259,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
             @Override public void toggleNavigation() { desktop.toggleNavigation(); }
+            @Override public boolean canStepPlace(int step) { return desktop.canStepPlace(step); }
+            @Override public boolean stepPlace(int step) { return desktop.stepPlaceAsked(step); }
 
             @NonNull private final WindowActions mActions = windowActionsOf(desktop);
             @NonNull @Override public WindowActions windowActions() { return mActions; }
@@ -652,6 +681,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mAzRow != null && mAzRow.getTranslationY() != ty) mAzRow.setTranslationY(ty);
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
         mView.invalidate();
+    }
+
+    /**
+     * How far Home's top row has folded away over the keyboard, 0 to 1: the keyboard's reveal on
+     * the frame the bar rides ({@link ControlBarFold#fraction}).
+     */
+    public void fold(float fold) {
+        mView.setFold(fold);
     }
 
     /** How far edit mode lifts the bar above its strip, in px. */
@@ -1090,6 +1127,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onPinnedApp(int index) {
+        // A second finger's tap while an icon is carried on Home: the pin joins the carry.
+        if (mDeckCarry.pickIntoHome(index)) return;
         String folder = mView.pinnedFolderId(index);
         if (folder != null) {
             // A dock folder's tile: its apps in a popup above the bar over the tile, clear of the
@@ -1135,19 +1174,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDeckCarry.end(rawX, rawY, canceled);
     }
 
+    @NonNull
     @Override
-    public boolean onDeckInsert(@NonNull com.termux.app.launcher.model.AppRef app, int at) {
-        return mDeckCarry.insert(app, at);
-    }
-
-    @Override
-    public boolean onDeckMerge(@NonNull com.termux.app.launcher.model.AppRef app, int into) {
-        return mDeckCarry.merge(app, into);
+    public com.termux.app.launcher.items.ItemTarget.Dropped onDeckDrop(
+            @NonNull com.termux.app.launcher.items.Payload p,
+            @NonNull com.termux.app.launcher.items.ItemTarget.Landing landing) {
+        return mDeckCarry.drop(p, landing);
     }
 
     @Override
     public boolean onPinAction(int index, int action) {
         return mDeckCarry.pinAction(index, action);
+    }
+
+    @Override
+    public boolean pinPickable(int index) {
+        return mDeckCarry.canPickIntoHome(index);
     }
 
     /** Gives the App deck what a pinned app lifted off it needs: Home, the drop targets, the menu. */
@@ -1201,25 +1243,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private DeckHost mDeckHost = DeckHost.NONE;
 
     /**
-     * The App deck as a place to put down an app carried in from Home or the drawer (Terl's dock);
-     * it takes one only while it is shown.
+     * The App deck as a place to put down an app, a folder or a stack carried in from Home or the
+     * drawer (Terl's dock); it takes one only while it is shown.
      */
     @NonNull
-    public com.termux.app.dock.DockDrop dockDrop() {
-        return mView.dockDrop();
+    public com.termux.app.launcher.items.ItemTarget dockTarget() {
+        return mView.deckTarget();
     }
 
     /** Whether the App deck takes an app put on it now: shown, on screen and not being edited. */
     public boolean deckTakes() {
         return mView.deckTakes();
-    }
-
-    /**
-     * Pins {@code app} after the deck's last pin (an item sent to the dock without a finger), as
-     * a drop past the last slot does. False when the deck takes none now or it is pinned already.
-     */
-    public boolean appendToDeck(@NonNull com.termux.app.launcher.model.AppRef app) {
-        return mView.deckTakes() && mDeckCarry.insert(app, Integer.MAX_VALUE);
     }
 
     /** Whether ({@code rawX}, {@code rawY}) on screen is over the App deck while it takes drops. */
@@ -1256,6 +1290,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
         });
         syncStatusOnScreen();
+        mReadings.setOff(mReadingsOff);
         mReadings.refresh();
     }
 
@@ -1310,6 +1345,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTopBar = bar;
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
+        bar.setStatusStyle(mCalm);
         if (mRows != null && mRows.home) bar.setRows(mRows);
         pushReading();
         syncStatusOnScreen();
@@ -1348,6 +1384,28 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setReadingDetail(values);
         if (mTopBar != null) mTopBar.setReadingDetail(values);
     }
+
+    /** Calm or Expressive, handed to the top bar when it comes; Calm until told. */
+    private boolean mCalm = true;
+
+    /**
+     * How the status pill looks ({@code bar.status_style}): Calm, thin meters in the bar's ink, or
+     * Expressive, the glyphs with their coloured fills.
+     */
+    public void setStatusStyle(boolean calm) {
+        mCalm = calm;
+        mView.setStatusStyle(calm);
+        if (mTopBar != null) mTopBar.setStatusStyle(calm);
+    }
+
+    /** The readings switched off on the Dock card ({@code bar.show_*}): the bar neither reads nor shows them. */
+    public void setReadingsOff(@NonNull java.util.Set<ReadingKind> off) {
+        mReadingsOff.clear();
+        mReadingsOff.addAll(off);
+        if (mReadings != null) mReadings.setOff(mReadingsOff);
+    }
+
+    @NonNull private final java.util.Set<ReadingKind> mReadingsOff = java.util.EnumSet.noneOf(ReadingKind.class);
 
     /** Apps a page of Home's deck holds (#501): 0 is as many as fit, and never more than fit. */
     public void setAppsPerPage(int apps) {
@@ -1435,7 +1493,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onReading(@Nullable ReadingKind glyph) {
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
-        // tapped, which has the exact ones; a reading that stands alone (GPU, media) still steps on.
+        // tapped, which has the exact ones; a reading that stands alone (media) still steps on.
         if (mReadings.shownKind().isGlyph()) onReadingHeld(mView.readingCell(), glyph);
         else mReadings.next();
     }
@@ -1864,6 +1922,50 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onMarkAction(int index, @NonNull WindowMenu.Row row) {
         long window = windowOfMark(index);
         if (window >= 0) onWindowMenuRow(window, row);
+    }
+
+    /** The window's moves the menu does not already hold (Float and Send to are its rows). */
+    @NonNull
+    @Override
+    public List<com.termux.app.tiling.desktop.WindowMove> markMoves(int index) {
+        long window = windowOfMark(index);
+        WindowActions actions = window < 0 ? null : mDesktop.windowActions();
+        if (actions == null) return java.util.Collections.emptyList();
+        List<com.termux.app.tiling.desktop.WindowMove> out = new java.util.ArrayList<>();
+        for (com.termux.app.tiling.desktop.WindowMove move : actions.moves(window)) {
+            if (!MarkMoves.inMenu(move.kind)) out.add(move);
+        }
+        return out;
+    }
+
+    @Override
+    public boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+        long window = windowOfMark(index);
+        WindowActions actions = window < 0 ? null : mDesktop.windowActions();
+        return actions != null && actions.runMove(window, move);
+    }
+
+    @Nullable
+    @Override
+    public String markActionDone(int index, @NonNull WindowMenu.Row row) {
+        return MarkMoves.spoken(mView.getContext(), row);
+    }
+
+    @Override
+    public boolean canStepPlace(int step) {
+        return mDesktop.canStepPlace(step);
+    }
+
+    @Nullable
+    @Override
+    public String onStepPlace(int step) {
+        if (!mDesktop.stepPlace(step)) return null;
+        Place front = mDesktop.front();
+        android.content.Context context = mView.getContext();
+        if (front.isHome()) return context.getString(com.termux.R.string.workspace_list_home);
+        String name = mDesktop.frontName();
+        return name != null && !name.trim().isEmpty() ? name
+            : context.getString(com.termux.R.string.workspace_list_unnamed, front.workspaceNumber());
     }
 
     @Override

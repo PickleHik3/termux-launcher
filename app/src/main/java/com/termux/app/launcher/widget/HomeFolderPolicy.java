@@ -14,8 +14,8 @@ import java.util.List;
  * The rules of folders on Home pages, pure so each is testable without a view or a store.
  *
  * <ul>
- *   <li>An app icon dropped on another app icon makes a folder of the two: the dropped app first,
- *   named after it ({@link #merge}).</li>
+ *   <li>An app icon dropped on another app icon makes a folder of the two in the target's place:
+ *   the target first (the dock's order too), named after the dropped app ({@link #merge}).</li>
  *   <li>An app icon dropped on a folder joins it at the end ({@link #add}).</li>
  *   <li>A folder holds at most {@link #MAX_APPS} apps, never the same app twice.</li>
  *   <li>Taking an app out leaves a folder while two or more remain, the last app's own icon when
@@ -101,18 +101,28 @@ public final class HomeFolderPolicy {
     private HomeFolderPolicy() {}
 
     /**
-     * The folder made by dropping {@code dropped} on {@code target}: the dropped app first, then
-     * the target, named after the dropped app's label ({@code fallback} when it has none). Null
-     * when both are the same app, which makes no folder.
+     * The name a new folder takes, on Home and on the dock alike: its first app's, the one dropped
+     * onto ({@code fallback} when it has no label).
+     */
+    @NonNull
+    public static String newFolderName(@Nullable FolderApp first, @NonNull String fallback) {
+        return name(first == null ? null : first.label, fallback);
+    }
+
+    /**
+     * The folder made by dropping {@code dropped} on {@code target}: the target first, then the
+     * dropped app ({@code ItemRules.mergedOrder}, as the dock makes them), named after its first
+     * app, the target ({@link #newFolderName}). Null when both are the same app, which makes no
+     * folder.
      */
     @Nullable
     public static Contents merge(@NonNull FolderApp dropped, @NonNull FolderApp target,
                                  @NonNull String fallback) {
         if (dropped.stableId().equals(target.stableId())) return null;
         List<FolderApp> apps = new ArrayList<>(2);
-        apps.add(dropped);
         apps.add(target);
-        return new Contents(name(dropped.label, fallback), apps);
+        apps.add(dropped);
+        return new Contents(newFolderName(target, fallback), apps);
     }
 
     /**

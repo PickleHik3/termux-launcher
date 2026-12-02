@@ -91,6 +91,12 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
         if (onScrolledAway != null) onScrolledAway.run();
     }
 
+    int keyboardPutDownByHandCalls;
+
+    @Override public void keyboardPutDownByHand() {
+        keyboardPutDownByHandCalls++;
+    }
+
     /** Runs when the scroll sends the keyboard down for real (the bar's layout follows). */
     @Nullable Runnable onScrolledAway;
 

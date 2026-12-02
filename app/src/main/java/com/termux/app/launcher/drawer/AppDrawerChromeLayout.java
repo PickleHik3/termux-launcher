@@ -85,6 +85,8 @@ public final class AppDrawerChromeLayout {
         public final boolean queryShown;
         /** Terl's sheet: the folded pill's content width ({@link AppDrawerCapsuleLayout.Input}). */
         public final int foldedWidthPx;
+        /** Terl's sheet: the folded pill's magnifier lead ({@link AppDrawerCapsuleLayout.Input}). */
+        public final int foldedLeadPx;
 
         public Input(float density, int availableWidthPx, boolean switchShown,
                      int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
@@ -110,7 +112,18 @@ public final class AppDrawerChromeLayout {
                      int heightPx, boolean buttonAtLeft, boolean collapsed,
                      boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
                      boolean queryShown, int foldedWidthPx) {
+            this(density, availableWidthPx, switchShown, switchHeightPx, searchAtBottom,
+                bottomInsetPx, heightPx, buttonAtLeft, collapsed, switchAtBottom, keyboardTopPx,
+                switchWidthPx, queryShown, foldedWidthPx, 0);
+        }
+
+        public Input(float density, int availableWidthPx, boolean switchShown,
+                     int switchHeightPx, boolean searchAtBottom, int bottomInsetPx,
+                     int heightPx, boolean buttonAtLeft, boolean collapsed,
+                     boolean switchAtBottom, int keyboardTopPx, int switchWidthPx,
+                     boolean queryShown, int foldedWidthPx, int foldedLeadPx) {
             this.foldedWidthPx = Math.max(0, foldedWidthPx);
+            this.foldedLeadPx = Math.max(0, foldedLeadPx);
             this.keyboardTopPx = keyboardTopPx;
             this.switchWidthPx = Math.max(0, switchWidthPx);
             this.queryShown = queryShown;
@@ -301,7 +314,7 @@ public final class AppDrawerChromeLayout {
         AppDrawerCapsuleLayout.Result c = AppDrawerCapsuleLayout.resolve(
             new AppDrawerCapsuleLayout.Input(in.density, 0, 0, in.availableWidthPx, height,
                 keyboardTop, px(AppDrawerCapsuleLayout.HEIGHT_DP, in.density), control,
-                in.switchWidthPx, in.foldedWidthPx));
+                in.switchWidthPx, in.foldedWidthPx, in.foldedLeadPx));
         int searchBottom = height - c.capsuleBottomPx;
         int contentBottom = height - c.gridBottomPx;
         int listBottom = height - c.listBottomPx;

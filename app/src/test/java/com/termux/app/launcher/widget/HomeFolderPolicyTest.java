@@ -50,21 +50,28 @@ public class HomeFolderPolicyTest {
         return apps;
     }
 
-    @Test public void mergePutsTheDroppedAppFirstAndNamesTheFolderAfterIt() {
+    @Test public void mergePutsTheTargetFirstAndNamesTheFolderAfterIt() {
         HomeFolderPolicy.Contents made = HomeFolderPolicy.merge(app("Maps"), app("Clock"),
             "Folder");
         assertNotNull(made);
-        assertEquals("Maps", made.name);
+        assertEquals("named after its first app, the one dropped onto", "Clock", made.name);
         assertEquals(2, made.apps.size());
-        assertEquals("com.Maps", made.apps.get(0).app().packageName);
-        assertEquals("com.Clock", made.apps.get(1).app().packageName);
+        assertEquals("com.Clock", made.apps.get(0).app().packageName);
+        assertEquals("com.Maps", made.apps.get(1).app().packageName);
     }
 
     @Test public void mergeOfAnAppWithNoLabelFallsBackToTheGivenName() {
         FolderApp bare = new FolderApp(new AppRef("com.bare", "com.bare.Main"), "  ");
-        HomeFolderPolicy.Contents made = HomeFolderPolicy.merge(bare, app("Clock"), "Ordner");
+        HomeFolderPolicy.Contents made = HomeFolderPolicy.merge(app("Clock"), bare, "Ordner");
         assertNotNull(made);
         assertEquals("Ordner", made.name);
+    }
+
+    @Test public void aNewFolderIsNamedAfterItsFirstAppOnHomeAndTheDockAlike() {
+        assertEquals("Clock", HomeFolderPolicy.newFolderName(app("Clock"), "Folder"));
+        assertEquals("Folder", HomeFolderPolicy.newFolderName(null, "Folder"));
+        assertEquals("Folder", HomeFolderPolicy.newFolderName(
+            new FolderApp(new AppRef("com.bare", "com.bare.Main"), " "), "Folder"));
     }
 
     @Test public void theSameAppTwiceMakesNoFolder() {

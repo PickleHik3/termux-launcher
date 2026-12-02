@@ -150,4 +150,15 @@ public class DeckDropModelTest {
         model.tick(DockReorderPolicy.FOLDER_REST_MS);
         assertEquals(-1, model.armed());
     }
+
+    /** A folder carried in from Home (no pin takes it: folders don't nest) parts the row instead. */
+    @Test
+    public void aCarriedFolderArmsNoPinAndPartsTheRow() {
+        model.begin(3, 4, 0, -1, null);
+        model.hover(15f, 0f, SLOT, 0L);
+        model.tick(DockReorderPolicy.FOLDER_REST_MS);
+        assertEquals(-1, model.armed());
+        assertTrue(model.release() >= 0);
+        assertEquals(-1, model.mergeTarget());
+    }
 }

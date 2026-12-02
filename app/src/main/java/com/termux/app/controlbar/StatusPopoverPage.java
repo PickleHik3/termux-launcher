@@ -29,7 +29,7 @@ public final class StatusPopoverPage {
     /** What a reading is called; the view maps each to its words. */
     public enum Label {
         IN_USE, TEMPERATURE, FREE, CHARGE, NOW, FEELS_LIKE,
-        CORES, TOP_SPEED, GRAPHICS, USED, TOTAL, STATUS, HUMIDITY, PLACE
+        CORES, TOP_SPEED, USED, TOTAL, STATUS, HUMIDITY, PLACE
     }
 
     /** A reading that is a word rather than a number. */
@@ -150,17 +150,7 @@ public final class StatusPopoverPage {
         Stat speed = hw == null ? Stat.missing(Label.TOP_SPEED, Missing.NOT_YET)
             : maxMhz > 0 ? Stat.of(Label.TOP_SPEED, String.format(Locale.ROOT, "%.2f GHz", maxMhz / 1000f))
             : Stat.missing(Label.TOP_SPEED, Missing.NOT_EXPOSED);
-        Stat graphics = graphics(stats, hw);
-        return past(ReadingKind.CPU, use, temp, new Stat[] {cores, speed, graphics}, d.cpu, nowMs);
-    }
-
-    @NonNull
-    private static Stat graphics(@Nullable SystemStatsController.Stats stats, @Nullable HardwareStats hw) {
-        if (hw != null && hw.gpuBusyPercent >= 0) return Stat.of(Label.GRAPHICS, percent(hw.gpuBusyPercent));
-        if (stats == null || stats.gpuAccess == StatusStatNeedsPolicy.Access.UNKNOWN || hw == null) {
-            return Stat.missing(Label.GRAPHICS, Missing.NOT_YET);
-        }
-        return Stat.missing(Label.GRAPHICS, Missing.NOT_EXPOSED);
+        return past(ReadingKind.CPU, use, temp, new Stat[] {cores, speed}, d.cpu, nowMs);
     }
 
     @NonNull

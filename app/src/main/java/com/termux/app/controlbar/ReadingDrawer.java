@@ -53,6 +53,18 @@ final class ReadingDrawer {
     private float mHitBatteryX = Float.NaN;
     private float mHitDividerX = Float.NaN;
     private float mHitWeatherTop = Float.NaN;
+    /** The Calm line's cells' spans, left and right (the meters, the battery, the tail); NaN when off. */
+    private float mHitCpuRight = Float.NaN;
+    private float mHitRamRight = Float.NaN;
+    private float mHitBatteryRight = Float.NaN;
+    private float mHitTailX = Float.NaN;
+    private float mHitTailRight = Float.NaN;
+    /** The Calm battery's and tail's cell widths, as last laid out. */
+    private float mCalmBatteryPx;
+    private float mCalmTailPx;
+    @NonNull private ReadingKind mHitTail = ReadingKind.WEATHER;
+    /** Whether the last glyphs drawn were the Calm line, whose parts are hit by the nearest. */
+    private boolean mHitCalm;
     @NonNull private final float[] mSpread = new float[ReadingSpread.SIZE];
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons;
     @NonNull private final Text mReadingText;
@@ -103,6 +115,54 @@ final class ReadingDrawer {
         mBatteryBolt = batteryBolt;
     }
 
+    /** Whether the glyph readings draw Calm (meters in the ink) rather than Expressive (coloured glyphs). */
+    private boolean mCalm;
+    @NonNull private String mCpuCaption = "CPU";
+    @NonNull private String mRamCaption = "MEM";
+    @NonNull private final float[] mCalmLine = new float[CalmStatusLayout.SIZE];
+    /** The widest battery text, so the pill keeps its length as the charge moves. */
+    private static final String WIDEST_BATTERY = "100%";
+
+    /** Calm or Expressive, with the meters' captions. Set when the style changes, never per frame. */
+    void setCalm(boolean calm, @NonNull String cpuCaption, @NonNull String ramCaption) {
+        mCalm = calm;
+        mCpuCaption = cpuCaption;
+        mRamCaption = ramCaption;
+    }
+
+    boolean calm() {
+        return mCalm;
+    }
+
+    /** The Calm line's width for {@code glyphs} with the weather's text {@code weatherTextPx} wide, px. */
+    float calmWidthPx(@NonNull ReadingGlyphs glyphs, float weatherTextPx) {
+        calmLayout(glyphs, weatherTextPx);
+        return mCalmLine[CalmStatusLayout.WIDTH];
+    }
+
+    private void calmLayout(@NonNull ReadingGlyphs glyphs, float weatherTextPx) {
+        float density = dp(1f);
+        float battery = glyphs.batteryOn()
+            ? CalmStatusLayout.glyphCellPx(density, readingTextWidth(WIDEST_BATTERY), true) : 0f;
+        float tail = glyphs.media() ? CalmStatusLayout.glyphCellPx(density, 0f, true)
+            : CalmStatusLayout.glyphCellPx(density, weatherTextPx, weatherTextPx > 0f);
+        mCalmBatteryPx = battery;
+        mCalmTailPx = tail;
+        CalmStatusLayout.layout(mCalmLine, density, glyphs.cpuOn(), glyphs.ramOn(), battery, tail);
+    }
+
+    /** {@code text}'s width in the reading's type, px. */
+    private float readingTextWidth(@NonNull String text) {
+        Typeface was = mText.getTypeface();
+        float size = mText.getTextSize();
+        mText.setTypeface(mKit.readingFace);
+        mText.setTextSize(mKit.sp(BarType.READING_SP));
+        float width = mText.measureText(text);
+        mText.setTypeface(was);
+        mText.setTextSize(size);
+        return width;
+    }
+
     /** The values beside the glyphs: each cell {@code valuePx} longer, or 0 for the glyphs alone. Set when the bar is placed. */
     void setValuePx(float valuePx) {
         mValuePx = valuePx;
@@ -131,7 +191,12 @@ final class ReadingDrawer {
      */
     @Nullable
     ReadingKind glyphAt(float x, float y) {
-        if (Float.isNaN(mHitCpuX)) return null;
+        if (mHitCalm) {
+            return ReadingGlyphHit.nearest(x, mHitCpuX, mHitCpuRight, mHitRamX, mHitRamRight, mHitBatteryX,
+                mHitBatteryRight, mHitTailX, mHitTailRight, mHitTail);
+        }
+        if (Float.isNaN(mHitCpuX) && Float.isNaN(mHitRamX) && Float.isNaN(mHitBatteryX)
+            && Float.isNaN(mHitDividerX) && Float.isNaN(mHitWeatherTop)) return null;
         return ReadingGlyphHit.kindAt(x, y, mHitCpuX, mHitRamX, mHitBatteryX, mHitDividerX, mHitWeatherTop);
     }
 
@@ -159,7 +224,8 @@ final class ReadingDrawer {
         ReadingValue value = readingValue;
         if (value == null) return;
         if (glyphsShown(readingValue, glyphs)) {
-            drawGlyphs(canvas, glyphs, weatherTextPx);
+            if (mCalm && !mKit.form.isRail()) drawCalm(canvas, glyphs, weatherTextPx);
+            else drawGlyphs(canvas, glyphs, weatherTextPx);
             return;
         }
         String text = mReadingText.shown();
@@ -201,7 +267,11 @@ final class ReadingDrawer {
         boolean rail = mKit.form.isRail();
         float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
         float valuePx = rail ? 0f : mValuePx;
-        ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT, valuePx);
+        boolean cpuOn = glyphs.cpuOn();
+        boolean ramOn = glyphs.ramOn();
+        boolean batteryOn = glyphs.batteryOn();
+        // Along a row a reading switched off takes no room; down the rail its place stays empty.
+        ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT, valuePx, cpuOn, ramOn, batteryOn);
         float lineWidth = rail ? glyphsWidth : mSpread[ReadingSpread.LINE_WIDTH];
         float weatherLine = size + dp(ReadingGlyphLayout.RAIL_LINE_GAP_DP);
         float block = rail && weatherPx > 0f ? weatherLine + textHeight() : size;
@@ -216,30 +286,40 @@ final class ReadingDrawer {
             : x + mSpread[ReadingSpread.RAM_CENTRE];
         float batteryX = rail ? x + dp(ReadingGlyphLayout.CPU_CELL_DP) + gap + dp(ReadingGlyphLayout.RAM_CELL_DP)
             + gap + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f : x + mSpread[ReadingSpread.BATTERY_CENTRE];
-        mHitCpuX = cpuX;
-        mHitRamX = ramX;
-        mHitBatteryX = batteryX;
-        mHitDividerX = !rail && weatherPx > 0f ? x + mSpread[ReadingSpread.DIVIDER_LEFT] : Float.NaN;
+        mHitCalm = false;
+        mHitTailX = Float.NaN;
+        mHitCpuX = cpuOn ? cpuX : Float.NaN;
+        mHitRamX = ramOn ? ramX : Float.NaN;
+        mHitBatteryX = batteryOn ? batteryX : Float.NaN;
+        boolean anyGlyph = cpuOn || ramOn || batteryOn;
+        mHitDividerX = !rail && weatherPx > 0f
+            ? (anyGlyph ? x + mSpread[ReadingSpread.DIVIDER_LEFT] : x) : Float.NaN;
         mHitWeatherTop = rail && weatherPx > 0f
             ? top + ReadingGlyphLayout.railDividerCentrePx(size, density) : Float.NaN;
-        drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cpuX, cy,
-            size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
-            glyphs.cpuStep(), mCpuFill);
-        drawBodyGlyph(canvas, mRamOutline, mRamBody, ramX, cy,
-            size, ReadingGlyphLayout.RAM_BODY_TOP, ReadingGlyphLayout.RAM_BODY_BOTTOM,
-            glyphs.ramStep(), mRamFill);
-        drawBatteryGlyph(canvas, batteryX, cy, size,
-            glyphs.batteryStep(), mBatteryFill, glyphs.charging());
+        if (cpuOn) {
+            drawBodyGlyph(canvas, mCpuOutline, mCpuBody, cpuX, cy,
+                size, ReadingGlyphLayout.CPU_BODY_TOP, ReadingGlyphLayout.CPU_BODY_BOTTOM,
+                glyphs.cpuStep(), mCpuFill);
+        }
+        if (ramOn) {
+            drawBodyGlyph(canvas, mRamOutline, mRamBody, ramX, cy,
+                size, ReadingGlyphLayout.RAM_BODY_TOP, ReadingGlyphLayout.RAM_BODY_BOTTOM,
+                glyphs.ramStep(), mRamFill);
+        }
+        if (batteryOn) {
+            drawBatteryGlyph(canvas, batteryX, cy, size,
+                glyphs.batteryStep(), mBatteryFill, glyphs.charging());
+        }
         if (valuePx > 0f) {
             // Each value in tabular figures, centred in the widest value's box after its glyph.
             float valueGap = dp(ReadingDetail.VALUE_GAP_DP);
             float box = valuePx - valueGap;
             float textTop = cy - textHeight() / 2f;
-            drawValue(canvas, glyphs.cpuText(),
+            if (cpuOn) drawValue(canvas, glyphs.cpuText(),
                 cpuX + dp(ReadingGlyphLayout.CPU_CELL_DP) / 2f + valueGap + box / 2f, textTop);
-            drawValue(canvas, glyphs.ramText(),
+            if (ramOn) drawValue(canvas, glyphs.ramText(),
                 ramX + dp(ReadingGlyphLayout.RAM_CELL_DP) / 2f + valueGap + box / 2f, textTop);
-            drawValue(canvas, glyphs.batteryText(),
+            if (batteryOn) drawValue(canvas, glyphs.batteryText(),
                 batteryX + dp(ReadingGlyphLayout.BATTERY_CELL_DP) / 2f + valueGap + box / 2f, textTop);
         }
         if (weatherPx <= 0f) return;
@@ -256,15 +336,118 @@ final class ReadingDrawer {
             float railInset = dp(ReadingGlyphLayout.RAIL_DIVIDER_INSET_DP);
             mScratch.set(mPill.centerX() - glyphsWidth / 2f + railInset, y,
                 mPill.centerX() + glyphsWidth / 2f - railInset, y + line);
-        } else {
+        } else if (anyGlyph) {
             float dx = x + mSpread[ReadingSpread.DIVIDER_LEFT];
             mScratch.set(dx, mPill.top + inset, dx + line, mPill.bottom - inset);
+        } else {
+            // The weather alone along a row: no divider.
+            mScratch.setEmpty();
         }
-        canvas.drawRect(mScratch, mFill);
+        if (!mScratch.isEmpty()) canvas.drawRect(mScratch, mFill);
         mScratch.set(left, lineCentre - weatherIcon / 2f, left + weatherIcon, lineCentre + weatherIcon / 2f);
         mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, weatherIcon, mKit.ink);
         float textLeft = left + weatherIcon + dp(ReadingGlyphLayout.WEATHER_GAP_DP);
         drawReadingText(canvas, weather, textLeft + weatherTextPx / 2f, lineCentre - textHeight() / 2f, 1f);
+    }
+
+    /**
+     * The Calm line: the processor and memory as thin meters in the ink under their captions, a
+     * hairline, the battery's glyph and percent, then the weather (or what is playing). One ink,
+     * no coloured fills. Draws only; allocates nothing.
+     */
+    private void drawCalm(@NonNull Canvas canvas, @NonNull ReadingGlyphs glyphs, float weatherTextPx) {
+        calmLayout(glyphs, weatherTextPx);
+        float[] line = mCalmLine;
+        float x = mPill.centerX() - line[CalmStatusLayout.WIDTH] / 2f;
+        float cy = mPill.centerY();
+        float meter = dp(CalmStatusLayout.METER_DP);
+        float thick = dp(CalmStatusLayout.METER_THICK_DP);
+        // The caption over its bar, the pair centred on the pill's middle.
+        Typeface face = mText.getTypeface();
+        float size = mText.getTextSize();
+        Paint.Align align = mText.getTextAlign();
+        mText.setTypeface(mKit.labelFace);
+        mText.setTextSize(mKit.sp(CalmStatusLayout.CAPTION_SP));
+        mText.setTextAlign(Paint.Align.CENTER);
+        mText.getFontMetrics(mMetrics);
+        float captionHeight = mMetrics.descent - mMetrics.ascent;
+        float block = captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP) + thick;
+        float captionTop = cy - block / 2f;
+        float barTop = captionTop + captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP);
+        mHitCalm = true;
+        mHitCpuX = Float.NaN;
+        mHitRamX = Float.NaN;
+        mHitBatteryX = Float.NaN;
+        mHitDividerX = Float.NaN;
+        mHitWeatherTop = Float.NaN;
+        mHitTailX = Float.NaN;
+        mHitCpuRight = Float.NaN;
+        mHitRamRight = Float.NaN;
+        mHitBatteryRight = Float.NaN;
+        mHitTailRight = Float.NaN;
+        // The popover has no tab of its own for what is playing: the weather's place opens the weather's.
+        mHitTail = ReadingKind.WEATHER;
+        if (glyphs.cpuOn()) {
+            float left = x + line[CalmStatusLayout.CPU_LEFT];
+            mHitCpuX = left;
+            mHitCpuRight = left + meter;
+            drawMeter(canvas, mCpuCaption, left, meter, captionTop, barTop, thick, glyphs.cpu());
+        }
+        if (glyphs.ramOn()) {
+            float left = x + line[CalmStatusLayout.RAM_LEFT];
+            mHitRamX = left;
+            mHitRamRight = left + meter;
+            drawMeter(canvas, mRamCaption, left, meter, captionTop, barTop, thick, glyphs.ram());
+        }
+        mText.setTypeface(face);
+        mText.setTextSize(size);
+        mText.setTextAlign(align);
+        if (!Float.isNaN(line[CalmStatusLayout.DIVIDER_LEFT])) {
+            float dx = x + line[CalmStatusLayout.DIVIDER_LEFT];
+            float inset = dp(ReadingGlyphLayout.DIVIDER_INSET_DP);
+            mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, ReadingGlyphLayout.DIVIDER_ALPHA));
+            mScratch.set(dx, mPill.top + inset, dx + dp(CalmStatusLayout.DIVIDER_DP), mPill.bottom - inset);
+            canvas.drawRect(mScratch, mFill);
+        }
+        float glyph = dp(CalmStatusLayout.GLYPH_DP);
+        float glyphGap = dp(CalmStatusLayout.GLYPH_GAP_DP);
+        float textTop = cy - textHeight() / 2f;
+        if (glyphs.batteryOn()) {
+            float left = x + line[CalmStatusLayout.BATTERY_LEFT];
+            mHitBatteryX = left;
+            mHitBatteryRight = left + mCalmBatteryPx;
+            drawBatteryGlyph(canvas, left + glyph / 2f, cy, glyph, glyphs.batteryStep(),
+                ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA), glyphs.charging());
+            String text = glyphs.batteryText();
+            drawValue(canvas, text, left + glyph + glyphGap + readingTextWidth(text) / 2f, textTop);
+        }
+        if (Float.isNaN(line[CalmStatusLayout.TAIL_LEFT])) return;
+        float left = x + line[CalmStatusLayout.TAIL_LEFT];
+        mHitTailX = left;
+        mHitTailRight = left + mCalmTailPx;
+        mScratch.set(left, cy - glyph / 2f, left + glyph, cy + glyph / 2f);
+        if (glyphs.media()) {
+            mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.MEDIA), mScratch, glyph, mKit.ink);
+            return;
+        }
+        mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, glyph, mKit.ink);
+        drawReadingText(canvas, glyphs.weather(), left + glyph + glyphGap + weatherTextPx / 2f, textTop, 1f);
+    }
+
+    /** One Calm meter: {@code caption} centred over a thin track filled to {@code percent} in the ink. */
+    private void drawMeter(@NonNull Canvas canvas, @NonNull String caption, float left, float meter,
+                           float captionTop, float barTop, float thick, int percent) {
+        mText.setColor(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
+        canvas.drawText(caption, left + meter / 2f, captionTop - mMetrics.ascent, mText);
+        float r = thick / 2f;
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, CalmStatusLayout.TRACK_ALPHA));
+        mScratch.set(left, barTop, left + meter, barTop + thick);
+        canvas.drawRoundRect(mScratch, r, r, mFill);
+        float fill = CalmStatusLayout.fillPx(meter, percent);
+        if (fill <= 0f) return;
+        mFill.setColor(mKit.ink);
+        mScratch.set(left, barTop, left + Math.max(fill, thick), barTop + thick);
+        canvas.drawRoundRect(mScratch, r, r, mFill);
     }
 
     /**

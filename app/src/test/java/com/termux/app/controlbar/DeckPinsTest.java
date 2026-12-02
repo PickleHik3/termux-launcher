@@ -65,6 +65,18 @@ public class DeckPinsTest {
         assertEquals(Arrays.asList(a, folder, d, b, c), stored);
     }
 
+    /** A folder carried in from Home goes at the slot, as an app does, and only once by its id. */
+    @Test
+    public void aFolderFromHomeGoesAtTheSlotAndOnlyOnce() {
+        List<PinnedItem> stored = stored();
+        PinnedFolderItem trips = new PinnedFolderItem("trips", "Trips");
+        trips.apps.add(app("d"));
+        assertTrue(DeckPins.insert(stored, shown, 1, trips));
+        assertEquals(Arrays.asList(a, folder, trips, b, c), stored);
+        assertFalse(DeckPins.insert(stored, shown, 0, new PinnedFolderItem("trips", "Again")));
+        assertEquals(5, stored.size());
+    }
+
     @Test
     public void anAppPinnedAlreadyIsNotPinnedTwice() {
         List<PinnedItem> stored = stored();

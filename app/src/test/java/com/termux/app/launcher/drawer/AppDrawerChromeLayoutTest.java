@@ -364,7 +364,7 @@ public class AppDrawerChromeLayoutTest {
      */
     @Test public void terlsCapsuleFoldsToACentredPill() {
         AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
-            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+            new AppDrawerChromeLayout.Input(2f, 1080, false, 80, true, 40, 2000, false, false,
                 true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false, 220));
         AppDrawerChromeLayout.Morph m = new AppDrawerChromeLayout.Morph();
         AppDrawerChromeLayout.morph(r, 0f, m);
@@ -382,5 +382,18 @@ public class AppDrawerChromeLayoutTest {
 
         AppDrawerChromeLayout.morph(r, 0.5f, m);
         assertEquals((r.searchWidthPx - 220) / 2f, m.drawnRight - m.drawnLeft - 220, 1f);
+    }
+
+    /** The folded pill keeps the switch: its width is the lead, the gap, the switch, the padding. */
+    @Test public void terlsCapsuleFoldsAroundItsSwitch() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false, 220, 70));
+        assertTrue(r.capsule.foldKeepsSwitch);
+        AppDrawerChromeLayout.Morph m = new AppDrawerChromeLayout.Morph();
+        AppDrawerChromeLayout.morph(r, 1f, m);
+        assertEquals(70 + 12 + 300 + 12, m.drawnRight - m.drawnLeft, 0f);
+        float middle = r.barLeftPx + (m.drawnLeft + m.drawnRight) / 2f;
+        assertEquals(1080 / 2f, middle, 1f);
     }
 }

@@ -129,12 +129,20 @@ public final class ControlBarPlacement {
     /**
      * {@link #thicknessDp(ControlBarForm, Place, boolean)} with status's place (#492): a two-row
      * Home dock without status in it is its app row alone
-     * ({@link StatusPlacement#homeDockThicknessDp}); every other form and place is untouched.
+     * ({@link StatusPlacement#homeDockThicknessDp}). Home's one row (the keyboard up) is that app
+     * row too: the top row folds away and the app row stays as it is ({@link ControlBarFold}).
+     * Every other form and place is untouched.
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
                                     boolean azRow, boolean statusInDock) {
-        float rows = form == ControlBarForm.TWO_ROWS && place == Place.HOME
-            ? StatusPlacement.homeDockThicknessDp(statusInDock) : thicknessDp(form, place);
+        float rows;
+        if (form == ControlBarForm.TWO_ROWS && place == Place.HOME) {
+            rows = StatusPlacement.homeDockThicknessDp(statusInDock);
+        } else if (form == ControlBarForm.ONE_ROW && place == Place.HOME) {
+            rows = StatusPlacement.homeDockThicknessDp(false);
+        } else {
+            rows = thicknessDp(form, place);
+        }
         return rows + (carriesAzRow(form, azRow) ? AZ_ROW_DP : 0f);
     }
 

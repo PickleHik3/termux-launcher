@@ -265,8 +265,7 @@ public class PaneWallPolicyTest {
     public void aMovingTerminalPageKeepsTheOutlineFade() {
         for (com.termux.app.launcher.home.HomePageTransition effect : new
                 com.termux.app.launcher.home.HomePageTransition[] {
-                    com.termux.app.launcher.home.HomePageTransition.SLIDE,
-                    com.termux.app.launcher.home.HomePageTransition.CAROUSEL}) {
+                    com.termux.app.launcher.home.HomePageTransition.SLIDE}) {
             for (float away : new float[] {0.05f, 0.3f, 0.7f}) {
                 float slidePx = -WIDTH * away;
                 float pageAlpha = poseAlpha(effect, slidePx);

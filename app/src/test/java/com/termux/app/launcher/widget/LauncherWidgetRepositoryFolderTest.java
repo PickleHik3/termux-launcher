@@ -64,10 +64,11 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals("the target's key", -2, folder.appWidgetId);
         assertTrue(folder.isFolder());
         assertEquals(clock.cell, folder.cell);
-        assertEquals("Maps", folder.folderName());
+        assertEquals("Clock", folder.folderName());
         assertEquals(2, folder.folderApps().size());
-        assertEquals(MAPS.stableId(), folder.folderApps().get(0).stableId());
-        assertEquals("Clock", folder.folderApps().get(1).label);
+        // The target first, the dropped app second (as the dock makes them).
+        assertEquals(CLOCK.stableId(), folder.folderApps().get(0).stableId());
+        assertEquals("Maps", folder.folderApps().get(1).label);
         assertNull("the dropped icon went in the same commit", repository.get(-1));
         assertEquals(before + 1, repository.revision());
         assertEquals(2, repository.records().size());
@@ -88,7 +89,7 @@ public class LauncherWidgetRepositoryFolderTest {
             }
         }
         assertNotNull(stored);
-        assertEquals("Maps", stored.getJSONObject("folder").getString("name"));
+        assertEquals("Clock", stored.getJSONObject("folder").getString("name"));
 
         LauncherWidgetRepository reloaded = new LauncherWidgetRepository(memory);
         LauncherWidgetRecord folder = reloaded.get(-2);
@@ -96,15 +97,15 @@ public class LauncherWidgetRepositoryFolderTest {
         assertTrue(folder.isFolder());
         assertFalse(folder.hasPlatformId());
         assertEquals(LauncherWidgetRecord.FOLDER_PROVIDER, folder.provider);
-        assertEquals("Maps", folder.folderName());
-        AppRef first = folder.folderApps().get(0).app();
+        assertEquals("Clock", folder.folderName());
+        AppRef first = folder.folderApps().get(1).app();
         assertEquals(MAPS.stableId(), first.stableId());
         assertEquals(10, first.userId);
         assertEquals(7L, first.userSerialNumber);
         assertTrue(first.clonedProfile);
         assertEquals("Work", first.profileLabel);
-        assertEquals("Maps", folder.folderApps().get(0).label);
-        assertEquals("Clock", folder.folderApps().get(1).label);
+        assertEquals("Clock", folder.folderApps().get(0).label);
+        assertEquals("Maps", folder.folderApps().get(1).label);
         assertEquals(LauncherWidgetRecord.Kind.APP_WIDGET, reloaded.get(7).kind);
     }
 
@@ -123,7 +124,7 @@ public class LauncherWidgetRepositoryFolderTest {
 
         assertNotNull(reloaded.mergeIntoFolder(-2, -1, "Folder"));
         assertEquals(7, new JSONObject(memory.value).getInt("version"));
-        assertEquals("Clock", reloaded.get(-1).folderName());
+        assertEquals("Maps", reloaded.get(-1).folderName());
     }
 
     @Test public void anIconDroppedOnAFolderJoinsItAtTheEnd() {
@@ -137,7 +138,7 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(-2, folder.appWidgetId);
         assertEquals(3, folder.folderApps().size());
         assertEquals("Mail", folder.folderApps().get(2).label);
-        assertEquals("the name stays", "Maps", folder.folderName());
+        assertEquals("the name stays", "Clock", folder.folderName());
         assertNull(repository.get(mail.appWidgetId));
     }
 
@@ -176,20 +177,20 @@ public class LauncherWidgetRepositoryFolderTest {
         assertNotNull(repository.mergeIntoFolder(-1, -2, "Folder"));
         LauncherWidgetRecord mail = repository.addApp(MAIL, 0, label("Mail"));
         assertNotNull(repository.mergeIntoFolder(mail.appWidgetId, -2, "Folder"));
-        // Maps, Clock, Mail.
+        // Clock, Maps, Mail.
         long before = repository.revision();
 
         assertTrue(repository.moveInFolder(-2, MAIL.stableId(), 0));
         assertEquals("one commit", before + 1, repository.revision());
         LauncherWidgetRecord folder = repository.get(-2);
         assertEquals(MAIL.stableId(), folder.folderApps().get(0).stableId());
-        assertEquals(MAPS.stableId(), folder.folderApps().get(1).stableId());
-        assertEquals(CLOCK.stableId(), folder.folderApps().get(2).stableId());
+        assertEquals(CLOCK.stableId(), folder.folderApps().get(1).stableId());
+        assertEquals(MAPS.stableId(), folder.folderApps().get(2).stableId());
 
         LauncherWidgetRecord read = new LauncherWidgetRepository(memory).get(-2);
         assertEquals("the order survives a restart", MAIL.stableId(),
             read.folderApps().get(0).stableId());
-        assertEquals(CLOCK.stableId(), read.folderApps().get(2).stableId());
+        assertEquals(MAPS.stableId(), read.folderApps().get(2).stableId());
 
         String stored = memory.value;
         assertTrue("already there", repository.moveInFolder(-2, MAIL.stableId(), 0));
@@ -227,6 +228,53 @@ public class LauncherWidgetRepositoryFolderTest {
         assertNull(repository.removeFromFolder(-2, MAIL.stableId(), 0));
         assertNull("not a folder", repository.removeFromFolder(7, MAIL.stableId(), 0));
         assertEquals(before, memory.value);
+    }
+
+    /** A folder off the dock keeps what it carries (FolderTransfer's options) through a reload. */
+    @Test public void aDockFoldersOptionsSurviveAReload() {
+        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
+        Bundle options = new Bundle();
+        options.putInt("folder.rows", 2);
+        options.putInt("folder.tint", 0xFF3366CC);
+        options.putBoolean("folder.tintOn", true);
+        options.putString("folder.dockId", "f1");
+        java.util.List<LauncherWidgetRecord.FolderApp> apps = java.util.Arrays.asList(
+            new LauncherWidgetRecord.FolderApp(MAPS, "Maps"),
+            new LauncherWidgetRecord.FolderApp(CLOCK, "Clock"));
+        LauncherWidgetRecord placed = repository.addFolderAt("Travel", apps, 0,
+            new WidgetCellRect(1, 1, 2, 2), options);
+        assertNotNull(placed);
+
+        LauncherWidgetRecord read = new LauncherWidgetRepository(memory).get(placed.appWidgetId);
+        assertNotNull(read);
+        assertTrue(read.isFolder());
+        assertEquals("Travel", read.folderName());
+        Bundle kept = read.sizeOptions();
+        assertEquals(2, kept.getInt("folder.rows"));
+        assertEquals(0xFF3366CC, kept.getInt("folder.tint"));
+        assertTrue(kept.getBoolean("folder.tintOn"));
+        assertEquals("f1", kept.getString("folder.dockId"));
+    }
+
+    /** Move to Home on a dock folder: the page in front when it has room, else a new page. */
+    @Test public void addFolderTakesThePageInFrontOrMakesOne() {
+        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
+        assertTrue(repository.setGridDefinition(new WidgetGridDefinition(1, 2)));
+        java.util.List<LauncherWidgetRecord.FolderApp> apps = java.util.Arrays.asList(
+            new LauncherWidgetRecord.FolderApp(MAPS, "Maps"),
+            new LauncherWidgetRecord.FolderApp(CLOCK, "Clock"));
+        LauncherWidgetRecord first = repository.addFolder("One", apps, 0, null);
+        assertNotNull(first);
+        assertEquals(0, first.page);
+        assertNotNull(repository.addApp(MAIL, 0, label("Mail")));
+        LauncherWidgetRecord second = repository.addFolder("Two", apps, 0, new Bundle());
+        assertNotNull(second);
+        assertEquals("a new page after the last, in the same commit", 1, second.page);
+        assertEquals(2, repository.pageCount());
+        assertNull("a folder of no app is refused",
+            repository.addFolder("None", java.util.Collections.emptyList(), 0, null));
     }
 
     @Test public void aFullPageInFrontSendsTheRemovedAppToANewPage() {
@@ -307,8 +355,8 @@ public class LauncherWidgetRepositoryFolderTest {
             JSONObject record = records.getJSONObject(i);
             if (!"FOLDER".equals(record.getString("kind"))) continue;
             JSONArray apps = record.getJSONObject("folder").getJSONArray("apps");
-            // The second app is unreadable: only Maps survives.
-            apps.put(1, new JSONObject().put("label", "broken"));
+            // The first app (Clock, the target) is unreadable: only Maps survives.
+            apps.put(0, new JSONObject().put("label", "broken"));
         }
         memory.value = root.toString();
 
@@ -343,8 +391,8 @@ public class LauncherWidgetRepositoryFolderTest {
         assertTrue(back.isFolder());
         assertEquals(folder.cell, back.cell);
         assertEquals(folder.page, back.page);
-        assertEquals(MAPS.stableId(), back.folderApps().get(0).stableId());
-        assertEquals(CLOCK.stableId(), back.folderApps().get(1).stableId());
+        assertEquals(CLOCK.stableId(), back.folderApps().get(0).stableId());
+        assertEquals(MAPS.stableId(), back.folderApps().get(1).stableId());
         assertNull("the carried icon went", repository.get(placed.appWidgetId));
     }
 

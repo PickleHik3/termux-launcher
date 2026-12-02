@@ -99,7 +99,6 @@ final class TopStatusBarView extends View {
         Map<WindowKind, Drawable> kindIcons = new EnumMap<>(WindowKind.class);
         kindIcons.put(WindowKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
-        mReadingIcons.put(ReadingKind.GPU, icon(R.drawable.ic_ms_developer_board));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
@@ -151,13 +150,27 @@ final class TopStatusBarView extends View {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
         String weather = glyphs.weather();
-        if (first || !weather.equals(mWeatherMeasured)) {
+        boolean calmMoved = mReadingDrawer.calm()
+            && mReadingDrawer.calmWidthPx(glyphs, mWeatherTextPx) != mCalmPlacedPx;
+        if (first || calmMoved || !weather.equals(mWeatherMeasured)) {
             mWeatherMeasured = weather;
             mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
             place();
         } else if (mReadingShown) {
-            glyphs.setValues(mValuesShown);
+            glyphs.setValues(mValuesShown || mReadingDrawer.calm());
         }
+        invalidate();
+    }
+
+    /** The Calm line's width the pill was last placed for, px. */
+    private float mCalmPlacedPx = -1f;
+
+    /** Calm (thin meters in the ink) or Expressive (the coloured glyphs); places again when it moved. */
+    void setStatusStyle(boolean calm) {
+        if (calm == mReadingDrawer.calm()) return;
+        mReadingDrawer.setCalm(calm, getContext().getString(R.string.control_bar_calm_cpu),
+            getContext().getString(R.string.control_bar_calm_memory));
+        place();
         invalidate();
     }
 
@@ -266,14 +279,20 @@ final class TopStatusBarView extends View {
         if (mReadingShown && mValue != null) {
             float density = dp(1f);
             float design = dp(ControlBarView.READING_COMPACT_DP);
-            if (ReadingDrawer.glyphsShown(mValue, mGlyphs)) {
+            if (ReadingDrawer.glyphsShown(mValue, mGlyphs) && mReadingDrawer.calm()) {
+                mCalmPlacedPx = mReadingDrawer.calmWidthPx(mGlyphs, mWeatherTextPx);
+                pill = Math.max(design, mCalmPlacedPx + 2f * dp(ReadingPill.END_PAD_DP));
+                mReadingDrawer.setValuePx(0f);
+                mGlyphs.setValues(true);
+            } else if (ReadingDrawer.glyphsShown(mValue, mGlyphs)) {
                 mValueTextPx = valueTextWidth();
                 float weather = ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx);
                 float valuesPill = ReadingSpread.pillWidthPx(design, density, weather, 1f,
-                    dp(ReadingPill.END_PAD_DP), ReadingDetail.valuePx(true, density, mValueTextPx));
+                    dp(ReadingPill.END_PAD_DP), ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
                 mValuesShown = TopStatusBar.showValues(mValuesWanted, valuesPill, width, pages, density);
                 float valuePx = ReadingDetail.valuePx(mValuesShown, density, mValueTextPx);
-                pill = ReadingSpread.pillWidthPx(design, density, weather, 1f, dp(ReadingPill.END_PAD_DP), valuePx);
+                pill = ReadingSpread.pillWidthPx(design, density, weather, 1f, dp(ReadingPill.END_PAD_DP), valuePx,
+                    mGlyphs);
                 mReadingDrawer.setValuePx(valuePx);
                 if (mGlyphs != null) mGlyphs.setValues(mValuesShown);
             } else {

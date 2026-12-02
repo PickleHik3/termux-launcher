@@ -440,7 +440,24 @@ public final class TerminalCommandPaletteController
         });
     }
 
+    /**
+     * Under Terl, the one Margin ({@code windows.gap}) in px, read once per open: the glass's side
+     * gap ({@link CommandPaletteBarRoom#sideInsetPx}). NaN off Terl.
+     */
+    private float mTerlMarginPx = Float.NaN;
+
+    private float readTerlMarginPx() {
+        View host = mHost;
+        if (host == null || !mTerlHost.desktopOn()) return Float.NaN;
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
+                host.getContext());
+        if (preferences == null) return Float.NaN;
+        return dp(com.termux.app.controlbar.ControlBarPlacement.marginDp(preferences));
+    }
+
     private void showWithKeyboard(boolean raised) {
+        mTerlMarginPx = readTerlMarginPx();
         mRaisedKeyboard = raised;
         String query = mInitialQuery;
         mInitialQuery = null;
@@ -998,7 +1015,10 @@ public final class TerminalCommandPaletteController
         float[] read = mBarRoomRead;
         readBarRoom(read, top, bottom);
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(mHost.getWidth(), read[0], read[1],
-            read[2], read[3], read[4], read[5], read[6], dp(SIDE_INSET), 0f, dp(BAR_MAX_WIDTH));
+            read[2], read[3], read[4], read[5], read[6],
+            CommandPaletteBarRoom.sideInsetPx(mTerlMarginPx, mHost.getWidth(), read[2],
+                read[4], dp(SIDE_INSET)),
+            dp(SIDE_INSET), 0f, dp(BAR_MAX_WIDTH));
         mOpenLeft = room.left;
         mOpenRight = room.right;
         mAnchorY = room.anchor;
@@ -1220,8 +1240,7 @@ public final class TerminalCommandPaletteController
     }
 
     private boolean isReducedMotion() {
-        return Settings.Global.getFloat(mUiContext.getContentResolver(),
-            Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+        return com.termux.app.ReducedMotion.isEnabled(mUiContext);
     }
 
     // ------------------------------------------------------------------ content

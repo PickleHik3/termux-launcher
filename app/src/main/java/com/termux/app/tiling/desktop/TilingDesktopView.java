@@ -151,6 +151,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A screen reader took tab {@code windowId} out of its group into a window of its own. */
         default void onTabDetach(long windowId) {}
 
+        /** The moves a screen reader offers for window {@code windowId} ({@link TilingDesktop#windowMoves}). */
+        @NonNull
+        default List<WindowMove> windowMoves(long windowId) {
+            return java.util.Collections.emptyList();
+        }
+
+        /** A screen reader ran {@code move} on window {@code windowId}; true when it acted. */
+        default boolean onWindowMove(long windowId, @NonNull WindowMove move) {
+            return false;
+        }
+
         /**
          * Window {@code windowId} lifted from a header (its tab, or with {@code wholeGroup} its
          * group by the grip) was let go on the place at {@code level} as {@code drop} says; a tab
@@ -2558,6 +2569,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             public void onTabDetach(long windowId) {
                 mListener.onTabDetach(windowId);
             }
+
+            @NonNull
+            @Override
+            public List<WindowMove> windowMoves(long windowId) {
+                return mListener.windowMoves(windowId);
+            }
+
+            @Override
+            public boolean onWindowMove(long windowId, @NonNull WindowMove move) {
+                return mListener.onWindowMove(windowId, move);
+            }
         };
         /** Whether a window of this page is full screen: the page stands in the full room. */
         boolean mFullScreen;
@@ -3752,6 +3774,36 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * the keyboard's lift: the whole Float rises, name strip and all ({@link WindowFrame#liftTarget}).
      */
     final class FloatFrame extends FrameLayout {
+        /**
+         * The Float's moves and sizes as a screen reader's actions on its name strip (grill 12-02):
+         * the steps its strip and corner drags make, Float or back to the tiles, Send to.
+         */
+        private final class FloatMoves extends androidx.core.view.AccessibilityDelegateCompat {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(@NonNull View host,
+                                                          @NonNull androidx.core.view.accessibility.AccessibilityNodeInfoCompat info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                List<WindowMove> moves = mListener.windowMoves(mWindowId);
+                for (int i = 0; i < moves.size() && i < WindowHeaderAccess.ACTION_MOVE_MAX; i++) {
+                    info.addAction(new androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        WindowHeaderAccess.ACTION_MOVE_BASE + i, moves.get(i).label(getResources())));
+                }
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean performAccessibilityAction(@NonNull View host, int action, @Nullable android.os.Bundle args) {
+                int index = action - WindowHeaderAccess.ACTION_MOVE_BASE;
+                if (index < 0 || index >= WindowHeaderAccess.ACTION_MOVE_MAX) {
+                    return super.performAccessibilityAction(host, action, args);
+                }
+                List<WindowMove> moves = mListener.windowMoves(mWindowId);
+                if (index >= moves.size() || !mListener.onWindowMove(mWindowId, moves.get(index))) return false;
+                host.announceForAccessibility(moves.get(index).done(getResources()));
+                return true;
+            }
+        }
+
         /** Edit mode: a tap anywhere on the Float, strip and edges included, opens the card. */
         @NonNull private final WallpaperTap mEditTap = new WallpaperTap(mTouchSlop,
             ViewConfiguration.getLongPressTimeout());
@@ -3808,8 +3860,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 NAME_PAD_DP * mDensity));
             mName.setPaddingRelative(pad, 0, pad, 0);
             mName.setCompoundDrawablePadding(Math.round(4f * mDensity));
-            // The strip is a quiet line on the Float's own ground, not a band of its own.
-            mName.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            // The strip is a quiet line on the Float's own ground, not a band of its own. A screen
+            // reader finds it by the Float's name, with the moves its drags make as actions.
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(mName, new FloatMoves());
             addView(mName, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, strip, Gravity.TOP));
             mContent = new WindowFrame(context, windowId, true);
             mContent.setNavigationLook(mNavigating);

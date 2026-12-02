@@ -81,6 +81,9 @@ final class DeckDrawer {
     @Nullable private float[] mShifts;
     private int mShiftCount;
     private int mHidden = -1;
+    /** Icons picked into a carry held elsewhere, hidden in their slots (the view's array; null none). */
+    @Nullable private boolean[] mPicked;
+    private int mPickedCount;
     /** The icon nodes still carry a shift or a hide, to be put back once the carry ends. */
     private boolean mNodesShifted;
     /** Where the deck was last placed, so placing it again where it stands records nothing. */
@@ -112,6 +115,17 @@ final class DeckDrawer {
         mHidden = shifts == null ? -1 : hidden;
     }
 
+    /** Icons {@code picked[i]} (of {@code count}) show empty; null shows them all again. */
+    void setPicked(@Nullable boolean[] picked, int count) {
+        mPicked = picked;
+        mPickedCount = picked == null ? 0 : Math.min(count, picked.length);
+    }
+
+    private boolean picked(int i) {
+        boolean[] picked = mPicked;
+        return picked != null && i < mPickedCount && picked[i];
+    }
+
     /** The icons, the pages, a bead or art changed: the deck is recorded again on its next draw. */
     void invalidateContent() {
         mDirty = true;
@@ -122,19 +136,34 @@ final class DeckDrawer {
         if (mPlaced.samePlace(g)) return;
         mPlaced.set(g);
         mClip.reset();
-        mRect.set(g.deckLeft, g.deckTop, g.deckRight, g.deckBottom);
+        // The apps' window: the plane's rounded end, and a straight edge where the leading cells
+        // (the drawer) stand, so a page sliding out never passes under them.
+        mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop, g.deckRight, g.deckBottom);
         mClip.addRoundRect(mRect, g.radiusPx, g.radiusPx, Path.Direction.CW);
         mDirty = true;
     }
 
+    /** How far the apps' rounded window reaches left of them: its radius when leading cells stand there. */
+    private static float leadingOverhang(@NonNull AppDeckLayout.Geometry g) {
+        return g.deckLeft > g.plateLeft ? g.radiusPx : 0f;
+    }
+
     /** The deck's plane (a faint tint of the ink and a fine border) and the tools pill's capsule. */
     void drawPlanes(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g) {
-        drawPlane(canvas, g.deckLeft, g.deckTop, g.deckRight, g.deckBottom, g.radiusPx);
+        drawPlane(canvas, g.plateLeft, g.deckTop, g.deckRight, g.deckBottom, g.radiusPx);
         if (g.pillRight > g.pillLeft) {
             // The tools pill is a capsule, not a second deck plane.
             mRect.set(g.pillLeft, g.deckTop, g.pillRight, g.deckBottom);
             mKit.capsule.draw(canvas, mRect, g.radiusPx, mKit.capsuleBacking, mKit.ink,
                 CapsuleLook.Role.TOOLS);
+            // The thin divider between the apps and the joystick.
+            float density = mKit.density;
+            float left = g.dividerLeft(density);
+            mPlane.setStyle(Paint.Style.FILL);
+            mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, AppDeckLayout.DIVIDER_ALPHA));
+            mRect.set(left, g.dividerTop(density), left + AppDeckLayout.DIVIDER_DP * density,
+                g.dividerBottom(density));
+            canvas.drawRect(mRect, mPlane);
         }
     }
 
@@ -165,12 +194,13 @@ final class DeckDrawer {
         }
         int saved = canvas.save();
         canvas.clipPath(mClip);
+        canvas.clipRect(g.deckLeft, g.deckTop, g.deckRight, g.deckBottom);
         canvas.translate(g.deckLeft - pagePos * g.pageWidth(), g.deckTop);
         for (int i = 0; i < source.appCount(); i++) {
             int page = i / g.perPage;
             // Only the pages on screen: the one in front and, mid-swipe, its neighbour.
             if (Math.abs(page - pagePos) >= 1f) continue;
-            if (i == mHidden) continue;
+            if (i == mHidden || picked(i)) continue;
             int iconSaved = canvas.save();
             float shift = mShifts != null && i < mShiftCount ? mShifts[i] : 0f;
             canvas.translate(page * g.pageWidth() + g.slotLeft(i % g.perPage) - g.deckLeft + shift, 0f);
@@ -209,7 +239,7 @@ final class DeckDrawer {
             node.setScaleY(pressScale);
             mScaledNode = pressed;
         }
-        if (mShifts != null || mNodesShifted) placeCarried(source.appCount());
+        if (mShifts != null || mPicked != null || mNodesShifted) placeCarried(source.appCount());
         canvas.drawRenderNode(window);
     }
 
@@ -222,9 +252,9 @@ final class DeckDrawer {
             if (!(mIconNodes[i] instanceof RenderNode)) continue;
             RenderNode node = (RenderNode) mIconNodes[i];
             node.setTranslationX(shifts != null && i < mShiftCount ? shifts[i] : 0f);
-            node.setAlpha(i == mHidden ? 0f : 1f);
+            node.setAlpha(i == mHidden || picked(i) ? 0f : 1f);
         }
-        mNodesShifted = shifts != null;
+        mNodesShifted = shifts != null || mPicked != null;
     }
 
     /** Records every icon into its node, the nodes into the strip and the strip into the window. */
@@ -238,7 +268,8 @@ final class DeckDrawer {
         int top = Math.round(g.deckTop);
         window.setPosition(left, top, left + deckW, top + deckH);
         Outline outline = new Outline();
-        outline.setRoundRect(0, 0, deckW, deckH, g.radiusPx);
+        // Past the window's left when leading cells stand there: its bounds square that edge.
+        outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, deckH, g.radiusPx);
         window.setOutline(outline);
         int count = source.appCount();
         if (mIconNodes.length < count) {

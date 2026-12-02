@@ -8,7 +8,6 @@ import androidx.annotation.NonNull;
  */
 public enum ReadingKind {
     CPU("cpu"),
-    GPU("gpu"),
     RAM("ram"),
     BATTERY("battery"),
     WEATHER("weather"),
@@ -38,9 +37,16 @@ public enum ReadingKind {
         return mKey;
     }
 
+    /**
+     * The graphics reading's retired word: the bar no longer reads the GPU, so a stored choice of it
+     * stands for the processor, the reading it sat beside.
+     */
+    static final String RETIRED_GPU = "gpu";
+
     /** The reading stored as {@code key}; {@link #DEFAULT} for anything else, null included. */
     @NonNull
     public static ReadingKind fromKey(String key) {
+        if (RETIRED_GPU.equals(key)) return CPU;
         for (ReadingKind kind : values()) if (kind.mKey.equals(key)) return kind;
         return DEFAULT;
     }

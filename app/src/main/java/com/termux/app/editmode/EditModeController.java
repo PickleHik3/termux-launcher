@@ -290,6 +290,18 @@ public final class EditModeController {
         boolean goToPlace(int place);
     }
 
+    /**
+     * A host that stands the wallpaper picker over the Wallpaper card ({@link EditModeWallpaperPicker},
+     * #8): Back reaches the picker before the card, and leaving puts it down first.
+     */
+    public interface PickerHost extends Host {
+        /** Back on the picker: true when it was up and spent it. */
+        boolean pickerBack();
+
+        /** Puts the picker down at once, if it is up. */
+        void closePicker();
+    }
+
     /** The bar's and the keyboard's outline corners, dp, clamped to half their height. */
     private static final float BAR_OUTLINE_RADIUS_DP = 22f;
     private static final float KEYBOARD_OUTLINE_RADIUS_DP = 16f;
@@ -440,6 +452,9 @@ public final class EditModeController {
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
     /** The Dock card's Indicators choices (#493). */
     @NonNull private final List<Chip> mDetailChips = new ArrayList<>();
+    @NonNull private final List<Chip> mStyleChips = new ArrayList<>();
+    /** The Readings row's switches, one per reading, each holding its reading's stored word. */
+    @NonNull private final List<Chip> mReadingChips = new ArrayList<>();
     /** The Dock card's tool rows, by place. */
     @NonNull private final java.util.Map<String, ToolRow> mToolRows = new java.util.LinkedHashMap<>();
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
@@ -691,9 +706,13 @@ public final class EditModeController {
         return true;
     }
 
-    /** Back: closes the card first, then leaves. False when edit mode is not open. */
+    /**
+     * Back, one layer at a time: the wallpaper picker over the card, then the card, then edit mode.
+     * False when edit mode is not open.
+     */
     public boolean onBack() {
         if (!isOpen()) return false;
+        if (mHost instanceof PickerHost && ((PickerHost) mHost).pickerBack()) return true;
         if (closeCard()) return true;
         leave();
         return true;
@@ -702,6 +721,7 @@ public final class EditModeController {
     /** Leaves edit mode. The changes stay; the history and the views go. */
     public void leave() {
         if (!isOpen()) return;
+        if (mHost instanceof PickerHost) ((PickerHost) mHost).closePicker();
         dismissCopyMenu();
         closeCard();
         movePlaceBack();
@@ -761,6 +781,8 @@ public final class EditModeController {
         mRailChips.clear();
         mAppsStepper = null;
         mDetailChips.clear();
+        mStyleChips.clear();
+        mReadingChips.clear();
         mToolRows.clear();
         mHomeChip = null;
         mDotsSwitch = null;
@@ -966,7 +988,7 @@ public final class EditModeController {
 
     /**
      * The Keyboard card: Opacity and Blur (the keyboard's own, with Follow Global), its Form
-     * (Docked, Floating or Split), then Size: Height, Key spacing and Bottom padding, with Width
+     * (Docked alone under Terl, {@link #keyboardFormRow}), then Size: Height, Key spacing and Bottom padding, with Width
      * and Floating height for Floating and Split gap for Split; the extra-keys row with a way to its editor, and a way to the keyboard's style
      * page (theme, per-key colours, typeface). The keys' corners follow Global's Corners, so the
      * card has no row for them. It scrolls past the room above the keyboard.
@@ -992,13 +1014,7 @@ public final class EditModeController {
         // Form, then the Size section: what each form adds stands only while that form is worn.
         if (keyed.get(EditSession.Keyed.KEYBOARD_FORM) != null) {
             card.addView(rowLabel(context, R.string.edit_mode_keyboard_form));
-            card.addView(choiceRow(context, mKeyboardFormChips, EditSession.Keyed.KEYBOARD_FORM,
-                new String[] {PlaceLayout.KeyboardForm.DOCKED.storageValue(),
-                    PlaceLayout.KeyboardForm.FLOATING.storageValue(),
-                    PlaceLayout.KeyboardForm.SPLIT.storageValue()},
-                new String[] {context.getString(R.string.appearance_form_docked),
-                    context.getString(R.string.appearance_form_floating),
-                    context.getString(R.string.appearance_form_split)}));
+            card.addView(keyboardFormRow(context, keyed));
         }
         card.addView(rowLabel(context, R.string.edit_mode_keyboard_size));
         mRows.add(addSliderRow(context, card,
@@ -1065,6 +1081,47 @@ public final class EditModeController {
         return scroll;
     }
 
+    /** Edit mode opens only under the Terl desktop (ADR 0040), whose keyboard is Docked. */
+    private static final boolean UNDER_TERL = true;
+
+    /**
+     * The Keyboard card's Form row: the forms {@link KeyboardCardRules#forms(boolean)} offers under
+     * Terl (Docked alone). The form worn is the one lit, and a tap on it writes nothing, so a stored
+     * Floating or Split stays for Terl off.
+     */
+    @NonNull
+    private LinearLayout keyboardFormRow(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (PlaceLayout.KeyboardForm form : KeyboardCardRules.forms(UNDER_TERL)) {
+            TextView chip = addChip(context, row, context.getString(formName(form)), view -> {
+                if (mSession == null || form == wornKeyboardForm(keyed)) return;
+                mSession.setKeyedChoice(EditSession.Keyed.KEYBOARD_FORM, form.storageValue());
+                refresh();
+            });
+            mKeyboardFormChips.add(new Chip(form.storageValue(), chip));
+        }
+        return row;
+    }
+
+    private static int formName(@NonNull PlaceLayout.KeyboardForm form) {
+        switch (form) {
+            case FLOATING: return R.string.appearance_form_floating;
+            case SPLIT: return R.string.appearance_form_split;
+            case DOCKED:
+            default: return R.string.appearance_form_docked;
+        }
+    }
+
+    /** The form the keyboard wears now ({@link KeyboardCardRules#worn}); null while none is stored. */
+    @Nullable
+    private static PlaceLayout.KeyboardForm wornKeyboardForm(@NonNull EditSession.Keyed keyed) {
+        Object form = keyed.get(EditSession.Keyed.KEYBOARD_FORM);
+        if (!(form instanceof String)) return null;
+        return KeyboardCardRules.worn(PlaceLayout.KeyboardForm.parse((String) form,
+            PlaceLayout.KeyboardForm.DOCKED), UNDER_TERL);
+    }
+
     /** The end column every row's control stands in, so switches and glyphs line up down a card. */
     @NonNull
     private FrameLayout endColumn(@NonNull Context context, @NonNull View control) {
@@ -1118,10 +1175,10 @@ public final class EditModeController {
         refreshKeyedSwitches(keyed);
         int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
-        for (Chip chip : mKeyboardFormChips) showKeyedChip(chip, keyed, accent);
-        Object form = keyed.get(EditSession.Keyed.KEYBOARD_FORM);
-        PlaceLayout.KeyboardForm worn = form instanceof String
-            ? PlaceLayout.KeyboardForm.parse((String) form, PlaceLayout.KeyboardForm.DOCKED) : null;
+        PlaceLayout.KeyboardForm worn = wornKeyboardForm(keyed);
+        for (Chip chip : mKeyboardFormChips) {
+            showChip(chip.view, worn != null && worn.storageValue().equals(chip.value), accent);
+        }
         boolean moved = false;
         if (mKeyboardFloatingRows != null) {
             boolean shown = KeyboardCardRules.showsFloatingRows(worn);
@@ -2490,6 +2547,44 @@ public final class EditModeController {
                 })));
         }
 
+        // How status looks: Calm (quiet meters in one ink) or Expressive (coloured glyphs).
+        LinearLayout style = segmentRow(context, card, R.string.edit_mode_status_style);
+        String[] styles = {EditSession.Bar.STYLE_CALM, EditSession.Bar.STYLE_EXPRESSIVE};
+        int[] styleNames = {R.string.edit_mode_status_style_calm, R.string.edit_mode_status_style_expressive};
+        for (int i = 0; i < styles.length; i++) {
+            String value = styles[i];
+            mStyleChips.add(new Chip(value, addChip(context, style, context.getString(styleNames[i]),
+                view -> {
+                    if (mSession == null) return;
+                    mSession.setBarStatusStyle(value);
+                    refresh();
+                })));
+        }
+
+        // Which readings status shows: one switch each, any number on.
+        card.addView(rowLabel(context, R.string.edit_mode_readings));
+        android.widget.HorizontalScrollView readingScroll = new android.widget.HorizontalScrollView(context);
+        readingScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout readings = new LinearLayout(context);
+        readings.setOrientation(LinearLayout.HORIZONTAL);
+        int[] readingNames = {R.string.edit_mode_reading_processor, R.string.edit_mode_reading_memory,
+            R.string.edit_mode_reading_battery, R.string.edit_mode_reading_weather,
+            R.string.edit_mode_reading_media};
+        for (int i = 0; i < com.termux.app.controlbar.BarReadingSwitches.SWITCHED.length; i++) {
+            com.termux.app.controlbar.ReadingKind kind = com.termux.app.controlbar.BarReadingSwitches.SWITCHED[i];
+            mReadingChips.add(new Chip(kind.key(), addChip(context, readings, context.getString(readingNames[i]),
+                view -> {
+                    EditSession.Bar now = barSettings();
+                    if (mSession == null || now == null) return;
+                    String shown = now.readings();
+                    mSession.setBarReadings(com.termux.app.controlbar.BarReadingSwitches.toggled(shown, kind,
+                        !com.termux.app.controlbar.BarReadingSwitches.listed(shown, kind)));
+                    refresh();
+                })));
+        }
+        readingScroll.addView(readings);
+        card.addView(readingScroll);
+
         LinearLayout detail = segmentRow(context, card, R.string.edit_mode_indicators);
         String[] details = {EditSession.Bar.DETAIL_GLYPHS, EditSession.Bar.DETAIL_VALUES};
         int[] detailNames = {R.string.edit_mode_indicators_glyphs, R.string.edit_mode_indicators_values};
@@ -2614,6 +2709,12 @@ public final class EditModeController {
         for (Chip chip : mStatusChips) showChip(chip.view, chip.value.equals(place), accent);
         for (Chip chip : mRailChips) showChip(chip.view, chip.value.equals(bar.railSide()), accent);
         for (Chip chip : mDetailChips) showChip(chip.view, chip.value.equals(bar.readingDetail()), accent);
+        for (Chip chip : mStyleChips) showChip(chip.view, chip.value.equals(bar.statusStyle()), accent);
+        String shownReadings = bar.readings();
+        for (Chip chip : mReadingChips) {
+            showChip(chip.view, com.termux.app.controlbar.BarReadingSwitches.listed(shownReadings,
+                com.termux.app.controlbar.ReadingKind.fromKey(chip.value)), accent);
+        }
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);

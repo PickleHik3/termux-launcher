@@ -1610,7 +1610,7 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TERL_BAR_READING = true;
 
         /**
-         * The reading the slot shows (#428), as a tap on it chose last: cpu, gpu, ram, battery
+         * The reading the slot shows (#428), as a tap on it chose last: cpu, ram, battery
          * (the default), weather or media.
          */
         public static final String KEY_TERL_BAR_READING_KIND = "terl_bar_reading_kind";
@@ -1625,6 +1625,28 @@ public final class TermuxPreferenceConstants {
         public static final String TERL_BAR_READING_DETAIL_GLYPHS = "glyphs";
         public static final String TERL_BAR_READING_DETAIL_VALUES = "values";
         public static final String DEFAULT_VALUE_TERL_BAR_READING_DETAIL = TERL_BAR_READING_DETAIL_GLYPHS;
+
+        /**
+         * How the dock's status pill looks: "calm" (the default), thin one-colour meters for the
+         * processor and memory beside the battery and weather in the bar's ink, or "expressive",
+         * the glyph cluster with its coloured fills.
+         */
+        public static final String KEY_TERL_BAR_STATUS_STYLE = "terl_bar_status_style";
+        public static final String TERL_BAR_STATUS_STYLE_CALM = "calm";
+        public static final String TERL_BAR_STATUS_STYLE_EXPRESSIVE = "expressive";
+        public static final String DEFAULT_VALUE_TERL_BAR_STATUS_STYLE = TERL_BAR_STATUS_STYLE_CALM;
+
+        /**
+         * Which readings the dock's status shows, each on by default: the processor, memory,
+         * battery, weather and what is playing. Their own keys under Terl: the classic status
+         * row's switches start off for the processor, memory and battery.
+         */
+        public static final String KEY_TERL_BAR_SHOW_CPU = "terl_bar_show_cpu";
+        public static final String KEY_TERL_BAR_SHOW_RAM = "terl_bar_show_ram";
+        public static final String KEY_TERL_BAR_SHOW_BATTERY = "terl_bar_show_battery";
+        public static final String KEY_TERL_BAR_SHOW_WEATHER = "terl_bar_show_weather";
+        public static final String KEY_TERL_BAR_SHOW_MEDIA = "terl_bar_show_media";
+        public static final boolean DEFAULT_VALUE_TERL_BAR_SHOW_READING = true;
 
         /**
          * How many apps a page of the dock's app row holds (#501): 0, the default and today's

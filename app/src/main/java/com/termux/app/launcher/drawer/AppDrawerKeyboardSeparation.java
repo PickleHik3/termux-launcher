@@ -80,10 +80,23 @@ final class AppDrawerKeyboardSeparation {
      */
     static AppDrawerTransitionGeometry.Frame dockedCardRestFrame(float hostWidthPx,
             float hostHeightPx, float statusInsetPx, float bottomBandPx, float marginPx) {
+        return dockedCardRestFrame(hostWidthPx, hostHeightPx, statusInsetPx, bottomBandPx,
+            marginPx, marginPx);
+    }
+
+    /**
+     * {@link #dockedCardRestFrame(float, float, float, float, float)} with the sides
+     * {@code sidePx} in (Terl's {@link SheetSideGap}) and Margin above and below.
+     */
+    static AppDrawerTransitionGeometry.Frame dockedCardRestFrame(float hostWidthPx,
+            float hostHeightPx, float statusInsetPx, float bottomBandPx, float marginPx,
+            float sidePx) {
         float m = Math.max(0f, marginPx);
+        float side = Math.max(0f, sidePx);
         float top = dockedCardTopPx(statusInsetPx, marginPx);
         float bottom = Math.max(top, hostHeightPx - Math.max(0f, bottomBandPx) - m);
-        return new AppDrawerTransitionGeometry.Frame(m, top, Math.max(m, hostWidthPx - m), bottom);
+        return new AppDrawerTransitionGeometry.Frame(side, top, Math.max(side, hostWidthPx - side),
+            bottom);
     }
 
     /**

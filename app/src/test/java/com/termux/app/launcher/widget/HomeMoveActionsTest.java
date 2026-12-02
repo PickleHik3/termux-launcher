@@ -83,4 +83,14 @@ public class HomeMoveActionsTest {
         assertNull(HomeMoveActions.landing(GRID, 2, app(1, 0, 0, 0), -1,
             page -> new ArrayList<>()));
     }
+
+    /** An app goes to any dock; a folder only to one that holds folders (Terl's App deck). */
+    @Test public void aFolderIsDockableOnlyWhereTheDockHoldsFolders() {
+        assertTrue(HomeMoveActions.dockable(true, false, true, false));
+        assertTrue(HomeMoveActions.dockable(false, true, true, true));
+        assertFalse("v1's row takes no folder", HomeMoveActions.dockable(false, true, true, false));
+        assertFalse("no dock to take it", HomeMoveActions.dockable(false, true, false, true));
+        assertFalse("no dock to take it", HomeMoveActions.dockable(true, false, false, true));
+        assertFalse("a widget or shortcut", HomeMoveActions.dockable(false, false, true, true));
+    }
 }

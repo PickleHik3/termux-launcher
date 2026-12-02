@@ -11,8 +11,10 @@ import androidx.annotation.NonNull;
  * padding lets the last row rest {@link #TO_CONTENT_DP} above the capsule ({@link Result#gridBottomPx}).
  *
  * <p>Browsing folds the capsule into a centred search pill as tall as the capsule
- * ({@link Result#foldedLeftPx}, {@link Result#foldedRightPx}): as wide as the pill's folded content
- * (magnifier and short hint), never narrower than a circle nor wider than the capsule.
+ * ({@link Result#foldedLeftPx}, {@link Result#foldedRightPx}): as wide as the pill's folded content,
+ * never narrower than a circle nor wider than the capsule. With the switch at its right end the
+ * folded pill keeps it (the magnifier, the gap, the switch and the padding,
+ * {@link Result#foldKeepsSwitch}); without one it is the magnifier and the short hint.
  *
  * <p>Everything is in pixels in the sheet's own coordinates (the drawer content view's), solved
  * where the sheet, the keyboard or the query changes and never per frame. The views only apply
@@ -65,8 +67,16 @@ public final class AppDrawerCapsuleLayout {
         @NonNull public final Control control;
         /** The switch's own width (its labels at their padding); capped by {@link #switchMaxWidthPx}. */
         public final int switchWidthPx;
-        /** The folded pill's content width (magnifier, short hint, padding); 0 folds to a circle. */
+        /**
+         * The folded pill's content width with no switch in it (magnifier, short hint, padding);
+         * 0 folds to a circle.
+         */
         public final int foldedWidthPx;
+        /**
+         * The folded pill's magnifier and the padding before it: where the switch starts, after
+         * {@link #CONTROL_GAP_DP}, when the folded pill keeps it.
+         */
+        public final int foldedLeadPx;
 
         public Input(float density, int sheetLeftPx, int sheetTopPx, int sheetRightPx,
                      int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
@@ -78,7 +88,16 @@ public final class AppDrawerCapsuleLayout {
         public Input(float density, int sheetLeftPx, int sheetTopPx, int sheetRightPx,
                      int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
                      @NonNull Control control, int switchWidthPx, int foldedWidthPx) {
+            this(density, sheetLeftPx, sheetTopPx, sheetRightPx, sheetBottomPx, keyboardTopPx,
+                capsuleHeightPx, control, switchWidthPx, foldedWidthPx, 0);
+        }
+
+        public Input(float density, int sheetLeftPx, int sheetTopPx, int sheetRightPx,
+                     int sheetBottomPx, int keyboardTopPx, int capsuleHeightPx,
+                     @NonNull Control control, int switchWidthPx, int foldedWidthPx,
+                     int foldedLeadPx) {
             this.foldedWidthPx = Math.max(0, foldedWidthPx);
+            this.foldedLeadPx = Math.max(0, foldedLeadPx);
             this.density = density;
             this.sheetLeftPx = sheetLeftPx;
             this.sheetTopPx = sheetTopPx;
@@ -116,6 +135,11 @@ public final class AppDrawerCapsuleLayout {
         /** The folded pill: centred on the capsule, its height, from here to there. */
         public final int foldedLeftPx;
         public final int foldedRightPx;
+        /**
+         * The folded pill keeps the section switch at its right end: the switch rides in with the
+         * capsule's right edge instead of fading.
+         */
+        public final boolean foldKeepsSwitch;
         /** The no-results line's bottom. */
         public final int noResultsBottomPx;
         @NonNull public final Control control;
@@ -123,8 +147,9 @@ public final class AppDrawerCapsuleLayout {
         Result(int capsuleLeftPx, int capsuleTopPx, int capsuleRightPx, int capsuleBottomPx,
                int controlLeftPx, int controlTopPx, int controlRightPx, int controlBottomPx,
                int fieldLeftPx, int fieldRightPx, int gridTopPx, int gridBottomPx,
-               int listBottomPx, int foldedLeftPx, int foldedRightPx,
+               int listBottomPx, int foldedLeftPx, int foldedRightPx, boolean foldKeepsSwitch,
                int noResultsBottomPx, @NonNull Control control) {
+            this.foldKeepsSwitch = foldKeepsSwitch;
             this.listBottomPx = listBottomPx;
             this.foldedLeftPx = foldedLeftPx;
             this.foldedRightPx = foldedRightPx;
@@ -210,11 +235,16 @@ public final class AppDrawerCapsuleLayout {
         int listBottom = Math.max(gridBottom, floor);
         int noResultsBottom = top - px(NO_RESULTS_ABOVE_DP, in.density);
         int capsuleWidth = right - left;
-        int foldedWidth = Math.min(capsuleWidth, Math.max(in.capsuleHeightPx, in.foldedWidthPx));
+        // The folded pill keeps the switch: the magnifier, the gap, the switch, the padding.
+        boolean keepsSwitch = in.control == Control.SWITCH && controlWidth > 0;
+        int foldedContent = keepsSwitch ? in.foldedLeadPx + gap + controlWidth + padding
+            : in.foldedWidthPx;
+        int foldedWidth = Math.min(capsuleWidth, Math.max(in.capsuleHeightPx, foldedContent));
         int foldedLeft = left + (capsuleWidth - foldedWidth) / 2;
         return new Result(left, top, right, bottom, controlLeft, controlTop, controlRight,
             controlTop + controlSize, left, Math.max(left, fieldRight), contentTop, gridBottom,
-            listBottom, foldedLeft, foldedLeft + foldedWidth, noResultsBottom, in.control);
+            listBottom, foldedLeft, foldedLeft + foldedWidth, keepsSwitch, noResultsBottom,
+            in.control);
     }
 
     /**

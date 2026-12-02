@@ -3173,7 +3173,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return strings(R.string.settings_home_page_transition_slide,
                         R.string.settings_home_page_transition_depth,
                         R.string.settings_home_page_transition_fade,
-                        R.string.settings_home_page_transition_carousel,
                         R.string.settings_home_page_transition_stack);
                 case NUMERALS:
                     return strings(R.string.appearance_numerals_sans, R.string.appearance_numerals_mono);
@@ -6966,8 +6965,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     EditorGlyphs.FOLDER_ROOMY};
             case PAGE_TRANSITION:
                 return new int[] {EditorGlyphs.TRANSITION_SLIDE, EditorGlyphs.TRANSITION_DEPTH,
-                    EditorGlyphs.TRANSITION_FADE, EditorGlyphs.TRANSITION_CAROUSEL,
-                    EditorGlyphs.TRANSITION_STACK};
+                    EditorGlyphs.TRANSITION_FADE, EditorGlyphs.TRANSITION_STACK};
             case THEME:
                 // Black wears Dark's glyph until its own is drawn.
                 return new int[] {R.drawable.ic_ed_theme_system, R.drawable.ic_ed_theme_light,

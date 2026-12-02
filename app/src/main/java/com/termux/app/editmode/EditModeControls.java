@@ -117,6 +117,8 @@ public final class EditModeControls {
         // Dock (the control bar's card).
         list.add(new Control(EditSession.Setting.BAR_STATUS, bar, "bar.status_place", R.string.edit_mode_status));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
+        list.add(new Control(EditSession.Setting.BAR_STYLE, bar, "bar.status_style", R.string.edit_mode_status_style));
+        list.add(new Control(EditSession.Setting.BAR_READINGS, bar, null, R.string.edit_mode_readings));
         list.add(new Control(EditSession.Setting.BAR_DETAIL, bar, "bar.reading_detail", R.string.edit_mode_indicators));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.BAR_REFLECTION, bar, "dock.reflection", R.string.edit_mode_reflection));

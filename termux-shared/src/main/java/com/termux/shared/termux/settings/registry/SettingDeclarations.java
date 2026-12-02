@@ -81,12 +81,22 @@ public final class SettingDeclarations {
     public static final SettingDeclaration PAGE_TRANSITION = SettingDeclaration.choice(
         "motion.page_transition", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_home_page_transition",
-        Arrays.asList("slide", "depth", "fade", "carousel", "stack"),
-        Arrays.asList("slide", "depth", "fade", "carousel", "stack"), "slide", false,
+        Arrays.asList("slide", "depth", "fade", "stack"),
+        Arrays.asList("slide", "depth", "fade", "stack"), "slide", false,
         SettingRefresh.LISTENER).described("Page transition",
         "How a page turns when you swipe between Home pages, the Terminal and windows.")
         .saidAs("swiping between pages looks odd", "change the page animation",
             "pages slide too much", "swiping between pages is laggy");
+
+    /**
+     * Choice names that were retired and still apply, as the choice they now mean: an old terl.conf
+     * naming the Carousel page effect gets Slide instead of being refused. Not listed, not exported.
+     */
+    @Nullable
+    static String retiredChoice(@NonNull String id, @NonNull String name) {
+        if (PAGE_TRANSITION.id.equals(id) && "carousel".equals(name)) return "slide";
+        return null;
+    }
 
     /** Little glitches that play on an idle terminal. */
     @NonNull
@@ -631,8 +641,8 @@ public final class SettingDeclarations {
     public static final SettingDeclaration BAR_READING_KIND = SettingDeclaration.choice(
         "bar.reading_kind", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERL_BAR_READING_KIND,
-        Arrays.asList("cpu", "gpu", "ram", "battery", "weather", "media"),
-        Arrays.asList("cpu", "gpu", "ram", "battery", "weather", "media"),
+        Arrays.asList("cpu", "ram", "battery", "weather", "media"),
+        Arrays.asList("cpu", "ram", "battery", "weather", "media"),
         "battery", false, SettingRefresh.RESTYLE).described("Reading shown",
         "Which reading stands at the end of the bar's top row.")
         .saidAs("show the weather on the bar", "show the memory on the bar").notOffered();
@@ -651,6 +661,60 @@ public final class SettingDeclarations {
         "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
         .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
         .notOffered();
+
+    /**
+     * How the dock's status pill looks: Calm, thin one-colour meters in the bar's ink (the
+     * default), or Expressive, the glyphs with their coloured fills. The Dock card's Status style
+     * row writes it.
+     */
+    @NonNull
+    public static final SettingDeclaration BAR_STATUS_STYLE = SettingDeclaration.choice(
+        "bar.status_style", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE,
+        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_STYLE_CALM, TERMUX_APP.TERL_BAR_STATUS_STYLE_EXPRESSIVE),
+        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_STYLE_CALM, TERMUX_APP.TERL_BAR_STATUS_STYLE_EXPRESSIVE),
+        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_STYLE, false, SettingRefresh.RESTYLE).described("Status style",
+        "Calm shows quiet meters in one colour; Expressive shows coloured glyphs.")
+        .saidAs("make the dock's status quieter", "show coloured glyphs in the dock").notOffered();
+
+    /** The processor reading in the dock's status, on by default. The Dock card's Readings row writes it. */
+    @NonNull
+    public static final SettingDeclaration BAR_SHOW_CPU = barReading("bar.show_processor",
+        TERMUX_APP.KEY_TERL_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is in the dock's status.",
+        "hide the processor in the dock");
+
+    /** The memory reading in the dock's status, on by default. */
+    @NonNull
+    public static final SettingDeclaration BAR_SHOW_RAM = barReading("bar.show_memory",
+        TERMUX_APP.KEY_TERL_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use in the dock's status.",
+        "hide the memory in the dock");
+
+    /** The battery reading in the dock's status, on by default. */
+    @NonNull
+    public static final SettingDeclaration BAR_SHOW_BATTERY = barReading("bar.show_battery",
+        TERMUX_APP.KEY_TERL_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge in the dock's status.",
+        "hide the battery in the dock");
+
+    /** The weather reading in the dock's status, on by default. */
+    @NonNull
+    public static final SettingDeclaration BAR_SHOW_WEATHER = barReading("bar.show_weather",
+        TERMUX_APP.KEY_TERL_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature in the dock's status.",
+        "hide the weather in the dock");
+
+    /** What is playing, in the weather's place while something plays; on by default. */
+    @NonNull
+    public static final SettingDeclaration BAR_SHOW_MEDIA = barReading("bar.show_media",
+        TERMUX_APP.KEY_TERL_BAR_SHOW_MEDIA, "Now playing",
+        "Shows what is playing in the dock's status, in the weather's place.",
+        "hide the music in the dock");
+
+    @NonNull
+    private static SettingDeclaration barReading(@NonNull String id, @NonNull String key, @NonNull String title,
+                                                 @NonNull String description, @NonNull String said) {
+        return SettingDeclaration.bool(id, SettingDeclaration.Store.APP_PREFERENCES, key,
+            TERMUX_APP.DEFAULT_VALUE_TERL_BAR_SHOW_READING, SettingRefresh.RESTYLE).described(title, description)
+            .saidAs(said).notOffered();
+    }
 
     /**
      * How many apps a page of the dock's app row holds (#501); 0 is as many as fit, and a number is
@@ -781,7 +845,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
             HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

@@ -46,6 +46,8 @@
     <string name="home_action_add_to_dock">Add to dock</string>
     <string name="home_action_remove">Remove</string>
     <string name="home_item_moved_to_page">Moved to page %1$d</string>
+    <!-- An item moved on Home or in a Home folder; the notice's tap puts it back. -->
+    <string name="home_item_moved">Moved</string>
     <string name="home_item_added_to_dock">Added to dock</string>
     <string name="home_multi_pick_moved">%1$d items moved</string>
     <!-- A folder on a Home page: the name it takes when its first app has no label, and the row a
@@ -1226,6 +1228,13 @@
     <string name="control_bar_kind_assistant">Assistant</string>
     <string name="control_bar_workspace_menu">Workspace menu</string>
     <string name="control_bar_workspace_list">Workspace list</string>
+    <!-- The place badge's screen-reader actions: the Switcher's steps without the joystick. -->
+    <string name="control_bar_place_above">Go to the place above</string>
+    <string name="control_bar_place_below">Go to the place below</string>
+    <!-- What a screen reader is told once a mark's Pin to all ran. -->
+    <string name="window_pinned">Pinned to every Workspace</string>
+    <string name="window_unpinned">Unpinned</string>
+    <string name="window_moved_home">Moved to Home</string>
     <string name="control_bar_switcher">Switcher</string>
     <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
     <string name="switcher_new_workspace">New</string>
@@ -1249,8 +1258,10 @@
     <string name="control_bar_reading">%1$s %2$s</string>
     <string name="control_bar_reading_none">Reading</string>
     <string name="control_bar_reading_cpu">CPU</string>
-    <string name="control_bar_reading_gpu">GPU</string>
     <string name="control_bar_reading_ram">Memory</string>
+    <!-- The Calm status pill's captions over the processor and memory meters. -->
+    <string name="control_bar_calm_cpu">CPU</string>
+    <string name="control_bar_calm_memory">MEM</string>
     <string name="control_bar_reading_battery">Battery</string>
     <string name="control_bar_reading_weather">Weather</string>
     <string name="control_bar_reading_media">Media</string>

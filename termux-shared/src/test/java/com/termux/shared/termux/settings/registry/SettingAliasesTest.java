@@ -61,4 +61,11 @@ public class SettingAliasesTest {
         for (SettingsRegistry.Entry entry : registry.list())
             assertTrue(!entry.declaration.id.equals("bar.margin"));
     }
+
+    @Test
+    public void anOldTerlConfWithCarouselAppliesAsSlide() {
+        SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = carousel\ntext.size = 120", registry);
+        assertTrue(applied.errors.toString(), applied.ok);
+        assertEquals("slide", registry.get("motion.page_transition"));
+    }
 }

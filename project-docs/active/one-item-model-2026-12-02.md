@@ -531,3 +531,10 @@ three).
 - **Decided by the orchestrator, from the norms (veto welcome):** the dock stores a rank, and page and slot
   are worked out from the shape in front (open question 1). A folder dropped onto a dock pin or folder is
   refused, because folders don't nest, as in Launcher3 (open question 5).
+- **The All apps icon is an item** (the developer, 2026-12-02, reviewing the bar design): the drawer's icon moves like
+  an app icon. It can be dragged anywhere along the dock and onto a Home page and back. It is a new item kind
+  (`ALL_APPS`), one per layout, and it can't be removed (dropping it outside any place flies it back), go into a
+  folder or be uninstalled. By default it sits in the dock where the drawer button is today.
+- **Dock layout** (same review): the dock's icons spread across the full width of the row, as the old Peek dock does
+  (even gaps, a soft reflection under each), rather than a centred cluster. Search stays fixed at the row's end. With
+  the keyboard up the top row folds away and the app row doesn't change.

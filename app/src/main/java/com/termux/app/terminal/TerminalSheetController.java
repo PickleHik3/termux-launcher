@@ -336,8 +336,7 @@ public final class TerminalSheetController
             render(false);
             // A cursor that blinks is an animation like any other; with animations turned off it
             // stays solid rather than ticking away in the corner of the eye.
-            if (android.provider.Settings.Global.getFloat(mView.getContext().getContentResolver(),
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return;
+            if (com.termux.app.ReducedMotion.isEnabled(mView.getContext())) return;
             mBlinkHandler.postDelayed(mBlink, BLINK_MS);
         }
 
