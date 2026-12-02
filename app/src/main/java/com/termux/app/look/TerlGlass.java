@@ -8,8 +8,8 @@ import androidx.annotation.Nullable;
  * The one resolver every Terl glass takes its numbers from (the control bar, the sheets, windows,
  * the bar's palette): the Terl look in, what a surface wears out. Nothing here reads v1's look
  * grid. A surface wears its own Opacity and Blur only where {@link TerlSurface#acceptsOwn}
- * allows it, else the Look's; the bar's, the sheets' and the keyboard's Opacity is floored at
- * {@link #READABLE_OPACITY_FLOOR_PERCENT};
+ * allows it, else the Look's; the sheets' Opacity is floored at {@link #SHEETS_OPACITY_FLOOR_PERCENT} and the bar's and
+ * keyboard's at {@link #READABLE_OPACITY_FLOOR_PERCENT};
  * the Home widgets never hold an own value and get no floor. Grain is the Blur stop's, and the
  * Tint colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
  */
@@ -19,11 +19,12 @@ public final class TerlGlass {
     public static final int SHEETS_OPACITY_FLOOR_PERCENT = 60;
 
     /**
-     * Readable first: the surfaces that carry text (the control bar, the sheets, the keyboard) never
-     * wear a tint thinner than this, percent, so text stays legible on a bright wallpaper. The Home
-     * widgets and the windows wear the Look's own number.
+     * Readable first: the control bar and the keyboard never wear a tint thinner than this, percent,
+     * so their text stays legible on a bright wallpaper. It is low on purpose, so Clear and Liquid
+     * stay themselves; the sheets keep their own, higher floor. The Home widgets and the windows
+     * wear the Look's number.
      */
-    public static final int READABLE_OPACITY_FLOOR_PERCENT = SHEETS_OPACITY_FLOOR_PERCENT;
+    public static final int READABLE_OPACITY_FLOOR_PERCENT = 30;
 
     private TerlGlass() { }
 
@@ -33,8 +34,9 @@ public final class TerlGlass {
             || surface == TerlSurface.KEYBOARD;
     }
 
-    /** {@code surface}'s tint opacity from the Look's {@code lookPercent}: floored where readability asks. */
+    /** {@code surface}'s tint opacity from the Look's {@code lookPercent}: the sheets at their floor, the bar and keyboard at the readable floor. */
     public static int readableOpacityPercent(@NonNull TerlSurface surface, int lookPercent) {
+        if (surface == TerlSurface.SHEETS) return sheetOpacityPercent(lookPercent);
         return isReadableFirst(surface) ? Math.max(READABLE_OPACITY_FLOOR_PERCENT, lookPercent) : lookPercent;
     }
 

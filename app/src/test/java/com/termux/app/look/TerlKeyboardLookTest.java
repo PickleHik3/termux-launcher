@@ -30,7 +30,7 @@ public class TerlKeyboardLookTest {
         store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 4);
         assertEquals(80, look.opacityPercent(71));
         // Readable first: a thinner own tint is held to the floor.
-        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 33);
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 12);
         assertEquals(TerlGlass.READABLE_OPACITY_FLOOR_PERCENT, look.opacityPercent(71));
         store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 80);
         // 4 dp is kept on its nearest stop, 5 dp.
