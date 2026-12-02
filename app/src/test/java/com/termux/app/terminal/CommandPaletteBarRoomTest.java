@@ -118,4 +118,49 @@ public class CommandPaletteBarRoomTest {
         assertTrue(CommandPaletteBarRoom.contentInsetPx(4f, 40f, 24f)
             > CommandPaletteBarRoom.contentInsetPx(4f, 30f, 24f));
     }
+
+    @Test
+    public void foldedTabsOverTheBarKeepTheGlassAboveThem() {
+        // Keyboard up (bar row at 1110, keys from 1210): a Workspace's folded tabs stand at 1020.
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(1080f, 0f, 2400f, 20f, 1110f, 1060f,
+            1210f, 1020f, INSET, 0f, MAX);
+        assertEquals("the glass ends on the tabs' top", 1020f, room.freeBottom, 0f);
+        assertEquals(1020f, room.anchor, 0f);
+        assertEquals("in the bar's glass the content stands the tabs' height above the row",
+            90f, room.liftAbove(1110f), 0f);
+    }
+
+    @Test
+    public void withNoRowsOverTheBarTheContentEndsOnTheRow() {
+        // Keyboard down: no tabs; up with none folded: the same.
+        CommandPaletteBarRoom down = CommandPaletteBarRoom.of(1080f, 0f, 2400f, 20f, 2200f, 1060f,
+            NONE, NONE, INSET, 0f, MAX);
+        assertEquals(0f, down.liftAbove(2200f), 0f);
+        CommandPaletteBarRoom up = CommandPaletteBarRoom.of(1080f, 0f, 2400f, 20f, 1110f, 1060f,
+            1210f, NONE, INSET, 0f, MAX);
+        assertEquals(1110f, up.anchor, 0f);
+        assertEquals(0f, up.liftAbove(1110f), 0f);
+        assertEquals("no bar: nothing to lift off", 0f, up.liftAbove(NONE), 0f);
+    }
+
+    @Test
+    public void rowsBelowTheBarsTopChangeNothing() {
+        // A row lower than the bar's top (never between the glass and the bar) does not move it.
+        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(400f, 0f, 900f, 8f, 780f, 392f, NONE,
+            800f, INSET, STRIP, MAX);
+        assertEquals(780f, room.freeBottom, 0f);
+        assertEquals(0f, room.liftAbove(780f), 0f);
+    }
+
+    @Test
+    public void theMorphIsAskedForTheContentAndTheLiftBeneathIt() {
+        assertEquals(0f, CommandPaletteBarRoom.morphHeightFor(false, 60f, 300f, 500f, 900f, 90f), 0f);
+        assertEquals(360f + 90f,
+            CommandPaletteBarRoom.morphHeightFor(true, 60f, 300f, 500f, 900f, 90f), 0f);
+        // The room bounds the content; the lift stands beneath it whatever the room.
+        assertEquals(200f + 90f,
+            CommandPaletteBarRoom.morphHeightFor(true, 60f, 300f, 500f, 200f, 90f), 0f);
+        assertEquals(CommandPaletteBarRoom.heightFor(true, 60f, 300f, 500f, 900f),
+            CommandPaletteBarRoom.morphHeightFor(true, 60f, 300f, 500f, 900f, 0f), 0f);
+    }
 }

@@ -40166,6 +40166,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mControlBar != null && mControlBar.holdsPalette();
         }
 
+        @Override public float rowsOverBarTopOnScreen() {
+            return mTilingDesktop == null ? Float.NaN : mTilingDesktop.foldTabsTopOnScreen();
+        }
+
         @Override public void setBarPalette(float px) {
             if (mControlBar != null) mControlBar.setPalette(px);
         }

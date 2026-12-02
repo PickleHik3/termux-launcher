@@ -112,6 +112,18 @@ final class KeyboardFoldRow extends FrameLayout {
         }
     }
 
+    /**
+     * The top of its highest tab on screen, px (its ride while the keyboard moves included); NaN
+     * while it is not shown or holds no tab. {@code at} is the caller's scratch.
+     */
+    float tabsTopOnScreen(@NonNull int[] at) {
+        if (!isShown() || mTabs.isEmpty()) return Float.NaN;
+        int top = Integer.MAX_VALUE;
+        for (int i = 0; i < mTabs.size(); i++) top = Math.min(top, mTabs.get(i).getTop());
+        getLocationOnScreen(at);
+        return at[1] + top;
+    }
+
     /** One folded window's tab: its capsule, kind glyph and "number · name" label. */
     private final class FoldTab extends View {
         private long mWindowId;
