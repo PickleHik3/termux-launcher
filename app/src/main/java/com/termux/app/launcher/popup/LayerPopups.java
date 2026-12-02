@@ -20,8 +20,8 @@ import java.util.ArrayList;
  *   while a focusable (modal) popup is up, is the popups' whole stream, and goes straight to the
  *   views. A press elsewhere is told to the popups as an outside touch first.</li>
  *   <li><b>Keys and Back</b>: {@link #anyFocusableOpen} is an open layer over the page (so the
- *   key routers leave keys to the focused view), and {@link #onBack} closes the newest focusable
- *   popup.</li>
+ *   key routers leave keys to the focused view), and {@link #onBack} closes the newest showing
+ *   popup, focusable or not: a menu card that leaves the keys to the page still goes on Back.</li>
  *   <li><b>The system keyboard</b>: {@link #onImeMoved} passes the keyboard's height on to each
  *   popup's own re-placement ({@link LayerPopupWindow#setOnImeMoved}); {@link #imeTopInWindow}
  *   is the line a card stands above.</li>
@@ -66,11 +66,15 @@ public final class LayerPopups {
         return false;
     }
 
-    /** Back: the newest focusable popup closes. False when none is up. */
+    /**
+     * Back: the newest showing popup closes, focusable or not. A menu card that is not focusable
+     * leaves the keys to the page ({@link #anyFocusableOpen}), but Back is the card's first. False
+     * when none is up.
+     */
     public boolean onBack() {
         for (int i = mShowing.size() - 1; i >= 0; i--) {
             LayerPopupWindow popup = mShowing.get(i);
-            if (popup.isShowing() && popup.isFocusable()) {
+            if (popup.isShowing()) {
                 popup.dismiss();
                 return true;
             }

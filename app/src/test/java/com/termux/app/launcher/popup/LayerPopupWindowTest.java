@@ -303,6 +303,28 @@ public class LayerPopupWindowTest {
     }
 
     @Test
+    public void backClosesTheNewestMenuCardEvenWhenItLeavesTheKeysToThePage() {
+        LayerPopupWindow menu = new LayerPopupWindow(owner, new View(activity), 200, 120);
+        menu.setAnimationStyle(0);
+        menu.setOutsideTouchable(true);
+        menu.showAtLocation(owner, Gravity.TOP | Gravity.LEFT, 40, 300);
+        LayerPopupWindow beside = new LayerPopupWindow(owner, new View(activity), 200, 120);
+        beside.setAnimationStyle(0);
+        beside.setOutsideTouchable(true);
+        beside.showAtLocation(owner, Gravity.TOP | Gravity.LEFT, 260, 300);
+        idle();
+        LayerPopups popups = LayerPopups.of(owner);
+
+        assertFalse("a menu card leaves the keys to the page", popups.anyFocusableOpen());
+        assertTrue(popups.onBack());
+        assertFalse("the newest goes first", beside.isShowing());
+        assertTrue(menu.isShowing());
+        assertTrue(popups.onBack());
+        assertFalse(menu.isShowing());
+        assertFalse("nothing left for Back", popups.onBack());
+    }
+
+    @Test
     public void aModalPopupNamesItselfToAScreenReader() {
         LayerPopupWindow popup = new LayerPopupWindow(owner, new View(activity), 200, 120);
         popup.setAnimationStyle(0);

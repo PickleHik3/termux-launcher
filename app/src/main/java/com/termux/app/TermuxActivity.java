@@ -23677,7 +23677,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // A focusable popup in the layer (a reply composer, a status card) is a layer over the
-        // page: its keys stay with its focused view, and Back closes it.
+        // page: its keys stay with its focused view. Back closes the newest popup, focusable or
+        // not (a menu card too).
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
                 com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
