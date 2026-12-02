@@ -244,7 +244,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /** The air around a Workspace's windows, which is also the border hold's band, in dp. */
-    public static final float EDGE_DP = 12f;
+    public static final float EDGE_DP = 8f;
     /** A full-screen window's outer band that holds as the air does, in dp. */
     static final float FULL_SCREEN_HOLD_DP = 12f;
     /** The gap between two columns, in dp. */
