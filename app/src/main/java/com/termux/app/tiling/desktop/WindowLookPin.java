@@ -10,14 +10,11 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 /**
  * One-time: an existing install keeps the windows' look it saw before desktop tiles shipped. Its
  * window Corners start at the Global Corners it wore (the windows used to follow them) and its
- * Gap at 8, the Gap's old default, for each key it never stored. A new install stores nothing and
+ * Gap at the Margin it had (8 when never stored), for each key it never stored. A new install stores nothing and
  * reads the tiles' defaults (4 dp corners, 4 dp gap). Carries its own marker; start-up calls it
  * with the freshness decided before any migration writes a bookkeeping key.
  */
 public final class WindowLookPin {
-
-    /** The Gap's default before desktop tiles. */
-    static final int PRE_TILES_GAP_DP = 8;
 
     private WindowLookPin() { }
 
@@ -36,8 +33,16 @@ public final class WindowLookPin {
                 editor.putInt(TERMUX_APP.KEY_TERL_WINDOWS_CORNERS, Math.max(TERMUX_APP.MIN_TERL_WINDOWS_CORNERS,
                     Math.min(TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, global)));
             }
-            if (!prefs.contains(TERMUX_APP.KEY_TERL_WINDOWS_GAP))
-                editor.putInt(TERMUX_APP.KEY_TERL_WINDOWS_GAP, PRE_TILES_GAP_DP);
+            if (!prefs.contains(TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP)) {
+                int margin;
+                try {
+                    margin = prefs.getInt(TERMUX_APP.KEY_TERL_WINDOWS_GAP, TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP);
+                } catch (ClassCastException e) {
+                    margin = TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP;
+                }
+                editor.putInt(TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP, Math.max(TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP,
+                    Math.min(TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, margin)));
+            }
         }
         editor.putBoolean(TERMUX_APP.KEY_TERL_WINDOW_LOOK_PINNED, true).commit();
     }

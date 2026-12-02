@@ -151,6 +151,7 @@
     <string name="edit_mode_tab_window">Window</string>
     <string name="edit_mode_tab_text">Text</string>
     <string name="edit_mode_rim_colour">Rim colour</string>
+    <string name="edit_mode_gap">Gap</string>
     <string name="edit_mode_title_bar">Title bar</string>
     <string name="edit_mode_title_bar_top">Top</string>
     <string name="edit_mode_title_bar_bottom">Bottom</string>

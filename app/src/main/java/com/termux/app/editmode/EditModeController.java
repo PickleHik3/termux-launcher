@@ -2735,7 +2735,7 @@ public final class EditModeController {
     /**
      * The Workspace card (#451, the Windows card until #482), one card for every window kind.
      * Window tab: Opacity and Blur (the
-     * windows' own, with Follow Global), Corners (the windows' own; Global's rule everything else), the Title bar's side, Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every window at
+     * windows' own, with Follow Global), Gap and Corners (the windows' own; Global's rule everything else), the Title bar's side, Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every window at
      * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
      * written where Settings writes them, so every terminal wears them as the card changes.
      */
@@ -2775,6 +2775,12 @@ public final class EditModeController {
             EditSession.Setting.keyedNumber(EditSession.Keyed.WINDOW_CORNERS), null, null, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
             () -> keyedNumber(keyed, EditSession.Keyed.WINDOW_CORNERS)));
+        mRows.add(addSliderRow(context, window,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), null, null,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP,
+            1, R.string.edit_mode_dp, R.string.edit_mode_gap,
+            () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
         window.addView(rowLabel(context, R.string.edit_mode_title_bar));
         window.addView(choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
             new String[] {"top", "bottom"}, new String[] {

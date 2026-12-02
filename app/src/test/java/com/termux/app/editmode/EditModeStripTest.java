@@ -629,7 +629,7 @@ public class EditModeStripTest {
         assertNotNull("the Windows card's Font row is there", font);
         assertFalse(font.isLongClickable());
         TextView gap = labelled(layer, "Gap");
-        assertTrue("the Workspace card has no Gap row (#499)", gap == null || !gap.isShown());
+        assertNotNull("the Workspace card has the windows' own Gap row", gap);
         TextView dim = labelled(layer, label(com.termux.R.string.edit_mode_unfocused_dim));
         assertNotNull(dim);
         assertTrue("a row with an id offers it", ((View) dim.getParent()).isLongClickable());

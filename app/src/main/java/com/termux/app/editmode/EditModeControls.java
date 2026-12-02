@@ -127,6 +127,8 @@ public final class EditModeControls {
             "windows.rim", R.string.edit_mode_rim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,
             "windows.rim_colour", R.string.edit_mode_rim_colour));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), win,
+            "windows.tile_gap", R.string.edit_mode_gap));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.WINDOW_CORNERS), win,
             "windows.corners", R.string.edit_mode_corners));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,

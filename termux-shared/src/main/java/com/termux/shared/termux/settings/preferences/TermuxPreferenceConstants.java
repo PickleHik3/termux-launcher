@@ -1685,7 +1685,16 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERL_WINDOWS_GAP = "terl_windows_gap";
         public static final int MIN_TERL_WINDOWS_GAP = 0;
         public static final int MAX_TERL_WINDOWS_GAP = 24;
-        public static final int DEFAULT_VALUE_TERL_WINDOWS_GAP = 4;
+        public static final int DEFAULT_VALUE_TERL_WINDOWS_GAP = 8;
+        /**
+         * The gap between windows in dp (desktop tiles), apart from the Margin above, which keeps
+         * the dock's air at the screen's edges. A new install opens at 4; an existing one is pinned
+         * to the Margin it had ({@code WindowLookPin}).
+         */
+        public static final String KEY_TERL_WINDOWS_TILE_GAP = "terl_windows_tile_gap";
+        public static final int MIN_TERL_WINDOWS_TILE_GAP = 0;
+        public static final int MAX_TERL_WINDOWS_TILE_GAP = 24;
+        public static final int DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP = 4;
         /**
          * The windows' own corner radius in dp (desktop tiles): windows and Home floats only;
          * Home, the dock, the keyboard and the cards keep Global's Corners. A new install opens

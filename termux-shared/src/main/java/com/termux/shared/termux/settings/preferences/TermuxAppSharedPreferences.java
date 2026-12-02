@@ -972,6 +972,18 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v)), false);
     }
 
+    /** The gap between windows in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_TILE_GAP}). */
+    public int getTerlWindowsTileGapDp() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, v));
+    }
+
+    public void setTerlWindowsTileGapDp(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, v)), false);
+    }
+
     /** The windows' own corner radius in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_CORNERS}). */
     public int getTerlWindowsCornersDp() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
