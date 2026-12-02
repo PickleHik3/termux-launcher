@@ -444,8 +444,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The windows' look (#423): every frame wears it now and as it is made. */
     void setLook(@NonNull WindowLook.Source look) {
         mLook = look;
-        // titleBarAtBottom: once WindowLook.Source has titleBarAtBottom() (feat/terl-tile-look), call
-        // setTitleBarAtBottom(look.titleBarAtBottom()) here, before the frames restyle.
+        // The bar's side first: frames that already stand move it, then restyle on the new one.
+        setTitleBarAtBottom(look.titleBarAtBottom());
         for (Page page : mPages.values()) {
             for (WindowFrame frame : page.mFrames.values()) frame.restyle();
             for (FloatFrame floating : page.mFloats.mFrames.values()) floating.restyle();

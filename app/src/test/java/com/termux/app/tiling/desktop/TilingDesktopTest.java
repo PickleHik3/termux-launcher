@@ -3999,6 +3999,21 @@ public class TilingDesktopTest {
         assertEquals(0, top.getPaddingBottom());
     }
 
+    /** The default window look with the titlebar on the chosen side. */
+    private static WindowLook.Source titleBarLook(boolean bottom) {
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return WindowLook.DEFAULT.gapDp(); }
+            @Override public int cornerDp() { return WindowLook.DEFAULT.cornerDp(); }
+            @Override public boolean titleBarAtBottom() { return bottom; }
+            @Override public int glassOpacity() { return WindowLook.DEFAULT.glassOpacity(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return WindowLook.MAX_OPACITY; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
     @Test public void bottomTitleBarUpdatesExistingWindows() {
         TilingDesktop desktop = twoRows();
         desktop.toggleFrontFloat();
@@ -4010,7 +4025,7 @@ public class TilingDesktopTest {
         assertEquals(bar, tile.getPaddingTop());
         assertEquals(bar, ((android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams()).topMargin);
 
-        view.setTitleBarAtBottom(true);
+        view.setLook(titleBarLook(true));
 
         assertTrue(tile.mTabBar.atBottom());
         assertEquals("the tile's content inset swaps", 0, tile.getPaddingTop());
@@ -4021,7 +4036,7 @@ public class TilingDesktopTest {
         assertEquals(0, content.topMargin);
         assertEquals(bar, content.bottomMargin);
 
-        view.setTitleBarAtBottom(false);
+        view.setLook(titleBarLook(false));
 
         assertFalse(tile.mTabBar.atBottom());
         assertEquals(bar, tile.getPaddingTop());
