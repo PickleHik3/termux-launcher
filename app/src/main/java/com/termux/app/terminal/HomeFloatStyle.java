@@ -1,0 +1,106 @@
+package com.termux.app.terminal;
+
+import android.graphics.Bitmap;
+import android.graphics.ColorFilter;
+import android.graphics.ColorMatrix;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.chrome.GlassRefraction;
+import com.termux.app.chrome.LookGlassStyle;
+import com.termux.app.chrome.WallpaperParallax;
+import com.termux.app.look.TerlGlass;
+
+/**
+ * The style a Home float is dressed with under Terl: {@code base} (the terminal's) with the gate,
+ * the stored blur frame, the tint, the grain and the crossfade taken from the Windows surface
+ * ({@link HomeFloatGlass}), so a float looks like a Workspace window on the stored route as the
+ * Live route does. Everything else is the base's. Read live, never cached.
+ */
+public final class HomeFloatStyle implements PaneSurfaceStyle {
+
+    /** What the activity answers for a float: the Terl state and the shared frame cache. */
+    public interface Source {
+        /** The Windows surface's numbers under Terl; null with Terl off (then the base answers). */
+        @Nullable TerlGlass.Worn windows();
+        /** Whether the wall shows the wallpaper (the stored frame and the slab need it). */
+        boolean wallpaperMode();
+        /** The stored frame at {@code blurDp}; null at 0 or while not baked. */
+        @Nullable Bitmap frame(int blurDp);
+        boolean crossfade(int blurDp);
+        /** The tint colour a float wears: the Tint's mix over the surface at the Windows Opacity. */
+        int tintColour(@NonNull TerlGlass.Worn windows);
+        @Nullable Drawable grainLayer(int percent);
+    }
+
+    @NonNull private final PaneSurfaceStyle mBase;
+    @NonNull private final Source mSource;
+
+    public HomeFloatStyle(@NonNull PaneSurfaceStyle base, @NonNull Source source) {
+        mBase = base;
+        mSource = source;
+    }
+
+    @Override public boolean isPaneGlassActive() {
+        return HomeFloatGlass.wearsGlass(mBase.isPaneGlassActive(), mSource.windows() != null,
+            mSource.wallpaperMode());
+    }
+
+    @Nullable @Override public Bitmap paneGlassBlurFrame() {
+        TerlGlass.Worn w = mSource.windows();
+        return w == null ? mBase.paneGlassBlurFrame() : mSource.frame(HomeFloatGlass.blurDp(w, 0));
+    }
+
+    @Override public boolean paneGlassCrossfade() {
+        TerlGlass.Worn w = mSource.windows();
+        return w == null ? mBase.paneGlassCrossfade() : mSource.crossfade(HomeFloatGlass.blurDp(w, 0));
+    }
+
+    @Override public int paneGlassTintColor() {
+        TerlGlass.Worn w = mSource.windows();
+        return w == null ? mBase.paneGlassTintColor() : mSource.tintColour(w);
+    }
+
+    @Override public int paneGlassGrainStrength() {
+        return HomeFloatGlass.grainPercent(mSource.windows(), mBase.paneGlassGrainStrength());
+    }
+
+    @Nullable @Override public Drawable paneGlassGrainLayer() {
+        TerlGlass.Worn w = mSource.windows();
+        return w == null ? mBase.paneGlassGrainLayer() : mSource.grainLayer(HomeFloatGlass.grainPercent(w, 0));
+    }
+
+    @NonNull @Override public PaneSurfaceStyle forHomeFloat() { return this; }
+
+    // Everything below is the base's.
+    @Override public boolean paneBorderEnabled() { return mBase.paneBorderEnabled(); }
+    @NonNull @Override public Rect paneGlassBlurFrameRect() { return mBase.paneGlassBlurFrameRect(); }
+    @Nullable @Override public ColorFilter paneGlassFrostFilter() { return mBase.paneGlassFrostFilter(); }
+    @Override public int paneGlassVeil(@NonNull Rect r) { return mBase.paneGlassVeil(r); }
+    @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) { return mBase.paneGlassVeil(r, key); }
+    @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return mBase.paneGlassEvenOut(r); }
+    @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
+        return mBase.paneGlassEvenOut(r, key);
+    }
+    @Override public void paneGlassPark(@NonNull Object key, boolean parked) { mBase.paneGlassPark(key, parked); }
+    @Override public void paneGlassForget(@NonNull Object key) { mBase.paneGlassForget(key); }
+    @Override public int paneGlassGeneration() { return mBase.paneGlassGeneration(); }
+    @Nullable @Override public Drawable paneGlassRim(float radiusPx) { return mBase.paneGlassRim(radiusPx); }
+    @Nullable @Override public Drawable paneRimDrawable(float radiusPx) { return mBase.paneRimDrawable(radiusPx); }
+    @Override public boolean paneDocked() { return mBase.paneDocked(); }
+    @Override public boolean paneOpeningLine() { return mBase.paneOpeningLine(); }
+    @Override public boolean paneAttentionPulses() { return mBase.paneAttentionPulses(); }
+    @Override public boolean paneGlassRimWanted() { return mBase.paneGlassRimWanted(); }
+    @Override public float paneGlassCornerRadiusPx() { return mBase.paneGlassCornerRadiusPx(); }
+    @Override public int paneCornerRadiusDp() { return mBase.paneCornerRadiusDp(); }
+    @Override public int paneGapDp() { return mBase.paneGapDp(); }
+    @Nullable @Override public Bitmap wallBehindFrame() { return mBase.wallBehindFrame(); }
+    @Override public int wallBehindColor() { return mBase.wallBehindColor(); }
+    @Nullable @Override public WallpaperParallax wallpaperParallax() { return mBase.wallpaperParallax(); }
+    @Nullable @Override public GlassRefraction.Look paneGlassRefraction() { return mBase.paneGlassRefraction(); }
+    @Nullable @Override public Bitmap paneGlassClearFrame() { return mBase.paneGlassClearFrame(); }
+    @Nullable @Override public LookGlassStyle lookGlass() { return mBase.lookGlass(); }
+}

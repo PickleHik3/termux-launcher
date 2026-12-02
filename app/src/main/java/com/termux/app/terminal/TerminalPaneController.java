@@ -591,6 +591,8 @@ public class TerminalPaneController {
 
     private final Host mHost;
     @Nullable private PaneSurfaceStyle mSurfaceStyle;
+    /** {@link PaneSurfaceStyle#forHomeFloat} of {@link #mSurfaceStyle}: what a Home float is dressed with. */
+    @Nullable private PaneSurfaceStyle mHomeFloatStyle;
     private final FrameLayout mHostView;
     private final LayoutInflater mInflater;
 
@@ -4126,6 +4128,17 @@ public class TerminalPaneController {
         mWindowFloatGlass = glass;
     }
 
+    /** The style a Home float is dressed with: Terl's Windows look under Terl, else the terminal's. */
+    @Nullable
+    private PaneSurfaceStyle homeFloatStyle() {
+        return mHomeFloatStyle != null ? mHomeFloatStyle : mSurfaceStyle;
+    }
+
+    private boolean isHomeFloatSession(@NonNull TerminalSession session) {
+        for (Leaf leaf : mHomeFloatContainers.keySet()) if (leaf.session == session) return true;
+        return false;
+    }
+
     @Nullable
     private FloatGlass floatGlassOf(@NonNull FloatingPaneContainer container) {
         return container.mIsHomeFloat ? mHomeFloatGlass : mWindowFloatGlass;
@@ -6444,6 +6457,7 @@ public class TerminalPaneController {
      */
     public void setSurfaceStyle(@Nullable PaneSurfaceStyle style) {
         mSurfaceStyle = style;
+        mHomeFloatStyle = style == null ? null : style.forHomeFloat();
         applyPaneGlass();
     }
 
@@ -6557,7 +6571,8 @@ public class TerminalPaneController {
                 if (backdrop.getVisibility() != View.GONE) backdrop.setVisibility(View.GONE);
                 continue;
             }
-            if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
+            PaneSurfaceStyle style = isHomeFloatSession(entry.getKey()) ? homeFloatStyle() : mSurfaceStyle;
+            if (!PaneGlass.apply(style, frame, backdrop, radiusPx, true))
                 releasePanePlank(frame);
         }
         // A float's titlebar is cut from the same glass as its pane, in the same pass; and its
@@ -6567,7 +6582,7 @@ public class TerminalPaneController {
             syncFloatLiveGlass(container);
         }
         for (FloatingPaneContainer container : mHomeFloatContainers.values()) {
-            container.titlebar().dress(mSurfaceStyle, radiusPx);
+            container.titlebar().dress(homeFloatStyle(), radiusPx);
             syncFloatLiveGlass(container);
         }
         // The corner tab is cut from the same glass as the pane it grows out of, and re-dressed
@@ -8798,7 +8813,7 @@ public class TerminalPaneController {
                     }
                 });
             mTitlebar.setMaximised(FloatTitlebarPolicy.isMaximised(leaf.floatRestoreFrac));
-            mTitlebar.dress(mSurfaceStyle, paneRadiusPx());
+            mTitlebar.dress(mIsHomeFloat ? homeFloatStyle() : mSurfaceStyle, paneRadiusPx());
             addView(mTitlebar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(FloatTitlebarPolicy.HEIGHT_DP)));
         }

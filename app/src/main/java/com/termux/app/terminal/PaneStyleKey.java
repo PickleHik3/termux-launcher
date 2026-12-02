@@ -37,6 +37,11 @@ public final class PaneStyleKey {
     @Nullable private final Bitmap mClearFrame;
     /** The Look's glass the widgets wear ({@link PaneSurfaceStyle#lookGlass}), or null. */
     @Nullable private final Object mLookGlass;
+    /** What a Home float is dressed with ({@link PaneSurfaceStyle#forHomeFloat}); the same as above off Terl. */
+    private final boolean mFloatGlass;
+    @Nullable private final Bitmap mFloatFrame;
+    private final int mFloatTint;
+    private final int mFloatGrainStrength;
 
     private PaneStyleKey(@NonNull PaneSurfaceStyle style) {
         mGlass = style.isPaneGlassActive();
@@ -57,6 +62,11 @@ public final class PaneStyleKey {
         mClearFrame = style.paneGlassClearFrame();
         com.termux.app.chrome.LookGlassStyle look = style.lookGlass();
         mLookGlass = look == null ? null : look.key();
+        PaneSurfaceStyle floats = style.forHomeFloat();
+        mFloatGlass = floats.isPaneGlassActive();
+        mFloatFrame = floats.paneGlassBlurFrame();
+        mFloatTint = floats.paneGlassTintColor();
+        mFloatGrainStrength = floats.paneGlassGrainStrength();
     }
 
     @NonNull
@@ -67,7 +77,8 @@ public final class PaneStyleKey {
     private static final String[] FIELDS = {
         "glass", "border", "frame", "frameRect", "frostFilter", "tint", "rim", "openingLine",
         "grainStrength", "cornerRadiusPx", "cornerRadiusDp", "gapDp", "wallBehind",
-        "wallBehindColor", "refraction", "clearFrame", "lookGlass"
+        "wallBehindColor", "refraction", "clearFrame", "lookGlass", "floatGlass", "floatFrame",
+        "floatTint", "floatGrain"
     };
     private static final int WALL_GROUND = 13;
 
@@ -90,7 +101,11 @@ public final class PaneStyleKey {
             case 13: return mWallBehindColor == that.mWallBehindColor;
             case 14: return Objects.equals(mRefraction, that.mRefraction);
             case 15: return mClearFrame == that.mClearFrame;
-            default: return Objects.equals(mLookGlass, that.mLookGlass);
+            case 16: return Objects.equals(mLookGlass, that.mLookGlass);
+            case 17: return mFloatGlass == that.mFloatGlass;
+            case 18: return mFloatFrame == that.mFloatFrame;
+            case 19: return mFloatTint == that.mFloatTint;
+            default: return mFloatGrainStrength == that.mFloatGrainStrength;
         }
     }
 
@@ -135,6 +150,7 @@ public final class PaneStyleKey {
         return Objects.hash(mGlass, mBorder, System.identityHashCode(mFrame), mFrameRect,
             System.identityHashCode(mFrostFilter), mTint, mRim, mOpeningLine, mGrainStrength, mCornerRadiusPx,
             mCornerRadiusDp, mGapDp, System.identityHashCode(mWallBehind), mWallBehindColor,
-            mRefraction, System.identityHashCode(mClearFrame), mLookGlass);
+            mRefraction, System.identityHashCode(mClearFrame), mLookGlass, mFloatGlass,
+            System.identityHashCode(mFloatFrame), mFloatTint, mFloatGrainStrength);
     }
 }
