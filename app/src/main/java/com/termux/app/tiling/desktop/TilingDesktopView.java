@@ -2505,7 +2505,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         // One last redraw clears the glow when the finger leaves the band.
         invalidate();
-        if (mEdgePan.edge() != NavigationEdgePan.Edge.NONE) scheduleEdgeFrame();
+        // An armed end bay has nothing more to wait for: a move out of the band ticks again.
+        boolean armed = mEndBay && mEdgePan.edge() == NavigationEdgePan.Edge.RIGHT;
+        if (mEdgePan.edge() != NavigationEdgePan.Edge.NONE && !armed) scheduleEdgeFrame();
     }
 
     /** The edges a carry may cross: the row's left end back, its right end (a new bay past it), the places above (never Home) and below (a new Workspace waits there). */
@@ -4106,6 +4108,40 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A committed move's offset waits for the new margins' layout to go, so nothing jumps. */
         private boolean mSettleTranslation;
 
+        /**
+         * The Float's ground: solid under its content, and under the titlebar (which sits in a margin
+         * outside the content) the window's glass colour, so the bar wears the window's glass.
+         */
+        private final class Backing extends Drawable {
+            private final Paint mPaint = new Paint();
+
+            @Override public void draw(@NonNull Canvas canvas) {
+                Rect b = getBounds();
+                float bar = titleBarPx();
+                boolean atBottom = mBar != null && mBar.atBottom();
+                float top = atBottom ? b.bottom - bar : b.top;
+                // Solid ground under the content, the window's glass alone under the bar.
+                mPaint.setColor(mGroundColor);
+                if (atBottom) canvas.drawRect(b.left, b.top, b.right, top, mPaint);
+                else canvas.drawRect(b.left, b.top + bar, b.right, b.bottom, mPaint);
+                if (bar <= 0f) return;
+                mPaint.setColor(barBackingColour());
+                canvas.drawRect(b.left, top, b.right, top + bar, mPaint);
+            }
+
+            @Override public void setAlpha(int alpha) { }
+            @Override public void setColorFilter(@Nullable android.graphics.ColorFilter filter) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        }
+
+        @NonNull private final Backing mBacking = new Backing();
+
+        /** The glass colour under the titlebar: the window's surface tint at the window's glass alpha. */
+        int barBackingColour() {
+            return androidx.core.graphics.ColorUtils.setAlphaComponent(windowTint(this),
+                WindowLook.glassAlpha(mLook.glassOpacity()));
+        }
+
         FloatFrame(@NonNull Context context, long windowId) {
             super(context);
             mWindowId = windowId;
@@ -4116,9 +4152,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             });
             setClipToOutline(true);
-            GradientDrawable ground = new GradientDrawable();
-            ground.setColor(mGroundColor);
-            setBackground(ground);
+            setBackground(mBacking);
             mRim.setCornerRadius(radius);
             mRim.setColor(Color.TRANSPARENT);
             setForeground(mRim);
@@ -4335,11 +4369,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A hold on the titlebar that has not moved: its name is renamed. */
         private void onBarHold() {
             if (!mDownOnBar || mDragging || mDrag == DRAG_NONE) return;
-            // A hold on the pill is declined and stays a press: its release opens the controls.
             if (mBar.holdAt(mDownX)) {
                 mDownOnBar = false;
                 endDrag();
                 offsetBy(0f, 0f);
+            } else if (mBar.tapAt(mDownX)) {
+                // A still press on the pill opens the controls now; the release does not reopen them
+                // and a move after it does not carry.
+                mDownOnBar = false;
+                mDownOnPill = false;
             }
         }
 

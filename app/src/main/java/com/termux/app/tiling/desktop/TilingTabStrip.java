@@ -768,6 +768,12 @@ final class TilingTabStrip {
     /** A long press: a name (a tab's or a sole window's) is renamed. */
     private void onHold() {
         if (mHeld || mMoved) return;
+        if (mDownOn == ON_PILL) {
+            // A still press on the pill opens its controls at the timeout; the release and later moves leave them be.
+            mHeld = true;
+            showButtons();
+            return;
+        }
         long window = TilingStack.NO_WINDOW;
         if (mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()) window = mTabs.get(mDownIndex).windowId;
         else if (mDownOn == ON_GRIP && sole()) window = mShown;
@@ -796,7 +802,7 @@ final class TilingTabStrip {
                     ? mTabs.get(mDownIndex).windowId : TilingStack.NO_WINDOW;
                 mDownScroll = mScroll;
                 mFingerX = mDownX;
-                if (mDownOn == ON_TAB || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
+                if (mDownOn == ON_TAB || mDownOn == ON_PILL || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {

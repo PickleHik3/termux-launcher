@@ -4345,6 +4345,89 @@ public class TilingDesktopTest {
             below.top + below.dy + below.clipTop, 0.01f);
     }
 
+    @Test public void floatTitlebarSharesWindowGlass() {
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        int colour = floating.barBackingColour();
+        assertEquals("the window's glass alpha, not the solid ground", WindowLook.glassAlpha(
+            WindowLook.DEFAULT.glassOpacity()), colour >>> 24);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(floating.getWidth(),
+            floating.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        floating.getBackground().setBounds(0, 0, floating.getWidth(), floating.getHeight());
+        floating.getBackground().draw(new android.graphics.Canvas(bitmap));
+        int inBar = bitmap.getPixel(floating.getWidth() / 2, 2);
+        assertEquals("the bar's band wears the glass colour", colour, inBar);
+    }
+
+    @Test public void floatPillHoldOpensControlsBeforeRelease() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.toggleFrontFloat();
+        desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        TitleBar.Box pill = floating.mBar.pillBox();
+        float x = left(floating) + pill.centerX();
+        float y = top(floating) + pill.centerY();
+        long now = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 100L));
+        assertTrue("open at the timeout, finger still down", floating.mBar.buttonsShowing());
+        floating.mBar.dismissButtons();
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), x - 80f, y + 80f);
+        assertFalse("a move after it carries nothing", desktop.isNavigating());
+        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x - 80f, y + 80f);
+        idle();
+        assertFalse("the release does not reopen them", floating.mBar.buttonsShowing());
+    }
+
+    @Test public void tilePillHoldOpensControlsBeforeRelease() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.WindowFrame top = frame(desktop, 1);
+        TitleBar.Box pill = top.mTabBar.pillBox();
+        int[] at = inRoot(top);
+        float x = at[0] + pill.centerX();
+        float y = at[1] + pill.centerY();
+        long now = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, x, y);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 100L));
+        assertTrue("open at the timeout, finger still down", top.mTabBar.buttonsShowing());
+        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x, y);
+        idle();
+    }
+
+    @Test public void armedEndBayStopsEdgeTicks() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        float[] from = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(),
+            view(desktop).getWidth() - 2f, 600f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
+
+        assertEquals("armed", Boolean.TRUE, fieldOf(view(desktop), "mEndBay"));
+        assertEquals("no tick waits behind an armed bay", Boolean.FALSE, fieldOf(view(desktop), "mEdgeFrameQueued"));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200L));
+        assertEquals("moving out of the band clears it", Boolean.FALSE, fieldOf(view(desktop), "mEndBay"));
+        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), from[0], from[1]);
+        idle();
+    }
+
     private static java.util.Set<String> actionLabels(@NonNull View view) {
         java.util.Set<String> out = new java.util.HashSet<>();
         for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat a
