@@ -310,8 +310,8 @@ public final class ItemMigration {
                 .title(HomeFolderPolicy.name(folder.optString("name", ""),
                     HomeFolderPolicy.DEFAULT_NAME))
                 .options(options).extras(extras));
-            int folderSlot = fresh.size() - 1; // set by keep? no: Home folders are kept, members fresh
-            folderSlot = -1;
+            // The folder keeps its stored id, so its members name it directly (no fresh slot).
+            int folderSlot = -1;
             for (int rank = 0; rank < readable.size(); rank++) {
                 JSONObject member = readable.get(rank);
                 Set<String> memberUsed = new HashSet<>(HOME_APP_KEYS);
@@ -514,25 +514,37 @@ public final class ItemMigration {
             }
         }
 
-        /** Every id Home's store names (records, shelved layouts), so fresh ids never collide. */
+        /**
+         * Every id Home's store names (records, the pending add, shelved layouts and the row
+         * snapshots), so fresh ids never collide with one, now or when a shelf comes back.
+         */
         private void noteLowest(@NonNull JSONObject root) {
-            JSONArray records = root.optJSONArray("records");
-            for (int i = 0; records != null && i < records.length(); i++) {
-                JSONObject record = records.optJSONObject(i);
-                if (record != null && record.opt("id") instanceof Number) {
-                    lowest = Math.min(lowest, record.optInt("id"));
-                }
+            noteIds(root.optJSONArray("records"));
+            JSONObject pending = root.optJSONObject("pending");
+            if (pending != null && pending.opt("id") instanceof Number) {
+                lowest = Math.min(lowest, pending.optInt("id"));
             }
             JSONObject layouts = root.optJSONObject("layouts");
-            if (layouts == null) return;
-            for (String key : keysOf(layouts)) {
-                JSONObject layout = layouts.optJSONObject(key);
-                JSONArray cells = layout == null ? null : layout.optJSONArray("cells");
-                for (int i = 0; cells != null && i < cells.length(); i++) {
-                    JSONObject cell = cells.optJSONObject(i);
-                    if (cell != null && cell.opt("id") instanceof Number) {
-                        lowest = Math.min(lowest, cell.optInt("id"));
-                    }
+            for (String key : layouts == null ? Collections.<String>emptyList() : keysOf(layouts)) {
+                noteLayout(layouts.optJSONObject(key));
+            }
+            for (String key : Arrays.asList("rowSnapshot", "capSnapshot")) {
+                JSONObject snapshot = root.optJSONObject(key);
+                if (snapshot == null) continue;
+                noteLayout(snapshot.optJSONObject("before"));
+                noteLayout(snapshot.optJSONObject("after"));
+            }
+        }
+
+        private void noteLayout(@Nullable JSONObject layout) {
+            if (layout != null) noteIds(layout.optJSONArray("cells"));
+        }
+
+        private void noteIds(@Nullable JSONArray entries) {
+            for (int i = 0; entries != null && i < entries.length(); i++) {
+                JSONObject entry = entries.optJSONObject(i);
+                if (entry != null && entry.opt("id") instanceof Number) {
+                    lowest = Math.min(lowest, entry.optInt("id"));
                 }
             }
         }
