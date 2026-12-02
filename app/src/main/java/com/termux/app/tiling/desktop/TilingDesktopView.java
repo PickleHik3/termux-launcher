@@ -3478,7 +3478,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
             }
-            if (hasTabBar()) mTabBar.draw(canvas);
+            if (hasTabBar()) {
+                float shift = titleBarShiftPx();
+                if (shift == 0f) {
+                    mTabBar.draw(canvas);
+                } else {
+                    int saved = canvas.save();
+                    canvas.translate(0f, shift);
+                    mTabBar.draw(canvas);
+                    canvas.restoreToCount(saved);
+                }
+            }
             drawStateMark(canvas);
         }
 
@@ -3650,6 +3660,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 com.google.android.material.color.MaterialColors.getColor(this,
                     com.google.android.material.R.attr.colorSurface, Color.BLACK),
                 WindowLook.glassAlpha(mLook.glassOpacity()));
+        }
+
+        /**
+         * How far a bottom titlebar is drawn off its laid-out place so it stays flush with the frame's
+         * shown bottom edge while a gap drag changes the box without a layout; 0 at rest and for a top bar.
+         */
+        float titleBarShiftPx() {
+            return hasTabBar() && mTabBar.atBottom() ? shownHeight() - getHeight() : 0f;
         }
 
         /** The width the frame is shown at: its drag box's while a gap drags, else its own. */

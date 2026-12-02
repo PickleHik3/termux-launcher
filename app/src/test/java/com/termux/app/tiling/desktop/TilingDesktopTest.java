@@ -2586,6 +2586,27 @@ public class TilingDesktopTest {
         assertTrue("the torn tab stands in a new bay right of the group it left", landed[0] >= stayed[0] + stayed[2]);
     }
 
+    @Test public void bottomTitlebarsFollowVerticalGapDrag() {
+        TilingDesktop desktop = twoRows();
+        view(desktop).setLook(titleBarLook(true));
+        idle();
+        TilingDesktopView.WindowFrame tile = frame(desktop, 1);
+        assertTrue(tile.mTabBar.atBottom());
+        assertEquals("at rest the bar stands where it was laid out", 0f, tile.titleBarShiftPx(), 0f);
+
+        tile.setDragBox(0f, 0f, tile.getWidth(), tile.getHeight() - 120f);
+        assertEquals("the bar is drawn flush with the shortened box", -120f, tile.titleBarShiftPx(), 0.01f);
+        tile.setDragBox(0f, 0f, tile.getWidth(), tile.getHeight() + 80f);
+        assertEquals("and with the grown one", 80f, tile.titleBarShiftPx(), 0.01f);
+        tile.clearDragBox();
+        assertEquals(0f, tile.titleBarShiftPx(), 0f);
+
+        view(desktop).setLook(titleBarLook(false));
+        idle();
+        tile.setDragBox(0f, 0f, tile.getWidth(), tile.getHeight() - 120f);
+        assertEquals("a top bar needs no shift", 0f, tile.titleBarShiftPx(), 0f);
+    }
+
     @Test public void endBayDwellDoesNotOverrideAnInwardRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
