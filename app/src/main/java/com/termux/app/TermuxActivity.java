@@ -3204,17 +3204,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public boolean dispatchTouchEvent(MotionEvent ev) {
         Trace.beginSection("Touch.dispatch");
         try {
+            // A press on a popup in the layer, or anywhere while a modal one is up, is the popups'
+            // whole stream, ahead of every window-level claim below (LayerPopups).
+            boolean popupClaimed = mLayerPopupStream.claims(getWindow().peekDecorView(), ev);
             // A display that comes up after the user has started doing something does not pull
             // them over to it (Start in = Display).
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 mStartOnDisplayPending = false;
                 if (mLayeredPhoto != null) mLayeredPhoto.noteTouch();
                 // A raised control bar (full screen, #426) drops back on a touch outside it.
-                if (mControlBar != null) mControlBar.onWindowTouchDown(ev.getRawX(), ev.getRawY());
+                // A press on a popup card is not a touch outside the bar.
+                if (mControlBar != null && !popupClaimed) mControlBar.onWindowTouchDown(ev.getRawX(), ev.getRawY());
             }
-            // A press on a popup in the layer, or anywhere while a modal one is up, is the popups'
-            // whole stream, ahead of every window-level claim below (LayerPopups).
-            if (mLayerPopupStream.claims(getWindow().peekDecorView(), ev)) return super.dispatchTouchEvent(ev);
+            if (popupClaimed) return super.dispatchTouchEvent(ev);
             // Maximised, a swipe from the top or the bottom edge is the system's (and brings the
             // row back from the top): none of it reaches the window under the edge.
             if (mTermuxActivityRootView != null && mMaximise.onWindowTouch(ev.getActionMasked(),
