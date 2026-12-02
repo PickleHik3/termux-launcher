@@ -395,7 +395,7 @@ public final class SuggestionBarView extends GridLayout
         @Override public int textColor() { return resolveLauncherTextColor(); }
         @Override public int selectedTextColor() { return resolveLauncherSelectedTextColor(); }
         @Override public int opacityPercent() {
-            com.termux.app.chrome.ElementGlass sheets = sheetsGlass();
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? appBarOpacity : sheets.opacityPercent;
         }
         // Blur runs where the wallpaper blurs and Global's Frost stop is above 0 (ADR 0031).
@@ -404,20 +404,29 @@ public final class SuggestionBarView extends GridLayout
         }
         @Override public int blurRadiusDp() {
             if (!wallpaperBlurs) return 0;
-            com.termux.app.chrome.ElementGlass sheets = sheetsGlass();
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? hostBlurRadiusDp : sheets.blurDp;
         }
         @Override public int grainPercent() {
-            com.termux.app.chrome.ElementGlass sheets = sheetsGlass();
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? 0 : sheets.grainPercent;
+        }
+        // Under Terl the menu's plate also carries Terl's Tint colour at its amount.
+        @Override public int plateTint(int tintBase) {
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            if (sheets == null) return tintBase;
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
+            return sheets.tinted(getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
+                com.google.android.material.color.MaterialColors.getColor(getContext(),
+                    androidx.appcompat.R.attr.colorPrimary, tintBase));
         }
     };
 
     /** Global's glass at the sheets' opacity floor, which the menus wear; null without a store. */
     @androidx.annotation.Nullable
-    private com.termux.app.chrome.ElementGlass sheetsGlass() {
+    private com.termux.app.chrome.SheetLook.Look sheetsGlass() {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
-        return preferences == null ? null : com.termux.app.chrome.SheetGlass.of(preferences);
+        return preferences == null ? null : com.termux.app.chrome.SheetLook.sheets(preferences);
     }
     private final MenuRowFactory menuRows = new MenuRowFactory(getContext(), menuTheme);
 
