@@ -36,7 +36,8 @@ final class CommandPaletteStrip {
      */
     static final Set<String> EXCLUDED_TOOLS = Collections.unmodifiableSet(new HashSet<>(
         java.util.Arrays.asList(LauncherToolRegistry.TOOL_TERMINAL_SEARCH_SCROLLBACK,
-            LauncherToolRegistry.TOOL_WINDOW_SELECT, CommandPalettePlaceRows.TOOL_FOCUS_WINDOW)));
+            LauncherToolRegistry.TOOL_WINDOW_SELECT, CommandPalettePlaceRows.TOOL_FOCUS_WINDOW,
+            CommandPalettePlaceRows.TOOL_RESTORE_FLOAT)));
 
     private CommandPaletteStrip() {
     }

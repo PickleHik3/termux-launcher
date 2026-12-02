@@ -18,8 +18,8 @@ import java.util.List;
 
 /**
  * The palette's rows that depend on the place in front, read from {@link CommandPaletteTerlHost}
- * on every open: Home's own rows while Home is in front, and a jump row per open window of the
- * Terl desktop. Off Terl Home is v1's wall, so its rows also reach the Terminal page and the Home
+ * on every open: Home's own rows while Home is in front, and a jump row per open window: the Terl
+ * desktop's, or on v1's wall the current session's windows and its Home floats. Off Terl Home is v1's wall, so its rows also reach the Terminal page and the Home
  * floats; under Terl those are windows, which the jump rows and the registry's window rows cover.
  *
  * <p>These rows run through the host, under {@code home.*} and {@code palette.window} names the
@@ -39,6 +39,8 @@ public final class CommandPalettePlaceRows {
     static final String TOOL_ADD_WIDGET = "home.add_widget";
     /** A window's jump row; carries {@code window_id}. */
     static final String TOOL_FOCUS_WINDOW = "palette.window";
+    /** A v1 Home float's jump row; carries {@code window_id}. */
+    static final String TOOL_RESTORE_FLOAT = "home.restore_float";
 
     private CommandPalettePlaceRows() {
     }
@@ -68,14 +70,29 @@ public final class CommandPalettePlaceRows {
         }
         for (CommandPaletteTerlHost.Window window : host.windows()) {
             JSONObject arguments = new JSONObject();
-            try {
-                arguments.put("window_id", window.id);
-            } catch (JSONException ignored) {
+            switch (window.kind) {
+                case SESSION:
+                    put(arguments, "index", window.place);
+                    out.add(row(LauncherToolRegistry.TOOL_WINDOW_SELECT, window.title,
+                        context.getString(window.focused ? R.string.palette_jump_window_current
+                            : R.string.palette_jump_window, window.workspace),
+                        arguments, CATEGORY_WINDOWS));
+                    break;
+                case HOME_FLOAT:
+                    put(arguments, "window_id", window.id);
+                    out.add(row(TOOL_RESTORE_FLOAT, window.title,
+                        window.place >= 0
+                            ? context.getString(R.string.palette_jump_float_page, window.place + 1)
+                            : context.getString(R.string.palette_jump_float),
+                        arguments, CATEGORY_WINDOWS));
+                    break;
+                default:
+                    put(arguments, "window_id", window.id);
+                    out.add(row(TOOL_FOCUS_WINDOW, window.title,
+                        context.getString(window.focused ? R.string.palette_window_row_current
+                            : R.string.palette_window_row, window.workspace),
+                        arguments, CATEGORY_WINDOWS));
             }
-            out.add(row(TOOL_FOCUS_WINDOW, window.title,
-                context.getString(window.focused ? R.string.palette_window_row_current
-                    : R.string.palette_window_row, window.workspace),
-                arguments, CATEGORY_WINDOWS));
         }
         return out;
     }
@@ -120,12 +137,24 @@ public final class CommandPalettePlaceRows {
             case TOOL_MINIMISE_FLOATS: host.minimiseAllFloats(); return true;
             case TOOL_RESTORE_FLOATS: host.restoreFloats(); return true;
             case TOOL_ADD_WIDGET: host.addWidget(); return true;
+            case TOOL_RESTORE_FLOAT: {
+                long id = entry.arguments == null ? -1 : entry.arguments.optLong("window_id", -1);
+                if (id >= 0) host.restoreFloat(id);
+                return true;
+            }
             case TOOL_FOCUS_WINDOW: {
                 long id = entry.arguments == null ? -1 : entry.arguments.optLong("window_id", -1);
                 if (id >= 0) host.focusWindow(id);
                 return true;
             }
             default: return false;
+        }
+    }
+
+    private static void put(@NonNull JSONObject arguments, @NonNull String key, long value) {
+        try {
+            arguments.put(key, value);
+        } catch (JSONException ignored) {
         }
     }
 

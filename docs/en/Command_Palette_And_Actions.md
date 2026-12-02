@@ -56,8 +56,9 @@ has **Open terminal here** (a [Home float](Panes_Windows_And_Sessions.md#home-fl
 page), **Go to Terminal**, **Minimise all floats** and **Restore floats**. Actions that work on a
 terminal pane (its text, splits, clipboard and mouse mode) show only while a terminal is in front.
 
-With the tiling desktop on, **Windows** lists every open window by name with its Workspace: pick
-one to go to it.
+**Windows** lists every open window by name: with the tiling desktop on, each with its Workspace;
+without it, the windows of the current session, and each Home float with its page. Pick one to go
+to it.
 
 The shorter **Terminal actions** sheet (`Ctrl+Alt+M`, or hold the terminal and tap **More**) has
 **Command palette**, **Select URL**, **Share transcript**, **Appearance**, **Wallpaper** (pick a

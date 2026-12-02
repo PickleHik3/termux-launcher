@@ -2702,6 +2702,11 @@
     <string name="palette_home_restore_floats">Restore floats</string>
     <string name="palette_home_restore_floats_hint">Bring back every minimised floating terminal</string>
     <string name="palette_home_add_widget_hint">Place a widget on this page</string>
+    <string name="palette_jump_window_unnamed">Window %1$d</string>
+    <string name="palette_jump_window">Window %1$d</string>
+    <string name="palette_jump_window_current">Window %1$d · current</string>
+    <string name="palette_jump_float">Float</string>
+    <string name="palette_jump_float_page">Float · page %1$d</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · in front</string>
     <string name="palette_window_shell">Terminal</string>
