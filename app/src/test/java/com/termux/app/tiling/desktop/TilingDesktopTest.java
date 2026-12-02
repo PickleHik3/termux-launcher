@@ -2533,6 +2533,30 @@ public class TilingDesktopTest {
             (Long) fieldOf(view(desktop), "mCarried"));
     }
 
+    @Test public void tilePillFirstMoveToEdgeStartsDwell() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, 2);
+        TitleBar.Box pill = top.mTabBar.pillBox();
+        int[] at = inRoot(top);
+        float x = at[0] + pill.centerX();
+        float y = at[1] + pill.centerY();
+        float before = (Float) fieldOf(view(desktop), "mPosition");
+        long t0 = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        // The first move past slop lands in the bottom edge band; the finger then holds still.
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x, view(desktop).getHeight() - 2f);
+        assertTrue("the lift began a carry", desktop.isNavigating());
+        assertEquals("the carry starts where the finger is", view(desktop).getHeight() - 2f,
+            (Float) fieldOf(view(desktop), "mCarryY"), 1f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(9000L));
+
+        assertTrue("the dwell at the edge moved the place on", (Float) fieldOf(view(desktop), "mPosition") > before);
+    }
+
     @Test public void endBayDwellDoesNotOverrideAnInwardRelease() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

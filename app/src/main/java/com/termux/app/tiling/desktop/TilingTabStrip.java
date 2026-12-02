@@ -237,8 +237,6 @@ final class TilingTabStrip {
     private final int mHoldMs;
     private float mDownX;
     private float mDownY;
-    private float mDownRawX;
-    private float mDownRawY;
     private int mDownOn = ON_NOTHING;
     private int mDownIndex = -1;
     /** A tab sliding along its row: its offset along it and across it, px. */
@@ -788,8 +786,6 @@ final class TilingTabStrip {
             case MotionEvent.ACTION_DOWN: {
                 mDownX = ev.getX();
                 mDownY = ev.getY();
-                mDownRawX = ev.getRawX();
-                mDownRawY = ev.getRawY();
                 mSliding = false;
                 mSlideDx = 0f;
                 mSlideDy = 0f;
@@ -816,7 +812,7 @@ final class TilingTabStrip {
                     if (mDownOn != ON_TAB) {
                         // The pill, a sole window's name or a group's free bar: the window comes up at once.
                         mHeld = true;
-                        mListener.onGripHeld(mShown, mDownRawX, mDownRawY);
+                        mListener.onGripHeld(mShown, ev.getRawX(), ev.getRawY());
                         mHost.invalidate();
                         return true;
                     }
