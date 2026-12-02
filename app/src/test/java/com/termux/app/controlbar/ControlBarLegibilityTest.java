@@ -152,6 +152,12 @@ public class ControlBarLegibilityTest {
                 (l, t, r, b) -> PALE));
     }
 
+    @Test public void aNewTintHueAtTheSameAmountIsANewLook() {
+        int primary = ControlBarLegibility.look(60, 20, 35, 0xFF3366CC);
+        assertNotEquals(primary, ControlBarLegibility.look(60, 20, 35, 0xFFCC6633));
+        assertEquals(primary, ControlBarLegibility.look(60, 20, 35, 0xFF3366CC));
+    }
+
     private static double luminance(int color) {
         return 0.2126 * Color.red(color) + 0.7152 * Color.green(color) + 0.0722 * Color.blue(color);
     }

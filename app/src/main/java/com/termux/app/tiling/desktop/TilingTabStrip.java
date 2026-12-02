@@ -113,7 +113,7 @@ final class TilingTabStrip {
     /** Every capsule's 1dp edge, an alpha of the ink. */
     static final int EDGE_ALPHA = 0x40;
     /** The edge as a share of the ground at full opacity (0xD9 before the look), so it thins with the ground. */
-    private static final float EDGE_OF_GROUND = EDGE_ALPHA / 217f;
+    private static final float EDGE_OF_GROUND = EDGE_ALPHA / (float) CAPSULE_SURFACE_ALPHA;
     static final float EDGE_DP = 1f;
     /** Another tab's label, as an alpha of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;

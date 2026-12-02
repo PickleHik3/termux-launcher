@@ -16,8 +16,8 @@ public class AppearanceDoorMapTest {
         assertEquals(EditModeController.Card.WINDOWS, AppearanceDoorMap.cardFor(EditorCard.TERMINAL));
     }
 
-    @Test public void homeAndNoCardOpenGlobal() {
-        assertEquals(EditModeController.Card.GLOBAL, AppearanceDoorMap.cardFor(EditorCard.HOME));
+    @Test public void homeLeadsToTheHomeCardAndNoCardOpensGlobal() {
+        assertEquals(EditModeController.Card.HOME, AppearanceDoorMap.cardFor(EditorCard.HOME));
         assertEquals(EditModeController.Card.GLOBAL, AppearanceDoorMap.cardFor(null));
     }
 }

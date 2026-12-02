@@ -16333,7 +16333,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .forName(door, com.termux.app.surfaces.EditorDoor.SECTION_INTENT)
             .log(com.termux.app.surfaces.EditorCard.forKey(initialSection));
         // A shader door: the picker comes up and its live host opens that shader's editor.
-        if (com.termux.app.chrome.wallpaper.ShaderEditorRequest.send(shader)) resumeWallpaper(null);
+        if (com.termux.app.chrome.wallpaper.ShaderEditorRequest.send(shader)) openWallpaperDoor(false);
         else openAppearanceSurface(initialSection, null, null);
         // A Settings row's door: closing the editor goes back to Settings.
         if (fromSettings) mAppearanceFromSettings = true;
@@ -16426,7 +16426,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 break;
             case WALLPAPER:
-                resumeWallpaper(null);
+                openWallpaperDoor(true);
                 break;
             case SETTINGS:
             default:
@@ -26848,6 +26848,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         else open.run();
     }
 
+    /** A Wallpaper door: the picker, or under Terl edit mode's Wallpaper card ({@link WallpaperDoorPlan}). */
+    private void openWallpaperDoor(boolean picksPicture) {
+        com.termux.app.editmode.WallpaperDoorPlan.Action action =
+            com.termux.app.editmode.WallpaperDoorPlan.of(isTerlDesktopOn(), picksPicture);
+        if (action == com.termux.app.editmode.WallpaperDoorPlan.Action.PICKER) {
+            resumeWallpaper(null);
+            return;
+        }
+        mAppearanceFromSettings = false;
+        View root = findViewById(R.id.activity_termux_root_view);
+        Runnable open = () -> {
+            if (isFinishing() || isDestroyed()) return;
+            mEditMode.open(com.termux.app.editmode.EditModeController.Card.WALLPAPER);
+            if (action == com.termux.app.editmode.WallpaperDoorPlan.Action.CARD_AND_CHANGE)
+                mEditModeWallpaper.changePicture();
+        };
+        if (root != null) root.post(open);
+        else open.run();
+    }
+
     /**
      * The editor opens on the Global card with the picker over it: for a Wallpaper door
      * ({@code restore} null), or when the picker's Photo… came back and the session it interrupted
@@ -27112,16 +27132,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyHomeWallpaperInPlace(choice.photo);
             }
 
-            // Under Terl the look shortcuts lead to edit mode's Global card, which holds the
-            // look and the icon pack.
             @Override public void onOpenLook() {
-                if (isTerlDesktopOn()) mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(null));
-                else mAppearance.open();
+                mAppearance.open();
             }
 
             @Override public void onOpenIcons() {
-                if (isTerlDesktopOn()) mEditMode.open(com.termux.app.editmode.AppearanceDoorMap.cardFor(null));
-                else mAppearance.open();
+                mAppearance.open();
             }
         };
     }
@@ -27655,7 +27671,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.surfaces.EditorCard card = door.route(currentWallPlace(), null);
         if (door.opensWallpaperPicker()) {
             // The picker over that card, as the wizard opens it; its Done closes the editor.
-            resumeWallpaper(null);
+            openWallpaperDoor(false);
             return;
         }
         openSurfaceEditor(card);
@@ -40432,7 +40448,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int tintBase = terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(worn)).tintBase(tint);
         com.termux.app.wall.PageRef here = endpointPageOf(mLastWallPage);
         long page = legibilityKey(here);
-        int look = com.termux.app.controlbar.ControlBarLegibility.look(opacity, blur, tint);
+        int look = com.termux.app.controlbar.ControlBarLegibility.look(opacity, blur, tint, tintBase);
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
         // The frame is sampled at screen x plus the wallpaper's pan: each page at its own.
         com.termux.app.controlbar.ControlBarLegibility.RectMeasure measure = (l, t, r, b) ->

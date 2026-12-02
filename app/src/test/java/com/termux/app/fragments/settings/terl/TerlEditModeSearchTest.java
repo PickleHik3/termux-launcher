@@ -84,7 +84,7 @@ public class TerlEditModeSearchTest {
     @Test
     public void theNavigatorRoutesAHitToEditModeWithItsCardExtra() {
         FragmentActivity activity = Robolectric.buildActivity(FragmentActivity.class).get();
-        TerlSettingsSearch.Entry hit = editModeHit("opacity", "Windows opacity");
+        TerlSettingsSearch.Entry hit = editModeHit("opacity", "Workspace opacity");
         TerlSettingsNavigator.open(activity, hit);
         Intent started = shadowOf(activity).getNextStartedActivity();
         assertNotNull(started);
