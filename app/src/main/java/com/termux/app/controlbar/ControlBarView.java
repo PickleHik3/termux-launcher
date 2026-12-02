@@ -949,7 +949,7 @@ public final class ControlBarView extends View {
         float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
         float pill = ReadingSpread.pillWidthPx(design, density,
             ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), 1f, dp(ReadingPill.END_PAD_DP),
-            ReadingDetail.valuePx(true, density, mValueTextPx));
+            ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
         float tool = dp(TOOL_DP);
         for (List<ControlBarRows.Zone> line : lines) {
             if (!line.contains(ControlBarRows.Zone.READING)) continue;
@@ -1805,7 +1805,7 @@ public final class ControlBarView extends View {
         float density = dp(1f);
         return ReadingSpread.pillWidthPx(designPx, density,
             ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
-            valuePx());
+            valuePx(), mGlyphs);
     }
 
     /**

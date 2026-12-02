@@ -42,10 +42,34 @@ public final class ReadingSpread {
 
     /** {@link #lineWidthPx(float, float, float)} with each glyph's cell {@code valuePx} longer for its value ({@link ReadingDetail}). */
     public static float lineWidthPx(float density, float weatherPx, float t, float valuePx) {
+        return lineWidthPx(density, weatherPx, t, valuePx, true, true, true);
+    }
+
+    /**
+     * {@link #lineWidthPx(float, float, float, float)} with only the glyphs switched on
+     * ({@code cpu}, {@code ram}, {@code battery}): a glyph that is off takes no room, and the
+     * divider stands only between glyphs and the weather.
+     */
+    public static float lineWidthPx(float density, float weatherPx, float t, float valuePx, boolean cpu,
+                                    boolean ram, boolean battery) {
         float gap = gapDp(t) * density;
-        float cells = (ReadingGlyphLayout.CPU_CELL_DP + ReadingGlyphLayout.RAM_CELL_DP
-            + ReadingGlyphLayout.BATTERY_CELL_DP) * density + 3f * valuePx + 2f * gap;
+        int count = 0;
+        float cells = 0f;
+        if (cpu) {
+            cells += ReadingGlyphLayout.CPU_CELL_DP * density + valuePx;
+            count++;
+        }
+        if (ram) {
+            cells += ReadingGlyphLayout.RAM_CELL_DP * density + valuePx;
+            count++;
+        }
+        if (battery) {
+            cells += ReadingGlyphLayout.BATTERY_CELL_DP * density + valuePx;
+            count++;
+        }
+        if (count > 1) cells += (count - 1) * gap;
         if (weatherPx <= 0f) return cells;
+        if (count == 0) return weatherPx;
         return cells + 2f * gap + ReadingGlyphLayout.DIVIDER_DP * density + weatherPx;
     }
 
@@ -60,7 +84,22 @@ public final class ReadingSpread {
     /** {@link #pillWidthPx(float, float, float, float, float)} with the values' {@code valuePx} per glyph. */
     public static float pillWidthPx(float designPx, float density, float weatherPx, float t, float padPx,
                                     float valuePx) {
-        return Math.max(designPx, lineWidthPx(density, weatherPx, t, valuePx) + 2f * padPx);
+        return pillWidthPx(designPx, density, weatherPx, t, padPx, valuePx, true, true, true);
+    }
+
+    /** {@link #pillWidthPx(float, float, float, float, float, float)} with the glyphs {@code glyphs} has on (all without it). */
+    public static float pillWidthPx(float designPx, float density, float weatherPx, float t, float padPx,
+                                    float valuePx, @androidx.annotation.Nullable ReadingGlyphs glyphs) {
+        return glyphs == null ? pillWidthPx(designPx, density, weatherPx, t, padPx, valuePx)
+            : pillWidthPx(designPx, density, weatherPx, t, padPx, valuePx, glyphs.cpuOn(), glyphs.ramOn(),
+                glyphs.batteryOn());
+    }
+
+    /** {@link #pillWidthPx(float, float, float, float, float, float)} with only the glyphs switched on. */
+    public static float pillWidthPx(float designPx, float density, float weatherPx, float t, float padPx,
+                                    float valuePx, boolean cpu, boolean ram, boolean battery) {
+        return Math.max(designPx, lineWidthPx(density, weatherPx, t, valuePx, cpu, ram, battery)
+            + 2f * padPx);
     }
 
     /**
@@ -81,17 +120,49 @@ public final class ReadingSpread {
      * the glyph keeps the cell's start and its value stands after it.
      */
     public static void layout(@NonNull float[] out, float density, float weatherPx, float t, float valuePx) {
+        layout(out, density, weatherPx, t, valuePx, true, true, true);
+    }
+
+    /**
+     * {@link #layout(float[], float, float, float, float)} with only the glyphs switched on
+     * ({@code cpu}, {@code ram}, {@code battery}): an off glyph's centre is NaN and takes no room;
+     * with no glyph on, the divider is NaN and the weather starts the line.
+     */
+    public static void layout(@NonNull float[] out, float density, float weatherPx, float t, float valuePx,
+                              boolean cpu, boolean ram, boolean battery) {
         float gap = gapDp(t) * density;
-        float cpu = ReadingGlyphLayout.CPU_CELL_DP * density;
-        float ram = ReadingGlyphLayout.RAM_CELL_DP * density;
-        float battery = ReadingGlyphLayout.BATTERY_CELL_DP * density;
-        out[CPU_CENTRE] = cpu / 2f;
-        float ramLeft = cpu + valuePx + gap;
-        out[RAM_CENTRE] = ramLeft + ram / 2f;
-        float batteryLeft = ramLeft + ram + valuePx + gap;
-        out[BATTERY_CENTRE] = batteryLeft + battery / 2f;
-        out[DIVIDER_LEFT] = batteryLeft + battery + valuePx + gap;
-        out[WEATHER_LEFT] = out[DIVIDER_LEFT] + ReadingGlyphLayout.DIVIDER_DP * density + gap;
-        out[LINE_WIDTH] = lineWidthPx(density, weatherPx, t, valuePx);
+        float x = 0f;
+        boolean any = false;
+        out[CPU_CENTRE] = Float.NaN;
+        out[RAM_CENTRE] = Float.NaN;
+        out[BATTERY_CENTRE] = Float.NaN;
+        if (cpu) {
+            float cell = ReadingGlyphLayout.CPU_CELL_DP * density;
+            out[CPU_CENTRE] = x + cell / 2f;
+            x += cell + valuePx;
+            any = true;
+        }
+        if (ram) {
+            if (any) x += gap;
+            float cell = ReadingGlyphLayout.RAM_CELL_DP * density;
+            out[RAM_CENTRE] = x + cell / 2f;
+            x += cell + valuePx;
+            any = true;
+        }
+        if (battery) {
+            if (any) x += gap;
+            float cell = ReadingGlyphLayout.BATTERY_CELL_DP * density;
+            out[BATTERY_CENTRE] = x + cell / 2f;
+            x += cell + valuePx;
+            any = true;
+        }
+        if (any) {
+            out[DIVIDER_LEFT] = x + gap;
+            out[WEATHER_LEFT] = out[DIVIDER_LEFT] + ReadingGlyphLayout.DIVIDER_DP * density + gap;
+        } else {
+            out[DIVIDER_LEFT] = Float.NaN;
+            out[WEATHER_LEFT] = 0f;
+        }
+        out[LINE_WIDTH] = lineWidthPx(density, weatherPx, t, valuePx, cpu, ram, battery);
     }
 }
