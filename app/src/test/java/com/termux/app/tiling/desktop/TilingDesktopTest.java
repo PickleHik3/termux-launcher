@@ -1486,6 +1486,49 @@ public class TilingDesktopTest {
         assertEquals("the app is asked to close", Arrays.asList(70L), host.linux.asked);
     }
 
+    @Test public void aHomeFloatsTitlebarCloseClosesIt() {
+        TilingDesktop desktop = start();
+        desktop.newFloatHere();
+        idle();
+        assertFalse(desktop.isWorkspaceInFront());
+        long home = desktop.stack().focusedWindowId();
+        assertTrue("a Float on Home", desktop.stack().placeOf(home).isHome());
+
+        desktop.onWindowButton(home, TilingTabStrip.Button.CLOSE, new android.graphics.Rect());
+
+        assertNull("the Home float is gone", desktop.stack().window(home));
+    }
+
+    @Test public void aHomeFloatWhoseShellRunsAProgramAsksThenLeavesNoPaneOrShell() {
+        TilingDesktop desktop = start();
+        // Window 1 has a live shell; sent to Home it is a Float there.
+        assertTrue(desktop.moveWindow(1, Place.home(0)));
+        idle();
+        long home = 1;
+        assertTrue("a Float on Home", desktop.stack().placeOf(home).isHome());
+        TerminalSession shell = host.live.get(desktop.handleOf(home));
+        assertNotNull(shell);
+        host.busy.add(shell);
+
+        desktop.onWindowButton(home, TilingTabStrip.Button.CLOSE, new android.graphics.Rect());
+        assertEquals("asked first", 1, host.asked.size());
+        assertNotNull("nothing closes before the answer", desktop.stack().window(home));
+        host.asked.get(0).run();
+
+        assertNull(desktop.stack().window(home));
+        assertEquals(java.util.Collections.singletonList(shell), host.killed);
+        assertNull("no hosted pane is left", host.panes.hostedFloatFor(TilingHostedIds.hostedId(home)));
+    }
+
+    @Test public void aHomeFloatCannotGoFullScreen() {
+        // The stack refuses full screen on Home, so a full-screen Home Float cannot arise; the
+        // renderer's guard on it is only a backstop.
+        TilingDesktop desktop = start();
+        desktop.newFloatHere();
+        idle();
+        assertFalse(desktop.stack().setFullScreen(desktop.stack().focusedWindowId(), true));
+    }
+
     // --- the other kinds (#419) ---
 
     @Test public void aLinuxAppOpensAsAWindowAfterTheFocusedOneAndTakesTheKeyboard() {
@@ -3020,6 +3063,36 @@ public class TilingDesktopTest {
         assertFalse(desktop.frontFullScreen());
         assertEquals(before[2], bounds(frame(desktop, focused))[2]);
         assertNotNull(frameOrNull(desktop, 1));
+    }
+
+    @Test public void aFloatInFullScreenFillsTheRoomWithoutAFloatFrameAndComesBack() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.toggleFrontFloat();
+        idle();
+        long id = desktop.stack().focusedWindowId();
+        assertTrue(desktop.stack().window(id).isFloat());
+        View view = desktop.view();
+        int[] count = new int[1];
+        ((TilingDesktopView) view).forEachFloat((windowId, frame) -> { if (windowId == id) count[0]++; });
+        assertEquals("a Float in its box", 1, count[0]);
+
+        assertTrue(desktop.setFrontFullScreen(true));
+        idle();
+
+        count[0] = 0;
+        ((TilingDesktopView) view).forEachFloat((windowId, frame) -> { if (windowId == id) count[0]++; });
+        assertEquals("no float frame under the full-screen one", 0, count[0]);
+        int[] full = bounds(frame(desktop, id));
+        assertEquals(view.getWidth(), full[2]);
+        assertEquals(view.getHeight(), full[3]);
+
+        assertTrue(desktop.setFrontFullScreen(false));
+        idle();
+        count[0] = 0;
+        ((TilingDesktopView) view).forEachFloat((windowId, frame) -> { if (windowId == id) count[0]++; });
+        assertEquals("back in its box", 1, count[0]);
     }
 
     @Test public void aFullScreenWindowIsResizedInALayoutPassOfItsOwnNotInsideTheDesktops() {
