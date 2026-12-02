@@ -1226,6 +1226,13 @@
     <string name="control_bar_kind_assistant">Assistant</string>
     <string name="control_bar_workspace_menu">Workspace menu</string>
     <string name="control_bar_workspace_list">Workspace list</string>
+    <!-- The place badge's screen-reader actions: the Switcher's steps without the joystick. -->
+    <string name="control_bar_place_above">Go to the place above</string>
+    <string name="control_bar_place_below">Go to the place below</string>
+    <!-- What a screen reader is told once a mark's Pin to all ran. -->
+    <string name="window_pinned">Pinned to every Workspace</string>
+    <string name="window_unpinned">Unpinned</string>
+    <string name="window_moved_home">Moved to Home</string>
     <string name="control_bar_switcher">Switcher</string>
     <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
     <string name="switcher_new_workspace">New</string>

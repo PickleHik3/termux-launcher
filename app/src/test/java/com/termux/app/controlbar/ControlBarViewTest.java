@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -34,6 +35,8 @@ public class ControlBarViewTest {
 
     private final List<String> heard = new ArrayList<>();
     private List<WindowMenu.Row> markRows = new ArrayList<>();
+    private List<com.termux.app.tiling.desktop.WindowMove> markMoves = new ArrayList<>();
+    private boolean placeBelow = true;
     private List<ControlBarFront.Window> order = Arrays.asList(
         new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
         new ControlBarFront.Window(3, WindowKind.SHELL));
@@ -70,6 +73,18 @@ public class ControlBarViewTest {
                 heard.add("mark held " + index + (cell.width() > 0 ? " cell" : ""));
             }
             @NonNull @Override public List<WindowMenu.Row> markActions(int index) { return markRows; }
+            @NonNull @Override public List<com.termux.app.tiling.desktop.WindowMove> markMoves(int index) {
+                return markMoves;
+            }
+            @Override public boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+                heard.add("move " + index + " " + move.kind);
+                return true;
+            }
+            @Override public boolean canStepPlace(int step) { return step < 0 || placeBelow; }
+            @Override public String onStepPlace(int step) {
+                heard.add("step place " + step);
+                return "Workspace 1";
+            }
             @Override public void onMarkAction(int index, @NonNull WindowMenu.Row row) {
                 heard.add("action " + index + " " + row.action);
             }
@@ -970,6 +985,49 @@ public class ControlBarViewTest {
         assertEquals("Workspace 2", view.labelOf(ControlBarView.BADGE_NODE).toString());
         assertTrue(view.clickVirtualView(ControlBarView.BADGE_NODE));
         assertEquals(Arrays.asList("list open"), heard);
+    }
+
+    /** Grill 12-02: the Switcher's steps through the places, without the joystick, on the badge. */
+    @Test public void theBadgeStepsThroughThePlacesForAScreenReader() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
+        view.setListEnabled(true);
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(5, WindowKind.SHELL)), 5)));
+        view.layout(0, 0, 388, 96);
+        placeBelow = false;
+        androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.obtain();
+        view.populateMarkNodeForTest(ControlBarView.BADGE_NODE, node);
+        List<Integer> ids = new ArrayList<>();
+        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat action
+                : node.getActionList()) ids.add(action.getId());
+        assertTrue(ids.contains(androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD));
+        assertFalse("no place below", ids.contains(
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD));
+        assertFalse(view.performNodeActionForTest(ControlBarView.BADGE_NODE,
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD));
+        assertTrue(view.performNodeActionForTest(ControlBarView.BADGE_NODE,
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD));
+        assertEquals(Arrays.asList("step place -1"), heard);
+    }
+
+    /** Grill 12-02: a mark's drag moves are actions of their own, and each says what it did. */
+    @Test public void aMarksDragMovesAreActionsTalkBackCanRun() {
+        markMoves = Arrays.asList(com.termux.app.tiling.desktop.WindowMove.of(
+            com.termux.app.tiling.desktop.WindowMove.Kind.MOVE_LEFT), com.termux.app.tiling.desktop.WindowMove.of(
+            com.termux.app.tiling.desktop.WindowMove.Kind.WIDER));
+        androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.obtain();
+        view.populateMarkNodeForTest(1, node);
+        List<String> labels = new ArrayList<>();
+        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat action
+                : node.getActionList()) {
+            if (action.getLabel() != null) labels.add(action.getLabel().toString());
+        }
+        assertTrue(labels.toString(), labels.containsAll(Arrays.asList("Move left", "Make wider")));
+        assertTrue(view.performMarkActionForTest(1, ControlBarView.MOVE_ACTION_BASE + 1));
+        assertFalse("past the list", view.performMarkActionForTest(1, ControlBarView.MOVE_ACTION_BASE + 2));
+        assertEquals(Arrays.asList("move 1 WIDER"), heard);
     }
 
     /** The four-arrow button's centre. */
