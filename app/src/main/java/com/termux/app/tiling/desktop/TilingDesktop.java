@@ -713,14 +713,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return workspace == null ? null : workspace.mainWindow();
     }
 
-    /** Whether {@code shell} is the focused, unminimised window of the Workspace in front. */
-    public boolean isShellFocusedInFront(@NonNull TerminalSession shell) {
-        long id = frontFocusedWindowId();
-        if (id == TilingStack.NO_WINDOW || shell.mHandle == null) return false;
-        TilingWindow window = mStack.window(id);
-        return window != null && !window.isMinimised() && shell.mHandle.equals(mShells.get(id));
-    }
-
     /** The focused window of the Workspace in front, or {@link TilingStack#NO_WINDOW}. */
     public long frontFocusedWindowId() {
         return isWorkspaceInFront() ? mStack.focusedWindowId() : TilingStack.NO_WINDOW;

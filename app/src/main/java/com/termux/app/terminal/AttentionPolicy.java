@@ -11,7 +11,7 @@ public final class AttentionPolicy {
 
     /**
      * @param launcherVisible the launcher is in front with the screen on
-     * @param terminalOnScreen the terminal place has pixels on screen (not Home pages, drawer, editor)
+     * @param terminalOnScreen the wall's terminal page has pixels on screen; read only without Terl
      * @param paneFocused the shell is the focused pane of the window in front
      * @param tilingActive the Terl desktop owns focus
      * @param tilingFocusedFront under Terl: the shell's window is the focused, unminimised window of
@@ -20,7 +20,9 @@ public final class AttentionPolicy {
     public static boolean isLookedAt(boolean launcherVisible, boolean terminalOnScreen,
                                      boolean paneFocused, boolean tilingActive,
                                      boolean tilingFocusedFront) {
-        if (!launcherVisible || !terminalOnScreen) return false;
-        return tilingActive ? tilingFocusedFront : paneFocused;
+        if (!launcherVisible) return false;
+        // Terl's Workspaces sit over the wall, so the wall's page says nothing about them.
+        if (tilingActive) return tilingFocusedFront;
+        return terminalOnScreen && paneFocused;
     }
 }

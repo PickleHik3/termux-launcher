@@ -36016,7 +36016,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mIsVisible,
             mPaneWallController == null || mPaneWallController.isTerminalOnScreen(),
             mPaneController != null && session == mPaneController.getActiveSession(),
-            tiling, tiling && mTilingDesktop.isShellFocusedInFront(session));
+            tiling, tiling && mTilingDesktop.seenShell() == session);
     }
 
     /**

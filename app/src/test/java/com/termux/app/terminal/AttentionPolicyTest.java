@@ -28,4 +28,10 @@ public class AttentionPolicyTest {
         assertTrue(AttentionPolicy.isLookedAt(true, true, false, true, true));
         assertFalse(AttentionPolicy.isLookedAt(true, true, true, true, false));
     }
+
+    @Test
+    public void terlIgnoresTheWallsPage() {
+        assertTrue(AttentionPolicy.isLookedAt(true, false, false, true, true));
+        assertFalse(AttentionPolicy.isLookedAt(false, false, false, true, true));
+    }
 }
