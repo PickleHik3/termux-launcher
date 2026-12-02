@@ -16,7 +16,7 @@ public class ReadingFormatTest {
 
     @Test
     public void anUnknownLoadIsNotOffered() {
-        assertNull(ReadingFormat.percent(ReadingKind.GPU, -1));
+        assertNull(ReadingFormat.percent(ReadingKind.CPU, -1));
     }
 
     @Test

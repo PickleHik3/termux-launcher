@@ -54,14 +54,14 @@ public class AppDeckLayoutTest {
         assertEquals(260f, g.deckRight, EPS);
         assertEquals(50f, g.deckTop, EPS);
         assertEquals(114f, g.deckBottom, EPS);
-        assertEquals(48f, g.targetPx, EPS);
+        assertEquals("five cells share the deck's 246 dp inside", 246f / 5f, g.targetPx, EPS);
         assertEquals(5, g.perPage);
         assertEquals(3, g.pages);
         // The icons sit centred above the rail's 17 dp band, and the rail in it.
         assertEquals(50f + (64f - 17f) / 2f, g.iconCentreY, EPS);
         assertEquals(114f - 8.5f, g.railCentreY, EPS);
-        // Five 48 dp targets centred in the deck's 246 dp inside.
-        assertEquals(6f + 4f + 3f, g.firstSlotLeft, EPS);
+        // The cells spread from the deck's inner edge, the icons evenly apart.
+        assertEquals(6f + 4f, g.firstSlotLeft, EPS);
     }
 
     @Test
@@ -70,7 +70,7 @@ public class AppDeckLayoutTest {
         g.place(6f, 406f, 48f, 116f, 40f, 6f, 2, 6, 1f);
         assertEquals(312f, g.deckRight, EPS);
         assertEquals(6, g.perPage);
-        assertEquals(48f, g.targetPx, EPS);
+        assertEquals(298f / 6f, g.targetPx, EPS);
         assertEquals(1, g.pages);
         assertEquals(0f, g.railWidth(1f), EPS);
     }

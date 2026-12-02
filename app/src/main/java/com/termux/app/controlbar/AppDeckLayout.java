@@ -184,12 +184,14 @@ public final class AppDeckLayout {
             railCentreY = deckBottom - band / 2f;
             float inner = Math.max(0f, deckRight - deckLeft - 2f * PAD_DP * density);
             float innerDp = density > 0f ? inner / density : 0f;
-            targetPx = targetDp(innerDp, wanted) * density;
             perPage = perPage(innerDp, wanted);
             capacity = capacity(innerDp);
             pages = pageCount(apps, perPage);
-            // A full page's targets centred in the deck; a short page fills from the first.
-            firstSlotLeft = deckLeft + PAD_DP * density + (inner - perPage * targetPx) / 2f;
+            // The page's targets share the deck's whole width (Peek's rule): each icon centred in an
+            // equal cell, so the gaps between icons are even and a cell never drops below the
+            // target it was counted at. A short page fills from the first cell.
+            targetPx = perPage > 0 ? inner / perPage : targetDp(innerDp, wanted) * density;
+            firstSlotLeft = deckLeft + PAD_DP * density;
             radiusPx = RADIUS_DP * density;
         }
 

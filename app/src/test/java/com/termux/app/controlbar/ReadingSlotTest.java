@@ -74,7 +74,7 @@ public class ReadingSlotTest {
     @Test public void aRememberedCpuStartsTheOneSamplerAndShowsItsNumberFromTheFirstSample() {
         slot.refresh();
         assertTrue(samplerWanted);
-        assertFalse("no GPU read for a CPU reading", hardware);
+        assertFalse("no hardware nodes read for a CPU reading", hardware);
         assertEquals("loading, not the next reading", "--", slotValue.full());
         assertEquals(ReadingKind.CPU, slotValue.kind);
         slot.onStats(stats(38, 1, 4), 1000L);
@@ -85,12 +85,9 @@ public class ReadingSlotTest {
         slot.refresh();
         slot.onStats(stats(38, 1, 4), 1000L);
         slot.next();
-        assertEquals("the GPU is loading, so it is the next one", ReadingKind.GPU, remembered);
-        slot.onStats(stats(38, 1, 4), 3000L);
-        assertEquals("the sampler read no GPU load: memory is next", ReadingKind.RAM, slot.shownKind());
-        assertEquals("memory loading until its own sample", "--", slotValue.full());
-        slot.onStats(stats(38, 1, 4), 5000L);
-        assertEquals("25%", slotValue.full());
+        assertEquals("memory is the next one", ReadingKind.RAM, remembered);
+        assertEquals(ReadingKind.RAM, slot.shownKind());
+        assertEquals("the cluster already reads memory", "25%", slotValue.full());
     }
 
     @Test public void aTapFromTheDefaultBatteryOnAFreshSlotReachesTheNextReadingAndStartsItsSource() {
@@ -116,9 +113,9 @@ public class ReadingSlotTest {
         slot.onTopPaneFeedChanged();
         assertEquals("with weather and media missing the CPU shows", ReadingKind.CPU, slot.shownKind());
         slot.next();
-        assertEquals(ReadingKind.GPU, remembered);
+        assertEquals(ReadingKind.RAM, remembered);
         assertTrue(samplerWanted);
-        assertTrue(hardware);
+        assertFalse("the hardware nodes are read only for the open card", hardware);
     }
 
     @Test public void aSourceThatStoppedLeavesNoOldNumberBehind() {
@@ -149,7 +146,7 @@ public class ReadingSlotTest {
             remembered = kind;
             slot.refresh();
             assertTrue(kind + " runs the sampler for CPU and RAM", samplerWanted);
-            assertFalse(kind + " reads no GPU", hardware);
+            assertFalse(kind + " reads no hardware nodes", hardware);
             assertTrue(kind + " takes the 1.5 s cadence", faster);
             assertEquals(kind + " asks the weather", 1, weatherAsks);
             assertNotNull("the cluster is told", glyphs);
@@ -157,10 +154,9 @@ public class ReadingSlotTest {
     }
 
     @Test public void aStandAloneReadingKeepsTheBarsCadence() {
-        remembered = ReadingKind.GPU;
+        remembered = ReadingKind.MEDIA;
         slot.refresh();
-        assertTrue(samplerWanted);
-        assertTrue(hardware);
+        assertFalse(samplerWanted);
         assertFalse(faster);
     }
 
@@ -180,10 +176,27 @@ public class ReadingSlotTest {
         assertEquals("the temperature is drawn, so it is told", told + 1, glyphsTold);
     }
 
-    @Test public void aStandAloneReadingTellsNoGlyphs() {
-        remembered = ReadingKind.GPU;
+    @Test public void aReadingSwitchedOffIsNeitherReadNorReachedByATap() {
+        remembered = ReadingKind.CPU;
         slot.refresh();
-        assertEquals(0, glyphsTold);
+        slot.setOff(java.util.EnumSet.of(ReadingKind.RAM, ReadingKind.BATTERY));
+        slot.next();
+        assertEquals("memory and the battery are passed by", ReadingKind.WEATHER, remembered);
+        slot.setOff(java.util.EnumSet.of(ReadingKind.CPU, ReadingKind.RAM));
+        remembered = ReadingKind.BATTERY;
+        slot.refresh();
+        assertFalse("with the processor and memory off the sampler stops", samplerWanted);
+    }
+
+    @Test public void theClusterIsToldWhichReadingsAreOff() {
+        remembered = ReadingKind.BATTERY;
+        slot.refresh();
+        slot.setOff(java.util.EnumSet.of(ReadingKind.CPU, ReadingKind.WEATHER));
+        assertNotNull(glyphs);
+        assertFalse(glyphs.cpuOn());
+        assertTrue(glyphs.ramOn());
+        assertTrue(glyphs.batteryOn());
+        assertEquals("the weather off leaves no temperature", "", glyphs.weather());
     }
 
     private static com.termux.app.statusbar.WeatherController.Weather weather(double celsius) {
@@ -223,10 +236,10 @@ public class ReadingSlotTest {
         slot.refresh();
         slot.setCardOpen(true);
         assertTrue(samplerWanted);
-        assertTrue("the card shows the GPU too", hardware);
+        assertTrue("the card reads the hardware nodes too", hardware);
         slot.setCardOpen(false);
         assertTrue("the glyphs keep the sampler", samplerWanted);
-        assertFalse("and the GPU stops", hardware);
+        assertFalse("and they stop with it", hardware);
     }
 
     @Test public void releasingTheBarStopsEverything() {

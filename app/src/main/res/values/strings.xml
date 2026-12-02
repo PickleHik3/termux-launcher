@@ -1256,8 +1256,10 @@
     <string name="control_bar_reading">%1$s %2$s</string>
     <string name="control_bar_reading_none">Reading</string>
     <string name="control_bar_reading_cpu">CPU</string>
-    <string name="control_bar_reading_gpu">GPU</string>
     <string name="control_bar_reading_ram">Memory</string>
+    <!-- The Calm status pill's captions over the processor and memory meters. -->
+    <string name="control_bar_calm_cpu">CPU</string>
+    <string name="control_bar_calm_memory">MEM</string>
     <string name="control_bar_reading_battery">Battery</string>
     <string name="control_bar_reading_weather">Weather</string>
     <string name="control_bar_reading_media">Media</string>

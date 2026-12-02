@@ -16979,6 +16979,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyBarReadingDetail();
             }
 
+            @NonNull @Override public String statusStyle() {
+                return mPreferences == null ? STYLE_CALM : mPreferences.getTerlBarStatusStyle();
+            }
+
+            @Override public void setStatusStyle(@NonNull String style) {
+                if (mPreferences == null) return;
+                mPreferences.setTerlBarStatusStyle(style);
+                applyBarReadingDetail();
+            }
+
+            @NonNull @Override public String readings() {
+                return mPreferences == null ? "-" : com.termux.app.controlbar.BarReadingSwitches.shownList(
+                    mPreferences::isTerlBarReadingOn);
+            }
+
+            @Override public void setReadings(@NonNull String shown) {
+                if (mPreferences == null) return;
+                for (com.termux.app.controlbar.ReadingKind kind : com.termux.app.controlbar.BarReadingSwitches.SWITCHED) {
+                    mPreferences.setTerlBarReadingOn(com.termux.app.controlbar.BarReadingSwitches.keyOf(kind),
+                        com.termux.app.controlbar.BarReadingSwitches.listed(shown, kind));
+                }
+                applyBarReadingDetail();
+            }
+
             @Override public boolean reading() {
                 return mPreferences == null || mPreferences.isTerlBarReadingShown();
             }
@@ -39812,6 +39836,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE.equals(key)
+                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
                 || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)
@@ -39825,7 +39851,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)) {
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE.equals(key)
+                || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
             }
             // A write to the Reading row's settings turns the slot on or off, or changes its reading.
@@ -40130,9 +40158,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences.getSharedPreferences()));
     }
 
-    /** Hands the bar how its indicators read ({@code bar.reading_detail}, #493). */
+    /**
+     * Hands the bar how its status reads: the indicators' values ({@code bar.reading_detail}, #493),
+     * Calm or Expressive ({@code bar.status_style}) and the readings switched off ({@code bar.show_*}).
+     */
     private void applyBarReadingDetail() {
         if (mControlBar == null || mPreferences == null) return;
+        mControlBar.setStatusStyle(!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+            .TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTerlBarStatusStyle()));
+        mControlBar.setReadingsOff(com.termux.app.controlbar.BarReadingSwitches.off(mPreferences::isTerlBarReadingOn));
         mControlBar.setReadingDetail(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES
             .equals(mPreferences.getTerlBarReadingDetail()));
     }

@@ -12,7 +12,6 @@
     <string name="status_popover_feels_like">Feels like</string>
     <string name="status_popover_cores">Cores</string>
     <string name="status_popover_top_speed">Top speed</string>
-    <string name="status_popover_graphics">Graphics</string>
     <string name="status_popover_used">Used</string>
     <string name="status_popover_total">Total</string>
     <string name="status_popover_status">Status</string>

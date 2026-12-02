@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * What each reading reads now, and which one the slot shows. Pure. Every reading is offered to a
- * tap unless its source is known to have none (the GPU read no load, no media session, no weather):
+ * tap unless its source is known to have none (no media session, no weather):
  * one with no value yet is simply loading, shown as {@code "--"} until its source answers, and a
  * tap onto it is what starts that source. A reading known to be missing is skipped until
  * {@link #forgetMissing} (the slot came back, the card opened) offers it again.

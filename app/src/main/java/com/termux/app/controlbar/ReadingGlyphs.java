@@ -80,6 +80,33 @@ public final class ReadingGlyphs {
 
     public boolean values() { return mValues; }
 
+    /** Which readings are switched on (the Dock card's Readings row), and whether something plays. */
+    private boolean mCpuOn = true;
+    private boolean mRamOn = true;
+    private boolean mBatteryOn = true;
+    private boolean mMedia;
+
+    /**
+     * Takes which of the processor, memory and battery are switched on, and whether something is
+     * playing (the Calm pill shows it in the weather's place).
+     *
+     * @return whether anything drawn changed
+     */
+    public boolean setShape(boolean cpuOn, boolean ramOn, boolean batteryOn, boolean media) {
+        boolean changed = cpuOn != mCpuOn || ramOn != mRamOn || batteryOn != mBatteryOn || media != mMedia;
+        mCpuOn = cpuOn;
+        mRamOn = ramOn;
+        mBatteryOn = batteryOn;
+        mMedia = media;
+        return changed;
+    }
+
+    public boolean cpuOn() { return mCpuOn; }
+    public boolean ramOn() { return mRamOn; }
+    public boolean batteryOn() { return mBatteryOn; }
+    /** Something is playing and Now playing is on. */
+    public boolean media() { return mMedia; }
+
     /** The values as drawn ("23%", or a dash while unknown). */
     @NonNull public String cpuText() { return mCpuText; }
     @NonNull public String ramText() { return mRamText; }

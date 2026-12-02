@@ -1330,6 +1330,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
         });
         syncStatusOnScreen();
+        mReadings.setOff(mReadingsOff);
         mReadings.refresh();
     }
 
@@ -1384,6 +1385,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTopBar = bar;
         bar.setInks(mHost.ink(), mHost.accent());
         bar.setReadingDetail(mReadingDetail);
+        bar.setStatusStyle(mCalm);
         if (mRows != null && mRows.home) bar.setRows(mRows);
         pushReading();
         syncStatusOnScreen();
@@ -1422,6 +1424,28 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setReadingDetail(values);
         if (mTopBar != null) mTopBar.setReadingDetail(values);
     }
+
+    /** Calm or Expressive, handed to the top bar when it comes; Calm until told. */
+    private boolean mCalm = true;
+
+    /**
+     * How the status pill looks ({@code bar.status_style}): Calm, thin meters in the bar's ink, or
+     * Expressive, the glyphs with their coloured fills.
+     */
+    public void setStatusStyle(boolean calm) {
+        mCalm = calm;
+        mView.setStatusStyle(calm);
+        if (mTopBar != null) mTopBar.setStatusStyle(calm);
+    }
+
+    /** The readings switched off on the Dock card ({@code bar.show_*}): the bar neither reads nor shows them. */
+    public void setReadingsOff(@NonNull java.util.Set<ReadingKind> off) {
+        mReadingsOff.clear();
+        mReadingsOff.addAll(off);
+        if (mReadings != null) mReadings.setOff(mReadingsOff);
+    }
+
+    @NonNull private final java.util.Set<ReadingKind> mReadingsOff = java.util.EnumSet.noneOf(ReadingKind.class);
 
     /** Apps a page of Home's deck holds (#501): 0 is as many as fit, and never more than fit. */
     public void setAppsPerPage(int apps) {
@@ -1509,7 +1533,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onReading(@Nullable ReadingKind glyph) {
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
-        // tapped, which has the exact ones; a reading that stands alone (GPU, media) still steps on.
+        // tapped, which has the exact ones; a reading that stands alone (media) still steps on.
         if (mReadings.shownKind().isGlyph()) onReadingHeld(mView.readingCell(), glyph);
         else mReadings.next();
     }

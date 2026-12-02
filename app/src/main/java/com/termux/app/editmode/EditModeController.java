@@ -452,6 +452,9 @@ public final class EditModeController {
     @NonNull private final List<Chip> mRailChips = new ArrayList<>();
     /** The Dock card's Indicators choices (#493). */
     @NonNull private final List<Chip> mDetailChips = new ArrayList<>();
+    @NonNull private final List<Chip> mStyleChips = new ArrayList<>();
+    /** The Readings row's switches, one per reading, each holding its reading's stored word. */
+    @NonNull private final List<Chip> mReadingChips = new ArrayList<>();
     /** The Dock card's tool rows, by place. */
     @NonNull private final java.util.Map<String, ToolRow> mToolRows = new java.util.LinkedHashMap<>();
     /** Whether Home was on when the Home card was built: the card is built again when that changes. */
@@ -778,6 +781,8 @@ public final class EditModeController {
         mRailChips.clear();
         mAppsStepper = null;
         mDetailChips.clear();
+        mStyleChips.clear();
+        mReadingChips.clear();
         mToolRows.clear();
         mHomeChip = null;
         mDotsSwitch = null;
@@ -2542,6 +2547,44 @@ public final class EditModeController {
                 })));
         }
 
+        // How status looks: Calm (quiet meters in one ink) or Expressive (coloured glyphs).
+        LinearLayout style = segmentRow(context, card, R.string.edit_mode_status_style);
+        String[] styles = {EditSession.Bar.STYLE_CALM, EditSession.Bar.STYLE_EXPRESSIVE};
+        int[] styleNames = {R.string.edit_mode_status_style_calm, R.string.edit_mode_status_style_expressive};
+        for (int i = 0; i < styles.length; i++) {
+            String value = styles[i];
+            mStyleChips.add(new Chip(value, addChip(context, style, context.getString(styleNames[i]),
+                view -> {
+                    if (mSession == null) return;
+                    mSession.setBarStatusStyle(value);
+                    refresh();
+                })));
+        }
+
+        // Which readings status shows: one switch each, any number on.
+        card.addView(rowLabel(context, R.string.edit_mode_readings));
+        android.widget.HorizontalScrollView readingScroll = new android.widget.HorizontalScrollView(context);
+        readingScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout readings = new LinearLayout(context);
+        readings.setOrientation(LinearLayout.HORIZONTAL);
+        int[] readingNames = {R.string.edit_mode_reading_processor, R.string.edit_mode_reading_memory,
+            R.string.edit_mode_reading_battery, R.string.edit_mode_reading_weather,
+            R.string.edit_mode_reading_media};
+        for (int i = 0; i < com.termux.app.controlbar.BarReadingSwitches.SWITCHED.length; i++) {
+            com.termux.app.controlbar.ReadingKind kind = com.termux.app.controlbar.BarReadingSwitches.SWITCHED[i];
+            mReadingChips.add(new Chip(kind.key(), addChip(context, readings, context.getString(readingNames[i]),
+                view -> {
+                    EditSession.Bar now = barSettings();
+                    if (mSession == null || now == null) return;
+                    String shown = now.readings();
+                    mSession.setBarReadings(com.termux.app.controlbar.BarReadingSwitches.toggled(shown, kind,
+                        !com.termux.app.controlbar.BarReadingSwitches.listed(shown, kind)));
+                    refresh();
+                })));
+        }
+        readingScroll.addView(readings);
+        card.addView(readingScroll);
+
         LinearLayout detail = segmentRow(context, card, R.string.edit_mode_indicators);
         String[] details = {EditSession.Bar.DETAIL_GLYPHS, EditSession.Bar.DETAIL_VALUES};
         int[] detailNames = {R.string.edit_mode_indicators_glyphs, R.string.edit_mode_indicators_values};
@@ -2666,6 +2709,12 @@ public final class EditModeController {
         for (Chip chip : mStatusChips) showChip(chip.view, chip.value.equals(place), accent);
         for (Chip chip : mRailChips) showChip(chip.view, chip.value.equals(bar.railSide()), accent);
         for (Chip chip : mDetailChips) showChip(chip.view, chip.value.equals(bar.readingDetail()), accent);
+        for (Chip chip : mStyleChips) showChip(chip.view, chip.value.equals(bar.statusStyle()), accent);
+        String shownReadings = bar.readings();
+        for (Chip chip : mReadingChips) {
+            showChip(chip.view, com.termux.app.controlbar.BarReadingSwitches.listed(shownReadings,
+                com.termux.app.controlbar.ReadingKind.fromKey(chip.value)), accent);
+        }
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
