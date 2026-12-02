@@ -142,20 +142,23 @@ public class EditSessionTest {
 
     @Test
     public void undoRightAfterRevertBringsTheSessionBack() {
+        // Numbers other than Global's: an own value at Global's number is no change on screen.
+        int opacity = store.global(OPACITY) == 40 ? 50 : 40;
+        int blur = store.global(BLUR) == 25 ? 12 : 25;
         EditSession session = EditSession.begin(store);
-        drag(session, OPACITY, 40);
-        drag(session, BLUR, 7);
+        drag(session, OPACITY, opacity);
+        drag(session, BLUR, blur);
         session.revert();
 
         session.undo();
 
-        assertEquals(40, store.value(KEYBOARD, OPACITY));
-        assertEquals(7, store.value(KEYBOARD, BLUR));
+        assertEquals(opacity, store.value(KEYBOARD, OPACITY));
+        assertEquals(blur, store.value(KEYBOARD, BLUR));
         assertEquals(2, session.changeCount());
         // The steps before Revert are still there.
         session.undo();
         assertFalse(store.holdsOwn(KEYBOARD, BLUR));
-        assertEquals(40, store.value(KEYBOARD, OPACITY));
+        assertEquals(opacity, store.value(KEYBOARD, OPACITY));
     }
 
     @Test
