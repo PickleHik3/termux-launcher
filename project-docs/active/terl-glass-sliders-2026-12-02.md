@@ -53,6 +53,30 @@ tests. Checked on the emulator (tl16b) in three rounds; nothing seen on pong yet
 12. Live refraction (Depth and Shine) goes to every glass only if pong shows no lost smoothness;
     otherwise the Dock alone keeps it.
 
+## Built 2026-12-02 (day round, `feat/terl-glass-round2`)
+
+Split with the other session (launcher-basics): it owns #2 (folder colour, in its dock-folder rebuild),
+#5, #7, #8 and #11 and the welcome-box and Done-count investigations; this round built:
+
+- **#9, #10 popups.** Under Terl the App menu card, category and shortcut menus, the notification
+  popup and composer, the Notifications widget composer and status cards stand in the sheets layer
+  (`launcher/popup/LayerPopupWindow`, a PopupWindow that is a view) as Live glass (`PopupGlass`); no
+  Live picture gives a solid Tint card (`PopupGlassPolicy`). Keys, Back, touch claims, long-press,
+  the system IME and TalkBack go through `LayerPopups`. The dock folder popup gets this through the
+  shared `AnchoredMenu.buildDetached`. Popups from the editor and notices layers keep a window (the
+  recorder does not reach those layers) and wear the solid card.
+- **#1** Solid and Blur-0 windows, shell windows included, take the Tint (`WindowGroundTint`); Auto
+  leaves them plain.
+- **#6** Home floats follow the Windows look on every route (`HomeFloatStyle`, `HomeFloatGlass`).
+  Under Terl most new floats are already stack Floats; this covers restored and window-onto-Home ones.
+- **Readable first** (from the other session's grilling): the bar and keyboard never wear under 30%
+  opacity; sheets keep 60% (`TerlGlass.READABLE_OPACITY_FLOOR_PERCENT`).
+- **Focused window rim** (from the same grilling): with two or more windows, the focused one wears a
+  3.5 dp rim in the Look's rim colour (`tiling/desktop/FocusRim`); the name in the pill is the other
+  session's.
+
+Blind reviews: windows three rounds, popups two; all P1 and P2 fixed. Left from them, below.
+
 ## Owed
 
 - **A Terl-only wallpaper picker.** Under Terl the Wallpaper doors still open the v1 picker inside the
@@ -62,8 +86,14 @@ tests. Checked on the emulator (tl16b) in three rounds; nothing seen on pong yet
 - **Live refraction** for sheets and windows: branch `feat/glass-live-refraction` (40a70a0b8, cut
   before the merge; rebase first). Measure frame time on pong with several windows and a sheet open
   before merging.
-- **Home floats** keep the terminal glass's own blur, opacity and tint. Following the Workspace look
-  needs the pane style and the float's stored frame, not only the Live picture.
+- From this round's reviews (P3): popups dismiss at once on pause and configuration change, and generic
+  menus lose M3's popup motion for a 150 ms fade; `WorkspaceMenu` (a PopupMenu), `WidgetGridSizePopup`
+  and the ExtraKeys bubble are not glass; a modal popup does not confine TalkBack the way a window
+  did; a raw IME inset re-places popups even for a keyboard the launcher does not own. Windows:
+  pinned Floats show the old page's focus cue during a page slide; a Terl Home float with the
+  terminal's glass off has no press effect and its close ghost uses the terminal tint; dragged floats
+  share ChromeInk's 32-entry widget cache with Home widgets; shell double tint at Blur above 0 is a
+  device look.
 - **The palette from every door**: after the palette rewrite, confirm under Terl it wears the sheets'
   material whichever door opened it.
 - Edit mode's Keyboard Form row still offers Floating and Split under Terl.
