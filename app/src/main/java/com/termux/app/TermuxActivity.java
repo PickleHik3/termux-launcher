@@ -2506,6 +2506,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return getEffectiveExtraKeysBlurRadius();
         }
 
+        @Override public int drawerBlurRadiusDp() {
+            return drawerBlurDp();
+        }
+
         @Override public int effectiveStatusBarBlurRadiusDp() {
             return mStatusBar.getEffectiveStatusBarBlurRadius();
         }

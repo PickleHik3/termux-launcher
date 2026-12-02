@@ -242,7 +242,7 @@ public final class WallpaperFrostPainter {
      * installed; the frost spans the full glass pane and the plane's animated outline clips it.
      */
     public boolean applyAppDrawer(@NonNull ImageView frost) {
-        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.effectiveDockBlurRadiusDp(),
+        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
             sheets(), true);

@@ -112,9 +112,14 @@ final class TilingTabStrip {
     static final int SELECTED_ALPHA = 0x66;
     /** Every capsule's 1dp edge, an alpha of the ink. */
     static final int EDGE_ALPHA = 0x40;
-    /** The edge as a share of the ground at full opacity (0xD9 before the look), so it thins with the ground. */
+    /** The edge's share of the old 0xD9 ground: it thins with the ground below that and stops at {@link #EDGE_ALPHA}. */
     private static final float EDGE_OF_GROUND = EDGE_ALPHA / (float) CAPSULE_SURFACE_ALPHA;
     static final float EDGE_DP = 1f;
+
+    /** The edge's alpha over a ground of {@code groundAlpha}: scaled from 0x40 at 0xD9, never above 0x40. */
+    static int edgeAlpha(int groundAlpha) {
+        return Math.min(EDGE_ALPHA, Math.round(groundAlpha * EDGE_OF_GROUND));
+    }
     /** Another tab's label, as an alpha of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;
     /** The resting pill on a window without focus, an alpha of the ink. */
@@ -421,7 +426,7 @@ final class TilingTabStrip {
         canvas.drawRoundRect(left, top, right, bottom, radius, radius, mFill);
         mFill.setStyle(Paint.Style.STROKE);
         mFill.setStrokeWidth(edge);
-        mFill.setColor(ColorUtils.setAlphaComponent(mInk, Math.round(mGroundAlpha * EDGE_OF_GROUND)));
+        mFill.setColor(ColorUtils.setAlphaComponent(mInk, edgeAlpha(mGroundAlpha)));
         float e2 = edge / 2f;
         float r = Math.max(0f, radius - e2);
         canvas.drawRoundRect(left + e2, top + e2, right - e2, bottom - e2, r, r, mFill);
