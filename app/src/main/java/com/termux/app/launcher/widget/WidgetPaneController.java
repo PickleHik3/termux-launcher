@@ -49,6 +49,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * there is not put on the page under it.
          */
         default boolean isOverDock(float rawX, float rawY) { return false; }
+        /**
+         * A point on screen over the dock's far end, for an item sent there by an accessibility
+         * action instead of a finger. False when there is no dock to send it to.
+         */
+        default boolean dockDropPoint(@NonNull float[] outXy) { return false; }
         /** True while the surface holding the widget grid is on screen. */
         boolean isWidgetSurfaceShowing();
         /**
@@ -1440,6 +1445,147 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             pane.widgetDragLayer().setStack(1, null, null, null, false);
         }
         clearStackActions();
+    }
+
+    // ---- Accessibility actions: the moves a drag makes, without a finger ----------------------
+
+    /** Cells given the move actions, with the action ids they got. */
+    private final Map<View, int[]> moveActionCells = new HashMap<>();
+
+    /**
+     * Gives every item on the page in front the actions of {@link HomeMoveActions}: to the page
+     * before or after, to the dock, and Remove. Each runs the write a drag's drop does.
+     */
+    private void syncMoveActions() {
+        clearMoveActions();
+        if (destroyed) return;
+        LauncherWidgetRepository repository = widgets.repository();
+        int count = repository.pageCount();
+        List<LauncherWidgetRecord> onPage = repository.recordsOnPage(currentPage);
+        boolean dockable = LiftDropPolicy.accepts(LiftDropPolicy.Item.HOME_APP,
+            LiftDropPolicy.Place.DOCK) && host.dockDrop() != null;
+        android.content.Context context = pane.getContext();
+        for (LauncherWidgetRecord record : onPage) {
+            WidgetCellView cell = pane.grid().cellForId(record.appWidgetId);
+            if (cell == null) continue;
+            int id = record.appWidgetId;
+            List<HomeMoveActions.Action> actions = HomeMoveActions.actionsFor(record.page, count,
+                onPage.size() == 1, dockable && record.isApp());
+            int[] ids = new int[actions.size()];
+            for (int i = 0; i < ids.length; i++) {
+                HomeMoveActions.Action action = actions.get(i);
+                ids[i] = androidx.core.view.ViewCompat.addAccessibilityAction(cell,
+                    context.getString(moveActionLabel(action)),
+                    (view, arguments) -> performMoveAction(id, action));
+            }
+            moveActionCells.put(cell, ids);
+        }
+    }
+
+    private static int moveActionLabel(@NonNull HomeMoveActions.Action action) {
+        switch (action) {
+            case PREVIOUS_PAGE: return R.string.home_action_previous_page;
+            case NEXT_PAGE: return R.string.home_action_next_page;
+            case ADD_TO_DOCK: return R.string.home_action_add_to_dock;
+            default: return R.string.home_action_remove;
+        }
+    }
+
+    private void clearMoveActions() {
+        for (Map.Entry<View, int[]> marked : moveActionCells.entrySet()) {
+            for (int id : marked.getValue()) {
+                if (id != View.NO_ID) {
+                    androidx.core.view.ViewCompat.removeAccessibilityAction(marked.getKey(), id);
+                }
+            }
+        }
+        moveActionCells.clear();
+    }
+
+    /** Runs {@code action} on item {@code appWidgetId}; false when it was refused. */
+    boolean performMoveAction(int appWidgetId, @NonNull HomeMoveActions.Action action) {
+        if (destroyed || (edit != null && edit.lifted)) return false;
+        switch (action) {
+            case PREVIOUS_PAGE: return moveByAction(appWidgetId, -1);
+            case NEXT_PAGE: return moveByAction(appWidgetId, 1);
+            case ADD_TO_DOCK: return dockByAction(appWidgetId);
+            default: return removeByAction(appWidgetId);
+        }
+    }
+
+    /**
+     * Moves the item one page over, to the nearest free cell there or a new page after the last
+     * ({@link HomeMoveActions#landing}), and says which page it is on now.
+     */
+    private boolean moveByAction(int appWidgetId, int direction) {
+        if (refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
+        LauncherWidgetRepository repository = widgets.repository();
+        LauncherWidgetRecord record = repository.get(appWidgetId);
+        if (record == null) return false;
+        if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
+        HomeItemPlacementPolicy.Choice choice = HomeMoveActions.landing(
+            repository.gridDefinition(), repository.pageCount(), record, direction,
+            repository::recordsOnPage);
+        if (choice == null) {
+            String message = pane.getContext().getString(R.string.widget_no_room_on_page);
+            pane.showNotice(message);
+            pane.announceForAccessibility(message);
+            return false;
+        }
+        int pages = repository.pageCount() + (choice.appendsPage ? 1 : 0);
+        boolean moved = repository.replaceRecords(Collections.<Integer>emptyList(),
+            Collections.singletonList(record.withPage(choice.page).withCell(choice.cell)), pages);
+        if (!moved) {
+            pane.showNotice(messageFor(LauncherWidgetHostController.AddResult.STORAGE_FAILURE));
+            return false;
+        }
+        // The page it left may be empty now, which shifts the page numbers: ask where it is.
+        trimPages();
+        LauncherWidgetRecord landed = repository.get(appWidgetId);
+        if (landed != null) currentPage = landed.page;
+        clampCurrentPage();
+        render();
+        if (landed != null) {
+            pane.announceForAccessibility(pane.getContext().getString(
+                R.string.home_item_moved_to_page, landed.page + 1));
+        }
+        return true;
+    }
+
+    /** The drop on the dock without a finger: moved, not copied, so no Undo follows. */
+    private boolean dockByAction(int appWidgetId) {
+        if (refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        com.termux.app.dock.DockDrop dock = host.dockDrop();
+        com.termux.app.launcher.model.AppRef app = record == null || !record.isApp() ? null
+            : record.appRef();
+        float[] at = new float[2];
+        if (app == null || dock == null || !host.dockDropPoint(at)) return false;
+        boolean taken = dock.dropApp(app, at[0], at[1]);
+        dock.leave();
+        if (!taken) return false;
+        if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
+        takeOffHome(appWidgetId, null, false);
+        pane.announceForAccessibility(pane.getContext().getString(R.string.home_item_added_to_dock));
+        return true;
+    }
+
+    /**
+     * Remove: an app, folder or shortcut goes with the Undo a drop on the Remove target gives; a
+     * widget goes as the edit chrome's remove does, after the host's confirmation.
+     */
+    private boolean removeByAction(int appWidgetId) {
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        if (record == null) return false;
+        if (record.isApp() || record.isFolder() || record.isShortcut()) {
+            if (refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
+            removeFromHomeByMenu(appWidgetId);
+            return true;
+        }
+        if (refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
+        if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
+        host.confirmWidgetRemoval(appWidgetId, () -> widgets.removeWidget(appWidgetId));
+        return true;
     }
 
     /** Takes the "Add to moving items" action off every cell that has it. */
@@ -4092,6 +4238,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         appIcons.retainOnly(live);
         // The places a multi-pick's items left stay empty on whatever page is drawn.
         syncStackedCells();
+        syncMoveActions();
         // A render hides the edit chrome. While a session is open and its widget is still on the
         // page - after a commit, a grid resize from the page's own tab, another widget arriving -
         // the chrome comes straight back at the widget's new bounds, and the host never hears the
