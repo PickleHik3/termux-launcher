@@ -194,7 +194,10 @@ public final class HomeItemUndo {
         int pages = Math.max(count, snapshot.pageCount);
         for (LauncherWidgetRecord record : back) pages = Math.max(pages, record.page + 1);
         List<Integer> remove = new ArrayList<>();
-        for (LauncherWidgetRecord was : snapshot.before) remove.add(was.appWidgetId);
+        for (LauncherWidgetRecord was : snapshot.before) {
+            // A widget keeps its own key and is only put back; the store never removes one here.
+            if (was.isApp() || was.isFolder() || was.isBuiltin()) remove.add(was.appWidgetId);
+        }
         return repository.replaceRecords(remove, back, pages);
     }
 

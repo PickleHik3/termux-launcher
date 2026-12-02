@@ -39,6 +39,16 @@ public class DeckPinsTest {
 
     private final List<String> shown = Arrays.asList(id("a"), id("b"), id("c"));
 
+    /** The Add to dock action appends by an index past every pin, whatever page is in view. */
+    @Test
+    public void anAppendGoesAfterTheLastPinNotOntoAPagesLastSlot() {
+        List<PinnedItem> stored = stored();
+        PinnedAppItem d = app("d");
+        assertTrue(DeckPins.insert(stored, shown, Integer.MAX_VALUE, d));
+        assertEquals(Arrays.asList(a, folder, b, c, d), stored);
+        assertFalse(DeckPins.insert(stored, shown, Integer.MAX_VALUE, d));
+    }
+
     @Test
     public void aPinGoesBeforeThePinTheDeckShowsThereOrAfterTheLast() {
         List<PinnedItem> stored = stored();

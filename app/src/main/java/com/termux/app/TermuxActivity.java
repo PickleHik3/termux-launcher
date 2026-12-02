@@ -33812,6 +33812,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return rawX >= at[0] && rawX < at[0] + dock.getWidth()
                         && rawY >= at[1] && rawY < at[1] + dock.getHeight();
                 }
+                @Override public boolean dockTakesItems() {
+                    return !isTerlDesktopOn() || (mControlBar != null && mControlBar.deckTakes());
+                }
+                @Override public boolean dockAppends() {
+                    return isTerlDesktopOn();
+                }
+                @Override public boolean appendToDock(@NonNull com.termux.app.launcher.model.AppRef app) {
+                    return mControlBar != null && mControlBar.appendToDeck(app);
+                }
                 @Override public boolean dockDropPoint(@NonNull float[] outXy) {
                     View dock = isTerlDesktopOn() ? (mControlBar == null ? null : mControlBar.view())
                         : mSuggestionBarView;
