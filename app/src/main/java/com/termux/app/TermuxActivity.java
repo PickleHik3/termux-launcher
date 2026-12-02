@@ -2033,7 +2033,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Home's widgets and floats wear their glass through the Home page. */
     private final com.termux.app.launcher.home.HomeGlass mHomeGlass =
         new com.termux.app.launcher.home.HomeGlass(mGlass, mPages::declareGlass,
-            () -> com.termux.app.chrome.SheetLook.floatBlurDp(mPreferences));
+            () -> mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0);
     /** The floats inside terminal windows wear their glass through the Terminal page. */
     private final com.termux.app.terminal.TerminalGlass mTerminalGlass =
         new com.termux.app.terminal.TerminalGlass(mGlass, mPages::declareGlass,

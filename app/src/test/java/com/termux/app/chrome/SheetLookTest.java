@@ -31,7 +31,6 @@ public class SheetLookTest {
         assertNull(sheets.cornersDp);
         assertEquals("the surface's own corners stand", 20, sheets.cornersDp(20));
         assertSame(v1Widgets, SheetLook.widgets(null, v1Widgets));
-        assertEquals(13, SheetLook.floatBlurDp(null, 13));
     }
 
     @Test
@@ -77,13 +76,6 @@ public class SheetLookTest {
         assertEquals(40, spec.cornerRadiusDp);
         assertEquals(terl.tintAmountPercent(), spec.tintPercent);
         assertEquals("the wallpaper fact is v1's", v1Widgets.wallpaper, spec.wallpaper);
-    }
-
-    @Test
-    public void aFloatWearsTheWindowsBlurIncludingItsOwn() {
-        terl.setOwn(TerlSurface.WINDOWS, TerlProperty.BLUR, 24);
-        assertEquals(terl.value(TerlSurface.WINDOWS, TerlProperty.BLUR),
-            SheetLook.floatBlurDp(terl, 13));
     }
 
     @Test

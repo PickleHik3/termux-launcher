@@ -159,18 +159,4 @@ public final class SheetLook {
         TerlLookStore terl = terlLook(preferences);
         return terl != null ? terl.cornerRadiusDp() : LookGlassSpec.cornerRadiusDp(preferences);
     }
-
-    /**
-     * A Home float's blur, dp: a float is a terminal window, so under Terl it wears WINDOWS'
-     * (its own Blur where set), else {@code v1Dp}.
-     */
-    public static int floatBlurDp(@Nullable TerlLookStore terl, int v1Dp) {
-        return terl == null ? v1Dp : TerlGlass.resolve(TerlSurface.WINDOWS, terl).blurDp;
-    }
-
-    /** {@link #floatBlurDp(TerlLookStore, int)} over the live preferences. */
-    public static int floatBlurDp(@Nullable TermuxAppSharedPreferences preferences) {
-        int v1 = preferences != null ? preferences.getTerminalGlassBlurRadius() : 0;
-        return floatBlurDp(terlLook(preferences), v1);
-    }
 }

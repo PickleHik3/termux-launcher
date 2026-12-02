@@ -24,7 +24,7 @@ final class HeaderCapsule {
 
     /** A capsule's ground alpha (0..255) for the Windows Opacity, floored like a sheet's. */
     static int groundAlpha(int windowsOpacityPercent) {
-        int percent = Math.max(TerlGlass.SHEETS_OPACITY_FLOOR_PERCENT, Math.min(100, windowsOpacityPercent));
+        int percent = TerlGlass.sheetOpacityPercent(Math.min(100, windowsOpacityPercent));
         return Math.round(percent * 255f / 100f);
     }
 }
