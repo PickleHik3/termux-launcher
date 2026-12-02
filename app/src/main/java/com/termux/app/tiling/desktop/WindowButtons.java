@@ -88,7 +88,7 @@ final class WindowButtons {
         float density = context.getResources().getDisplayMetrics().density;
         int size = Math.round(TitleBar.BUTTON_DP * density);
         int gap = Math.round(TitleBar.BUTTON_GAP_DP * density);
-        int width = Math.round(box.width());
+        int width = rowWidthPx(density, buttons.length);
         int height = Math.round(box.height());
         int ink = com.google.android.material.color.MaterialColors.getColor(mOwner,
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
@@ -138,6 +138,8 @@ final class WindowButtons {
             ViewGroup.LayoutParams.MATCH_PARENT));
         PopupWindow popup = layered ? new LayerPopupWindow(mOwner, slab, width, height)
             : new PopupWindow(slab, width, height, true);
+        // Only the rounded glass draws: the theme's popup background is a square behind it.
+        popup.setBackgroundDrawable(null);
         popup.setFocusable(true);
         popup.setOutsideTouchable(true);
         popup.setOnDismissListener(() -> {
@@ -161,9 +163,29 @@ final class WindowButtons {
         mGrow = TitleBar.growFrom(from, box);
         mClosing = false;
         mOwner.getLocationInWindow(mAt);
-        popup.showAtLocation(mOwner, POPUP_GRAVITY, mAt[0] + Math.round(box.left), mAt[1] + Math.round(box.top));
+        View window = mOwner.getRootView();
+        int viewport = window != null && window.getWidth() > 0 ? window.getWidth()
+            : context.getResources().getDisplayMetrics().widthPixels;
+        popup.showAtLocation(mOwner, POPUP_GRAVITY, fitLeft(mAt[0] + Math.round(box.left), width, viewport),
+            mAt[1] + Math.round(box.top));
         grow();
         restartIdle();
+    }
+
+    /**
+     * The row's width, px: the buttons and gaps as the row rounds them one by one, so the popup
+     * never comes up short of what its children need at a fractional density.
+     */
+    static int rowWidthPx(float density, int count) {
+        int n = Math.max(1, count);
+        int size = Math.round(TitleBar.BUTTON_DP * density);
+        int gap = Math.round(TitleBar.BUTTON_GAP_DP * density);
+        return n * size + (n - 1) * gap;
+    }
+
+    /** {@code left} of a slab {@code width} wide moved inside a viewport {@code viewport} wide (it wins over the left when too wide). */
+    static int fitLeft(int left, int width, int viewport) {
+        return Math.max(0, Math.min(left, viewport - width));
     }
 
     /** One short ease from the pill's box to the slab (its outline and bounds), the glyphs fading in after. */
