@@ -1,0 +1,109 @@
+package com.termux.app.terminal;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Bitmap;
+import android.graphics.ColorFilter;
+import android.graphics.ColorMatrix;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.look.MemoryLookStore;
+import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.TerlGlass;
+import com.termux.app.look.TerlLookStore;
+import com.termux.app.look.TerlLooks;
+import com.termux.app.look.TerlSurface;
+
+import org.junit.Test;
+
+public class HomeFloatStyleTest {
+
+    private static final class Base implements PaneSurfaceStyle {
+        boolean glass;
+        final ColorMatrix evenOut = new ColorMatrix();
+        @Override public boolean isPaneGlassActive() { return glass; }
+        @Nullable @Override public Bitmap paneGlassBlurFrame() { return null; }
+        @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
+        @Nullable @Override public ColorFilter paneGlassFrostFilter() { return null; }
+        @Override public int paneGlassTintColor() { return 0x11223344; }
+        @Nullable @Override public Drawable paneGlassGrainLayer() { return null; }
+        @Override public int paneGlassGrainStrength() { return 7; }
+        @Override public float paneGlassCornerRadiusPx() { return 0f; }
+        @Override public int paneGapDp() { return 0; }
+        @Override public boolean paneGlassCrossfade() { return true; }
+        @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) { return 0x55; }
+        @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
+            return evenOut;
+        }
+    }
+
+    private static final class Source implements HomeFloatStyle.Source {
+        TerlGlass.Worn windows;
+        boolean wallpaper = true;
+        @Nullable @Override public TerlGlass.Worn windows() { return windows; }
+        @Override public boolean wallpaperMode() { return wallpaper; }
+        @Nullable @Override public Bitmap frame(int blurDp) { return null; }
+        @Override public boolean crossfade(int blurDp) { return false; }
+        @Override public int tintColour(@NonNull TerlGlass.Worn w) { return 0x7F000000; }
+        @Nullable @Override public Drawable grainLayer(int percent) { return null; }
+        @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) { return 0x99; }
+        @Nullable @Override public ColorMatrix evenOut(@NonNull Rect rootRect) { return null; }
+    }
+
+    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+
+    private TerlGlass.Worn windows() {
+        store.pick(TerlLooks.FROSTED, true);
+        return TerlGlass.resolve(TerlSurface.WINDOWS, store);
+    }
+
+    @Test
+    public void withTerlOffEveryAnswerIsTheBases() {
+        Base base = new Base();
+        HomeFloatStyle style = new HomeFloatStyle(base, new Source());
+        assertFalse(style.isPaneGlassActive());
+        base.glass = true;
+        assertTrue(style.isPaneGlassActive());
+        assertEquals(0x11223344, style.paneGlassTintColor());
+        assertEquals(7, style.paneGlassGrainStrength());
+        assertTrue(style.paneGlassCrossfade());
+        assertNull(style.paneGlassBlurFrame());
+        assertEquals(0x55, style.paneGlassVeil(new Rect(), new Object()));
+        assertSame(base.evenOut, style.paneGlassEvenOut(new Rect(), new Object()));
+    }
+
+    @Test
+    public void offTheWallpaperTheVeilAndEvenOutAreTheBasesEvenUnderTerl() {
+        Base base = new Base();
+        Source source = new Source();
+        source.windows = windows();
+        source.wallpaper = false;
+        HomeFloatStyle style = new HomeFloatStyle(base, source);
+        assertEquals(0x55, style.paneGlassVeil(new Rect(), new Object()));
+        assertSame(base.evenOut, style.paneGlassEvenOut(new Rect(), new Object()));
+        source.wallpaper = true;
+        assertEquals(0x99, style.paneGlassVeil(new Rect(), new Object()));
+        assertNull(style.paneGlassEvenOut(new Rect(), new Object()));
+    }
+
+    @Test
+    public void underTerlOnTheWallpaperAFloatWearsGlassWhateverTheTerminalDoes() {
+        Base base = new Base();
+        Source source = new Source();
+        source.windows = windows();
+        HomeFloatStyle style = new HomeFloatStyle(base, source);
+        assertFalse(base.glass);
+        // The pane's fill, rim and corners follow this answer, not the terminal's.
+        assertTrue(PaneGlass.isActive(style));
+        source.wallpaper = false;
+        assertFalse(PaneGlass.isActive(style));
+    }
+}

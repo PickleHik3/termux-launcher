@@ -43,7 +43,7 @@ public final class PaneStyleKey {
     private final int mFloatTint;
     private final int mFloatGrainStrength;
 
-    private PaneStyleKey(@NonNull PaneSurfaceStyle style) {
+    private PaneStyleKey(@NonNull PaneSurfaceStyle style, boolean floatsOnScreen) {
         mGlass = style.isPaneGlassActive();
         mBorder = style.paneBorderEnabled();
         mFrame = style.paneGlassBlurFrame();
@@ -62,16 +62,24 @@ public final class PaneStyleKey {
         mClearFrame = style.paneGlassClearFrame();
         com.termux.app.chrome.LookGlassStyle look = style.lookGlass();
         mLookGlass = look == null ? null : look.key();
-        PaneSurfaceStyle floats = style.forHomeFloat();
-        mFloatGlass = floats.isPaneGlassActive();
-        mFloatFrame = floats.paneGlassBlurFrame();
-        mFloatTint = floats.paneGlassTintColor();
-        mFloatGrainStrength = floats.paneGlassGrainStrength();
+        // Terl off answers the style itself, and no float on screen has nothing to dress: neither
+        // asks the float's look, which would bake the Windows frame for nobody.
+        PaneSurfaceStyle floats = floatsOnScreen ? style.forHomeFloat() : style;
+        boolean own = floats != style;
+        mFloatGlass = own && floats.isPaneGlassActive();
+        mFloatFrame = own ? floats.paneGlassBlurFrame() : null;
+        mFloatTint = own ? floats.paneGlassTintColor() : 0;
+        mFloatGrainStrength = own ? floats.paneGlassGrainStrength() : 0;
     }
 
     @NonNull
     public static PaneStyleKey of(@NonNull PaneSurfaceStyle style) {
-        return new PaneStyleKey(style);
+        return new PaneStyleKey(style, true);
+    }
+
+    @NonNull
+    public static PaneStyleKey of(@NonNull PaneSurfaceStyle style, boolean floatsOnScreen) {
+        return new PaneStyleKey(style, floatsOnScreen);
     }
 
     private static final String[] FIELDS = {

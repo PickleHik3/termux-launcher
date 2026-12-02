@@ -180,8 +180,8 @@ public class PaneStyleKeyTest {
         style.tint = 0x11223344;
         PaneStyleKey after = PaneStyleKey.of(style);
         assertFalse(after.sameButWallGround(before));
-        // A float is dressed with the same style off Terl, so its tint moves with it.
-        assertEquals("tint,wallBehindColor,floatTint", after.movedFields(before));
+        // Off Terl a float is dressed with the style itself, so the float fields add nothing.
+        assertEquals("tint,wallBehindColor", after.movedFields(before));
     }
 
     @Test
@@ -205,5 +205,23 @@ public class PaneStyleKeyTest {
         PaneStyleKey after = PaneStyleKey.of(style);
         assertFalse(after.equals(before));
         assertEquals("floatTint", after.movedFields(before));
+    }
+
+    @Test
+    public void noFloatOnScreenAsksNoFloatLook() {
+        Style floats = new Style();
+        Style style = new Style() {
+            @Override public PaneSurfaceStyle forHomeFloat() { return floats; }
+        };
+        PaneStyleKey none = PaneStyleKey.of(style, false);
+        floats.tint = 0x11223344;
+        assertEquals(none, PaneStyleKey.of(style, false));
+        assertNotEquals(none, PaneStyleKey.of(style, true));
+    }
+
+    @Test
+    public void aStyleThatIsItsOwnFloatLookAddsNothing() {
+        Style style = new Style();
+        assertEquals(PaneStyleKey.of(style, false), PaneStyleKey.of(style, true));
     }
 }
