@@ -623,6 +623,11 @@ public final class AnchoredMenu {
                 | (theme.plateTint(spec.tintBase) & 0x00FFFFFF);
             MaterialShapeDrawable plate = M3.surface(host.getContext(),
                 com.google.android.material.R.attr.shapeAppearanceCornerMedium, overlayColor);
+            float corner = theme.cornerRadiusPx();
+            // Under Terl the plate wears Terl's Corners.
+            if (corner >= 0f) {
+                plate.setShapeAppearanceModel(plate.getShapeAppearanceModel().withCornerSize(corner));
+            }
             plate.setStroke(host.getResources().getDimension(
                     com.google.android.material.R.dimen.m3_comp_outlined_card_outline_width),
                 ColorStateList.valueOf(ChromeShade.rim(M3.stateLayer(M3.onSurface(host.getContext()),

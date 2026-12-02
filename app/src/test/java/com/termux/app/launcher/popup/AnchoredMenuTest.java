@@ -63,6 +63,15 @@ public class AnchoredMenuTest {
         if (controller != null) controller.close();
     }
 
+    @Test
+    public void aThemeKeepsTheMediumCornerUnlessItNamesOne() {
+        assertTrue("default: the theme's own corner", new FixedTheme().cornerRadiusPx() < 0f);
+        AnchoredMenuTheme terl = new FixedTheme() {
+            @Override public float cornerRadiusPx() { return 48f; }
+        };
+        assertEquals(48f, terl.cornerRadiusPx(), 0f);
+    }
+
     // ---------------------------------------------------------------- off-screen clamping
 
     @Test
@@ -509,7 +518,7 @@ public class AnchoredMenuTest {
         assertEquals(500, AnchoredMenuGeometry.toWindowX(500, 0));
     }
 
-    private static final class FixedTheme implements AnchoredMenuTheme {
+    private static class FixedTheme implements AnchoredMenuTheme {
         @Override public int textColor() { return 0xFFEEEEEE; }
         @Override public int selectedTextColor() { return 0xFF112233; }
         @Override public int opacityPercent() { return 80; }
