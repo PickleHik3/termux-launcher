@@ -265,6 +265,11 @@ public final class ChromeRenderer {
         /** The dock's effective blur radius (0 while a live wallpaper or the slider disables it). */
         int effectiveDockBlurRadiusDp();
 
+        /** The app drawer's blur radius: the dock's, unless the drawer follows another look. */
+        default int drawerBlurRadiusDp() {
+            return effectiveDockBlurRadiusDp();
+        }
+
         /** The status bar's own effective blur radius; tuned apart from the dock's. */
         int effectiveStatusBarBlurRadiusDp();
 

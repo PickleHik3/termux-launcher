@@ -136,6 +136,20 @@ public class TerlGlassWearTest {
         assertEquals(1, builder.builds);
     }
 
+    /** Where Live cannot be asked for, the stored frame stands and the element is still declared. */
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void aGlassOnTheStoredFrameIsDeclaredAsWallpaper() {
+        View sheet = attached();
+        wear.wear(sheet, "terl-sheets-1", WindowLayer.SHEETS, 24f, true, new Counting());
+        GlassEntry entry = glass.entry("terl-sheets-1");
+        assertNotNull("a sampling glass on the stored frame is in the registry", entry);
+        assertEquals(GlassKind.WALLPAPER, entry.wants);
+        assertEquals(GlassKind.WALLPAPER, glass.granted("terl-sheets-1"));
+        wear.letGo(sheet);
+        assertNull("and leaves it with the glass", glass.entry("terl-sheets-1"));
+    }
+
     @Test
     public void aPolicyEventDressesTheGlassAgainInTheDrawableTheViewWears() {
         View bar = attached();
@@ -357,7 +371,7 @@ public class TerlGlassWearTest {
     @Test
     public void aRefractedPictureLeavesTheRimToTheProgram() {
         ElementGlass global = ElementGlass.of(null, null, -1);
-        GlassStack.Spec spec = SheetGlass.terlSpec(global, 24f, null, 12, 60);
+        GlassStack.Spec spec = SheetGlass.terlSpec(global, 24f, null, 12, 60, true);
         GlassStack.Spec drawn = TerlGlassWear.liveMaterialSpec(spec, true);
         assertFalse("the shader draws the rim: the material draws none", drawn.rim);
         GlassStack.Spec plain = TerlGlassWear.liveMaterialSpec(spec, false);

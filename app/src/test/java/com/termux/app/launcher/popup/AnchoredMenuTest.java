@@ -63,6 +63,36 @@ public class AnchoredMenuTest {
         if (controller != null) controller.close();
     }
 
+    @Test
+    public void aThemeKeepsTheMediumCornerUnlessItNamesOne() {
+        assertTrue("default: the theme's own corner", new FixedTheme().cornerRadiusPx() < 0f);
+        AnchoredMenuTheme terl = new FixedTheme() {
+            @Override public float cornerRadiusPx() { return 48f; }
+        };
+        assertEquals(48f, terl.cornerRadiusPx(), 0f);
+    }
+
+    @Test
+    public void theUnblurredPlateWearsTheThemesCornerAndTint() {
+        AnchoredMenuTheme terl = new FixedTheme() {
+            @Override public float cornerRadiusPx() { return 48f; }
+            @Override public int plateTint(int tintBase) { return 0xFF445566; }
+        };
+        MenuRowFactory factory = new MenuRowFactory(activity, terl);
+        LinearLayout shell = factory.newShell();
+        List<MenuRow> rows = new ArrayList<>();
+        rows.add(new MenuRow(factory.addActionRow(shell, "Pin", 0x336699, () -> { }), () -> { }));
+        AnchoredMenu menu = new AnchoredMenu(host, terl);
+        menu.show(MenuSpec.of(shell, 0x336699).rows(rows).build(), null);
+        idle();
+        assertTrue(menu.isShowing());
+        com.google.android.material.shape.MaterialShapeDrawable plate =
+            (com.google.android.material.shape.MaterialShapeDrawable) menu.window().getBackground();
+        assertEquals(48f, plate.getTopLeftCornerResolvedSize(), 0.5f);
+        assertEquals(0x445566, plate.getFillColor().getDefaultColor() & 0x00FFFFFF);
+        menu.dismiss();
+    }
+
     // ---------------------------------------------------------------- the in-app keyboard
 
     @Test
@@ -548,7 +578,7 @@ public class AnchoredMenuTest {
         assertEquals(500, AnchoredMenuGeometry.toWindowX(500, 0));
     }
 
-    private static final class FixedTheme implements AnchoredMenuTheme {
+    private static class FixedTheme implements AnchoredMenuTheme {
         @Override public int textColor() { return 0xFFEEEEEE; }
         @Override public int selectedTextColor() { return 0xFF112233; }
         @Override public int opacityPercent() { return 80; }

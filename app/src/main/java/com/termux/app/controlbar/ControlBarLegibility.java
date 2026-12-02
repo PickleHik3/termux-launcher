@@ -129,8 +129,11 @@ public final class ControlBarLegibility {
         return ControlBarTint.decide(face, tintColour, themeInk, target);
     }
 
-    /** What the bar's face depends on beyond the wallpaper and its rect: its Opacity, Blur and the tint. */
-    public static int look(int opacityPercent, int blurDp, int tintPercent) {
-        return (opacityPercent * 131 + blurDp) * 31 + tintPercent;
+    /**
+     * What the bar's face depends on beyond the wallpaper and its rect: its Opacity, Blur and the
+     * tint, both its amount and its colour ({@code tintBase}, so a new hue measures again).
+     */
+    public static int look(int opacityPercent, int blurDp, int tintPercent, int tintBase) {
+        return ((opacityPercent * 131 + blurDp) * 31 + tintPercent) * 31 + tintBase;
     }
 }

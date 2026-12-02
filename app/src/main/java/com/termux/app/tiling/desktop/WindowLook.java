@@ -52,6 +52,13 @@ public final class WindowLook {
             return null;
         }
 
+        /**
+         * The glass tint the windows wear (the Terl Tint's hue name and amount) as text; equal when
+         * it did not change, so a Tint change restyles open windows.
+         */
+        @NonNull
+        default String tintKey() { return ""; }
+
         boolean rimOn();
 
         /** The rim's colour name ({@code accent} or a named colour). */
@@ -97,7 +104,7 @@ public final class WindowLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode();
+            + look.keyboardMode() + "/" + look.tintKey();
     }
 
     public static int clampOpacity(int percent) {
@@ -174,6 +181,20 @@ public final class WindowLook {
             .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(Math.max(0, blurDp)))
             .withTintAlpha(Math.max(0, Math.min(100, tintPercent)) / 100f)
             .withRim(false).withOwnOutline(true);
+    }
+
+    /**
+     * {@link #groundSpec} over {@code element}'s glass mixing in {@code tintAmountPercent} of the
+     * Terl look's Tint: the one spec both of a window's routes wear, so the stored frame's and the
+     * Live picture's carry the same Blur, Opacity and tint amount.
+     */
+    @NonNull
+    public static com.termux.app.chrome.GlassStack.Spec terlGroundSpec(
+            @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
+            @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, int blurDp,
+            int opacityPercent, int tintAmountPercent) {
+        return groundSpec(element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent),
+            blurDp, opacityPercent);
     }
 
     /** The window glass's alpha (0 to 255) from the Windows surface's Opacity in percent. */

@@ -69,7 +69,7 @@
     <string name="edit_mode_picture">Picture</string>
     <string name="edit_mode_picture_change">Change</string>
     <string name="edit_mode_picture_note">A new picture can\'t be undone.</string>
-    <string name="edit_mode_dim">Dim</string>
+    <string name="edit_mode_dim">Dim behind windows</string>
     <string name="edit_mode_drift">Drift</string>
     <string name="edit_mode_theme">Theme</string>
     <string name="edit_mode_theme_black">Black</string>

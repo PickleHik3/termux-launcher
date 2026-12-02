@@ -88,10 +88,19 @@ public final class GlassSurfaceFactory {
      */
     @NonNull
     public GlassLook look(int tintAmountPercent) {
-        GlassLook look = look().withAmountPercent(tintAmountPercent);
+        return withAccent(look().withAmountPercent(tintAmountPercent), mSurfaces.context(),
+            mSurfaces.accentColor());
+    }
+
+    /**
+     * {@code look} with its accent's colours resolved from {@code context}'s theme whenever it
+     * mixes in any amount ({@code fallbackAccent} where an attribute is missing); as it is at 0.
+     */
+    @NonNull
+    public static GlassLook withAccent(@NonNull GlassLook look, @NonNull android.content.Context context,
+                                       int fallbackAccent) {
         if (!look.needsAccentColors()) return look;
-        android.content.Context context = mSurfaces.context();
-        int accent = mSurfaces.accentColor();
+        int accent = fallbackAccent;
         int containerAttr;
         int roleAttr;
         switch (look.hue) {

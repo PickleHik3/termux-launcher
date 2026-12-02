@@ -72,8 +72,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         LookGlassSpec own = mHost.spec();
         if (own != null) return own;
         // The Card-form widgets wear the Widgets element (ADR 0017) on the page being drawn.
-        return LookGlassSpec.read(mHost.preferences(),
-            TermuxAppSharedPreferences.SurfaceSlot.WIDGETS, mHost.pageId());
+        // Under Terl the widgets wear HOME_WIDGETS of the Terl look instead.
+        return SheetLook.widgets(SheetLook.terlLook(mHost.preferences()),
+            LookGlassSpec.read(mHost.preferences(),
+                TermuxAppSharedPreferences.SurfaceSlot.WIDGETS, mHost.pageId()));
     }
 
     /**
@@ -225,7 +227,14 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     @Override public int paneGlassTintColor() {
         LookGlassSpec spec = spec();
-        return mChrome.glass().look(spec.tintPercent)
+        GlassSurfaceFactory glass = mChrome.glass();
+        // Under Terl a Card-form widget also wears Terl's Tint colour.
+        if (mHost.spec() == null) {
+            com.termux.app.look.TerlLookStore terlLook = SheetLook.terlLook(mHost.preferences());
+            // Terl off: nothing is built or read here.
+            if (terlLook != null) glass = glass.withLook(SheetLook.widgetLook(terlLook, glass.look()));
+        }
+        return glass.look(spec.tintPercent)
             .flatTint(spec.surfaceColor(mHost.glassBaseColor()));
     }
 

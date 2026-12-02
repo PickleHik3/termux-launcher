@@ -513,3 +513,21 @@ a Linux app.
   --es com.termux.app.extra.SETUP_CARD_ID ai`. A cold start shows ~3 s of splash first: poll `ui`
   for `desc="Voice typing"` before tapping. The AI GPU probe's cache is `files/tai/gpu-probe.json`
   (written by `:tai_runtime`); delete it with `run-as` to make the card or the Model Centre probe again.
+
+## Terl on the emulator (2026-12-02, tl16b, 1080×2400 at 420 dpi)
+
+- Terl is the boolean `terl_desktop` in `com.termux_preferences.xml` (not `terl.desktop`): add
+  `<boolean name="terl_desktop" value="true" />` before `</map>`, then force-stop. Look keys:
+  `terl.look.id` (Clear `minimal`, Frosted `frost`, Tinted `stock`, Solid `solid`, Liquid `liquid`),
+  `terl.look.tint`, `terl.look.corners`.
+- A fresh install shows "Use as your home screen?" (Skip 613,2254), then "Appearance was reset"
+  (Dismiss ≈465,2295), then a tip (its ✕ at x≈843); wait 2 s between them.
+- Edit mode: Ctrl+Alt+, (`input keycombination 113 57 55`), or Search → type "edit" → "Edit mode".
+  Chips Global / Wallpaper / Home / Dock / Workspace / Keyboard; Done ≈973,2246. Global's Corners
+  slider at y=956, x 316–890 (`swipe 620 956 250 956 700` min, `600 956 950 956 700` max); scroll
+  Global (`swipe 540 1300 540 500 400`) for the Tint chips at y≈1448 (Auto x≈606). The Global card
+  switches the stage to Home, so judge a window's look after Done.
+- A window opens from the Dock's Drawer → Terminal; the Dock's "+" opens a new tiled window, not a
+  tab. A window header at rest is one capsule ("Terminal 1 of 1") at about 540,190; a tap opens the
+  window card (Tiled / Maximised / Floating / Full screen / Split beside / Split below / …).
+- Don't press Back on Home: it leaves to the stock launcher's search.

@@ -24,7 +24,7 @@ public final class SheetGlass {
      * The floor on a sheet's opacity, in percent: the one place it is set, read by every sheet.
      * PROVISIONAL: the developer picks the real number on pong.
      */
-    public static final int OPACITY_FLOOR_PERCENT = 60;
+    public static final int OPACITY_FLOOR_PERCENT = com.termux.app.look.TerlGlass.SHEETS_OPACITY_FLOOR_PERCENT;
 
     private SheetGlass() {}
 
@@ -35,7 +35,7 @@ public final class SheetGlass {
      * service through {@link TerlGlassWear}), so their text does not read through at that floor.
      */
     public static int terlSheetOpacityPercent(int lookPercent) {
-        return opacityPercent(lookPercent);
+        return com.termux.app.look.TerlGlass.sheetOpacityPercent(lookPercent);
     }
 
     /**
@@ -50,16 +50,16 @@ public final class SheetGlass {
     /**
      * Terl's glass spec for a surface (the activity's {@code terlGlass}): Global's material at the
      * surface's {@code blurDp} and {@code opacityPercent} (a sheet's already floored,
-     * {@link #terlSheetOpacityPercent}), Global's rim, cut to its own outline. The grain is the
+     * {@link #terlSheetOpacityPercent}), the material rim the Terl look says ({@code TerlGlass.Worn.rim}), cut to its own outline. The grain is the
      * Blur stop's ({@link com.termux.app.look.TerlBlurStops}): it moves with Blur.
      */
     @NonNull
     public static GlassStack.Spec terlSpec(@NonNull ElementGlass global, float radiusPx,
                                            @Nullable GlassRefraction.Look fancier, int blurDp,
-                                           int opacityPercent) {
+                                           int opacityPercent, boolean rim) {
         return global.spec(radiusPx, fancier).withBlur(blurDp).withTintAlpha(opacityPercent / 100f)
             .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(blurDp))
-            .withRim(!global.rimOff()).withOwnOutline(true);
+            .withRim(rim).withOwnOutline(true);
     }
 
     /** Global's opacity as a sheet draws it: Global's own above the floor, else the floor. */

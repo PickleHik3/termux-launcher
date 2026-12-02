@@ -29,4 +29,10 @@ public interface AnchoredMenuTheme {
      * surface it opened from. Static, laid once. 0 (the default) draws none.
      */
     default int grainPercent() { return 0; }
+
+    /** The plate's corner radius in px; negative (the default) keeps the theme's medium corner. */
+    default float cornerRadiusPx() { return -1f; }
+
+    /** The plate's tint colour for a menu whose own tint is {@code tintBase}; as it is by default. */
+    default int plateTint(int tintBase) { return tintBase; }
 }

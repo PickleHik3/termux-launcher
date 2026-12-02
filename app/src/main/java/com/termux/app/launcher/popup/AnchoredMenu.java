@@ -649,9 +649,14 @@ public final class AnchoredMenu {
             int alpha = AnchoredMenuGeometry.clamp(
                 Math.max(theme.opacityPercent(), spec.minimumOpacityPercent), 0, 100);
             int overlayColor = (((int) (255f * (alpha / 100f))) << 24)
-                | (spec.tintBase & 0x00FFFFFF);
+                | (theme.plateTint(spec.tintBase) & 0x00FFFFFF);
             MaterialShapeDrawable plate = M3.surface(host.getContext(),
                 com.google.android.material.R.attr.shapeAppearanceCornerMedium, overlayColor);
+            float corner = theme.cornerRadiusPx();
+            // Under Terl the plate wears Terl's Corners.
+            if (corner >= 0f) {
+                plate.setShapeAppearanceModel(plate.getShapeAppearanceModel().withCornerSize(corner));
+            }
             plate.setStroke(host.getResources().getDimension(
                     com.google.android.material.R.dimen.m3_comp_outlined_card_outline_width),
                 ColorStateList.valueOf(ChromeShade.rim(M3.stateLayer(M3.onSurface(host.getContext()),
@@ -704,6 +709,15 @@ public final class AnchoredMenu {
             M3.styleMenuPopup(host.getContext(), popup);
             // The plain surface honours the user's menu opacity preference too.
             android.graphics.drawable.Drawable surface = popup.getBackground();
+            float plainCorner = theme.cornerRadiusPx();
+            // Under Terl the plain plate wears Terl's Corners and Tint as the blur plate does.
+            if (plainCorner >= 0f && surface instanceof MaterialShapeDrawable) {
+                MaterialShapeDrawable plain = (MaterialShapeDrawable) surface;
+                plain.setShapeAppearanceModel(
+                    plain.getShapeAppearanceModel().withCornerSize(plainCorner));
+                plain.setFillColor(ColorStateList.valueOf(
+                    0xFF000000 | (theme.plateTint(spec.tintBase) & 0x00FFFFFF)));
+            }
             if (surface != null) {
                 int plainAlpha = AnchoredMenuGeometry.clamp(
                     Math.max(theme.opacityPercent(), spec.minimumOpacityPercent), 0, 100);

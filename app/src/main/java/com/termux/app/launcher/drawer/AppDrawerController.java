@@ -2038,7 +2038,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             ? -1 : preferences.getAppLauncherDrawerCornerRadius();
         if (configured < 0)
             configured = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
-        return dp(configured);
+        // Under Terl the drawer wears Terl's Corners.
+        if (com.termux.app.chrome.SheetLook.terlLook(preferences) == null) return dp(configured);
+        return dp(com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(configured));
     }
 
     /** The Dock rows, read once per open and handed to the grid. */
@@ -2071,7 +2073,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      */
     public static float overlayOpacity(@Nullable TermuxAppSharedPreferences preferences) {
         if (preferences == null) return 0.5f;
-        return com.termux.app.chrome.SheetGlass.of(preferences).tintAlpha();
+        return com.termux.app.chrome.SheetLook.sheets(preferences).tintAlpha();
     }
 
     private void prepareOverlay() {
@@ -2081,16 +2083,17 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
         // Global's glass at the sheets' opacity floor (ADR 0031), Terl's drawer too.
-        com.termux.app.chrome.ElementGlass sheets = com.termux.app.chrome.SheetGlass.of(preferences);
+        com.termux.app.chrome.SheetLook.Look sheets = com.termux.app.chrome.SheetLook.sheets(preferences);
         float opacity = overlayOpacity(preferences);
         int grain = preferences == null
             ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN
             : sheets.grainPercent;
-        plane.applyGlassMaterial(
-            InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(mHost.context()),
-            MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
-                ContextCompat.getColor(mHost.context(), R.color.termux_primary)),
-            opacity, grain);
+        int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
+            ContextCompat.getColor(mHost.context(), R.color.termux_primary));
+        // Under Terl the drawer's base also carries Terl's Tint colour at its amount.
+        int base = sheets.tinted(mHost.context(), com.termux.app.chrome.GlassLook.of(preferences),
+            InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(mHost.context()), accent);
+        plane.applyGlassMaterial(base, accent, opacity, grain);
         glass.setVisibility(View.VISIBLE);
         host.setVisibility(View.VISIBLE);
         applyDrawerSettings();

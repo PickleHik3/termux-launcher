@@ -235,14 +235,13 @@ public final class WallpaperFrostPainter {
     }
 
     /**
-     * Wallpaper frost for the app drawer plane's glass, as the palette's. Unlike the palette this follows the dock's effective blur radius directly rather than
-     * {@link #topGlassFrostRadiusDp()} — the plane grows out of the dock, so it has to show the
-     * dock's radius or the two would read as different materials mid-handoff (and a fourth radius
-     * would evict the dock's own entry from the pre-blur LRU). Returns true when a frost was
+     * Wallpaper frost for the app drawer plane's glass, as the palette's. It takes the drawer's blur radius from the surfaces
+     * ({@code drawerBlurRadiusDp}): the sheets' Look under Terl, the dock's effective radius off it,
+     * so the plane and its section switch read as one material. Returns true when a frost was
      * installed; the frost spans the full glass pane and the plane's animated outline clips it.
      */
     public boolean applyAppDrawer(@NonNull ImageView frost) {
-        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.effectiveDockBlurRadiusDp(),
+        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
             sheets(), true);
