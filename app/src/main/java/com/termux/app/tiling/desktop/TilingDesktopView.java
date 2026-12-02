@@ -4083,6 +4083,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private final List<TilingTabStrip.Tab> mBarTab = new ArrayList<>(1);
         /** The press went down on the titlebar: a tap there is the pill's, a hold renames. */
         private boolean mDownOnBar;
+        /** The press went down on the titlebar's pill: a drag there carries a Workspace Float. */
+        private boolean mDownOnPill;
+        /** A Home page's Float: it stays local, a drag never carries it to a Workspace. */
+        private boolean mHomeFloat;
         private float mDownX;
         @NonNull private final Runnable mBarHold = this::onBarHold;
         @NonNull private final GradientDrawable mRim = new GradientDrawable();
@@ -4230,8 +4234,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             boolean drawn = mBar.set(mBarTab, mWindowId, false);
             mBar.prepare();
-            if (getContentDescription() == null || !name.contentEquals(getContentDescription()))
-                setContentDescription(name);
+            // The description says what the bar draws: the tab's own label, as headerTab resolved it.
+            String said = tab.name;
+            if (getContentDescription() == null || !said.contentEquals(getContentDescription()))
+                setContentDescription(said);
             return drawn;
         }
 
@@ -4245,6 +4251,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             boolean drawn = relabelBar(spec.name, spec.tab);
             drawn |= mBar.setFocused(spec.focused);
             drawn |= mBar.setActions(true, spec.home);
+            mHomeFloat = spec.home;
             drawn |= mBar.setPinned(spec.pinned);
             mBar.prepare();
             if (drawn) invalidate();
@@ -4312,6 +4319,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // On the titlebar a drag moves the Float; a tap on its pill shows the buttons, a hold renames.
             mDownOnBar = mBar.takesTouch(ev.getX(), ev.getY());
             mDownX = ev.getX();
+            mDownOnPill = mDownOnBar && mBar.onPill(ev.getX());
             removeCallbacks(mBarHold);
             if (mDownOnBar) postDelayed(mBarHold, ViewConfiguration.getLongPressTimeout());
             mDownRawX = ev.getRawX();
@@ -4420,6 +4428,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (box == null || room == null) return;
             if (!mDragging) {
                 if (dxPx * dxPx + dyPx * dyPx <= (float) mTouchSlop * mTouchSlop) return;
+                if (mDownOnPill && mDrag == DRAG_MOVE && !mHomeFloat && !mPinned && carryFromPill(dxPx, dyPx)) return;
                 mDragging = true;
                 if (mDrag == DRAG_RESIZE) ((ViewGroup) getParent()).getOverlay().add(mGhost);
             }
@@ -4434,6 +4443,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     Math.round((room.left + mDragged.right()) * mDensity),
                     Math.round((room.top + mDragged.bottom()) * mDensity));
             }
+        }
+
+        /**
+         * A drag on a Workspace Float's pill lifts the Float into the desktop's carry (its edge dwell
+         * moves it to another Workspace); the stream goes to the desktop. False when no carry began.
+         */
+        private boolean carryFromPill(float dxPx, float dyPx) {
+            removeCallbacks(mBarHold);
+            long window = mWindowId;
+            // The desktop takes the stream at its next event: the Float's own claim on it ends here.
+            getParent().requestDisallowInterceptTouchEvent(false);
+            carryFromTab(window, mDownRawX + dxPx, mDownRawY + dyPx, false);
+            if (mCarried != window) {
+                getParent().requestDisallowInterceptTouchEvent(true);
+                return false;
+            }
+            mDownOnBar = false;
+            mDownOnPill = false;
+            offsetBy(0f, 0f);
+            return true;
         }
 
         /** Ends a drag in hand: the outline goes, and the frame is free to be placed again. */

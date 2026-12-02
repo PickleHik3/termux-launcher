@@ -101,13 +101,21 @@ public final class KeyboardFold {
     public static Arranged arrange(@NonNull Mode mode, @NonNull ScrollingLayoutPolicy.Layout layout, long focused,
                                    float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
                                    float density) {
+        return arrange(mode, layout, focused, scroll, viewWidth, laidHeight, visibleBottom, gap, density, false);
+    }
+
+    /** As above, the covered windows' strips showing their titlebar edge ({@code barAtBottom}: the bottom). */
+    @Nullable
+    public static Arranged arrange(@NonNull Mode mode, @NonNull ScrollingLayoutPolicy.Layout layout, long focused,
+                                   float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
+                                   float density, boolean barAtBottom) {
         if (visibleBottom >= laidHeight - EPS) return null;
         if (mode == Mode.FOLD && layout.placements.size() > 1) {
             Arranged folded = fold(layout, focused, scroll, viewWidth, visibleBottom);
             if (folded != null) return folded;
         }
         KeyboardRoom.Covered covered = KeyboardRoom.over(layout, focused, scroll, viewWidth, visibleBottom, gap,
-            density);
+            density, barAtBottom);
         return covered == null ? null
             : new Arranged(covered.layout, covered.covers, Collections.<Tab>emptyList());
     }

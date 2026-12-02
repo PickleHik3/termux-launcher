@@ -2274,7 +2274,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     boolean dropWindow(long windowId, int level, @NonNull NavigationDrop.Drop drop) {
         TilingWindow window = mStack.window(windowId);
-        if (window == null || window.isFloat() || level < 1) return false;
+        if (window == null || level < 1) return false;
+        // A Float carried by its pill keeps being a Float: it only changes Workspace.
+        if (window.isFloat()) return drop.type != NavigationDrop.Type.NONE && mStack.moveWindow(windowId, Place.workspace(level));
         switch (drop.type) {
             case TAB:
                 return mStack.joinTab(windowId, drop.targetId);
@@ -2675,7 +2677,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         long first = carried.get(0).id();
         boolean changed;
         long keep = TilingStack.NO_WINDOW;
-        if (drop.type == NavigationDrop.Type.TAB) {
+        if (drop.type == NavigationDrop.Type.TAB && !carried.get(0).isFloat()) {
             if (level < 1) return false;
             List<TilingWindow> target = groupOf(drop.targetId);
             if (target.isEmpty()) return false;
@@ -3228,7 +3230,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             // so keyboard down gives back the layout as laid out.
             KeyboardFold.Arranged covered = fullScreen != null ? null
                 : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
-                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity);
+                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity,
+                    mLook.titleBarAtBottom());
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldBays(number, layout, scroll, viewport.width);

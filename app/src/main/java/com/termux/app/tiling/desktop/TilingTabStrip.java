@@ -932,6 +932,11 @@ final class TilingTabStrip {
         return true;
     }
 
+    /** Whether frame x on the bar is the pill's. */
+    boolean onPill(float frameX) {
+        return partAt(frameX, mCursorHit) == ON_PILL;
+    }
+
     /** A Float's long press on its bar at frame x: on its name, Rename. True when it acted. */
     boolean holdAt(float frameX) {
         if (partAt(frameX, mCursorHit) == ON_PILL || mTabs.isEmpty()) return false;

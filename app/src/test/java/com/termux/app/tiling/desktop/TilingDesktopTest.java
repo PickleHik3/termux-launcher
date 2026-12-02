@@ -4288,6 +4288,63 @@ public class TilingDesktopTest {
         assertEquals("Pinned box", String.valueOf(floatFrame(desktop, 2).getContentDescription()));
     }
 
+    @Test public void unnamedFloatAnnouncesItsVisibleFolder() {
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+
+        // The window's own name is a program title; the bar draws its folder, and so the Float says it.
+        floating.relabel("zsh", new TilingTabStrip.Tab(2, com.termux.app.tiling.WindowKind.SHELL, "Documents",
+            "/home/Documents", null));
+
+        assertEquals("Documents", floating.mBar.barName());
+        assertEquals("Documents", String.valueOf(floating.getContentDescription()));
+    }
+
+    @Test public void floatPillCarriesToNextWorkspace() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        desktop.toggleFrontFloat();
+        desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 300f, 300f));
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        TitleBar.Box pill = floating.mBar.pillBox();
+        float x = left(floating) + pill.centerX();
+        float y = top(floating) + pill.centerY();
+        long t0 = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x - 60f, y + 80f);
+        assertTrue("the pill's drag began the desktop's carry", desktop.isNavigating());
+        assertEquals((Long) 2L, (Long) fieldOf(view(desktop), "mCarried"));
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 32, x - 80f, y + 100f);
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 48, x - 80f, y + 100f);
+        idle();
+
+        assertFalse("the release ended the mode", desktop.isNavigating());
+        assertTrue("still a Float", desktop.stack().window(2).isFloat());
+    }
+
+    @Test public void bottomTitleBarRemainsReachableInKeyboardCover() {
+        java.util.List<com.termux.app.tiling.KeyboardRoom.Window> windows = java.util.Arrays.asList(
+            new com.termux.app.tiling.KeyboardRoom.Window(1, 0f, 0f, 1000f, 900f),
+            new com.termux.app.tiling.KeyboardRoom.Window(2, 0f, 1000f, 1000f, 1900f),
+            new com.termux.app.tiling.KeyboardRoom.Window(3, 0f, 2000f, 1000f, 2900f));
+        java.util.List<com.termux.app.tiling.KeyboardRoom.Shown> shown =
+            com.termux.app.tiling.KeyboardRoom.arrange(windows, 2, 0f, 1000f, 1500f, 20f, 1f, true);
+        com.termux.app.tiling.KeyboardRoom.Shown above = shown.get(0);
+        com.termux.app.tiling.KeyboardRoom.Shown below = shown.get(2);
+        float strip = com.termux.app.tiling.KeyboardRoom.STRIP_DP;
+        assertEquals("the strip is the frame's bottom edge", 900f - strip, above.clipTop, 0.01f);
+        assertEquals(900f, above.clipBottom, 0.01f);
+        assertEquals("standing at the top of the screen", 0f, above.top + above.dy + above.clipTop, 0.01f);
+        assertEquals("the same edge below", 900f - strip, below.clipTop, 0.01f);
+        assertEquals("standing at the bottom of the visible room", 1500f - strip,
+            below.top + below.dy + below.clipTop, 0.01f);
+    }
+
     private static java.util.Set<String> actionLabels(@NonNull View view) {
         java.util.Set<String> out = new java.util.HashSet<>();
         for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat a
