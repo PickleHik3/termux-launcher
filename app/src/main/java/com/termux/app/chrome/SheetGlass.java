@@ -57,9 +57,17 @@ public final class SheetGlass {
     public static GlassStack.Spec terlSpec(@NonNull ElementGlass global, float radiusPx,
                                            @Nullable GlassRefraction.Look fancier, int blurDp,
                                            int opacityPercent) {
+        return terlSpec(global, radiusPx, fancier, blurDp, opacityPercent, true);
+    }
+
+    /** {@link #terlSpec} with the rim the Terl look says ({@code TerlGlass.Worn.rim}). */
+    @NonNull
+    public static GlassStack.Spec terlSpec(@NonNull ElementGlass global, float radiusPx,
+                                           @Nullable GlassRefraction.Look fancier, int blurDp,
+                                           int opacityPercent, boolean rim) {
         return global.spec(radiusPx, fancier).withBlur(blurDp).withTintAlpha(opacityPercent / 100f)
             .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(blurDp))
-            .withRim(true).withOwnOutline(true);
+            .withRim(rim).withOwnOutline(true);
     }
 
     /** Global's opacity as a sheet draws it: Global's own above the floor, else the floor. */
