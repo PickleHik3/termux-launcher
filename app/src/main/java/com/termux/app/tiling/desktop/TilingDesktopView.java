@@ -3620,11 +3620,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return Math.max(0, mLook.cornerDp()) * mDensity;
         }
 
-        /** A terminal's ground is the Windows glass, as a Linux frame's is: side by side they match. */
+        /** The palette's background moved by the Windows Tint, so a terminal's ground matches a Linux frame's. */
         @Override public int groundColour(int paletteBackground) {
             return mLook.shellGroundColour(paletteBackground);
         }
 
+        /** A terminal's ground is the Windows glass, as a Linux frame's is: side by side they match. */
         @Override public int groundAlpha() {
             return WindowLook.glassAlpha(mLook.glassOpacity());
         }
