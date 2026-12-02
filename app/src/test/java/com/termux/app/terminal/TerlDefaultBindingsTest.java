@@ -37,7 +37,7 @@ public class TerlDefaultBindingsTest {
     private static final Object[][] EXPECTED = {
         // Round 3's table (K1-K10).
         {KeyEvent.KEYCODE_ENTER, false, "window.new"},
-        {KeyEvent.KEYCODE_ENTER, true, "window.new_left"},
+        {KeyEvent.KEYCODE_ENTER, true, "window.new_bay"},
         {KeyEvent.KEYCODE_W, false, "window.close"},
         {KeyEvent.KEYCODE_O, false, "window.pop_out"},
         {KeyEvent.KEYCODE_DPAD_LEFT, false, "window.previous"},
@@ -61,13 +61,14 @@ public class TerlDefaultBindingsTest {
         {KeyEvent.KEYCODE_EQUALS, false, "window.wider"},
         {KeyEvent.KEYCODE_MINUS, true, "window.shorter"},
         {KeyEvent.KEYCODE_EQUALS, true, "window.taller"},
-        // 2026-11-29: leader+N window N, leader+Shift+N Workspace N.
-        {KeyEvent.KEYCODE_1, false, "window.go.1"},
-        {KeyEvent.KEYCODE_9, false, "window.go.9"},
-        {KeyEvent.KEYCODE_0, false, "window.go.10"},
-        {KeyEvent.KEYCODE_1, true, "workspace.go.1"},
-        {KeyEvent.KEYCODE_9, true, "workspace.go.9"},
-        {KeyEvent.KEYCODE_0, true, "workspace.go.10"},
+        // ADR 0050, Hyprland's: leader+N Workspace N, leader+Shift+N sends the window there.
+        {KeyEvent.KEYCODE_1, false, "workspace.go.1"},
+        {KeyEvent.KEYCODE_9, false, "workspace.go.9"},
+        {KeyEvent.KEYCODE_0, false, "workspace.go.10"},
+        {KeyEvent.KEYCODE_1, true, "window.send.1"},
+        {KeyEvent.KEYCODE_9, true, "window.send.9"},
+        {KeyEvent.KEYCODE_0, true, "window.send.10"},
+        {KeyEvent.KEYCODE_T, false, "workspace.layout.toggle"},
         {KeyEvent.KEYCODE_PAGE_UP, false, "workspace.previous"},
         {KeyEvent.KEYCODE_PAGE_DOWN, false, "workspace.next"},
         {KeyEvent.KEYCODE_V, false, "window.float"},
@@ -82,21 +83,19 @@ public class TerlDefaultBindingsTest {
     };
 
     @Test
-    public void leaderLIsFreeAndSendingHasNoDefaultChord() {
-        // ADR 0045: one layout, nothing to switch; 2026-11-29: no default send-to-N chord.
+    public void leaderLIsFreeAndWindowNHasNoDefaultChord() {
+        // ADR 0050: leader+Alt+N cannot be told from leader+N, so window N keeps no chord.
         TerminalKeyBindingResolver resolver = under("ctrl+alt", null, true);
         assertNull(tool(resolver, KeyEvent.KEYCODE_L, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON));
         for (String tool : TerlDefaultBindings.tools())
-            assertFalse(tool, tool.startsWith(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX)
-                || tool.equals(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE));
+            assertFalse(tool, tool.startsWith(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX));
     }
 
     @Test
-    public void aBindingsFileNamingTheLayoutToggleLeavesLeaderLUnbound() {
-        TerminalKeyBindingResolver resolver = under("ctrl+alt", null, true);
-        assertTrue(LauncherToolRegistry.retired(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, true));
+    public void theAutoTileToggleIsLiveUnderTerl() {
+        // ADR 0050: workspace.layout.toggle turns the Workspace's Auto tile on or off.
+        assertFalse(LauncherToolRegistry.retired(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, true));
         assertFalse(LauncherToolRegistry.retired(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, false));
-        assertNotNull(resolver);
     }
 
     @Test
@@ -163,7 +162,7 @@ public class TerlDefaultBindingsTest {
         assertEquals("window.new", tool(resolver, KeyEvent.KEYCODE_ENTER, meta));
         assertEquals("window.fullscreen", tool(resolver, KeyEvent.KEYCODE_F, meta));
         assertEquals("session.browser", tool(resolver, KeyEvent.KEYCODE_TAB, meta));
-        assertEquals("window.go.3", tool(resolver, KeyEvent.KEYCODE_3, meta));
+        assertEquals("workspace.go.3", tool(resolver, KeyEvent.KEYCODE_3, meta));
         assertNull(tool(resolver, KeyEvent.KEYCODE_SPACE, meta));
         assertTrue(resolver.getConflicts().containsKey("ctrl+shift+space"));
     }

@@ -49,4 +49,6 @@
     <string name="window_moved_to_workspace">Moved to Workspace %1$d</string>
     <!-- The pill shown when Workspace Trackpad mode goes on. -->
     <string name="tiling_trackpad_on">Trackpad on</string>
+    <string name="tiling_auto_tile_on">Auto tile on</string>
+    <string name="tiling_auto_tile_off">Auto tile off</string>
 </resources>

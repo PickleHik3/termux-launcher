@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-11-30
 amends: 0045 §1 (a Workspace's layout is bays, not Auto's row of columns); 0038 §2 (windows carry a window pill and gaps show a handle)
+amended-by: 0050 (§2: new windows split the focused one along its longer side, three to a portrait bay and four to a landscape one, then a new bay; Auto tile per Workspace)
 ---
 
 # A Workspace is a row of bays

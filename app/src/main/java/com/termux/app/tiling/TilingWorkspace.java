@@ -17,6 +17,8 @@ public final class TilingWorkspace {
     final List<TilingWindow> floats = new ArrayList<>();
     @NonNull WorkspaceLayout layout = WorkspaceLayout.AUTO;
     @Nullable String layoutState;
+    /** Whether new windows tile where the user is (ADR 0050); off, each opens a bay of its own. */
+    boolean autoTile = true;
     @Nullable String name;
     /** The saved Workspace it was saved as or loaded from (#431), by its id; null for none. */
     @Nullable String savedId;
@@ -52,6 +54,11 @@ public final class TilingWorkspace {
     @Nullable
     public String layoutState() {
         return layoutState;
+    }
+
+    /** Whether its Auto tile is on (the default): new windows split the focused one (ADR 0050). */
+    public boolean autoTile() {
+        return autoTile;
     }
 
     /** The window it last had focused, tile or Float; null when it has none. */

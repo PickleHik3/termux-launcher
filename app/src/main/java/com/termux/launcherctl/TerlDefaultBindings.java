@@ -14,14 +14,15 @@ import java.util.Map;
 
 /**
  * The default bindings under the Terl desktop (ADR 0042, #439; round 3's table K1-K10 in
- * terl-decisions-2026-11-28.md): leader+Enter a new window right of the focused one (Shift: left),
+ * terl-decisions-2026-11-28.md, amended by ADR 0050): leader+Enter a new window that splits the
+ * focused one (Shift: a full-screen window right of the one in front),
  * leader+W close, leader+O pop out, leader+arrows focus (up and down through the column, then the
  * places), leader+Home/End the first/last column, leader+C centre it, leader+Shift+arrows move the
  * window, leader+[ and ] into or out of a column, leader+J split (Shift: the other way), leader+R
  * the next width (Shift: back), leader+minus/equals narrower/wider (Shift: height),
- * leader+1…9 and 0 focus window N of the row (mark order), leader+Shift+1…9 and 0 go to Workspace N
- * (sending a window to Workspace N has no default chord), PageUp/PageDown the Workspace
- * above/below, leader+V float, leader+F full screen (Shift: a full-width column), leader+G tab
+ * leader+1…9 and 0 go to Workspace N, leader+Shift+1…9 and 0 send the focused window there
+ * (Hyprland's; focusing window N has no default chord), PageUp/PageDown the Workspace
+ * above/below, leader+T Auto tile on or off, leader+V float, leader+F full screen (Shift: a full-width column), leader+G tab
  * group, leader+Space search (leader+Shift+P too, the palette's v1 id), leader+Tab Overview,
  * leader+comma edit mode.
  *
@@ -41,7 +42,7 @@ public final class TerlDefaultBindings {
         Map<String, List<String>> table = new LinkedHashMap<>();
         // Open and close.
         put(table, LauncherToolRegistry.TOOL_WINDOW_NEW, "enter");
-        put(table, LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT, "shift+enter");
+        put(table, LauncherToolRegistry.TOOL_WINDOW_NEW_BAY, "shift+enter");
         put(table, LauncherToolRegistry.TOOL_WINDOW_CLOSE, "w");
         put(table, LauncherToolRegistry.TOOL_WINDOW_POP_OUT, "o");
         // Focus: sideways through the row, up and down through the column, then the places.
@@ -70,16 +71,20 @@ public final class TerlDefaultBindings {
         put(table, LauncherToolRegistry.TOOL_WINDOW_WIDER, "equals");
         put(table, LauncherToolRegistry.TOOL_WINDOW_SHORTER, "shift+minus");
         put(table, LauncherToolRegistry.TOOL_WINDOW_TALLER, "shift+equals");
-        // Windows and Workspaces by number (2026-11-29): leader+N steps sideways to window N of
-        // the row, leader+Shift+N the vertical axis to Workspace N; 0 is 10 either way.
+        // Workspaces by number, as Hyprland's (ADR 0050): leader+N goes to Workspace N,
+        // leader+Shift+N sends the focused window there; 0 is 10 either way. Window N keeps its
+        // tool but no chord: leader+Alt+N cannot be told from leader+N (a leader-relative stroke
+        // is stored under Ctrl+Alt, so Alt folds into the leader).
         for (int n = 1; n <= 10; n++) {
             String digit = String.valueOf(n % 10);
-            put(table, LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX + n, digit);
-            put(table, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, "shift+" + digit);
+            put(table, LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX + n, digit);
+            put(table, LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX + n, "shift+" + digit);
         }
         put(table, LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, "pageup");
         put(table, LauncherToolRegistry.TOOL_WORKSPACE_NEXT, "pagedown");
-        // Windows' forms (Auto is the one layout, ADR 0045: leader+L is free).
+        // The Workspace in front's Auto tile (ADR 0050).
+        put(table, LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, "t");
+        // Windows' forms (leader+L is free).
         put(table, LauncherToolRegistry.TOOL_WINDOW_FLOAT, "v");
         put(table, LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN, "f");
         put(table, LauncherToolRegistry.TOOL_WINDOW_TAB, "g");
