@@ -46,6 +46,8 @@
     <string name="home_action_add_to_dock">Add to dock</string>
     <string name="home_action_remove">Remove</string>
     <string name="home_item_moved_to_page">Moved to page %1$d</string>
+    <!-- An item moved on Home or in a Home folder; the notice's tap puts it back. -->
+    <string name="home_item_moved">Moved</string>
     <string name="home_item_added_to_dock">Added to dock</string>
     <string name="home_multi_pick_moved">%1$d items moved</string>
     <!-- A folder on a Home page: the name it takes when its first app has no label, and the row a
