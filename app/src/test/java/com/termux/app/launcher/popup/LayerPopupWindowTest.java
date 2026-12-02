@@ -91,6 +91,34 @@ public class LayerPopupWindowTest {
     }
 
     @Test
+    public void aPopupStandsAboveASheetAddedAfterTheRenameChip() {
+        View chip = new View(activity);
+        chip.setId(R.id.terminal_rename_chip_host);
+        sheets.addView(chip);
+        // Overview joins the sheets layer at runtime, after the chip.
+        View overview = new View(activity);
+        sheets.addView(overview, new FrameLayout.LayoutParams(720, 1280));
+
+        LayerPopupWindow popup = shown(200, 120);
+
+        View frame = (View) popup.slotForTest().getParent();
+        assertSame("on top of everything there", frame, sheets.getChildAt(sheets.getChildCount() - 1));
+        assertTrue(sheets.indexOfChild(frame) > sheets.indexOfChild(overview));
+    }
+
+    @Test
+    public void theRenameChipStaysOverAPopupWhenItIsLast() {
+        View chip = new View(activity);
+        chip.setId(R.id.terminal_rename_chip_host);
+        sheets.addView(chip);
+
+        LayerPopupWindow popup = shown(200, 120);
+
+        View frame = (View) popup.slotForTest().getParent();
+        assertTrue(sheets.indexOfChild(frame) < sheets.indexOfChild(chip));
+    }
+
+    @Test
     public void anUpdateMovesTheCardWithoutALayout() {
         LayerPopupWindow popup = shown(200, 120);
         View slot = popup.slotForTest();

@@ -108,7 +108,7 @@ public final class LayerPopupWindow extends PopupWindow {
     /** The card's holder in the layer, for tests. */
     @VisibleForTesting
     @NonNull
-    View slotForTest() {
+    public View slotForTest() {
         return mSlot;
     }
 
@@ -213,9 +213,7 @@ public final class LayerPopupWindow extends PopupWindow {
         ViewParent was = mFrame.getParent();
         if (was instanceof ViewGroup && was != host) ((ViewGroup) was).removeView(mFrame);
         if (mFrame.getParent() == null) {
-            // Under the rename chip, which a rename started in the popup stands over.
-            View chip = host.findViewById(R.id.terminal_rename_chip_host);
-            int at = chip != null && chip.getParent() == host ? host.indexOfChild(chip) : -1;
+            int at = insertIndex(host);
             host.addView(mFrame, at, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
@@ -228,6 +226,18 @@ public final class LayerPopupWindow extends PopupWindow {
         mRegistry = popups;
         if (popups != null) popups.add(this);
         announceIfModal();
+    }
+
+    /**
+     * Where a popup joins its layer: on top of everything there (-1, appended), except that the
+     * rename chip, when it is the last child, stays over the popup (a rename started in the popup
+     * stands over it). A view added after the chip (Overview) is below the popup.
+     */
+    static int insertIndex(@NonNull ViewGroup host) {
+        View chip = host.findViewById(R.id.terminal_rename_chip_host);
+        if (chip == null || chip.getParent() != host) return -1;
+        int index = host.indexOfChild(chip);
+        return index == host.getChildCount() - 1 ? index : -1;
     }
 
     private void enter() {
