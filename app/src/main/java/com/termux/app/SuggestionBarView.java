@@ -7956,8 +7956,9 @@ public final class SuggestionBarView extends GridLayout
     private void enableNotificationReplyInput(@NonNull EditText reply) {
         PopupWindow popup = notificationPopupWindow;
         if (popup == null || !popup.isShowing()) return;
-        // The launcher takes the system keyboard's hold before it shows (AGENTS.md: the system IME).
-        if (notificationPopupInteractionListener != null)
+        // Under Terl the launcher takes the system keyboard's hold (AGENTS.md: the system IME).
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow
+            && notificationPopupInteractionListener != null)
             notificationPopupInteractionListener.onSystemImeRequested();
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(
