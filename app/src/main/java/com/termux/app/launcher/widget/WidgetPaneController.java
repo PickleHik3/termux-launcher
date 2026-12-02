@@ -54,6 +54,20 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * action instead of a finger. False when there is no dock to send it to.
          */
         default boolean dockDropPoint(@NonNull float[] outXy) { return false; }
+        /**
+         * Whether the dock takes an item sent there by an accessibility action now; false hides
+         * the action (Terl's deck can be one row, a rail or hidden).
+         */
+        default boolean dockTakesItems() { return true; }
+        /**
+         * Whether the dock puts an item sent there at its end by itself ({@link #appendToDock}),
+         * instead of at {@link #dockDropPoint}.
+         */
+        default boolean dockAppends() { return false; }
+        /** Pins {@code app} after the dock's last pin. False when it did not go. */
+        default boolean appendToDock(@NonNull com.termux.app.launcher.model.AppRef app) {
+            return false;
+        }
         /** True while the surface holding the widget grid is on screen. */
         boolean isWidgetSurfaceShowing();
         /**
@@ -1463,7 +1477,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int count = repository.pageCount();
         List<LauncherWidgetRecord> onPage = repository.recordsOnPage(currentPage);
         boolean dockable = LiftDropPolicy.accepts(LiftDropPolicy.Item.HOME_APP,
-            LiftDropPolicy.Place.DOCK) && host.dockDrop() != null;
+            LiftDropPolicy.Place.DOCK) && host.dockDrop() != null && host.dockTakesItems();
         android.content.Context context = pane.getContext();
         for (LauncherWidgetRecord record : onPage) {
             WidgetCellView cell = pane.grid().cellForId(record.appWidgetId);
@@ -1559,10 +1573,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         com.termux.app.dock.DockDrop dock = host.dockDrop();
         com.termux.app.launcher.model.AppRef app = record == null || !record.isApp() ? null
             : record.appRef();
-        float[] at = new float[2];
-        if (app == null || dock == null || !host.dockDropPoint(at)) return false;
-        boolean taken = dock.dropApp(app, at[0], at[1]);
-        dock.leave();
+        if (app == null || dock == null) return false;
+        boolean taken;
+        if (host.dockAppends()) {
+            taken = host.appendToDock(app);
+        } else {
+            float[] at = new float[2];
+            if (!host.dockDropPoint(at)) return false;
+            taken = dock.dropApp(app, at[0], at[1]);
+            dock.leave();
+        }
         if (!taken) return false;
         if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
         takeOffHome(appWidgetId, null, false);

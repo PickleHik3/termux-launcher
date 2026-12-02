@@ -1158,6 +1158,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.dockDrop();
     }
 
+    /** Whether the App deck takes an app put on it now: shown, on screen and not being edited. */
+    public boolean deckTakes() {
+        return mView.deckTakes();
+    }
+
+    /**
+     * Pins {@code app} after the deck's last pin (an item sent to the dock without a finger), as
+     * a drop past the last slot does. False when the deck takes none now or it is pinned already.
+     */
+    public boolean appendToDeck(@NonNull com.termux.app.launcher.model.AppRef app) {
+        return mView.deckTakes() && mDeckCarry.insert(app, Integer.MAX_VALUE);
+    }
+
     /** Whether ({@code rawX}, {@code rawY}) on screen is over the App deck while it takes drops. */
     public boolean isOverDeck(float rawX, float rawY) {
         return mView.overDeck(rawX, rawY);

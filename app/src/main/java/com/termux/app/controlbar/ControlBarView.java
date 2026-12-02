@@ -2742,7 +2742,7 @@ public final class ControlBarView extends View {
     };
 
     /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
-    private boolean deckTakes() {
+    boolean deckTakes() {
         return mDeckShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0 && isShown();
     }
 
