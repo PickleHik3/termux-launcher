@@ -118,11 +118,26 @@ public final class ItemWriter {
      */
     @NonNull
     public Result commit(@NonNull ItemCommand command, @NonNull String label) {
+        return commit(command, label, null);
+    }
+
+    /** What a surface does once its Undo has put things back (turn to the page, trim, redraw). */
+    public interface Undone {
+        void undone(@NonNull Result result);
+    }
+
+    /** {@link #commit(ItemCommand, String)}, running {@code undone} after its Undo applies. */
+    @NonNull
+    public Result commit(@NonNull ItemCommand command, @NonNull String label,
+                         @Nullable Undone undone) {
         Result result = commitQuiet(command);
         ItemCommand.Restore inverse = result.inverse;
         if (result.done() && inverse != null) {
-            undo.offer(notices, label, command instanceof ItemCommand.Remove,
-                () -> commitQuiet(inverse).done());
+            undo.offer(notices, label, command instanceof ItemCommand.Remove, () -> {
+                Result back = commitQuiet(inverse);
+                if (back.done() && undone != null) undone.undone(back);
+                return back.done();
+            });
         }
         return result;
     }
@@ -155,7 +170,18 @@ public final class ItemWriter {
             status = work.move((ItemCommand.Move) command, caps);
         } else if (command instanceof ItemCommand.MoveAll) {
             status = Status.UNCHANGED;
-            for (ItemCommand.Move move : ((ItemCommand.MoveAll) command).moves) {
+            List<ItemCommand.Move> moves = ((ItemCommand.MoveAll) command).moves;
+            // Home items leave their cells together first, so a stack can land on cells its own
+            // items stood on; one that lands where it stood changes nothing.
+            for (ItemCommand.Move move : moves) {
+                LauncherItem item = work.items.get(move.id);
+                if (item == null || !(item.place instanceof Place.HomePage)
+                        || !(move.to instanceof Place.HomePage)) continue;
+                Place.HomePage at = (Place.HomePage) item.place;
+                work.items.put(item.id, item.toBuilder().place(new Place.HomePage(NOWHERE_PAGE,
+                    at.cellX, at.cellY, at.spanX, at.spanY)).build());
+            }
+            for (ItemCommand.Move move : moves) {
                 Status one = work.move(move, caps);
                 if (one == Status.UNCHANGED) continue;
                 if (one != Status.DONE) return Result.refused(one, before);
