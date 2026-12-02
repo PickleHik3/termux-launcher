@@ -57,6 +57,20 @@ final class CommandPaletteBarRoom {
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
                                     float barTop, float barRight, float keysTop, float rowsTop,
                                     float insetPx, float stripReservePx, float maxWidthPx) {
+        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, keysTop, rowsTop,
+            insetPx, insetPx, stripReservePx, maxWidthPx);
+    }
+
+    /**
+     * The same with the sides {@code sideInsetPx} in ({@link #sideInsetPx}) and the top
+     * {@code topInsetPx} under the room's top.
+     */
+    @NonNull
+    static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
+                                    float barTop, float barRight, float keysTop, float rowsTop,
+                                    float sideInsetPx, float topInsetPx, float stripReservePx,
+                                    float maxWidthPx) {
+        float insetPx = sideInsetPx;
         float freeLeft = 0f;
         float freeRight = hostWidth;
         float freeBottom = roomBottom;
@@ -79,9 +93,21 @@ final class CommandPaletteBarRoom {
             right = middle + maxWidthPx / 2f;
         }
         if (right <= left) right = left + 1f;
-        float top = roomTop + insetPx;
+        float top = roomTop + topInsetPx;
         float anchor = Math.max(top + 1f, freeBottom - stripReservePx);
         return new CommandPaletteBarRoom(left, right, anchor, top, freeLeft, freeRight, freeBottom);
+    }
+
+    /**
+     * The glass's side gap: under Terl ({@code marginPx} not NaN) the drawer's and the palette's
+     * one {@link com.termux.app.launcher.drawer.SheetSideGap} (Margin, never less than the Dock's
+     * air beside the bar at {@code barLeft}..{@code barRight}); else {@code fallbackPx}.
+     */
+    static float sideInsetPx(float marginPx, float hostWidth, float barLeft, float barRight,
+                             float fallbackPx) {
+        if (Float.isNaN(marginPx)) return fallbackPx;
+        return com.termux.app.launcher.drawer.SheetSideGap.px(marginPx,
+            com.termux.app.launcher.drawer.SheetSideGap.dockAirPx(hostWidth, barLeft, barRight));
     }
 
     /**

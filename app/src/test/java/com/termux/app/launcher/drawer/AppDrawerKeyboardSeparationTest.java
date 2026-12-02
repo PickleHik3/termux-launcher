@@ -1058,4 +1058,13 @@ public class AppDrawerKeyboardSeparationTest {
         assertEquals(1560f, AppDrawerKeyboardSeparation.dockedCardFrame(seed, 1000f, 20f, 120f,
             1700f, 1f).top, 0f);
     }
+
+    @Test
+    public void terlsSideGapMovesOnlyTheCardsSides() {
+        // The sides at Terl's side gap; the top and the bottom keep Margin.
+        assertEquals(new Frame(32f, 120f, 968f, 2290f),
+            AppDrawerKeyboardSeparation.dockedCardRestFrame(1000f, 2400f, 100f, 90f, 20f, 32f));
+        assertEquals(AppDrawerKeyboardSeparation.dockedCardRestFrame(1000f, 2400f, 100f, 90f, 20f),
+            AppDrawerKeyboardSeparation.dockedCardRestFrame(1000f, 2400f, 100f, 90f, 20f, 20f));
+    }
 }

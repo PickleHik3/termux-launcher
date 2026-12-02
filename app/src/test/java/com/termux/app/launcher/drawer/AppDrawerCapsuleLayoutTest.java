@@ -1,6 +1,7 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -171,28 +172,64 @@ public class AppDrawerCapsuleLayoutTest {
 
     /**
      * Browsing folds the capsule into a pill centred on it, as tall as it and as wide as its folded
-     * content; never narrower than a circle, never wider than the capsule.
+     * content; never narrower than a circle, never wider than the capsule. With no switch the
+     * content is the magnifier and the short hint.
      */
     @Test public void theFoldedPillIsCentredOnTheCapsuleAndAsTallAsIt() {
         AppDrawerCapsuleLayout.Result r = AppDrawerCapsuleLayout.resolve(
             new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
-                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
-                px(170f), px(110f)));
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.NONE,
+                0, px(110f)));
         assertEquals(px(110f), r.foldedRightPx - r.foldedLeftPx);
         assertEquals(r.foldedLeftPx - r.capsuleLeftPx, r.capsuleRightPx - r.foldedRightPx, 1);
+        assertFalse(r.foldKeepsSwitch);
 
         AppDrawerCapsuleLayout.Result none = AppDrawerCapsuleLayout.resolve(
             new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
-                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
-                px(170f), 0));
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.NONE,
+                0, 0));
         assertEquals("a circle at least", px(56f), none.foldedRightPx - none.foldedLeftPx);
 
         AppDrawerCapsuleLayout.Result wide = AppDrawerCapsuleLayout.resolve(
             new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
-                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
-                px(170f), px(600f)));
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.NONE,
+                0, px(600f)));
         assertEquals("the capsule at most", wide.capsuleLeftPx, wide.foldedLeftPx);
         assertEquals(wide.capsuleRightPx, wide.foldedRightPx);
+    }
+
+    /**
+     * With the section switch the folded pill keeps it: the magnifier's lead, the gap, the switch
+     * and the padding, centred; the short hint's width plays no part.
+     */
+    @Test public void theFoldedPillKeepsTheSwitch() {
+        AppDrawerCapsuleLayout.Result r = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
+                px(170f), px(110f), px(36f)));
+        assertTrue(r.foldKeepsSwitch);
+        assertEquals(px(36f) + px(6f) + px(170f) + px(6f), r.foldedRightPx - r.foldedLeftPx);
+        assertEquals(r.foldedLeftPx - r.capsuleLeftPx, r.capsuleRightPx - r.foldedRightPx, 1);
+        // The switch, ridden in by the capsule's right edge, ends the padding inside the pill.
+        int shift = r.foldedRightPx - r.capsuleRightPx;
+        assertEquals(r.foldedRightPx - px(6f), r.controlRightPx + shift);
+        assertEquals(r.foldedLeftPx + px(36f) + px(6f), r.controlLeftPx + shift);
+
+        AppDrawerCapsuleLayout.Result tooWide = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(D, 0, 0, px(200f), px(776f),
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.SWITCH,
+                px(400f), px(110f), px(36f)));
+        // The switch is capped to leave the field its least, so the folded pill keeps the capped one.
+        assertEquals("the capped switch", px(36f) + px(6f)
+                + (tooWide.controlRightPx - tooWide.controlLeftPx) + px(6f),
+            tooWide.foldedRightPx - tooWide.foldedLeftPx);
+        assertTrue(tooWide.foldedRightPx - tooWide.foldedLeftPx < tooWide.capsuleWidthPx());
+
+        AppDrawerCapsuleLayout.Result clear = AppDrawerCapsuleLayout.resolve(
+            new AppDrawerCapsuleLayout.Input(D, 0, 0, px(374f), px(776f),
+                AppDrawerCapsuleLayout.NO_KEYBOARD, px(56f), AppDrawerCapsuleLayout.Control.CLEAR,
+                px(170f), px(110f), px(36f)));
+        assertFalse("a query's clear button is never folded in", clear.foldKeepsSwitch);
     }
 
     /**

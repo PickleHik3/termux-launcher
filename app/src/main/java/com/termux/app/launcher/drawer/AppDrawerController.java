@@ -204,6 +204,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         }
 
         /**
+         * Under Terl, the sheet's side gap ({@link SheetSideGap}: Margin, never less than the
+         * Dock's air), px; negative means none, and the sides keep {@link #searchKeyboardMarginPx}
+         * (Docked) or the dock's inset (the rounded style).
+         */
+        default float sheetSideGapPx() {
+            return -1f;
+        }
+
+        /**
          * Whether the built-in keyboard is up. It stands laid out while it is down, below the
          * screen and clipped by the stack's one writer, so its view being laid out says nothing:
          * a keyboard that is down has no band for the drawer to choreograph.
@@ -1729,13 +1738,15 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mOpenRectBandPx = sheetsBandPx();
         if (!mRoundedStyle) {
             return AppDrawerKeyboardSeparation.dockedCardRestFrame(host.getWidth(),
-                host.getHeight(), hostBleedTopPx(), sheetsBandPx(), mHost.searchKeyboardMarginPx());
+                host.getHeight(), hostBleedTopPx(), sheetsBandPx(), mHost.searchKeyboardMarginPx(),
+                sideGapPx(mHost.searchKeyboardMarginPx()));
         }
         // The drawer keeps the dock's outer margin rather than inventing one — same preference,
         // same edge. The horizontal lerp is carried by the plane rect itself, whose seed left/right
         // are the dock's and whose open left/right are this inset.
         int dockInsetPx = mHost.dockLayout().horizontalInsetPx;
-        float inset = AppDrawerTransitionGeometry.resolveInsetPx(dockInsetPx, dockInsetPx, 1f);
+        float inset = sideGapPx(
+            AppDrawerTransitionGeometry.resolveInsetPx(dockInsetPx, dockInsetPx, 1f));
         return new Frame(inset, hostBleedTopPx(), host.getWidth() - inset,
             host.getHeight() - sheetsBandPx());
     }
@@ -2599,7 +2610,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
                         planeGapPx(), k);
             }
             frame = AppDrawerKeyboardSeparation.dockedCardFrame(frame, mHostLayout.getWidth(),
-                mHost.searchKeyboardMarginPx(), dockedCardTopPx(), bottom, 1f);
+                sideGapPx(mHost.searchKeyboardMarginPx()), dockedCardTopPx(), bottom, 1f);
         } else if (k > 0f) {
             // A keyboard that stays is a fixed floor: the panel rests one gap above it and, on the
             // way to and from the capsule, never reaches below its own frame.
@@ -2767,6 +2778,12 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private float revealGapPx() {
         if (mImePinTopPx > 0f) return dp(IME_GAP_DP);
         return AppDrawerKeyboardSeparation.revealGapPx(mHost.searchKeyboardGapPx(), mCapturedGapPx);
+    }
+
+    /** The sheet's side gap: Terl's {@link SheetSideGap} when the host gives one, else {@code otherPx}. */
+    private float sideGapPx(float otherPx) {
+        float gap = mHost.sheetSideGapPx();
+        return gap >= 0f ? gap : otherPx;
     }
 
     /** Docked's card top: {@link AppDrawerKeyboardSeparation#dockedCardTopPx}. */

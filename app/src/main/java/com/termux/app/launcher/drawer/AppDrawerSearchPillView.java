@@ -118,6 +118,11 @@ public final class AppDrawerSearchPillView extends View {
      */
     private boolean mCapsule;
     private float mTrailingReservePx;
+    /**
+     * Terl's capsule folds with its switch kept at the right end: the reserve stays through the
+     * fold and no short hint comes in (the folded pill is the magnifier and the switch).
+     */
+    private boolean mFoldKeepsSwitch;
     /** The field has the keyboard: the accent outline (the capsule's only). */
     private boolean mFocusOutline;
 
@@ -168,11 +173,34 @@ public final class AppDrawerSearchPillView extends View {
      * where the switch or the clear button stands, and the pill keeps no clear of its own.
      */
     public void setCapsule(boolean capsule, float trailingReservePx) {
+        setCapsule(capsule, trailingReservePx, false);
+    }
+
+    /**
+     * {@link #setCapsule(boolean, float)}, with {@code foldKeepsSwitch}: the folded pill keeps the
+     * switch at its right end ({@link AppDrawerCapsuleLayout.Result#foldKeepsSwitch}).
+     */
+    public void setCapsule(boolean capsule, float trailingReservePx, boolean foldKeepsSwitch) {
         float reserve = capsule ? Math.max(0f, trailingReservePx) : 0f;
-        if (mCapsule == capsule && mTrailingReservePx == reserve) return;
+        boolean keeps = capsule && foldKeepsSwitch;
+        if (mCapsule == capsule && mTrailingReservePx == reserve && mFoldKeepsSwitch == keeps) {
+            return;
+        }
         mCapsule = capsule;
         mTrailingReservePx = reserve;
+        mFoldKeepsSwitch = keeps;
         invalidate();
+    }
+
+    /**
+     * Terl's folded pill's magnifier and the padding before it, at the current font scale: where
+     * the switch starts (after the capsule's gap) when the folded pill keeps it. Read where the
+     * chrome is solved, never per frame.
+     */
+    public int foldedLeadPx() {
+        mText.setTextSize(SEARCH_GLYPH_SP * mScaledDensity);
+        float glyph = mText.measureText(SEARCH_GLYPH);
+        return (int) Math.ceil(PAD_H_DP * mDensity + glyph);
     }
 
     /**
@@ -340,9 +368,11 @@ public final class AppDrawerSearchPillView extends View {
         float glyphAdvance = glyphWidth + GLYPH_TO_TEXT_DP * mDensity;
         mText.setTextSize(TEXT_SP * mScaledDensity);
         float textLeft = glyphX + glyphAdvance;
-        // Folding, the capsule's switch fades away and its reserve with it.
+        // Folding, the capsule's switch fades away and its reserve with it; a switch the folded
+        // pill keeps rides in with the right edge, its reserve with it.
+        float reserveFold = mFoldKeepsSwitch ? 0f : fold;
         float textRight = mCapsule
-            ? right - (padH + (1f - fold) * Math.max(0f, mTrailingReservePx - padH))
+            ? right - (padH + (1f - reserveFold) * Math.max(0f, mTrailingReservePx - padH))
             : right - padH - (hasQuery() ? clearWidthPx() : 0f);
         float available = Math.max(0f, textRight - textLeft);
 
@@ -350,7 +380,8 @@ public final class AppDrawerSearchPillView extends View {
             // The bar's hint fades out and the folded pill's short one in, each cut by a clip (no
             // string is made per frame).
             float out = 1f - Math.min(1f, fold / HINT_FADE_END_FOLD);
-            float in = Math.max(0f, (fold - (1f - HINT_FADE_END_FOLD)) / HINT_FADE_END_FOLD);
+            float in = mFoldKeepsSwitch ? 0f
+                : Math.max(0f, (fold - (1f - HINT_FADE_END_FOLD)) / HINT_FADE_END_FOLD);
             int save = canvas.save();
             canvas.clipRect(textLeft, 0f, Math.max(textLeft, textRight), height);
             if (out > 0f) {
