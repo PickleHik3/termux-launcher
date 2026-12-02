@@ -55,6 +55,12 @@ public final class IconCarry {
         /** Let go anywhere that took nothing: whatever the source hid shows again. */
         default void onReturned() { }
         /**
+         * Where the icon goes back to when nothing took it, on screen ({@code outOnScreen}, the
+         * size it is drawn there): false when it has no place to show (it came off the dock, its
+         * page is not in front), and the picture just goes.
+         */
+        default boolean returnPlace(@NonNull Rect outOnScreen) { return false; }
+        /**
          * The carry is over, however it ended (after any of the calls above, and also when one of
          * them threw): whatever the source still hides shows again. An icon that moved has left
          * its slot already, so this only ever undoes a hide that nothing else undid.
@@ -70,11 +76,14 @@ public final class IconCarry {
     @NonNull private final Host host;
     @NonNull private final LiftOverlay overlay;
     private final Rect band = new Rect();
+    private final Rect returnTo = new Rect();
     @Nullable private HomeDropTargets.Layout layout;
     /** The target the finger is over, or -1. */
     private int over = -1;
     private boolean overDock;
     private boolean ended;
+    /** {@link Host#onEnded} ran. */
+    private boolean overSaid;
 
     /**
      * @param anchor  a view in the window the finger is in
@@ -156,44 +165,88 @@ public final class IconCarry {
     public void end(float rawX, float rawY, boolean canceled) {
         if (ended) return;
         ended = true;
+        boolean flying = false;
         try {
-            finish(rawX, rawY, canceled);
+            flying = finish(rawX, rawY, canceled);
         } finally {
-            host.onEnded();
+            if (!flying) finished();
         }
     }
 
-    private void finish(float rawX, float rawY, boolean canceled) {
+    /**
+     * Where it was let go decides what happens; true when the picture is flying back to its place
+     * and {@link Host#onEnded} waits for it to land.
+     */
+    private boolean finish(float rawX, float rawY, boolean canceled) {
         int target = over;
-        overlay.release();
+        overlay.hideTargets();
         LiftDropPolicy.Release release = LiftDropPolicy.release(canceled,
             target >= 0 && target < targets.size(), overDock, drop.follower() != null);
         switch (release) {
             case TARGET:
+                overlay.release();
                 cancelHome();
                 leaveDock();
                 host.onTarget(targets.get(target));
-                return;
+                return false;
             case DOCK: {
                 cancelHome();
                 boolean taken = host.dropOnDock(rawX, rawY);
                 leaveDock();
-                if (!taken) host.onReturned();
-                return;
+                if (taken) {
+                    overlay.release();
+                    return false;
+                }
+                return returned();
             }
             case HOME: {
                 leaveDock();
                 HomeAppDrop.Follower follower = drop.follower();
-                if (follower != null && follower.releaseAt(rawX, rawY)) host.onPlacedOnHome();
-                else host.onReturned();
-                return;
+                if (follower != null && follower.releaseAt(rawX, rawY)) {
+                    overlay.release();
+                    host.onPlacedOnHome();
+                    return false;
+                }
+                return returned();
             }
             case BACK:
             default:
                 leaveDock();
                 cancelHome();
-                host.onReturned();
+                return returned();
         }
+    }
+
+    /**
+     * Nothing took it: the source hears so first (a dock pin let go nowhere comes off the dock),
+     * then the picture flies back to the place the source still keeps for it, if it does
+     * (spec 5.3); reduced motion lets it go at once. True while it flies.
+     */
+    private boolean returned() {
+        try {
+            host.onReturned();
+        } catch (RuntimeException e) {
+            overlay.release();
+            throw e;
+        }
+        if (!host.returnPlace(returnTo)) {
+            overlay.release();
+            return false;
+        }
+        overlay.flyTo(returnTo, !host.reducedMotion(), this::finished);
+        return true;
+    }
+
+    /** The source hears once that the carry is over, after any flight back has landed. */
+    private void finished() {
+        if (overSaid) return;
+        overSaid = true;
+        host.onEnded();
+    }
+
+    /** A picture flying back lands now, and the source shows its item again. */
+    public void land() {
+        overlay.land();
     }
 
     /** Whether the carry has ended. */

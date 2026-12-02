@@ -299,6 +299,9 @@ public final class WidgetDragLayerView extends View {
         invalidate();
     }
 
+    /** How long a let-go picture takes to settle onto its place: a drop's, and a fly back's. */
+    static final long RETURN_MS = 160L;
+
     /**
      * Lets the picture go. With a {@code home} the picture settles onto it first, which is the
      * drag's own spring-back for a widget that could not land where it was taken; without one, or
@@ -330,7 +333,7 @@ public final class WidgetDragLayerView extends View {
         settleFrom.set(bounds);
         settleTo.set(home);
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(160);
+        animator.setDuration(RETURN_MS);
         animator.setInterpolator(new DecelerateInterpolator());
         animator.addUpdateListener(animation -> {
             float fraction = (float) animation.getAnimatedValue();
