@@ -178,7 +178,7 @@ final class EditOutlinesView extends View {
             top = outline.box.top - height / 2f;
         } else {
             left = outline.box.left + INSIDE_LEFT_DP * d;
-            top = outline.box.top + INSIDE_TOP_DP * d;
+            top = insideLabelTop(outline.box.top, height, INSIDE_TOP_DP * d, mTopInset);
         }
         mScratch.set(left, top, left + width, top + height);
         mPill.setColor(chip && outline.lit ? mAccent : withAlpha(mSurface, PILL_ALPHA));
@@ -191,6 +191,15 @@ final class EditOutlinesView extends View {
             canvas.drawRoundRect(mScratch, height / 2f, height / 2f, mLine);
         }
         canvas.drawText(text, left + padX, top + (height - textHeight) / 2f - metrics.ascent, mText);
+    }
+
+    /**
+     * Where a Home or window label stands: above the outline's top edge, so it never covers the
+     * surface's own first row; where that would run under the status bar, riding the edge.
+     */
+    static float insideLabelTop(float boxTop, float height, float gap, float topInset) {
+        float above = boxTop - gap - height;
+        return above >= topInset ? above : boxTop - height / 2f;
     }
 
     @NonNull

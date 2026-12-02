@@ -129,6 +129,13 @@ public class EditModeWallpaperPickerTest {
         assertEquals(1, page.released);
     }
 
+    @Test
+    public void headerTopPaddingClearsTheBarsAboveThePage() {
+        assertEquals(63, EditModeWallpaperPicker.topPadding(63, 0));
+        assertEquals(40, EditModeWallpaperPicker.topPadding(63, 23));
+        assertEquals(0, EditModeWallpaperPicker.topPadding(63, 100));
+    }
+
     private static final class FakePage implements AppearanceSurfaceController.OverviewPage {
         private final View root;
         AppearanceSurfaceController.Navigator navigator;
