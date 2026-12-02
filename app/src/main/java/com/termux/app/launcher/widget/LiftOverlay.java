@@ -43,6 +43,8 @@ public final class LiftOverlay {
     private float pictureDx, pictureDy;
     @Nullable private HomeDropTargetsDrawable targets;
     private boolean targetsUp;
+    /** The picture's flight back to its place, while one is under way. */
+    @Nullable private android.animation.ValueAnimator flight;
 
     /** {@code anchor} is any view in the window the lift happens in. */
     public LiftOverlay(@NonNull View anchor) {
@@ -171,6 +173,69 @@ public final class LiftOverlay {
         drawable.cancelFade();
         drawable.setHighlighted(-1);
         root.getOverlay().remove(drawable);
+    }
+
+    /**
+     * The picture flies from where it stands to {@code toOnScreen} (its place, on screen) over a
+     * drop's settle time, the targets already down, then is let go and {@code landed} runs. With
+     * {@code animate} false, no picture, or no window, it is let go at once and {@code landed}
+     * runs now. The flight's own objects are made here, once per flight, never per frame.
+     */
+    public void flyTo(@NonNull Rect toOnScreen, boolean animate, @NonNull Runnable landed) {
+        hideTargets();
+        Drawable drawn = picture;
+        View root = holder;
+        if (!animate || drawn == null || root == null || toOnScreen.isEmpty()) {
+            release();
+            landed.run();
+            return;
+        }
+        Rect from = new Rect(drawn.getBounds());
+        Rect to = new Rect(toOnScreen);
+        to.offset(-windowLocation[0], -windowLocation[1]);
+        android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(WidgetDragLayerView.RETURN_MS);
+        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        animator.addUpdateListener(animation -> {
+            float f = (float) animation.getAnimatedValue();
+            drawn.setBounds(Math.round(from.left + (to.left - from.left) * f),
+                Math.round(from.top + (to.top - from.top) * f),
+                Math.round(from.right + (to.right - from.right) * f),
+                Math.round(from.bottom + (to.bottom - from.bottom) * f));
+            drawn.invalidateSelf();
+        });
+        animator.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean done;
+
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                land();
+            }
+
+            @Override public void onAnimationCancel(android.animation.Animator animation) {
+                land();
+            }
+
+            private void land() {
+                if (done) return;
+                done = true;
+                flight = null;
+                release();
+                landed.run();
+            }
+        });
+        flight = animator;
+        animator.start();
+    }
+
+    /** A flight under way lands now (its {@code landed} runs); none, nothing happens. */
+    public void land() {
+        android.animation.ValueAnimator animator = flight;
+        if (animator != null) animator.end();
+    }
+
+    /** Whether a picture is flying back. */
+    public boolean flying() {
+        return flight != null;
     }
 
     /** Lets go of the picture and takes the targets down. */

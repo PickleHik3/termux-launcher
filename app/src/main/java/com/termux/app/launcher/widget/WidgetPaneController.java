@@ -1490,6 +1490,106 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /** Cells given the "Add to moving items" action while a carry is held, with its action id. */
     private final Map<View, Integer> stackActionCells = new HashMap<>();
 
+    /** Dock pins picked into the held stack, by their dock key, with what the dock does about each. */
+    private final Map<String, DockPick> dockPicks = new HashMap<>();
+
+    /**
+     * A dock pin a second finger (or a screen reader's "Add to moving items") put into the carry
+     * held on Home: what the dock does as the stack goes on (one-item-model spec 5.2, multi-pick).
+     * The pin stays pinned until the stack lands on a Home page.
+     */
+    public interface DockPick {
+        /** The app's label, for the icon it becomes on Home. */
+        @NonNull String label();
+        /** The pin shows in its place on the deck again (unpicked, or the stack went elsewhere). */
+        void show();
+        /** The stack landed on Home: the pin comes off the dock, quietly. False when it could not. */
+        boolean unpin();
+        /** The Home move was undone: the pin goes back where it stood on the dock. */
+        void putBack();
+    }
+
+    /** What the dock asks of Home's carry for a pin to join it ({@link #dockPicks}). */
+    public interface DockPicks {
+        boolean canPickFromDock();
+        boolean pickedFromDock(@NonNull String dockKey);
+        boolean toggleDockPick(@NonNull String dockKey,
+                               @NonNull com.termux.app.launcher.model.AppRef app,
+                               @Nullable DockPick pick);
+    }
+
+    private final DockPicks dockPickPort = new DockPicks() {
+        @Override public boolean canPickFromDock() {
+            return WidgetPaneController.this.canPickFromDock();
+        }
+
+        @Override public boolean pickedFromDock(@NonNull String dockKey) {
+            return WidgetPaneController.this.pickedFromDock(dockKey);
+        }
+
+        @Override public boolean toggleDockPick(@NonNull String dockKey,
+                                                @NonNull com.termux.app.launcher.model.AppRef app,
+                                                @Nullable DockPick pick) {
+            return WidgetPaneController.this.toggleDockPick(dockKey, app, pick);
+        }
+    };
+
+    /** Home's carry as the dock sees it, for a pin to join. */
+    @NonNull public DockPicks dockPicks() {
+        return dockPickPort;
+    }
+
+    /** Whether a dock pin can join the carry held now: a lifted icon's carry on Home. */
+    public boolean canPickFromDock() {
+        return stackOpen() && iconLiftSession;
+    }
+
+    /** Whether the dock pin keyed {@code dockKey} is in the held stack. */
+    public boolean pickedFromDock(@NonNull String dockKey) {
+        return dockPicks.containsKey(dockKey);
+    }
+
+    /**
+     * The dock pin keyed {@code dockKey}, app {@code app}, joins the held stack; picked already, it
+     * leaves it again and {@code pick} shows it. True when either happened.
+     */
+    public boolean toggleDockPick(@NonNull String dockKey,
+                                  @NonNull com.termux.app.launcher.model.AppRef app,
+                                  @Nullable DockPick pick) {
+        if (dockPicks.containsKey(dockKey)) {
+            unpickFromDock(dockKey);
+            return true;
+        }
+        if (pick == null || !canPickFromDock()) return false;
+        LauncherWidgetRecord carried = widgets.repository().get(edit.appWidgetId);
+        if (carried == null) return false;
+        if (!edit.lifted && !liftDraggedWidget(carried)) return false;
+        if (stack == null) stack = new HomeMultiPick(carried);
+        if (!stack.addFromDock(dockKey, app)) return false;
+        dockPicks.put(dockKey, pick);
+        clearMergeTarget();
+        clearDisplacementPreview(false);
+        Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
+        syncStackPicture(null);
+        syncStackedCells();
+        updateDragCandidate(carried);
+        return true;
+    }
+
+    /** The dock pin keyed {@code dockKey} leaves the held stack and shows on the deck again. */
+    private void unpickFromDock(@NonNull String dockKey) {
+        DockPick pick = dockPicks.remove(dockKey);
+        HomeMultiPick held = stack;
+        HomeMultiPick.Item item = held == null ? null : held.dockItem(dockKey);
+        if (item != null) held.remove(item.id());
+        if (pick != null) pick.show();
+        Haptics.tick(pane, HapticFeedbackConstants.CLOCK_TICK);
+        if (held != null) {
+            syncStackPicture(null);
+            syncStackedCells();
+        }
+    }
+
     /** Whether a carry is held that more items may join. */
     private boolean stackOpen() {
         return !destroyed && host.multiPickOn() && !layoutLocked && edit != null
@@ -1633,6 +1733,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         HomeMultiPick held = stack;
         stack = null;
         stackPictures.clear();
+        if (!dockPicks.isEmpty()) {
+            // Whatever was not moved off the dock shows in its place again.
+            for (DockPick pick : dockPicks.values()) pick.show();
+            dockPicks.clear();
+        }
         if (held != null) {
             for (HomeMultiPick.Item item : held.items()) {
                 if (item == held.first()) continue;
@@ -1893,16 +1998,61 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         ItemWriter writer = homeWriter();
         HomeItemBackend items = homeItems();
         List<ItemCommand.Move> moves = new ArrayList<>();
+        List<ItemCommand> parts = new ArrayList<>();
+        List<DockPick> offDock = new ArrayList<>();
+        HomeMultiPick held = stack;
         for (HomeMultiPick.Placement placement : layout.placements) {
+            HomeMultiPick.Item fromDock = dockItemOf(held, placement.id);
+            DockPick pick = fromDock == null ? null : dockPicks.get(fromDock.dockKey);
+            com.termux.app.launcher.model.AppRef app = fromDock == null ? null
+                : fromDock.origin.appRef();
+            if (pick != null && app != null) {
+                // A dock pin becomes an icon on Home, in the same write as the Home items move.
+                parts.add(new ItemCommand.Add(com.termux.app.launcher.items.LauncherItem
+                    .builder(0, com.termux.app.launcher.items.ItemKind.APP,
+                        items.place(placement.page, placement.cell))
+                    .app(app).title(pick.label()).build()));
+                offDock.add(pick);
+                continue;
+            }
             if (repository.get(placement.id) == null) continue;
             moves.add(new ItemCommand.Move(items.itemIdOf(placement.id),
                 items.place(placement.page, placement.cell)));
         }
-        ItemCommand.MoveAll command = new ItemCommand.MoveAll(moves);
-        return (iconLiftSession
+        ItemCommand command = new ItemCommand.MoveAll(moves);
+        if (!parts.isEmpty()) {
+            parts.add(0, command);
+            command = new ItemCommand.Batch(parts);
+        }
+        ItemWriter.Undone undone = offDock.isEmpty() ? this::homeUndone : result -> {
+            homeUndone(result);
+            // Home let the icons go first: the pins go back, so no app is doubled.
+            for (DockPick pick : offDock) pick.putBack();
+        };
+        boolean done = (iconLiftSession
             ? writer.commit(command, pane.getContext().getString(R.string.home_multi_pick_moved,
-                count), this::homeUndone)
+                count), undone)
             : writer.commitQuiet(command)).done();
+        if (done && !offDock.isEmpty()) {
+            for (java.util.Iterator<DockPick> it = dockPicks.values().iterator(); it.hasNext(); ) {
+                DockPick pick = it.next();
+                if (!offDock.contains(pick)) continue;
+                it.remove();
+                pick.unpin();
+            }
+            onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
+        }
+        return done;
+    }
+
+    /** The item of {@code held} picked off the dock with id {@code id}, or null. */
+    @Nullable
+    private static HomeMultiPick.Item dockItemOf(@Nullable HomeMultiPick held, int id) {
+        if (held == null) return null;
+        for (HomeMultiPick.Item item : held.items()) {
+            if (item.id() == id && item.fromDock()) return item;
+        }
+        return null;
     }
 
     /**

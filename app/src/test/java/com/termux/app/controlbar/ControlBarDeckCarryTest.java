@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -45,6 +46,8 @@ public class ControlBarDeckCarryTest {
     private final List<String> heard = new ArrayList<>();
     private ControlBarView view;
     private long t;
+    /** Whether the pins offer to join a carry held on Home. */
+    private boolean pickable;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -64,6 +67,7 @@ public class ControlBarDeckCarryTest {
             @Override public void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
                 heard.add("end " + (canceled ? "cancel" : "release"));
             }
+            @Override public boolean pinPickable(int index) { return pickable; }
             @Override public boolean onPinAction(int index, int action) {
                 heard.add("action " + index + " " + action);
                 return true;
@@ -368,5 +372,49 @@ public class ControlBarDeckCarryTest {
         view.deckTarget().leave();
         assertEquals(3, deck().cells);
         assertEquals(spread, deck().targetPx, 1e-3f);
+    }
+
+    @Test public void whileHomeCarriesAnIconEachPinOffersToJoinIt() {
+        pickable = true;
+        assertEquals(Arrays.asList("Move right", "Remove from dock", "Add to moving items"),
+            actionLabels(ControlBarView.APP_BASE));
+        assertTrue(view.performNodeActionForTest(ControlBarView.APP_BASE,
+            ControlBarView.PIN_ACTION_BASE + ControlBarView.Listener.PIN_ADD_TO_MOVING));
+        assertEquals(Arrays.asList("action 0 4"), heard);
+    }
+
+    /** Twelve folder tiles: pins with a store key, as the deck's picks and places need. */
+    private void keyedPins(boolean reversed) {
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int n = 0; n < 12; n++) {
+            int i = reversed ? 11 - n : n;
+            apps.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "F " + i, null,
+                null, "f" + i));
+        }
+        view.setPinnedApps(apps);
+    }
+
+    @Test public void aPickedPinShowsEmptyInItsPlaceUntilItIsShownAgain() {
+        keyedPins(false);
+        String key = view.pinnedKey(2);
+        assertNotNull(key);
+        view.setPinPicked(key, true);
+        assertTrue(view.deckPicked(2));
+        assertFalse(view.deckPicked(1));
+        // The pins change under the pick: the empty place follows the pin, not the index.
+        keyedPins(true);
+        assertFalse(view.deckPicked(2));
+        assertTrue(view.deckPicked(9));
+        view.setPinPicked(key, false);
+        assertFalse(view.deckPicked(9));
+    }
+
+    @Test public void aLiftedPinsPlaceIsItsSlotOnScreen() {
+        keyedPins(false);
+        android.graphics.Rect place = new android.graphics.Rect();
+        assertTrue(view.pinPlaceOnScreen(view.pinnedKey(0), place));
+        assertFalse(place.isEmpty());
+        assertEquals(place.width(), place.height());
+        assertFalse(view.pinPlaceOnScreen("nothing", place));
     }
 }

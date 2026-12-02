@@ -126,6 +126,12 @@ public final class ControlBarView extends View {
         int PIN_MOVE_RIGHT = 1;
         int PIN_MOVE_HOME = 2;
         int PIN_REMOVE = 3;
+        int PIN_ADD_TO_MOVING = 4;
+
+        /** Whether pin {@code index} can join the carry held on Home ("Add to moving items"). */
+        default boolean pinPickable(int index) {
+            return false;
+        }
 
         /**
          * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
@@ -534,23 +540,25 @@ public final class ControlBarView extends View {
     private long mDownTime;
     // An app carried over the deck (Terl's dock): one from Home or the drawer, or a lifted pin.
     @NonNull private final DeckDropModel mDrop = new DeckDropModel();
-    /** A pinned app was held (its menu is up) and the finger stays down: a move lifts it. */
-    private boolean mPinHeld;
-    /** The held app (absolute index) was lifted and rides the finger. */
-    private boolean mPinLifting;
-    /** The finger that carries a lifted pin, and a second one swiping the deck's page meanwhile. */
-    private int mCarryPointer = -1;
-    private int mTurnPointer = -1;
+    /**
+     * A pin's press, hold, lift and carry, with the carrying finger, a second one swiping the
+     * deck's page meanwhile, and the swallow once the carrying finger lifts first: the one carry's
+     * state ({@link com.termux.app.launcher.items.carry.Carry}).
+     */
+    @NonNull private final com.termux.app.launcher.items.carry.Carry mPinCarry =
+        new com.termux.app.launcher.items.carry.Carry();
     private float mTurnDownX;
     private long mTurnDownTime;
-    /** The carrying finger lifted before the other: the rest of the stream does nothing. */
-    private boolean mSwallowStream;
     private int mHeldPin = -1;
     /** The lifted pin (absolute index), hidden in its slot while it is carried; -1 for none. */
     private int mLiftSource = -1;
     /** The carried icon is over the deck now, its gap open. */
     private boolean mDropOver;
     @NonNull private final int[] mDropAt = new int[2];
+    @NonNull private final int[] mPlaceAt = new int[2];
+    /** Pins picked into Home's carry, by key, and the deck's mask of them by index (grown, never shrunk). */
+    @NonNull private final java.util.Set<String> mPickedPins = new java.util.HashSet<>();
+    @NonNull private boolean[] mPickedMask = new boolean[0];
     /** Each pin's sideways shift around the gap, in px: now, and the slide's ends. Grown, never shrunk. */
     @NonNull private float[] mShift = new float[0];
     @NonNull private float[] mShiftFrom = new float[0];
@@ -1038,6 +1046,8 @@ public final class ControlBarView extends View {
         if (mDrop.active() && mLiftSource < 0) endDrop();
         mPinned = new ArrayList<>(apps);
         mArtFeed.setApps(mPinned);
+        // Pins picked into Home's carry stay empty in the places they now stand.
+        if (!mPickedPins.isEmpty()) syncPickedPins();
         askBead();
         mDeckDrawer.invalidateContent();
         place();
@@ -2350,20 +2360,17 @@ public final class ControlBarView extends View {
             return true;
         }
         if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
-            if (mSwallowStream) {
+            if (mPinCarry.swallowing()) {
                 int action = event.getActionMasked();
                 if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                    mSwallowStream = false;
+                    mPinCarry.streamEnded();
                 }
                 return true;
             }
-            if (mPinLifting && carryPointers(event)) return true;
+            if (mPinCarry.lifted() && carryPointers(event)) return true;
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                mSwallowStream = false;
-                mCarryPointer = event.getPointerId(0);
-                mTurnPointer = -1;
                 mDownX = x;
                 mDownY = y;
                 mTouch = TOUCH_NONE;
@@ -2371,9 +2378,10 @@ public final class ControlBarView extends View {
                 mGesture.down(x, y);
                 mMarkHeld = false;
                 endCarry();
-                if (mPinLifting) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
-                mPinHeld = false;
-                mPinLifting = false;
+                // A carry whose stream was lost goes back before the new press starts.
+                if (mPinCarry.lifted()) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
+                mPinCarry.ended();
+                mPinCarry.down(event.getPointerId(0), false, false, true);
                 mHeldPin = -1;
                 mAzUp = false;
                 mReplyArmed = false;
@@ -2420,6 +2428,7 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_RUN_MORE;
                 } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
                     mTouch = TOUCH_PINNED;
+                    mPinCarry.down(event.getPointerId(0), true, false, true);
                     int pinned = mPinnedFirst + mTouchIndex;
                     if (pinned < mPinned.size()) mDownPackage = mPinned.get(pinned).packageName;
                     if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
@@ -2447,7 +2456,7 @@ public final class ControlBarView extends View {
                     return true;
                 }
                 // A held pinned app's finger lifts it past the lift distance, then carries it.
-                if (mPinHeld) {
+                if (mPinCarry.held() || mPinCarry.lifted()) {
                     pinHeldMove(event, x, y);
                     return true;
                 }
@@ -2567,16 +2576,16 @@ public final class ControlBarView extends View {
                 removeCallbacks(mThumbHold);
                 pressOut();
                 mReplyArmed = false;
-                if (mPinHeld) {
-                    // A hold without a move leaves the menu up; a lifted app goes where it is let go.
-                    mPinHeld = false;
+                if (mPinCarry.held() || mPinCarry.lifted()) {
+                    // A hold without a move leaves the menu up; a lifted app goes where it is let go
+                    // (the carry it rides decides where: IconCarry's targets, the deck, Home).
+                    boolean lifted = mPinCarry.lifted();
+                    mPinCarry.ended();
                     mTouch = TOUCH_NONE;
-                    if (mPinLifting) {
-                        mPinLifting = false;
-                        mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), false);
-                    }
+                    if (lifted) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), false);
                     return true;
                 }
+                mPinCarry.ended();
                 if (mJoyUp) {
                     stopJoystick();
                     mTouch = TOUCH_NONE;
@@ -2652,11 +2661,10 @@ public final class ControlBarView extends View {
                 removeCallbacks(mHold);
                 removeCallbacks(mThumbHold);
                 mReplyArmed = false;
-                mPinHeld = false;
-                if (mPinLifting) {
-                    mPinLifting = false;
+                if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
                     mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
                 }
+                mPinCarry.ended();
                 if (mJoyUp) {
                     stopJoystick();
                     mListener.onJoystickCancel();
@@ -2765,7 +2773,8 @@ public final class ControlBarView extends View {
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         // On the deck the finger stays the icon's: a move past the lift distance lifts it.
-        mPinHeld = mDeckShown && mPinnedFirst + index < mPinned.size();
+        if (mDeckShown && mPinnedFirst + index < mPinned.size()) mPinCarry.longPress();
+        else mPinCarry.cancel();
         mHeldPin = mPinnedFirst + index;
         Rect held = new Rect();
         heldRect(mPinnedCells.get(index), held);
@@ -2876,9 +2885,11 @@ public final class ControlBarView extends View {
     protected void onDetachedFromWindow() {
         landMorph();
         removeCallbacks(mHold);
-        if (mPinLifting) mListener.onPinnedAppCarryEnd(0f, 0f, true);
-        mPinHeld = false;
-        mPinLifting = false;
+        if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
+            mListener.onPinnedAppCarryEnd(0f, 0f, true);
+        }
+        mPinCarry.ended();
+        mPinCarry.streamEnded();
         endDrop();
         mSystemWatch.stop();
         if (mPressAnimator != null) mPressAnimator.cancel();
@@ -3077,6 +3088,60 @@ public final class ControlBarView extends View {
         return mDrop.release();
     }
 
+    /**
+     * Where the pin keyed {@code key} stands on the deck's page in front, on screen, the size the
+     * deck draws its icon (a lifted pin flies back there): false when the deck is not up or the
+     * pin is not on the page in front.
+     */
+    boolean pinPlaceOnScreen(@NonNull String key, @NonNull Rect out) {
+        if (!mDeckShown) return false;
+        for (int local = 0; local < mPinnedCells.size(); local++) {
+            if (!key.equals(pinnedKey(mPinnedFirst + local))) continue;
+            RectF cell = mPinnedCells.get(local);
+            int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mKit.density);
+            getLocationOnScreen(mPlaceAt);
+            int left = Math.round(mPlaceAt[0] + cell.centerX() - size / 2f);
+            int top = Math.round(mPlaceAt[1] + mDeck.iconCentreY - size / 2f);
+            out.set(left, top, left + size, top + size);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The pin keyed {@code key} joined the carry held on Home ({@code picked}): its place shows
+     * empty, by its node's alpha, until it leaves the carry or the stack lands elsewhere.
+     */
+    void setPinPicked(@NonNull String key, boolean picked) {
+        boolean changed = picked ? mPickedPins.add(key) : mPickedPins.remove(key);
+        if (!changed) return;
+        syncPickedPins();
+    }
+
+    /** The deck's hidden-by-pick mask, from the picked keys and the pins as they stand. */
+    private void syncPickedPins() {
+        int n = mPinned.size();
+        if (mPickedMask.length < n) mPickedMask = new boolean[n];
+        java.util.Arrays.fill(mPickedMask, false);
+        boolean any = false;
+        if (!mPickedPins.isEmpty()) {
+            for (int i = 0; i < n; i++) {
+                String key = pinnedKey(i);
+                if (key != null && mPickedPins.contains(key)) {
+                    mPickedMask[i] = true;
+                    any = true;
+                }
+            }
+        }
+        mDeckDrawer.setPicked(any ? mPickedMask : null, n);
+        invalidate();
+    }
+
+    /** Whether pin {@code index} shows empty because it joined Home's carry, for tests. */
+    boolean deckPicked(int index) {
+        return index >= 0 && index < mPickedMask.length && mPickedMask[index];
+    }
+
     /** The lift is over, however it ended: every icon stands in its own slot again, shown. */
     void endDeckCarry() {
         mLiftSource = -1;
@@ -3179,15 +3244,17 @@ public final class ControlBarView extends View {
         if (action == MotionEvent.ACTION_POINTER_DOWN) {
             int index = event.getActionIndex();
             int id = event.getPointerId(index);
-            if (mTurnPointer < 0 && id != mCarryPointer) {
-                mTurnPointer = id;
+            int was = mPinCarry.secondFinger();
+            mPinCarry.pointerDown(id);
+            if (was < 0 && mPinCarry.secondFinger() == id) {
                 mTurnDownX = event.getX(index);
                 mTurnDownTime = event.getEventTime();
             }
             return true;
         }
         if (action == MotionEvent.ACTION_MOVE) {
-            int index = event.findPointerIndex(mCarryPointer);
+            mPinCarry.move(true, true);
+            int index = event.findPointerIndex(mPinCarry.carrier());
             if (index >= 0) {
                 mListener.onPinnedAppCarry(rawXOf(event, index), rawYOf(event, index));
             }
@@ -3196,17 +3263,18 @@ public final class ControlBarView extends View {
         if (action != MotionEvent.ACTION_POINTER_UP) return false;
         int index = event.getActionIndex();
         int id = event.getPointerId(index);
-        if (id == mTurnPointer) {
-            mTurnPointer = -1;
+        if (id == mPinCarry.secondFinger()) {
             int page = AppDeckLayout.settlePage(mAppPage, event.getX(index) - mTurnDownX,
                 mDeck.pageWidth(), event.getEventTime() - mTurnDownTime, mTouchSlop, mDeck.pages);
-            if (page != mAppPage) turnCarriedTo(page);
-        } else if (id == mCarryPointer) {
-            mPinHeld = false;
-            mPinLifting = false;
-            mTurnPointer = -1;
+            if (mPinCarry.pointerUp(id, false, false, false, page != mAppPage)
+                    == com.termux.app.launcher.items.carry.Carry.Effect.TURN) {
+                turnCarriedTo(page);
+            }
+        } else if (id == mPinCarry.carrier()) {
+            // The carrying finger lifted first: the pin goes where it is, the rest is swallowed.
+            mPinCarry.release(com.termux.app.launcher.items.carry.Carry.Release.NOWHERE, true);
+            mPinCarry.ended();
             mTouch = TOUCH_NONE;
-            mSwallowStream = true;
             mListener.onPinnedAppCarryEnd(rawXOf(event, index), rawYOf(event, index), false);
         }
         return true;
@@ -3236,18 +3304,22 @@ public final class ControlBarView extends View {
 
     /** The held pin's finger moved: past the lift distance it lifts the pin, then carries it. */
     private void pinHeldMove(@NonNull MotionEvent event, float x, float y) {
-        if (mPinLifting) {
+        if (mPinCarry.lifted()) {
+            mPinCarry.move(true, true);
             mListener.onPinnedAppCarry(event.getRawX(), event.getRawY());
             return;
         }
         int distance = com.termux.app.launcher.widget.HomeIconLift.liftDistancePx(mTouchSlop);
-        if (!com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(x - mDownX, y - mDownY,
-                distance)) return;
+        boolean past = com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(x - mDownX,
+            y - mDownY, distance);
+        if (mPinCarry.move(true, past) != com.termux.app.launcher.items.carry.Carry.Effect.LIFT) {
+            return;
+        }
         int local = mHeldPin - mPinnedFirst;
         Drawable picture = local >= 0 && local < mPinnedCells.size() && mHeldPin < mPinned.size()
             ? liftPicture(mHeldPin) : null;
         if (picture == null) {
-            mPinHeld = false;
+            mPinCarry.liftFailed();
             return;
         }
         RectF cell = mPinnedCells.get(local);
@@ -3259,10 +3331,8 @@ public final class ControlBarView extends View {
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
         if (!mListener.onPinnedAppLift(mHeldPin, picture, size, dx, dy, event.getRawX(),
                 event.getRawY())) {
-            mPinHeld = false;
-            return;
+            mPinCarry.liftFailed();
         }
-        mPinLifting = true;
     }
 
     /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
@@ -3885,6 +3955,10 @@ public final class ControlBarView extends View {
                     addPinAction(node, Listener.PIN_MOVE_HOME, context.getString(R.string.deck_pin_move_home));
                 }
                 addPinAction(node, Listener.PIN_REMOVE, context.getString(R.string.deck_pin_remove));
+                if (mListener.pinPickable(pin)) {
+                    addPinAction(node, Listener.PIN_ADD_TO_MOVING,
+                        context.getString(R.string.home_multi_pick_add));
+                }
             }
             if (id >= TOOL_BASE && id - TOOL_BASE < mToolOrder.size() && mLitTool != null) {
                 node.setSelected(mToolOrder.get(id - TOOL_BASE) == mLitTool);
@@ -3950,7 +4024,7 @@ public final class ControlBarView extends View {
             }
             int pin = pinOfNode(id);
             if (pin >= 0 && mEditTap == null && action >= PIN_ACTION_BASE
-                    && action <= PIN_ACTION_BASE + Listener.PIN_REMOVE) {
+                    && action <= PIN_ACTION_BASE + Listener.PIN_ADD_TO_MOVING) {
                 return mListener.onPinAction(pin, action - PIN_ACTION_BASE);
             }
             if (mark && action >= MARK_ACTION_BASE && action < MARK_ACTION_BASE + MARK_ACTION_MAX) {

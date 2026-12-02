@@ -103,7 +103,10 @@ final class DeckCarry implements DockFolderDeck {
      */
     boolean lift(int index, @NonNull Drawable picture, int sizePx, float dx, float dy, float rawX,
                  float rawY) {
-        if (mCarry != null) end(rawX, rawY, true);
+        IconCarry previous = mCarry;
+        // One carry at a time: one still flying back lands now, one still held goes back.
+        if (previous != null && previous.isEnded()) previous.land();
+        else if (previous != null) end(rawX, rawY, true);
         String key = mView.pinnedKey(index);
         if (key == null) return false;
         Context context = mView.getContext();
@@ -345,6 +348,13 @@ final class DeckCarry implements DockFolderDeck {
             if (lifted != null && !mCanceled && !mBackOnDeck && !mHomeHad) unpin(lifted, true);
         }
 
+        @Override public boolean returnPlace(@NonNull Rect outOnScreen) {
+            // Out of a folder it goes back into the popup, which shows it again in place.
+            if (mMemberFolder != null) return false;
+            String lifted = mLifted;
+            return lifted != null && mView.pinPlaceOnScreen(lifted, outOnScreen);
+        }
+
         @Override public void onEnded() {
             clear();
             mView.endDeckCarry();
@@ -354,6 +364,59 @@ final class DeckCarry implements DockFolderDeck {
             return mHost.liftReducedMotion();
         }
     };
+
+    /** Home's carry a pin can join, or null. */
+    @Nullable
+    private com.termux.app.launcher.widget.WidgetPaneController.DockPicks picks() {
+        return mHost.homeDockPicks();
+    }
+
+    /**
+     * Whether pin {@code index} can join the carry held on Home now (a second finger's tap, or
+     * "Add to moving items"): an app pin, while a lifted icon is carried there.
+     */
+    boolean canPickIntoHome(int index) {
+        String key = mView.pinnedKey(index);
+        return key != null && mView.pinnedFolderId(index) == null
+            && mView.pinnedEntry(index) != null && picks() != null && picks().canPickFromDock()
+            && !picks().pickedFromDock(key);
+    }
+
+    /**
+     * Pin {@code index} joins the carry held on Home, its place on the deck shown empty; picked
+     * already, it leaves it and shows again. Nothing is written until the stack lands: on a Home
+     * page the pin comes off the dock in the same move (one Undo puts it back); anywhere else it
+     * shows again where it stood. False when no carry takes it (the tap is the pin's own).
+     */
+    boolean pickIntoHome(int index) {
+        String key = mView.pinnedKey(index);
+        LauncherAppEntry entry = mView.pinnedEntry(index);
+        if (key == null || entry == null || mView.pinnedFolderId(index) != null) return false;
+        com.termux.app.launcher.widget.WidgetPaneController.DockPicks picks = picks();
+        if (picks == null) return false;
+        if (picks.pickedFromDock(key)) return picks.toggleDockPick(key, entry.appRef, null);
+        if (!picks.canPickFromDock()) return false;
+        ItemUndo.PutBack back = appPutBack(key);
+        if (back == null) return false;
+        String label = entry.label == null ? "" : entry.label;
+        com.termux.app.launcher.widget.WidgetPaneController.DockPick pick =
+            new com.termux.app.launcher.widget.WidgetPaneController.DockPick() {
+                @NonNull @Override public String label() { return label; }
+
+                @Override public void show() { mView.setPinPicked(key, false); }
+
+                @Override public boolean unpin() {
+                    mView.setPinPicked(key, false);
+                    return DeckCarry.this.unpin(key, false);
+                }
+
+                @Override public void putBack() { back.putBack(); }
+            };
+        mView.setPinPicked(key, true);
+        if (picks.toggleDockPick(key, entry.appRef, pick)) return true;
+        mView.setPinPicked(key, false);
+        return false;
+    }
 
     /**
      * A screen reader's action on pin {@code index} ({@link ControlBarView.Listener#onPinAction}),
@@ -380,6 +443,8 @@ final class DeckCarry implements DockFolderDeck {
             }
             case ControlBarView.Listener.PIN_REMOVE:
                 return unpin(key, true);
+            case ControlBarView.Listener.PIN_ADD_TO_MOVING:
+                return pickIntoHome(index);
             default:
                 return false;
         }

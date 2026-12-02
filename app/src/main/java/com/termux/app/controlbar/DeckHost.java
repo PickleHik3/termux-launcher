@@ -78,6 +78,12 @@ public interface DeckHost {
                             @NonNull DockFolderDeck deck) {
     }
 
+    /** Home's carry that a dock pin can join (multi-pick); null where there is no Home. */
+    @androidx.annotation.Nullable
+    default com.termux.app.launcher.widget.WidgetPaneController.DockPicks homeDockPicks() {
+        return null;
+    }
+
     /**
      * Puts {@code app} on Home, on the page in front when it has room (a screen reader's Move to
      * Home on a pin), offering an Undo that pins it back through {@code undone} and then takes it

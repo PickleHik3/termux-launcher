@@ -269,4 +269,48 @@ public class HomeMultiPickTest {
         assertEquals(-2, order.get(1).id());
         assertEquals(-1, order.get(2).id());
     }
+
+    @Test public void aDockPinJoinsAsAOneCellAppAfterTheHomeItems() {
+        LauncherWidgetRecord a = app(-1, "a", 0, cell(0, 0));
+        LauncherWidgetRecord b = app(-2, "b", 0, cell(1, 0));
+        HomeMultiPick stack = new HomeMultiPick(a);
+        assertTrue(stack.add(b));
+        AppRef d = new AppRef("com.d", "com.d.Main");
+        assertTrue(stack.addFromDock("app:d", d));
+        assertFalse("not twice", stack.addFromDock("app:d", d));
+        HomeMultiPick.Item picked = stack.dockItem("app:d");
+        assertNotNull(picked);
+        assertTrue(picked.fromDock());
+        assertFalse(stack.first().fromDock());
+        assertEquals(HomeMultiPick.OFF_HOME, picked.origin.page);
+        assertEquals(3, stack.size());
+
+        HomeMultiPick.Layout layout = stack.layout(GRID, 1, 0, 0, 1, pages(a, b));
+        assertEquals(3, layout.placements.size());
+        assertPlaced(layout.placements.get(0), -1, 0, cell(0, 1));
+        assertPlaced(layout.placements.get(1), -2, 0, cell(1, 1));
+        assertPlaced(layout.placements.get(2), picked.id(), 0, cell(2, 1));
+    }
+
+    @Test public void aStackHoldingADockPinNeverMerges() {
+        LauncherWidgetRecord a = app(-1, "a", 0, cell(0, 0));
+        LauncherWidgetRecord target = app(-5, "t", 0, cell(2, 2));
+        HomeMultiPick stack = new HomeMultiPick(a);
+        assertTrue(stack.canMergeInto(target, 12));
+        stack.addFromDock("app:d", new AppRef("com.d", "com.d.Main"));
+        assertFalse(stack.canMergeInto(target, 12));
+        // Sent back, the stack merges again.
+        assertNotNull(stack.remove(stack.dockItem("app:d").id()));
+        assertTrue(stack.canMergeInto(target, 12));
+    }
+
+    @Test public void twoDockPinsTakeDistinctIds() {
+        HomeMultiPick stack = new HomeMultiPick(app(-1, "a", 0, cell(0, 0)));
+        stack.addFromDock("app:d", new AppRef("com.d", "com.d.Main"));
+        stack.addFromDock("app:e", new AppRef("com.e", "com.e.Main"));
+        int d = stack.dockItem("app:d").id();
+        int e = stack.dockItem("app:e").id();
+        assertTrue(d != e);
+        assertTrue(d < -1_000_000 && e < -1_000_000);
+    }
 }

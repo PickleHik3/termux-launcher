@@ -23574,6 +23574,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
 
+        @Nullable @Override
+        public com.termux.app.launcher.widget.WidgetPaneController.DockPicks homeDockPicks() {
+            return mWidgetPaneController == null ? null : mWidgetPaneController.dockPicks();
+        }
+
         @Override public boolean placeOnHome(
                 @NonNull com.termux.app.launcher.model.LauncherAppEntry app,
                 @NonNull com.termux.app.launcher.items.ItemUndo.PutBack undone) {
