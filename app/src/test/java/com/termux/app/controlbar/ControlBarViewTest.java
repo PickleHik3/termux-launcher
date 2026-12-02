@@ -463,6 +463,18 @@ public class ControlBarViewTest {
         assertTrue(label.length() < 40);
     }
 
+    @Test public void theWorkspacesCapsuleAndItsPlateAreRoundedConcentricWithAFloatingBar() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setCornerRadiusPx(26f);
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 52);
+        float[] corners = view.capsuleCornersPx();
+        assertTrue("the capsule is rounded: " + corners[0], corners[0] > 0f);
+        assertTrue("the plate is rounded: " + corners[1], corners[1] > 0f);
+        assertTrue("the plate nests in the capsule", corners[1] <= corners[0]);
+    }
+
     @Test public void aWorkspacesOneRowHoldsTheCapsuleWithItsPipsTheToolsNavigationAndSearch() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),

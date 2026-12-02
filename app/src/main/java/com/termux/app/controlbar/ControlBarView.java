@@ -1919,6 +1919,11 @@ public final class ControlBarView extends View {
         if (changed) invalidate();
     }
 
+    /** The Workspaces capsule's and its plate's corners, px (tests). */
+    float[] capsuleCornersPx() {
+        return new float[] {mCapsule.capsuleCornerPx(), mCapsule.plateCornerPx()};
+    }
+
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
     private void followDeckCorner() {
         mDeck.followCorner(bottomCornerPx(), dp(ControlBarPlacement.PAD_DP), mKit.density);
@@ -2237,6 +2242,7 @@ public final class ControlBarView extends View {
                     float to = vertical ? across.right : across.bottom;
                     mFoldTabs.place(rows.foldTabs, vertical, start, end, from, to, gap, start,
                         acrossInset(vertical, from, to));
+                    mFoldTabs.followCorner(topCornerPx(), dp(1f));
                     break;
                 }
                 default:
@@ -2283,6 +2289,8 @@ public final class ControlBarView extends View {
         WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers, front, rows.pipCount, pipCell,
             dp(MARK_GAP_DP), more, ellipsis, dp(PageSegments.PAD_DP), plate, inset, maxPx);
         mCapsule.place(rows, plan, vertical, start, from, to, inset, start, acrossInset(vertical, from, to));
+        // The corner needs the capsule's breadth, known only now: the radii pass ran before it.
+        mCapsule.followCorner(topCornerPx(), dp(1f));
         mStripStart = start + plan.pipsStart;
         mStripRoom = plan.pipsRoom;
         mStripRail = vertical;
