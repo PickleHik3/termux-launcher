@@ -135,6 +135,14 @@ final class DeckDrawer {
             mRect.set(g.pillLeft, g.deckTop, g.pillRight, g.deckBottom);
             mKit.capsule.draw(canvas, mRect, g.radiusPx, mKit.capsuleBacking, mKit.ink,
                 CapsuleLook.Role.TOOLS);
+            // The thin divider between the apps and the joystick.
+            float density = mKit.density;
+            float left = g.dividerLeft(density);
+            mPlane.setStyle(Paint.Style.FILL);
+            mPlane.setColor(ColorUtils.setAlphaComponent(mKit.ink, AppDeckLayout.DIVIDER_ALPHA));
+            mRect.set(left, g.dividerTop(density), left + AppDeckLayout.DIVIDER_DP * density,
+                g.dividerBottom(density));
+            canvas.drawRect(mRect, mPlane);
         }
     }
 
