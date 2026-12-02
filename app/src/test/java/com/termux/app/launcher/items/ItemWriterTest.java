@@ -260,6 +260,33 @@ public class ItemWriterTest {
         assertEquals(Arrays.asList("a", "b", "c", "d", "F", "z"), dock(undo.snapshot));
     }
 
+    @Test public void anUndoWritesANewVersionSoAnOlderRestoreNeverAppliesAgain() {
+        ItemWriter.Result moved = apply(start(),
+            new ItemCommand.Move(20, new Place.HomePage(PAGE, 2, 0, 1, 1)));
+        ItemWriter.Result undone = apply(moved.snapshot, moved.inverse);
+        assertEquals(ItemWriter.Status.DONE, undone.status);
+        assertTrue(undone.snapshot.get(20).version > moved.snapshot.get(20).version);
+        // Another command lands the item exactly where the first one did.
+        ItemWriter.Result again = apply(undone.snapshot,
+            new ItemCommand.Move(20, new Place.HomePage(PAGE, 2, 0, 1, 1)));
+        assertTrue(again.snapshot.get(20).version > undone.snapshot.get(20).version);
+        assertEquals(ItemWriter.Status.MOVED_SINCE, apply(again.snapshot, moved.inverse).status);
+    }
+
+    @Test public void aRemovalsUndoWritesANewVersionSoAnOlderRestoreNeverAppliesAgain() {
+        ItemWriter.Result moved = apply(start(),
+            new ItemCommand.Move(20, new Place.HomePage(PAGE, 2, 0, 1, 1)));
+        ItemWriter.Result removed = apply(moved.snapshot, new ItemCommand.Remove(20));
+        ItemWriter.Result undone = apply(removed.snapshot, removed.inverse);
+        assertEquals(ItemWriter.Status.DONE, undone.status);
+        assertTrue(undone.snapshot.get(20).version > moved.snapshot.get(20).version);
+        // The carry paths hold a Restore across commits (inverseBetween): it is refused too.
+        ItemCommand.Restore between = ItemWriter.inverseBetween(start(), moved.snapshot);
+        assertNotNull(between);
+        assertEquals(ItemWriter.Status.MOVED_SINCE, apply(undone.snapshot, between).status);
+        assertEquals(ItemWriter.Status.MOVED_SINCE, apply(undone.snapshot, moved.inverse).status);
+    }
+
     @Test public void everyChangedItemHasItsVersionRaised() {
         ItemWriter.Result r = apply(start(), new ItemCommand.Move(1, new Place.Dock(1)));
         assertEquals(1, r.snapshot.get(1).version);
