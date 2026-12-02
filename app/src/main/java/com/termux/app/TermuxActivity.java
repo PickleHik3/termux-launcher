@@ -3274,6 +3274,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.launcher.popup.LayerPopups.Stream mLayerPopupStream =
         new com.termux.app.launcher.popup.LayerPopups.Stream();
 
+    /** Set when a Back press closed a layer popup, so its release is the launcher's too. */
+    private boolean mLayerPopupBackUp;
+
     /** The popups standing in this window's layer; null before the window has a decor. */
     @Nullable
     private com.termux.app.launcher.popup.LayerPopups layerPopups() {
@@ -32071,6 +32074,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Navigation mode (#433): no window takes a key; Back and a layer over the page go on.
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
             mTilingDesktop.isNavigating(), event.isSystem(), mOverlays.anyOpen())) return true;
+        // Back closes a popup standing in the layer before any window (Display, Linux app,
+        // terminal) hears it, focusable or not; its release goes with it.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
+                if (popups != null && popups.onBack()) {
+                    mLayerPopupBackUp = true;
+                    return true;
+                }
+            } else if (event.getAction() == KeyEvent.ACTION_UP && mLayerPopupBackUp) {
+                mLayerPopupBackUp = false;
+                return true;
+            }
+        }
         if (routeKeyToTerlLinuxWindow(event)) return true;
         if (routeKeyNobodyHolds(event)) {
             // DIAG(back-path): revert before merge.
