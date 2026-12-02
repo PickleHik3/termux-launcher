@@ -5,6 +5,9 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.app.surfaces.AppearanceSurfaceController;
 
@@ -106,6 +109,7 @@ public final class EditModeWallpaperPicker {
             // Added last: it stands over edit mode's overlay in the same layer.
             layer.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+            keepInsideBars(root);
             built.onShown();
             built.whenReady(() -> {
                 if (token != mToken || mPage != built) return;
@@ -114,6 +118,41 @@ public final class EditModeWallpaperPicker {
                 root.animate().alpha(1f).setDuration(FADE_MS).start();
             });
         });
+    }
+
+    /**
+     * The picker's page stands in the editor layer, which the status bar draws over: its header
+     * takes the bars' and the cutout's insets as padding, as the Appearance editor's pages do.
+     */
+    private static void keepInsideBars(@NonNull View root) {
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            padToBars(v, insets);
+            return insets;
+        });
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            WindowInsetsCompat known = ViewCompat.getRootWindowInsets(v);
+            if (known != null) padToBars(v, known);
+        });
+        WindowInsetsCompat known = ViewCompat.getRootWindowInsets(root);
+        if (known != null) padToBars(root, known);
+        ViewCompat.requestApplyInsets(root);
+    }
+
+    private static void padToBars(@NonNull View v, @NonNull WindowInsetsCompat insets) {
+        Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+            | WindowInsetsCompat.Type.displayCutout());
+        int[] at = new int[2];
+        v.getLocationInWindow(at);
+        int top = topPadding(bars.top, at[1]);
+        if (v.getPaddingLeft() != bars.left || v.getPaddingTop() != top
+            || v.getPaddingRight() != bars.right || v.getPaddingBottom() != bars.bottom) {
+            v.setPadding(bars.left, top, bars.right, bars.bottom);
+        }
+    }
+
+    /** The header's top padding: the bars' top inset less what already lies above the page. */
+    static int topPadding(int barsTop, int pageTopInWindow) {
+        return Math.max(0, barsTop - pageTopInWindow);
     }
 
     /** Back: true when the picker was up and spent it (its page's own Back, else down). */
