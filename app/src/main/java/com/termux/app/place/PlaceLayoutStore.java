@@ -1083,7 +1083,9 @@ public final class PlaceLayoutStore {
         }
         return new PlaceLayout(slots,
             keyboardMode(orientation),
-            keyboardForm(orientation),
+            // Under Terl the keyboard is Docked; the stored form waits for Terl off.
+            com.termux.app.editmode.KeyboardCardRules.worn(keyboardForm(orientation),
+                mPreferences.isTerlDesktopEnabled()),
             isKeyboardShown(),
             widgetColumns(orientation),
             widgetRows(orientation),
