@@ -48,19 +48,35 @@ public final class HomeItemBackend implements ItemWriter.Backend {
     @NonNull private final Map<Integer, Integer> itemOfKey = new HashMap<>();
     @NonNull private final Map<Integer, Integer> keyOfItem = new HashMap<>();
     /**
-     * Every record as last read by its key, so one taken away can be put back whole; a removed
-     * record stays for the life of the process (a few hundred bytes each, no pixels).
+     * How many writes back a record this took off Home is kept for an Undo: the one held Undo
+     * undoes one command, or a carry out of a folder (taken out, then put down) as one step.
+     * Older records, and the keys they went by, are let go, so what is kept never outgrows what
+     * those writes took.
+     */
+    static final int KEPT_WRITES = 2;
+
+    /**
+     * Every record on Home as last read, by its key, and the records {@link #left} keeps, so one
+     * taken away can be put back whole. Rebuilt on every read.
      */
     @NonNull private final Map<Integer, LauncherWidgetRecord> seen = new HashMap<>();
     /** Where each page id stood when last read, so a page that went can come back there. */
     @NonNull private final Map<Integer, Integer> lastIndex = new HashMap<>();
-    /** Records this took off Home, by the item id they went by, so an Undo puts them back whole. */
-    @NonNull private final Map<Integer, LauncherWidgetRecord> left = new HashMap<>();
     /**
-     * Keys this took off Home: the store may give one to a new record, which then goes by a fresh
-     * id, so the Undo of the removal never takes it for the item it put back.
+     * Records this took off Home in the last {@link #KEPT_WRITES} writes, by the item id they went
+     * by, so an Undo puts them back whole.
      */
-    @NonNull private final java.util.Set<Integer> released = new java.util.HashSet<>();
+    @NonNull private final Map<Integer, LauncherWidgetRecord> left = new HashMap<>();
+    /** The write each of {@link #left} was taken off in. */
+    @NonNull private final Map<Integer, Integer> leftAt = new HashMap<>();
+    /**
+     * Keys this took off Home in the last {@link #KEPT_WRITES} writes, with the write: the store
+     * may give one to a new record, which then goes by a fresh id, so the Undo of the removal
+     * never takes it for the item it put back.
+     */
+    @NonNull private final Map<Integer, Integer> released = new HashMap<>();
+    /** The writes so far. */
+    private int writes;
     private int nextId = FIRST_ID;
 
     public HomeItemBackend(@NonNull LauncherWidgetRepository repository) {
@@ -104,11 +120,13 @@ public final class HomeItemBackend implements ItemWriter.Backend {
     public ItemSnapshot read() {
         List<Integer> pageIds = repository.pageIds();
         for (int i = 0; i < pageIds.size(); i++) lastIndex.put(pageIds.get(i), i);
+        seen.clear();
         List<LauncherItem> items = new ArrayList<>();
         Map<String, Integer> members = new HashMap<>();
         for (LauncherWidgetRecord record : repository.records()) {
             if (record.page < 0 || record.page >= pageIds.size()) continue;
-            if (released.remove(record.appWidgetId) && !itemOfKey.containsKey(record.appWidgetId)) {
+            if (released.remove(record.appWidgetId) != null
+                    && !itemOfKey.containsKey(record.appWidgetId)) {
                 alias(newId(), record.appWidgetId);
             }
             seen.put(record.appWidgetId, record);
@@ -130,6 +148,7 @@ public final class HomeItemBackend implements ItemWriter.Backend {
         }
         memberIds.clear();
         memberIds.putAll(members);
+        for (LauncherWidgetRecord record : left.values()) seen.putIfAbsent(record.appWidgetId, record);
         return ItemSnapshot.of(items, pageIds);
     }
 
@@ -172,7 +191,6 @@ public final class HomeItemBackend implements ItemWriter.Backend {
             LauncherWidgetRecord record = seen.get(keyOf(item.id));
             if (record != null) {
                 gone.put(record.appWidgetId, record);
-                left.put(item.id, record);
             }
         }
         // What is put: every item on a page that changed, or whose folder's members did.
@@ -211,27 +229,105 @@ public final class HomeItemBackend implements ItemWriter.Backend {
                 put.add(record);
             }
         }
-        if (!gone.isEmpty() || !put.isEmpty()) {
-            if (!repository.replaceRecords(gone.keySet(), put, repository.pageCount())) return false;
+        // Every homeless item is placed before anything is written, so one with nowhere to go
+        // refuses the whole write and nothing changes.
+        int pageCount = repository.pageCount();
+        List<int[]> pageMoves = new ArrayList<>();
+        if (!homeless.isEmpty()) {
+            pageCount = placeHomeless(homeless, next, keys, put, pageCount, pageMoves);
+            if (pageCount < 0) return false;
         }
-        for (HomeItemUndo.Snapshot snapshot : homeless) {
-            HomeItemUndo.Result back = HomeItemUndo.restore(repository, snapshot);
-            if (back == null) return false;
-            keys.put(itemFor(snapshot.record.appWidgetId, keys), back.record.appWidgetId);
+        if (!gone.isEmpty() || !put.isEmpty()) {
+            if (!repository.replaceRecords(gone.keySet(), put, pageCount)) return false;
+        }
+        // A page that came back with its item was added after the last; it goes where it stood.
+        for (int[] move : pageMoves) repository.movePage(move[0], move[1]);
+        writes++;
+        for (LauncherItem item : was.values()) {
+            if (now.containsKey(item.id)) continue;
+            LauncherWidgetRecord record = gone.get(keyOf(item.id));
+            if (record == null) continue;
+            left.put(item.id, record);
+            leftAt.put(item.id, writes);
         }
         for (Integer key : gone.keySet()) {
             Integer item = itemOfKey.remove(key);
             if (item != null) keyOfItem.remove(item);
-            released.add(key);
+            released.put(key, writes);
         }
         for (Map.Entry<Integer, Integer> entry : keys.entrySet()) {
             released.remove(entry.getValue());
             left.remove(entry.getKey());
+            leftAt.remove(entry.getKey());
         }
+        forgetOlderThan(writes - KEPT_WRITES);
         for (Map.Entry<Integer, Integer> entry : keys.entrySet()) alias(entry.getKey(), entry.getValue());
         rekeyMembers(after, keys);
         versions.wrote(after);
         return true;
+    }
+
+    /**
+     * Places {@code homeless} as {@link HomeItemUndo#plan} would one by one, on Home as it will be
+     * after this write ({@code next}): each record goes into {@code put} and {@code next}, its item
+     * into {@code keys}, a page it brings back is added after the last and its move to where it
+     * stood into {@code pageMoves}. The page count after, or -1, with nothing placed for good, when
+     * one of them has nowhere to go.
+     */
+    private int placeHomeless(@NonNull List<HomeItemUndo.Snapshot> homeless,
+                              @NonNull Map<Integer, LauncherWidgetRecord> next,
+                              @NonNull Map<Integer, Integer> keys,
+                              @NonNull List<LauncherWidgetRecord> put, int pageCount,
+                              @NonNull List<int[]> pageMoves) {
+        WidgetGridDefinition grid = repository.gridDefinition();
+        List<LauncherWidgetRecord> placed = new ArrayList<>();
+        Map<Integer, Integer> placedKeys = new HashMap<>();
+        HomeItemPlacementPolicy.Pages pages = page -> {
+            List<LauncherWidgetRecord> out = new ArrayList<>();
+            for (LauncherWidgetRecord record : next.values()) if (record.page == page) out.add(record);
+            for (LauncherWidgetRecord record : placed) if (record.page == page) out.add(record);
+            return out;
+        };
+        int fresh = repository.allocateBuiltinId() - keys.size();
+        int count = pageCount;
+        for (HomeItemUndo.Snapshot snapshot : homeless) {
+            HomeItemUndo.Plan plan = HomeItemUndo.plan(snapshot, grid, count, pages);
+            if (plan == null) return -1;
+            int own = snapshot.record.appWidgetId;
+            boolean taken = next.containsKey(own) || placedKeys.containsValue(own);
+            int key = taken ? fresh-- : own;
+            int page = plan.page;
+            if (plan.insertsPage || plan.appendsPage) {
+                page = count++;
+                if (plan.insertsPage) pageMoves.add(new int[] {page, plan.page});
+            }
+            placed.add(HomeItemUndo.rekeyed(snapshot.record, key).withCell(plan.cell)
+                .withPage(page));
+            placedKeys.put(itemFor(own, keys), key);
+        }
+        for (LauncherWidgetRecord record : placed) {
+            next.put(record.appWidgetId, record);
+            put.add(record);
+        }
+        keys.putAll(placedKeys);
+        return count;
+    }
+
+    /** Lets go of what writes up to {@code write} took off Home. */
+    private void forgetOlderThan(int write) {
+        java.util.Iterator<Map.Entry<Integer, Integer>> taken = leftAt.entrySet().iterator();
+        while (taken.hasNext()) {
+            Map.Entry<Integer, Integer> entry = taken.next();
+            if (entry.getValue() > write) continue;
+            left.remove(entry.getKey());
+            taken.remove();
+        }
+        released.values().removeIf(at -> at <= write);
+    }
+
+    /** The records and keys kept beyond Home as it stands: what {@link #KEPT_WRITES} bounds. */
+    int keptForUndo() {
+        return left.size() + released.size();
     }
 
     /** The key item {@code item} is written under. */
