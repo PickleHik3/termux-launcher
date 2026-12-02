@@ -419,7 +419,7 @@ public final class SuggestionBarView extends GridLayout
         // Under Terl the menu's plate also carries Terl's Tint colour at its amount.
         @Override public int plateTint(int tintBase) {
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
-            if (sheets == null) return tintBase;
+            if (sheets == null || sheets.cornersDp == null) return tintBase;
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
             return sheets.tinted(getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
                 com.google.android.material.color.MaterialColors.getColor(getContext(),

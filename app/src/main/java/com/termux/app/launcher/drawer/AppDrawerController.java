@@ -2039,6 +2039,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (configured < 0)
             configured = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
         // Under Terl the drawer wears Terl's Corners.
+        if (com.termux.app.chrome.SheetLook.terlLook(preferences) == null) return dp(configured);
         return dp(com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(configured));
     }
 
