@@ -213,6 +213,28 @@ public final class EditSession {
         /** Writes {@link #readingDetail} and has the bar follow at once. */
         default void setReadingDetail(@NonNull String detail) {}
 
+        /** {@link #statusStyle}'s two choices: quiet meters in one ink, or coloured glyphs. */
+        String STYLE_CALM = "calm";
+        String STYLE_EXPRESSIVE = "expressive";
+
+        /** How the status pill looks: {@link #STYLE_CALM} or {@link #STYLE_EXPRESSIVE}. */
+        @NonNull
+        default String statusStyle() {
+            return STYLE_CALM;
+        }
+
+        /** Writes {@link #statusStyle} and has the bar follow at once. */
+        default void setStatusStyle(@NonNull String style) {}
+
+        /** The readings switched on, as words joined by commas, "-" for none ({@code BarReadingSwitches}). */
+        @NonNull
+        default String readings() {
+            return "cpu,ram,battery,weather,media";
+        }
+
+        /** Writes {@link #readings} and has the bar follow at once. */
+        default void setReadings(@NonNull String shown) {}
+
         /** Apps a page of the dock holds as chosen (#501): 0 is as many as fit. */
         default int appsPerPage() {
             return 0;
@@ -371,7 +393,8 @@ public final class EditSession {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, PAGE_DOTS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
-            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_REFLECTION, BAR_APPS, BAR_DETAIL }
+            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_REFLECTION, BAR_APPS, BAR_DETAIL,
+            BAR_STYLE, BAR_READINGS }
 
         /** Custom's Tint, in percent (#497). */
         public static final Setting CUSTOM_TINT = new Setting(Kind.CUSTOM_TINT, null, null);
@@ -432,6 +455,9 @@ public final class EditSession {
         /** Apps a page of the dock holds (#501). */
         public static final Setting BAR_APPS = new Setting(Kind.BAR_APPS, null, null);
         static final Setting BAR_DETAIL = new Setting(Kind.BAR_DETAIL, null, null);
+        /** Calm or Expressive status, and the five reading switches. */
+        static final Setting BAR_STYLE = new Setting(Kind.BAR_STYLE, null, null);
+        static final Setting BAR_READINGS = new Setting(Kind.BAR_READINGS, null, null);
 
         @NonNull private final Kind kind;
         @Nullable private final TerlSurface surface;
@@ -554,6 +580,8 @@ public final class EditSession {
                     case BAR_REFLECTION: return BAR_REFLECTION;
                     case BAR_APPS: return BAR_APPS;
                     case BAR_DETAIL: return BAR_DETAIL;
+                    case BAR_STYLE: return BAR_STYLE;
+                    case BAR_READINGS: return BAR_READINGS;
                     default: return null;
                 }
             } catch (IllegalArgumentException e) {
@@ -782,6 +810,20 @@ public final class EditSession {
         if (!editable(Setting.BAR_DETAIL)) return;
         reconcile();
         oneStep(Setting.BAR_DETAIL, value);
+    }
+
+    /** Picks how the dock's status looks, {@link Bar#STYLE_CALM} or {@link Bar#STYLE_EXPRESSIVE}, as one step. */
+    public void setBarStatusStyle(@NonNull String value) {
+        if (!editable(Setting.BAR_STYLE)) return;
+        reconcile();
+        oneStep(Setting.BAR_STYLE, value);
+    }
+
+    /** Switches the dock's readings ({@link Bar#readings}'s form) as one step. */
+    public void setBarReadings(@NonNull String value) {
+        if (!editable(Setting.BAR_READINGS)) return;
+        reconcile();
+        oneStep(Setting.BAR_READINGS, value);
     }
 
     /** Sets how many apps a page of the dock holds, 0 for as many as fit, as one step. */
@@ -1138,7 +1180,9 @@ public final class EditSession {
             case BAR_APPS:
             case BAR_REFLECTION:
             case BAR_STATUS:
-            case BAR_DETAIL: return mBar != null;
+            case BAR_DETAIL:
+            case BAR_STYLE:
+            case BAR_READINGS: return mBar != null;
             default: return true;
         }
     }
@@ -1182,6 +1226,8 @@ public final class EditSession {
             case BAR_REFLECTION: return mBar == null ? null : mBar.reflection();
             case BAR_APPS: return mBar == null ? null : mBar.appsPerPage();
             case BAR_DETAIL: return mBar == null ? null : mBar.readingDetail();
+            case BAR_STYLE: return mBar == null ? null : mBar.statusStyle();
+            case BAR_READINGS: return mBar == null ? null : mBar.readings();
             default: return null;
         }
     }
@@ -1229,6 +1275,8 @@ public final class EditSession {
             case BAR_REFLECTION: if (mBar != null) mBar.setReflection((Integer) value); break;
             case BAR_APPS: if (mBar != null) mBar.setAppsPerPage((Integer) value); break;
             case BAR_DETAIL: if (mBar != null) mBar.setReadingDetail((String) value); break;
+            case BAR_STYLE: if (mBar != null) mBar.setStatusStyle((String) value); break;
+            case BAR_READINGS: if (mBar != null) mBar.setReadings((String) value); break;
             default: break;
         }
     }

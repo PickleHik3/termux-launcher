@@ -687,7 +687,6 @@ public final class ControlBarView extends View {
         mKindIcons.put(WindowKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
         mKindIcons.put(WindowKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
-        mReadingIcons.put(ReadingKind.GPU, icon(R.drawable.ic_ms_developer_board));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
@@ -853,7 +852,7 @@ public final class ControlBarView extends View {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
         // The one glyphs object is shared with the top status bar (#492): only the bar showing it sets its values.
-        if (mReadingShown) glyphs.setValues(mValuesShown);
+        if (mReadingShown) glyphs.setValues(mValuesShown || mReadingDrawer.calm());
         if (first && mValuesWanted) place();
         String weather = glyphs.weather();
         float before = readingRowLength(mReadingValue);
@@ -868,6 +867,19 @@ public final class ControlBarView extends View {
     /**
      * Whether the indicators want their values beside them (#493). A wish: the bar places again and
      * shows them only where the pill holding them fits its line; the bar's height never moves.
+     */
+    void setStatusStyle(boolean calm) {
+        if (calm == mReadingDrawer.calm()) return;
+        mReadingDrawer.setCalm(calm, getContext().getString(R.string.control_bar_calm_cpu),
+            getContext().getString(R.string.control_bar_calm_memory));
+        place();
+        invalidate();
+    }
+
+    /**
+     * Whether the indicators want their values beside them (#493). A wish: the bar places again and
+     * shows them only where the pill holding them fits its line; the bar's height never moves. Only
+     * Expressive draws them; Calm always shows the battery's percent.
      */
     void setReadingDetail(boolean values) {
         if (values == mValuesWanted) return;
@@ -930,7 +942,8 @@ public final class ControlBarView extends View {
      */
     private boolean valuesFit(@NonNull ControlBarRows rows, @NonNull List<List<ControlBarRows.Zone>> lines,
                               float linePx) {
-        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()) return false;
+        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()
+            || mReadingDrawer.calm()) return false;
         mValueTextPx = valueTextWidth();
         float density = dp(1f);
         float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
@@ -1564,7 +1577,7 @@ public final class ControlBarView extends View {
         // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
         mValuesShown = valuesFit(rows, lines, width - 2f * dp(SIDE_PAD_DP));
         mReadingDrawer.setValuePx(valuePx());
-        if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown);
+        if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
         if (mKit.form.isRail()) {
             // One line down the rail, from its top to its bottom.
             float pad = dp(SIDE_PAD_DP);
@@ -1775,6 +1788,11 @@ public final class ControlBarView extends View {
         float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
         if (value == null) return design;
         if (mGlyphs != null && value.kind.isGlyph()) {
+            if (mReadingDrawer.calm() && !mKit.form.isRail()) {
+                // Calm keeps one length: its parts stand at their own gaps, never spread.
+                return Math.max(dp(READING_COMPACT_DP), mReadingDrawer.calmWidthPx(mGlyphs, mWeatherTextPx)
+                    + 2f * dp(ReadingPill.END_PAD_DP));
+            }
             return readingPillWidthPx(design, readingRestT(design));
         }
         String text = value.full();
@@ -3554,7 +3572,6 @@ public final class ControlBarView extends View {
     private static int readingLabel(@NonNull ReadingKind kind) {
         switch (kind) {
             case CPU: return R.string.control_bar_reading_cpu;
-            case GPU: return R.string.control_bar_reading_gpu;
             case RAM: return R.string.control_bar_reading_ram;
             case WEATHER: return R.string.control_bar_reading_weather;
             case MEDIA: return R.string.control_bar_reading_media;

@@ -134,6 +134,12 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.BAR_READING_KIND.id, Fate.CARRY);
         // The Dock card's own behaviour (#492, #493, #501) is Terl's, kept as bar.* always is.
         m.put(SettingDeclarations.BAR_READING_DETAIL.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_STATUS_STYLE.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_SHOW_CPU.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_SHOW_RAM.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_SHOW_BATTERY.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_SHOW_WEATHER.id, Fate.CARRY);
+        m.put(SettingDeclarations.BAR_SHOW_MEDIA.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
         // The reflection's strength is a look value: fresh with the Terl look.
