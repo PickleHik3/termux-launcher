@@ -50,17 +50,9 @@ public final class SheetGlass {
     /**
      * Terl's glass spec for a surface (the activity's {@code terlGlass}): Global's material at the
      * surface's {@code blurDp} and {@code opacityPercent} (a sheet's already floored,
-     * {@link #terlSheetOpacityPercent}), the material rim (always on under Terl), cut to its own outline. The grain is the
+     * {@link #terlSheetOpacityPercent}), the material rim the Terl look says ({@code TerlGlass.Worn.rim}), cut to its own outline. The grain is the
      * Blur stop's ({@link com.termux.app.look.TerlBlurStops}): it moves with Blur.
      */
-    @NonNull
-    public static GlassStack.Spec terlSpec(@NonNull ElementGlass global, float radiusPx,
-                                           @Nullable GlassRefraction.Look fancier, int blurDp,
-                                           int opacityPercent) {
-        return terlSpec(global, radiusPx, fancier, blurDp, opacityPercent, true);
-    }
-
-    /** {@link #terlSpec} with the rim the Terl look says ({@code TerlGlass.Worn.rim}). */
     @NonNull
     public static GlassStack.Spec terlSpec(@NonNull ElementGlass global, float radiusPx,
                                            @Nullable GlassRefraction.Look fancier, int blurDp,

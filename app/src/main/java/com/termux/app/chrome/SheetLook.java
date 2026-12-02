@@ -102,8 +102,8 @@ public final class SheetLook {
 
     /** A sheet's glass: SHEETS under Terl, else {@code v1} (the sheets' floor already in it). */
     @NonNull
-    public static Look sheets(@Nullable TerlLookStore terl, @NonNull ElementGlass v1) {
-        if (terl == null) {
+    public static Look sheets(@Nullable TerlLookStore terl, @Nullable ElementGlass v1) {
+        if (terl == null && v1 != null) {
             return new Look(v1.opacityPercent, v1.blurDp, v1.grainPercent, v1.tintPercent, null, null);
         }
         TerlGlass.Worn worn = TerlGlass.resolve(TerlSurface.SHEETS, terl);
@@ -114,7 +114,9 @@ public final class SheetLook {
     /** {@link #sheets(TerlLookStore, ElementGlass)} over the live preferences. */
     @NonNull
     public static Look sheets(@Nullable TermuxAppSharedPreferences preferences) {
-        return sheets(terlLook(preferences), SheetGlass.of(preferences));
+        TerlLookStore terl = terlLook(preferences);
+        // Under Terl v1's sheet glass is thrown away, so it is not read.
+        return sheets(terl, terl != null ? null : SheetGlass.of(preferences));
     }
 
     /**
