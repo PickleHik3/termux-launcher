@@ -46,4 +46,10 @@ public class TilingTabStripLookTest {
         assertTrue(strip.setLook(12f, 90));
         assertFalse(strip.setLook(12f, 90));
     }
+
+    @Test public void theEdgeReadsAsBeforeAtFullGroundAndThinsBelowIt() {
+        assertTrue(TilingTabStrip.edgeAlpha(0xD9) == 0x40);
+        assertTrue("full opacity draws 0x40", TilingTabStrip.edgeAlpha(255) == 0x40);
+        assertTrue(TilingTabStrip.edgeAlpha(0x6C) < 0x40);
+    }
 }
