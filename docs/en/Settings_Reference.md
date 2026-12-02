@@ -40,7 +40,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
 | Animation speed | `motion.animation_speed` | slower, normal, faster, off | normal | How fast the launcher's own animations run, or whether they play at all. |
-| Page transition | `motion.page_transition` | slide, depth, fade, carousel, stack | slide | How a page turns when you swipe between Home pages, the Terminal and windows. |
+| Page transition | `motion.page_transition` | slide, depth, fade, stack | slide | How a page turns when you swipe between Home pages, the Terminal and windows. |
 | Idle animations | `motion.idle_animations` | false, true | false | Lets the retro screen effect play small glitches while the terminal sits idle. |
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |

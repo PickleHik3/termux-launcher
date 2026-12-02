@@ -10690,12 +10690,7 @@ public final class SuggestionBarView extends GridLayout
 
     private boolean shouldUseTouchLaunchAnimation(@Nullable View sourceView) {
         if (sourceView == null) return false;
-        try {
-            return android.provider.Settings.Global.getFloat(getContext().getContentResolver(),
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
-        } catch (Throwable ignored) {
-            return true;
-        }
+        return !ReducedMotion.isEnabled(getContext());
     }
 
     private void animateLaunchPressDown(@NonNull View sourceView) {

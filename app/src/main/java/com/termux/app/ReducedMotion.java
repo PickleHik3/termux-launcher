@@ -6,7 +6,7 @@ import android.provider.Settings;
 import androidx.annotation.NonNull;
 
 /**
- * Whether the phone has been told to stop animating.
+ * Whether the phone has been told to calm its animations.
  *
  * <p>One reading of the system's animator scale, shared by everything that has to answer the
  * question: the launcher's own chrome, and the help overlay's gesture demonstration, which draws a
@@ -16,13 +16,22 @@ public final class ReducedMotion {
 
     private ReducedMotion() {}
 
-    /** True when the phone is set to play no animations at all. */
+    /**
+     * True when the phone's animator duration scale is turned down (below 1) or off (0): the
+     * launcher then swaps big moves for simple fades. The one rule; every reduced-motion check
+     * asks it. The in-app Animation speed setting is separate.
+     */
     public static boolean isEnabled(@NonNull Context context) {
         try {
-            return Settings.Global.getFloat(context.getContentResolver(),
-                Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+            return isReduced(Settings.Global.getFloat(context.getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE, 1f));
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /** The rule on a scale: anything below normal speed is reduced (a bad number is not). */
+    static boolean isReduced(float animatorDurationScale) {
+        return animatorDurationScale < 1f;
     }
 }

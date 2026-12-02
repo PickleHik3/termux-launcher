@@ -98,7 +98,8 @@ public class GlassPoseTest {
             HomePageTransition.FADE.transform(position, WIDTH, true, t);
             GlassPose.of(t, pose);
             assertTrue("fade " + position, pose.isRest());
-            HomePageTransition.CAROUSEL.transform(position, WIDTH, true, t);
+            // A page turned about the vertical axis, as a turning effect would pose it.
+            t.rotationY = position * 60f;
             GlassPose.of(t, pose);
             assertEquals((float) Math.sin(Math.toRadians(position * 60f)), pose.tiltX, 1e-6f);
             assertEquals(0f, pose.tiltY, 0f);

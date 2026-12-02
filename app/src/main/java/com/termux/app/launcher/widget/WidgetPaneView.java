@@ -200,7 +200,7 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     private static final float PAGE_EDGE_RESISTANCE = 0.35f;
-    /** The camera's distance for Carousel's turn, in dp: the one every turned page shares. */
+    /** The camera's distance for a turned page, in dp: the one every turned page shares. */
     private static final float CAMERA_DISTANCE_DP = HomePageTransition.CAMERA_DISTANCE_DP;
 
     private final WidgetGridView grid;

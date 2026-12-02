@@ -924,7 +924,7 @@ _Avoid_: half value, per-page setting
 _ADR 0031 (accepted, not yet built): goes; no look value is held for a page or a kind of page._
 
 **Page transition**:
-How pages move past each other on the wall: Slide, Depth, Fade, Carousel or Stack, one setting for
+How pages move past each other on the wall: Slide, Depth, Fade or Stack, one setting for
 every page move (Home ⇄ Home, a **Crossing**, window ⇄ window). A live Display page always slides.
 _Avoid_: page effect, swipe animation
 _Tiling desktop (decided 2026-11-27, not built): there is no choice; the stack has one motion made for it, and Android's Remove animations turns it into a quick fade._

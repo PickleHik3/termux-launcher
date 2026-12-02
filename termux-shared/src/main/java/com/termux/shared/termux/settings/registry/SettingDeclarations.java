@@ -81,12 +81,22 @@ public final class SettingDeclarations {
     public static final SettingDeclaration PAGE_TRANSITION = SettingDeclaration.choice(
         "motion.page_transition", SettingDeclaration.Store.APP_PREFERENCES,
         "app_launcher_home_page_transition",
-        Arrays.asList("slide", "depth", "fade", "carousel", "stack"),
-        Arrays.asList("slide", "depth", "fade", "carousel", "stack"), "slide", false,
+        Arrays.asList("slide", "depth", "fade", "stack"),
+        Arrays.asList("slide", "depth", "fade", "stack"), "slide", false,
         SettingRefresh.LISTENER).described("Page transition",
         "How a page turns when you swipe between Home pages, the Terminal and windows.")
         .saidAs("swiping between pages looks odd", "change the page animation",
             "pages slide too much", "swiping between pages is laggy");
+
+    /**
+     * Choice names that were retired and still apply, as the choice they now mean: an old terl.conf
+     * naming the Carousel page effect gets Slide instead of being refused. Not listed, not exported.
+     */
+    @Nullable
+    static String retiredChoice(@NonNull String id, @NonNull String name) {
+        if (PAGE_TRANSITION.id.equals(id) && "carousel".equals(name)) return "slide";
+        return null;
+    }
 
     /** Little glitches that play on an idle terminal. */
     @NonNull

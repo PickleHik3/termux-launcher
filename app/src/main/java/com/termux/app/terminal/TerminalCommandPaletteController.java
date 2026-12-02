@@ -1220,8 +1220,7 @@ public final class TerminalCommandPaletteController
     }
 
     private boolean isReducedMotion() {
-        return Settings.Global.getFloat(mUiContext.getContentResolver(),
-            Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+        return com.termux.app.ReducedMotion.isEnabled(mUiContext);
     }
 
     // ------------------------------------------------------------------ content
