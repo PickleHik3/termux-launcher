@@ -64,7 +64,7 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals("the target's key", -2, folder.appWidgetId);
         assertTrue(folder.isFolder());
         assertEquals(clock.cell, folder.cell);
-        assertEquals("Maps", folder.folderName());
+        assertEquals("Clock", folder.folderName());
         assertEquals(2, folder.folderApps().size());
         // The target first, the dropped app second (as the dock makes them).
         assertEquals(CLOCK.stableId(), folder.folderApps().get(0).stableId());
@@ -89,7 +89,7 @@ public class LauncherWidgetRepositoryFolderTest {
             }
         }
         assertNotNull(stored);
-        assertEquals("Maps", stored.getJSONObject("folder").getString("name"));
+        assertEquals("Clock", stored.getJSONObject("folder").getString("name"));
 
         LauncherWidgetRepository reloaded = new LauncherWidgetRepository(memory);
         LauncherWidgetRecord folder = reloaded.get(-2);
@@ -97,7 +97,7 @@ public class LauncherWidgetRepositoryFolderTest {
         assertTrue(folder.isFolder());
         assertFalse(folder.hasPlatformId());
         assertEquals(LauncherWidgetRecord.FOLDER_PROVIDER, folder.provider);
-        assertEquals("Maps", folder.folderName());
+        assertEquals("Clock", folder.folderName());
         AppRef first = folder.folderApps().get(1).app();
         assertEquals(MAPS.stableId(), first.stableId());
         assertEquals(10, first.userId);
@@ -124,7 +124,7 @@ public class LauncherWidgetRepositoryFolderTest {
 
         assertNotNull(reloaded.mergeIntoFolder(-2, -1, "Folder"));
         assertEquals(7, new JSONObject(memory.value).getInt("version"));
-        assertEquals("Clock", reloaded.get(-1).folderName());
+        assertEquals("Maps", reloaded.get(-1).folderName());
     }
 
     @Test public void anIconDroppedOnAFolderJoinsItAtTheEnd() {
@@ -138,7 +138,7 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(-2, folder.appWidgetId);
         assertEquals(3, folder.folderApps().size());
         assertEquals("Mail", folder.folderApps().get(2).label);
-        assertEquals("the name stays", "Maps", folder.folderName());
+        assertEquals("the name stays", "Clock", folder.folderName());
         assertNull(repository.get(mail.appWidgetId));
     }
 

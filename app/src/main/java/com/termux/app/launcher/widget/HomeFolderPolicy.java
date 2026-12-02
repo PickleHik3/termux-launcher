@@ -101,10 +101,19 @@ public final class HomeFolderPolicy {
     private HomeFolderPolicy() {}
 
     /**
+     * The name a new folder takes, on Home and on the dock alike: its first app's, the one dropped
+     * onto ({@code fallback} when it has no label).
+     */
+    @NonNull
+    public static String newFolderName(@Nullable FolderApp first, @NonNull String fallback) {
+        return name(first == null ? null : first.label, fallback);
+    }
+
+    /**
      * The folder made by dropping {@code dropped} on {@code target}: the target first, then the
-     * dropped app ({@code ItemRules.mergedOrder}, as the dock makes them), named after the dropped
-     * app's label ({@code fallback} when it has none). Null when both are the same app, which
-     * makes no folder.
+     * dropped app ({@code ItemRules.mergedOrder}, as the dock makes them), named after its first
+     * app, the target ({@link #newFolderName}). Null when both are the same app, which makes no
+     * folder.
      */
     @Nullable
     public static Contents merge(@NonNull FolderApp dropped, @NonNull FolderApp target,
@@ -113,7 +122,7 @@ public final class HomeFolderPolicy {
         List<FolderApp> apps = new ArrayList<>(2);
         apps.add(target);
         apps.add(dropped);
-        return new Contents(name(dropped.label, fallback), apps);
+        return new Contents(newFolderName(target, fallback), apps);
     }
 
     /**

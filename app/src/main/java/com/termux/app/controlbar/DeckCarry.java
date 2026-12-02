@@ -737,7 +737,15 @@ final class DeckCarry implements DockFolderDeck {
         writer.snapshot();
         int targetId = backend().idOf(target);
         if (targetId == 0) return false;
+        // Named as Home names one: after its first app, the pin dropped onto.
         String title = context.getString(R.string.home_folder_default_name);
+        LauncherItem onto = writer.snapshot().get(targetId);
+        if (onto != null && onto.kind == ItemKind.APP && onto.app() != null) {
+            LauncherAppEntry entry = LauncherAppDataProvider.getInstance(context).findByRef(onto.app());
+            title = com.termux.app.launcher.widget.HomeFolderPolicy.newFolderName(entry == null
+                ? null : new com.termux.app.launcher.widget.LauncherWidgetRecord.FolderApp(
+                    onto.app(), entry.label), title);
+        }
         ItemCommand command;
         boolean ours = true;
         if (folder != null) {
