@@ -932,15 +932,34 @@ public final class EditSession {
         if (!step.rows.isEmpty()) mUndo.push(step);
     }
 
-    /** How many settings this session changed and still holds changed. */
+    /**
+     * How many settings this session changed and still holds changed, as the screen shows them: a
+     * setting that follows another (a surface following Global, landscape's grid following
+     * portrait's) and one holding the very number it follows look the same, so moving between the
+     * two is no change.
+     */
     public int changeCount() {
         if (mEnded) return 0;
         reconcile();
         int count = 0;
         for (Map.Entry<Setting, Object> entry : mLastWritten.entrySet()) {
-            if (!Objects.equals(entry.getValue(), mBaseline.get(entry.getKey()))) count++;
+            Setting setting = entry.getKey();
+            if (!Objects.equals(inEffect(setting, entry.getValue()),
+                    inEffect(setting, mBaseline.get(setting)))) count++;
         }
         return count;
+    }
+
+    /** What {@code value} gives the screen: a follow (null) as the number it follows now. */
+    @Nullable
+    private Object inEffect(@NonNull Setting setting, @Nullable Object value) {
+        if (value != null) return value;
+        switch (setting.kind) {
+            case OWN: return setting.property == null ? null : mStore.global(setting.property);
+            case LANDSCAPE_COLUMNS: return mHome == null ? null : mHome.columns();
+            case LANDSCAPE_ROWS: return mHome == null ? null : mHome.rows();
+            default: return null;
+        }
     }
 
     /** How many settings this session changed were then set elsewhere, and kept as set there. */

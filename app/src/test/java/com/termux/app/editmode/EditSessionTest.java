@@ -66,6 +66,36 @@ public class EditSessionTest {
         assertTrue(store.holdsOwn(KEYBOARD, OPACITY));
     }
 
+    /**
+     * The Done count jumped with nothing changed on screen: a surface following Global dragged
+     * back to Global's own number held an own value that differed from "follows", and was counted.
+     */
+    @Test
+    public void anOwnValueAtGlobalsNumberIsNoChange() {
+        int global = store.global(OPACITY);
+        int other = global == 40 ? 50 : 40;
+        EditSession session = EditSession.begin(store);
+        drag(session, OPACITY, other);
+        assertEquals(1, session.changeCount());
+
+        drag(session, OPACITY, global);
+
+        assertTrue(store.holdsOwn(KEYBOARD, OPACITY));
+        assertEquals(0, session.changeCount());
+    }
+
+    @Test
+    public void followingGlobalFromItsOwnNumberIsNoChange() {
+        int global = store.global(OPACITY);
+        store.setOwn(KEYBOARD, OPACITY, global);
+        EditSession session = EditSession.begin(store);
+
+        session.followGlobal(KEYBOARD, OPACITY);
+
+        assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
+        assertEquals(0, session.changeCount());
+    }
+
     @Test
     public void aDragThatEndsWhereItStartedIsNoStep() {
         store.setOwn(KEYBOARD, BLUR, 12);
