@@ -852,6 +852,124 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return true;
     }
 
+    // ---- a window's moves without a gesture (grill 12-02) ------------------------------------------
+
+    /**
+     * The moves a screen reader offers for window {@code windowId} ({@link WindowMove}), each only
+     * where it would change something now: a tile's step along the tile order, swaps and edge steps
+     * (none while a window stands over the Workspace, as a gap drag finds no edge then); a Float's
+     * steps of its box; Float or back to the tiles; every other Workspace. None for a window off the
+     * Workspace in front.
+     */
+    @NonNull
+    @Override
+    public List<WindowMove> windowMoves(long windowId) {
+        List<WindowMove> out = new ArrayList<>();
+        TilingWindow window = mStack.window(windowId);
+        Place place = mStack.placeOf(windowId);
+        if (mDestroyed || window == null || place == null || place.isHome() || !isWorkspaceInFront()
+            || place.workspaceNumber() != currentLevel()) {
+            return out;
+        }
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        if (workspace == null) return out;
+        if (window.isFloat()) {
+            FloatGeometry.Room room = floatRoom();
+            FloatGeometry.Box box = window.floatBox();
+            if (box != null && room.width > 0f && room.height > 0f) {
+                FloatGeometry.Box at = FloatGeometry.clamp(box, room);
+                for (WindowMove.Kind kind : FLOAT_STEPS) {
+                    if (!WindowMoves.sameBox(at, WindowMoves.floatBox(at, kind, room))) out.add(WindowMove.of(kind));
+                }
+            }
+        } else {
+            if (WindowMoves.reorderTarget(workspace, windowId, -1) != TilingStack.NO_WINDOW) {
+                out.add(WindowMove.of(WindowMove.Kind.MOVE_LEFT));
+            }
+            if (WindowMoves.reorderTarget(workspace, windowId, 1) != TilingStack.NO_WINDOW) {
+                out.add(WindowMove.of(WindowMove.Kind.MOVE_RIGHT));
+            }
+            boolean over = mStack.fullScreenWindow(currentLevel()) != null
+                || maximisedOf(workspace) != TilingStack.NO_WINDOW;
+            if (!over && !window.isMinimised()) {
+                Bays.Metrics metrics = metrics();
+                Bays.State state = baysOf(workspace, metrics);
+                for (WindowMove.Kind kind : TILE_STEPS) {
+                    if (tileMoved(state, windowId, kind, metrics) != state) out.add(WindowMove.of(kind));
+                }
+            }
+        }
+        out.add(WindowMove.of(window.isFloat() ? WindowMove.Kind.TILE : WindowMove.Kind.FLOAT));
+        for (int number = 1; number <= mStack.workspaceCount(); number++) {
+            if (number != place.workspaceNumber()) out.add(WindowMove.toWorkspace(number));
+        }
+        return out;
+    }
+
+    /**
+     * Runs {@code move} on window {@code windowId} through the call its gesture ends in: a mark's
+     * drag ({@link #reorderWindow}), a gap handle's drag (the bays' edge step), a Float's drag
+     * ({@link #onFloatBoxChanged}), the window menu's Float and Send to. False when it is not
+     * offered now ({@link #windowMoves}) or nothing changed.
+     */
+    public boolean runWindowMove(long windowId, @NonNull WindowMove move) {
+        if (!windowMoves(windowId).contains(move)) return false;
+        TilingWindow window = mStack.window(windowId);
+        Place place = mStack.placeOf(windowId);
+        TilingWorkspace workspace = place == null || window == null ? null : mStack.workspace(place.workspaceNumber());
+        if (workspace == null) return false;
+        switch (move.kind) {
+            case FLOAT:
+            case TILE:
+                return focusWindow(windowId) && toggleFrontFloat();
+            case TO_WORKSPACE:
+                return moveWindow(windowId, Place.workspace(move.workspace));
+            default:
+                break;
+        }
+        if (window.isFloat()) {
+            FloatGeometry.Room room = floatRoom();
+            FloatGeometry.Box box = window.floatBox();
+            if (box == null) return false;
+            onFloatBoxChanged(windowId, WindowMoves.floatBox(FloatGeometry.clamp(box, room), move.kind, room));
+            return true;
+        }
+        if (move.kind == WindowMove.Kind.MOVE_LEFT || move.kind == WindowMove.Kind.MOVE_RIGHT) {
+            int step = move.kind == WindowMove.Kind.MOVE_LEFT ? -1 : 1;
+            return reorderWindow(windowId, WindowMoves.reorderTarget(workspace, windowId, step));
+        }
+        if (mView.isResizingGap()) endDragOnChange();
+        Bays.Metrics metrics = metrics();
+        Bays.State state = baysOf(workspace, metrics);
+        Bays.State next = tileMoved(state, windowId, move.kind, metrics);
+        if (next == state) return false;
+        mBays.put(workspace, next);
+        focusChanged();
+        render();
+        scheduleSave();
+        return true;
+    }
+
+    /** The bays after a tile's swap or edge step; {@code state} itself where it changes nothing. */
+    @NonNull
+    private Bays.State tileMoved(@NonNull Bays.State state, long windowId, @NonNull WindowMove.Kind kind,
+                                 @NonNull Bays.Metrics metrics) {
+        int direction = WindowMoves.swapDirection(kind);
+        if (direction >= 0) return WindowMoves.swapped(state, windowId, direction, metrics);
+        // The resize keys' step: a tenth of a bay across, a tenth of the room down.
+        float across = NUDGE * metrics.width / Math.max(1, Bays.baysShown(metrics.width, mDensity, metrics.gap));
+        return WindowMoves.resized(state, windowId, kind, across, NUDGE * metrics.height, metrics);
+    }
+
+    /** A tile's swaps and edge steps, in the order a screen reader lists them. */
+    private static final WindowMove.Kind[] TILE_STEPS = {WindowMove.Kind.SWAP_LEFT, WindowMove.Kind.SWAP_RIGHT,
+        WindowMove.Kind.SWAP_UP, WindowMove.Kind.SWAP_DOWN, WindowMove.Kind.WIDER, WindowMove.Kind.NARROWER,
+        WindowMove.Kind.TALLER, WindowMove.Kind.SHORTER};
+    /** A Float's steps of its box, in the order a screen reader lists them. */
+    private static final WindowMove.Kind[] FLOAT_STEPS = {WindowMove.Kind.MOVE_LEFT, WindowMove.Kind.MOVE_RIGHT,
+        WindowMove.Kind.MOVE_UP, WindowMove.Kind.MOVE_DOWN, WindowMove.Kind.WIDER, WindowMove.Kind.NARROWER,
+        WindowMove.Kind.TALLER, WindowMove.Kind.SHORTER};
+
     /**
      * Minimises window {@code windowId} or shows it again ({@link TilingStack#setMinimised}): it
      * keeps its mark, dimmed, and a tap on the mark (focusing it) shows it. Minimised, it leaves its
@@ -1045,6 +1163,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
 
     // ---- the chord table's moves (round 3, K1-K10) -----------------------------------------------
+
+    /** Whether there is a place {@code step} (-1 up, 1 down) from the one in front, Home at the top. */
+    public boolean canStepPlace(int step) {
+        int target = currentLevel() + step;
+        return !mDestroyed && step != 0 && target >= (mHasHome ? 0 : 1) && target <= mStack.workspaceCount();
+    }
+
+    /** The place badge's screen-reader step (the Switcher's, without the joystick); false when there is no place there. */
+    public boolean stepPlaceAsked(int step) {
+        if (!canStepPlace(step)) return false;
+        stepPlace(step);
+        return true;
+    }
 
     /** Leader+PageUp / PageDown (K6): the place above or below, Home at the top. */
     private void stepPlace(int step) {
@@ -2400,6 +2531,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @Override
     public void onTabDetach(long windowId) {
         separateWindow(windowId);
+    }
+
+    @Override
+    public boolean onWindowMove(long windowId, @NonNull WindowMove move) {
+        return runWindowMove(windowId, move);
     }
 
     /** The tab {@code step} places from {@code windowId} in its group; NO_WINDOW past either end. */
