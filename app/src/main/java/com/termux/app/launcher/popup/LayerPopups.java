@@ -53,6 +53,10 @@ public final class LayerPopups {
         mShowing.remove(popup);
     }
 
+    int showingCountForTest() {
+        return mShowing.size();
+    }
+
     /** Whether a focusable popup is up: a layer over the page that keeps Back and the keys. */
     public boolean anyFocusableOpen() {
         for (int i = mShowing.size() - 1; i >= 0; i--) {

@@ -263,6 +263,18 @@ public class LayerPopupWindowTest {
     }
 
     @Test
+    public void aDismissAfterTheOwnerWasDetachedLeavesNoPopupInTheWindowsRegistry() {
+        LayerPopupWindow popup = shown(200, 120);
+        LayerPopups popups = LayerPopups.of(owner);
+        assertEquals(1, popups.showingCountForTest());
+
+        ((ViewGroup) sheets.getParent()).removeView(sheets);
+        popup.dismiss();
+
+        assertEquals("removed from the registry it joined", 0, popups.showingCountForTest());
+    }
+
+    @Test
     public void aModalPopupTakesEveryPressAndTheFocusAndBackClosesIt() {
         View field = new View(activity);
         field.setFocusable(true);

@@ -66,6 +66,8 @@ public final class LayerPopupWindow extends PopupWindow {
     private static final int GESTURE_SWALLOWED = 2;
 
     @NonNull private final View mOwner;
+    /** The registry {@link #attach} added this popup to; {@link #finish} removes from the same one. */
+    @Nullable private LayerPopups mRegistry;
     @NonNull private final Frame mFrame;
     @NonNull private final FrameLayout mSlot;
     @Nullable private OnDismissListener mDismissListener;
@@ -223,6 +225,7 @@ public final class LayerPopupWindow extends PopupWindow {
         applyFocusability();
         watchLifecycle();
         LayerPopups popups = LayerPopups.of(mOwner);
+        mRegistry = popups;
         if (popups != null) popups.add(this);
         announceIfModal();
     }
@@ -430,7 +433,8 @@ public final class LayerPopupWindow extends PopupWindow {
         mShowing = false;
         mGesture = GESTURE_NONE;
         unwatchLifecycle();
-        LayerPopups popups = LayerPopups.of(mOwner);
+        LayerPopups popups = mRegistry;
+        mRegistry = null;
         if (popups != null) popups.remove(this);
         giveBackFocus();
         if (animate && getAnimationStyle() != 0 && mFrame.isAttachedToWindow()) {
