@@ -162,8 +162,66 @@ public final class ItemWriter {
     public static Result apply(@NonNull ItemSnapshot before, @NonNull ItemCommand command,
                                @NonNull ItemRules.Capacities caps, @NonNull Ids ids) {
         Work work = new Work(before);
-        Status status;
         int[] made = new int[1];
+        Status status = step(work, command, caps, ids, made);
+        if (status != Status.DONE) return Result.refused(status, before);
+        return work.finish(made[0]);
+    }
+
+    /**
+     * The way back from {@code after} to {@code before} when several commits lie between them (an
+     * app carried out of a folder and then put down): as a command's inverse, it applies only while
+     * every item it names is as {@code after} holds it. Null when nothing changed.
+     */
+    @Nullable
+    public static ItemCommand.Restore inverseBetween(@NonNull ItemSnapshot before,
+                                                     @NonNull ItemSnapshot after) {
+        List<LauncherItem> put = new ArrayList<>();
+        Set<Integer> drop = new HashSet<>();
+        Map<Integer, Integer> expect = new HashMap<>();
+        Set<Integer> absent = new HashSet<>();
+        for (LauncherItem item : after.items()) {
+            LauncherItem was = before.get(item.id);
+            if (was == null) {
+                drop.add(item.id);
+                expect.put(item.id, item.version);
+            } else if (!sameButVersion(was, item)) {
+                put.add(was);
+                expect.put(item.id, item.version);
+            }
+        }
+        for (LauncherItem was : before.items()) {
+            if (after.get(was.id) != null) continue;
+            put.add(was);
+            absent.add(was.id);
+        }
+        if (put.isEmpty() && drop.isEmpty()) return null;
+        return new ItemCommand.Restore(put, drop, expect, absent);
+    }
+
+    /**
+     * In a batch, a merge onto an icon an earlier part folded into a new folder goes into that
+     * folder, so a stack merged onto an icon is one merge per app onto the same target.
+     */
+    @NonNull
+    private static ItemCommand madeFolderOf(@NonNull Work work, @NonNull ItemCommand part) {
+        if (!(part instanceof ItemCommand.Merge)) return part;
+        ItemCommand.Merge merge = (ItemCommand.Merge) part;
+        LauncherItem target = work.items.get(merge.targetId);
+        if (target == null || !(target.place instanceof Place.Folder)) return part;
+        int folderId = ((Place.Folder) target.place).folderId;
+        if (work.before.get(folderId) != null) return part;
+        return merge.incoming != null
+            ? ItemCommand.Merge.incoming(merge.incoming, folderId, merge.title)
+            : new ItemCommand.Merge(merge.id, folderId, merge.title);
+    }
+
+    /** One command applied to {@code work}: its status, the item it made (if any) in {@code made}. */
+    @NonNull
+    private static Status step(@NonNull Work work, @NonNull ItemCommand command,
+                               @NonNull ItemRules.Capacities caps, @NonNull Ids ids,
+                               @NonNull int[] made) {
+        Status status;
         if (command instanceof ItemCommand.Add) {
             status = work.add((ItemCommand.Add) command, caps, ids, made);
         } else if (command instanceof ItemCommand.Move) {
@@ -184,7 +242,7 @@ public final class ItemWriter {
             for (ItemCommand.Move move : moves) {
                 Status one = work.move(move, caps);
                 if (one == Status.UNCHANGED) continue;
-                if (one != Status.DONE) return Result.refused(one, before);
+                if (one != Status.DONE) return one;
                 status = Status.DONE;
             }
         } else if (command instanceof ItemCommand.Merge) {
@@ -198,13 +256,23 @@ public final class ItemWriter {
         } else if (command instanceof ItemCommand.Restyle) {
             ItemCommand.Restyle restyle = (ItemCommand.Restyle) command;
             status = work.edit(restyle.id, item -> item.toBuilder().look(restyle.look).build());
+        } else if (command instanceof ItemCommand.Batch) {
+            status = Status.UNCHANGED;
+            for (ItemCommand part : ((ItemCommand.Batch) command).commands) {
+                if (part instanceof ItemCommand.Batch || part instanceof ItemCommand.Restore) {
+                    return Status.NOT_ALLOWED;
+                }
+                Status one = step(work, madeFolderOf(work, part), caps, ids, made);
+                if (one == Status.UNCHANGED) continue;
+                if (one != Status.DONE) return one;
+                status = Status.DONE;
+            }
         } else if (command instanceof ItemCommand.Restore) {
             status = work.restore((ItemCommand.Restore) command);
         } else {
             status = Status.NOT_ALLOWED;
         }
-        if (status != Status.DONE) return Result.refused(status, before);
-        return work.finish(made[0]);
+        return status;
     }
 
     private interface Edit {

@@ -8856,14 +8856,33 @@ public final class SuggestionBarView extends GridLayout
         return folder;
     }
 
-    /** The row as a place to put down an icon carried in from Home. */
+    /**
+     * The row as a place to put down an app carried in from Home or the drawer: apps only (a
+     * stack's apps, in pick order); it settles the slot under the point itself.
+     */
     @NonNull
-    public com.termux.app.dock.DockDrop dockDrop() {
-        return dockDrop;
+    public com.termux.app.launcher.items.ItemTarget dockTarget() {
+        return dockTarget;
     }
 
-    private final com.termux.app.dock.DockDrop dockDrop = new com.termux.app.dock.DockDrop() {
-        @Override public boolean hoverApp(float rawX, float rawY) {
+    private final int[] dockTargetAt = new int[2];
+
+    private final com.termux.app.launcher.items.ItemTarget dockTarget =
+            new com.termux.app.launcher.items.ItemTarget() {
+        @NonNull @Override public com.termux.app.launcher.items.ItemTargets.Kind kind() {
+            return com.termux.app.launcher.items.ItemTargets.Kind.V1_DOCK;
+        }
+
+        @Override public boolean accepts(@NonNull com.termux.app.launcher.items.Payload p) {
+            return isShown() && com.termux.app.launcher.items.ItemTargets.takes(kind(), p);
+        }
+
+        @Override public boolean hover(@NonNull com.termux.app.launcher.items.Payload p,
+                                       float rawX, float rawY) {
+            if (!com.termux.app.launcher.items.ItemTargets.takes(kind(), p)) {
+                carryLeave();
+                return false;
+            }
             return carryHover(rawX, rawY);
         }
 
@@ -8871,8 +8890,44 @@ public final class SuggestionBarView extends GridLayout
             carryLeave();
         }
 
-        @Override public boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
-            return carryDropApp(app, rawX, rawY);
+        @Nullable @Override public Landing landing(@NonNull com.termux.app.launcher.items.Payload p,
+                                                   float rawX, float rawY) {
+            return hover(p, rawX, rawY) ? Landing.at(rawX, rawY) : null;
+        }
+
+        @Nullable @Override public Landing landingAt(@NonNull com.termux.app.launcher.items.Payload p) {
+            if (!accepts(p) || getWidth() == 0) return null;
+            getLocationOnScreen(dockTargetAt);
+            // The far end, mid-height: the slot after the last icon.
+            return Landing.at(dockTargetAt[0] + getWidth() - 1, dockTargetAt[1] + getHeight() / 2f);
+        }
+
+        @NonNull @Override public Dropped drop(@NonNull com.termux.app.launcher.items.Payload p,
+                                               @NonNull Landing landing) {
+            if (landing.kind != Landing.Kind.POINT) return Dropped.REFUSED;
+            if (p instanceof com.termux.app.launcher.items.Payload.App) {
+                boolean taken = carryDropApp(((com.termux.app.launcher.items.Payload.App) p).app,
+                    landing.rawX, landing.rawY);
+                carryLeave();
+                return Dropped.of(taken);
+            }
+            if (!(p instanceof com.termux.app.launcher.items.Payload.Stack)) return Dropped.REFUSED;
+            List<com.termux.app.launcher.items.Payload> apps =
+                com.termux.app.launcher.items.ItemTargets.takenOf(kind(),
+                    (com.termux.app.launcher.items.Payload.Stack) p);
+            // Each goes down at the same slot, pushing the one before along: the last first,
+            // so the row reads in pick order.
+            List<com.termux.app.launcher.items.Payload> took = new ArrayList<>();
+            for (int i = apps.size() - 1; i >= 0; i--) {
+                com.termux.app.launcher.items.Payload app = apps.get(i);
+                if (carryDropApp(((com.termux.app.launcher.items.Payload.App) app).app,
+                        landing.rawX, landing.rawY)) {
+                    took.add(0, app);
+                }
+            }
+            carryLeave();
+            // v1's row writes its own store: the move offers no Undo of its own.
+            return Dropped.took(took, null);
         }
     };
 

@@ -94,6 +94,20 @@ public abstract class ItemCommand {
         }
     }
 
+    /**
+     * Several commands applied in order as one write and one Undo (a stack let go on the dock, a
+     * stack merged onto an icon). Any refused part refuses the whole and nothing changes; a part
+     * that changes nothing is skipped. A part's ids are those it finds: a later part cannot name
+     * an item an earlier part made. Holds no {@code Batch} or {@code Restore}.
+     */
+    public static final class Batch extends ItemCommand {
+        @NonNull public final List<ItemCommand> commands;
+
+        public Batch(@NonNull List<? extends ItemCommand> commands) {
+            this.commands = Collections.unmodifiableList(new ArrayList<>(commands));
+        }
+    }
+
     /** Item {@code id} goes, a folder with its members. */
     public static final class Remove extends ItemCommand {
         public final int id;

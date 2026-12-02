@@ -34,9 +34,12 @@ import com.termux.app.launcher.widget.builtin.BuiltinWidgetKind;
 import com.termux.app.launcher.items.Container;
 import com.termux.app.launcher.items.ItemCommand;
 import com.termux.app.launcher.items.ItemRules;
+import com.termux.app.launcher.items.ItemTarget;
+import com.termux.app.launcher.items.ItemTargets;
 import com.termux.app.launcher.items.ItemUndo;
 import com.termux.app.launcher.items.ItemUndoNotices;
 import com.termux.app.launcher.items.ItemWriter;
+import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetServices;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetSpan;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetStyle;
@@ -56,24 +59,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          */
         default boolean isOverDock(float rawX, float rawY) { return false; }
         /**
-         * A point on screen over the dock's far end, for an item sent there by an accessibility
-         * action instead of a finger. False when there is no dock to send it to.
-         */
-        default boolean dockDropPoint(@NonNull float[] outXy) { return false; }
-        /**
          * Whether the dock takes an item sent there by an accessibility action now; false hides
          * the action (Terl's deck can be one row, a rail or hidden).
          */
         default boolean dockTakesItems() { return true; }
-        /**
-         * Whether the dock puts an item sent there at its end by itself ({@link #appendToDock}),
-         * instead of at {@link #dockDropPoint}.
-         */
-        default boolean dockAppends() { return false; }
-        /** Pins {@code app} after the dock's last pin. False when it did not go. */
-        default boolean appendToDock(@NonNull com.termux.app.launcher.model.AppRef app) {
-            return false;
-        }
         /** True while the surface holding the widget grid is on screen. */
         boolean isWidgetSurfaceShowing();
         /**
@@ -194,10 +183,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             return null;
         }
         /**
-         * The dock's pinned row, where a Home app icon can be put down; null where there is none.
-         * An icon put there moves: it leaves Home.
+         * The dock, where a Home icon, folder or stack can be put down ({@link ItemTarget}); null
+         * where there is none. What is put there moves: it leaves Home.
          */
-        @Nullable default com.termux.app.dock.DockDrop dockDrop() { return null; }
+        @Nullable default ItemTarget dockTarget() { return null; }
         /**
          * Whether a second finger's tap adds Home items to a carry (a multi-pick,
          * {@link HomeMultiPick}): Terl's Home only; v1 keeps its single carry.
@@ -1307,11 +1296,60 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * the one on screen.
      */
     private void removeFromFolder(int folderId, @NonNull String stableId) {
-        LauncherWidgetRecord placed = widgets.removeFromFolder(folderId, stableId, currentPage);
-        if (placed == null) return;
-        if (placed.page != currentPage) {
-            pane.showNotice(pane.getContext().getString(R.string.home_app_added, placed.page + 1));
+        takeOutOfFolder(folderId, stableId, true);
+    }
+
+    /** An app taken out of a Home folder onto Home ({@link #takeOutOfFolder}). */
+    private static final class TakenOut {
+        /** The icon as placed. */
+        @NonNull final LauncherWidgetRecord placed;
+        /** Home's items before it was taken out. */
+        @NonNull final com.termux.app.launcher.items.ItemSnapshot before;
+        /** The way back into the folder, the folder back too if taking it out dissolved it. */
+        @NonNull final ItemCommand.Restore inverse;
+
+        TakenOut(@NonNull LauncherWidgetRecord placed,
+                 @NonNull com.termux.app.launcher.items.ItemSnapshot before,
+                 @NonNull ItemCommand.Restore inverse) {
+            this.placed = placed;
+            this.before = before;
+            this.inverse = inverse;
         }
+    }
+
+    /**
+     * Takes app {@code stableId} out of folder {@code folderId} onto Home as an icon through the
+     * one writer: the page in front when it has room, else the first page that has, else a new
+     * page ({@link HomeItemPlacementPolicy}); what is left of the folder follows the folder rules
+     * (a last app takes the folder's cell). With {@code undoable} the notice names the page and
+     * its Undo puts the app back into the folder. Null, nothing changed, when it did not go.
+     */
+    @Nullable
+    private TakenOut takeOutOfFolder(int folderId, @NonNull String stableId, boolean undoable) {
+        LauncherWidgetRepository repository = widgets.repository();
+        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(
+            repository.gridDefinition(), repository.pageCount(), currentPage,
+            repository::recordsOnPage, 1, 1);
+        if (choice == null) return null;
+        ItemWriter writer = homeWriter();
+        HomeItemBackend items = homeItems();
+        int member = items.memberIdOf(folderId, stableId);
+        if (member == 0) return null;
+        if (choice.appendsPage && repository.addPage() < 0) return null;
+        com.termux.app.launcher.items.ItemSnapshot before = writer.snapshot();
+        ItemCommand.Move move = new ItemCommand.Move(member, items.place(choice.page, choice.cell));
+        ItemWriter.Result result = undoable
+            ? writer.commit(move, pane.getContext().getString(R.string.home_app_added,
+                choice.page + 1), this::homeUndone)
+            : writer.commitQuiet(move);
+        ItemCommand.Restore inverse = result.inverse;
+        if (!result.done() || inverse == null) {
+            trimPages();
+            return null;
+        }
+        onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
+        LauncherWidgetRecord placed = repository.get(items.keyOf(member));
+        return placed == null ? null : new TakenOut(placed, before, inverse);
     }
 
     /**
@@ -1331,10 +1369,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (layoutLocked || edit != null || carry != null || appDrop != null || hold != null) {
             return false;
         }
-        LauncherWidgetRecord before = widgets.repository().get(folderId);
-        LauncherWidgetRecord placed = widgets.removeFromFolder(folderId, stableId, currentPage);
-        LauncherWidgetRecord record = placed == null ? null
-            : widgets.repository().get(placed.appWidgetId);
+        TakenOut out = takeOutOfFolder(folderId, stableId, false);
+        LauncherWidgetRecord record = out == null ? null
+            : widgets.repository().get(out.placed.appWidgetId);
         if (record == null) return false;
         clearDisplacementPreview(false);
         iconLiftSession = true;
@@ -1364,8 +1401,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.turn.page = currentPage;
         folderCarryId = record.appWidgetId;
         folderCarrySource = source;
-        folderReturn = before == null ? null
-            : new FolderReturn(before, record.appWidgetId, stableId);
+        folderReturn = new FolderReturn(out, folderId, record.appWidgetId);
         Rect carried = new Rect(home);
         carried.offset(Math.round(rawX - edit.dragStartRawX), Math.round(rawY - edit.dragStartRawY));
         pane.widgetDragLayer().lift(source, carried);
@@ -1378,16 +1414,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return true;
     }
 
-    /** A folder as it stood before an app was carried out of it, to fly the app back into. */
+    /** An app carried out of a folder, with the way back into it. */
     private static final class FolderReturn {
-        @NonNull final LauncherWidgetRecord before;
+        @NonNull final TakenOut out;
+        /** The folder's key on Home, the cell the picture flies back onto. */
+        final int folderKey;
         final int placedId;
-        @NonNull final String stableId;
 
-        FolderReturn(@NonNull LauncherWidgetRecord before, int placedId, @NonNull String stableId) {
-            this.before = before;
+        FolderReturn(@NonNull TakenOut out, int folderKey, int placedId) {
+            this.out = out;
+            this.folderKey = folderKey;
             this.placedId = placedId;
-            this.stableId = stableId;
         }
     }
 
@@ -1400,14 +1437,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * nothing done, when the folder has changed since and cannot be put back.
      */
     private boolean flyBackIntoFolder(@NonNull FolderReturn back, boolean lifted) {
-        if (!widgets.restoreFolder(back.before, back.placedId, back.stableId)) return false;
+        // The writer's Undo check: refused when the folder or the icon has changed since.
+        if (!homeWriter().commitQuiet(back.out.inverse).done()) return false;
         folderReturn = null;
+        onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
         pane.widgetEditOverlay().clearRefusal();
         if (lifted) returnDraggedCell(back.placedId);
         clearDisplacementPreview(false);
         edit.turn.createdPage = -1;
         trimPages();
-        LauncherWidgetRecord folder = widgets.repository().get(back.before.appWidgetId);
+        LauncherWidgetRecord folder = widgets.repository().get(back.folderKey);
         if (folder != null) currentPage = folder.page;
         clampCurrentPage();
         render();
@@ -1417,6 +1456,29 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 !host.reducedMotion());
         }
         return true;
+    }
+
+    /**
+     * An app carried out of a folder was put down on Home: one Undo, through the one writer, puts
+     * it back into the folder (the folder back too if taking it out dissolved it), in place of
+     * the put-down's own Undo.
+     */
+    private void offerFolderCarryUndo(@NonNull FolderReturn back) {
+        ItemWriter writer = homeWriter();
+        ItemCommand.Restore restore = ItemWriter.inverseBetween(back.out.before, writer.snapshot());
+        if (restore == null) return;
+        android.content.Context context = pane.getContext();
+        LauncherWidgetRecord placed = widgets.repository().get(back.placedId);
+        int page = placed != null ? placed.page : currentPage;
+        ItemUndo.shared().offer(new ItemUndoNotices(context),
+            context.getString(R.string.home_app_added, page + 1), false, () -> {
+                if (destroyed) return false;
+                ItemWriter.Result undone = homeWriter().commitQuiet(restore);
+                if (!undone.done()) return false;
+                onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
+                homeUndone(undone);
+                return true;
+            });
     }
 
     // ---- Multi-pick: a carry of several items (HomeMultiPick) ----------------------------------
@@ -1597,9 +1659,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRepository repository = widgets.repository();
         int count = repository.pageCount();
         List<LauncherWidgetRecord> onPage = repository.recordsOnPage(currentPage);
-        com.termux.app.dock.DockDrop dock = host.dockDrop();
+        ItemTarget dock = host.dockTarget();
         boolean dockTakes = dock != null && host.dockTakesItems();
-        boolean dockTakesFolders = dock != null && dock.takesFolders();
+        boolean dockTakesFolders = dock != null
+            && ItemTargets.takes(dock.kind(), Payload.Kind.FOLDER);
         android.content.Context context = pane.getContext();
         for (LauncherWidgetRecord record : onPage) {
             WidgetCellView cell = pane.grid().cellForId(record.appWidgetId);
@@ -1702,40 +1765,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private boolean dockByAction(int appWidgetId) {
         if (refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
-        com.termux.app.dock.DockDrop dock = host.dockDrop();
-        if (record != null && record.isFolder()) {
-            if (dock == null || !dock.takesFolders()) return false;
-            com.termux.app.launcher.model.PinnedFolderItem folder = dockFolderOf(record);
-            boolean taken;
-            if (host.dockAppends()) {
-                taken = dock.appendFolder(folder);
-            } else {
-                float[] at = new float[2];
-                if (!host.dockDropPoint(at)) return false;
-                taken = dock.dropFolder(folder, at[0], at[1]);
-                dock.leave();
-            }
-            if (!taken) return false;
-            if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
-            takeOffHome(appWidgetId, null, false, folder.id);
-            pane.announceForAccessibility(pane.getContext().getString(R.string.home_item_added_to_dock));
-            return true;
-        }
-        com.termux.app.launcher.model.AppRef app = record == null || !record.isApp() ? null
-            : record.appRef();
-        if (app == null || dock == null) return false;
-        boolean taken;
-        if (host.dockAppends()) {
-            taken = host.appendToDock(app);
-        } else {
-            float[] at = new float[2];
-            if (!host.dockDropPoint(at)) return false;
-            taken = dock.dropApp(app, at[0], at[1]);
-            dock.leave();
-        }
-        if (!taken) return false;
+        ItemTarget dock = host.dockTarget();
+        Payload payload = record == null ? null : payloadOf(record);
+        if (dock == null || payload == null || payload.kind() == Payload.Kind.SHORTCUT
+            || payload.kind() == Payload.Kind.WIDGET) return false;
+        ItemTarget.Landing landing = dock.landingAt(payload);
+        if (landing == null) return false;
+        ItemTarget.Dropped dropped = dock.drop(payload, landing);
+        dock.leave();
+        if (!dropped.taken) return false;
         if (edit != null && edit.appWidgetId == appWidgetId) exitEditMode();
-        takeOffHome(appWidgetId, null, false);
+        takeOffHome(appWidgetId, null, false, record.isFolder() ? dropped.takeBack : null);
         pane.announceForAccessibility(pane.getContext().getString(R.string.home_item_added_to_dock));
         return true;
     }
@@ -1787,7 +1827,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (hostView != null) hostView.endDeferringUpdates();
         boolean overDock = edit.overDock;
         edit.overDock = false;
-        com.termux.app.dock.DockDrop dock = host.dockDrop();
+        ItemTarget dock = host.dockTarget();
         LauncherWidgetRecord mergeTarget = edit.mergeTargetId == 0 ? null
             : repository.get(edit.mergeTargetId);
         boolean mergeArmed = mergeTarget != null
@@ -1800,36 +1840,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.turn.createdPage = -1;
         clearDisplacementPreview(false);
         pane.widgetEditOverlay().clearRefusal();
-        int pagesBefore = repository.pageCount();
-        List<LauncherWidgetRecord> before = new ArrayList<>();
-        for (HomeMultiPick.Item item : held.items()) {
-            LauncherWidgetRecord now = repository.get(item.id());
-            if (now != null) before.add(now);
-        }
         boolean moved = false;
         boolean undoable = false;
-        boolean writerUndo = false;
         if (!canceled && overDock && dock != null) {
-            List<Integer> taken = new ArrayList<>();
-            for (HomeMultiPick.Item item : held.dockInsertOrder()) {
-                com.termux.app.launcher.model.AppRef app = item.origin.appRef();
-                if (app != null && dock.dropApp(app, edit.lastRawX, edit.lastRawY)) {
-                    taken.add(item.id());
-                }
-            }
-            dock.leave();
-            moved = !taken.isEmpty() && repository.replaceRecords(taken,
-                Collections.<LauncherWidgetRecord>emptyList(), pagesBefore);
+            moved = dropStackOnDock(held, dock);
         } else {
             if (overDock && dock != null) dock.leave();
-            LauncherWidgetRecord folder = !canceled && mergeArmed
-                ? held.mergedFolder(mergeTarget, folderCapacity, folderFallbackName()) : null;
-            if (folder != null) {
-                before.add(mergeTarget);
-                List<Integer> gone = new ArrayList<>();
-                for (HomeMultiPick.Item item : held.items()) gone.add(item.id());
-                moved = repository.replaceRecords(gone, Collections.singletonList(folder),
-                    pagesBefore);
+            if (!canceled && mergeArmed && held.canMergeInto(mergeTarget, folderCapacity)) {
+                moved = mergeStack(held, mergeTarget);
                 undoable = moved;
             } else if (!canceled && !overTarget && candidate != null) {
                 HomeMultiPick.Layout layout = held.layout(repository.gridDefinition(),
@@ -1837,7 +1855,6 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     repository::recordsOnPage);
                 moved = moveStack(layout, held.items().size());
                 undoable = moved;
-                writerUndo = true;
             }
         }
         endStack();
@@ -1861,11 +1878,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 : null;
             pane.widgetDragLayer().drop(home, !host.reducedMotion());
         }
-        if (moved && undoable && iconLiftSession) {
-            if (!writerUndo) offerStackUndo(before, pagesBefore);
-        } else if (moved && undoable) {
-            publishEditChanges();
-        }
+        if (moved && undoable && !iconLiftSession) publishEditChanges();
     }
 
     /**
@@ -1893,31 +1906,147 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * One Undo for a multi-pick drop that merged into a folder ({@link HomeItemUndo#restoreMoved}),
-     * offered through the one Undo.
+     * A stack let go on the icon or folder {@code target}: every picked app joins it, target
+     * first, as one command of the one writer (one Undo from a lifted stack). Named after the
+     * target, as a single drop names it ({@link HomeFolderPolicy#newFolderName}); onto a folder,
+     * its name stays.
      */
-    private void offerStackUndo(@NonNull List<LauncherWidgetRecord> before, int pagesBefore) {
-        HomeItemUndo.MoveSnapshot snapshot = new HomeItemUndo.MoveSnapshot(before, pagesBefore);
-        android.content.Context context = pane.getContext();
-        ItemUndo.shared().offer(new ItemUndoNotices(context),
-            context.getString(R.string.home_multi_pick_moved, before.size()), false,
-            () -> restoreStack(snapshot));
+    private boolean mergeStack(@NonNull HomeMultiPick held, @NonNull LauncherWidgetRecord target) {
+        List<HomeMultiPick.Item> picked = held.items();
+        if (picked.isEmpty()) return false;
+        String title = target.isFolder() ? target.folderName()
+            : HomeFolderPolicy.newFolderName(HomeFolderPolicy.entryOf(target),
+                folderFallbackName());
+        ItemWriter writer = homeWriter();
+        HomeItemBackend items = homeItems();
+        int targetId = items.itemIdOf(target.appWidgetId);
+        List<ItemCommand> merges = new ArrayList<>(picked.size());
+        for (HomeMultiPick.Item item : picked) {
+            merges.add(new ItemCommand.Merge(items.itemIdOf(item.id()), targetId, title));
+        }
+        ItemCommand.Batch command = new ItemCommand.Batch(merges);
+        return (iconLiftSession
+            ? writer.commit(command, pane.getContext().getString(R.string.dock_item_into_folder),
+                this::homeUndone)
+            : writer.commitQuiet(command)).done();
     }
 
-    /** The Undo: every item goes back where it was picked, and the page turns to the first. */
-    private boolean restoreStack(@NonNull HomeItemUndo.MoveSnapshot snapshot) {
-        if (destroyed) return false;
-        if (edit != null) exitEditMode();
-        if (!HomeItemUndo.restoreMoved(widgets.repository(), snapshot)) return false;
-        trimPages();
-        if (!snapshot.before.isEmpty()) {
-            LauncherWidgetRecord first = widgets.repository().get(
-                snapshot.before.get(0).appWidgetId);
-            if (first != null) currentPage = first.page;
+    /**
+     * A stack let go over the dock ({@link ItemTarget}): the dock pins its apps and folders in pick
+     * order, and those leave Home as one write; widgets, shortcuts and apps the dock has already
+     * fly back. One Undo puts them back on Home and has the dock give its pins back.
+     */
+    private boolean dropStackOnDock(@NonNull HomeMultiPick held, @NonNull ItemTarget dock) {
+        List<HomeMultiPick.Item> picked = held.items();
+        List<Payload> parts = new ArrayList<>(picked.size());
+        for (HomeMultiPick.Item item : picked) parts.add(payloadOf(item.origin));
+        Payload.Stack payload = new Payload.Stack(parts);
+        ItemTarget.Landing landing = dock.landing(payload, edit.lastRawX, edit.lastRawY);
+        ItemTarget.Dropped dropped = landing == null ? ItemTarget.Dropped.REFUSED
+            : dock.drop(payload, landing);
+        dock.leave();
+        if (!dropped.taken) return false;
+        List<Integer> taken = new ArrayList<>(dropped.took.size());
+        for (Payload part : dropped.took) {
+            int at = parts.indexOf(part);
+            if (at >= 0) taken.add(picked.get(at).id());
         }
-        clampCurrentPage();
-        render();
+        if (moveOffHomeToDock(taken, dropped.takeBack)) return true;
+        // Home could not let them go: the dock gives its copies back, so none is doubled.
+        if (dropped.takeBack != null) dropped.takeBack.takeBack();
+        return false;
+    }
+
+    /**
+     * Items {@code keys}, now pinned on the dock, leave Home as one write of the one writer. With
+     * {@code dockBack} it offers one Undo ("Added to dock") that puts them back on Home first and
+     * only then has the dock give its pins back; when the dock has moved them on since, Home lets
+     * its copies go again, so nothing is lost nor doubled. False, nothing changed, when Home
+     * refused.
+     */
+    private boolean moveOffHomeToDock(@NonNull List<Integer> keys,
+                                      @Nullable ItemTarget.Dropped.TakeBack dockBack) {
+        if (keys.isEmpty()) return false;
+        LauncherWidgetRepository repository = widgets.repository();
+        ItemWriter writer = homeWriter();
+        HomeItemBackend items = homeItems();
+        List<ItemCommand> removes = new ArrayList<>(keys.size());
+        int viewing = currentPage;
+        int pages = repository.pageCount();
+        boolean before = false;
+        for (int key : keys) {
+            LauncherWidgetRecord record = repository.get(key);
+            if (record == null) continue;
+            if (record.page < viewing) before = true;
+            removes.add(new ItemCommand.Remove(items.itemIdOf(key)));
+        }
+        if (removes.isEmpty()) return false;
+        ItemWriter.Result removed = writer.commitQuiet(removes.size() == 1 ? removes.get(0)
+            : new ItemCommand.Batch(removes));
+        if (!removed.done()) return false;
+        onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.REMOVED);
+        if (before && repository.pageCount() < pages) {
+            // A page before the one on screen went: the page on screen keeps its place.
+            currentPage = Math.max(0, viewing - (pages - repository.pageCount()));
+            clampCurrentPage();
+            render();
+        }
+        ItemCommand.Restore inverse = removed.inverse;
+        if (dockBack == null || inverse == null) return true;
+        android.content.Context context = pane.getContext();
+        ItemUndo.shared().offer(new ItemUndoNotices(context),
+            context.getString(R.string.home_item_added_to_dock), false, () -> {
+                if (destroyed) return false;
+                ItemWriter home = homeWriter();
+                ItemWriter.Result back = home.commitQuiet(inverse);
+                if (!back.done()) return false;
+                if (!dockBack.takeBack()) {
+                    // The dock moved them on since: Home lets its copies go, nothing changed.
+                    ItemCommand.Restore again = back.inverse;
+                    if (again != null) home.commitQuiet(again);
+                    onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.REMOVED);
+                    return false;
+                }
+                onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
+                homeUndone(back);
+                return true;
+            });
         return true;
+    }
+
+    /** What Home record {@code record} is when carried ({@link Payload}). */
+    @NonNull
+    private static Payload payloadOf(@NonNull LauncherWidgetRecord record) {
+        com.termux.app.launcher.model.AppRef app = record.isApp() ? record.appRef() : null;
+        if (app != null) return new Payload.App(app);
+        if (record.isFolder()) return new Payload.Folder(dockFolderOf(record));
+        if (record.isShortcut()) return new Payload.Shortcut(record.appWidgetId);
+        return new Payload.Widget(record.appWidgetId);
+    }
+
+    /**
+     * What the dragged item is when carried, made once per drag (and again when the stack grows),
+     * so hovering makes nothing per frame.
+     */
+    @NonNull
+    private Payload dragPayload(@NonNull LauncherWidgetRecord record) {
+        int size = stack == null ? 0 : stack.items().size();
+        Payload held = edit.payload;
+        if (held != null && edit.payloadId == record.appWidgetId && edit.payloadStack == size) {
+            return held;
+        }
+        Payload made;
+        if (stack != null) {
+            List<Payload> parts = new ArrayList<>(size);
+            for (HomeMultiPick.Item item : stack.items()) parts.add(payloadOf(item.origin));
+            made = new Payload.Stack(parts);
+        } else {
+            made = payloadOf(record);
+        }
+        edit.payload = made;
+        edit.payloadId = record.appWidgetId;
+        edit.payloadStack = size;
+        return made;
     }
 
     /**
@@ -2317,6 +2446,10 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         int dropTarget = -1;
         /** The dragged app icon is over the dock, which has opened a gap for it. */
         boolean overDock;
+        /** What the dock is shown while this drag hovers it ({@link #dragPayload}), and for what. */
+        @Nullable Payload payload;
+        int payloadId;
+        int payloadStack = -1;
         EditState(int appWidgetId, int minColumnSpan, int minRowSpan,
                   int maxColumnSpan, int maxRowSpan,
                   boolean horizontalResizable, boolean verticalResizable) {
@@ -2788,14 +2921,13 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      */
     private boolean overDock(@NonNull LauncherWidgetRecord record, float rawX, float rawY) {
         boolean folder = record.isFolder();
-        com.termux.app.dock.DockDrop dock = (record.isApp() || folder)
+        ItemTarget dock = (record.isApp() || folder || stack != null)
             && LiftDropPolicy.accepts(folder ? LiftDropPolicy.Item.HOME_FOLDER
                 : LiftDropPolicy.Item.HOME_APP, LiftDropPolicy.Place.DOCK)
-            ? host.dockDrop() : null;
-        // A folder parts only a row that holds folders (Terl's App deck); v1's row refuses it.
-        boolean over = dock != null && (folder
-            ? dock.takesFolders() && dock.hoverFolder(rawX, rawY)
-            : dock.hoverApp(rawX, rawY));
+            ? host.dockTarget() : null;
+        // What the dock takes is its own (ItemTargets): a folder parts only Terl's App deck, a
+        // stack lands as its apps and folders; v1's row takes apps only.
+        boolean over = dock != null && dock.hover(dragPayload(record), rawX, rawY);
         if (over == edit.overDock) return over;
         edit.overDock = over;
         if (over) stopPageOffers();
@@ -2806,7 +2938,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void leaveDock() {
         if (edit == null || !edit.overDock) return;
         edit.overDock = false;
-        com.termux.app.dock.DockDrop dock = host.dockDrop();
+        ItemTarget dock = host.dockTarget();
         if (dock != null) dock.leave();
     }
 
@@ -3113,7 +3245,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         if (edit.overDock) {
             edit.overDock = false;
-            com.termux.app.dock.DockDrop dock = host.dockDrop();
+            ItemTarget dock = host.dockTarget();
             if (!canceled && dock != null) {
                 dropOnDock(dock);
                 return;
@@ -3152,6 +3284,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             && flyBackIntoFolder(back, lifted)) {
             return;
         }
+        if (settledHere && back != null && back.placedId == appWidgetId) offerFolderCarryUndo(back);
         // Dropped over a page with no room for it: the widget goes home, and so does the page.
         boolean blocked = crossed && !committed && !canceled;
         // A widget that would not step aside says so as the drop springs back. A drop sent home
@@ -3313,7 +3446,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord.FolderApp dropped = HomeFolderPolicy.entryOf(record);
         if (dropped == null) return null;
         String title = target.isFolder() ? target.folderName()
-            : HomeFolderPolicy.name(dropped.label, folderFallbackName());
+            : HomeFolderPolicy.newFolderName(HomeFolderPolicy.entryOf(target),
+                folderFallbackName());
         ItemWriter writer = homeWriter();
         HomeItemBackend items = homeItems();
         ItemCommand.Merge merge = new ItemCommand.Merge(items.itemIdOf(record.appWidgetId),
@@ -3660,30 +3794,22 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * icon is moved, not copied, so no Undo follows); refused, it goes back to its cell, as a
      * cancelled drag does, and the dock has said why.
      */
-    private void dropOnDock(@NonNull com.termux.app.dock.DockDrop dock) {
+    private void dropOnDock(@NonNull ItemTarget dock) {
         int appWidgetId = edit.appWidgetId;
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
-        if (record != null && record.isFolder()) {
-            // The same folder goes onto the deck (FolderTransfer), with an Undo that brings it back;
-            // over a pin it parts the row, as a folder never goes into a folder.
-            com.termux.app.launcher.model.PinnedFolderItem folder = dockFolderOf(record);
-            boolean taken = dock.dropFolder(folder, edit.lastRawX, edit.lastRawY);
-            dock.leave();
-            if (!taken) {
-                endMoveDrag(true);
-                return;
-            }
-            leaveHome(appWidgetId, false, folder.id);
-            return;
-        }
-        com.termux.app.launcher.model.AppRef app = record == null ? null : record.appRef();
-        boolean taken = app != null && dock.dropApp(app, edit.lastRawX, edit.lastRawY);
+        // A folder goes onto the deck as the same folder (FolderTransfer), with an Undo that brings
+        // it back; over a pin it parts the row, as a folder never goes into a folder.
+        Payload payload = record == null ? null : dragPayload(record);
+        ItemTarget.Landing landing = payload == null ? null
+            : dock.landing(payload, edit.lastRawX, edit.lastRawY);
+        ItemTarget.Dropped dropped = landing == null ? ItemTarget.Dropped.REFUSED
+            : dock.drop(payload, landing);
         dock.leave();
-        if (!taken) {
+        if (!dropped.taken) {
             endMoveDrag(true);
             return;
         }
-        leaveHome(appWidgetId, false);
+        leaveHome(appWidgetId, false, record.isFolder() ? dropped.takeBack : null);
     }
 
     /** Home folder {@code record} as the dock holds it: the same name, apps, order and look. */
@@ -3703,10 +3829,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * {@link #leaveHome(int, boolean)}; {@code dockFolderId} names the folder this item became on
-     * the dock, whose move offers an Undo that takes it off the dock and back onto Home.
+     * {@link #leaveHome(int, boolean)}; with {@code dockBack} (a folder the dock took) the move
+     * offers an Undo that puts it back on Home and has the dock give it back.
      */
-    private void leaveHome(int appWidgetId, boolean offerUndo, @Nullable String dockFolderId) {
+    private void leaveHome(int appWidgetId, boolean offerUndo,
+                           @Nullable ItemTarget.Dropped.TakeBack dockBack) {
         boolean created = edit.turn.createdPage >= 0;
         edit.turn.createdPage = -1;
         WidgetCellView cell = pane.grid().cellForId(appWidgetId);
@@ -3729,7 +3856,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 clampCurrentPage();
                 render();
             }
-            takeOffHome(appWidgetId, cell, offerUndo, dockFolderId);
+            takeOffHome(appWidgetId, cell, offerUndo, dockBack);
         });
     }
 
@@ -3752,19 +3879,27 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /**
-     * {@link #takeOffHome(int, WidgetCellView, boolean)}; a folder that went to the dock as
-     * {@code dockFolderId} is offered back instead ({@link #offerDockMoveUndo}).
+     * {@link #takeOffHome(int, WidgetCellView, boolean)}; a folder the dock took with
+     * {@code dockBack} is offered back instead ({@link #moveOffHomeToDock}).
      */
     private void takeOffHome(int appWidgetId, @Nullable WidgetCellView hidden, boolean offerUndo,
-                             @Nullable String dockFolderId) {
+                             @Nullable ItemTarget.Dropped.TakeBack dockBack) {
         if (destroyed) return;
         LauncherWidgetRepository repository = widgets.repository();
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null) return;
+        if (dockBack != null && !record.hasPlatformId()) {
+            if (moveOffHomeToDock(Collections.singletonList(appWidgetId), dockBack)) return;
+            // Home could not let it go: the dock gives its copy back, and it stays here.
+            dockBack.takeBack();
+            if (hidden != null) hidden.setVisibility(View.VISIBLE);
+            pane.showNotice(pane.getContext().getString(R.string.widget_remove_failed));
+            return;
+        }
         int pages = repository.pageCount();
         int viewing = currentPage;
         boolean alone = repository.recordsOnPage(record.page).size() == 1;
-        if (offerUndo && dockFolderId == null && !record.hasPlatformId()) {
+        if (offerUndo && !record.hasPlatformId()) {
             // An icon, folder, shortcut or built-in: the one writer takes it off, with its Undo.
             android.content.Context context = pane.getContext();
             ItemWriter.Result removed = homeWriter().commit(
@@ -3793,43 +3928,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             currentPage = viewing - 1;
             render();
         }
-        if (dockFolderId != null) {
-            offerDockMoveUndo(new HomeItemUndo.Snapshot(record, pageRemoved), dockFolderId);
-            return;
-        }
         if (!offerUndo) return;
         HomeItemUndo.Snapshot snapshot = new HomeItemUndo.Snapshot(record, pageRemoved);
         android.content.Context context = pane.getContext();
         ItemUndo.shared().offer(new ItemUndoNotices(context),
             context.getString(R.string.home_item_removed), true, () -> restoreRemoved(snapshot));
-    }
-
-    /**
-     * A Home folder went to the dock as {@code dockFolderId}: "Added to dock", with an Undo that
-     * puts it back where it stood on Home first and only then takes it off the dock, so a Home
-     * write that fails leaves it on the dock. Refused, with a notice, when the dock no longer
-     * holds it (it moved on since): Home lets the copy it put back go again.
-     */
-    private void offerDockMoveUndo(@NonNull HomeItemUndo.Snapshot snapshot,
-                                   @NonNull String dockFolderId) {
-        android.content.Context context = pane.getContext();
-        com.termux.app.launcher.items.ItemUndo.shared().offer(
-            new com.termux.app.launcher.items.ItemUndoNotices(context),
-            context.getString(R.string.home_item_added_to_dock), false, () -> {
-                if (destroyed) return false;
-                com.termux.app.dock.DockDrop dock = host.dockDrop();
-                if (dock == null) return false;
-                HomeItemUndo.Result back = HomeItemUndo.restore(widgets.repository(), snapshot);
-                if (back == null) return false;
-                if (!dock.unpinFolder(dockFolderId)) {
-                    // The dock moved it on since: Home lets its copy go, nothing changed.
-                    takeOffHome(back.record.appWidgetId, null, false);
-                    return false;
-                }
-                currentPage = back.record.page;
-                render();
-                return true;
-            });
     }
 
     /** The Undo: the item goes back where it was ({@link HomeItemUndo}), and the page turns to it. */
@@ -4167,6 +4270,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         float lastRawX, lastRawY;
         /** The dock's row took the finger last time (its gap is open): the page offers nothing. */
         boolean overDock;
+        /** What the dock is shown while the app hovers it, made once. */
+        @Nullable Payload payload;
         /** The cell the finger was over when the target was last worked out, to skip repeats. */
         int lastColumn = -1, lastRow = -1, lastPage = -1;
         AppDropState(@NonNull HomeAppDrop drop, int page, float rawX, float rawY) {
@@ -4300,8 +4405,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * carrier has already shown to the dock, does not.
      */
     private boolean appDropOverDock(@NonNull AppDropState state, float rawX, float rawY) {
-        com.termux.app.dock.DockDrop dock = dockTakesAppDrop(state.drop) ? host.dockDrop() : null;
-        boolean over = dock != null && dock.hoverApp(rawX, rawY);
+        ItemTarget dock = dockTakesAppDrop(state.drop) ? host.dockTarget() : null;
+        if (dock != null && state.payload == null) state.payload = new Payload.App(state.drop.app);
+        boolean over = dock != null && dock.hover(state.payload, rawX, rawY);
         if (over == state.overDock) return over;
         state.overDock = over;
         if (over) {
@@ -4323,7 +4429,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void leaveAppDropDock(@NonNull AppDropState state) {
         if (!state.overDock) return;
         state.overDock = false;
-        com.termux.app.dock.DockDrop dock = host.dockDrop();
+        ItemTarget dock = host.dockTarget();
         if (dock != null) dock.leave();
     }
 
@@ -4405,9 +4511,11 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             state.lastRawY = rawY;
             updateAppDropTarget(state, true);
         }
-        com.termux.app.dock.DockDrop dock = !canceled && state.overDock ? host.dockDrop() : null;
+        ItemTarget dock = !canceled && state.overDock ? host.dockTarget() : null;
         if (dock != null) {
-            boolean taken = dock.dropApp(state.drop.app, rawX, rawY);
+            Payload payload = state.payload != null ? state.payload : new Payload.App(state.drop.app);
+            ItemTarget.Landing landing = dock.landing(payload, rawX, rawY);
+            boolean taken = landing != null && dock.drop(payload, landing).taken;
             leaveAppDropDock(state);
             if (taken) {
                 // The row shows the pin; the picture simply goes, with no cell to settle onto.

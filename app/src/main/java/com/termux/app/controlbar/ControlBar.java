@@ -1172,20 +1172,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDeckCarry.end(rawX, rawY, canceled);
     }
 
+    @NonNull
     @Override
-    public boolean onDeckInsert(@NonNull com.termux.app.launcher.model.AppRef app, int at) {
-        return mDeckCarry.insert(app, at);
-    }
-
-    @Override
-    public boolean onDeckInsertFolder(@NonNull com.termux.app.launcher.model.PinnedFolderItem folder,
-                                      int at) {
-        return mDeckCarry.insertFolder(folder, at);
-    }
-
-    @Override
-    public boolean onDeckMerge(@NonNull com.termux.app.launcher.model.AppRef app, int into) {
-        return mDeckCarry.merge(app, into);
+    public com.termux.app.launcher.items.ItemTarget.Dropped onDeckDrop(
+            @NonNull com.termux.app.launcher.items.Payload p,
+            @NonNull com.termux.app.launcher.items.ItemTarget.Landing landing) {
+        return mDeckCarry.drop(p, landing);
     }
 
     @Override
@@ -1244,64 +1236,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private DeckHost mDeckHost = DeckHost.NONE;
 
     /**
-     * The App deck as a place to put down an app carried in from Home or the drawer (Terl's dock);
-     * it takes one only while it is shown.
+     * The App deck as a place to put down an app, a folder or a stack carried in from Home or the
+     * drawer (Terl's dock); it takes one only while it is shown.
      */
     @NonNull
-    public com.termux.app.dock.DockDrop dockDrop() {
-        return mDockDrop;
+    public com.termux.app.launcher.items.ItemTarget dockTarget() {
+        return mView.deckTarget();
     }
-
-    /** The view's row, plus what only the pin store can do: append and take back a folder. */
-    @NonNull private final com.termux.app.dock.DockDrop mDockDrop = new com.termux.app.dock.DockDrop() {
-        @Override public boolean hoverApp(float rawX, float rawY) {
-            return mView.dockDrop().hoverApp(rawX, rawY);
-        }
-
-        @Override public void leave() {
-            mView.dockDrop().leave();
-        }
-
-        @Override public boolean dropApp(@NonNull com.termux.app.launcher.model.AppRef app,
-                                         float rawX, float rawY) {
-            return mView.dockDrop().dropApp(app, rawX, rawY);
-        }
-
-        @Override public boolean takesFolders() {
-            return mView.dockDrop().takesFolders();
-        }
-
-        @Override public boolean hoverFolder(float rawX, float rawY) {
-            return mView.dockDrop().hoverFolder(rawX, rawY);
-        }
-
-        @Override public boolean dropFolder(
-                @NonNull com.termux.app.launcher.model.PinnedFolderItem folder, float rawX,
-                float rawY) {
-            return mView.dockDrop().dropFolder(folder, rawX, rawY);
-        }
-
-        @Override public boolean appendFolder(
-                @NonNull com.termux.app.launcher.model.PinnedFolderItem folder) {
-            return mView.deckTakes() && mDeckCarry.insertFolder(folder, Integer.MAX_VALUE);
-        }
-
-        @Override public boolean unpinFolder(@NonNull String folderId) {
-            return mDeckCarry.unpinMovedFolder(folderId);
-        }
-    };
 
     /** Whether the App deck takes an app put on it now: shown, on screen and not being edited. */
     public boolean deckTakes() {
         return mView.deckTakes();
-    }
-
-    /**
-     * Pins {@code app} after the deck's last pin (an item sent to the dock without a finger), as
-     * a drop past the last slot does. False when the deck takes none now or it is pinned already.
-     */
-    public boolean appendToDeck(@NonNull com.termux.app.launcher.model.AppRef app) {
-        return mView.deckTakes() && mDeckCarry.insert(app, Integer.MAX_VALUE);
     }
 
     /** Whether ({@code rawX}, {@code rawY}) on screen is over the App deck while it takes drops. */

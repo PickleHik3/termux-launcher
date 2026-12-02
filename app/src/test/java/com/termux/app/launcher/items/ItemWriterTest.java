@@ -118,6 +118,63 @@ public class ItemWriterTest {
             Arrays.asList(app(0, "m", new Place.Dock(0)), app(0, "n", new Place.Dock(0)))));
         roundTrip(new ItemCommand.Rename(10, "Games"));
         roundTrip(new ItemCommand.Restyle(10, new LauncherItem.Look(null, 4, 4, true, 0xFF00FF00)));
+        roundTrip(new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Add(app(0, "z", new Place.Dock(1))),
+            new ItemCommand.Add(folder(0, "G", new Place.Dock(2)),
+                Arrays.asList(app(0, "m", new Place.Dock(0)), app(0, "n", new Place.Dock(0)))))));
+        roundTrip(new ItemCommand.Batch(Arrays.asList(new ItemCommand.Merge(1, 20, "New"),
+            new ItemCommand.Merge(2, 20, "New"))));
+    }
+
+    @Test public void aBatchOfAddsLandsInOrderAsOneCommand() {
+        ItemWriter.Result r = apply(start(), new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Add(app(0, "z", new Place.Dock(1))),
+            new ItemCommand.Add(folder(0, "G", new Place.Dock(2)),
+                Arrays.asList(app(0, "m", new Place.Dock(0)), app(0, "n", new Place.Dock(0)))))));
+        assertEquals(ItemWriter.Status.DONE, r.status);
+        assertEquals(Arrays.asList("a", "z", "G", "b", "c", "d", "F"), dock(r.snapshot));
+    }
+
+    @Test public void aBatchWithOneRefusedPartChangesNothing() {
+        ItemWriter.Result r = apply(start(), new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Add(app(0, "z", new Place.Dock(1))),
+            new ItemCommand.Add(app(0, "a", new Place.Dock(2))))));
+        assertEquals(ItemWriter.Status.NOT_ALLOWED, r.status);
+        assertEquals(Arrays.asList("a", "b", "c", "d", "F"), dock(r.snapshot));
+    }
+
+    @Test public void aBatchOfMergesOntoOneIconMakesOneFolderTargetFirst() {
+        ItemWriter.Result r = apply(start(), new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Merge(1, 20, "Picked"), new ItemCommand.Merge(2, 20, "Picked"))));
+        assertEquals(ItemWriter.Status.DONE, r.status);
+        assertEquals(Arrays.asList("h", "a", "b"), members(r.snapshot, r.madeId));
+        assertEquals("Picked", r.snapshot.get(r.madeId).title);
+        assertEquals(Arrays.asList("c", "d", "F"), dock(r.snapshot));
+    }
+
+    @Test public void theWayBackOverTwoCommitsPutsAnAppBackInItsFolder() {
+        ItemSnapshot before = start();
+        // Carried out of folder H onto Home (which dissolves it), then put down in another cell.
+        ItemWriter.Result out = apply(before, new ItemCommand.Move(31,
+            new Place.HomePage(PAGE, 2, 0, 1, 1)));
+        ItemWriter.Result down = apply(out.snapshot, new ItemCommand.Move(31,
+            new Place.HomePage(PAGE, 3, 2, 1, 1)));
+        ItemCommand.Restore back = ItemWriter.inverseBetween(before, down.snapshot);
+        assertNotNull(back);
+        ItemWriter.Result undone = apply(down.snapshot, back);
+        assertEquals(ItemWriter.Status.DONE, undone.status);
+        assertSameItems(before, undone.snapshot);
+        // Moved again since: refused.
+        ItemWriter.Result again = apply(down.snapshot, new ItemCommand.Move(31,
+            new Place.HomePage(PAGE, 0, 3, 1, 1)));
+        assertEquals(ItemWriter.Status.MOVED_SINCE, apply(again.snapshot, back).status);
+        assertNull(ItemWriter.inverseBetween(before, before));
+    }
+
+    @Test public void aBatchHoldsNoBatchNorRestore() {
+        assertEquals(ItemWriter.Status.NOT_ALLOWED, apply(start(), new ItemCommand.Batch(
+            Collections.singletonList(new ItemCommand.Batch(Collections.<ItemCommand>emptyList()))))
+            .status);
     }
 
     @Test public void aMoveAlongTheDockCountsTheRankOnceTheItemHasLeft() {

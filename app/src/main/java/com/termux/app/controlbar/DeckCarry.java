@@ -15,7 +15,10 @@ import com.termux.app.launcher.items.ItemCommand;
 import com.termux.app.launcher.items.ItemKind;
 import com.termux.app.launcher.items.ItemRules;
 import com.termux.app.launcher.items.ItemSnapshot;
+import com.termux.app.launcher.items.ItemTarget;
+import com.termux.app.launcher.items.ItemTargets;
 import com.termux.app.launcher.items.ItemUndo;
+import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.items.ItemUndoNotices;
 import com.termux.app.launcher.items.ItemWriter;
 import com.termux.app.launcher.items.LauncherItem;
@@ -36,8 +39,10 @@ import com.termux.app.notice.TerminalDress;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -254,11 +259,11 @@ final class DeckCarry implements DockFolderDeck {
         }
 
         @Override public boolean hoverDock(float rawX, float rawY) {
-            return mView.dockDrop().hoverApp(rawX, rawY);
+            return mView.hoverLiftedApp(rawX, rawY);
         }
 
         @Override public void leaveDock() {
-            mView.dockDrop().leave();
+            mView.deckTarget().leave();
         }
 
         @Override public boolean handsOverToHome(float rawX, float rawY) {
@@ -270,7 +275,11 @@ final class DeckCarry implements DockFolderDeck {
                 // Out of a folder: the deck takes it as an app carried in (insert, merge), which
                 // takes it out of the folder there.
                 AppRef member = mLiftedApp;
-                return member != null && mView.dockDrop().dropApp(member, rawX, rawY);
+                if (member == null) return false;
+                Payload app = new Payload.App(member);
+                ItemTarget target = mView.deckTarget();
+                ItemTarget.Landing landing = target.landing(app, rawX, rawY);
+                return landing != null && target.drop(app, landing).taken;
             }
             int to = mView.releaseLifted(rawX, rawY);
             int into = mView.liftedMergeTarget();
@@ -631,6 +640,88 @@ final class DeckCarry implements DockFolderDeck {
     @NonNull private final Map<String, String> mPinnedAs = new HashMap<>();
 
     /**
+     * {@code p}, carried in from Home or the drawer (or out of a dock folder), let go over the
+     * deck at {@code landing} ({@link ItemTarget#drop}): an app is pinned there or goes into the
+     * pin there; a folder is pinned there as it is, its Undo the deck's {@link #unpinMovedFolder};
+     * a stack's apps and folders are pinned there in pick order as one write, whose Undo gives
+     * every one of them back. Written quietly: the surface it came from owns the move's notice.
+     */
+    @NonNull
+    ItemTarget.Dropped drop(@NonNull Payload p, @NonNull ItemTarget.Landing landing) {
+        int at;
+        switch (landing.kind) {
+            case APPEND: at = Integer.MAX_VALUE; break;
+            case INSERT:
+            case MERGE: at = landing.index; break;
+            default: return ItemTarget.Dropped.REFUSED;
+        }
+        if (at < 0) return ItemTarget.Dropped.REFUSED;
+        boolean onPin = landing.kind == ItemTarget.Landing.Kind.MERGE;
+        if (p instanceof Payload.App) {
+            AppRef app = ((Payload.App) p).app;
+            return ItemTarget.Dropped.of(onPin ? merge(app, at) : insert(app, at));
+        }
+        // A folder never goes into a folder, and a stack only parts the row.
+        if (onPin) return ItemTarget.Dropped.REFUSED;
+        if (p instanceof Payload.Folder) {
+            PinnedFolderItem folder = ((Payload.Folder) p).folder;
+            if (!insertFolder(folder, at)) return ItemTarget.Dropped.REFUSED;
+            return ItemTarget.Dropped.taken(() -> unpinMovedFolder(folder.id));
+        }
+        if (p instanceof Payload.Stack) {
+            return insertStack(ItemTargets.takenOf(ItemTargets.Kind.DOCK, (Payload.Stack) p), at);
+        }
+        return ItemTarget.Dropped.REFUSED;
+    }
+
+    /**
+     * Pins {@code items} (apps and folders, in pick order) from deck index {@code at} on, as one
+     * write. An app the deck has already stays where it came from; a folder whose id the deck has
+     * takes a new one. What the deck took, with the Undo that takes all of it off again.
+     */
+    @NonNull
+    private ItemTarget.Dropped insertStack(@NonNull List<Payload> items, int at) {
+        List<String> shown = shownIds();
+        if (shown == null || items.isEmpty()) return ItemTarget.Dropped.REFUSED;
+        ItemWriter writer = writer();
+        ItemSnapshot snapshot = writer.snapshot();
+        int rank = DeckPins.rankOf(dockKeys(snapshot, null), shown, at);
+        Set<String> pinned = new HashSet<>();
+        for (LauncherItem pin : snapshot.children(Container.DOCK)) {
+            if (pin.kind == ItemKind.APP && pin.appKey() != null) pinned.add(pin.appKey());
+        }
+        List<ItemCommand> adds = new ArrayList<>(items.size());
+        List<Payload> took = new ArrayList<>(items.size());
+        for (Payload item : items) {
+            if (item instanceof Payload.App) {
+                LauncherItem pin = LegacyItemBackend.appItem(0,
+                    new PinnedAppItem(resolved(((Payload.App) item).app)), new Place.Dock(rank));
+                if (pin.appKey() == null || !pinned.add(pin.appKey())) continue;
+                adds.add(new ItemCommand.Add(pin));
+            } else if (item instanceof Payload.Folder) {
+                PinnedFolderItem folder = ((Payload.Folder) item).folder;
+                if (folder.apps.isEmpty()) continue;
+                if (dockFolder(snapshot, folder.id) != null) {
+                    folder = FolderTransfer.withId(folder, UUID.randomUUID().toString());
+                }
+                adds.add(LegacyItemBackend.addFolder(folder, rank));
+            } else {
+                continue;
+            }
+            took.add(item);
+            rank++;
+        }
+        if (adds.isEmpty()) {
+            AppNotice.show(mView.getContext(), R.string.dock_already_has_app, false);
+            return ItemTarget.Dropped.REFUSED;
+        }
+        ItemWriter.Result result = writer.commitQuiet(new ItemCommand.Batch(adds));
+        ItemCommand.Restore inverse = result.inverse;
+        if (!done(result) || inverse == null) return ItemTarget.Dropped.REFUSED;
+        return ItemTarget.Dropped.took(took, () -> done(writer().commitQuiet(inverse)));
+    }
+
+    /**
      * Puts {@code app} (carried in, lifted off the deck, or out of a dock folder) into the pin at
      * deck index {@code into}: a new folder with an app pin, or the end of a folder. False, with a
      * notice for a full folder or one that holds it already, when it did not.
@@ -646,7 +737,15 @@ final class DeckCarry implements DockFolderDeck {
         writer.snapshot();
         int targetId = backend().idOf(target);
         if (targetId == 0) return false;
+        // Named as Home names one: after its first app, the pin dropped onto.
         String title = context.getString(R.string.home_folder_default_name);
+        LauncherItem onto = writer.snapshot().get(targetId);
+        if (onto != null && onto.kind == ItemKind.APP && onto.app() != null) {
+            LauncherAppEntry entry = LauncherAppDataProvider.getInstance(context).findByRef(onto.app());
+            title = com.termux.app.launcher.widget.HomeFolderPolicy.newFolderName(entry == null
+                ? null : new com.termux.app.launcher.widget.LauncherWidgetRecord.FolderApp(
+                    onto.app(), entry.label), title);
+        }
         ItemCommand command;
         boolean ours = true;
         if (folder != null) {
