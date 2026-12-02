@@ -173,4 +173,23 @@ public class CommandPaletteTilesTest {
         b.edited();
         assertFalse(b.horizontalMovesTiles(2));
     }
+
+    @Test
+    public void aTileInTheBarsGlassIsConcentricWithTheBarAtItsRealGap() {
+        // Bar corner 26, content 4 in from it: the tile stands 14 from the glass's side.
+        assertEquals(12f * DENSITY, CommandPaletteTiles.tileRadiusPx(26f * DENSITY, 4f * DENSITY,
+            49f * DENSITY, DENSITY), 0.01f);
+    }
+
+    @Test
+    public void aTileInItsOwnFrameIsConcentricAtTheSidePad() {
+        assertEquals(16f * DENSITY, CommandPaletteTiles.tileRadiusPx(26f * DENSITY, 0f,
+            49f * DENSITY, DENSITY), 0.01f);
+    }
+
+    @Test
+    public void aSquareCardStillGivesTheTileItsLeastCorner() {
+        assertEquals(4f * DENSITY, CommandPaletteTiles.tileRadiusPx(0f, 4f * DENSITY,
+            49f * DENSITY, DENSITY), 0.01f);
+    }
 }

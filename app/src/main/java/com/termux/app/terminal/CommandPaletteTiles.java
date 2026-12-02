@@ -2,6 +2,8 @@ package com.termux.app.terminal;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.chrome.ConcentricCorner;
+
 /**
  * The command palette's tile grid in the control bar's context: how many columns fit, where each
  * tile and divider stands, and how tall the results want to be. Pure, in dp; the view scales.
@@ -17,6 +19,17 @@ final class CommandPaletteTiles {
      */
     static final float SIDE_PAD_DP = 10f;
     static final float VERTICAL_PAD_DP = SIDE_PAD_DP;
+    /**
+     * A tile's corner, px: concentric with the card the palette is drawn in, whose corner is
+     * {@code cardCornerPx}, at the tile's real gap to the card's side: the content's own inset
+     * from that card ({@code contentInsetPx}) plus {@link #SIDE_PAD_DP}.
+     */
+    static float tileRadiusPx(float cardCornerPx, float contentInsetPx, float tileHeightPx,
+                              float density) {
+        return ConcentricCorner.radiusPx(cardCornerPx, Math.max(0f, contentInsetPx)
+            + SIDE_PAD_DP * density, tileHeightPx, density);
+    }
+
     /** A category's full-width rule between two runs of tiles. */
     static final float DIVIDER_H_DP = 22f;
     /** The most the results ask for before they scroll inside. */

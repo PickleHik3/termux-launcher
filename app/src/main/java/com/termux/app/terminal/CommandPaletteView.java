@@ -32,7 +32,6 @@ import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
-import com.termux.app.chrome.ConcentricCorner;
 import com.termux.app.chrome.GlassTokens;
 import com.termux.app.FocusOutlineRenderer;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
@@ -305,6 +304,12 @@ public final class CommandPaletteView extends View {
     private int mSelectedInk;
     private int mSelectedMeta;
     private float mRadius;
+    /**
+     * The card the content stands in when the view draws no frame of its own (in the control
+     * bar's glass): its corner, px (-1: the frame's own), and how far the content stands inside it.
+     */
+    private float mCardCornerPx = -1f;
+    private float mCardInsetPx;
     private float mBodyAlpha;
     private float mProgress;
 
@@ -433,6 +438,17 @@ public final class CommandPaletteView extends View {
         mTileFocusFill = ColorUtils.setAlphaComponent(mPrimary, 46);
         mTileFocusBorder = ColorUtils.setAlphaComponent(mPrimary, 200);
         mChipTint = ColorUtils.setAlphaComponent(mOnSurface, 20);
+        invalidate();
+    }
+
+    /**
+     * The card the content stands in when it is not the frame (the control bar's glass): its corner
+     * and the content's inset from it, px; a negative corner goes back to the frame's own.
+     */
+    public void setCard(float cornerPx, float insetPx) {
+        if (mCardCornerPx == cornerPx && mCardInsetPx == insetPx) return;
+        mCardCornerPx = cornerPx;
+        mCardInsetPx = insetPx;
         invalidate();
     }
 
@@ -951,9 +967,10 @@ public final class CommandPaletteView extends View {
         RectF tile = tileRect(index, top);
         boolean focused = index == mFocusIndex;
         int rowAlpha = row.enabled ? alpha : alpha / 2;
-        // The tile keeps SIDE_PAD (= VERTICAL_PAD) from the frame on both axes, as tileRect lays it.
-        float radius = ConcentricCorner.radiusPx(mRadius, dp(CommandPaletteTiles.SIDE_PAD_DP),
-            tile.height(), dp(1f));
+        // Concentric with the card the tiles stand in: the frame, or the bar's glass around it.
+        float radius = mCardCornerPx < 0f
+            ? CommandPaletteTiles.tileRadiusPx(mRadius, 0f, tile.height(), dp(1f))
+            : CommandPaletteTiles.tileRadiusPx(mCardCornerPx, mCardInsetPx, tile.height(), dp(1f));
         mFill.setShader(null);
         mFill.setColor(withBodyAlpha(focused ? mTileFocusFill : mTileFill, alpha));
         canvas.drawRoundRect(tile, radius, radius, mFill);
