@@ -52,7 +52,8 @@ public class HomeFloatStyleTest {
         @Override public boolean wallpaperMode() { return wallpaper; }
         @Nullable @Override public Bitmap frame(int blurDp) { return null; }
         @Override public boolean crossfade(int blurDp) { return false; }
-        @Override public int tintColour(@NonNull TerlGlass.Worn w) { return 0x7F000000; }
+        @Override public int glassTint(@NonNull TerlGlass.Worn w) { return 0x7F000000; }
+        @Override public int flatTint(@NonNull TerlGlass.Worn w) { return 0x3F000000; }
         @Nullable @Override public Drawable grainLayer(int percent) { return null; }
         @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) { return 0x99; }
         @Nullable @Override public ColorMatrix evenOut(@NonNull Rect rootRect) { return null; }
@@ -105,5 +106,21 @@ public class HomeFloatStyleTest {
         assertTrue(PaneGlass.isActive(style));
         source.wallpaper = false;
         assertFalse(PaneGlass.isActive(style));
+    }
+
+    @Test
+    public void atBlurZeroAFloatTakesAWindowsFlatGroundAndAboveItTheGlassMix() {
+        Base base = new Base();
+        Source source = new Source();
+        HomeFloatStyle style = new HomeFloatStyle(base, source);
+        store.pick(TerlLooks.SOLID, true);
+        source.windows = TerlGlass.resolve(TerlSurface.WINDOWS, store);
+        assertEquals(0, source.windows.blurDp);
+        assertEquals(0x3F000000, style.paneGlassTintColor());
+        assertEquals(0x99, style.paneGlassVeil(new Rect(), new Object()));
+        store.pick(TerlLooks.FROSTED, true);
+        source.windows = TerlGlass.resolve(TerlSurface.WINDOWS, store);
+        assertTrue(source.windows.blurDp > 0);
+        assertEquals(0x7F000000, style.paneGlassTintColor());
     }
 }

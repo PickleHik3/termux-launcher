@@ -47,4 +47,17 @@ public class WindowGroundTintTest {
         assertEquals(GROUND & 0xFF000000, shell & 0xFF000000);
         assertEquals(WindowLook.withTintShift(GROUND, GROUND, GROUND + tinted.tintAmountPercent * 0x010101), shell);
     }
+
+    @Test
+    public void theLiveCollaboratorAnswersFromTheCurrentLookAndLeavesGroundsWithoutOne() {
+        TerlGlass.Worn auto = windows(TerlLookStore.TINT_AUTO);
+        assertEquals(GROUND, new WindowGroundTint(() -> auto, MIX).flat(GROUND));
+        TerlGlass.Worn tinted = windows(TerlLookStore.TINT_PRIMARY);
+        WindowGroundTint live = new WindowGroundTint(() -> tinted, MIX);
+        assertEquals(WindowGroundTint.flat(tinted, MIX, GROUND), live.flat(GROUND));
+        assertEquals(WindowGroundTint.shell(tinted, MIX, GROUND), live.shell(GROUND));
+        WindowGroundTint none = new WindowGroundTint(() -> null, MIX);
+        assertEquals(GROUND, none.flat(GROUND));
+        assertEquals(GROUND, none.shell(GROUND));
+    }
 }

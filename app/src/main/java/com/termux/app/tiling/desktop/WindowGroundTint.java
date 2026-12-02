@@ -6,6 +6,8 @@ import com.termux.app.look.TerlGlass;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TextStyle;
 
+import java.util.function.Supplier;
+
 /**
  * How the Windows Tint reaches a flat window ground (Blur 0, Solid), as it reaches the glass:
  * a shell's palette background moves by what the Tint adds, a card's surface takes the Tint's mix.
@@ -14,7 +16,30 @@ import com.termux.terminal.TextStyle;
  */
 public final class WindowGroundTint {
 
-    private WindowGroundTint() { }
+    @NonNull private final Supplier<TerlGlass.Worn> mWindows;
+    @NonNull private final Mix mMix;
+
+    /**
+     * The one collaborator the windows and the Home floats ask: {@code windows} gives the Windows
+     * surface's numbers (null while the chrome is not up, then every ground is left as it was),
+     * {@code mix} is the glass factory's Tint mix.
+     */
+    public WindowGroundTint(@NonNull Supplier<TerlGlass.Worn> windows, @NonNull Mix mix) {
+        mWindows = windows;
+        mMix = mix;
+    }
+
+    /** A shell's ground under the live Tint. */
+    public int shell(int background) {
+        TerlGlass.Worn windows = mWindows.get();
+        return windows == null ? background : shell(windows, mMix, background);
+    }
+
+    /** A flat card's ground under the live Tint. */
+    public int flat(int surface) {
+        TerlGlass.Worn windows = mWindows.get();
+        return windows == null ? surface : flat(windows, mMix, surface);
+    }
 
     /** The glass factory's tint: {@code hue} at {@code amountPercent} mixed over {@code background}. */
     public interface Mix {

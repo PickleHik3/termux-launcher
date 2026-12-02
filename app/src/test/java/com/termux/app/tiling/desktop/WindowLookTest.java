@@ -93,8 +93,20 @@ public class WindowLookTest {
         com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop
             .WindowLookSettings(null, null, null, id -> "");
         assertEquals(0xFF123456, settings.groundColour(0xFF123456));
-        settings.setGroundTint(surface -> surface | 0x0000FF00);
-        assertEquals(0xFF12FF56, settings.groundColour(0xFF123456));
+        settings.setGroundTint(tintedBy(0x100));
+        assertEquals(0xFF123556, settings.groundColour(0xFF123456));
+    }
+
+    /** A collaborator under a named Tint whose mix adds {@code bits} to the ground (and 0 at amount 0). */
+    private static WindowGroundTint tintedBy(int bits) {
+        com.termux.app.look.TerlLookStore store = new com.termux.app.look.StoredTerlLookStore(
+            new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TerlLooks.TINTED, true);
+        store.setTint(com.termux.app.look.TerlLookStore.TINT_PRIMARY);
+        com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
+            com.termux.app.look.TerlSurface.WINDOWS, store);
+        return new WindowGroundTint(() -> worn,
+            (hue, amount, background) -> amount == 0 ? background : background + bits);
     }
 
     @Test public void aShellGroundTakesTheTintShiftAndKeepsItsAlphaAndAutoIsUntouched() {
@@ -107,7 +119,7 @@ public class WindowLookTest {
         com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop
             .WindowLookSettings(null, null, null, id -> "");
         assertEquals(0xFF111111, settings.shellGroundColour(0xFF111111));
-        settings.setShellTint(bg -> bg + 1);
+        settings.setGroundTint(tintedBy(0x01));
         assertEquals(0xFF111112, settings.shellGroundColour(0xFF111111));
     }
 

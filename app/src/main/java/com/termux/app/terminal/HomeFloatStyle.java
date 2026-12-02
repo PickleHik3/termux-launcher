@@ -31,8 +31,10 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         /** The stored frame at {@code blurDp}; null at 0 or while not baked. */
         @Nullable Bitmap frame(int blurDp);
         boolean crossfade(int blurDp);
-        /** The tint colour a float wears: the Tint's mix over the surface at the Windows Opacity. */
-        int tintColour(@NonNull TerlGlass.Worn windows);
+        /** The tint a float's glass wears above Blur 0: the glass's own mix of the Tint over the surface at the Windows Opacity. */
+        int glassTint(@NonNull TerlGlass.Worn windows);
+        /** The ground a float wears at Blur 0 or Solid: the rule a window's flat ground uses, so Auto leaves the surface plain. */
+        int flatTint(@NonNull TerlGlass.Worn windows);
         @Nullable Drawable grainLayer(int percent);
         /** The legibility veil of the terminal pane {@code key} names over a ground tinted {@code tint}. */
         int veil(@NonNull Rect rootRect, int tint, int opacityPercent);
@@ -65,7 +67,11 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
 
     @Override public int paneGlassTintColor() {
         TerlGlass.Worn w = mSource.windows();
-        return w == null ? mBase.paneGlassTintColor() : mSource.tintColour(w);
+        return w == null ? mBase.paneGlassTintColor() : tintColour(w);
+    }
+
+    private int tintColour(@NonNull TerlGlass.Worn w) {
+        return HomeFloatGlass.blurDp(w, 0) > 0 ? mSource.glassTint(w) : mSource.flatTint(w);
     }
 
     @Override public int paneGlassGrainStrength() {
@@ -91,7 +97,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) {
         TerlGlass.Worn w = mSource.windows();
         return w == null || !mSource.wallpaperMode() ? mBase.paneGlassVeil(r, key)
-            : mSource.veil(r, mSource.tintColour(w), w.opacityPercent);
+            : mSource.veil(r, tintColour(w), w.opacityPercent);
     }
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return paneGlassEvenOut(r, new Rect(r)); }
     /** Under Terl the matrix solved with the Windows Opacity (by {@link #paneGlassVeil}, asked just before). */

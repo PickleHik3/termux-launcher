@@ -90,29 +90,19 @@ public final class WindowLookSettings implements WindowLook.Source {
             : mGlass.build(radiusPx, anchor, Math.max(0, glassBlurDp()), tintPercent, windowId, floating);
     }
 
-    /** Mixes the Terl Tint into a flat ground colour; the activity gives it, as it gives the glass. */
-    public interface GroundTint {
-        int mix(int surface);
-    }
+    @Nullable private WindowGroundTint mGroundTint;
 
-    @Nullable private GroundTint mGroundTint;
-
-    public void setGroundTint(@Nullable GroundTint tint) {
+    /** The Tint's rule for window grounds; the activity gives its glass factory's mix to it. */
+    public void setGroundTint(@Nullable WindowGroundTint tint) {
         mGroundTint = tint;
     }
 
-    @Nullable private GroundTint mShellTint;
-
-    public void setShellTint(@Nullable GroundTint tint) {
-        mShellTint = tint;
-    }
-
     @Override public int shellGroundColour(int background) {
-        return mShellTint == null ? background : mShellTint.mix(background);
+        return mGroundTint == null ? background : mGroundTint.shell(background);
     }
 
     @Override public int groundColour(int surface) {
-        return mGroundTint == null ? surface : mGroundTint.mix(surface);
+        return mGroundTint == null ? surface : mGroundTint.flat(surface);
     }
 
     @NonNull @Override
