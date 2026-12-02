@@ -60,11 +60,12 @@ final class ToolDrawer {
 
     /**
      * The tools (the lit one in the accent) and then the pinned apps, as the view placed them;
-     * {@code pinnedToo} false leaves the pinned apps to Home's App deck ({@link DeckDrawer}).
+     * {@code pinnedToo} false leaves the pinned apps to Home's App deck ({@link DeckDrawer}). The
+     * cells show the pins from {@code first} (the run's page in front).
      */
     void draw(@NonNull Canvas canvas, @Nullable ControlBarTool litTool,
-              @NonNull List<ControlBarView.PinnedApp> pinned, @NonNull Set<String> dotPackages,
-              boolean pinnedToo) {
+              @NonNull List<ControlBarView.PinnedApp> pinned, int first,
+              @NonNull Set<String> dotPackages, boolean pinnedToo) {
         for (int i = 0; i < mToolCells.size(); i++) {
             boolean lit = mToolOrder.get(i) == litTool;
             if (lit) {
@@ -79,8 +80,9 @@ final class ToolDrawer {
                 lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
         if (!pinnedToo) return;
-        for (int i = 0; i < mPinnedCells.size(); i++) {
-            Drawable icon = pinned.get(i).icon;
+        for (int i = 0; i < mPinnedCells.size() && first + i < pinned.size(); i++) {
+            ControlBarView.PinnedApp app = pinned.get(first + i);
+            Drawable icon = app.icon;
             if (icon == null) continue;
             RectF cell = mPinnedCells.get(i);
             int size = Math.round(dp(PINNED_ICON_DP));
@@ -88,7 +90,7 @@ final class ToolDrawer {
             int t = Math.round(cell.centerY() - size / 2f);
             icon.setBounds(l, t, l + size, t + size);
             icon.draw(canvas);
-            if (NotificationDots.shows(true, pinned.get(i).packageName, dotPackages)) {
+            if (NotificationDots.shows(true, app.packageName, dotPackages)) {
                 float r = NotificationDots.radiusPx(size, mKit.density);
                 NotificationDots.centre(l, t, l + size, t + size, mDotXY);
                 mDotPaint.setColor(mKit.accent);

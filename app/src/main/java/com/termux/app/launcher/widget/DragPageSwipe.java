@@ -91,6 +91,17 @@ public final class DragPageSwipe {
         return result;
     }
 
+    /**
+     * Whether the watched finger, lifting at ({@code x}, {@code y}), was a tap rather than a
+     * swipe: it never set off sideways or up and down, and it lifts within {@code slopPx} of where
+     * it landed, as Android tells its own taps. Asked before {@link #lift}, which ends the watch.
+     */
+    public boolean isTap(float x, float y, float slopPx) {
+        if (pointerId < 0 || sideways || vertical || turned) return false;
+        float dx = x - startX, dy = y - startY;
+        return dx * dx + dy * dy <= slopPx * slopPx;
+    }
+
     /** Stops watching without a turn. */
     public void reset() {
         pointerId = -1;

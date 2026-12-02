@@ -89,6 +89,7 @@ public final class HomeAppDrop {
     /** Whoever carries the icon draws it too; Home only outlines the cell it would take. */
     private boolean carriedOutside;
     @Nullable private Shortcut shortcut;
+    @Nullable private java.util.List<LauncherWidgetRecord.FolderApp> folder;
 
     public HomeAppDrop(@NonNull AppRef app, @NonNull String label, @NonNull Drawable icon,
                        int liftPx) {
@@ -122,6 +123,21 @@ public final class HomeAppDrop {
 
     @Nullable public Shortcut shortcut() {
         return shortcut;
+    }
+
+    /**
+     * Makes this the drop of a dock folder holding {@code apps} (Terl's App deck): Home puts down
+     * a folder of them named {@link #label}, not the app.
+     */
+    @NonNull
+    public HomeAppDrop asFolder(@NonNull java.util.List<LauncherWidgetRecord.FolderApp> apps) {
+        this.folder = new java.util.ArrayList<>(apps);
+        return this;
+    }
+
+    /** The apps of the dock folder this drop carries, or null for an app or a shortcut. */
+    @Nullable public java.util.List<LauncherWidgetRecord.FolderApp> folder() {
+        return folder;
     }
 
     /** Home took the drag over and follows it through {@code follower}; null once it ended. */

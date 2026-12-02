@@ -418,8 +418,18 @@ public final class AnchoredMenu {
         if (visibleFrame.isEmpty()) {
             visibleFrame.set(0, 0, screenW, screenH);
         }
+        View keys = host.getRootView().findViewById(R.id.inapp_keyboard_container);
+        if (keys != null && keys.isShown() && keys.getHeight() > 0) {
+            // The window's visible frame knows only the system keyboard; every menu reads the
+            // in-app one here too, so none opens under the keys.
+            keys.getLocationOnScreen(keyboardAt);
+            AnchoredMenuGeometry.standOnKeyboard(visibleFrame, keyboardAt[1],
+                keyboardAt[1] + keys.getHeight());
+        }
         return visibleFrame;
     }
+
+    private final int[] keyboardAt = new int[2];
 
     /**
      * Builds the panel and places it beside {@code mainMenu}, vertically centred on the row that
@@ -468,12 +478,7 @@ public final class AnchoredMenu {
      */
     public void placeAtAnchor(@NonNull PopupWindow popup, @Nullable View anchor, boolean animate) {
         int screenW = host.getResources().getDisplayMetrics().widthPixels;
-        int screenH = host.getResources().getDisplayMetrics().heightPixels;
-        Rect visibleFrame = new Rect(0, 0, screenW, screenH);
-        host.getWindowVisibleDisplayFrame(visibleFrame);
-        if (visibleFrame.isEmpty()) {
-            visibleFrame.set(0, 0, screenW, screenH);
-        }
+        Rect visibleFrame = visibleFrame();
         int gap = dp(AnchoredMenuGeometry.GAP_DP);
         if (anchor != null) {
             int[] location = new int[2];
@@ -489,6 +494,30 @@ public final class AnchoredMenu {
                 host.getHeight() + gap);
         }
     }
+
+    /**
+     * Places {@code popup}, already showing, against {@code anchor} again, by the same policy as
+     * {@link #placeAtAnchor}: for an anchor that moved under it (the bar riding the keyboard). The
+     * window moves only when its place changed.
+     */
+    public void moveToAnchor(@NonNull PopupWindow popup, @NonNull View anchor) {
+        if (!popup.isShowing()) return;
+        int screenW = host.getResources().getDisplayMetrics().widthPixels;
+        Rect visibleFrame = visibleFrame();
+        anchor.getLocationOnScreen(moveAt);
+        moveAnchor.set(moveAt[0], moveAt[1], moveAt[0] + anchor.getWidth(),
+            moveAt[1] + anchor.getHeight());
+        AnchoredMenuGeometry.anchoredPosition(moveAnchor, popup.getWidth(), popup.getHeight(),
+            screenW, visibleFrame, dp(AnchoredMenuGeometry.GAP_DP), moveXY);
+        host.getRootView().getLocationOnScreen(moveAt);
+        // PopupWindow.update leaves the window alone when nothing changed.
+        popup.update(AnchoredMenuGeometry.toWindowX(moveXY[0], moveAt[0]),
+            AnchoredMenuGeometry.toWindowY(moveXY[1], moveAt[1]), -1, -1);
+    }
+
+    private final int[] moveAt = new int[2];
+    private final int[] moveXY = new int[2];
+    private final Rect moveAnchor = new Rect();
 
     // ------------------------------------------------------------------ dismissing
 

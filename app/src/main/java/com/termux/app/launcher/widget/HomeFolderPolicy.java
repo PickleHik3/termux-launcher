@@ -20,6 +20,8 @@ import java.util.List;
  *   <li>A folder holds at most {@link #MAX_APPS} apps, never the same app twice.</li>
  *   <li>Taking an app out leaves a folder while two or more remain, the last app's own icon when
  *   one does, and nothing when none does ({@link #remove}).</li>
+ *   <li>An app held in an open folder moves to the slot under the finger, the others closing up
+ *   behind it ({@link #slotAt}, {@link #move}); the order is the folder's own and is kept.</li>
  *   <li>A name is trimmed and capped at the dock's {@link FolderRenameModel#MAX_CODE_POINTS}; a
  *   blank one falls back ({@link #name}).</li>
  *   <li>In edit mode the drop counts as a merge only after the dragged icon has rested over the
@@ -189,6 +191,50 @@ public final class HomeFolderPolicy {
     }
 
     /**
+     * Whether the folder {@code before} can come back as it was, with the app {@code stableId}
+     * in its old place, given what now stands under the folder's key: what taking that app out
+     * left ({@link #remove}) and nothing since. FOLDER: a folder holding exactly the remaining
+     * apps in order; ICON: the last app's own icon; GONE: nothing. In each case in the folder's
+     * cell and page. Used to fly an app carried out of a folder back in when its drop lands
+     * nowhere.
+     */
+    public static boolean canPutBack(@NonNull LauncherWidgetRecord before,
+                                     @Nullable LauncherWidgetRecord now,
+                                     @NonNull String stableId) {
+        if (!before.isFolder()) return false;
+        Removal removal = remove(before.folderApps(), stableId);
+        switch (removal.outcome) {
+            case GONE:
+                return now == null;
+            case ICON: {
+                if (now == null || !samePlace(before, now)) return false;
+                FolderApp app = entryOf(now);
+                return app != null && removal.lastApp != null
+                    && app.stableId().equals(removal.lastApp.stableId());
+            }
+            case FOLDER: {
+                if (now == null || !now.isFolder() || !samePlace(before, now)) return false;
+                List<FolderApp> apps = now.folderApps();
+                if (apps.size() != removal.remaining.size()) return false;
+                for (int i = 0; i < apps.size(); i++) {
+                    if (!apps.get(i).stableId().equals(removal.remaining.get(i).stableId())) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            case MISSING:
+            default:
+                return false;
+        }
+    }
+
+    private static boolean samePlace(@NonNull LauncherWidgetRecord a,
+                                     @NonNull LauncherWidgetRecord b) {
+        return a.page == b.page && a.cell.equals(b.cell);
+    }
+
+    /**
      * A folder name as stored: {@code requested} trimmed and capped at the dock's limit, or
      * {@code fallback} when nothing is left of it.
      */
@@ -248,17 +294,47 @@ public final class HomeFolderPolicy {
         return target.isFolder() ? Drop.ADD_TO_FOLDER : Drop.CREATE_FOLDER;
     }
 
+    /**
+     * The slot of an open folder's grid under a point ({@code x}, {@code y}) measured from the
+     * grid's top-left corner, for a grid of {@code count} apps laid {@code columns} across in cells
+     * {@code cellWidth} by {@code cellHeight}: the nearest slot that holds an app, so a finger past
+     * the last row or beside a short last row lands on the nearest app there.
+     */
+    public static int slotAt(float x, float y, int cellWidth, int cellHeight, int columns,
+                             int count) {
+        if (count <= 0 || columns <= 0 || cellWidth <= 0 || cellHeight <= 0) return 0;
+        int rows = (count + columns - 1) / columns;
+        int column = Math.max(0, Math.min(columns - 1, (int) Math.floor(x / cellWidth)));
+        int row = Math.max(0, Math.min(rows - 1, (int) Math.floor(y / cellHeight)));
+        return Math.min(count - 1, row * columns + column);
+    }
+
+    /**
+     * {@code apps} with the app at {@code from} moved to {@code to}, the apps between closing up;
+     * the same list when either index is out of range or they are the same.
+     */
+    @NonNull
+    public static List<FolderApp> move(@NonNull List<FolderApp> apps, int from, int to) {
+        if (from == to || from < 0 || to < 0 || from >= apps.size() || to >= apps.size()) {
+            return apps;
+        }
+        List<FolderApp> next = new ArrayList<>(apps);
+        next.add(to, next.remove(from));
+        return Collections.unmodifiableList(next);
+    }
+
+    /** Where the app {@code stableId} sits in {@code apps}, or -1 when it is not there. */
+    public static int indexOf(@NonNull List<FolderApp> apps, @NonNull String stableId) {
+        for (int i = 0; i < apps.size(); i++) {
+            if (stableId.equals(apps.get(i).stableId())) return i;
+        }
+        return -1;
+    }
+
     /** The folder entry for an app icon: its reference and the label it was added under. */
     @Nullable
     public static FolderApp entryOf(@NonNull LauncherWidgetRecord icon) {
         if (!icon.isApp() || icon.appRef() == null) return null;
         return new FolderApp(icon.appRef(), icon.appLabel());
-    }
-
-    private static int indexOf(@NonNull List<FolderApp> apps, @NonNull String stableId) {
-        for (int i = 0; i < apps.size(); i++) {
-            if (stableId.equals(apps.get(i).stableId())) return i;
-        }
-        return -1;
     }
 }

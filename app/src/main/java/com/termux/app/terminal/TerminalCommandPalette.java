@@ -1,7 +1,6 @@
 package com.termux.app.terminal;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -9,8 +8,6 @@ import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
-import com.termux.app.launcher.data.LauncherRankingEngine;
-import com.termux.app.launcher.data.LauncherUsageStatsStore;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -65,7 +62,6 @@ public final class TerminalCommandPalette {
     /** Upper bound on ranked app matches for a query, so the list stays scannable. */
     static final int APP_ROWS_FILTERED = 20;
     /** Minimum fuzzy score for an app row, matching the suggestion bar. */
-    private static final int APP_MATCH_TOLERANCE = 70;
 
     /** Display-only grouping key for live sessions; not a registry category. */
     public static final String CATEGORY_SESSIONS = "sessions";
@@ -76,6 +72,8 @@ public final class TerminalCommandPalette {
      * tool name is the one a key bound to the row runs.
      */
     public static final String CATEGORY_CONTACTS = "contacts";
+    /** The Linux apps section's grouping key; not a registry category. */
+    static final String CATEGORY_LINUX_APPS = "linux_apps";
 
     /** Tool name for contact rows: the bindable {@code contact.open}. */
     private static final String TOOL_CONTACT_OPEN = LauncherToolRegistry.TOOL_CONTACT_OPEN;
@@ -86,40 +84,9 @@ public final class TerminalCommandPalette {
     }
 
     /**
-     * Shows the palette with the row set for {@code where}; opened on a Home page, the caller
-     * passes the Home set. Must be called on the main thread.
-     */
-    public static void show(@NonNull TerminalCommandPaletteController palette,
-                            @NonNull CommandPaletteContext where) {
-        palette.toggle(where);
-    }
-
-    /**
-     * Builds the palette's tool rows, grouped by category in registration order.
-     * Visible for testing the inclusion rules without inflating a view.
-     */
-    @NonNull
-    static List<CommandPaletteFilter.Entry> buildEntries(@NonNull Context activity) {
-        return buildEntries(activity, CommandPaletteContext.TERMINAL);
-    }
-
-    /**
-     * As above, for where the palette was summoned. On Home the terminal-only tools
-     * ({@link LauncherToolRegistry.ToolMetadata#terminalOnly}) are left out and the Home section
-     * leads ({@link CommandPaletteHomeSet#withHomeSection}).
-     */
-    @NonNull
-    static List<CommandPaletteFilter.Entry> buildEntries(@NonNull Context activity,
-                                                         @NonNull CommandPaletteContext where) {
-        boolean home = where == CommandPaletteContext.HOME;
-        List<CommandPaletteFilter.Entry> entries = buildToolEntries(activity, home);
-        return home ? CommandPaletteHomeSet.withHomeSection(activity, entries) : entries;
-    }
-
-    /**
      * Every user-facing tool's row, grouped by category in registration order, with the
-     * terminal-only tools left out when {@code leaveOutTerminalOnly}: Home's, and the control
-     * bar's search under Terl when no terminal is in front.
+     * terminal-only tools left out when {@code leaveOutTerminalOnly}: whenever no terminal is in
+     * front ({@link CommandPaletteDoor#offersTerminalRows}).
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> buildToolEntries(@NonNull Context activity,
@@ -367,123 +334,7 @@ public final class TerminalCommandPalette {
             arguments);
     }
 
-    /**
-     * App rows for the current query, built from the provider's warm cache only —
-     * the palette must never block the main thread on a PackageManager sweep.
-     * Without a query the rows are usage-ranked, so the apps actually used land on
-     * top; with one, the launcher's own fuzzy ranking decides which apps make the cut.
-     *
-     * <p>{@code shortcuts} maps stable id to the chord already bound to that app, so a row can show
-     * what will launch it — and, because {@code score()} matches an entry's bindings, so the row is
-     * findable by typing its chord. Additionally fills {@code iconsOut} with the artwork for the
-     * rows it returns, keyed by {@link CommandPaletteFilter.Entry#iconKey}; only these rows carry
-     * icons, so the map stays as short as the Apps section rather than the whole installed set.
-     * With a query, {@code scoresOut} likewise receives each row's match on the palette's score
-     * scale ({@link CommandPaletteAppMatch}), so the caller can rank the apps against the other
-     * rows.
-     */
-    @NonNull
-    static List<CommandPaletteFilter.Entry> buildAppEntries(
-        @NonNull Context context,
-        @NonNull LauncherAppDataProvider provider,
-        @NonNull LauncherUsageStatsStore usageStats,
-        @NonNull String query,
-        @NonNull Map<String, String> shortcuts,
-        @Nullable Map<String, Drawable> iconsOut,
-        @Nullable Map<String, Integer> scoresOut
-    ) {
-        return buildAppEntries(context, provider, usageStats, query, shortcuts, iconsOut,
-            scoresOut, AppSection.ALL);
-    }
-
-    /**
-     * Which apps an app section holds. The terminal palette keeps one Apps section with the Linux
-     * apps in it, as it always has; Home splits them into Apps and Linux apps.
-     */
-    enum AppSection { ALL, ANDROID, LINUX }
-
-    /** As above, for one {@link AppSection}; each section gets its own row limit. */
-    @NonNull
-    static List<CommandPaletteFilter.Entry> buildAppEntries(
-        @NonNull Context context,
-        @NonNull LauncherAppDataProvider provider,
-        @NonNull LauncherUsageStatsStore usageStats,
-        @NonNull String query,
-        @NonNull Map<String, String> shortcuts,
-        @Nullable Map<String, Drawable> iconsOut,
-        @Nullable Map<String, Integer> scoresOut,
-        @NonNull AppSection section
-    ) {
-        List<LauncherAppEntry> apps = appsIn(provider.getAllApps(), section);
-        if (apps.isEmpty()) return Collections.emptyList();
-        String trimmed = query.trim();
-        List<LauncherAppEntry> ranked = trimmed.isEmpty()
-            ? usageStats.rankForAz(apps)
-            : LauncherRankingEngine.filterAndRank(apps, trimmed, APP_MATCH_TOLERANCE);
-        int limit = Math.min(ranked.size(),
-            trimmed.isEmpty() ? APP_ROWS_UNFILTERED : APP_ROWS_FILTERED);
-        List<CommandPaletteFilter.Entry> entries = new ArrayList<>(limit);
-        for (int i = 0; i < limit; i++) {
-            LauncherAppEntry app = ranked.get(i);
-            String stableId = app.appRef.stableId();
-            if (iconsOut != null) {
-                android.graphics.drawable.Drawable artwork = com.termux.app.launcher.data
-                    .LauncherAppDataProvider.artworkFor(context, app);
-                if (artwork != null) iconsOut.put(stableId, artwork);
-            }
-            if (scoresOut != null && !trimmed.isEmpty())
-                scoresOut.put(stableId, CommandPaletteAppMatch.score(app, trimmed));
-            entries.add(section == AppSection.LINUX
-                ? linuxAppEntry(context, app, shortcuts) : appEntry(context, app, shortcuts));
-        }
-        return entries;
-    }
-
-    /**
-     * The apps of one section, in the provider's order. Linux apps holds what the drawer files
-     * under Linux Apps: the Linux apps and the launcher's own Terminal and Display entries.
-     */
-    @NonNull
-    static List<LauncherAppEntry> appsIn(@NonNull List<LauncherAppEntry> apps,
-                                         @NonNull AppSection section) {
-        if (section == AppSection.ALL || apps.isEmpty()) return apps;
-        boolean linux = section == AppSection.LINUX;
-        List<LauncherAppEntry> out = new ArrayList<>(apps.size());
-        for (LauncherAppEntry app : apps)
-            if (inLinuxSection(app) == linux) out.add(app);
-        return out;
-    }
-
-    private static boolean inLinuxSection(@NonNull LauncherAppEntry app) {
-        return com.termux.app.x11.X11Apps.isLinuxApp(app.appRef)
-            || com.termux.app.launcher.LauncherEntries.isEntry(app.appRef);
-    }
-
-    /**
-     * A Linux app's row on Home: the app row exactly — {@code app.launch} with its stable id, which
-     * goes the drawer's way through the launcher's runner (the display, or a terminal window for a
-     * {@code Terminal=true} app) — filed under Linux apps, and saying what it is rather than the
-     * catalogue's shared package.
-     */
-    @NonNull
-    static CommandPaletteFilter.Entry linuxAppEntry(@NonNull Context context,
-                                                    @NonNull LauncherAppEntry app,
-                                                    @NonNull Map<String, String> shortcuts) {
-        CommandPaletteFilter.Entry row = appEntry(context, app, shortcuts);
-        // The launcher's own entries are not Linux apps; they say only what a row can do.
-        boolean launcherEntry = com.termux.app.launcher.LauncherEntries.isEntry(app.appRef);
-        return new CommandPaletteFilter.Entry(row.toolName, row.title,
-            context.getString(launcherEntry ? R.string.palette_launcher_entry_row_subtitle
-                : R.string.palette_linux_app_row_subtitle),
-            CommandPaletteHomeSet.CATEGORY_LINUX_APPS, row.bindings, row.enabled,
-            row.disabledReason, row.requiresConfirmation, row.risk, row.arguments, null, null,
-            row.iconKey);
-    }
-
-    /**
-     * One app's row, launched by stable id. The keycap strip builds its app chips with this too,
-     * so a chip launches exactly as the row does.
-     */
+    /** One app's row, launched by stable id: what an app row is ranked as. */
     @NonNull
     static CommandPaletteFilter.Entry appEntry(@NonNull Context context,
                                                @NonNull LauncherAppEntry app,
@@ -705,9 +556,9 @@ public final class TerminalCommandPalette {
             case LauncherToolRegistry.CATEGORY_WALL: return context.getString(R.string.palette_category_wall);
             case CATEGORY_SESSIONS: return context.getString(R.string.palette_category_sessions);
             case CATEGORY_CONTACTS: return context.getString(R.string.palette_category_contacts);
-            case CommandPaletteHomeSet.CATEGORY_HOME: return context.getString(R.string.palette_category_home);
-            case CommandPaletteHomeSet.CATEGORY_LINUX_APPS: return context.getString(R.string.palette_category_linux_apps);
-            case CommandPaletteHomeSet.CATEGORY_WINDOWS: return context.getString(R.string.palette_category_windows);
+            case CommandPalettePlaceRows.CATEGORY_HOME: return context.getString(R.string.palette_category_home);
+            case CATEGORY_LINUX_APPS: return context.getString(R.string.palette_category_linux_apps);
+            case CommandPalettePlaceRows.CATEGORY_WINDOWS: return context.getString(R.string.palette_category_windows);
             case CommandPaletteTerlSet.CATEGORY_TERMINAL: return context.getString(R.string.palette_category_terl_terminal);
             case CommandPaletteTerlSet.CATEGORY_ANDROID_APPS: return context.getString(R.string.palette_category_android_apps);
             default: return category;

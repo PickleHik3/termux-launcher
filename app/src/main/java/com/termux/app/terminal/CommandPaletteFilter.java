@@ -225,7 +225,7 @@ public final class CommandPaletteFilter {
         public boolean isAppRow() {
             // Both are compile-time constants, so this loads nothing Android.
             return LauncherToolRegistry.CATEGORY_APPS.equals(category)
-                || CommandPaletteHomeSet.CATEGORY_LINUX_APPS.equals(category)
+                || TerminalCommandPalette.CATEGORY_LINUX_APPS.equals(category)
                 || CommandPaletteTerlSet.CATEGORY_TERMINAL.equals(category)
                 || CommandPaletteTerlSet.CATEGORY_ANDROID_APPS.equals(category);
         }

@@ -40,6 +40,14 @@
     <string name="home_item_removed">Removed from Home</string>
     <string name="home_item_removed_undo_hint">Tap to undo</string>
     <string name="home_item_restore_failed">Couldn’t put it back</string>
+    <string name="home_multi_pick_add">Add to moving items</string>
+    <string name="home_action_previous_page">Move to previous page</string>
+    <string name="home_action_next_page">Move to next page</string>
+    <string name="home_action_add_to_dock">Add to dock</string>
+    <string name="home_action_remove">Remove</string>
+    <string name="home_item_moved_to_page">Moved to page %1$d</string>
+    <string name="home_item_added_to_dock">Added to dock</string>
+    <string name="home_multi_pick_moved">%1$d items moved</string>
     <!-- A folder on a Home page: the name it takes when its first app has no label, and the row a
          long press on one of its apps offers. -->
     <string name="home_folder_default_name">Folder</string>
@@ -925,6 +933,10 @@
     <string name="settings_app_drawer_category_order_reset_title">Reset category order</string>
     <string name="settings_app_drawer_category_order_reset_summary">Put the category tiles back in their original order.</string>
     <string name="settings_app_drawer_category_order_reset_done">Category order reset</string>
+    <string name="settings_app_drawer_hidden_apps_title">Hidden apps</string>
+    <string name="settings_app_drawer_hidden_apps_summary">Show apps you hid from the drawer.</string>
+    <string name="settings_app_drawer_hidden_apps_none">No hidden apps</string>
+    <string name="settings_app_drawer_hidden_apps_show">Show</string>
     <string name="settings_app_drawer_category_refresh_never">Never run</string>
     <string name="settings_app_drawer_category_refresh_last_run">Last run · %1$s · %2$d apps</string>
     <plurals name="settings_app_drawer_category_refresh_pending">
@@ -2677,7 +2689,6 @@
     <string name="palette_home_open_terminal_hint">A terminal floating over this page</string>
     <string name="palette_home_go_to_terminal">Go to Terminal</string>
     <string name="palette_home_go_to_terminal_hint">Slide over to your windows</string>
-    <string name="palette_home_new_window">New window</string>
     <!-- The dock's Search field and the Wall strip's tiles. -->
     <string name="dock_prompt_line_hint">Search apps, commands, settings</string>
     <string name="dock_run_strip_attention">%1$s, needs attention</string>
@@ -2691,14 +2702,17 @@
     <string name="palette_home_restore_floats">Restore floats</string>
     <string name="palette_home_restore_floats_hint">Bring back every minimised floating terminal</string>
     <string name="palette_home_add_widget_hint">Place a widget on this page</string>
-    <string name="palette_home_wallpaper">Wallpaper</string>
-    <string name="palette_home_appearance">Appearance</string>
-    <string name="palette_home_settings">Settings</string>
     <string name="palette_jump_window_unnamed">Window %1$d</string>
     <string name="palette_jump_window">Window %1$d</string>
     <string name="palette_jump_window_current">Window %1$d · current</string>
     <string name="palette_jump_float">Float</string>
     <string name="palette_jump_float_page">Float · page %1$d</string>
+    <string name="palette_window_row">Workspace %1$d</string>
+    <string name="palette_window_row_current">Workspace %1$d · in front</string>
+    <string name="palette_window_shell">Terminal</string>
+    <string name="palette_window_display">Display</string>
+    <string name="palette_window_linux_app">Linux app</string>
+    <string name="palette_window_assistant">Assistant</string>
     <string name="palette_linux_app_row_subtitle">Linux app · hold to bind a key</string>
     <string name="palette_launcher_entry_row_subtitle">Hold to bind a key</string>
     <string name="palette_contact_open_failed">Couldn\'t open this contact</string>
@@ -3763,7 +3777,7 @@
     <string name="help_term_keys_title">Extra keys</string>
     <string name="help_term_keys_definition">The strip of keys and actions beside the terminal.</string>
     <string name="help_term_palette_title">Command palette</string>
-    <string name="help_term_palette_definition">A searchable list of everything the launcher can do.</string>
+    <string name="help_term_palette_definition">One search for your apps, actions, contacts and open windows.</string>
     <string name="help_term_form_title">Keyboard form</string>
     <string name="help_term_form_definition">The keyboard sits docked at the bottom, floats above everything or splits in two.</string>
     <string name="help_term_mouse_title">Mouse mode</string>

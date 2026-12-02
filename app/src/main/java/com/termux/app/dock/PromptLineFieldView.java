@@ -30,7 +30,7 @@ import com.termux.terminal.TextStyle;
  *
  * <p>It holds no text of its own and takes no focus: it is a door. A tap opens the palette and
  * the keyboard with the caret in the palette's own query line
- * ({@code TerminalCommandPaletteController.openFromField}), and the palette does the rest, Enter
+ * ({@code TerminalCommandPaletteController.open}), and the palette does the rest, Enter
  * running its top result. The prompt's colours come from the terminal's scheme
  * ({@link PromptLineInk}); call {@link #refreshTheme} when the scheme changes. The well is the
  * field's only fill, a darker recess in either theme (a dark tint over the glass on a light
@@ -278,7 +278,7 @@ public final class PromptLineFieldView extends View {
         }
         TermuxActivity activity = activityOf(getContext());
         if (activity == null) return handled;
-        activity.getCommandPaletteController().openFromField(null, true);
+        activity.getCommandPaletteController().open();
         return true;
     }
 

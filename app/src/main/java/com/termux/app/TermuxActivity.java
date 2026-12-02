@@ -13189,8 +13189,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
                 addAppToHome(entry);
             }
-            // The App menu's Widgets: the picker has no per-app filter, so it opens whole, on the
-            // Widgets page, the way Home's own Add widget opens it.
+            // The App menu's Widgets: the picker opens on the Home page, as Home's own Add widget
+            // opens it, listing only this app's widgets.
             @Override public boolean canOpenWidgets() {
                 return mWidgetPaneController != null && mPaneWallController != null;
             }
@@ -13198,7 +13198,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
                 if (mWidgetPaneController == null || mPaneWallController == null) return;
                 mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
-                mWidgetPaneController.openPicker();
+                mWidgetPaneController.openPicker(entry.appRef.packageName);
             }
         });
         // An icon lifted out of the dock goes to Home the way one from the drawer does, and the
@@ -16427,6 +16427,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 break;
             case WALLPAPER:
                 resumeWallpaper(null);
+                break;
+            case EDIT_PAGES:
+                openOverviewDoor(false);
                 break;
             case SETTINGS:
             default:
@@ -22778,9 +22781,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 openSurfaceEditor(com.termux.app.surfaces.EditorDoor.TERMINAL_CONTEXT_MENU);
                 return true;
             case CONTEXT_MENU_COMMAND_PALETTE_ID:
-                // Opened on a Home page, the palette shows the Home set.
-                com.termux.app.terminal.TerminalCommandPalette.show(getCommandPaletteController(),
-                    mSheets.paletteContextHere());
+                getCommandPaletteController().toggle();
                 return true;
             case CONTEXT_MENU_STYLE_ID:
                 openTerminalStyling();
@@ -23088,16 +23089,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Raises the in-app keyboard by hand for a field the Home palette opens; true when it raised.
-     * Nothing is raised while a hardware keyboard is the one typing (the setting asks the in-app
-     * keyboard to stand aside), so the palette opens alone and takes the hardware keys.
-     */
-    private boolean raiseKeyboardForField() {
-        if (mInAppKeyboard != null && mInAppKeyboard.yieldsToHardwareKeyboard()) return false;
-        return terminalHost().showInAppKeyboard(false);
-    }
-
-    /**
      * Whether a raw screen point lands on the in-app keyboard. Every full-screen focusless overlay
      * has to let those touches through: they are the keys it is typed with, and swallowing them
      * would end the interaction on its first keystroke.
@@ -23353,6 +23344,72 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** A pinned app lifted off Terl's App deck: Home takes it as it takes one from v1's dock. */
+    private final com.termux.app.controlbar.DeckHost mDeckHost = new com.termux.app.controlbar.DeckHost() {
+        @Nullable @Override
+        public com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
+            return mWidgetPaneController == null ? null : mHomeAppDropTarget;
+        }
+
+        @Override public boolean dropTargetBand(@NonNull android.graphics.Rect out) {
+            return TermuxActivity.this.dropTargetBand(out);
+        }
+
+        @Nullable @Override public TerminalDress.Source dropTargetDress() {
+            return terminalDressSource();
+        }
+
+        @Override public boolean liftReducedMotion() {
+            return isReducedMotionEnabled();
+        }
+
+        @Override public void dismissAppMenu() {
+            if (mSuggestionBarView != null) mSuggestionBarView.dismissContextPopups();
+        }
+
+        @Override public void openFolder(@NonNull String folderId, @NonNull View anchor,
+                                         @NonNull com.termux.app.launcher.folder.DockFolderDeck deck) {
+            if (mSuggestionBarView != null) mSuggestionBarView.showDockFolderFor(anchor, folderId, deck);
+        }
+
+        @Override public boolean isFolderOpen(@NonNull String folderId) {
+            return mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(folderId);
+        }
+
+        @Override public void folderMoved(@NonNull View anchor) {
+            if (mSuggestionBarView != null) mSuggestionBarView.moveFolderPopup(anchor);
+        }
+
+        @Override public void closeFolder() {
+            if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
+        }
+
+        @Override public void holdFolder(@NonNull String folderId, @NonNull View anchor,
+                                         @NonNull com.termux.app.launcher.folder.DockFolderDeck deck) {
+            if (mSuggestionBarView != null) {
+                mSuggestionBarView.showDockFolderMenuFor(anchor, folderId, deck);
+            }
+        }
+
+        @Override public boolean placeOnHome(
+                @NonNull com.termux.app.launcher.model.LauncherAppEntry app) {
+            if (mWidgetPaneController == null) return false;
+            // As the App menu's Add to Home: Home comes forward and names the page.
+            if (mTilingDesktop != null) mTilingDesktop.home();
+            return mWidgetPaneController.addAppShowing(app) >= 0;
+        }
+
+        @Override public void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
+            try {
+                startActivity(new Intent(Intent.ACTION_DELETE,
+                    android.net.Uri.parse("package:" + app.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException e) {
+                Logger.logDebug(LOG_TAG, "uninstall intent failed for " + app.packageName);
+            }
+        }
+    };
+
     /**
      * Home's end of an app dragged out of the drawer: the drawer closes under the finger, the wall
      * turns to Home, and Home's pane takes the drag over and puts the icon on its grid.
@@ -23368,6 +23425,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.launcher.widget.HomeAppDrop drop, float rawX, float rawY) {
                 if (mWidgetPaneController == null || mPaneWallController == null) return;
                 if (mSheets.appDrawerControllerIfBuilt() != null) mSheets.appDrawerControllerIfBuilt().close(false);
+                // Under Terl a Workspace may be in front: Home comes forward before the drop lands
+                // (a no-op when it already is).
+                if (mTilingDesktop != null) mTilingDesktop.home();
                 mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
                 mWidgetPaneController.onAppDropStarted(drop, rawX, rawY);
             }
@@ -23497,34 +23557,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // terl-back: SEARCH
         // The search sits next: it owns typing and its keyboard.
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
-            // The control bar's search is the command palette (Terl decisions 2026-11-28): under
-            // Terl it takes Back, keys and typing first; v1 reaches it in its own place below,
-            // which also closes it on Home and pause (this slot closes nothing of its own).
+            // The command palette, the control bar's search under Terl (Terl decisions 2026-11-28),
+            // with or without Terl: it takes Back, keys and typing first, and closes on Home and
+            // pause.
             @Override public boolean onBack() {
-                com.termux.app.terminal.TerminalCommandPaletteController palette = terlPalette();
+                com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
                 if (palette == null) return false;
                 palette.collapse();
                 return true;
             }
             @Override public boolean isOpen() {
-                return terlPalette() != null;
+                return mSheets.isCommandPaletteOpen();
             }
             @Override public boolean onKeyDown(int keyCode, @NonNull KeyEvent event) {
-                return terlPalette() != null && mSheets.handleCommandPaletteKey(keyCode, event);
+                return mSheets.handleCommandPaletteKey(keyCode, event);
             }
             @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
-                return terlPalette() != null && mSheets.handleCommandPaletteCodePoint(codePoint, ctrlDown);
+                return mSheets.handleCommandPaletteCodePoint(codePoint, ctrlDown);
             }
             @Override public boolean swallowsKeyUp() {
-                return terlPalette() != null;
+                return mSheets.isCommandPaletteOpen();
             }
-            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) { }
-            @Override public void exitViews(@NonNull java.util.List<View> out) { }
-
-            /** The palette while it is open under Terl, else null. */
-            @Nullable
-            private com.termux.app.terminal.TerminalCommandPaletteController terlPalette() {
-                return mControlBar == null ? null : openPalette();
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                if (mSheets.commandPaletteIfBuilt() != null) mSheets.commandPaletteIfBuilt().dismissImmediately();
+            }
+            @Override public void exitViews(@NonNull java.util.List<View> out) {
+                com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
+                View view = palette == null ? null : palette.exitView();
+                if (view != null) out.add(view);
             }
         });
         // terl-back: EDIT_MODE
@@ -23574,18 +23634,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // terl-back: SHEET
         // The control bar's sheets: the card of every reading (#428) and a held mark's window menu
-        // (#425), and the Home hold menu. Back puts the open one away, before edit mode's own.
+        // (#425), the Home hold menu, and a dock folder's popup. Back puts the open one away,
+        // before edit mode's own.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return closeHomeHoldMenu() || (mControlBar != null && mControlBar.closeSheet());
+                return closeHomeHoldMenu() || (mControlBar != null && mControlBar.closeSheet())
+                    || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup());
             }
             @Override public boolean isOpen() {
                 return (mHomeHoldMenu != null && mHomeHoldMenu.isOpen())
-                    || (mControlBar != null && mControlBar.isSheetOpen());
+                    || (mControlBar != null && mControlBar.isSheetOpen())
+                    || (mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(null));
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 closeHomeHoldMenu();
                 if (mControlBar != null) mControlBar.closeSheet();
+                if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
             }
             // Each is a sheet that goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
@@ -23766,33 +23830,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
             @Override public boolean onBack() {
-                if (!mSheets.isCommandPaletteOpen()) return false;
-                mSheets.commandPaletteIfBuilt().collapse();
-                return true;
-            }
-            @Override public boolean isOpen() {
-                return mSheets.isCommandPaletteOpen();
-            }
-            @Override public boolean onKeyDown(int keyCode, @NonNull KeyEvent event) {
-                return mSheets.handleCommandPaletteKey(keyCode, event);
-            }
-            @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
-                return mSheets.handleCommandPaletteCodePoint(codePoint, ctrlDown);
-            }
-            @Override public boolean swallowsKeyUp() {
-                return mSheets.isCommandPaletteOpen();
-            }
-            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mSheets.commandPaletteIfBuilt() != null) mSheets.commandPaletteIfBuilt().dismissImmediately();
-            }
-            @Override public void exitViews(@NonNull java.util.List<View> out) {
-                if (!mSheets.isCommandPaletteOpen()) return;
-                View palette = mSheets.commandPaletteIfBuilt().exitView();
-                if (palette != null) out.add(palette);
-            }
-        });
-        registry.register(new com.termux.app.chrome.OverlayRegistry.TypedOverlay() {
-            @Override public boolean onBack() {
                 // One level per press, never the whole plane: a row that has unfolded its actions
                 // folds them back, and only then does the card itself go.
                 return mSheets.terminalSheetIfBuilt() != null && mSheets.terminalSheetIfBuilt().onBackPressed();
@@ -23897,12 +23934,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return false;
             }
             @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
-                if (ctrlDown || !mPages.isCommitted(com.termux.app.page.PageKind.HOME) || !Character.isValidCodePoint(codePoint))
-                    return false;
                 boolean floatFocused = mPaneController != null
                     && mPaneController.focusedHomeFloat() != null;
-                return getCommandPaletteController().offerHomeTypedText(
-                    new String(Character.toChars(codePoint)), floatFocused);
+                // Under Terl the wall is Home's pages alone, so Home is in front only with no
+                // Workspace over it.
+                boolean onHome = mTilingDesktop != null ? !mTilingDesktop.isWorkspaceInFront()
+                    : mPages.isCommitted(com.termux.app.page.PageKind.HOME);
+                return com.termux.app.terminal.CommandPaletteHomeTyping.offer(codePoint, ctrlDown,
+                    mTilingDesktop != null, onHome, isHomeKeyboardAlwaysOn(), floatFocused,
+                    getCommandPaletteController());
             }
         });
         // terl-back: NAVIGATION_MODE
@@ -28412,8 +28452,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // -------------------------------------------------------------- the sheets still built in the activity
         // -------------------------------------------------------------- the sheets' own Hosts (still the activity's)
         @Override public @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost() { return new CommandPaletteActivityHost(); }
-        @Override public @NonNull com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost() { return new PaletteHomeHost(); }
-        @Override public @NonNull com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() { return new BarPaletteHost(); }
+        @Override public @NonNull com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() { return new PalettePlaceHost(); }
         @Override public @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() { return new TerminalSheetHost(); }
         @Override public @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost() { return new AppDrawerHost(); }
         @Override public @Nullable com.termux.app.launcher.drawer.AppDrawerController.AppDrawerDockChoreographyTarget dockChoreographyTarget() { return mSuggestionBarView; }
@@ -28433,11 +28472,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean isDefaultHomeApp() { return TermuxActivity.this.isDefaultHomeApp(); }
         @Override public @NonNull com.termux.app.wall.UseAs useAs() { return TermuxActivity.this.useAs(); }
         @Override public void setHomeActionsAnchor(float rawX, float rawY) { mHomeActionsRawX = rawX; mHomeActionsRawY = rawY; }
-        // -------------------------------------------------------------- the Home palette
-        @Override public boolean isOnHome() { return mPages.isCommitted(com.termux.app.page.PageKind.HOME); }
-        // The palette is a field: a hardware keyboard the in-app one yields to types into it.
-        @Override public boolean raiseInAppKeyboard() { return raiseKeyboardForField(); }
-        @Override public boolean isHomeKeyboardAlwaysOn() { return TermuxActivity.this.isHomeKeyboardAlwaysOn(); }
         @Override public @NonNull PlaceLayout.Edge appsEdge() { return arrangement().appsEdge(); }
         @Override public @Nullable TermuxAppSharedPreferences preferences() { return mPreferences; }
         @Override public void restyleDockSurface() { mDock.restyleDockSurface(); }
@@ -29663,10 +29697,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The keyboard swipe on a Home page (spec §5.1). Up is the palette gesture: the Home palette
-     * opens with the keyboard as one overlay, and the palette's close takes the keyboard it raised
-     * down again ({@code TerminalCommandPaletteController.showHomeOverlay}). Down closes an open
-     * palette, and with it its keyboard; always on keeps the keyboard up.
+     * The keyboard swipe on a Home page (spec §5.1). Up is the palette gesture: the palette opens
+     * with its keyboard, and its close takes the keyboard it raised down again
+     * ({@code TerminalCommandPaletteController.open}). Down closes an open palette, and with it its
+     * keyboard; always on keeps the keyboard up.
      *
      * @return whether the swipe was spent here; false leaves it to the plain keyboard swipe
      */
@@ -29681,7 +29715,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return isHomeKeyboardAlwaysOn();
         }
         if (palette.isOpen() || !mSheets.isHomePaletteGestureEnabled()) return true;
-        mSheets.openHomePalette(keyboardWasUp);
+        palette.open();
         return true;
     }
 
@@ -29772,7 +29806,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.home.HomeSettings.gestureAction(this, gesture),
             com.termux.app.launcher.home.HomeSettings.gestureApp(this, gesture),
             new com.termux.app.launcher.home.HomeGestureActions.Host() {
-                @Override public void openPalette() { mSheets.openHomePalette(committedKeyboardVisible()); }
+                @Override public void openPalette() { getCommandPaletteController().open(); }
                 @Override public void openDrawer() { mSheets.openAppDrawerFromHome(); }
                 @Override public void goToTerminal() {
                     if (mPaneWallController != null) mPaneWallController.returnToTerminal(true);
@@ -31662,6 +31696,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * phone has nothing else that means "back".
      */
     private boolean consumeDisplayWindowKey(@NonNull KeyEvent event) {
+        // With the scancode workaround off the view reads keys before the activity: the
+        // launcher's strokes are offered to the binding table first here, as they are there.
+        if (offerLeaderGate(event)) return true;
         int keyCode = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_UP) {
             // Asked even with every layer gone: the press a layer took ended it, and its
@@ -31853,12 +31890,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // release go together: both are taken here, or (a Linux window or the Display, which may
         // see Super itself) both are forwarded, never one of them alone.
         if (mTilingDesktop != null && mControlBar != null) {
-            com.termux.app.tiling.WindowKind front = mTilingDesktop.frontKind();
-            boolean toGuest = front == com.termux.app.tiling.WindowKind.LINUX_APP
-                || front == com.termux.app.tiling.WindowKind.DISPLAY;
+            boolean toGuest = isAppWindowInFront();
             com.termux.app.leader.SuperKeys.Step step = mSuperKeys.onKey(event.getKeyCode(),
                 event.getAction(), event.getRepeatCount(), event.getMetaState(), toGuest, terlHintCard());
-            if (step.openSearch) mSuperTapHandler.post(() -> barPalette().toggleFromBar());
+            if (step.openSearch) mSuperTapHandler.post(() -> barPalette().toggle());
             if (step.take) return true;
             // The repeats and the release of a key that fired are the launcher's.
             if (mLeaderGate.swallows(event.getAction() == KeyEvent.ACTION_DOWN, event.getKeyCode(),
@@ -31891,6 +31926,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final com.termux.app.leader.LeaderGate mLeaderGate = new com.termux.app.leader.LeaderGate();
+    /** The last key the leader gate was asked about, so one key is never asked twice. */
+    private final com.termux.app.leader.LeaderGate.Seen mLeaderGateSeen = new com.termux.app.leader.LeaderGate.Seen();
+
+    /**
+     * Whether an app window (a Linux window or the Display) is in front on Terl's desktop: it may
+     * see Super itself, and keeps every stroke but the launcher's (AppWindowStrokes).
+     */
+    private boolean isAppWindowInFront() {
+        if (mTilingDesktop == null) return false;
+        com.termux.app.tiling.WindowKind front = mTilingDesktop.frontKind();
+        return front == com.termux.app.tiling.WindowKind.LINUX_APP
+            || front == com.termux.app.tiling.WindowKind.DISPLAY;
+    }
 
     /**
      * A key pressed under Super while the hint card shows ({@link com.termux.app.leader.SuperKeys}):
@@ -31916,11 +31964,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean offerLeaderGate(@NonNull KeyEvent event) {
         if (com.termux.app.terminal.TerminalKeyBindingResolver.swallowsUnboundLeaderChords()
             || mTermuxTerminalViewClient == null) return false;
+        // The Display's view may read a key before the activity does (its scancode workaround
+        // off) and ask here first: the activity's own pass over that same key asks nothing again.
+        if (mLeaderGateSeen.sameAs(event)) return false;
+        mLeaderGateSeen.note(event);
         mTermuxTerminalViewClient.trackLeaderHold(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (mLeaderGate.swallows(down, event.getKeyCode(), event.getRepeatCount())) return true;
         if (!down || event.getRepeatCount() > 0) return false;
-        boolean bound = mTermuxTerminalViewClient.consumeLauncherChord(event);
+        boolean bound = mTermuxTerminalViewClient.consumeLauncherChord(event, isAppWindowInFront());
         if (com.termux.app.leader.LeaderGate.decide(true, false, bound)
             != com.termux.app.leader.LeaderGate.Verdict.RUN) return false;
         mLeaderGate.ran(event.getKeyCode());
@@ -32233,18 +32285,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Puts an app on Home as an icon, from the app menu's Add to Home or the sheet's Add an app:
-     * the page in front when it has room, else the first that has, else a new page. A toast names
-     * the page, since it may not be the one on screen.
+     * the page in front when it has room, else the first that has, else a new page. Home turns to
+     * it, the icon pulses and a notice offers Undo.
      */
     private void addAppToHome(@NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
         if (mWidgetPaneController == null) return;
-        int page = mWidgetPaneController.addApp(entry);
+        // Under Terl the icon lands on Home, so Home comes forward first, whatever Workspace was.
+        if (mTilingDesktop != null) mTilingDesktop.home();
+        int page = mWidgetPaneController.addAppShowing(entry);
         if (page < 0) {
             Logger.logWarn(LOG_TAG, "Add to Home failed for " + entry.appRef.stableId());
-            return;
         }
-        com.termux.app.notice.AppNotice.confirm(this, R.drawable.ic_rl_home,
-            getString(R.string.home_app_added, page + 1));
     }
 
     /**
@@ -33768,12 +33819,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // pinned by the dock's row (dockDrop), never put on the page.
                 private final int[] dockAt = new int[2];
                 @Override public boolean isOverDock(float rawX, float rawY) {
+                    // Under Terl the dock is the control bar's App deck.
+                    if (isTerlDesktopOn()) return mControlBar != null && mControlBar.isOverDeck(rawX, rawY);
                     View dock = mSuggestionBarView;
                     if (dock == null || !dock.isShown()) return false;
                     int[] at = dockAt;
                     dock.getLocationOnScreen(at);
                     return rawX >= at[0] && rawX < at[0] + dock.getWidth()
                         && rawY >= at[1] && rawY < at[1] + dock.getHeight();
+                }
+                @Override public boolean dockTakesItems() {
+                    return !isTerlDesktopOn() || (mControlBar != null && mControlBar.deckTakes());
+                }
+                @Override public boolean dockAppends() {
+                    return isTerlDesktopOn();
+                }
+                @Override public boolean appendToDock(@NonNull com.termux.app.launcher.model.AppRef app) {
+                    return mControlBar != null && mControlBar.appendToDeck(app);
+                }
+                @Override public boolean dockDropPoint(@NonNull float[] outXy) {
+                    View dock = isTerlDesktopOn() ? (mControlBar == null ? null : mControlBar.view())
+                        : mSuggestionBarView;
+                    if (dock == null || !dock.isShown() || dock.getWidth() == 0) return false;
+                    int[] at = dockAt;
+                    dock.getLocationOnScreen(at);
+                    // The far end, mid-height: the slot after the last icon.
+                    outXy[0] = at[0] + dock.getWidth() - 1;
+                    outXy[1] = at[1] + dock.getHeight() / 2f;
+                    return true;
                 }
                 // The widget grid lives on the wall's Widgets page, and nowhere else.
                 @Override public boolean isWidgetSurfaceShowing() {
@@ -33912,7 +33985,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return terminalDressSource();
                 }
                 // A Home icon dragged onto the dock goes into its pinned row.
+                @Override public boolean multiPickOn() { return isTerlDesktopOn(); }
                 @Override @Nullable public com.termux.app.dock.DockDrop dockDrop() {
+                    if (isTerlDesktopOn()) return mControlBar == null ? null : mControlBar.dockDrop();
                     return mSuggestionBarView == null ? null : mSuggestionBarView.dockDrop();
                 }
                 @Override public void beginHomeFolderRename(@NonNull String name,
@@ -38915,62 +38990,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** The Home palette's actions that need the wall, and what it asks about Home floats. */
-    private final class PaletteHomeHost implements com.termux.app.terminal.CommandPaletteHomeHost {
-        @Override public int rowIndexOf(int window) {
-            return window;
-        }
-
-        @Override public void openTerminalHere() { openHomeFloatHere(); }
-
-        @Override public void goToTerminal() { openTerminalEntry(false); }
-
-        @Override public void minimiseAllFloats() {
-            if (mPaneController != null) mPaneController.minimiseAllHomeFloats();
-        }
-
-        @Override public void restoreFloats() {
-            if (mPaneController != null) mPaneController.restoreHomeFloats();
-        }
-
-        @Override public void addWidget() {
-            if (mWidgetPaneController == null || mPaneWallController == null) return;
-            mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
-            mWidgetPaneController.openPicker();
-        }
-
-        @Override public void restoreFloat(long windowId) {
-            com.termux.app.terminal.TerminalPaneController.Window window = homeFloatById(windowId);
-            if (window != null) showHomeFloat(window);
-        }
-
-        @Override public boolean isHomeFloat(long windowId) {
-            return homeFloatById(windowId) != null;
-        }
-
-        @Override public int homeFloatPage(long windowId) {
-            com.termux.app.terminal.TerminalPaneController.Window window = homeFloatById(windowId);
-            return window == null ? UNKNOWN_PAGE : window.homePage();
-        }
-
-        @Override public boolean isOnHome() { return mPages.isCommitted(com.termux.app.page.PageKind.HOME); }
-
-        @Override public boolean isKeyboardAlwaysOn() { return isHomeKeyboardAlwaysOn(); }
-
-        @Override public void lowerKeyboard() { mSheets.lowerHomePaletteKeyboard(); }
-
-        // The Search field opens the palette with the keyboard: up already, or raised
-        // by hand as the swipe up raises it (openHomePalette).
-        @Override public boolean isKeyboardUp() { return committedKeyboardVisible(); }
-
-        @Override public boolean raiseKeyboard() { return raiseKeyboardForField(); }
-    }
-
-    @Nullable
-    private com.termux.app.terminal.TerminalPaneController.Window homeFloatById(long windowId) {
-        return mPaneController == null ? null : mPaneController.homeFloatById(windowId);
-    }
-
     /** Collapse every window back to single panes (used when entering compatibility mode). */
     public void collapseAllSplits() {
         if (mPaneController == null) return;
@@ -39301,11 +39320,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                 return mPaneWallController.lendDisplayWindow();
                             }
                             @Override public void focus(boolean focused) {
+                                // The keyboard stays as it was across a focus change between
+                                // windows, typing through the focused window's route.
                                 if (focused) {
+                                    boolean launcherUp = mInAppKeyboard != null && mInAppKeyboard.isVisible()
+                                        && !mTouchpad.isDisplayTouchpadFrame();
                                     mDisplayPages.attach();
+                                    if (com.termux.app.x11.DisplayKeyboardCarry.phoneTakesOver(launcherUp,
+                                            mDisplayKeys.displayTakesSystemKeyboard())) {
+                                        mDisplayKeys.applyDisplaySystemKeyboard(true);
+                                    }
                                 } else {
+                                    boolean phoneUp = mDisplayKeys.isDisplaySystemKeyboardUp() && isImeVisible();
                                     mDisplayPages.releaseFocus();
                                     restoreInAppKeyboardTypingClaim();
+                                    if (com.termux.app.x11.DisplayKeyboardCarry.launcherTakesOver(phoneUp,
+                                            mTilingDesktop != null && mTilingDesktop.frontKind() != null,
+                                            mInAppKeyboard != null && mInAppKeyboard.isEnabled())) {
+                                        mDisplayKeys.hideDisplaySystemKeyboard();
+                                        mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard
+                                            .TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+                                    }
                                 }
                             }
                             @Override public void parked() {
@@ -39354,6 +39389,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }));
         mControlBar.setTintSource(this::controlBarTint);
+        // The App deck is the dock: a pinned app lifted off it goes to Home or the targets.
+        mControlBar.setDeckHost(mDeckHost);
         // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
         mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
             @Override public boolean on() {
@@ -40027,12 +40064,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The command palette as the control bar's search opens it (#435; Terl decisions 2026-11-28):
-     * its Terl host installed, so it lists the desktop's apps and opens them as the desktop does.
+     * The command palette, as the control bar's search and every other door opens it (#435; Terl
+     * decisions 2026-11-28): its place host installed, so it lists the apps and opens them as the
+     * desktop (or v1's wall) does.
      */
     @NonNull
     private com.termux.app.terminal.TerminalCommandPaletteController barPalette() {
-        // Its Terl host is installed when the palette is built (newPaletteTerlHost).
+        // Its place host is installed when the palette is built (newPaletteTerlHost).
         return mSheets.getCommandPaletteController();
     }
 
@@ -40098,8 +40136,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** What the palette asks of the Terl desktop when the control bar's search opens it. */
-    private final class BarPaletteHost implements com.termux.app.terminal.CommandPaletteTerlHost {
+    /**
+     * v1's jump rows: a row per window of the current session, a Home float jumping to its page
+     * and restoring there, any other window by its place in the row.
+     */
+    @NonNull
+    private List<com.termux.app.terminal.CommandPaletteTerlHost.Window> v1PaletteWindows() {
+        List<com.termux.app.terminal.CommandPaletteTerlHost.Window> out = new ArrayList<>();
+        if (mPaneController == null) return out;
+        for (com.termux.app.terminal.SessionBrowserModel.Session session : getSessionBrowserSessions()) {
+            if (!session.current) continue;
+            for (com.termux.app.terminal.SessionBrowserModel.Window window : session.windows) {
+                int number = window.index + 1;
+                String title = window.label != null ? window.label
+                    : getString(R.string.palette_jump_window_unnamed, number);
+                com.termux.app.terminal.TerminalPaneController.Window home =
+                    mPaneController.homeFloatById(window.id);
+                out.add(home != null
+                    ? com.termux.app.terminal.CommandPaletteTerlHost.Window.ofHomeFloat(
+                        window.id, title, home.homePage())
+                    : com.termux.app.terminal.CommandPaletteTerlHost.Window.ofSession(
+                        window.id, title, number, window.current, window.index));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * What the palette asks of the place it opens over: the Terl desktop and its control bar, or
+     * v1's wall when Terl is off (no bar: the palette stands on its own glass).
+     */
+    private final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTerlHost {
         @Override public boolean windowOpen(@NonNull com.termux.app.launcher.AppOpen.Target target,
                                             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
             return desktopWindowOpen(target, entry);
@@ -40122,8 +40189,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.terminal.CommandPaletteDoor.Front front() {
-            com.termux.app.tiling.WindowKind kind =
-                mTilingDesktop == null ? null : mTilingDesktop.frontKind();
+            if (mTilingDesktop == null) return wallFront();
+            com.termux.app.tiling.WindowKind kind = mTilingDesktop.frontKind();
             if (kind == com.termux.app.tiling.WindowKind.SHELL)
                 return com.termux.app.terminal.CommandPaletteDoor.Front.TERMINAL;
             if (kind == com.termux.app.tiling.WindowKind.DISPLAY)
@@ -40145,6 +40212,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean barHoldsPalette() {
             return mControlBar != null && mControlBar.holdsPalette();
+        }
+
+        @Override public float rowsOverBarTopOnScreen() {
+            return mTilingDesktop == null ? Float.NaN : mTilingDesktop.foldTabsTopOnScreen();
         }
 
         @Override public void setBarPalette(float px) {
@@ -40215,11 +40286,65 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (target != null) KeyboardUtils.hideSoftKeyboard(TermuxActivity.this, target);
                 return;
             }
-            mSheets.lowerHomePaletteKeyboard();
+            mSheets.lowerPaletteKeyboard();
+        }
+
+        @Override public boolean homeInFront() {
+            // Under Terl the wall is Home's pages alone: Home is in front with no Workspace over it.
+            return mTilingDesktop != null ? !mTilingDesktop.isWorkspaceInFront()
+                : mPages.isCommitted(com.termux.app.page.PageKind.HOME);
+        }
+
+        @Override public void openTerminalHere() { openHomeFloatHere(); }
+
+        @Override public void goToTerminal() { openTerminalEntry(false); }
+
+        @Override public void minimiseAllFloats() {
+            if (mPaneController != null) mPaneController.minimiseAllHomeFloats();
+        }
+
+        @Override public void restoreFloats() {
+            if (mPaneController != null) mPaneController.restoreHomeFloats();
+        }
+
+        @Override public void addWidget() {
+            if (mWidgetPaneController == null) return;
+            // Under Terl Home is the desktop's place, brought forward over any Workspace; on v1
+            // it is the wall's Home page.
+            if (mTilingDesktop != null) mTilingDesktop.home();
+            else if (mPaneWallController != null) mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
+            else return;
+            mWidgetPaneController.openPicker();
+        }
+
+        @NonNull @Override public List<Window> windows() {
+            if (mTilingDesktop == null) return v1PaletteWindows();
+            com.termux.app.tiling.TilingStack stack = mTilingDesktop.snapshot();
+            long focused = mTilingDesktop.frontFocusedWindowId();
+            List<Window> out = new ArrayList<>();
+            for (int number = 1; number <= stack.workspaceCount(); number++) {
+                com.termux.app.tiling.TilingWorkspace workspace = stack.workspace(number);
+                if (workspace == null) continue;
+                for (com.termux.app.tiling.TilingWindow window : workspace.windows())
+                    out.add(new Window(window.id(), paletteWindowTitle(window), number,
+                        window.id() == focused));
+            }
+            return out;
+        }
+
+        @Override public void focusWindow(long id) {
+            if (mTilingDesktop != null) mTilingDesktop.focusWindow(id);
+        }
+
+        @Override public void restoreFloat(long id) {
+            com.termux.app.terminal.TerminalPaneController.Window window =
+                mPaneController == null ? null : mPaneController.homeFloatById(id);
+            if (window != null) showHomeFloat(window);
         }
 
         @Nullable @Override public Material material() {
-            if (mPreferences == null || mChrome == null) return null;
+            // Off Terl the palette wears v1's glass: the keyboard's.
+            if (mTilingDesktop == null || mPreferences == null || mChrome == null) return null;
             // A sheet: Global's material at the Look's Opacity and Blur, with the sheets' floor
             // (ADR 0031 section 2), as terlGlass dresses the other Terl sheets.
             com.termux.app.look.TerlLookStore looks = terlLooks();
@@ -40238,6 +40363,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return new Material(mChrome.glass().tintBase(spec.tintStrengthPercent),
                 com.termux.app.chrome.ChromePolicy.dockGlassBaseAlpha(opacity / 100f), blurDp, corners);
+        }
+    }
+
+    /**
+     * The kind of page in front of v1's wall, as the palette cares: the Terminal and a focused Home
+     * float are terminals, the Display page the Display.
+     */
+    @NonNull
+    private com.termux.app.terminal.CommandPaletteDoor.Front wallFront() {
+        if (mPages.isCommitted(com.termux.app.page.PageKind.TERMINAL))
+            return com.termux.app.terminal.CommandPaletteDoor.Front.TERMINAL;
+        if (mPages.isCommitted(com.termux.app.page.PageKind.DISPLAY))
+            return com.termux.app.terminal.CommandPaletteDoor.Front.DISPLAY;
+        if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) && mPaneController != null
+            && mPaneController.focusedHomeFloat() != null)
+            return com.termux.app.terminal.CommandPaletteDoor.Front.TERMINAL;
+        return com.termux.app.terminal.CommandPaletteDoor.Front.OTHER;
+    }
+
+    /** A window's name in the palette's jump rows: its own, a shell's title, else its kind's. */
+    @NonNull
+    private String paletteWindowTitle(@NonNull com.termux.app.tiling.TilingWindow window) {
+        String name = window.name();
+        if ((name == null || name.isEmpty()) && window.kind() == com.termux.app.tiling.WindowKind.SHELL
+            && mTilingDesktop != null) name = mTilingDesktop.shellTitle(window.id());
+        if (name != null && !name.isEmpty()) return name;
+        switch (window.kind()) {
+            case SHELL: return getString(R.string.palette_window_shell);
+            case DISPLAY: return getString(R.string.palette_window_display);
+            case LINUX_APP: return getString(R.string.palette_window_linux_app);
+            default: return getString(R.string.palette_window_assistant);
         }
     }
 
@@ -40461,6 +40617,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (item instanceof com.termux.app.launcher.model.PinnedAppItem
                 && apps.findByRef(((com.termux.app.launcher.model.PinnedAppItem) item).appRef) == null)
                 return true;
+            // A folder's tile previews its apps: one it cannot show yet waits too.
+            if (item instanceof com.termux.app.launcher.model.PinnedFolderItem) {
+                for (com.termux.app.launcher.model.PinnedAppItem member
+                        : ((com.termux.app.launcher.model.PinnedFolderItem) item).apps) {
+                    if (member != null && apps.findByRef(member.appRef) == null) return true;
+                }
+            }
         }
         return false;
     }
@@ -40519,9 +40682,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             List<com.termux.app.controlbar.ControlBarView.PinnedApp> apps = new ArrayList<>();
             com.termux.app.launcher.data.LauncherAppDataProvider provider =
                 com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
-            // Apps only: a folder opens from the dock's own row, which this tracer does not draw.
+            // A dock folder is a tile of its first apps; the bar opens it through the deck host.
             for (com.termux.app.launcher.model.PinnedItem item : com.termux.app.launcher.data
                     .LauncherConfigRepository.getInstance(TermuxActivity.this).loadPinnedItems()) {
+                if (item instanceof com.termux.app.launcher.model.PinnedFolderItem) {
+                    com.termux.app.controlbar.ControlBarView.PinnedApp tile =
+                        com.termux.app.controlbar.DeckFolderTile.pin(
+                            (com.termux.app.launcher.model.PinnedFolderItem) item, provider,
+                            controlBarInk(), getString(R.string.home_folder_default_name));
+                    if (tile == null) continue;
+                    mControlBarPinned.add(null);
+                    apps.add(tile);
+                    continue;
+                }
                 if (!(item instanceof com.termux.app.launcher.model.PinnedAppItem)) continue;
                 com.termux.app.launcher.model.LauncherAppEntry entry =
                     provider.findByRef(((com.termux.app.launcher.model.PinnedAppItem) item).appRef);
@@ -40535,7 +40708,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openPinnedApp(int index) {
-            if (index < 0 || index >= mControlBarPinned.size()) return;
+            if (index < 0 || index >= mControlBarPinned.size() || mControlBarPinned.get(index) == null) return;
             // As the bar's search opens a result: Terminal goes to the terminal open (a new one only
             // when there is none), a Linux app to its window; round 4: every tap opened a Workspace.
             if (mTilingDesktop != null) {
@@ -40547,13 +40720,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void holdPinnedApp(int index, @NonNull View anchor) {
-            if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null) return;
+            if (index < 0 || index >= mControlBarPinned.size() || mSuggestionBarView == null
+                || mControlBarPinned.get(index) == null) return;
             mSuggestionBarView.showAppMenuFor(anchor, mControlBarPinned.get(index));
         }
 
         @Override public void openSearch() {
             // A second tap puts it away, as the prototype's search does.
-            barPalette().toggleFromBar();
+            barPalette().toggle();
         }
 
         @Override public void openDrawer() {
@@ -40998,6 +41172,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                     .HideReason.USER_EVENT);
             }
+        }
+
+        @Override public void onHomeFloatFocusHandedOver() {
+            // Another window of the desktop took the focus: the keyboard stays as it was.
+            refreshExtraKeySet(true);
         }
 
         @Override public void onHomeFloatTurnedAway() {
@@ -41664,7 +41843,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop == null) return false;
             // The two tools only the activity can run: the bar's search and edit mode (#439).
             if (LauncherToolRegistry.TOOL_BAR_SEARCH.equals(toolName)) {
-                if (mControlBar != null) barPalette().toggleFromBar();
+                barPalette().toggle();
                 return true;
             }
             if (LauncherToolRegistry.TOOL_EDIT_MODE_OPEN.equals(toolName)) {
@@ -41895,9 +42074,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void showCommandPalette() {
             // The run hears the open from the palette's own funnel
             // (setCommandPaletteInterceptorActive), whichever way it was asked for.
-            // Opened on a Home page, the palette shows the Home set.
-            com.termux.app.terminal.TerminalCommandPalette.show(getCommandPaletteController(),
-                mSheets.paletteContextHere());
+            getCommandPaletteController().toggle();
         }
 
         @Override public void showPageSwitcher() {

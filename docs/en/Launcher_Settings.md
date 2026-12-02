@@ -4,7 +4,7 @@ This page lists every top-level row in Settings, in the order they appear, with 
 holds and a link to the page that explains it.
 
 Open Settings by holding a corner of the terminal and tapping the cog, by long-pressing the
-terminal and choosing **Settings**, from **Settings** in the command palette on Home, or from the
+terminal and choosing **Settings**, from **Settings** in the command palette, or from the
 **Settings** shortcut on the app icon in another launcher. **Search settings** at the top finds any
 setting inside every page, so `fonts`, `ligatures` or `Shizuku` lead straight to the right place.
 Search also finds the settings that live in the Appearance editor (theme, wallpaper, icon size,

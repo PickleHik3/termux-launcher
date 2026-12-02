@@ -3519,6 +3519,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (!mDestroyed) render();
     }
 
+    /**
+     * The top, in screen px, of the folded window tabs (#487) standing over the bar and the
+     * keyboard in the Workspace in front; NaN when none shows (Home in front, keyboard down).
+     */
+    public float foldTabsTopOnScreen() {
+        if (mDestroyed || !isWorkspaceInFront() || !mView.hasPage(currentLevel())) return Float.NaN;
+        return mView.pageAt(currentLevel()).foldTabsTopOnScreen(mFoldTabsAt);
+    }
+
+    /** {@link #foldTabsTopOnScreen}'s scratch. */
+    private final int[] mFoldTabsAt = new int[2];
+
     /** The keyboard's height the running move travels over, px; 0 at rest. */
     private int mKeyboardMoveTravelPx;
 
@@ -3708,6 +3720,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
             if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
                 if (focusedFloat != hosted) panes.focusHomeFloat(hosted);
+            } else if (oursFocused && window != null) {
+                // Another window takes the focus: the keyboard stays as it is and types there.
+                panes.handHomeFloatFocusToWindow();
             } else if (oursFocused) {
                 panes.releaseHomeFloatFocus();
             }

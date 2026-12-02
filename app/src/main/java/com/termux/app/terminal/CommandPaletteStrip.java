@@ -11,42 +11,39 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Which rows the keycap strip under the search box offers: the rows run from the palette most,
- * by decayed usage, whatever they are (an action, an app, a contact), then the default actions
- * for any slot usage leaves empty.
+ * Which rows the empty query's tiles offer: the rows run from the palette most, by decayed usage,
+ * whatever they are (an action, an app, a contact), then the default actions for any slot usage
+ * leaves empty, with All apps among them.
  *
  * <p>Pure, like {@link CommandPaletteRanking}: the controller supplies the usage snapshot taken
  * when the palette opened and says which keys it can still turn into a row (an installed app, a
- * contact in the loaded cache, an enabled action), then resolves the answer into entries, labels
- * and icons. Because the snapshot is fixed for the show, the strip never reshuffles under the
- * user; it only fills in when a cold cache lands.
+ * contact in the loaded cache, an enabled action), then resolves the answer into rows. Because the
+ * snapshot is fixed for the show, the tiles never reshuffle under the user; they only fill in when
+ * a cold cache lands.
  */
 final class CommandPaletteStrip {
 
     /**
-     * Tools the strip never offers. A "search" chip under a search box reads as the box itself;
-     * scrollback search stays one query away in the palette. Home's jump rows name a window by
-     * its index or id, which no longer means the same window by the next show.
+     * Tools the tiles never offer. A "search" tile under a search box reads as the box itself;
+     * scrollback search stays one query away in the palette. A window's jump row names it by its
+     * index or id, which no longer means the same window by the next show.
      */
     static final Set<String> EXCLUDED_TOOLS = Collections.unmodifiableSet(new HashSet<>(
         java.util.Arrays.asList(LauncherToolRegistry.TOOL_TERMINAL_SEARCH_SCROLLBACK,
-            LauncherToolRegistry.TOOL_WINDOW_SELECT, CommandPaletteHomeSet.TOOL_RESTORE_FLOAT)));
-
-    /** Longest argument value used as a chip label as it stands; anything longer uses the title. */
-    private static final int MAX_VALUE_LABEL = 12;
+            LauncherToolRegistry.TOOL_WINDOW_SELECT, CommandPalettePlaceRows.TOOL_FOCUS_WINDOW,
+            CommandPalettePlaceRows.TOOL_RESTORE_FLOAT)));
 
     private CommandPaletteStrip() {
     }
 
     /**
-     * The strip's row keys, best first: keys with usage by decayed score (the key itself breaking
+     * The most-used row keys, best first: keys with usage by decayed score (the key itself breaking
      * a tie, so the order is stable), then {@code fallbacks} in their order, each identity at most
      * once, excluded tools and keys {@code resolvable} rejects skipped, at most {@code limit}.
      *
@@ -78,7 +75,7 @@ final class CommandPaletteStrip {
     }
 
     /**
-     * The tile grid's rows for an empty query under the control bar: {@link #pickKeys the most-used
+     * The tile grid's rows for an empty query: {@link #pickKeys the most-used
      * rows} (actions, apps, contacts, by decayed use), and {@code required} (All apps) as one tile
      * among them. Used, it stands where its use ranks it; unused, it leads (a new install's grid
      * opens on it), so the grid never loses it and never grows past {@code limit}.
@@ -124,8 +121,8 @@ final class CommandPaletteStrip {
     }
 
     /**
-     * What makes two keys the same chip. A contact row's key carries the number its search matched,
-     * so one contact found by name and by number is two keys; the strip names it once.
+     * What makes two keys the same tile. A contact row's key carries the number its search matched,
+     * so one contact found by name and by number is two keys; the tiles name it once.
      */
     @NonNull
     static String identityOf(@NonNull String key) {
@@ -133,44 +130,5 @@ final class CommandPaletteStrip {
         JSONObject arguments = argumentsOf(key);
         String lookupKey = arguments == null ? "" : arguments.optString("lookup_key", "");
         return lookupKey.isEmpty() ? key : LauncherToolRegistry.TOOL_CONTACT_OPEN + " " + lookupKey;
-    }
-
-    /**
-     * An action chip's label. A row that supplies its own argument is named by it, so the three
-     * keyboard types read split, docked and floating rather than "set" three times: a short plain
-     * word as it stands, otherwise the row's title without its marker or its prefix
-     * ({@code Layout: Dvorak} reads Dvorak). A bare tool takes {@code bareLabel}.
-     */
-    @NonNull
-    static String actionLabel(@NonNull CommandPaletteFilter.Entry entry,
-                              @NonNull String bareLabel) {
-        JSONObject arguments = entry.arguments;
-        if (arguments == null || arguments.length() == 0) return bareLabel;
-        if (arguments.length() == 1) {
-            Iterator<String> names = arguments.keys();
-            Object value = arguments.opt(names.next());
-            if (value instanceof String && isPlainWord((String) value)) return (String) value;
-        }
-        String title = entry.title;
-        int marker = title.indexOf(" · ");
-        if (marker > 0) title = title.substring(0, marker);
-        int colon = title.indexOf(": ");
-        if (colon > 0 && colon + 2 < title.length()) title = title.substring(colon + 2);
-        return title.trim().isEmpty() ? bareLabel : title.trim();
-    }
-
-    /** A contact chip's label: the first name, or the whole name when it has no first word. */
-    @NonNull
-    static String firstName(@NonNull String name) {
-        String trimmed = name.trim();
-        int space = trimmed.indexOf(' ');
-        return space > 0 ? trimmed.substring(0, space) : trimmed;
-    }
-
-    private static boolean isPlainWord(@NonNull String value) {
-        if (value.isEmpty() || value.length() > MAX_VALUE_LABEL) return false;
-        for (int i = 0; i < value.length(); i++)
-            if (!Character.isLetter(value.charAt(i))) return false;
-        return true;
     }
 }

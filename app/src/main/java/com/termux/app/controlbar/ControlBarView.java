@@ -35,6 +35,9 @@ import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckBead;
 import com.termux.app.launcher.notifications.NotificationDots;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
+import com.termux.app.dock.DockDrop;
+import com.termux.app.dock.DockDropPolicy;
+import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.tiling.WindowKind;
 
@@ -75,6 +78,56 @@ public final class ControlBarView extends View {
         /** A hold on pinned app {@code index}, whose cell is {@code cell} in the bar: its notifications and actions. */
         default void onPinnedAppHeld(int index, @NonNull Rect cell) {
         }
+
+        /**
+         * The held pinned app {@code index} moved past the lift distance: it is lifted off the
+         * deck as {@code picture}, {@code sizePx} square, its corner at ({@code dx}, {@code dy})
+         * from the finger at ({@code rawX}, {@code rawY}). False when it could not be, and the
+         * finger is spent.
+         */
+        default boolean onPinnedAppLift(int index, @NonNull Drawable picture, int sizePx, float dx,
+                                        float dy, float rawX, float rawY) {
+            return false;
+        }
+
+        /** The finger carrying a lifted pinned app is at ({@code rawX}, {@code rawY}) on screen. */
+        default void onPinnedAppCarry(float rawX, float rawY) {
+        }
+
+        /** The finger carrying a lifted pinned app let go there, or was cancelled. */
+        default void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
+        }
+
+        /**
+         * {@code app}, carried in from Home or the drawer, was let go over the deck: it is pinned
+         * at index {@code at} of the pins. False when it was not (it is pinned already).
+         */
+        default boolean onDeckInsert(@NonNull AppRef app, int at) {
+            return false;
+        }
+
+        /**
+         * {@code app}, carried in from Home or the drawer, rested on pin {@code into} and was let go
+         * there: it goes into that pin as a folder. False when it did not.
+         */
+        default boolean onDeckMerge(@NonNull AppRef app, int into) {
+            return false;
+        }
+
+        /**
+         * A screen reader's action on pin {@code index}, a pinned app or a folder:
+         * {@link #PIN_MOVE_LEFT}, {@link #PIN_MOVE_RIGHT}, {@link #PIN_MOVE_HOME} or
+         * {@link #PIN_REMOVE}. True when it was done.
+         */
+        default boolean onPinAction(int index, int action) {
+            return false;
+        }
+
+        /** The pin's actions for {@link #onPinAction}. */
+        int PIN_MOVE_LEFT = 0;
+        int PIN_MOVE_RIGHT = 1;
+        int PIN_MOVE_HOME = 2;
+        int PIN_REMOVE = 3;
 
         /**
          * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
@@ -218,6 +271,8 @@ public final class ControlBarView extends View {
         @Nullable public final String packageName;
         /** The app's catalogue entry, which the App deck's art is rendered from; null draws {@link #icon}. */
         @Nullable public final LauncherAppEntry entry;
+        /** The dock folder this tile opens, its {@link #icon} the folder's preview; null for an app. */
+        @Nullable public final String folderId;
 
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label) {
             this(icon, label, null);
@@ -230,13 +285,29 @@ public final class ControlBarView extends View {
 
         public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
                          @Nullable String packageName, @Nullable LauncherAppEntry entry) {
+            this(icon, label, packageName, entry, null);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName, @Nullable LauncherAppEntry entry,
+                         @Nullable String folderId) {
             this.icon = icon;
             this.label = label;
             this.packageName = packageName;
             this.entry = entry;
+            this.folderId = folderId;
+        }
+
+        /** The key the pin store knows this pin by ({@link DeckPins#key}); null when unknown. */
+        @Nullable
+        public String key() {
+            if (folderId != null) return DeckPins.folderKey(folderId);
+            return entry != null ? entry.appRef.stableId() : null;
         }
     }
 
+    /** How much a pin armed to take a carried app as a folder grows. */
+    static final float ARMED_SCALE = 1.14f;
     static final float BADGE_HEIGHT_DP = 32f;
     static final float BADGE_ICON_DP = 17f;
     static final float MARK_GAP_DP = 2f;
@@ -418,6 +489,43 @@ public final class ControlBarView extends View {
     private boolean mPaging;
     private float mPageStartX;
     private long mDownTime;
+    // An app carried over the deck (Terl's dock): one from Home or the drawer, or a lifted pin.
+    @NonNull private final DeckDropModel mDrop = new DeckDropModel();
+    /** A pinned app was held (its menu is up) and the finger stays down: a move lifts it. */
+    private boolean mPinHeld;
+    /** The held app (absolute index) was lifted and rides the finger. */
+    private boolean mPinLifting;
+    /** The finger that carries a lifted pin, and a second one swiping the deck's page meanwhile. */
+    private int mCarryPointer = -1;
+    private int mTurnPointer = -1;
+    private float mTurnDownX;
+    private long mTurnDownTime;
+    /** The carrying finger lifted before the other: the rest of the stream does nothing. */
+    private boolean mSwallowStream;
+    private int mHeldPin = -1;
+    /** The lifted pin (absolute index), hidden in its slot while it is carried; -1 for none. */
+    private int mLiftSource = -1;
+    /** The carried icon is over the deck now, its gap open. */
+    private boolean mDropOver;
+    @NonNull private final int[] mDropAt = new int[2];
+    /** Each pin's sideways shift around the gap, in px: now, and the slide's ends. Grown, never shrunk. */
+    @NonNull private float[] mShift = new float[0];
+    @NonNull private float[] mShiftFrom = new float[0];
+    @NonNull private float[] mShiftTo = new float[0];
+    @Nullable private ValueAnimator mShiftAnimator;
+    /** Which end of the deck the carried icon rests at (-1, +1) or 0, and where, in px. */
+    private int mEdgeDir;
+    private float mEdgeX;
+    @NonNull private final Runnable mEdgeTurn = this::turnCarriedPage;
+    @NonNull private final Runnable mPartTick = this::partTick;
+    /**
+     * The pinned apps' run where there is no deck (one row over the keyboard, the rail): with more
+     * pins than fit, its last cell turns to the next apps ({@link #mRunMore}), a page at a time.
+     */
+    private int mRunPage;
+    private int mRunPages = 1;
+    @NonNull private final RectF mRunMore = new RectF();
+    @Nullable private Drawable mRunMoreIcon;
     /** The app pressed (absolute index), or -1, and its scale now. */
     private int mPressIndex = -1;
     private float mPressScale = 1f;
@@ -485,6 +593,8 @@ public final class ControlBarView extends View {
      * focused one (developer decision, pong round 4); a tap does nothing, a hold opens Overview.
      */
     private static final int TOUCH_MARK_ROW = 7;
+    /** The run's next-apps cell (one row or the rail, with more pins than fit). */
+    private static final int TOUCH_RUN_MORE = 8;
     private int mTouch = TOUCH_NONE;
     private int mTouchIndex = -1;
     /** A mark's hold ran (#425): its menu opened, and a move now carries the mark. */
@@ -521,6 +631,7 @@ public final class ControlBarView extends View {
         mToolIcons.put(ControlBarTool.SPLIT, icon(R.drawable.ic_ms_splitscreen));
         mToolIcons.put(ControlBarTool.NEW_TERMINAL, icon(R.drawable.ic_assistant_add));
         mToolIcons.put(ControlBarTool.WINDOW_MENU, icon(R.drawable.ic_ms_more_horiz));
+        mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
         mToolIcons.put(ControlBarTool.MOUSE_MODE, icon(R.drawable.ic_ms_mouse));
         // Placeholder until the four-arrow navigation glyph is drawn.
         mToolIcons.put(ControlBarTool.NAVIGATION, icon(R.drawable.ic_ms_open_with));
@@ -587,6 +698,8 @@ public final class ControlBarView extends View {
                 }
             }
         });
+        // An app carried out of the drawer is Home's; the bar passes its points on (DeckDragRelay).
+        setOnDragListener(new DeckDragRelay());
     }
 
     @Nullable
@@ -843,6 +956,8 @@ public final class ControlBarView extends View {
 
     /** Home's pinned apps, in order; the view keeps these icon instances. */
     public void setPinnedApps(@NonNull List<PinnedApp> apps) {
+        // An icon from outside over the deck starts its gap again on the new pins at its next move.
+        if (mDrop.active() && mLiftSource < 0) endDrop();
         mPinned = new ArrayList<>(apps);
         mArtFeed.setApps(mPinned);
         askBead();
@@ -851,7 +966,7 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    /** How many pinned apps the bar holds, for tests. */
+    /** How many pins the bar holds, apps and folders. */
     int pinnedAppCount() {
         return mPinned.size();
     }
@@ -1382,6 +1497,8 @@ public final class ControlBarView extends View {
         mToolCells.clear();
         mToolOrder.clear();
         mPinnedCells.clear();
+        mRunMore.setEmpty();
+        mRunPages = 1;
         mBadge.setEmpty();
         mReading.setEmpty();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
@@ -1780,9 +1897,26 @@ public final class ControlBarView extends View {
                     if (rows.tools.get(j) != ControlBarTool.PINNED_APPS) later++;
                 }
                 float limit = to - later * (tool + gap);
-                for (int i = 0; i < mPinned.size() && at + tool <= limit + gap / 2f; i++) {
+                int fit = 0;
+                for (float probe = at; fit < mPinned.size() && probe + tool <= limit + gap / 2f;
+                     probe += tool + gap) {
+                    fit++;
+                }
+                // More pins than fit: the last cell turns to the next apps, so none is out of reach.
+                int perRun = RunPages.perPage(fit, mPinned.size());
+                mRunPages = RunPages.pageCount(fit, mPinned.size());
+                if (mRunPage >= mRunPages) mRunPage = 0;
+                mPinnedFirst = mRunPage * perRun;
+                int shown = Math.min(perRun, mPinned.size() - mPinnedFirst);
+                float first = at;
+                for (int i = 0; i < shown; i++) {
                     mPinnedCells.add(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, at, at + tool));
                     at += tool + gap;
+                }
+                if (mRunPages > 1) {
+                    float moreAt = first + perRun * (tool + gap);
+                    mRunMore.set(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, moreAt, moreAt + tool));
+                    at = moreAt + tool + gap;
                 }
                 continue;
             }
@@ -1905,11 +2039,21 @@ public final class ControlBarView extends View {
             readingRestT());
         if (mDeckShown) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
-            mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
+            int armed = mDrop.armed();
+            if (armed >= 0) {
+                // A pin armed to take the carried app as a folder grows, as Home's icon does.
+                mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, armed, ARMED_SCALE);
+            } else {
+                mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
+            }
         }
         drawWorkspaceCapsule(canvas, mWorkspaceLeft);
         drawWorkspaceCapsule(canvas, mWorkspaceRight);
-        mTools.draw(canvas, mLitTool, mPinned, mDotPackages, !mDeckShown);
+        mTools.draw(canvas, mLitTool, mPinned, mPinnedFirst, mDotPackages, !mDeckShown);
+        if (!mRunMore.isEmpty()) {
+            mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
+        }
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
     }
 
@@ -1999,8 +2143,21 @@ public final class ControlBarView extends View {
             }
             return true;
         }
+        if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            if (mSwallowStream) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    mSwallowStream = false;
+                }
+                return true;
+            }
+            if (mPinLifting && carryPointers(event)) return true;
+        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                mSwallowStream = false;
+                mCarryPointer = event.getPointerId(0);
+                mTurnPointer = -1;
                 mDownX = x;
                 mDownY = y;
                 mTouch = TOUCH_NONE;
@@ -2008,6 +2165,10 @@ public final class ControlBarView extends View {
                 mGesture.down(x, y);
                 mMarkHeld = false;
                 endCarry();
+                if (mPinLifting) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
+                mPinHeld = false;
+                mPinLifting = false;
+                mHeldPin = -1;
                 mAzUp = false;
                 mReplyArmed = false;
                 mReplyChecked = false;
@@ -2048,6 +2209,8 @@ public final class ControlBarView extends View {
                     } else {
                         postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                     }
+                } else if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) {
+                    mTouch = TOUCH_RUN_MORE;
                 } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
                     mTouch = TOUCH_PINNED;
                     int pinned = mPinnedFirst + mTouchIndex;
@@ -2074,6 +2237,11 @@ public final class ControlBarView extends View {
             case MotionEvent.ACTION_MOVE:
                 if (mJoyUp) {
                     joystickMove(event);
+                    return true;
+                }
+                // A held pinned app's finger lifts it past the lift distance, then carries it.
+                if (mPinHeld) {
+                    pinHeldMove(event, x, y);
                     return true;
                 }
                 // The four-arrow button keeps its finger until it lifts (tap or flick) or holds.
@@ -2192,6 +2360,16 @@ public final class ControlBarView extends View {
                 removeCallbacks(mThumbHold);
                 pressOut();
                 mReplyArmed = false;
+                if (mPinHeld) {
+                    // A hold without a move leaves the menu up; a lifted app goes where it is let go.
+                    mPinHeld = false;
+                    mTouch = TOUCH_NONE;
+                    if (mPinLifting) {
+                        mPinLifting = false;
+                        mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), false);
+                    }
+                    return true;
+                }
                 if (mJoyUp) {
                     stopJoystick();
                     mTouch = TOUCH_NONE;
@@ -2247,6 +2425,9 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onTool(mToolOrder.get(index));
+                } else if (touch == TOUCH_RUN_MORE) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    nextRunPage();
                 } else if (touch == TOUCH_PINNED) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onPinnedApp(mPinnedFirst + index);
@@ -2264,6 +2445,11 @@ public final class ControlBarView extends View {
                 removeCallbacks(mHold);
                 removeCallbacks(mThumbHold);
                 mReplyArmed = false;
+                mPinHeld = false;
+                if (mPinLifting) {
+                    mPinLifting = false;
+                    mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
+                }
                 if (mJoyUp) {
                     stopJoystick();
                     mListener.onJoystickCancel();
@@ -2371,6 +2557,9 @@ public final class ControlBarView extends View {
         int index = mTouchIndex;
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        // On the deck the finger stays the icon's: a move past the lift distance lifts it.
+        mPinHeld = mDeckShown && mPinnedFirst + index < mPinned.size();
+        mHeldPin = mPinnedFirst + index;
         RectF cell = mPinnedCells.get(index);
         int top = Math.round(contentTopPx());
         mListener.onPinnedAppHeld(mPinnedFirst + index, new Rect(Math.round(cell.left),
@@ -2481,6 +2670,10 @@ public final class ControlBarView extends View {
     protected void onDetachedFromWindow() {
         landMorph();
         removeCallbacks(mHold);
+        if (mPinLifting) mListener.onPinnedAppCarryEnd(0f, 0f, true);
+        mPinHeld = false;
+        mPinLifting = false;
+        endDrop();
         mSystemWatch.stop();
         if (mPressAnimator != null) mPressAnimator.cancel();
         stopPageAnimation();
@@ -2519,11 +2712,417 @@ public final class ControlBarView extends View {
         return mDeckShown && mReflections;
     }
 
+    // ---- an app carried over the deck (Terl's dock) ------------------------------------------------
+
+    /**
+     * The deck as a place to put down an app carried in from Home or the drawer, and the place a
+     * lifted pin moves along: {@link DeckDropModel} says where the icons stand and where it lands.
+     */
+    @NonNull
+    DockDrop dockDrop() {
+        return mDockDrop;
+    }
+
+    @NonNull private final DockDrop mDockDrop = new DockDrop() {
+        @Override public boolean hoverApp(float rawX, float rawY) {
+            return deckHover(rawX, rawY);
+        }
+
+        @Override public void leave() {
+            deckLeave();
+        }
+
+        @Override public boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
+            if (mLiftSource >= 0 || !deckHover(rawX, rawY)) return false;
+            int at = mDrop.release();
+            int into = mDrop.mergeTarget();
+            // The icons stand where the new pin leaves them: no slide back first.
+            endDrop();
+            if (into >= 0) return mListener.onDeckMerge(app, into);
+            return at >= 0 && mListener.onDeckInsert(app, at);
+        }
+    };
+
+    /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
+    boolean deckTakes() {
+        return mDeckShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0 && isShown();
+    }
+
+    /**
+     * Whether ({@code rawX}, {@code rawY}) on screen is over the deck for a carried app: anywhere
+     * not yet far enough above or below it to be Home's ({@link DockDropPolicy#carriedOverRow}).
+     */
+    boolean overDeck(float rawX, float rawY) {
+        if (!deckTakes()) return false;
+        getLocationOnScreen(mDropAt);
+        float y = rawY - mDropAt[1] - contentTopPx();
+        return DockDropPolicy.carriedOverRow(y, mDeck.deckTop, mDeck.deckBottom, mKit.density);
+    }
+
+    /** Whether a pin lifted off the deck, now at ({@code rawX}, {@code rawY}), has left it for Home. */
+    boolean handsOverToHome(float rawX, float rawY) {
+        getLocationOnScreen(mDropAt);
+        float top = mDropAt[1] + contentTopPx();
+        return DockDropPolicy.handsOverToHome(rawX, rawY, mDropAt[0], top + mDeck.deckTop,
+            mDropAt[0] + getWidth(), top + mDeck.deckBottom, mKit.density);
+    }
+
+    private boolean deckHover(float rawX, float rawY) {
+        if (!overDeck(rawX, rawY)) {
+            deckLeave();
+            return false;
+        }
+        // Beside the deck is still the deck: its end slot, and the end that turns the page.
+        float x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
+        if (!mDrop.active()) mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, mergeable(-1));
+        mDropOver = true;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (mDrop.hover(x, mDeck.firstSlotLeft, mDeck.targetPx, now)) applyShifts(true);
+        schedulePart(now);
+        watchEdge(x);
+        return true;
+    }
+
+    /** The carried app left the deck: the gap closes and the ends stop turning pages. */
+    private void deckLeave() {
+        removeCallbacks(mEdgeTurn);
+        removeCallbacks(mPartTick);
+        mEdgeDir = 0;
+        mDropOver = false;
+        if (!mDrop.active()) return;
+        if (mLiftSource >= 0) {
+            // A lifted pin's slot stays empty until the lift ends.
+            mDrop.leave();
+            applyShifts(true);
+        } else {
+            mDrop.end();
+            applyShifts(true);
+        }
+    }
+
+    /** Pin {@code index} was lifted off the deck: its slot stays empty while it is carried. */
+    void beginLift(int index) {
+        if (!mDeckShown || index < 0 || index >= mPinned.size()) return;
+        mLiftSource = index;
+        mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, index, mergeable(index));
+        applyShifts(false);
+    }
+
+    /**
+     * The lifted pin was let go over the deck at ({@code rawX}, {@code rawY}): the index it takes
+     * once it has left its own, or -1 when it stays where it was.
+     */
+    int releaseLifted(float rawX, float rawY) {
+        if (mLiftSource < 0 || !deckHover(rawX, rawY)) return -1;
+        return mDrop.release();
+    }
+
+    /** The lift is over, however it ended: every icon stands in its own slot again, shown. */
+    void endDeckCarry() {
+        mLiftSource = -1;
+        endDrop();
+    }
+
+    private void endDrop() {
+        removeCallbacks(mEdgeTurn);
+        removeCallbacks(mPartTick);
+        mEdgeDir = 0;
+        mDropOver = false;
+        mDrop.end();
+        if (mShiftAnimator != null) mShiftAnimator.cancel();
+        java.util.Arrays.fill(mShift, 0f);
+        java.util.Arrays.fill(mShiftTo, 0f);
+        mDeckDrawer.setCarry(null, 0, -1);
+        invalidate();
+    }
+
+    /** Whether each pin takes the app carried (pin {@code lifted}, or -1 from outside) as a folder; reused. */
+    @NonNull
+    private boolean[] mergeable(int lifted) {
+        int n = mPinned.size();
+        if (mMergeable.length < n) mMergeable = new boolean[n];
+        // A folder carried takes no folder; an app may go into any other pin (the store says no
+        // to a folder that is full or holds it already).
+        boolean app = lifted < 0 || mPinned.get(lifted).folderId == null;
+        for (int i = 0; i < n; i++) mMergeable[i] = app && i != lifted;
+        return mMergeable;
+    }
+
+    @NonNull private boolean[] mMergeable = new boolean[0];
+
+    /**
+     * The pin a lifted one was let go into as a folder by the last {@link #releaseLifted}, or -1.
+     */
+    int liftedMergeTarget() {
+        return mDrop.mergeTarget();
+    }
+
+    /** The key of the pin at {@code index} ({@link PinnedApp#key}), or null. */
+    @Nullable
+    String pinnedKey(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).key() : null;
+    }
+
+    /** The bar's drawn top in the view, px: the outline's top, above every row and chip. */
+    int drawnTopPx() {
+        ControlBarMorph.outline(mAnchorOutline, getWidth(), getHeight(), outlineHeightPx());
+        return Math.round(mAnchorOutline[1]);
+    }
+
+    private final float[] mAnchorOutline = new float[4];
+
+    /** Pin {@code index}'s cell in the bar, as a hold reports it; false when it is not on screen. */
+    boolean pinnedCell(int index, @NonNull Rect out) {
+        int local = index - mPinnedFirst;
+        if (local < 0 || local >= mPinnedCells.size()) return false;
+        RectF cell = mPinnedCells.get(local);
+        int top = Math.round(contentTopPx());
+        out.set(Math.round(cell.left), Math.round(cell.top) + top, Math.round(cell.right),
+            Math.round(cell.bottom) + top);
+        return true;
+    }
+
+    /** The dock folder the pin at {@code index} opens, or null for an app. */
+    @Nullable
+    String pinnedFolderId(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).folderId : null;
+    }
+
+    /** The carried pin's catalogue entry at {@code index}, or null. */
+    @Nullable
+    LauncherAppEntry pinnedEntry(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).entry : null;
+    }
+
+    /** Lifted pin {@code index}'s picture: its deck art, or its plain icon while the art renders. */
+    @Nullable
+    private Drawable liftPicture(int index) {
+        AppDeckArt art = mArtFeed.art(index);
+        if (art != null) return new android.graphics.drawable.BitmapDrawable(getResources(), art.icon);
+        return mPinned.get(index).icon;
+    }
+
+    /**
+     * The fingers while a lifted pin is carried (ADR 0015 §5's carry rule, as v1's dock had it): a
+     * second finger's swipe turns the deck's page when it lifts, by the plain swipe's rule
+     * ({@link AppDeckLayout#settlePage}), and the carry goes on over the new page; the carrying
+     * finger lifting first lets the pin go there. True when the event was this, and is done.
+     */
+    private boolean carryPointers(@NonNull MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            int index = event.getActionIndex();
+            int id = event.getPointerId(index);
+            if (mTurnPointer < 0 && id != mCarryPointer) {
+                mTurnPointer = id;
+                mTurnDownX = event.getX(index);
+                mTurnDownTime = event.getEventTime();
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE) {
+            int index = event.findPointerIndex(mCarryPointer);
+            if (index >= 0) {
+                mListener.onPinnedAppCarry(rawXOf(event, index), rawYOf(event, index));
+            }
+            return true;
+        }
+        if (action != MotionEvent.ACTION_POINTER_UP) return false;
+        int index = event.getActionIndex();
+        int id = event.getPointerId(index);
+        if (id == mTurnPointer) {
+            mTurnPointer = -1;
+            int page = AppDeckLayout.settlePage(mAppPage, event.getX(index) - mTurnDownX,
+                mDeck.pageWidth(), event.getEventTime() - mTurnDownTime, mTouchSlop, mDeck.pages);
+            if (page != mAppPage) turnCarriedTo(page);
+        } else if (id == mCarryPointer) {
+            mPinHeld = false;
+            mPinLifting = false;
+            mTurnPointer = -1;
+            mTouch = TOUCH_NONE;
+            mSwallowStream = true;
+            mListener.onPinnedAppCarryEnd(rawXOf(event, index), rawYOf(event, index), false);
+        }
+        return true;
+    }
+
+    /** A second finger turned the deck to {@code page} under a carried pin. */
+    private void turnCarriedTo(int page) {
+        setAppPage(page, true);
+        if (mDrop.active()) {
+            mDrop.turnTo(mAppPage);
+            applyShifts(false);
+        }
+        // A turn at the deck's end needs a full rest there again.
+        removeCallbacks(mEdgeTurn);
+        mEdgeDir = 0;
+        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** Pointer {@code index}'s place on screen ({@code getRawX(int)} is API 29). */
+    private static float rawXOf(@NonNull MotionEvent event, int index) {
+        return event.getX(index) + (event.getRawX() - event.getX());
+    }
+
+    private static float rawYOf(@NonNull MotionEvent event, int index) {
+        return event.getY(index) + (event.getRawY() - event.getY());
+    }
+
+    /** The held pin's finger moved: past the lift distance it lifts the pin, then carries it. */
+    private void pinHeldMove(@NonNull MotionEvent event, float x, float y) {
+        if (mPinLifting) {
+            mListener.onPinnedAppCarry(event.getRawX(), event.getRawY());
+            return;
+        }
+        int distance = com.termux.app.launcher.widget.HomeIconLift.liftDistancePx(mTouchSlop);
+        if (!com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(x - mDownX, y - mDownY,
+                distance)) return;
+        int local = mHeldPin - mPinnedFirst;
+        Drawable picture = local >= 0 && local < mPinnedCells.size() && mHeldPin < mPinned.size()
+            ? liftPicture(mHeldPin) : null;
+        if (picture == null) {
+            mPinHeld = false;
+            return;
+        }
+        RectF cell = mPinnedCells.get(local);
+        int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mKit.density);
+        // The picture leaves from where the icon stands: its corner, from the finger.
+        float dx = cell.centerX() - size / 2f - x;
+        float dy = mDeck.iconCentreY - size / 2f - y;
+        pressOut();
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        if (!mListener.onPinnedAppLift(mHeldPin, picture, size, dx, dy, event.getRawX(),
+                event.getRawY())) {
+            mPinHeld = false;
+            return;
+        }
+        mPinLifting = true;
+    }
+
+    /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
+    private void applyShifts(boolean animate) {
+        int n = mPinned.size();
+        if (mShift.length < n) {
+            mShift = java.util.Arrays.copyOf(mShift, n);
+            mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, n);
+            mShiftTo = java.util.Arrays.copyOf(mShiftTo, n);
+        }
+        boolean moved = false;
+        for (int i = 0; i < n; i++) {
+            float to = mDrop.shift(i) * mDeck.targetPx;
+            if (to != mShiftTo[i]) moved = true;
+            mShiftTo[i] = to;
+        }
+        mDeckDrawer.setCarry(mShift, n, mDrop.active() ? mLiftSource : -1);
+        if (moved && animate && !ReducedMotion.isEnabled(getContext())
+                && ValueAnimator.areAnimatorsEnabled()) {
+            System.arraycopy(mShift, 0, mShiftFrom, 0, n);
+            ValueAnimator animator = mShiftAnimator;
+            if (animator == null) {
+                animator = ValueAnimator.ofFloat(0f, 1f);
+                animator.setDuration(com.termux.app.dock.DockReorderPolicy.SLIDE_MS);
+                animator.setInterpolator(mEase);
+                animator.addUpdateListener(a -> {
+                    float f = (float) a.getAnimatedValue();
+                    int count = Math.min(mPinned.size(), mShift.length);
+                    for (int i = 0; i < count; i++) {
+                        mShift[i] = mShiftFrom[i] + (mShiftTo[i] - mShiftFrom[i]) * f;
+                    }
+                    invalidate();
+                });
+                mShiftAnimator = animator;
+            }
+            animator.cancel();
+            animator.start();
+        } else if (moved) {
+            if (mShiftAnimator != null) mShiftAnimator.cancel();
+            System.arraycopy(mShiftTo, 0, mShift, 0, n);
+        }
+        invalidate();
+    }
+
+    /** A parting fell due: the icons part. */
+    private void partTick() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (mDrop.tick(now)) applyShifts(true);
+        schedulePart(now);
+    }
+
+    private void schedulePart(long now) {
+        removeCallbacks(mPartTick);
+        long due = mDrop.nextDueMs();
+        if (due >= 0L) postDelayed(mPartTick, Math.max(0L, due - now));
+    }
+
+    /** A carried app resting in the band at either end of the deck turns its page after a pause. */
+    private void watchEdge(float x) {
+        mEdgeX = x;
+        int dir = mDrop.edgeDirection(x, mDeck.deckLeft, mDeck.deckRight,
+            dp((float) DockDropPolicy.EDGE_BAND_DP));
+        if (dir == mEdgeDir) return;
+        mEdgeDir = dir;
+        removeCallbacks(mEdgeTurn);
+        if (dir != 0) postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
+    }
+
+    /**
+     * The rest at the deck's end lasted: the next page slides in, and the one after follows after
+     * the same pause while the app stays there.
+     */
+    private void turnCarriedPage() {
+        int dir = mDrop.edgeDirection(mEdgeX, mDeck.deckLeft, mDeck.deckRight,
+            dp((float) DockDropPolicy.EDGE_BAND_DP));
+        mEdgeDir = dir;
+        if (dir == 0 || !mDropOver) return;
+        setAppPage(mAppPage + dir, true);
+        mDrop.turnTo(mAppPage);
+        applyShifts(false);
+        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+        postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
+    }
+
+    /** Pin {@code index}'s shift around the gap now, in px, for tests. */
+    float deckShift(int index) {
+        return index >= 0 && index < mShift.length ? mShift[index] : 0f;
+    }
+
+    /** Whether pin {@code index} is hidden in its slot (it is lifted), for tests. */
+    boolean deckHidden(int index) {
+        return mDrop.active() && index == mLiftSource;
+    }
+
     // ---- the App deck's pages and press ----------------------------------------------------------
 
     /** A home press: the deck goes back to its first app page (any other way back keeps it). */
     public void resetAppPage() {
         setAppPage(0, isShown());
+        if (mRunPage != 0) {
+            mRunPage = 0;
+            place();
+            invalidate();
+        }
+    }
+
+    /** The run's next-apps cell: the next page of pins, back to the first after the last. */
+    private void nextRunPage() {
+        mRunPage = RunPages.next(mRunPage, mRunPages);
+        place();
+        invalidate();
+    }
+
+    /** The run's page in front and how many it has, for tests. */
+    int runPage() {
+        return mRunPage;
+    }
+
+    int runPageCount() {
+        return mRunPages;
+    }
+
+    /** The run's next-apps cell, empty when every pin fits, for tests. */
+    @NonNull
+    RectF runMoreCell() {
+        return new RectF(mRunMore);
     }
 
     /** The app page in front, for tests. */
@@ -2705,6 +3304,13 @@ public final class ControlBarView extends View {
      */
     static final int MARK_ACTION_BASE = 0x01000000;
     static final int MARK_ACTION_MAX = 256;
+    /** The run's next-apps cell, read as "More apps" and tapped to turn to them. */
+    static final int RUN_MORE_NODE = 6000;
+    /**
+     * A pin's moves as a screen reader's custom actions: Move left, Move right, Move to Home and
+     * Remove from dock, from here ({@link Listener#onPinAction}'s actions added to it).
+     */
+    static final int PIN_ACTION_BASE = MARK_ACTION_BASE + MARK_ACTION_MAX;
 
     /** The place the badge names, as it is spoken: "Home", the Workspace's name or "Workspace N". */
     @NonNull
@@ -2751,6 +3357,7 @@ public final class ControlBarView extends View {
         if (tool >= 0) return TOOL_BASE + tool;
         int app = hit(mPinnedCells, x, y);
         if (app >= 0) return APP_BASE + app;
+        if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) return RUN_MORE_NODE;
         if (deckNodeShown() && x >= mDeck.deckLeft && x <= mDeck.deckRight && y >= mDeck.deckTop
             && y <= mDeck.deckBottom) return DECK_NODE;
         return ExploreByTouchHelper.INVALID_ID;
@@ -2768,6 +3375,9 @@ public final class ControlBarView extends View {
             if (!deckNodeShown()) return null;
             return getResources().getQuantityString(R.plurals.control_bar_app_page, mDeck.pages,
                 mAppPage + 1, mDeck.pages);
+        }
+        if (id == RUN_MORE_NODE) {
+            return mRunMore.isEmpty() ? null : context.getString(R.string.control_bar_more_apps);
         }
         if (id == READING_NODE) {
             if (mReading.isEmpty()) return null;
@@ -2814,7 +3424,8 @@ public final class ControlBarView extends View {
             mListener.onListHeldOpen();
             return true;
         }
-        if (id == READING_NODE) mListener.onReading(null);
+        if (id == RUN_MORE_NODE) nextRunPage();
+        else if (id == READING_NODE) mListener.onReading(null);
         else if (id >= APP_BASE) mListener.onPinnedApp(mPinnedFirst + id - APP_BASE);
         else if (id >= TOOL_BASE) mListener.onTool(mToolOrder.get(id - TOOL_BASE));
         else mListener.onMark(id);
@@ -2828,6 +3439,7 @@ public final class ControlBarView extends View {
             return deckNodeShown() ? new RectF(mDeck.deckLeft, mDeck.deckTop, mDeck.deckRight,
                 mDeck.deckBottom) : null;
         }
+        if (id == RUN_MORE_NODE) return mRunMore.isEmpty() ? null : mRunMore;
         if (id == READING_NODE) return mReading.isEmpty() ? null : mReading;
         if (id >= APP_BASE) return id - APP_BASE < mPinnedCells.size() ? mPinnedCells.get(id - APP_BASE) : null;
         if (id >= TOOL_BASE) return id - TOOL_BASE < mToolCells.size() ? mToolCells.get(id - TOOL_BASE) : null;
@@ -2929,6 +3541,7 @@ public final class ControlBarView extends View {
             for (int i = 0; i < mStrip.count(); i++) ids.add(i);
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
+            if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
             if (!mReading.isEmpty()) ids.add(READING_NODE);
             if (badgeHoldable() || badgeTappable()) ids.add(BADGE_NODE);
@@ -2975,6 +3588,19 @@ public final class ControlBarView extends View {
                 // The tap is the next reading; the card of every reading is the long-press action.
                 node.setLongClickable(true);
                 node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
+            }
+            int pin = pinOfNode(id);
+            if (pin >= 0 && mEditTap == null) {
+                // The moves a drag makes, for a screen reader.
+                Context context = getContext();
+                if (pin > 0) addPinAction(node, Listener.PIN_MOVE_LEFT, context.getString(R.string.deck_pin_move_left));
+                if (pin < mPinned.size() - 1) {
+                    addPinAction(node, Listener.PIN_MOVE_RIGHT, context.getString(R.string.deck_pin_move_right));
+                }
+                if (mPinned.get(pin).folderId == null && mPinned.get(pin).entry != null) {
+                    addPinAction(node, Listener.PIN_MOVE_HOME, context.getString(R.string.deck_pin_move_home));
+                }
+                addPinAction(node, Listener.PIN_REMOVE, context.getString(R.string.deck_pin_remove));
             }
             if (id >= TOOL_BASE && id - TOOL_BASE < mToolOrder.size() && mLitTool != null) {
                 node.setSelected(mToolOrder.get(id - TOOL_BASE) == mLitTool);
@@ -3032,6 +3658,11 @@ public final class ControlBarView extends View {
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }
+            int pin = pinOfNode(id);
+            if (pin >= 0 && mEditTap == null && action >= PIN_ACTION_BASE
+                    && action <= PIN_ACTION_BASE + Listener.PIN_REMOVE) {
+                return mListener.onPinAction(pin, action - PIN_ACTION_BASE);
+            }
             if (mark && action >= MARK_ACTION_BASE && action < MARK_ACTION_BASE + MARK_ACTION_MAX) {
                 List<WindowMenu.Row> actions = mListener.markActions(id);
                 int index = action - MARK_ACTION_BASE;
@@ -3044,6 +3675,25 @@ public final class ControlBarView extends View {
             if (done) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
             return done;
         }
+    }
+
+    /** The pin node {@code id} stands for, or -1 for a node that is no pin. */
+    private int pinOfNode(int id) {
+        if (id < APP_BASE || id >= READING_NODE) return -1;
+        int local = id - APP_BASE;
+        int pin = mPinnedFirst + local;
+        return local < mPinnedCells.size() && pin < mPinned.size() ? pin : -1;
+    }
+
+    private static void addPinAction(@NonNull AccessibilityNodeInfoCompat node, int action,
+                                     @NonNull CharSequence label) {
+        node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+            PIN_ACTION_BASE + action, label));
+    }
+
+    /** Runs a screen reader's action on node {@code id}, for tests. */
+    boolean performNodeActionForTest(int id, int action) {
+        return mAccess.onPerformActionForVirtualView(id, action, null);
     }
 
     /** Whether the deck is a node of its own: shown, with more than one app page to scroll. */

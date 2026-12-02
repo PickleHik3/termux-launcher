@@ -87,7 +87,6 @@ public final class SheetsController {
 
         /** A new activity half of each sheet's seam, made when that sheet is first built. */
         @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost();
-        @NonNull com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost();
         /** What the palette asks of the Terl desktop; the no-op one off Terl and in tests. */
         @NonNull default com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() {
             return com.termux.app.terminal.CommandPaletteTerlHost.NONE;
@@ -128,13 +127,7 @@ public final class SheetsController {
         /** Where the long press that opened Home's sheet landed, for the action it runs. */
         void setHomeActionsAnchor(float rawX, float rawY);
 
-        // -------------------------------------------------------------- the Home palette
-        /** Whether a Home page is in front ({@code isWidgetsPageShowing}). */
-        boolean isOnHome();
-        /** Raises the in-app keyboard by hand ({@code terminalHost().showInAppKeyboard(false)}); true when it raised. */
-        boolean raiseInAppKeyboard();
-        /** Whether the Home layout keeps the keyboard up on Home (always on). */
-        boolean isHomeKeyboardAlwaysOn();
+        // -------------------------------------------------------------- the palette and the drawer
         /** The edge the pinned apps row lies on, where the drawer grows from. */
         @NonNull com.termux.app.place.PlaceLayout.Edge appsEdge();
         /** The preferences; null until they have been read. */
@@ -554,8 +547,7 @@ public final class SheetsController {
         if (mCommandPalette == null) {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
                 mHost.newCommandPaletteHost());
-            mCommandPalette.setHomeHost(mHost.newPaletteHomeHost());
-            // Installed from the start, so every door knows whether Terl's one palette is the one.
+            // Installed from the start: what the palette opens over (the Terl desktop or v1's wall).
             mCommandPalette.setTerlHost(mHost.newPaletteTerlHost());
         }
         return mCommandPalette;
@@ -955,37 +947,6 @@ public final class SheetsController {
 
     // ================================================================== the Home palette
 
-    /**
-     * The Home palette with the keyboard, as one overlay: the swipe up's, and any other Home
-     * gesture set to the palette (Settings › Home › Gestures).
-     */
-    public void openHomePalette(boolean keyboardWasUp) {
-        com.termux.app.terminal.TerminalCommandPaletteController palette =
-            getCommandPaletteController();
-        if (palette.isOpen()) return;
-        // Under Terl the control bar's palette, which raises (and lowers) its own keyboard.
-        if (palette.opensBarInstead(com.termux.app.terminal.CommandPaletteContext.HOME)) {
-            palette.openFromBar();
-            return;
-        }
-        if (keyboardWasUp || !mHost.raiseInAppKeyboard()) {
-            // Nothing raised (already up, or no in-app keyboard to raise): the palette alone.
-            palette.showHomeOverlay(true);
-            return;
-        }
-        // A keyboard raised just now is laid out by the next frame; the palette sprouts from its
-        // space bar, so it opens once the keyboard stands where it will be.
-        View decor = mHost.activity().getWindow().getDecorView();
-        decor.post(() -> {
-            if (mHost.isOnHome()) palette.showHomeOverlay(false);
-            else if (mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isVisible()
-                && !mHost.isHomeKeyboardAlwaysOn()) {
-                // The wall moved away before the palette could open: nothing to pair with.
-                lowerHomePaletteKeyboard();
-            }
-        });
-    }
-
     /** The app drawer, grown out of the pinned apps row wherever it lies, as the palette opens it. */
     public void openAppDrawerFromHome() {
         com.termux.app.place.PlaceLayout.Edge edge = mHost.appsEdge();
@@ -1024,20 +985,14 @@ public final class SheetsController {
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener
         mHomeGestureWatch;
 
-    /** The keyboard the Home palette raised goes down with it. */
-    public void lowerHomePaletteKeyboard() {
+    /** The in-app keyboard the palette raised goes down with it. */
+    public void lowerPaletteKeyboard() {
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
         if (keyboard == null || !keyboard.isVisible()) return;
         keyboard.hide(
             com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
     }
 
-    /** The palette's row set where it is opened: the Home set on a Home page. */
-    @NonNull
-    public com.termux.app.terminal.CommandPaletteContext paletteContextHere() {
-        return mHost.isOnHome() ? com.termux.app.terminal.CommandPaletteContext.HOME
-            : com.termux.app.terminal.CommandPaletteContext.TERMINAL;
-    }
 
     // ------------------------------------------------------------------ Command palette tile
     //
@@ -1079,7 +1034,7 @@ public final class SheetsController {
             : com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getInt(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_COLUMN,
                 com.termux.app.dock.PaletteTilePolicy.DEFAULT_COLUMN);
         bar.setPaletteTile(on, column,
-            on ? () -> getCommandPaletteController().openFromField(null, true) : null);
+            on ? () -> getCommandPaletteController().open() : null);
         // New float terminal: the same float the Terminal entry's New float here opens.
         boolean floatOn = store != null && com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getBoolean(
             com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_BUTTON,
