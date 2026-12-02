@@ -49,6 +49,35 @@ public class WindowPillTest {
     }
 
     @Test
+    public void theNamePillIsCentredFromTheRestTopAndNeverNarrowerThanTheRestPill() {
+        WindowPill.Box named = WindowPill.named(WIDTH, 100f * D, 13f * D, D);
+        assertEquals(WIDTH / 2f, named.centerX(), EPS);
+        assertEquals(WindowPill.REST_TOP_DP * D, named.top, EPS);
+        assertEquals((100f + 2f * WindowPill.NAME_PAD_DP) * D, named.width(), EPS);
+        assertEquals((13f + 2f * WindowPill.NAME_PAD_Y_DP) * D, named.height(), EPS);
+        WindowPill.Box tiny = WindowPill.named(WIDTH, 2f * D, 13f * D, D);
+        assertEquals(WindowPill.REST_WIDTH_DP * D, tiny.width(), EPS);
+    }
+
+    @Test
+    public void aNamesRoomStopsAtTheMostWidthAndShrinksWithANarrowFrame() {
+        float most = (WindowPill.NAME_MAX_WIDTH_DP - 2f * WindowPill.NAME_PAD_DP) * D;
+        assertEquals(most, WindowPill.nameRoomPx(WIDTH, D), EPS);
+        float narrow = 120f * D;
+        float room = WindowPill.nameRoomPx(narrow, D);
+        assertEquals(narrow - 2f * (WindowPill.NAME_SIDE_DP + WindowPill.NAME_PAD_DP) * D, room, EPS);
+        assertTrue("a name pill fits inside the frame", room + 2f * WindowPill.NAME_PAD_DP * D <= narrow);
+        assertTrue("too narrow for any name", WindowPill.nameRoomPx(30f * D, D) <= 0f);
+    }
+
+    @Test
+    public void theTouchAreaCoversAWideNamePill() {
+        WindowPill.Box touch = WindowPill.resting(WIDTH, D, 150f * D);
+        assertEquals(150f * D, touch.width(), EPS);
+        assertEquals(WindowPill.TOUCH_WIDTH_DP * D, WindowPill.resting(WIDTH, D, 40f * D).width(), EPS);
+    }
+
+    @Test
     public void aNarrowWindowKeepsTheCapsuleInside() {
         float narrow = 120f * D;
         WindowPill.Box capsule = WindowPill.expanded(narrow, D);
