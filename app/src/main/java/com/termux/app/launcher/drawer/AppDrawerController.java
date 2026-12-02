@@ -280,6 +280,14 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         default void keyboardScrolledAway() {}
 
         /**
+         * The built-in keyboard put down by hand (Back, its hide key) has slid all the way out from
+         * under the open drawer ({@link AppDrawerController#putKeyboardDownByHand}): it goes down
+         * for real now, with or without the control bar. Told once, or with the close if that
+         * comes first.
+         */
+        default void keyboardPutDownByHand() {}
+
+        /**
          * Whether a scroll down the list puts the built-in keyboard down even when it was up before
          * the drawer opened (which the drawer otherwise leaves where it is): under the control bar
          * the scroll puts it down, Docked and Floating alike (pong, 11-28). v1 keeps it.
@@ -2516,11 +2524,53 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (!mKeyboardDownOwed) return;
         if (mReveal.target > 0f) {
             mKeyboardDownOwed = false;
+            mKeyboardDownByHand = false;
             return;
         }
         if (revealFraction() > 0f) return;
+        payKeyboardDown();
+    }
+
+    /** The owed keyboard goes down for real, as the hand or the scroll asked. */
+    private void payKeyboardDown() {
+        boolean byHand = mKeyboardDownByHand;
         mKeyboardDownOwed = false;
-        mHost.keyboardScrolledAway();
+        mKeyboardDownByHand = false;
+        if (byHand) mHost.keyboardPutDownByHand();
+        else mHost.keyboardScrolledAway();
+    }
+
+    /** The keyboard owed down was put down by hand, not scrolled away. */
+    private boolean mKeyboardDownByHand;
+
+    /**
+     * The keyboard put down by hand (Back, its hide key) while the drawer is open. A built-in
+     * keyboard the drawer's reveal holds up slides out on the reveal, its keys on it, as a list
+     * drag sends it, and goes down for real once it is out ({@link Host#keyboardPutDownByHand}).
+     * Hidden straight away instead, its state went down while the frozen stack and the reveal kept
+     * it on screen (emulator, 12-02). The search, its focus and its query stay for the next press.
+     *
+     * @return true when the drawer took it (or is already sending it); false when the drawer
+     *     holds no built-in keyboard up (shut, the system keyboard's search, a text-field search,
+     *     a keyboard already under the plane) and the caller puts it down itself
+     */
+    public boolean putKeyboardDownByHand() {
+        if (!mOpen || mContent == null || mImePinTopPx > 0f || !hasRevealableKeyboard()) return false;
+        if (mKeyboardDownOwed) {
+            mKeyboardDownByHand = true;
+            return true;
+        }
+        if (mReveal.target <= 0f) return false;
+        // A keyboard up before the pull is the drawer's to send from here, as under the bar's scroll.
+        if (staysUpAtPull()) mStayingKeyboardTaken = true;
+        mKeyboardDownByHand = true;
+        finishKeyboardScrollAway();
+        return true;
+    }
+
+    /** A keyboard put down by hand or scrolled away is still sliding out; it is going, not up. */
+    public boolean isKeyboardGoingDown() {
+        return mKeyboardDownOwed;
     }
 
     private void applyFrameNow(float progress) {
@@ -2941,10 +2991,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      */
     private void onClosed(boolean userDriven, boolean homePress) {
         // A close before the slide finished still puts the keyboard the scroll sent away down.
-        if (mKeyboardDownOwed) {
-            mKeyboardDownOwed = false;
-            mHost.keyboardScrolledAway();
-        }
+        if (mKeyboardDownOwed) payKeyboardDown();
         mHost.onDrawerOpenSettled(false, userDriven);
         try {
             // First, and before anything that can throw: a full-screen grid left interactive and

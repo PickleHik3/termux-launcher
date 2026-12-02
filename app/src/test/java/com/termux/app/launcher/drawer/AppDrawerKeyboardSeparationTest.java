@@ -861,6 +861,140 @@ public class AppDrawerKeyboardSeparationTest {
         assertFalse((boolean) ReflectionHelpers.getField(content, "mKeyboardDismissedByScroll"));
     }
 
+    // ------------------------------------------------------------------ Back over the search
+
+    /** The drawer open with its search's built-in keyboard up, as a tap on the search leaves it. */
+    private AppDrawerContentView searchKeyboardUp() {
+        AppDrawerContentView content = new AppDrawerContentView(plane.getContext());
+        content.setRevealListener(() -> { });
+        ReflectionHelpers.setField(content, "mSearchRevealRequested", true);
+        ReflectionHelpers.setField(controller, "mContent", content);
+        ReflectionHelpers.setField(controller, "mOpen", true);
+        reveal(1f);
+        return content;
+    }
+
+    /**
+     * Emulator 12-02: Back over the drawer's search put the keyboard's state down while the drawer
+     * kept it on screen, and the second Back closed everything. Back (or the hide key) now slides
+     * it out on the drawer's reveal, its keys on it, and it goes down for real once out; the search
+     * and its request stay for the next press. Docked and Floating, with and without the bar.
+     */
+    @Test public void backSlidesTheSearchKeyboardOutThenPutsItDownForReal() {
+        for (boolean dockedStyle : new boolean[] {true, false}) {
+            for (boolean bar : new boolean[] {true, false}) {
+                setUp();
+                if (dockedStyle) docked(); else floating();
+                host.scrollPutsKeyboardDown = bar;
+                AppDrawerContentView content = searchKeyboardUp();
+                String c = (dockedStyle ? "Docked" : "Floating") + (bar ? " under the bar" : " v1");
+
+                assertTrue(c + ": the drawer takes it", controller.putKeyboardDownByHand());
+
+                Object spring = ReflectionHelpers.getField(controller, "mReveal");
+                assertEquals(c + ": the reveal goes", 0f,
+                    (float) ReflectionHelpers.getField(spring, "target"), 0f);
+                assertEquals(c, 0f, content.getRevealFraction(), 0f);
+                assertTrue(c + ": the search stays",
+                    (boolean) ReflectionHelpers.getField(content, "mSearchRevealRequested"));
+                assertTrue(c + ": going, not up", controller.isKeyboardGoingDown());
+                for (float k = 0.75f; k > 0f; k -= 0.25f) {
+                    ReflectionHelpers.setField(spring, "value", k);
+                    applyFrame(1f);
+                    assertEquals(c + ": still sliding at k " + k, 0, host.keyboardPutDownByHandCalls);
+                }
+                ReflectionHelpers.setField(spring, "value", 0f);
+                applyFrame(1f);
+                assertEquals(c + ": down for real once out", 1, host.keyboardPutDownByHandCalls);
+                assertEquals(c + ": not as a scroll", 0, host.keyboardScrolledAwayCalls);
+                assertFalse(c, controller.isKeyboardGoingDown());
+                applyFrame(1f);
+                assertEquals(c + ": once", 1, host.keyboardPutDownByHandCalls);
+            }
+        }
+    }
+
+    /** A keyboard up before the drawer opened goes on Back too, with or without the bar. */
+    @Test public void backPutsDownAKeyboardThatWasUpAtThePull() {
+        for (boolean dockedStyle : new boolean[] {true, false}) {
+            setUp();
+            if (dockedStyle) docked(); else floating();
+            searchKeyboardUp();
+            ReflectionHelpers.setField(controller, "mKeyboardUpAtPull", true);
+
+            assertTrue(controller.putKeyboardDownByHand());
+
+            Object spring = ReflectionHelpers.getField(controller, "mReveal");
+            assertEquals(0f, (float) ReflectionHelpers.getField(spring, "target"), 0f);
+            ReflectionHelpers.setField(spring, "value", 0f);
+            applyFrame(1f);
+            assertEquals(1, host.keyboardPutDownByHandCalls);
+        }
+    }
+
+    /** A Back during the slide is the same put-down; a close before the slide ends pays it once. */
+    @Test public void aKeyboardPutDownByHandStillSlidingGoesDownWithTheClose() {
+        docked();
+        searchKeyboardUp();
+        assertTrue(controller.putKeyboardDownByHand());
+        assertTrue(controller.putKeyboardDownByHand());
+        assertEquals(0, host.keyboardPutDownByHandCalls);
+
+        ReflectionHelpers.callInstanceMethod(controller, "onClosed",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertEquals(1, host.keyboardPutDownByHandCalls);
+        assertEquals(0, host.keyboardScrolledAwayCalls);
+    }
+
+    /** The search tapped again during the slide brings the keyboard back: nothing goes down. */
+    @Test public void aSearchTapDuringTheSlideKeepsTheKeyboard() {
+        floating();
+        AppDrawerContentView content = searchKeyboardUp();
+        assertTrue(controller.putKeyboardDownByHand());
+
+        content.requestSearchKeyboard();
+        // The content's reveal listener, which the controller wires to this.
+        ReflectionHelpers.callInstanceMethod(controller, "retargetReveal");
+        Object spring = ReflectionHelpers.getField(controller, "mReveal");
+        assertEquals(1f, (float) ReflectionHelpers.getField(spring, "target"), 0f);
+        ReflectionHelpers.setField(spring, "value", 0.5f);
+        applyFrame(1f);
+        assertFalse(controller.isKeyboardGoingDown());
+        assertEquals(0, host.keyboardPutDownByHandCalls);
+    }
+
+    /**
+     * The phone's keyboard: it takes Back itself before the launcher hears it, so the drawer holds
+     * nothing for Back to put down: the caller's own hide runs, and the drawer's reveal, the search
+     * and the system keyboard are left alone.
+     */
+    @Test public void withThePhonesKeyboardTheDrawerTakesNothing() {
+        floating();
+        AppDrawerContentView content = searchKeyboardUp();
+        ReflectionHelpers.setField(controller, "mImePinTopPx", 1500f);
+
+        assertFalse(controller.putKeyboardDownByHand());
+
+        assertFalse((boolean) ReflectionHelpers.getField(content, "mKeyboardDismissedByScroll"));
+        assertEquals(0, host.dismissSearchSystemKeyboardCalls);
+        assertFalse(controller.isKeyboardGoingDown());
+        assertEquals(0, host.keyboardPutDownByHandCalls);
+    }
+
+    /** Shut, or with the keyboard already under the plane, the caller puts the keyboard down. */
+    @Test public void aShutDrawerOrAKeyboardUnderThePlaneIsTheCallers() {
+        docked();
+        AppDrawerContentView content = searchKeyboardUp();
+        ReflectionHelpers.setField(controller, "mOpen", false);
+        assertFalse(controller.putKeyboardDownByHand());
+
+        ReflectionHelpers.setField(controller, "mOpen", true);
+        reveal(0f);
+        assertFalse(controller.putKeyboardDownByHand());
+        assertFalse((boolean) ReflectionHelpers.getField(content, "mKeyboardDismissedByScroll"));
+        assertFalse(controller.isKeyboardGoingDown());
+    }
+
     /**
      * The scrim's hole moves with the keyboard on every frame of the open. A full-screen
      * anti-aliased even-odd path re-rasterised per frame cost 5-14 ms of RenderThread issue on
