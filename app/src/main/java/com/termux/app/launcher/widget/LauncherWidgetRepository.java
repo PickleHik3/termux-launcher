@@ -493,12 +493,46 @@ public final class LauncherWidgetRepository {
     public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
                                                          @NonNull List<LauncherWidgetRecord.FolderApp> apps,
                                                          int page, @NonNull WidgetCellRect cell) {
+        return addFolderAt(name, apps, page, cell, null);
+    }
+
+    /**
+     * {@link #addFolderAt(String, List, int, WidgetCellRect)} with the folder's {@code options}
+     * (what a dock folder carries over, {@code FolderTransfer}).
+     */
+    @Nullable
+    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
+                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                                         int page, @NonNull WidgetCellRect cell,
+                                                         @Nullable Bundle options) {
         if (page < 0 || page >= pageCount || apps.isEmpty()) return null;
         LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
-            new ArrayList<>(apps), cell, page);
+            new ArrayList<>(apps), cell, page, options);
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.put(record.appWidgetId, record);
         return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
+    }
+
+    /**
+     * Puts a folder on Home as {@link #addApp} puts an app (a dock folder sent to Home without a
+     * finger): on {@code preferredPage} when it has room, else the first page that has, else on a
+     * new page after the last. One commit. Returns the folder as stored, or null when the write
+     * failed, with nothing changed.
+     */
+    @Nullable
+    public synchronized LauncherWidgetRecord addFolder(@NonNull String name,
+                                                       @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                                       int preferredPage, @Nullable Bundle options) {
+        if (apps.isEmpty()) return null;
+        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount,
+            preferredPage, this::occupancyOnPage, 1, 1);
+        if (choice == null) return null;
+        LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
+            new ArrayList<>(apps), choice.cell, choice.page, options);
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(record.appWidgetId, record);
+        int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
+        return commitValidated(next, pending, grid, nextPages, revision + 1) ? record : null;
     }
 
     /**
@@ -2138,9 +2172,10 @@ public final class LauncherWidgetRepository {
             }
             if (apps.isEmpty()) throw new JSONException("a folder with no app");
             if (apps.size() == 1) return appRecord(id, apps.get(0), cell, page);
+            // The options hold what a folder that came off the dock carries (FolderTransfer).
             return LauncherWidgetRecord.folder(id,
                 HomeFolderPolicy.name(folder.optString("name", ""), HomeFolderPolicy.DEFAULT_NAME),
-                apps, cell, page);
+                apps, cell, page, decodeBundle(value.optJSONObject("options")));
         } catch (JSONException | IllegalArgumentException malformed) {
             android.util.Log.w("LauncherWidgets", "dropping a Home folder that cannot be read: "
                 + malformed.getMessage());

@@ -1141,6 +1141,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public boolean onDeckInsertFolder(@NonNull com.termux.app.launcher.model.PinnedFolderItem folder,
+                                      int at) {
+        return mDeckCarry.insertFolder(folder, at);
+    }
+
+    @Override
     public boolean onDeckMerge(@NonNull com.termux.app.launcher.model.AppRef app, int into) {
         return mDeckCarry.merge(app, into);
     }
@@ -1206,8 +1212,47 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     @NonNull
     public com.termux.app.dock.DockDrop dockDrop() {
-        return mView.dockDrop();
+        return mDockDrop;
     }
+
+    /** The view's row, plus what only the pin store can do: append and take back a folder. */
+    @NonNull private final com.termux.app.dock.DockDrop mDockDrop = new com.termux.app.dock.DockDrop() {
+        @Override public boolean hoverApp(float rawX, float rawY) {
+            return mView.dockDrop().hoverApp(rawX, rawY);
+        }
+
+        @Override public void leave() {
+            mView.dockDrop().leave();
+        }
+
+        @Override public boolean dropApp(@NonNull com.termux.app.launcher.model.AppRef app,
+                                         float rawX, float rawY) {
+            return mView.dockDrop().dropApp(app, rawX, rawY);
+        }
+
+        @Override public boolean takesFolders() {
+            return mView.dockDrop().takesFolders();
+        }
+
+        @Override public boolean hoverFolder(float rawX, float rawY) {
+            return mView.dockDrop().hoverFolder(rawX, rawY);
+        }
+
+        @Override public boolean dropFolder(
+                @NonNull com.termux.app.launcher.model.PinnedFolderItem folder, float rawX,
+                float rawY) {
+            return mView.dockDrop().dropFolder(folder, rawX, rawY);
+        }
+
+        @Override public boolean appendFolder(
+                @NonNull com.termux.app.launcher.model.PinnedFolderItem folder) {
+            return mView.deckTakes() && mDeckCarry.insertFolder(folder, Integer.MAX_VALUE);
+        }
+
+        @Override public boolean unpinFolder(@NonNull String folderId) {
+            return mDeckCarry.unpinMovedFolder(folderId);
+        }
+    };
 
     /** Whether the App deck takes an app put on it now: shown, on screen and not being edited. */
     public boolean deckTakes() {

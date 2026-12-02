@@ -38,6 +38,7 @@ import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
 import com.termux.app.dock.DockDrop;
 import com.termux.app.dock.DockDropPolicy;
 import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.tiling.WindowKind;
 
@@ -111,6 +112,14 @@ public final class ControlBarView extends View {
          * there: it goes into that pin as a folder. False when it did not.
          */
         default boolean onDeckMerge(@NonNull AppRef app, int into) {
+            return false;
+        }
+
+        /**
+         * {@code folder}, carried in from Home, was let go over the deck: it is pinned at index
+         * {@code at} of the pins as it is. False when it was not.
+         */
+        default boolean onDeckInsertFolder(@NonNull PinnedFolderItem folder, int at) {
             return false;
         }
 
@@ -2725,7 +2734,25 @@ public final class ControlBarView extends View {
 
     @NonNull private final DockDrop mDockDrop = new DockDrop() {
         @Override public boolean hoverApp(float rawX, float rawY) {
-            return deckHover(rawX, rawY);
+            return deckHover(rawX, rawY, false);
+        }
+
+        @Override public boolean takesFolders() {
+            return true;
+        }
+
+        @Override public boolean hoverFolder(float rawX, float rawY) {
+            return deckHover(rawX, rawY, true);
+        }
+
+        @Override public boolean dropFolder(@NonNull PinnedFolderItem folder, float rawX,
+                                            float rawY) {
+            if (mLiftSource >= 0 || !deckHover(rawX, rawY, true)) return false;
+            int at = mDrop.release();
+            // No pin is armed for a folder; were one, a folder in a folder is refused.
+            boolean onPin = mDrop.mergeTarget() >= 0;
+            endDrop();
+            return !onPin && at >= 0 && mListener.onDeckInsertFolder(folder, at);
         }
 
         @Override public void leave() {
@@ -2733,7 +2760,7 @@ public final class ControlBarView extends View {
         }
 
         @Override public boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
-            if (mLiftSource >= 0 || !deckHover(rawX, rawY)) return false;
+            if (mLiftSource >= 0 || !deckHover(rawX, rawY, false)) return false;
             int at = mDrop.release();
             int into = mDrop.mergeTarget();
             // The icons stand where the new pin leaves them: no slide back first.
@@ -2767,14 +2794,20 @@ public final class ControlBarView extends View {
             mDropAt[0] + getWidth(), top + mDeck.deckBottom, mKit.density);
     }
 
-    private boolean deckHover(float rawX, float rawY) {
+    /**
+     * The carried icon is at ({@code rawX}, {@code rawY}): the row parts under it. A carried
+     * {@code folder} arms no pin, since a folder never goes into a folder.
+     */
+    private boolean deckHover(float rawX, float rawY, boolean folder) {
         if (!overDeck(rawX, rawY)) {
             deckLeave();
             return false;
         }
         // Beside the deck is still the deck: its end slot, and the end that turns the page.
         float x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
-        if (!mDrop.active()) mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, mergeable(-1));
+        if (!mDrop.active()) {
+            mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
+        }
         mDropOver = true;
         long now = android.os.SystemClock.uptimeMillis();
         if (mDrop.hover(x, mDeck.firstSlotLeft, mDeck.targetPx, now)) applyShifts(true);
@@ -2813,7 +2846,7 @@ public final class ControlBarView extends View {
      * once it has left its own, or -1 when it stays where it was.
      */
     int releaseLifted(float rawX, float rawY) {
-        if (mLiftSource < 0 || !deckHover(rawX, rawY)) return -1;
+        if (mLiftSource < 0 || !deckHover(rawX, rawY, false)) return -1;
         return mDrop.release();
     }
 
@@ -3597,7 +3630,7 @@ public final class ControlBarView extends View {
                 if (pin < mPinned.size() - 1) {
                     addPinAction(node, Listener.PIN_MOVE_RIGHT, context.getString(R.string.deck_pin_move_right));
                 }
-                if (mPinned.get(pin).folderId == null && mPinned.get(pin).entry != null) {
+                if (mPinned.get(pin).folderId != null || mPinned.get(pin).entry != null) {
                     addPinAction(node, Listener.PIN_MOVE_HOME, context.getString(R.string.deck_pin_move_home));
                 }
                 addPinAction(node, Listener.PIN_REMOVE, context.getString(R.string.deck_pin_remove));

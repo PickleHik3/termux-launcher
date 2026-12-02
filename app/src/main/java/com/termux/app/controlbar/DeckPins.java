@@ -73,12 +73,13 @@ public final class DeckPins {
     }
 
     /**
-     * Pins {@code pin} at deck index {@code deckIndex}. False, and nothing changes, when the app is
-     * a top-level pin already.
+     * Pins {@code pin} (an app or a folder) at deck index {@code deckIndex}. False, and nothing
+     * changes, when it is a top-level pin already (the same app, or a folder of the same id).
      */
     public static boolean insert(@NonNull List<PinnedItem> stored, @NonNull List<String> shown,
-                                 int deckIndex, @NonNull PinnedAppItem pin) {
-        if (indexOf(stored, pin.appRef.stableId()) >= 0) return false;
+                                 int deckIndex, @NonNull PinnedItem pin) {
+        String key = key(pin);
+        if (key == null || indexOf(stored, key) >= 0) return false;
         stored.add(storeIndex(stored, shown, deckIndex), pin);
         return true;
     }
