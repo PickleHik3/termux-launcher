@@ -517,6 +517,8 @@ public final class ControlBarView extends View {
 
     // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
     @NonNull private final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
+    /** An app carried in from outside is over the deck: a short deck spreads one more cell for it. */
+    private boolean mDeckOpenCell;
     /** The bottom row is Home's App deck and tools pill (two rows, on Home, with pinned apps). */
     private boolean mDeckShown;
     @NonNull private final DeckDrawer mDeckDrawer;
@@ -1799,15 +1801,18 @@ public final class ControlBarView extends View {
         for (ControlBarRows.Zone zone : zones) {
             if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
         }
-        mDeck.place(start + leading * (tool + gap), end, rowTop, rowBottom, tool, gap, pillCells,
-            mPinned.size(), mKit.density, mAppsPerPage);
+        mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinned.size(),
+            mKit.density, mAppsPerPage);
+        // An app carried in from outside over a short deck opens one more cell to land in.
+        if (mDeckOpenCell) mDeck.spread(mPinned.size() + 1);
         float cy = mDeck.iconCentreY;
-        float at = start;
+        // Home's other tools (the drawer) stand in the spread's first cells, centred in them.
+        int leadingCell = 0;
         for (ControlBarTool each : rows.tools) {
             if (each == ControlBarTool.PINNED_APPS) continue;
+            float at = mDeck.leadingLeft(leadingCell++) + (mDeck.targetPx - tool) / 2f;
             mToolCells.add(new RectF(at, cy - tool / 2f, at + tool, cy + tool / 2f));
             mToolOrder.add(each);
-            at += tool + gap;
         }
         float cell = mDeck.pillLeft + dp(AppDeckLayout.PILL_PAD_DP);
         // The pill's glyphs stand on the capsule's own centre, not the deck icons' line above the rail.
@@ -1840,7 +1845,8 @@ public final class ControlBarView extends View {
         mPinnedFirst = mAppPage * mDeck.perPage;
         int shown = Math.min(mDeck.perPage, mPinned.size() - mPinnedFirst);
         float cy = mDeck.iconCentreY;
-        float half = mDeck.targetPx / 2f;
+        // A wide spread's cell owns its share of the row across, never more than a target down.
+        float half = Math.min(mDeck.targetPx, dp(AppDeckLayout.TARGET_DP)) / 2f;
         for (int slot = 0; slot < shown; slot++) {
             float left = mDeck.slotLeft(slot);
             mPinnedCells.add(new RectF(left, cy - half, left + mDeck.targetPx, cy + half));
@@ -2276,7 +2282,7 @@ public final class ControlBarView extends View {
         n = putRect(out, n, mWorkspaceLeft);
         n = putRect(out, n, mWorkspaceRight);
         if (mDeckShown) {
-            n = putRect(out, n, mDeck.deckLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+            n = putRect(out, n, mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
             n = putRect(out, n, mDeck.pillLeft, mDeck.deckTop, mDeck.pillRight, mDeck.deckBottom);
         }
         return n;
@@ -2764,10 +2770,9 @@ public final class ControlBarView extends View {
         // On the deck the finger stays the icon's: a move past the lift distance lifts it.
         mPinHeld = mDeckShown && mPinnedFirst + index < mPinned.size();
         mHeldPin = mPinnedFirst + index;
-        RectF cell = mPinnedCells.get(index);
-        int top = Math.round(contentTopPx());
-        mListener.onPinnedAppHeld(mPinnedFirst + index, new Rect(Math.round(cell.left),
-            Math.round(cell.top) + top, Math.round(cell.right), Math.round(cell.bottom) + top));
+        Rect held = new Rect();
+        heldRect(mPinnedCells.get(index), held);
+        mListener.onPinnedAppHeld(mPinnedFirst + index, held);
     }
 
     /**
@@ -3001,6 +3006,10 @@ public final class ControlBarView extends View {
         // Beside the deck is still the deck: its end slot, and the end that turns the page.
         float x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
         if (!mDrop.active()) {
+            if (mLiftSource < 0) {
+                openDeckCell(true);
+                x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
+            }
             mDrop.begin(mPinned.size(), mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
         }
         mDropOver = true;
@@ -3024,8 +3033,21 @@ public final class ControlBarView extends View {
             applyShifts(true);
         } else {
             mDrop.end();
+            openDeckCell(false);
             applyShifts(true);
         }
+    }
+
+    /**
+     * Opens (or closes again) the extra cell a short deck spreads for an app carried in from
+     * outside, so its gap has room; the cells are placed again, never per move.
+     */
+    private void openDeckCell(boolean open) {
+        if (mDeckOpenCell == open) return;
+        mDeckOpenCell = open;
+        if (!mDeckShown) return;
+        place();
+        invalidate();
     }
 
     /** Pin {@code index} was lifted off the deck: its slot stays empty while it is carried. */
@@ -3057,6 +3079,7 @@ public final class ControlBarView extends View {
         mEdgeDir = 0;
         mDropOver = false;
         mDrop.end();
+        openDeckCell(false);
         if (mShiftAnimator != null) mShiftAnimator.cancel();
         java.util.Arrays.fill(mShift, 0f);
         java.util.Arrays.fill(mShiftTo, 0f);
@@ -3103,11 +3126,16 @@ public final class ControlBarView extends View {
     boolean pinnedCell(int index, @NonNull Rect out) {
         int local = index - mPinnedFirst;
         if (local < 0 || local >= mPinnedCells.size()) return false;
-        RectF cell = mPinnedCells.get(local);
-        int top = Math.round(contentTopPx());
-        out.set(Math.round(cell.left), Math.round(cell.top) + top, Math.round(cell.right),
-            Math.round(cell.bottom) + top);
+        heldRect(mPinnedCells.get(local), out);
         return true;
+    }
+
+    /** A pin's cell as a hold reports it: the icon's square (the cell's height), centred in a wide cell. */
+    private void heldRect(@NonNull RectF cell, @NonNull Rect out) {
+        int top = Math.round(contentTopPx());
+        float half = Math.min(cell.width(), cell.height()) / 2f;
+        out.set(Math.round(cell.centerX() - half), Math.round(cell.top) + top,
+            Math.round(cell.centerX() + half), Math.round(cell.bottom) + top);
     }
 
     /** The dock folder the pin at {@code index} opens, or null for an app. */

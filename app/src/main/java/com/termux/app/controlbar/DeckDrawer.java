@@ -122,14 +122,21 @@ final class DeckDrawer {
         if (mPlaced.samePlace(g)) return;
         mPlaced.set(g);
         mClip.reset();
-        mRect.set(g.deckLeft, g.deckTop, g.deckRight, g.deckBottom);
+        // The apps' window: the plane's rounded end, and a straight edge where the leading cells
+        // (the drawer) stand, so a page sliding out never passes under them.
+        mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop, g.deckRight, g.deckBottom);
         mClip.addRoundRect(mRect, g.radiusPx, g.radiusPx, Path.Direction.CW);
         mDirty = true;
     }
 
+    /** How far the apps' rounded window reaches left of them: its radius when leading cells stand there. */
+    private static float leadingOverhang(@NonNull AppDeckLayout.Geometry g) {
+        return g.deckLeft > g.plateLeft ? g.radiusPx : 0f;
+    }
+
     /** The deck's plane (a faint tint of the ink and a fine border) and the tools pill's capsule. */
     void drawPlanes(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g) {
-        drawPlane(canvas, g.deckLeft, g.deckTop, g.deckRight, g.deckBottom, g.radiusPx);
+        drawPlane(canvas, g.plateLeft, g.deckTop, g.deckRight, g.deckBottom, g.radiusPx);
         if (g.pillRight > g.pillLeft) {
             // The tools pill is a capsule, not a second deck plane.
             mRect.set(g.pillLeft, g.deckTop, g.pillRight, g.deckBottom);
@@ -173,6 +180,7 @@ final class DeckDrawer {
         }
         int saved = canvas.save();
         canvas.clipPath(mClip);
+        canvas.clipRect(g.deckLeft, g.deckTop, g.deckRight, g.deckBottom);
         canvas.translate(g.deckLeft - pagePos * g.pageWidth(), g.deckTop);
         for (int i = 0; i < source.appCount(); i++) {
             int page = i / g.perPage;
@@ -246,7 +254,8 @@ final class DeckDrawer {
         int top = Math.round(g.deckTop);
         window.setPosition(left, top, left + deckW, top + deckH);
         Outline outline = new Outline();
-        outline.setRoundRect(0, 0, deckW, deckH, g.radiusPx);
+        // Past the window's left when leading cells stand there: its bounds square that edge.
+        outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, deckH, g.radiusPx);
         window.setOutline(outline);
         int count = source.appCount();
         if (mIconNodes.length < count) {

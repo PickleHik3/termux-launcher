@@ -195,4 +195,25 @@ public class ControlBarDeckTest {
         tap(iconX(0), deck().iconCentreY);
         assertEquals(Arrays.asList("app 0"), heard);
     }
+
+    /** Dock design 12-02: the drawer is the spread's first cell and three apps fill the rest of the row. */
+    @Test public void theDrawerStandsInTheSpreadAndFewAppsFillTheRow() {
+        view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Maps", "maps"),
+            new ControlBarView.PinnedApp(null, "Mail", "mail"), new ControlBarView.PinnedApp(null, "Phone", "phone")));
+        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0), true));
+        AppDeckLayout.Geometry g = deck();
+        assertEquals(ControlBarView.SIDE_PAD_DP, g.plateLeft, 1e-3f);
+        assertEquals(1, g.leading);
+        assertEquals(3, g.cells);
+        // The drawer stands in the first cell, centred on the icons' line; even gaps: its centre
+        // to the first app's is one cell, and the last app's cell ends at the plane's inner end,
+        // before the divider.
+        float drawerX = g.leadingLeft(0) + g.targetPx / 2f;
+        assertEquals(g.targetPx, iconX(0) - drawerX, 1e-3f);
+        assertEquals(g.deckRight - AppDeckLayout.PAD_DP, g.slotLeft(2) + g.targetPx, 1e-3f);
+        assertTrue(g.dividerLeft(1f) > g.deckRight && g.dividerLeft(1f) < g.pillLeft);
+        tap(drawerX, g.iconCentreY);
+        tap(iconX(2), g.iconCentreY);
+        assertEquals(Arrays.asList("tool " + ControlBarTool.DRAWER, "app 2"), heard);
+    }
 }
