@@ -73,6 +73,23 @@ public final class ScrollingLayoutPolicy {
             this.placements = Collections.unmodifiableList(placements);
             this.stripWidth = stripWidth;
         }
+
+        /**
+         * The scroll that brings the bay next to the leftmost one still showing at the viewport's
+         * left edge to that edge, toward the later bays when {@code forward}: one bay, whatever
+         * the bays' widths. The scroll as given when there is no such bay.
+         */
+        public float adjacentBayScroll(float scroll, boolean forward) {
+            float eps = 1f;
+            // The leftmost bay with any of itself right of the viewport's left edge.
+            int current = Integer.MAX_VALUE;
+            for (Placement p : placements) if (p.right > scroll + eps && p.column < current) current = p.column;
+            if (current == Integer.MAX_VALUE) return scroll;
+            int target = forward ? current + 1 : current - 1;
+            float left = Float.MAX_VALUE;
+            for (Placement p : placements) if (p.column == target && p.left < left) left = p.left;
+            return left == Float.MAX_VALUE ? scroll : left;
+        }
     }
 
     /** One window filling {@code width} by {@code height} (full screen, #426). */
