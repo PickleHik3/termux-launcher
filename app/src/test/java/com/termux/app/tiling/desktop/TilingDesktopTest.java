@@ -4303,7 +4303,7 @@ public class TilingDesktopTest {
         TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
         int bar = Math.round(view.titleBarPx());
         assertEquals(bar, tile.getPaddingTop());
-        assertEquals(bar, ((android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams()).topMargin);
+        assertEquals(bar, floating.mContent.getPaddingTop());
 
         view.setLook(titleBarLook(true));
 
@@ -4311,10 +4311,8 @@ public class TilingDesktopTest {
         assertEquals("the tile's content inset swaps", 0, tile.getPaddingTop());
         assertEquals(bar, tile.getPaddingBottom());
         assertTrue("an existing Float's bar moves too", floating.mBar.atBottom());
-        android.widget.FrameLayout.LayoutParams content =
-            (android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams();
-        assertEquals(0, content.topMargin);
-        assertEquals(bar, content.bottomMargin);
+        assertEquals(0, floating.mContent.getPaddingTop());
+        assertEquals(bar, floating.mContent.getPaddingBottom());
 
         view.setLook(titleBarLook(false));
 
@@ -4322,7 +4320,7 @@ public class TilingDesktopTest {
         assertEquals(bar, tile.getPaddingTop());
         assertEquals(0, tile.getPaddingBottom());
         assertFalse(floating.mBar.atBottom());
-        assertEquals(bar, ((android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams()).topMargin);
+        assertEquals(bar, floating.mContent.getPaddingTop());
     }
 
     @Test public void aFloatsTitlebarShowsOnlyWhatRunsAndItsPin() {
@@ -4419,20 +4417,26 @@ public class TilingDesktopTest {
             below.top + below.dy + below.clipTop, 0.01f);
     }
 
-    @Test public void floatTitlebarSharesWindowGlass() {
+    @Test public void floatGlassCoversTitleBarOnBothSides() {
         TilingDesktop desktop = twoRows();
         desktop.toggleFrontFloat();
         idle();
+        TilingDesktopView view = view(desktop);
         TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
-        int colour = floating.barBackingColour();
-        assertEquals("the window's glass alpha, not the solid ground", WindowLook.glassAlpha(
-            WindowLook.DEFAULT.glassOpacity()), colour >>> 24);
-        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(floating.getWidth(),
-            floating.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-        floating.getBackground().setBounds(0, 0, floating.getWidth(), floating.getHeight());
-        floating.getBackground().draw(new android.graphics.Canvas(bitmap));
-        int inBar = bitmap.getPixel(floating.getWidth() / 2, 2);
-        assertEquals("the bar's band wears the glass colour", colour, inBar);
+        int bar = Math.round(view.titleBarPx());
+        for (boolean bottom : new boolean[] {false, true}) {
+            view.setLook(titleBarLook(bottom));
+            idle();
+            android.widget.FrameLayout.LayoutParams content =
+                (android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams();
+            assertEquals("the content (and its glass) spans the whole Float", android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                content.height);
+            assertEquals(0, content.topMargin);
+            assertEquals(0, content.bottomMargin);
+            assertEquals("the bar's band is the content's inset, glass under it", bottom ? 0 : bar,
+                floating.mContent.getPaddingTop());
+            assertEquals(bottom ? bar : 0, floating.mContent.getPaddingBottom());
+        }
     }
 
     @Test public void floatPillHoldOpensControlsBeforeRelease() {

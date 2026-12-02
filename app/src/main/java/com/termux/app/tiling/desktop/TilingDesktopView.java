@@ -3105,10 +3105,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     int height = mDragHeight >= 0f ? Math.round(mDragHeight) : view.getHeight();
                     float radius = mDragWidth >= 0f
                         ? WindowLook.cornerPx(mLook.cornerDp(), mDensity, width, height) : radiusPx();
-                    // Beside a Float's titlebar the corners on its side are the bar's: square here.
-                    int over = inFloat ? Math.round(radius) : 0;
-                    boolean barBelow = titleBarAtBottom();
-                    outline.setRoundRect(0, barBelow ? 0 : -over, width, height + (barBelow ? over : 0), radius);
+                    outline.setRoundRect(0, 0, width, height, radius);
                 }
             });
             setClipToOutline(true);
@@ -3509,6 +3506,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * stands under it, or over it when the bar is at the bottom. Set only when it changed.
          */
         void syncTerminalInset() {
+            // A Float's bar is its frame's: the Float sets this content's inset itself.
+            if (mInFloat) return;
             int bar = hasTabBar() ? Math.round(mTabBar.heightPx()) : 0;
             boolean bottom = hasTabBar() && mTabBar.atBottom();
             int top = bottom ? 0 : bar;
@@ -4135,8 +4134,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private boolean mSettleTranslation;
 
         /**
-         * The Float's ground: solid under its content, and under the titlebar (which sits in a margin
-         * outside the content) the window's glass colour, so the bar wears the window's glass.
+         * The Float's ground: solid under its content's room. Its content is the whole Float (the
+         * titlebar's band is the content's inset), so the window's glass runs under the bar too and
+         * the bar adds only its step of tint on top.
          */
         private final class Backing extends Drawable {
             private final Paint mPaint = new Paint();
@@ -4145,14 +4145,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Rect b = getBounds();
                 float bar = titleBarPx();
                 boolean atBottom = mBar != null && mBar.atBottom();
-                float top = atBottom ? b.bottom - bar : b.top;
-                // Solid ground under the content, the window's glass alone under the bar.
                 mPaint.setColor(mGroundColor);
-                if (atBottom) canvas.drawRect(b.left, b.top, b.right, top, mPaint);
+                if (atBottom) canvas.drawRect(b.left, b.top, b.right, b.bottom - bar, mPaint);
                 else canvas.drawRect(b.left, b.top + bar, b.right, b.bottom, mPaint);
-                if (bar <= 0f) return;
-                mPaint.setColor(barBackingColour());
-                canvas.drawRect(b.left, top, b.right, top + bar, mPaint);
             }
 
             @Override public void setAlpha(int alpha) { }
@@ -4162,10 +4157,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @NonNull private final Backing mBacking = new Backing();
 
-        /** The glass colour under the titlebar: the window's surface tint at the window's glass alpha. */
-        int barBackingColour() {
-            return androidx.core.graphics.ColorUtils.setAlphaComponent(windowTint(this),
-                WindowLook.glassAlpha(mLook.glassOpacity()));
+        /** The titlebar's band is the content's inset on the bar's side; the content itself spans the Float. */
+        private void insetContent(boolean atBottom) {
+            int bar = Math.round(titleBarPx());
+            int top = atBottom ? 0 : bar;
+            int below = atBottom ? bar : 0;
+            if (mContent.getPaddingTop() != top || mContent.getPaddingBottom() != below) {
+                mContent.setPadding(0, top, 0, below);
+            }
         }
 
         FloatFrame(@NonNull Context context, long windowId) {
@@ -4195,9 +4194,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mContent.setNavigationLook(mNavigating);
             LayoutParams content = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT);
-            if (atBottom) content.bottomMargin = bar;
-            else content.topMargin = bar;
             addView(mContent, content);
+            insetContent(atBottom);
             mGrip.setStyle(Paint.Style.STROKE);
             mGrip.setStrokeWidth(Math.max(1f, 1.5f * mDensity));
             mGrip.setStrokeCap(Paint.Cap.ROUND);
@@ -4252,11 +4250,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (!mBar.setAtBottom(atBottom)) return;
             mBar.prepare();
             mBar.dismissButtons();
-            int bar = Math.round(titleBarPx());
-            LayoutParams content = (LayoutParams) mContent.getLayoutParams();
-            content.topMargin = atBottom ? 0 : bar;
-            content.bottomMargin = atBottom ? bar : 0;
-            mContent.setLayoutParams(content);
+            insetContent(atBottom);
             mContent.invalidateOutline();
             invalidate();
         }
