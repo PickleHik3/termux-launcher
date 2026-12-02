@@ -31,7 +31,6 @@ public class ReadingSetTest {
     @Test
     public void aTapGoesToTheNextReadingNotKnownToBeMissing() {
         ReadingSet set = with(ReadingKind.CPU, ReadingKind.RAM, ReadingKind.BATTERY);
-        set.put(ReadingKind.GPU, null);
         assertEquals(ReadingKind.RAM, set.next(ReadingKind.CPU));
         assertEquals(ReadingKind.BATTERY, set.next(ReadingKind.RAM));
         assertEquals(ReadingKind.WEATHER, set.next(ReadingKind.BATTERY));
@@ -42,21 +41,21 @@ public class ReadingSetTest {
 
     @Test
     public void aReadingKnownToBeMissingIsSkipped() {
-        ReadingSet set = missing(ReadingKind.GPU, ReadingKind.WEATHER, ReadingKind.MEDIA, ReadingKind.RAM);
+        ReadingSet set = missing(ReadingKind.WEATHER, ReadingKind.MEDIA, ReadingKind.RAM);
         assertEquals(ReadingKind.BATTERY, set.next(ReadingKind.CPU));
     }
 
     @Test
     public void aLoneReadingStaysWhereItIs() {
-        ReadingSet set = missing(ReadingKind.CPU, ReadingKind.GPU, ReadingKind.RAM,
+        ReadingSet set = missing(ReadingKind.CPU, ReadingKind.RAM,
             ReadingKind.WEATHER, ReadingKind.MEDIA);
         assertEquals(ReadingKind.BATTERY, set.next(ReadingKind.BATTERY));
     }
 
     @Test
     public void aRememberedReadingKnownToBeMissingShowsTheNextOne() {
-        ReadingSet set = missing(ReadingKind.GPU);
-        assertEquals(ReadingKind.RAM, set.effective(ReadingKind.GPU));
+        ReadingSet set = missing(ReadingKind.CPU);
+        assertEquals(ReadingKind.RAM, set.effective(ReadingKind.CPU));
         assertEquals(ReadingKind.BATTERY, with(ReadingKind.BATTERY).effective(ReadingKind.BATTERY));
     }
 
@@ -74,7 +73,7 @@ public class ReadingSetTest {
         assertEquals(ReadingKind.CPU, set.effective(ReadingKind.CPU));
         assertEquals("--", set.shown(ReadingKind.CPU).full());
         set.put(ReadingKind.CPU, null);
-        assertEquals(ReadingKind.GPU, set.effective(ReadingKind.CPU));
+        assertEquals(ReadingKind.RAM, set.effective(ReadingKind.CPU));
         set.forgetMissing();
         assertEquals(ReadingKind.CPU, set.effective(ReadingKind.CPU));
     }
@@ -97,5 +96,7 @@ public class ReadingSetTest {
         }
         assertEquals(ReadingKind.DEFAULT, ReadingKind.fromKey("nonsense"));
         assertEquals(ReadingKind.DEFAULT, ReadingKind.fromKey(null));
+        assertEquals("the retired GPU reading loads as the processor", ReadingKind.CPU,
+            ReadingKind.fromKey("gpu"));
     }
 }

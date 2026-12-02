@@ -42,7 +42,7 @@ public class StatusPopoverPageTest {
     @Test public void theTappedGlyphsTabOpensElseTheShownReadingsElseTheFirst() {
         assertEquals(ReadingKind.RAM, StatusPopoverPage.openingTab(ReadingKind.RAM, ReadingKind.BATTERY));
         assertEquals(ReadingKind.BATTERY, StatusPopoverPage.openingTab(null, ReadingKind.BATTERY));
-        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(null, ReadingKind.GPU));
+        assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(null, ReadingKind.MEDIA));
         assertEquals(ReadingKind.CPU, StatusPopoverPage.openingTab(ReadingKind.MEDIA, ReadingKind.MEDIA));
     }
 
@@ -78,8 +78,6 @@ public class StatusPopoverPageTest {
         assertNull(p.second.value);
         assertEquals(Missing.NOT_EXPOSED, p.second.missing);
         assertEquals(Missing.NOT_EXPOSED, p.foot[1].missing);
-        assertEquals(Label.GRAPHICS, p.foot[2].label);
-        assertEquals(Missing.NOT_EXPOSED, p.foot[2].missing);
     }
 
     @Test public void beforeAnySampleEveryReadingIsWaitingNotMissing() {

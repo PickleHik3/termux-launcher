@@ -572,7 +572,6 @@ public final class ReadingCardView extends FrameLayout {
             case FEELS_LIKE: return R.string.status_popover_feels_like;
             case CORES: return R.string.status_popover_cores;
             case TOP_SPEED: return R.string.status_popover_top_speed;
-            case GRAPHICS: return R.string.status_popover_graphics;
             case USED: return R.string.status_popover_used;
             case TOTAL: return R.string.status_popover_total;
             case STATUS: return R.string.status_popover_status;
@@ -596,7 +595,6 @@ public final class ReadingCardView extends FrameLayout {
     static int nameOf(@NonNull ReadingKind kind) {
         switch (kind) {
             case CPU: return R.string.control_bar_reading_cpu;
-            case GPU: return R.string.control_bar_reading_gpu;
             case RAM: return R.string.control_bar_reading_ram;
             case WEATHER: return R.string.control_bar_reading_weather;
             case MEDIA: return R.string.control_bar_reading_media;
