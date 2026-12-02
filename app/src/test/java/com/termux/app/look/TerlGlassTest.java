@@ -21,7 +21,7 @@ public class TerlGlassTest {
             for (TerlSurface surface : TerlSurface.values()) {
                 TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
                 int opacity = store.global(TerlProperty.OPACITY);
-                if (surface == TerlSurface.SHEETS) opacity = Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, opacity);
+                if (TerlGlass.isReadableFirst(surface)) opacity = Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, opacity);
                 assertEquals(id + " " + surface, opacity, worn.opacityPercent);
                 assertEquals(id + " " + surface, store.global(TerlProperty.BLUR), worn.blurDp);
                 assertEquals(TerlBlurStops.grainPercent(worn.blurDp), worn.grainPercent);
@@ -38,7 +38,7 @@ public class TerlGlassTest {
         store.pick(TerlLookStore.CUSTOM, true);
         for (TerlSurface surface : TerlSurface.values()) {
             TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
-            assertEquals(surface == TerlSurface.SHEETS ? 60 : 33, worn.opacityPercent);
+            assertEquals(TerlGlass.isReadableFirst(surface) ? 60 : 33, worn.opacityPercent);
             assertEquals(store.global(TerlProperty.BLUR), worn.blurDp);
         }
     }
@@ -69,6 +69,23 @@ public class TerlGlassTest {
         assertEquals(10, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
         store.setOwn(TerlSurface.HOME_WIDGETS, TerlProperty.OPACITY, 90);
         assertEquals(10, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
+    }
+
+    @Test
+    public void textSurfacesAreReadableFirstAndWidgetsAndWindowsKeepTheLook() {
+        store.pick(TerlLooks.CLEAR, true);
+        int look = store.global(TerlProperty.OPACITY);
+        assertEquals(true, look < TerlGlass.READABLE_OPACITY_FLOOR_PERCENT);
+        assertEquals(60, TerlGlass.READABLE_OPACITY_FLOOR_PERCENT);
+        for (TerlSurface surface : new TerlSurface[] {TerlSurface.CONTROL_BAR, TerlSurface.SHEETS,
+            TerlSurface.KEYBOARD}) {
+            assertEquals(surface.toString(), 60, TerlGlass.resolve(surface, store).opacityPercent);
+        }
+        assertEquals(look, TerlGlass.resolve(TerlSurface.WINDOWS, store).opacityPercent);
+        assertEquals(look, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
+        store.pick(TerlLooks.SOLID, true);
+        int solid = store.global(TerlProperty.OPACITY);
+        assertEquals(solid, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).opacityPercent);
     }
 
     @Test

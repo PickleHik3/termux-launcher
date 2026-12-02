@@ -41,9 +41,10 @@ public final class TerlKeyboardLook {
             : v1;
     }
 
-    /** The keyboard's tint opacity in percent. */
+    /** The keyboard's tint opacity in percent, never under the readable floor under Terl. */
     public int opacityPercent(int v1) {
-        return worn() ? mStore.value(TerlSurface.KEYBOARD, TerlProperty.OPACITY) : v1;
+        return worn() ? TerlGlass.readableOpacityPercent(TerlSurface.KEYBOARD,
+            mStore.value(TerlSurface.KEYBOARD, TerlProperty.OPACITY)) : v1;
     }
 
     /**

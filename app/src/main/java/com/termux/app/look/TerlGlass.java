@@ -8,7 +8,8 @@ import androidx.annotation.Nullable;
  * The one resolver every Terl glass takes its numbers from (the control bar, the sheets, windows,
  * the bar's palette): the Terl look in, what a surface wears out. Nothing here reads v1's look
  * grid. A surface wears its own Opacity and Blur only where {@link TerlSurface#acceptsOwn}
- * allows it, else the Look's; the sheets' Opacity is floored at {@link #SHEETS_OPACITY_FLOOR_PERCENT};
+ * allows it, else the Look's; the bar's, the sheets' and the keyboard's Opacity is floored at
+ * {@link #READABLE_OPACITY_FLOOR_PERCENT};
  * the Home widgets never hold an own value and get no floor. Grain is the Blur stop's, and the
  * Tint colour and amount (Custom's while Custom is worn) are Global's, one for every surface.
  */
@@ -17,7 +18,25 @@ public final class TerlGlass {
     /** The floor on a sheet's opacity, percent (ADR 0031 section 2); {@code SheetGlass} reads it from here. */
     public static final int SHEETS_OPACITY_FLOOR_PERCENT = 60;
 
+    /**
+     * Readable first: the surfaces that carry text (the control bar, the sheets, the keyboard) never
+     * wear a tint thinner than this, percent, so text stays legible on a bright wallpaper. The Home
+     * widgets and the windows wear the Look's own number.
+     */
+    public static final int READABLE_OPACITY_FLOOR_PERCENT = SHEETS_OPACITY_FLOOR_PERCENT;
+
     private TerlGlass() { }
+
+    /** Whether {@code surface} is held to {@link #READABLE_OPACITY_FLOOR_PERCENT}. */
+    public static boolean isReadableFirst(@NonNull TerlSurface surface) {
+        return surface == TerlSurface.CONTROL_BAR || surface == TerlSurface.SHEETS
+            || surface == TerlSurface.KEYBOARD;
+    }
+
+    /** {@code surface}'s tint opacity from the Look's {@code lookPercent}: floored where readability asks. */
+    public static int readableOpacityPercent(@NonNull TerlSurface surface, int lookPercent) {
+        return isReadableFirst(surface) ? Math.max(READABLE_OPACITY_FLOOR_PERCENT, lookPercent) : lookPercent;
+    }
 
     /** What one surface wears now. */
     public static final class Worn {
@@ -61,7 +80,7 @@ public final class TerlGlass {
             : look.global(TerlProperty.OPACITY);
         int blur = surface.acceptsOwn ? look.value(surface, TerlProperty.BLUR)
             : look.global(TerlProperty.BLUR);
-        if (surface == TerlSurface.SHEETS) opacity = sheetOpacityPercent(opacity);
+        opacity = readableOpacityPercent(surface, opacity);
         String tint = look.tint();
         String hue = TerlLookStore.tintAmountPercent(tint) == 0 ? null : tint;
         return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), hue,
