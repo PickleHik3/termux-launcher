@@ -87,7 +87,18 @@ public final class CommandPalettePlaceRows {
      */
     public static boolean typingOpens(boolean onHome, boolean alwaysOn, boolean paletteOpen,
                                       boolean floatHasFocus, @Nullable String text) {
-        return onHome && alwaysOn && !floatHasFocus && opensOnTyped(paletteOpen, text);
+        return typingOpens(false, onHome, alwaysOn, paletteOpen, floatHasFocus, text);
+    }
+
+    /**
+     * {@link #typingOpens(boolean, boolean, boolean, boolean, String)} with the Terl desktop: there
+     * Home has no terminal of its own to type into, so a key typed on it opens the palette whether
+     * or not its keyboard is always on, as a launcher's search does.
+     */
+    public static boolean typingOpens(boolean terl, boolean onHome, boolean alwaysOn,
+                                      boolean paletteOpen, boolean floatHasFocus,
+                                      @Nullable String text) {
+        return onHome && (terl || alwaysOn) && !floatHasFocus && opensOnTyped(paletteOpen, text);
     }
 
     /** Whether {@code text} may open a shut palette as its first query characters. */

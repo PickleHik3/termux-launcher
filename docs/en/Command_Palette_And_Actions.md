@@ -13,7 +13,7 @@ page also lists every action id you can use in those places.
 - On Home, swipe up on the page's free area (anywhere but a widget or the dock). The palette and the keyboard open together, and both
   close on **Esc**, on a tap outside, or once the action is done. With the
   [keyboard always on](Widgets.md#keyboard-always-on), just start typing: the palette opens with
-  what you typed.
+  what you typed. With the tiling desktop on, typing on Home always opens it.
 
 With the tiling desktop on, the palette opens inside the control bar, whose glass grows upward to
 hold it. Without it, the palette stands on its own glass above the dock and the keyboard.

@@ -224,6 +224,45 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
+    public void aKeyTypedOnTerlsHomeOpensThePaletteWithIt() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        RecordingTerlHost terl = new RecordingTerlHost();
+        terl.desktop = true;
+        palette.setTerlHost(terl);
+
+        // Emulator, 094beada9: a printable key on Terl's Home (keyboard not "always on", a v1
+        // setting) went past the palette into the hidden shell.
+        assertTrue(CommandPaletteHomeTyping.offer('g', false, true, true, false, false, palette));
+        assertTrue(palette.isOpen());
+        assertEquals("g", palette.query());
+        assertFalse("open: the next key is the palette's own",
+            CommandPaletteHomeTyping.offer('h', false, true, true, false, false, palette));
+        palette.dismissImmediately();
+
+        assertFalse("a Workspace in front keeps its keys",
+            CommandPaletteHomeTyping.offer('g', false, true, false, false, false, palette));
+        assertFalse("a chord is not text",
+            CommandPaletteHomeTyping.offer('g', true, true, true, false, false, palette));
+        assertFalse("a space is the caller's",
+            CommandPaletteHomeTyping.offer(' ', false, true, true, false, false, palette));
+        assertFalse(palette.isOpen());
+    }
+
+    @Test
+    public void offTerlTypingOnHomeOpensThePaletteOnlyWithItsKeyboardAlwaysOn() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
+        palette.setTerlHost(new RecordingTerlHost());
+
+        assertFalse(CommandPaletteHomeTyping.offer('g', false, false, true, false, false, palette));
+        assertFalse(palette.isOpen());
+        assertTrue(CommandPaletteHomeTyping.offer('g', false, false, true, true, false, palette));
+        assertEquals("g", palette.query());
+        palette.dismissImmediately();
+    }
+
+    @Test
     public void offTerlTheDoorsOpenTheSamePaletteOnItsOwnGlass() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");

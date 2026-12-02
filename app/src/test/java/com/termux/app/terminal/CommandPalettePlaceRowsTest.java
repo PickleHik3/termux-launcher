@@ -113,5 +113,9 @@ public class CommandPalettePlaceRowsTest {
         assertFalse("a space is the caller's", CommandPalettePlaceRows.typingOpens(true, true, false, false, " "));
         assertFalse("a control character", CommandPalettePlaceRows.typingOpens(true, true, false, false, "\t"));
         assertFalse(CommandPalettePlaceRows.typingOpens(true, true, false, false, null));
+        assertTrue("under Terl Home types without always on",
+            CommandPalettePlaceRows.typingOpens(true, true, false, false, false, "f"));
+        assertFalse("under Terl, still only on Home",
+            CommandPalettePlaceRows.typingOpens(true, false, false, false, false, "f"));
     }
 }

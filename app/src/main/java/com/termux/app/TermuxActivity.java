@@ -23918,18 +23918,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return false;
             }
             @Override public boolean onCodePoint(int codePoint, boolean ctrlDown) {
-                if (ctrlDown || !Character.isValidCodePoint(codePoint)) return false;
-                String text = new String(Character.toChars(codePoint));
-                com.termux.app.terminal.TerminalCommandPaletteController palette = getCommandPaletteController();
                 boolean floatFocused = mPaneController != null
                     && mPaneController.focusedHomeFloat() != null;
                 // Under Terl the wall is Home's pages alone, so Home is in front only with no
                 // Workspace over it.
                 boolean onHome = mTilingDesktop != null ? !mTilingDesktop.isWorkspaceInFront()
                     : mPages.isCommitted(com.termux.app.page.PageKind.HOME);
-                if (!com.termux.app.terminal.CommandPalettePlaceRows.typingOpens(onHome,
-                    isHomeKeyboardAlwaysOn(), palette.isOpen(), floatFocused, text)) return false;
-                return palette.openWithTypedText(text);
+                return com.termux.app.terminal.CommandPaletteHomeTyping.offer(codePoint, ctrlDown,
+                    mTilingDesktop != null, onHome, isHomeKeyboardAlwaysOn(), floatFocused,
+                    getCommandPaletteController());
             }
         });
         // terl-back: NAVIGATION_MODE
