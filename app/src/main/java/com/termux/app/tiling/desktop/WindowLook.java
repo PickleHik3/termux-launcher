@@ -8,7 +8,7 @@ import com.termux.app.terminal.PaneShape;
 
 /**
  * How a window looks under the Terl desktop (#423): one card for every kind of window. The glass
- * is the Windows surface's (Opacity from the Terl look), the corners are Global's one radius
+ * is the Windows surface's (Opacity from the Terl look), the corners are the windows' own radius
  * (a small tile clamps it, {@link PaneShape#radiusForBounds}), the gap is one number. The focused
  * window wears a rim; an unfocused one may be dimmed. Linux windows fade as a whole.
  *
@@ -29,8 +29,11 @@ public final class WindowLook {
         /** The gap between windows, in dp. */
         int gapDp();
 
-        /** Global's corner radius, in dp. */
+        /** The windows' own corner radius, in dp (Global's Corners rule everything else). */
         int cornerDp();
+
+        /** Whether the titlebar sits at the windows' bottom edge rather than the top. */
+        default boolean titleBarAtBottom() { return false; }
 
         /** The Windows glass's opacity in percent (Opacity of the Terl look). */
         int glassOpacity();
@@ -97,10 +100,10 @@ public final class WindowLook {
     public static final java.util.List<String> RIM_COLOURS = java.util.Collections.unmodifiableList(
         java.util.Arrays.asList("accent", "white", "red", "orange", "green", "blue"));
 
-    /** What the windows wear before any setting is read: 8dp gap, 14dp corners, a rim, no dim, whole Linux windows. */
+    /** What the windows wear before any setting is read: 4dp gap, 4dp corners, titlebar on top, a rim, no dim, whole Linux windows. */
     public static final Source DEFAULT = new Source() {
-        @Override public int gapDp() { return 8; }
-        @Override public int cornerDp() { return 14; }
+        @Override public int gapDp() { return 4; }
+        @Override public int cornerDp() { return 4; }
         @Override public int glassOpacity() { return 46; }
         @Override public boolean rimOn() { return true; }
         @NonNull @Override public String rimColour() { return "accent"; }
@@ -115,7 +118,7 @@ public final class WindowLook {
      */
     @NonNull
     public static String fingerprint(@NonNull Source look) {
-        return look.gapDp() + "/" + look.cornerDp() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
+        return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
             + look.keyboardMode() + "/" + look.tintKey();
     }

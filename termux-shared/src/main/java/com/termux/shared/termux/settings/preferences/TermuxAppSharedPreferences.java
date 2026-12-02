@@ -972,6 +972,25 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v)), false);
     }
 
+    /** The windows' own corner radius in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_CORNERS}). */
+    public int getTerlWindowsCornersDp() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_CORNERS);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, v));
+    }
+
+    public void setTerlWindowsCornersDp(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, v)), false);
+    }
+
+    /** Whether the titlebar sits at the windows' bottom edge ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_TITLE_BAR}). */
+    public boolean isTerlWindowsTitleBarAtBottom() {
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM.equals(
+            SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
+                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR, true));
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_UNFOCUSED_DIM}. */
     public int getTerlWindowsUnfocusedDim() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM,

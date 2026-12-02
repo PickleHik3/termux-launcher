@@ -158,6 +158,8 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.HOME_NUMERALS.id, Fate.FRESH);
         // Window looks (#423) are look values: fresh with the Terl look.
         m.put(SettingDeclarations.WINDOWS_GAP.id, Fate.FRESH);
+        m.put(SettingDeclarations.WINDOWS_CORNERS.id, Fate.FRESH);
+        m.put(SettingDeclarations.WINDOWS_TITLE_BAR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_UNFOCUSED_DIM.id, Fate.FRESH);

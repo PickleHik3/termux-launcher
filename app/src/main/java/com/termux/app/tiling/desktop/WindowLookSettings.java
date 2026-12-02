@@ -12,8 +12,8 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import java.util.function.LongFunction;
 
 /**
- * {@link WindowLook.Source} read from the settings (#423): the Windows surface's Opacity and
- * Global's Corners from the Terl look, the gap, rim, dim, Linux opacity and what the keyboard
+ * {@link WindowLook.Source} read from the settings (#423): the Windows surface's Opacity
+ * from the Terl look, the windows' own Corners and title bar side, the gap, rim, dim, Linux opacity and what the keyboard
  * does to the windows from their declarations, an app's own Opacity from its page. Read fresh on every call.
  */
 public final class WindowLookSettings implements WindowLook.Source {
@@ -63,7 +63,9 @@ public final class WindowLookSettings implements WindowLook.Source {
     /** The one Margin (#499), which is also the control bar's air at the screen's edges. */
     @Override public int gapDp() { return mPreferences.getTerlMarginDp(); }
 
-    @Override public int cornerDp() { return mLooks.cornerRadiusDp(); }
+    @Override public int cornerDp() { return mPreferences.getTerlWindowsCornersDp(); }
+
+    @Override public boolean titleBarAtBottom() { return mPreferences.isTerlWindowsTitleBarAtBottom(); }
 
     @Override public int glassOpacity() { return mLooks.value(TerlSurface.WINDOWS, TerlProperty.OPACITY); }
 

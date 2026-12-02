@@ -1685,7 +1685,23 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERL_WINDOWS_GAP = "terl_windows_gap";
         public static final int MIN_TERL_WINDOWS_GAP = 0;
         public static final int MAX_TERL_WINDOWS_GAP = 24;
-        public static final int DEFAULT_VALUE_TERL_WINDOWS_GAP = 8;
+        public static final int DEFAULT_VALUE_TERL_WINDOWS_GAP = 4;
+        /**
+         * The windows' own corner radius in dp (desktop tiles): windows and Home floats only;
+         * Home, the dock, the keyboard and the cards keep Global's Corners. A new install opens
+         * at 4; an existing one is pinned to the Global Corners it wore ({@code WindowLookPin}).
+         */
+        public static final String KEY_TERL_WINDOWS_CORNERS = "terl_windows_corners";
+        public static final int MIN_TERL_WINDOWS_CORNERS = 0;
+        public static final int MAX_TERL_WINDOWS_CORNERS = 48;
+        public static final int DEFAULT_VALUE_TERL_WINDOWS_CORNERS = 4;
+        /** Which edge of its window the titlebar sits on: {@code top} (the default) or {@code bottom}. */
+        public static final String KEY_TERL_WINDOWS_TITLE_BAR = "terl_windows_title_bar";
+        public static final String TERL_WINDOWS_TITLE_BAR_TOP = "top";
+        public static final String TERL_WINDOWS_TITLE_BAR_BOTTOM = "bottom";
+        public static final String DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR = TERL_WINDOWS_TITLE_BAR_TOP;
+        /** Set once an existing install has its Gap and window Corners pinned to what it wore. */
+        public static final String KEY_TERL_WINDOW_LOOK_PINNED = "terl_window_look_pinned";
         public static final String KEY_TERL_WINDOWS_RIM = "terl_windows_rim";
         public static final boolean DEFAULT_VALUE_TERL_WINDOWS_RIM = true;
         public static final String KEY_TERL_WINDOWS_RIM_COLOUR = "terl_windows_rim_colour";
