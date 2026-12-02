@@ -38,6 +38,16 @@ public class TilingTabStripLookTest {
         }, 0xFFFFFFFF, 0xFF3366CC);
     }
 
+    @Test public void thePinMarkIsResolvedWhenThePinStateChangesNotOnTheFirstDraw() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("vim"), 1, false);
+        assertFalse(strip.pinMarkReady());
+        assertTrue(strip.setPinned(true));
+        assertTrue("ready before any draw", strip.pinMarkReady());
+        assertTrue(strip.setPinned(false));
+        assertFalse(strip.pinMarkReady());
+    }
+
     @Test public void aLookTheBarAlreadyWearsChangesNothing() {
         TilingTabStrip strip = strip();
         assertTrue(strip.setLook(24f, 60, 0xFF101010));

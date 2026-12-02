@@ -364,7 +364,22 @@ final class TilingTabStrip {
         if (pinned == mPinned) return false;
         mPinned = pinned;
         mLaidWidth = -1;
+        // Resolved here, when the state changes: the frame only draws it.
+        if (pinned) {
+            Drawable pin = ContextCompat.getDrawable(mHost.getContext(), R.drawable.ic_ms_push_pin);
+            if (pin != null) {
+                mPinMark = pin.mutate();
+                mPinMark.setTint(mInk);
+            }
+        } else {
+            mPinMark = null;
+        }
         return true;
+    }
+
+    /** Whether the pin mark is resolved and ready to draw, for tests. */
+    boolean pinMarkReady() {
+        return mPinMark != null;
     }
 
     /** The pin mark's box in the frame, px; null when the window is not pinned or the name leaves no room. */
@@ -545,13 +560,6 @@ final class TilingTabStrip {
             canvas.drawText(mName, x, cy + mBaselineOffset, mText);
         }
         if (mPinShown) {
-            if (mPinMark == null) {
-                Drawable pin = ContextCompat.getDrawable(mHost.getContext(), R.drawable.ic_ms_push_pin);
-                if (pin != null) {
-                    mPinMark = pin.mutate();
-                    mPinMark.setTint(mInk);
-                }
-            }
             if (mPinMark != null) {
                 mPinMark.setBounds(Math.round(mPinBox.left), Math.round(mPinBox.top), Math.round(mPinBox.right),
                     Math.round(mPinBox.bottom));
