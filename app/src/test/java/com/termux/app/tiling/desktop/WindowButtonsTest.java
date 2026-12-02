@@ -69,4 +69,29 @@ public class WindowButtonsTest {
         float left = slab.getTranslationX() + sheetsAt[0];
         assertTrue("every action inside the viewport", left >= 0f && left + w <= 720f);
     }
+
+    @Test
+    public void externalDismissClearsPopupContent() throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        View owner = new View(activity);
+        root.addView(owner, new FrameLayout.LayoutParams(500, 200));
+        activity.setContentView(root, new ViewGroup.LayoutParams(720, 1280));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        float density = activity.getResources().getDisplayMetrics().density;
+        TitleBar.Box bar = new TitleBar.Box(0f, 0f, 500f, 24f * density);
+        TitleBar.Box pill = new TitleBar.Box(400f, 2f, 490f, 22f * density);
+        TitleBar.Box box = TitleBar.buttons(500f, bar, pill, density, false, 4);
+        WindowButtons buttons = new WindowButtons(owner);
+        buttons.show(box, pill, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE}, false, b -> { });
+        assertTrue(buttons.holdsContent());
+        java.lang.reflect.Field f = WindowButtons.class.getDeclaredField("mPopup");
+        f.setAccessible(true);
+        android.widget.PopupWindow popup = (android.widget.PopupWindow) f.get(buttons);
+
+        popup.dismiss();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+
+        org.junit.Assert.assertFalse("Back or an outside tap released the slab, row and grow", buttons.holdsContent());
+    }
 }

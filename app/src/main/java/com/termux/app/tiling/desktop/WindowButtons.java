@@ -67,6 +67,11 @@ final class WindowButtons {
         mOwner = owner;
     }
 
+    /** Whether the slab, row or grow numbers are still held, for tests. */
+    boolean holdsContent() {
+        return mSlab != null || mRow != null || mGrow != null;
+    }
+
     boolean isShowing() {
         return mPopup != null && mPopup.isShowing();
     }
@@ -137,7 +142,16 @@ final class WindowButtons {
         popup.setOutsideTouchable(true);
         popup.setOnDismissListener(() -> {
             mOwner.removeCallbacks(mIdle);
-            if (mPopup == popup) mPopup = null;
+            if (mPopup == popup) {
+                // Dismissed from outside (Back, a tap elsewhere): the slab and its row go with it.
+                if (mSlab != null) mSlab.animate().cancel();
+                if (mRow != null) mRow.animate().cancel();
+                mSlab = null;
+                mRow = null;
+                mGrow = null;
+                mClosing = false;
+                mPopup = null;
+            }
             // However it went (a tap elsewhere, Back, idle, a press): the pill is drawn again, dim.
             mOwner.invalidate();
         });
