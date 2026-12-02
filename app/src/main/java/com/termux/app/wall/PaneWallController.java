@@ -1149,7 +1149,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * of its current page is what it means to show; the pixels are what it shows. They part when a
      * slide is cut short, and that is logged once per episode so the path that cut it can be found.
      */
-    private boolean terminalHasPixels() {
+    public boolean terminalHasPixels() {
         boolean pixels = mWall.isTerminalHostOnScreen();
         boolean record = mWall.currentPage() == PageKind.TERMINAL;
         if (mWall.isMoving() || pixels == record) {

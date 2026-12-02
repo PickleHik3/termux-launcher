@@ -36010,6 +36010,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (stack != null) stack.bind(visible);
     }
 
+    private boolean isShellLookedAt(@NonNull TerminalSession session) {
+        boolean tiling = mTilingDesktop != null;
+        return com.termux.app.terminal.AttentionPolicy.isLookedAt(
+            mIsVisible,
+            mPaneWallController == null || mPaneWallController.terminalHasPixels(),
+            mPaneController != null && session == mPaneController.getActiveSession(),
+            tiling, tiling && mTilingDesktop.seenShell() == session);
+    }
+
     /**
      * Record that {@code session} asked for the user. The terminal bell is the signal: it is what
      * shells, editors, and agent CLIs already ring when a command finishes or a prompt needs an
@@ -36022,9 +36031,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int pid = session.getPid();
         if (pid < 1 || mPaneController == null) return;
         if (mScene != null) mScene.onBell(mPaneController.getViewForSession(session));
-        // The pane's own border glows until the user focuses it; every bell, OSC 9/777/99 message
-        // and launcherctl notify lands here.
-        mPaneController.setPaneAttention(session,
+        // A shell the user is looking at right now leaves no lasting mark: only the pill's short
+        // flash below. Otherwise the pane's own border glows until the user focuses it; every
+        // bell, OSC 9/777/99 message and launcherctl notify lands here.
+        boolean lookedAt = isShellLookedAt(session);
+        if (!lookedAt) mPaneController.setPaneAttention(session,
             com.termux.app.terminal.PaneAttention.Cause.BELL, true);
         if (mCurrentWSession != null
             && mPaneController.shellsOf(mCurrentWSession.currentWindow()).contains(session)) {
@@ -36034,6 +36045,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }, FOCUSED_BELL_MS);
             return;
         }
+        if (lookedAt) return;
         if (!mAttentionShellPids.add(pid)) return;
         refreshTerminalWindowBar();
     }
