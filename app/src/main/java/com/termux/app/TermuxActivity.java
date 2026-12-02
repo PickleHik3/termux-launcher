@@ -23536,7 +23536,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean placeFolderOnHome(
                 @NonNull com.termux.app.launcher.items.FolderTransfer.HomeFolder folder,
-                @NonNull Runnable undone) {
+                @NonNull com.termux.app.launcher.items.FolderTransfer.PutBack undone) {
             if (mWidgetPaneController == null) return false;
             if (mTilingDesktop != null) mTilingDesktop.home();
             return mWidgetPaneController.addFolderShowing(folder, undone);

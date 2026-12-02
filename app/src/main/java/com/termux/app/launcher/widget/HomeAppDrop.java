@@ -91,7 +91,7 @@ public final class HomeAppDrop {
     @Nullable private Shortcut shortcut;
     @Nullable private java.util.List<LauncherWidgetRecord.FolderApp> folder;
     @Nullable private android.os.Bundle folderOptions;
-    @Nullable private Runnable folderUndone;
+    @Nullable private com.termux.app.launcher.items.FolderTransfer.PutBack folderUndone;
 
     public HomeAppDrop(@NonNull AppRef app, @NonNull String label, @NonNull Drawable icon,
                        int liftPx) {
@@ -131,11 +131,11 @@ public final class HomeAppDrop {
      * Makes this the drop of a dock folder ({@code com.termux.app.launcher.items.FolderTransfer}):
      * Home puts down a folder of {@code apps} named {@link #label}, with {@code options} (its look,
      * drawer anchor and dock id), not the app. {@code undone}, if any, is what the dock does when
-     * the move is undone: it takes the folder back.
+     * the move is undone: it pins the folder back as Home holds it then.
      */
     @NonNull
     public HomeAppDrop asFolder(@NonNull java.util.List<LauncherWidgetRecord.FolderApp> apps,
-                                @Nullable android.os.Bundle options, @Nullable Runnable undone) {
+                                @Nullable android.os.Bundle options, @Nullable com.termux.app.launcher.items.FolderTransfer.PutBack undone) {
         this.folder = new java.util.ArrayList<>(apps);
         this.folderOptions = options == null ? null : new android.os.Bundle(options);
         this.folderUndone = undone;
@@ -153,7 +153,7 @@ public final class HomeAppDrop {
     }
 
     /** What the dock does when the folder's move to Home is undone, or null. */
-    @Nullable public Runnable folderUndone() {
+    @Nullable public com.termux.app.launcher.items.FolderTransfer.PutBack folderUndone() {
         return folderUndone;
     }
 

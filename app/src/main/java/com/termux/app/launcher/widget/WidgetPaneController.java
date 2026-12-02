@@ -943,7 +943,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * not be written.
      */
     public boolean addFolderShowing(@NonNull com.termux.app.launcher.items.FolderTransfer.HomeFolder folder,
-                                    @NonNull Runnable undone) {
+                                    @NonNull com.termux.app.launcher.items.FolderTransfer.PutBack undone) {
         if (destroyed || refusedWhileLocked(HomeLayoutLock.Edit.HOLD_TO_EDIT)) return false;
         LauncherWidgetRecord placed = widgets.repository().addFolder(folder.name, folder.apps,
             currentPage, folder.options);
@@ -956,23 +956,31 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * A dock folder landed on Home as item {@code appWidgetId} on {@code page}: the notice names the
-     * page, and its Undo takes the folder off Home and runs {@code undone}, which puts the pin back.
+     * page, and its Undo (the one {@link com.termux.app.launcher.items.ItemUndo}) pins the folder
+     * back through {@code undone} as it is on Home then, apps added since among it, and only then
+     * takes it off Home; when Home keeps it, the pin goes again, so the folder is never lost nor
+     * doubled.
      */
-    private void offerHomeMoveUndo(int appWidgetId, int page, @NonNull Runnable undone) {
+    private void offerHomeMoveUndo(int appWidgetId, int page,
+                                   @NonNull com.termux.app.launcher.items.FolderTransfer.PutBack undone) {
         android.content.Context context = pane.getContext();
-        com.termux.app.notice.AppNotice.undoable(context,
-            context.getString(R.string.home_app_added, page + 1),
-            context.getString(R.string.home_item_removed_undo_hint), () -> {
-                if (destroyed) return;
+        com.termux.app.launcher.items.ItemUndo.shared().offer(
+            new com.termux.app.launcher.items.ItemUndoNotices(context),
+            context.getString(R.string.home_app_added, page + 1), false, () -> {
+                if (destroyed) return false;
                 LauncherWidgetRecord now = widgets.repository().get(appWidgetId);
                 // Gone or changed into something else since: there is nothing to take back.
-                if (now == null || !now.isFolder()) {
-                    pane.showNotice(context.getString(R.string.home_item_restore_failed));
-                    return;
-                }
+                if (now == null || !now.isFolder()) return false;
+                Runnable unpin = undone.putBack(com.termux.app.launcher.items.FolderTransfer.toDock(
+                    now, java.util.UUID.randomUUID().toString()));
+                if (unpin == null) return false;
                 takeOffHome(appWidgetId, null, false);
-                if (widgets.repository().get(appWidgetId) == null) undone.run();
-            }, HomeItemUndo.HOLD_MS);
+                if (widgets.repository().get(appWidgetId) != null) {
+                    unpin.run();
+                    return false;
+                }
+                return true;
+            });
     }
 
     // ---- Pin requests ------------------------------------------------------------------------
@@ -3594,23 +3602,30 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * A Home folder went to the dock as {@code dockFolderId}: "Added to dock", with an Undo that
-     * takes it off the dock and puts it back where it stood on Home. Refused, with a notice, when
-     * the dock no longer holds it (it moved on since).
+     * puts it back where it stood on Home first and only then takes it off the dock, so a Home
+     * write that fails leaves it on the dock. Refused, with a notice, when the dock no longer
+     * holds it (it moved on since): Home lets the copy it put back go again.
      */
     private void offerDockMoveUndo(@NonNull HomeItemUndo.Snapshot snapshot,
                                    @NonNull String dockFolderId) {
         android.content.Context context = pane.getContext();
-        com.termux.app.notice.AppNotice.undoable(context,
-            context.getString(R.string.home_item_added_to_dock),
-            context.getString(R.string.home_item_removed_undo_hint), () -> {
-                if (destroyed) return;
+        com.termux.app.launcher.items.ItemUndo.shared().offer(
+            new com.termux.app.launcher.items.ItemUndoNotices(context),
+            context.getString(R.string.home_item_added_to_dock), false, () -> {
+                if (destroyed) return false;
                 com.termux.app.dock.DockDrop dock = host.dockDrop();
-                if (dock == null || !dock.unpinFolder(dockFolderId)) {
-                    pane.showNotice(context.getString(R.string.home_item_restore_failed));
-                    return;
+                if (dock == null) return false;
+                HomeItemUndo.Result back = HomeItemUndo.restore(widgets.repository(), snapshot);
+                if (back == null) return false;
+                if (!dock.unpinFolder(dockFolderId)) {
+                    // The dock moved it on since: Home lets its copy go, nothing changed.
+                    takeOffHome(back.record.appWidgetId, null, false);
+                    return false;
                 }
-                restoreRemoved(snapshot);
-            }, HomeItemUndo.HOLD_MS);
+                currentPage = back.record.page;
+                render();
+                return true;
+            });
     }
 
     /** The Undo: the item goes back where it was ({@link HomeItemUndo}), and the page turns to it. */
@@ -4234,7 +4249,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             LauncherWidgetRecord placed = widgets.repository().addFolderAt(drop.label, folder,
                 page, cell, drop.folderOptions());
             if (placed == null) return false;
-            Runnable undone = drop.folderUndone();
+            com.termux.app.launcher.items.FolderTransfer.PutBack undone = drop.folderUndone();
             if (undone != null) offerHomeMoveUndo(placed.appWidgetId, placed.page, undone);
             return true;
         }
