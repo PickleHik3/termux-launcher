@@ -355,11 +355,12 @@ public final class Switcher {
 
     /** {@code workspace}'s bays as its saved layout keeps them (the stack copy carries the live ones). */
     @NonNull
-    private static List<com.termux.app.tiling.Bays.Shape> baysOf(@NonNull TilingWorkspace workspace) {
+    static List<com.termux.app.tiling.Bays.Shape> baysOf(@NonNull TilingWorkspace workspace) {
         com.termux.app.tiling.Bays.State saved = com.termux.app.tiling.Bays.decode(workspace.layoutState());
         if (saved == null) return java.util.Collections.emptyList();
         com.termux.app.tiling.Bays.State state = com.termux.app.tiling.Bays.sync(
-            com.termux.app.tiling.Bays.tilesOf(workspace), saved, com.termux.app.tiling.Bays.NONE, MAP_ROOM);
+            com.termux.app.tiling.Bays.tilesOf(workspace), saved, com.termux.app.tiling.Bays.NONE, MAP_ROOM,
+            workspace.autoTile());
         return com.termux.app.tiling.Bays.shapes(state, MAP_ROOM);
     }
 

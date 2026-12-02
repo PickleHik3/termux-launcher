@@ -105,6 +105,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Ends or starts full screen for the window in focus of the Workspace in front; false when nothing changed. */
         boolean setFrontFullScreen(boolean fullScreen);
 
+        /** Whether the Workspace in front tiles automatically (ADR 0050); true on Home. */
+        default boolean frontAutoTile() {
+            return true;
+        }
+
+        /** Turns the Workspace in front's Auto tile on or off; false when nothing changed. */
+        default boolean setFrontAutoTile(boolean on) {
+            return false;
+        }
+
         /** Asks for a name and saves the Workspace in front (#431). */
         default void saveFront() {
         }
@@ -294,6 +304,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 return desktop.setFrontFullScreen(fullScreen);
             }
 
+            @Override public boolean frontAutoTile() {
+                int number = desktop.front().workspaceNumber();
+                return number < 1 || desktop.isAutoTile(number);
+            }
+            @Override public boolean setFrontAutoTile(boolean on) {
+                int number = desktop.front().workspaceNumber();
+                return number >= 1 && desktop.setAutoTile(number, on);
+            }
             @Override public void saveFront() { saveFront.run(); }
             @Override public boolean isNavigating() { return desktop.isNavigating(); }
             @Override public boolean isTrackpadOn() { return desktop.isTrackpadOn(); }
@@ -2103,7 +2121,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onPlaceHeld() {
         if (mDesktop.front().isHome()) return;
-        mMenuOpen = WorkspaceMenu.show(mView, !mDesktop.frontWindows().isEmpty(), this::onSaveChosen, () -> {
+        mMenuOpen = true;
+        WorkspaceMenu.show(mView, !mDesktop.frontWindows().isEmpty(), mDesktop.frontAutoTile(),
+            new WorkspaceMenu.Choice() {
+                @Override public void onAutoTileChosen(boolean on) { mDesktop.setFrontAutoTile(on); }
+                @Override public void onSaveChosen() { ControlBar.this.onSaveChosen(); }
+            }, () -> {
             mMenuOpen = false;
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
         });
