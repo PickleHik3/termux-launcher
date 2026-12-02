@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -32,7 +33,7 @@ public final class AppDrawerCapsuleClearView extends View {
 
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.RectF mRect = new android.graphics.RectF();
+    private final RectF mRect = new RectF();
     private float mSheetCornerPx = -1f;
     private final float mDensity;
     @Nullable private InkSource mInkSource;

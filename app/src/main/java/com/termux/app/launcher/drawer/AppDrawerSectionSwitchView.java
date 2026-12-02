@@ -141,10 +141,6 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
         invalidate();
     }
 
-    /**
-     * Stands inside Terl's one capsule: 44dp tall, the lit segment the accent's tint, the body a
-     * faint wash with no hairline of its own (the capsule has the rim). Off is the stacked switch.
-     */
     /** The sheet's corner the capsule switch is concentric with; negative: a pill. */
     public void setSheetCornerPx(float sheetCornerPx) {
         float next = sheetCornerPx < 0f ? -1f : sheetCornerPx;
@@ -153,6 +149,10 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
         invalidate();
     }
 
+    /**
+     * Stands inside Terl's one capsule: 44dp tall, the lit segment the accent's tint, the body a
+     * faint wash with no hairline of its own (the capsule has the rim). Off is the stacked switch.
+     */
     public void setCapsuleStyle(boolean capsule) {
         if (mCapsule == capsule) return;
         mCapsule = capsule;
