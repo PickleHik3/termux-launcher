@@ -58,7 +58,7 @@ tests. Checked on the emulator (tl16b) in three rounds; nothing seen on pong yet
 Split with the other session (launcher-basics): it owns #2 (folder colour, in its dock-folder rebuild),
 #5, #7, #8 and #11 and the welcome-box and Done-count investigations; this round built:
 
-- **#9, #10 popups.** Under Terl the App menu card, category and shortcut menus, the notification
+- **#9, #10 popups: built, not merged** (branch `feat/terl-popup-glass`, reviewed twice, full suite green). On the emulator (6 GiB, so Live blur defaults off) every popup was the solid Tint card as designed; a pass with Live blur on is still owed (it was set through a missing pref key and not confirmed), and Back did not close the Dock's app menu once a terminal window had been opened. Under Terl the App menu card, category and shortcut menus, the notification
   popup and composer, the Notifications widget composer and status cards stand in the sheets layer
   (`launcher/popup/LayerPopupWindow`, a PopupWindow that is a view) as Live glass (`PopupGlass`); no
   Live picture gives a solid Tint card (`PopupGlassPolicy`). Keys, Back, touch claims, long-press,
@@ -75,7 +75,7 @@ Split with the other session (launcher-basics): it owns #2 (folder colour, in it
   3.5 dp rim in the Look's rim colour (`tiling/desktop/FocusRim`); the name in the pill is the other
   session's.
 
-Blind reviews: windows three rounds, popups two; all P1 and P2 fixed. Left from them, below.
+Merged: everything above except the popups. Blind reviews: windows three rounds, popups two; all P1 and P2 fixed. Left from them, below.
 
 ## Owed
 
