@@ -937,12 +937,13 @@ public final class ControlBarView extends View {
 
     /**
      * Whether the indicators want their values beside them (#493). A wish: the bar places again and
-     * shows them only where the pill holding them fits its line; the bar's height never moves. Only
-     * Expressive draws them; Calm always shows the battery's percent.
+     * shows them only where the pill holding them fits its line; the bar's height never moves. Expressive
+     * draws them beside its glyphs; Calm reads them over its meters.
      */
     void setReadingDetail(boolean values) {
         if (values == mValuesWanted) return;
         mValuesWanted = values;
+        mReadingDrawer.setCalmValues(values);
         place();
         invalidate();
     }
@@ -1000,7 +1001,24 @@ public final class ControlBarView extends View {
      * holding the reading, when the pill with values at its compact spread fits what the line's
      * other zones and its filling zone's wanted length leave.
      */
+    private String mDiagValuesKey = "";
+
     private boolean valuesFit(@NonNull ControlBarRows rows, @NonNull List<List<ControlBarRows.Zone>> lines,
+                              float linePx) {
+        boolean fit = valuesFitInner(rows, lines, linePx);
+        String key = mValuesWanted + "/" + mReadingDrawer.calm() + "/" + mKit.form.isRail() + "/" + mReadingShown
+            + "/" + glyphsShown() + "/" + Math.round(linePx) + "/" + fit;
+        if (!key.equals(mDiagValuesKey)) {
+            mDiagValuesKey = key;
+            android.util.Log.i("TLNIGHT", "valuesFit t=" + android.os.SystemClock.uptimeMillis()
+                + " wanted=" + mValuesWanted + " calm=" + mReadingDrawer.calm() + " rail=" + mKit.form.isRail()
+                + " readingShown=" + mReadingShown + " glyphsShown=" + glyphsShown() + " linePx=" + linePx
+                + " valueTextPx=" + mValueTextPx + " result=" + fit);
+        }
+        return fit;
+    }
+
+    private boolean valuesFitInner(@NonNull ControlBarRows rows, @NonNull List<List<ControlBarRows.Zone>> lines,
                               float linePx) {
         if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()
             || mReadingDrawer.calm()) return false;

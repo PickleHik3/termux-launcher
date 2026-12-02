@@ -59,6 +59,8 @@ final class WindowCardLayout {
     static final float SEND_SP = 14f;
     static final float CHIP_WIDTH_DP = 44f;
     static final float CHIP_HEIGHT_DP = 36f;
+    /** The least a chip shrinks to before the row scrolls instead. */
+    static final float CHIP_MIN_WIDTH_DP = 32f;
     static final float CHIP_RIM_DP = 1.5f;
     static final float CHIP_GAP_DP = 8f;
     static final float CHIP_ICON_DP = 18f;
@@ -101,6 +103,24 @@ final class WindowCardLayout {
     static int chipsRoomPx(int chips, int innerPx, int labelPx, float density) {
         int room = innerPx - Math.round((2 * SEND_SIDE_DP + CHIP_GAP_DP) * density) - labelPx;
         return Math.max(0, Math.min(chipsWidthPx(chips, density), room));
+    }
+
+    /**
+     * One chip's width when {@code chips} stand in {@code roomPx}: the full {@link #CHIP_WIDTH_DP}
+     * where they fit, else shrunk to share the room, never below {@link #CHIP_MIN_WIDTH_DP} (past
+     * that the row scrolls).
+     */
+    static int chipWidthPx(int chips, int roomPx, float density) {
+        int full = Math.round(CHIP_WIDTH_DP * density);
+        if (chips <= 0) return full;
+        int share = (roomPx - Math.round((chips - 1) * CHIP_GAP_DP * density)) / chips;
+        return Math.max(Math.round(CHIP_MIN_WIDTH_DP * density), Math.min(full, share));
+    }
+
+    /** How wide {@code chips} chips of {@code chipPx} each stand in a row, px. */
+    static int chipsWidthPx(int chips, int chipPx, float density) {
+        if (chips <= 0) return 0;
+        return chips * chipPx + Math.round((chips - 1) * CHIP_GAP_DP * density);
     }
 
     /** The actions as they stand, {@link #ACTION_COLUMNS} to a row, in order; the last row may be short. */

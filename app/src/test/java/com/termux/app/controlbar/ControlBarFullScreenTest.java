@@ -154,13 +154,45 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
-    @Test public void theRaisedBarDropsBackOnATapOutsideNotOnOne() {
+    /** Raises the bar with its view attached and laid out 800 x 120 at the top of a root; returns its screen origin. */
+    private int[] raiseAttachedBar() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(bar.view(), new android.widget.FrameLayout.LayoutParams(800, 120));
         enterFullScreen();
         raiseByHandle();
-        // The bar was never laid out here: its bounds are empty, so any point is outside.
-        bar.onWindowTouchDown(5f, 5f);
+        root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 800, 800);
+        assertTrue(barShown());
+        int[] at = new int[2];
+        bar.view().getLocationOnScreen(at);
+        return at;
+    }
+
+    @Test public void aTapOutsideALaidOutRaisedBarDropsItBack() {
+        int[] at = raiseAttachedBar();
+        bar.onWindowTouchDown(at[0] + 400f, at[1] + 500f);
         assertFalse(barShown());
         assertTrue(handleShown());
+    }
+
+    @Test public void aTapOnALaidOutRaisedBarKeepsItUp() {
+        int[] at = raiseAttachedBar();
+        bar.onWindowTouchDown(at[0] + 400f, at[1] + 60f);
+        assertTrue(barShown());
+        assertFalse(handleShown());
+        assertTrue(bar.raisedBarClaims(at[0] + 400f, at[1] + 60f));
+        assertFalse(bar.raisedBarClaims(at[0] + 400f, at[1] + 500f));
+    }
+
+    @Test public void aTouchWhileTheBarIsNotOnScreenDecidesNothing() {
+        enterFullScreen();
+        raiseByHandle();
+        // The bar was never attached here: with no extent to test against there is no decision.
+        bar.onWindowTouchDown(5f, 5f);
+        assertTrue(barShown());
+        assertFalse(handleShown());
     }
 
     @Test public void aTapOutsideDoesNothingWhileTheBarIsNotRaised() {

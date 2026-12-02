@@ -668,6 +668,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * its own glass ({@link #holdsPalette}).
      */
     public void setPalette(float heightPx) {
+        if (heightPx > 0f && !mView.paletteOpen()) {
+            android.util.Log.i("TLNIGHT", "palette bar t=" + android.os.SystemClock.uptimeMillis()
+                + " folded=" + (mRows != null && mRows.folded())
+                + " foldTabs=" + (mRows == null ? -1 : mRows.foldTabs.size()) + " home=" + (mRows != null && mRows.home)
+                + " form=" + mView.form() + " rowTop=" + mView.contentTopPx() + " viewH=" + mView.getHeight()
+                + " paletteH=" + heightPx + " zones=" + (mRows == null ? "null"
+                    : ControlBarRows.lines(mRows, mView.form(), true, mView.statusInDock())));
+        }
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
@@ -862,14 +870,45 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         scheduleIdle();
     }
 
-    /** A touch began at screen point ({@code rawX}, {@code rawY}): outside a raised bar it drops back. */
-    public void onWindowTouchDown(float rawX, float rawY) {
-        if (mFull.mode() != FullScreenBar.Mode.RAISED) return;
+    /** Whether screen point ({@code rawX}, {@code rawY}) is on the bar as it stands now, raised or not. */
+    private boolean onBar(float rawX, float rawY) {
+        if (mView.getVisibility() != View.VISIBLE || !mView.isAttachedToWindow()) return false;
         int[] at = new int[2];
         mView.getLocationOnScreen(at);
-        boolean inside = rawX >= at[0] && rawX < at[0] + mView.getWidth()
+        return rawX >= at[0] && rawX < at[0] + mView.getWidth()
             && rawY >= at[1] && rawY < at[1] + mView.getHeight();
-        if (!inside && !keepsRaised()) dropRaised(mFull.tapOutside());
+    }
+
+    /**
+     * Whether a finger down at screen point ({@code rawX}, {@code rawY}) lands on the raised bar:
+     * that stream is the bar's whole, ahead of the window's own claims and the terminal under it.
+     */
+    public boolean raisedBarClaims(float rawX, float rawY) {
+        return mFull.claimsTouch(onBar(rawX, rawY));
+    }
+
+    private final RaisedBarStream mRaisedStream = new RaisedBarStream();
+
+    /**
+     * Whether this window touch event belongs to the raised bar's stream: decided on the down, held
+     * to the lift. Asked first by the window, ahead of every other claim.
+     */
+    public boolean raisedBarStream(@NonNull android.view.MotionEvent ev) {
+        int action = ev.getActionMasked();
+        return mRaisedStream.claims(action,
+            action == android.view.MotionEvent.ACTION_DOWN && raisedBarClaims(ev.getRawX(), ev.getRawY()));
+    }
+
+    /** A touch began at screen point ({@code rawX}, {@code rawY}): outside a raised bar it drops back, on it the idle time starts again. */
+    public void onWindowTouchDown(float rawX, float rawY) {
+        if (mFull.mode() != FullScreenBar.Mode.RAISED) return;
+        // A bar that is not on screen has no extent to decide against: no decision.
+        if (mView.getVisibility() != View.VISIBLE || !mView.isAttachedToWindow()) return;
+        if (onBar(rawX, rawY)) {
+            scheduleIdle();
+            return;
+        }
+        if (!keepsRaised()) dropRaised(mFull.tapOutside());
     }
 
     private void scheduleIdle() {
@@ -1614,7 +1653,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // One popover at a time: it opens fresh on the tab of what was touched.
         mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
         ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind());
-        if (!mReadingCard.show(bar, cell, tab)) return;
+        // The dock stands above its reading cell by its padding: the gap is kept from the dock's
+        // drawn top, not the cell's.
+        android.graphics.Rect anchor = new android.graphics.Rect(cell);
+        if (bar == mView) {
+            anchor.top = StatusPopoverPlacement.anchorTop(cell.top, mView.drawnTopPx(), mView.form().isRail());
+        }
+        if (!mReadingCard.show(bar, anchor, tab)) return;
         mReadings.setCardOpen(true);
         sheetOpened();
     }

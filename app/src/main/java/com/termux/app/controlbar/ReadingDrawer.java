@@ -132,6 +132,14 @@ final class ReadingDrawer {
         mRamCaption = ramCaption;
     }
 
+    /** Whether Calm's meters carry their percent in place of their caption (the Indicators' Values choice). */
+    private boolean mCalmValues;
+
+    /** The Values choice for the Calm line: each meter reads its percent. Set when the choice changes. */
+    void setCalmValues(boolean values) {
+        mCalmValues = values;
+    }
+
     boolean calm() {
         return mCalm;
     }
@@ -399,13 +407,13 @@ final class ReadingDrawer {
             float left = x + line[CalmStatusLayout.CPU_LEFT];
             mHitCpuX = left;
             mHitCpuRight = left + meter;
-            drawMeter(canvas, mCpuCaption, left, meter, captionTop, barTop, thick, glyphs.cpu());
+            drawMeter(canvas, CalmStatusLayout.caption(mCalmValues, mCpuCaption, glyphs.cpuText()), left, meter, captionTop, barTop, thick, glyphs.cpu());
         }
         if (glyphs.ramOn()) {
             float left = x + line[CalmStatusLayout.RAM_LEFT];
             mHitRamX = left;
             mHitRamRight = left + meter;
-            drawMeter(canvas, mRamCaption, left, meter, captionTop, barTop, thick, glyphs.ram());
+            drawMeter(canvas, CalmStatusLayout.caption(mCalmValues, mRamCaption, glyphs.ramText()), left, meter, captionTop, barTop, thick, glyphs.ram());
         }
         mText.setTypeface(face);
         mText.setTextSize(size);

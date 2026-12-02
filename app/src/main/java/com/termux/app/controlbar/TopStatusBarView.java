@@ -178,6 +178,7 @@ final class TopStatusBarView extends View {
     void setReadingDetail(boolean values) {
         if (values == mValuesWanted) return;
         mValuesWanted = values;
+        mReadingDrawer.setCalmValues(values);
         place();
         invalidate();
     }

@@ -53,4 +53,19 @@ public class WindowCardLayoutTest {
             WindowCardLayout.onAccent(0xFF9BD4FA));
         assertEquals(WindowCardLayout.ON_DARK_ACCENT, WindowCardLayout.onAccent(0xFF1A4F8B));
     }
+
+    @Test public void fiveChipsShrinkToStandInTheRoomLeftByTheLabel() {
+        float density = 2f;
+        // Home, three Workspaces and New beside a label at font scale 1.3: 203 dp of room.
+        int room = Math.round(203 * density);
+        int chip = WindowCardLayout.chipWidthPx(5, room, density);
+        // (406 - 4 gaps of 16) / 5 chips.
+        assertEquals(68, chip);
+        assertEquals(404, WindowCardLayout.chipsWidthPx(5, chip, density));
+    }
+
+    @Test public void chipsThatFitKeepTheirWidthAndManyScrollAtTheLeast() {
+        assertEquals(88, WindowCardLayout.chipWidthPx(3, 600, 2f));
+        assertEquals(64, WindowCardLayout.chipWidthPx(12, 300, 2f));
+    }
 }

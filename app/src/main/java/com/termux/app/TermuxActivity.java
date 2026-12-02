@@ -3218,6 +3218,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBar != null && !popupClaimed) mControlBar.onWindowTouchDown(ev.getRawX(), ev.getRawY());
             }
             if (popupClaimed) return super.dispatchTouchEvent(ev);
+            // A raised control bar (full screen) takes a stream that starts on it whole, ahead of
+            // every claim below (an edge swipe at the bottom included): a hold on a pip opens its
+            // card, and nothing reaches the terminal under it.
+            if (mControlBar != null && mControlBar.raisedBarStream(ev)) return super.dispatchTouchEvent(ev);
             // Maximised, a swipe from the top or the bottom edge is the system's (and brings the
             // row back from the top): none of it reaches the window under the edge.
             if (mTermuxActivityRootView != null && mMaximise.onWindowTouch(ev.getActionMasked(),

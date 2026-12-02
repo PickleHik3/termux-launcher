@@ -276,6 +276,16 @@ public final class WindowMenuView extends FrameLayout {
         if (chips == null || label == null) return;
         int labelPx = Math.round(label.getPaint().measureText(label.getText().toString()));
         int room = WindowCardLayout.chipsRoomPx(mChipViews.size(), inner, labelPx, mDensity);
+        // Chips shrink to fit the room before the row scrolls.
+        int chipPx = WindowCardLayout.chipWidthPx(mChipViews.size(), room, mDensity);
+        for (View chip : mChipViews) {
+            ViewGroup.LayoutParams chipParams = chip.getLayoutParams();
+            if (chipParams.width != chipPx) {
+                chipParams.width = chipPx;
+                chip.setLayoutParams(chipParams);
+            }
+        }
+        room = Math.max(0, Math.min(WindowCardLayout.chipsWidthPx(mChipViews.size(), chipPx, mDensity), room));
         ViewGroup.LayoutParams params = chips.getLayoutParams();
         if (params.width != room) {
             params.width = room;

@@ -37,6 +37,14 @@ public final class FullScreenBar {
         return mMode != Mode.NORMAL;
     }
 
+    /**
+     * Whether a touch that lands {@code insideBar} belongs to the bar alone: while it is raised, a
+     * touch on it is its whole stream, never the window's under it (a hold on a pip opens its card).
+     */
+    public boolean claimsTouch(boolean insideBar) {
+        return mMode == Mode.RAISED && insideBar;
+    }
+
     /** A window went full screen: the bar goes down to the handle (a raised bar stays raised). */
     public boolean enter() {
         if (mMode != Mode.NORMAL) return false;
