@@ -2742,6 +2742,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mFoldRow.getVisibility() != VISIBLE) mFoldRow.setVisibility(VISIBLE);
         }
 
+        /** The top of the folded window tabs on screen, px; NaN when none shows. */
+        float foldTabsTopOnScreen(@NonNull int[] at) {
+            return mFoldRow == null ? Float.NaN : mFoldRow.tabsTopOnScreen(at);
+        }
+
         /**
          * While the keyboard moves (#490) the row of tabs stands on its top: {@code px} below its
          * place at the keyboard-up rest. A translation only; 0 at rest.

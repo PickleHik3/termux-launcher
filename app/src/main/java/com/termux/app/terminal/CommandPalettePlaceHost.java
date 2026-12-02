@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * What the palette's place rows ({@link CommandPalettePlaceRows}) ask of the place in front: whether
- * Home is in front, Home's actions, and the open windows the jump rows name. Every method defaults
+ * Home is in front, Home's actions, the open windows the jump rows name, and the place's own rows
+ * the palette stands clear of. Every method defaults
  * to doing nothing; {@link CommandPaletteTerlHost} carries it with the rest of the palette's host.
  */
 public interface CommandPalettePlaceHost {
@@ -40,6 +41,15 @@ public interface CommandPalettePlaceHost {
 
     /** Focuses window {@code id}, going to its Workspace. */
     default void focusWindow(long id) { }
+
+    /**
+     * The top, in screen px, of the place's own rows standing over the bar and the keyboard (a
+     * Workspace's folded window tabs while the keyboard is up); NaN when none shows. The palette
+     * ends above it ({@link CommandPaletteBarRoom}). Read on every placement check: no allocation.
+     */
+    default float rowsOverBarTopOnScreen() {
+        return Float.NaN;
+    }
 
     /** One open window as its jump row names it. */
     final class Window {

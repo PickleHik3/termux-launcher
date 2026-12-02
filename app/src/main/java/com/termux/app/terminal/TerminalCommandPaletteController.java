@@ -487,6 +487,7 @@ public final class TerminalCommandPaletteController
         mBarGlass = mTerlHost.barHoldsPalette();
         mBarPlaced = false;
         mBarInsetPx = 0f;
+        mBarLiftPx = 0f;
         mBarFullPx = 0f;
         mBrowse.edited();
         // Read once per show: Global's look, worn whole (tint, blur, Corners), under Terl.
@@ -786,8 +787,8 @@ public final class TerminalCommandPaletteController
         }
         if (mOpen && !mBarPlaced) return;
         // The outline is the content's height plus the inset above it.
-        float px = CommandPaletteBarRoom.heightFor(mOpen, mView.chromeHeight() + mBarInsetPx,
-            mView.wantedResultsHeight(), mMaxHeightPx, barRoomHeight());
+        float px = CommandPaletteBarRoom.morphHeightFor(mOpen, mView.chromeHeight() + mBarInsetPx,
+            mView.wantedResultsHeight(), mMaxHeightPx, barRoomHeight(), mBarLiftPx);
         if (px > 0f) mBarFullPx = px;
         mTerlHost.setBarPalette(px);
     }
@@ -932,8 +933,10 @@ public final class TerminalCommandPaletteController
         followBarRow();
         float drawn = mTerlHost.barPaletteDrawnPx();
         float p = mBarFullPx > 0f ? clamp01(drawn / mBarFullPx) : 0f;
-        mFrame.set(mBarRowLeft + mBarInsetPx, Math.min(mBarRowTop, mBarRowTop - drawn + mBarInsetPx),
-            mBarRowRight - mBarInsetPx, mBarRowTop);
+        // The content ends above the rows standing on the bar (CommandPaletteBarRoom#liftAbove).
+        float bottom = mBarRowTop - mBarLiftPx;
+        mFrame.set(mBarRowLeft + mBarInsetPx, Math.min(bottom, mBarRowTop - drawn + mBarInsetPx),
+            mBarRowRight - mBarInsetPx, bottom);
         mCurrentRadius = 0f;
         mView.setFrame(mFrame, 0f, ramp(p, BODY_FADE_START, BODY_FADE_END), p);
     }
@@ -995,13 +998,14 @@ public final class TerminalCommandPaletteController
         float[] read = mBarRoomRead;
         readBarRoom(read, top, bottom);
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(mHost.getWidth(), read[0], read[1],
-            read[2], read[3], read[4], read[5], dp(SIDE_INSET), 0f, dp(BAR_MAX_WIDTH));
+            read[2], read[3], read[4], read[5], read[6], dp(SIDE_INSET), 0f, dp(BAR_MAX_WIDTH));
         mOpenLeft = room.left;
         mOpenRight = room.right;
         mAnchorY = room.anchor;
         mBarRowLeft = read[2];
         mBarRowTop = read[3];
         mBarRowRight = read[4];
+        mBarLiftPx = 0f;
         // In the bar's glass the content is the bar's row wide, as its outline is, and ends on it.
         if (mBarGlass && !Float.isNaN(read[3])) {
             mBarInsetPx = CommandPaletteBarRoom.contentInsetPx(
@@ -1010,6 +1014,7 @@ public final class TerminalCommandPaletteController
             mOpenLeft = read[2] + mBarInsetPx;
             mOpenRight = read[4] - mBarInsetPx;
             mAnchorY = Math.min(room.anchor, read[3]);
+            mBarLiftPx = room.liftAbove(read[3]);
         }
         // No least height: a room shorter than it shrinks the glass to fit rather than clip it.
         mMaxHeightPx = Math.max(0f, Math.min(dp(BAR_MAX_HEIGHT), room.anchor - room.top));
@@ -1032,16 +1037,24 @@ public final class TerminalCommandPaletteController
 
     /**
      * What the bar's placement was last read from ({@link #readBarRoom}): the room's top and
-     * bottom, the bar's left, top and right, and the keys' top, in host coordinates (NaN for none).
+     * bottom, the bar's left, top and right, the keys' top and the place's rows' top, in host
+     * coordinates (NaN for none).
      */
-    private final float[] mBarRoomRead = new float[6];
+    private final float[] mBarRoomRead = new float[7];
     /** {@link #mBarRoomRead} read again before a frame is drawn, to compare. */
-    private final float[] mBarRoomNow = new float[6];
+    private final float[] mBarRoomNow = new float[7];
+
+    /**
+     * In the bar's glass, how far above the bar's row the content ends: the place's rows standing
+     * on the bar keep their place under it ({@link CommandPaletteBarRoom#liftAbove}).
+     */
+    private float mBarLiftPx;
 
     /**
      * Reads what the glass from the bar stands in ({@link CommandPaletteBarRoom}) into {@code out}:
      * the room from {@code top} to {@code bottom}, the bar where it is drawn now (NaN while it is
-     * not shown) and the top of the keyboard or the extra keys (NaN when none stand up).
+     * not shown), the top of the keyboard or the extra keys (NaN when none stand up) and the top
+     * of the place's rows standing over them (NaN for none).
      */
     private void readBarRoom(@NonNull float[] out, float top, float bottom) {
         mHost.getLocationOnScreen(mLocation);
@@ -1070,6 +1083,9 @@ public final class TerminalCommandPaletteController
         out[3] = barTop;
         out[4] = barRight;
         out[5] = keysTop;
+        // The place's own rows over the bar and the keys (a Workspace's folded window tabs).
+        float rowsTop = mTerlHost.rowsOverBarTopOnScreen();
+        out[6] = Float.isNaN(rowsTop) ? Float.NaN : rowsTop - hostY;
     }
 
     /**
