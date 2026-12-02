@@ -84,6 +84,23 @@ public class FolderTransferTest {
         assertSameFolder(folder, back);
     }
 
+    /**
+     * Undo of a dock folder's move to Home pins it back as Home holds it then: an app added on
+     * Home in the meantime comes back with it, under the folder's own dock id.
+     */
+    @Test public void aFolderUndoneBackToTheDockKeepsAppsAddedOnHome() {
+        PinnedFolderItem folder = dockFolder();
+        FolderTransfer.HomeFolder home = FolderTransfer.toHome(folder, LABELS, "Folder");
+        List<LauncherWidgetRecord.FolderApp> apps = new ArrayList<>(home.apps);
+        AppRef notes = new AppRef("com.notes", "com.notes.Main");
+        apps.add(new LauncherWidgetRecord.FolderApp(notes, "Notes"));
+
+        PinnedFolderItem back = FolderTransfer.toDock(home.name, apps, home.options, "fresh");
+        assertEquals("f1", back.id);
+        assertEquals(Arrays.asList(CLOCK.stableId(), MAPS.stableId(), MAIL.stableId(),
+            notes.stableId()), ids(back.apps));
+    }
+
     @Test public void theLookSurvivesTheHomeStoresRecord() {
         PinnedFolderItem folder = dockFolder();
         FolderTransfer.HomeFolder home = FolderTransfer.toHome(folder, LABELS, "Folder");

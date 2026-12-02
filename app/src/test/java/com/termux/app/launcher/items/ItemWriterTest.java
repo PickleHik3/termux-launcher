@@ -9,6 +9,8 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 
 import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.PinnedAppItem;
+import com.termux.app.launcher.model.PinnedItem;
 
 import org.junit.Test;
 
@@ -145,9 +147,12 @@ public class ItemWriterTest {
     @Test public void anAppAlreadyOnTheDocksTopLevelIsRefused() {
         assertEquals(ItemWriter.Status.NOT_ALLOWED,
             apply(start(), new ItemCommand.Add(app(0, "a", new Place.Dock(0)))).status);
+        List<LauncherItem> items = start().items();
+        items.add(app(40, "a", new Place.HomePage(PAGE, 3, 3, 1, 1)));
+        ItemSnapshot withHomeA = ItemSnapshot.of(items, Collections.singletonList(PAGE));
         assertEquals(ItemWriter.Status.NOT_ALLOWED,
-            apply(start(), new ItemCommand.Move(20, new Place.Dock(0))).status == ItemWriter.Status.DONE
-                ? ItemWriter.Status.DONE : ItemWriter.Status.NOT_ALLOWED);
+            apply(withHomeA, new ItemCommand.Move(40, new Place.Dock(0))).status);
+        // A folder never goes into a folder.
         assertEquals(ItemWriter.Status.NOT_ALLOWED,
             apply(start(), new ItemCommand.Move(30, new Place.Folder(10, 0))).status);
     }
@@ -283,7 +288,59 @@ public class ItemWriterTest {
         assertEquals(ItemWriter.Status.NOT_WRITTEN,
             writer.commit(new ItemCommand.Remove(3), "Removed").status);
         assertTrue(heard.labels.isEmpty());
-        assertFalse(new ItemUndo().holding());
+    }
+
+    // ---- the dock's pin store through the writer -----------------------------------------------------
+
+    private static final class Pins implements LegacyItemBackend.PinStore {
+        final List<PinnedItem> pins = new ArrayList<>();
+
+        @NonNull @Override public List<PinnedItem> load() {
+            return new ArrayList<>(pins);
+        }
+
+        @Override public boolean save(@NonNull List<PinnedItem> next) {
+            pins.clear();
+            pins.addAll(next);
+            return true;
+        }
+
+        @Override public boolean holdsFolder(@NonNull String folderId) { return false; }
+
+        @Override public void dropFolder(@NonNull String folderId) {}
+
+        List<String> names() {
+            List<String> names = new ArrayList<>();
+            for (PinnedItem pin : pins) {
+                names.add(((PinnedAppItem) pin).appRef.packageName.substring(4));
+            }
+            return names;
+        }
+    }
+
+    /** Regression: a pin lifted off the deck is moved by its id, not the index it was lifted from. */
+    @Test public void anInsertWhileALiftIsLiveKeepsTheLiftedPinById() {
+        Pins pins = new Pins();
+        for (String name : new String[] {"a", "b", "c", "d"}) {
+            pins.pins.add(new PinnedAppItem(ref(name)));
+        }
+        LegacyItemBackend backend = new LegacyItemBackend(pins);
+        ItemWriter writer = new ItemWriter(backend, CAPS, new ItemUndo(), new Heard());
+        writer.snapshot();
+        String lifted = ref("b").stableId();
+        int liftedId = backend.idOf(lifted);
+        assertTrue(liftedId != 0);
+
+        // An app is pinned in front while "b" is in the air.
+        LauncherItem n = LegacyItemBackend.appItem(0, new PinnedAppItem(ref("n")),
+            new Place.Dock(0));
+        assertTrue(writer.commitQuiet(new ItemCommand.Add(n)).done());
+        assertEquals(Arrays.asList("n", "a", "b", "c", "d"), pins.names());
+        assertEquals("the lifted pin keeps its id", liftedId, backend.idOf(lifted));
+
+        assertTrue(writer.commit(new ItemCommand.Move(backend.idOf(lifted), new Place.Dock(3)),
+            "Moved").done());
+        assertEquals(Arrays.asList("n", "a", "c", "b", "d"), pins.names());
     }
 
     private static void assertSame(Object expected, Object actual) {
