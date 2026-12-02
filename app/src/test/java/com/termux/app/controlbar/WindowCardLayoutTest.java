@@ -53,4 +53,19 @@ public class WindowCardLayoutTest {
             WindowCardLayout.onAccent(0xFF9BD4FA));
         assertEquals(WindowCardLayout.ON_DARK_ACCENT, WindowCardLayout.onAccent(0xFF1A4F8B));
     }
+
+    @Test public void fiveChipsShrinkToStandInTheRoomLeftByTheLabel() {
+        float density = 2f;
+        // Home, three Workspaces and New beside a label at font scale 1.3: 203 dp of room.
+        int room = Math.round(203 * density);
+        int chip = WindowCardLayout.chipWidthPx(5, room, density);
+        org.junit.Assert.assertTrue(chip >= Math.round(WindowCardLayout.CHIP_MIN_WIDTH_DP * density));
+        org.junit.Assert.assertTrue(chip < Math.round(WindowCardLayout.CHIP_WIDTH_DP * density));
+        org.junit.Assert.assertTrue(WindowCardLayout.chipsWidthPx(5, chip, density) <= room);
+    }
+
+    @Test public void chipsThatFitKeepTheirWidthAndManyScrollAtTheLeast() {
+        org.junit.Assert.assertEquals(88, WindowCardLayout.chipWidthPx(3, 600, 2f));
+        org.junit.Assert.assertEquals(64, WindowCardLayout.chipWidthPx(12, 300, 2f));
+    }
 }
