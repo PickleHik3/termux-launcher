@@ -88,6 +88,15 @@ public class WindowLookTest {
         org.junit.Assert.assertNotEquals(base, WindowLook.fingerprint(tinted("auto/50")));
     }
 
+    @Test public void aFlatGroundKeepsItsSurfaceUntilTheTintMixesIn() {
+        assertEquals(0xFF123456, WindowLook.DEFAULT.groundColour(0xFF123456));
+        com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop
+            .WindowLookSettings(null, null, null, id -> "");
+        assertEquals(0xFF123456, settings.groundColour(0xFF123456));
+        settings.setGroundTint(surface -> surface | 0x0000FF00);
+        assertEquals(0xFF12FF56, settings.groundColour(0xFF123456));
+    }
+
     private static WindowLook.Source tinted(String key) {
         return new WindowLook.Source() {
             @Override public int gapDp() { return 8; }

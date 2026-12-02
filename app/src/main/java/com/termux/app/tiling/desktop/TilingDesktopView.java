@@ -3089,8 +3089,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mGlass.setCornerRadius(radiusPx());
             if (getBackground() != mGlass) setBackground(mGlass);
             mGlass.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
-                com.google.android.material.color.MaterialColors.getColor(this,
-                    com.google.android.material.R.attr.colorSurface, Color.BLACK), mGlassAlpha));
+                mLook.groundColour(com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK)), mGlassAlpha));
         }
 
         /** Takes the look again: corners, rim, dim, and the ground. */

@@ -39176,6 +39176,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return chip == null ? "" : chip.appId;
                 }, () -> runOnUiThread(this::applyWindowLook));
             mWindowLook.setGlass(this::windowGlass);
+            mWindowLook.setGroundTint(surface -> {
+                // A flat window ground (Blur 0, Solid) takes the Tint as the glass does: Auto at no
+                // amount leaves the surface colour as it was.
+                com.termux.app.look.TerlGlass.Worn windows = com.termux.app.look.TerlGlass.resolve(
+                    com.termux.app.look.TerlSurface.WINDOWS, terlLooks());
+                if (mChrome == null || windows.tintAmountPercent <= 0) return surface;
+                return terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(windows))
+                    .look(windows.tintAmountPercent).tintBase(surface);
+            });
         }
         mTilingDesktop.setWindowLook(mWindowLook);
     }

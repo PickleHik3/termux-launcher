@@ -59,6 +59,13 @@ public final class WindowLook {
         @NonNull
         default String tintKey() { return ""; }
 
+        /**
+         * {@code surface}, the colour a flat window ground (no blur, so no glass) is laid in, with
+         * the Terl Tint mixed in as the sheets and the blurred route mix it; {@code surface} as it
+         * is for Auto at no amount. The alpha of {@code surface} is kept.
+         */
+        default int groundColour(int surface) { return surface; }
+
         boolean rimOn();
 
         /** The rim's colour name ({@code accent} or a named colour). */
