@@ -4930,6 +4930,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Nullable @Override public com.termux.app.look.TerlGlass.Worn windows() {
                     return homeFloatWindowsLook();
                 }
+                @Override public int cornerDp() {
+                    return mPreferences == null ? -1 : mPreferences.getTerlWindowsCornersDp();
+                }
                 @Override public boolean wallpaperMode() { return shouldUseWallpaperPassthroughMode(); }
                 @Nullable @Override public Bitmap frame(int blurDp) {
                     Bitmap frame = windowGlassFrame(blurDp);
@@ -17132,6 +17135,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences == null) return null;
                 switch (key) {
                     case MARGIN: return mPreferences.getTerlMarginDp();
+                    case TILE_GAP: return mPreferences.getTerlWindowsTileGapDp();
+                    case WINDOW_CORNERS: return mPreferences.getTerlWindowsCornersDp();
+                    case TITLE_BAR: return mPreferences.isTerlWindowsTitleBarAtBottom() ? "bottom" : "top";
                     case UNFOCUSED_DIM: return mPreferences.getTerlWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTerlWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -17192,6 +17198,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mPreferences == null) return;
                 switch (key) {
                     case MARGIN: mPreferences.setTerlMarginDp((Integer) value); break;
+                    case TILE_GAP: mPreferences.setTerlWindowsTileGapDp((Integer) value); break;
+                    case WINDOW_CORNERS: mPreferences.setTerlWindowsCornersDp((Integer) value); break;
+                    case TITLE_BAR: mPreferences.setTerlWindowsTitleBar((String) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTerlWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTerlWindowsRimColour((String) value); break;
                     case CONTRAST:
@@ -39951,6 +39960,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The windows' look (#423): gap, rim, dim, Linux opacity, and an app's own opacity.
             if (com.termux.app.tiling.desktop.WindowLookSettings.readsKey(key)) {
                 mArrangementAutosaveHandler.post(this::applyWindowLook);
+                // Home floats wear the windows' Corners too.
+                if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS.equals(key)) {
+                    mArrangementAutosaveHandler.post(() -> {
+                        if (mPaneController != null) mPaneController.onWindowCornersChanged();
+                    });
+                }
             }
             // What the Windows card shows (the look and the terminals' text), written from outside.
             if (key != null && (com.termux.app.tiling.desktop.WindowLookSettings.readsKey(key)

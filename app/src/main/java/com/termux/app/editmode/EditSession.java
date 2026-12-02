@@ -318,6 +318,12 @@ public final class EditSession {
          * at the screen's edges. Stored where the windows' Gap was, so an install keeps its Gap.
          */
         String MARGIN = "margin";
+        /** The gap between windows, in dp (number); the Margin is the dock's. */
+        String TILE_GAP = "tile_gap";
+        /** The windows' own corner radius, in dp (number); Global's Corners rule everything else. */
+        String WINDOW_CORNERS = "window_corners";
+        /** The side of its window the titlebar sits on: "top" or "bottom" (choice). */
+        String TITLE_BAR = "title_bar";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
         /** How much an unfocused window is dimmed, in percent (number). */

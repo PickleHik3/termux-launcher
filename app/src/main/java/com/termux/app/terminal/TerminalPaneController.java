@@ -4903,7 +4903,7 @@ public class TerminalPaneController {
         PaneBorderStyle.Palette palette = PaneRim.palette(mHostView.getContext());
         float density = mHostView.getResources().getDisplayMetrics().density;
         boolean glassShape = homeFloatGlassActive();
-        float radiusPx = paneRadiusPx();
+        float radiusPx = homeFloatRadiusPx();
         for (Window w : mHomeFloats) {
             Leaf leaf = w.active;
             if (leaf == null) continue;
@@ -6484,11 +6484,28 @@ public class TerminalPaneController {
      * the frame's clip, the rim, the drag glow and the corner tab cannot round differently.
      */
     private float paneRadiusPx() {
+        return paneRadiusPx(mSurfaceStyle);
+    }
+
+    private float paneRadiusPx(@Nullable PaneSurfaceStyle style) {
         float density = mHostView.getResources().getDisplayMetrics().density;
-        if (mSurfaceStyle == null)
+        if (style == null)
             return PaneGlass.radiusPx(null, density);
-        return PaneCornerRadius.radiusPx(mSurfaceStyle.paneCornerRadiusDp(),
-            mSurfaceStyle.paneGlassCornerRadiusPx(), density);
+        return PaneCornerRadius.radiusPx(style.paneCornerRadiusDp(),
+            style.paneGlassCornerRadiusPx(), density);
+    }
+
+    /** A Home float's radius: under Terl the windows' Corners ({@link HomeFloatStyle}), else the terminal's. */
+    private float homeFloatRadiusPx() {
+        PaneSurfaceStyle style = homeFloatStyle();
+        return paneRadiusPx(style == null ? mSurfaceStyle : style);
+    }
+
+    /** The radius the pane of {@code session} (a TerminalSession or a Leaf) wears: a Home float's own, else the pane radius. */
+    private float paneRadiusPxFor(@NonNull Object session) {
+        boolean home = session instanceof Leaf ? mHomeFloatContainers.containsKey((Leaf) session)
+            : session instanceof TerminalSession && isHomeFloatSession((TerminalSession) session);
+        return home ? homeFloatRadiusPx() : paneRadiusPx();
     }
 
     private boolean paneGlassActive() {
@@ -6560,6 +6577,13 @@ public class TerminalPaneController {
         container.aimLiveGlass(slab);
     }
 
+    /** The windows' Corners changed: open Home floats re-cut their glass, outline, titlebar and rim at the new radius. */
+    public void onWindowCornersChanged() {
+        if (mHomeFloatContainers.isEmpty()) return;
+        applyPaneGlass();
+        updateHomeFloatBorders();
+    }
+
     public void applyPaneGlass() {
         float radiusPx = paneRadiusPx();
         boolean active = paneGlassActive();
@@ -6575,20 +6599,23 @@ public class TerminalPaneController {
                 continue;
             }
             PaneSurfaceStyle style = isHomeFloatSession(entry.getKey()) ? homeFloatStyle() : mSurfaceStyle;
-            if (!PaneGlass.apply(style, frame, backdrop, radiusPx, true))
+            float paneRadius = isHomeFloatSession(entry.getKey()) ? homeFloatRadiusPx() : radiusPx;
+            if (!PaneGlass.apply(style, frame, backdrop, paneRadius, true))
                 releasePanePlank(frame);
         }
         // A float's titlebar is cut from the same glass as its pane, in the same pass; and its
         // slab takes Live blur's picture or the stored frame, as Live and the slab now stand.
         for (FloatingPaneContainer container : mFloatContainers.values()) {
             container.titlebar().dress(mSurfaceStyle, radiusPx);
+            container.reshapeContent();
             syncFloatLiveGlass(container);
         }
         // Asked only with floats to dress: it reads the settings when Terl is off.
         boolean homeGlass = !mHomeFloatContainers.isEmpty() && homeFloatGlassActive();
         for (FloatingPaneContainer container : mHomeFloatContainers.values()) {
-            container.titlebar().dress(homeFloatStyle(), radiusPx);
+            container.titlebar().dress(homeFloatStyle(), homeFloatRadiusPx());
             container.dressFill(homeGlass);
+            container.reshapeContent();
             syncFloatLiveGlass(container);
         }
         // The corner tab is cut from the same glass as the pane it grows out of, and re-dressed
@@ -7041,7 +7068,7 @@ public class TerminalPaneController {
         // the same cells. Only glass clips here: a float clips on its own wrapper and a
         // stroke does not clip at all. The frame also learns how wide the border it is about
         // to wear is, so the band it fills behind the grid stops at the border's inner edge.
-        frame.setPaneShape(bare ? 0f : paneRadiusPx(), glassShape);
+        frame.setPaneShape(bare ? 0f : paneRadiusPxFor(session), glassShape);
         frame.setRimStrokePx(bare ? 0f : paneBorderStrokePx(glassShape, true, density));
         frame.setBezelFill(bezelFill());
         if (bare) {
@@ -7055,7 +7082,7 @@ public class TerminalPaneController {
         // colour, and a pane asking for the user the attention glow.
         PaneRim rim = mBorderStates.get(session);
         if (rim == null) rim = new PaneRim();
-        if (rim.apply(frame, glassShape, paneRadiusPx(), border, mSurfaceStyle)) {
+        if (rim.apply(frame, glassShape, paneRadiusPxFor(session), border, mSurfaceStyle)) {
             // A rim built mid-slide (a split made while the wall moves) fades like the rest.
             rim.setTravelAlpha(mRimTravelAlpha);
             mBorderStates.put(session, rim);
@@ -8779,6 +8806,7 @@ public class TerminalPaneController {
             mLeaf = leaf;
             mHomeFloat = homeFloat;
             mIsHomeFloat = homeFloat != null;
+            mOutlineRadiusPx = mIsHomeFloat ? homeFloatRadiusPx() : paneRadiusPx();
             setElevation(dp(FLOAT_ELEVATION_DP));
             // The container itself stays transparent so the gap between the titlebar and the
             // pane shows what is behind; the surface color lives on a wrapper rather than the
@@ -8791,11 +8819,10 @@ public class TerminalPaneController {
             dressFill(mIsHomeFloat ? homeFloatGlassActive() : paneGlassActive());
             // pane_active_border is a foreground stroke, not a clip — without this the terminal's
             // own rectangular cell-background fill pokes a black triangle past each rounded corner.
-            final float cornerRadiusPx = paneRadiusPx();
             content.setClipToOutline(true);
             content.setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadiusPx);
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), mOutlineRadiusPx);
                 }
             });
             FrameLayout held = leaf.isLinux() ? frameOf(leaf) : paneFrameFor(leaf.session);
@@ -8818,13 +8845,24 @@ public class TerminalPaneController {
                     }
                 });
             mTitlebar.setMaximised(FloatTitlebarPolicy.isMaximised(leaf.floatRestoreFrac));
-            mTitlebar.dress(mIsHomeFloat ? homeFloatStyle() : mSurfaceStyle, paneRadiusPx());
+            mTitlebar.dress(mIsHomeFloat ? homeFloatStyle() : mSurfaceStyle,
+                mIsHomeFloat ? homeFloatRadiusPx() : paneRadiusPx());
             addView(mTitlebar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(FloatTitlebarPolicy.HEIGHT_DP)));
         }
 
         @Nullable private FrameLayout mContent;
         private int mFillGlass = -1;
+        /** The radius the content's outline cuts at; read live, so a Corners change reshapes an open float. */
+        private float mOutlineRadiusPx;
+
+        /** Cuts the content at the float's current radius; touches the outline only on a change. */
+        void reshapeContent() {
+            float radius = mIsHomeFloat ? homeFloatRadiusPx() : paneRadiusPx();
+            if (radius == mOutlineRadiusPx) return;
+            mOutlineRadiusPx = radius;
+            if (mContent != null) mContent.invalidateOutline();
+        }
 
         /** The float's fill: the panel colour, or none while a glass slab is the surface. Sets only on a change. */
         void dressFill(boolean glass) {

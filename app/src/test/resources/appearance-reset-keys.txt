@@ -97,6 +97,9 @@ surface_looks_generation
 surface_material
 surface_material_intensity
 surface_tuning_normalized
+terl_windows_corners
+terl_windows_tile_gap
+terl_windows_title_bar
 terminal_background_opacity
 terminal_bg_blur
 terminal_bg_opacity
