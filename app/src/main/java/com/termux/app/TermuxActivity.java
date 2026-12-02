@@ -33803,6 +33803,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return rawX >= at[0] && rawX < at[0] + dock.getWidth()
                         && rawY >= at[1] && rawY < at[1] + dock.getHeight();
                 }
+                @Override public boolean dockDropPoint(@NonNull float[] outXy) {
+                    View dock = isTerlDesktopOn() ? (mControlBar == null ? null : mControlBar.view())
+                        : mSuggestionBarView;
+                    if (dock == null || !dock.isShown() || dock.getWidth() == 0) return false;
+                    int[] at = dockAt;
+                    dock.getLocationOnScreen(at);
+                    // The far end, mid-height: the slot after the last icon.
+                    outXy[0] = at[0] + dock.getWidth() - 1;
+                    outXy[1] = at[1] + dock.getHeight() / 2f;
+                    return true;
+                }
                 // The widget grid lives on the wall's Widgets page, and nowhere else.
                 @Override public boolean isWidgetSurfaceShowing() {
                     return mPages.isCommitted(com.termux.app.page.PageKind.HOME);
