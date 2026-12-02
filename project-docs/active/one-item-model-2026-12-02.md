@@ -516,3 +516,18 @@ three).
    backup store, so Home comes back from a backup too, or keep today's parity?
 5. **A folder dropped on a dock pin or folder.** No folder goes inside a folder, so this spec refuses
    the merge and parts the row instead, as Launcher3 does. Confirm.
+
+## 12. Answers (the developer, 2026-12-02)
+
+- **Editions:** v1's dock is retired on every edition at once, when Terl becomes the default (#444).
+- **Drawer folders are a separate world.** The app drawer and Home/dock never share folders. The drawer keeps
+  its own folders. A folder made on Home or the dock is one folder that moves back and forth between Home and
+  the dock, and never appears in the drawer. So the `DrawerOnly` place in this spec is the drawer's own folder
+  set, not a container a Home/dock folder can move into, and `AppDrawerItemComposer` must stop listing the pin
+  store's Home/dock folders. Migration: a pin-store folder that is on the dock becomes a dock folder; one shown
+  only in the drawer stays a drawer folder. Every folder ends up in exactly one of the two sets, and none is lost.
+- **Backup:** a settings backup carries Home's items (pages, icons, folders, widget placements) as well as the
+  dock. A widget whose app isn't installed restores as an empty spot until the app is.
+- **Decided by the orchestrator, from the norms (veto welcome):** the dock stores a rank, and page and slot
+  are worked out from the shape in front (open question 1). A folder dropped onto a dock pin or folder is
+  refused, because folders don't nest, as in Launcher3 (open question 5).
