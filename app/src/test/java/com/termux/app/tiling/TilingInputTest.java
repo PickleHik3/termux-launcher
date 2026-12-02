@@ -182,9 +182,9 @@ public class TilingInputTest {
     }
 
     @Test
-    public void theRetiredLayoutToggleIsNoCommand() {
-        // ADR 0045: Auto is the one layout.
-        assertEquals(TilingInput.Command.NONE,
+    public void theLayoutToggleIsAutoTileOnAWorkspaceOnly() {
+        // ADR 0050: the Workspace in front's Auto tile; nothing on Home.
+        assertEquals(TilingInput.Command.AUTO_TILE,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, true));
         assertEquals(TilingInput.Command.NONE,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE, false));
@@ -251,9 +251,9 @@ public class TilingInputTest {
     }
 
     @Test
-    public void newLeftAndSplitAreTheirOwnCommandsFromHomeToo() {
-        assertEquals(TilingInput.Command.NEW_TERMINAL_LEFT,
-            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT, false));
+    public void newBayAndSplitAreTheirOwnCommandsFromHomeToo() {
+        assertEquals(TilingInput.Command.NEW_TERMINAL_BAY,
+            TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW_BAY, false));
         assertEquals(TilingInput.Command.SPLIT,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_SPLIT, true));
     }

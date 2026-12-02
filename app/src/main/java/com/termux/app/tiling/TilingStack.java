@@ -210,20 +210,6 @@ public final class TilingStack {
     }
 
     /**
-     * Opens a window in the Workspace in front just before its focused window's tile (round 3,
-     * leader+Shift+Enter), and focuses it; first when nothing tiled has focus. From Home it opens
-     * in the waiting Workspace and goes there.
-     */
-    public long openLeft(@NonNull WindowSpec spec) {
-        if (current < 0) current = workspaces.size() - 1;
-        TilingWindow window = new TilingWindow(nextId++, spec.kind, spec.name, spec.workingDirectory,
-            spec.appId);
-        attachTo(workspaceOrWaiting(current().workspaceNumber()), window, false, BEFORE_FOCUSED);
-        normalize();
-        return window.id();
-    }
-
-    /**
      * Opens a window in {@code place} without going there; it becomes that place's focused
      * window. On a Workspace it tiles after the focused window unless {@code asFloat}; on a Home
      * page it is always a Float. A Workspace past the end means the waiting one.
@@ -692,6 +678,14 @@ public final class TilingStack {
         return true;
     }
 
+    /** Turns Workspace {@code number}'s Auto tile on or off ({@link TilingWorkspace#autoTile()}); false for no such Workspace. */
+    public boolean setAutoTile(int number, boolean on) {
+        TilingWorkspace workspace = workspace(number);
+        if (workspace == null) return false;
+        workspace.autoTile = on;
+        return true;
+    }
+
     /** Keeps the layout policy's own state for Workspace {@code number}; see {@link TilingWorkspace#layoutState()}. */
     public boolean setLayoutState(int number, @Nullable String state) {
         TilingWorkspace workspace = workspace(number);
@@ -1006,10 +1000,9 @@ public final class TilingStack {
         return workspace != null ? workspace : workspaces.get(workspaces.size() - 1);
     }
 
-    /** Where {@link #attachTo} puts a tile: last, or just after or before the focused window's tile. */
+    /** Where {@link #attachTo} puts a tile: last, or just after the focused window's tile. */
     private static final int LAST = 0;
     private static final int AFTER_FOCUSED = 1;
-    private static final int BEFORE_FOCUSED = 2;
 
     private void attach(@NonNull TilingWindow window, @NonNull Place place, boolean asFloat,
                         int where) {
@@ -1032,10 +1025,10 @@ public final class TilingStack {
         if (asFloat) {
             workspace.floats.add(window);
         } else {
-            int at = where == BEFORE_FOCUSED ? 0 : workspace.groups.size();
+            int at = workspace.groups.size();
             if (where != LAST && workspace.focused != null && !workspace.focused.floating) {
                 int focusedGroup = groupIndexOf(workspace, workspace.focused);
-                if (focusedGroup >= 0) at = where == BEFORE_FOCUSED ? focusedGroup : focusedGroup + 1;
+                if (focusedGroup >= 0) at = focusedGroup + 1;
             }
             workspace.groups.add(at, new TileGroup(window));
         }
@@ -1222,6 +1215,7 @@ public final class TilingStack {
         if (workspace.savedId != null) json.put("savedId", workspace.savedId);
         json.put("layout", workspace.layout.key);
         if (workspace.layoutState != null) json.put("layoutState", workspace.layoutState);
+        if (!workspace.autoTile) json.put("autoTile", false);
         if (workspace.focused != null) json.put("focused", workspace.focused.id());
         JSONArray groups = new JSONArray();
         for (TileGroup group : workspace.groups) {
@@ -1275,6 +1269,7 @@ public final class TilingStack {
         // as Auto columns; its split tree belonged to the layout it was kept for.
         workspace.layoutState = object.has("layoutState") && !WorkspaceLayout.needsResync(layoutKey)
             ? object.optString("layoutState", null) : null;
+        workspace.autoTile = object.optBoolean("autoTile", true);
         Map<Long, TilingWindow> bySavedId = new HashMap<>();
         JSONArray groupArray = object.optJSONArray("groups");
         for (int g = 0; groupArray != null && g < groupArray.length(); g++) {

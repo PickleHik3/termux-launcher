@@ -585,6 +585,18 @@ public class TilingStackTest {
     }
 
     @Test
+    public void aWorkspacesAutoTileIsOnByDefaultAndSurvivesTheSavedForm() throws Exception {
+        TilingStack stack = TilingStack.empty(0);
+        stack.open(SHELL);
+        assertTrue(stack.workspace(1).autoTile());
+        assertTrue(stack.setAutoTile(1, false));
+        TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
+        assertFalse(back.workspace(1).autoTile());
+        assertTrue("the waiting Workspace keeps the default", back.workspace(2).autoTile());
+        assertFalse(stack.setAutoTile(9, true));
+    }
+
+    @Test
     public void aRestoredStackKeepsItsRules() throws Exception {
         JSONObject json = new JSONObject("{\"version\":1,\"homePages\":1,\"workspaces\":["
             + "{\"groups\":[]},"
@@ -1215,19 +1227,6 @@ public class TilingStackTest {
     }
 
     // ---- round 3 ------------------------------------------------------------------------------------
-
-    @Test
-    public void openLeftStandsBeforeTheFocusedTileAndTakesTheFocus() {
-        TilingStack stack = TilingStack.empty(0);
-        long one = stack.open(SHELL);
-        long two = stack.open(SHELL);
-        long left = stack.openLeft(SHELL);
-        List<TileGroup> groups = stack.workspace(1).groups();
-        assertEquals(one, groups.get(0).active().id());
-        assertEquals(left, groups.get(1).active().id());
-        assertEquals(two, groups.get(2).active().id());
-        assertEquals(left, stack.focusedWindowId());
-    }
 
     @Test
     public void moveSidewaysTakesAStackedWindowOutOnThatSideAndSwapsALoneOne() {

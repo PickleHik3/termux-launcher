@@ -18,12 +18,12 @@ import java.util.Map;
  * phone-sized group of windows that clips its own contents; the view rests on whole bays, as many
  * as fit at {@link #MIN_BAY_DP} each, and moves one bay at a time.
  *
- * <p><b>The loop.</b> A bay fills in a fixed order whatever has focus: the first window fills it,
- * the second splits it into two rows, the third splits the bottom row side by side (a T), and the
- * next new window opens a new bay to the right. A bay wider than tall runs the same loop on its
- * side: the tree is kept in its portrait form and turned when laid out, so rotating turns a T into
- * left, top right, bottom right and back. Manual splits go further, down to a minimum pane size.
- * Closing a window lets its neighbour take its space; an empty bay goes away.
+ * <p><b>New windows split where you are</b> ({@link BayPlacement}, ADR 0050): the focused window
+ * splits along its longer side until its bay holds {@link BayPlacement#cap}, then the next new window
+ * opens a full-screen bay right of it; with the Workspace's Auto tile off every new window is a new
+ * bay. The tree is kept in its portrait form and turned when laid out on a bay wider than tall, so
+ * rotating turns a T into left, top right, bottom right and back. Manual splits go further, down to
+ * a minimum pane size. Closing a window lets its neighbour take its space; an empty bay goes away.
  *
  * <p><b>Push.</b> Each split keeps its home (its share) and how far each side is pushed past it.
  * A drag on the edge between two windows changes one window, the one behind the finger's first
@@ -55,8 +55,6 @@ public final class Bays {
     public static final float KEEP_VISIBLE_DP = 28f;
     /** The least a drag past home leaves a window, in dp, where no minimum pane size is given. */
     public static final float LEAST_PANE_DP = 48f;
-    /** How many windows the loop puts in a bay before it opens the next. */
-    public static final int LOOP_SIZE = 3;
 
     private static final float EPS = 0.5f;
 
@@ -94,6 +92,11 @@ public final class Bays {
 
         int shown() {
             return baysShown(width, density, gap);
+        }
+
+        /** Whether a bay is wider than tall, so its tree lays out turned. */
+        boolean wide() {
+            return bayWidth() > height;
         }
 
         float bayWidth() {
@@ -354,14 +357,23 @@ public final class Bays {
     /**
      * The bays for {@code tiles} (each the ids of one tile: its shown window first, then the rest
      * of its tab group), built on {@code previous}: a window gone leaves its neighbour its space,
-     * a tab group stays one leaf whichever tab shows, and a window new since goes by the loop into
-     * the focused bay, or a new bay right of it once that holds {@link #LOOP_SIZE}. {@code focused}
+     * a tab group stays one leaf whichever tab shows, and a window new since goes where
+     * {@link BayPlacement} says: it splits the window focused before it (each further new one the
+     * one placed just before it), or opens a new bay right of that window's bay. {@code focused}
      * (or the tile holding it) takes focus; the view moves to show its bay. Focus that moved brings
      * a pushed window into view ({@link #focus}); focus that stayed leaves every push as it is.
+     * {@code autoTile} is the Workspace's switch: off, every new window is a bay of its own.
      */
     @NonNull
     public static State sync(@NonNull List<long[]> tiles, @Nullable State previous, long focused,
                              @NonNull Metrics metrics) {
+        return sync(tiles, previous, focused, metrics, true);
+    }
+
+    /** {@link #sync} for a Workspace whose Auto tile is {@code autoTile}. */
+    @NonNull
+    public static State sync(@NonNull List<long[]> tiles, @Nullable State previous, long focused,
+                             @NonNull Metrics metrics, boolean autoTile) {
         Map<Long, Long> shownOf = new HashMap<>();
         for (long[] tile : tiles) {
             if (tile.length == 0) continue;
@@ -385,17 +397,23 @@ public final class Bays {
             bays.add(new Bay(root, toArray(recent)));
         }
         if (target < 0) target = bays.size() - 1;
+        long splitting = previousFocus;
         for (long[] tile : tiles) {
             if (tile.length == 0 || placed.contains(tile[0])) continue;
             long id = tile[0];
             placed.add(id);
-            if (target >= 0 && target < bays.size() && bays.get(target).size() < LOOP_SIZE) {
-                Bay bay = bays.get(target);
-                bays.set(target, new Bay(loopInsert(bay.root, id), bay.recent));
-            } else {
+            Bay bay = target >= 0 && target < bays.size() ? bays.get(target) : null;
+            long at = bay == null ? NONE : splitting != NONE && find(bay.root, splitting) ? splitting : lastLeaf(bay.root);
+            BayPlacement.Kind kind = placementIn(bay, at, autoTile, metrics);
+            if (kind == BayPlacement.Kind.NEW_BAY) {
                 target = target < 0 ? 0 : target + 1;
                 bays.add(Math.min(target, bays.size()), new Bay(new Leaf(id), new long[0]));
+            } else {
+                boolean beside = kind == BayPlacement.Kind.SPLIT_BESIDE;
+                Node halves = Split.even(!beside ^ metrics.wide(), new Leaf(at), new Leaf(id));
+                bays.set(target, new Bay(replaceLeaf(bay.root, at, halves), bay.recent));
             }
+            splitting = id;
         }
         Long shownFocus = shownOf.get(focused);
         State state = new State(bays, NONE, before.first);
@@ -449,25 +467,45 @@ public final class Bays {
         return split.with(first, second);
     }
 
-    /** The loop: one window, two rows, the bottom row split side by side; two columns take a new top. */
+    /** Where a new window goes when window {@code at} of {@code bay} (null for none) is the one it would split. */
     @NonNull
-    static Node loopInsert(@NonNull Node root, long id) {
-        Leaf added = new Leaf(id);
-        if (root instanceof Leaf) return Split.even(true, root, added);
-        Split split = (Split) root;
-        if (countLeaves(root) == 2) {
-            if (split.rows) return split.with(split.first, Split.even(false, split.second, added));
-            return Split.even(true, added, root);
-        }
-        // A shape the loop did not make: the new window takes half of the last pane.
-        return replaceLast(root, added);
+    private static BayPlacement.Kind placementIn(@Nullable Bay bay, long at, boolean autoTile,
+                                                 @NonNull Metrics metrics) {
+        if (bay == null) return BayPlacement.Kind.NEW_BAY;
+        boolean wide = metrics.wide();
+        float[] box = new float[4];
+        boolean found = homeBox(bay.root, at, 0f, 0f, metrics.bayWidth(), metrics.height, wide, metrics.gap, box);
+        return BayPlacement.place(autoTile, bay.size(), wide, found ? box[2] - box[0] : 0f,
+            found ? box[3] - box[1] : 0f, metrics.gap, metrics.minWidth, metrics.minHeight);
     }
 
-    @NonNull
-    private static Node replaceLast(@NonNull Node node, @NonNull Leaf added) {
-        if (node instanceof Leaf) return Split.even(false, node, added);
+    /** Window {@code id}'s box at home in a bay {@code l}…{@code b}, into {@code out}; false when it is not there. */
+    private static boolean homeBox(@NonNull Node node, long id, float l, float t, float r, float b, boolean turned,
+                                   float gap, @NonNull float[] out) {
+        if (node instanceof Leaf) {
+            if (((Leaf) node).id != id) return false;
+            out[0] = l;
+            out[1] = t;
+            out[2] = r;
+            out[3] = b;
+            return true;
+        }
         Split split = (Split) node;
-        return split.with(split.first, replaceLast(split.second, added));
+        boolean screenRows = split.rows ^ turned;
+        float avail = Math.max(0f, (screenRows ? b - t : r - l) - gap);
+        float cut = split.share * avail;
+        if (screenRows) {
+            return homeBox(split.first, id, l, t, r, t + cut, turned, gap, out)
+                || homeBox(split.second, id, l, t + cut + gap, r, b, turned, gap, out);
+        }
+        return homeBox(split.first, id, l, t, l + cut, b, turned, gap, out)
+            || homeBox(split.second, id, l + cut + gap, t, r, b, turned, gap, out);
+    }
+
+    /** The last window of {@code node} in fill order. */
+    private static long lastLeaf(@NonNull Node node) {
+        while (node instanceof Split) node = ((Split) node).second;
+        return ((Leaf) node).id;
     }
 
     /** {@code state} with its first shown bay moved only as far as needed to show the focused one. */
@@ -530,7 +568,7 @@ public final class Bays {
         if (at == null) return null;
         float half = beside ? (at.right - at.left - metrics.gap) / 2f : (at.bottom - at.top - metrics.gap) / 2f;
         if (half < (beside ? metrics.minWidth : metrics.minHeight) - EPS || half <= 0f) return null;
-        boolean turned = metrics.bayWidth() > metrics.height;
+        boolean turned = metrics.wide();
         Bay bay = state.bays.get(b);
         Node root = replaceLeaf(bay.root, id, Split.even(!beside ^ turned, new Leaf(id), new Leaf(newId)));
         List<Bay> bays = new ArrayList<>(state.bays);
@@ -554,7 +592,7 @@ public final class Bays {
         State without = remove(state, id);
         int b = without.bayOf(target);
         if (b < 0 || target == id) return state;
-        boolean turned = metrics.bayWidth() > metrics.height;
+        boolean turned = metrics.wide();
         boolean across = side == SIDE_LEFT || side == SIDE_RIGHT;
         boolean first = side == SIDE_LEFT || side == SIDE_TOP;
         Leaf moved = new Leaf(id);
@@ -578,11 +616,11 @@ public final class Bays {
         return withFirst(focus(new State(bays, without.focused, without.first), id), metrics.shown());
     }
 
-    /** A new bay holding {@code newId}, right of the focused one (or left of it, {@code left}); it takes focus. */
+    /** A new full-screen bay holding {@code newId}, right of the focused one (leader+Shift+Return); it takes focus. */
     @NonNull
-    public static State newBay(@NonNull State state, long newId, boolean left) {
+    public static State newBay(@NonNull State state, long newId) {
         int b = state.focused == NONE ? -1 : state.bayOf(state.focused);
-        int at = b < 0 ? (left ? 0 : state.bays.size()) : left ? b : b + 1;
+        int at = b < 0 ? state.bays.size() : b + 1;
         List<Bay> bays = new ArrayList<>(state.bays);
         bays.add(at, new Bay(new Leaf(newId), new long[0]));
         return focus(new State(bays, state.focused, state.first), newId);

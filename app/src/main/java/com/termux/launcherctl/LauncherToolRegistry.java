@@ -419,7 +419,7 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WORKSPACE_LOAD = "workspace.load";
     public static final String TOOL_WORKSPACE_LIST = "workspace.list";
     public static final String TOOL_WORKSPACE_DELETE = "workspace.delete";
-    /** The tiling desktop's Workspace in front switches between Scrolling and Dwindle (#420). */
+    /** The tiling desktop's Workspace in front turns its Auto tile on or off (ADR 0050, leader+T). */
     public static final String TOOL_WORKSPACE_LAYOUT_TOGGLE = "workspace.layout.toggle";
     /** The tiling desktop's focused window floats over its place, or tiles again (#421). */
     public static final String TOOL_WINDOW_FLOAT = "window.float";
@@ -432,8 +432,8 @@ public final class LauncherToolRegistry {
     public static final String TOOL_WINDOW_MOVE_DOWN = "window.move_down";
     /** The desktop's focused window joins its neighbour's tab group (#439). */
     public static final String TOOL_WINDOW_TAB = "window.tab";
-    /** The desktop opens a new window left of the focused one (round 3, leader+Shift+Enter). */
-    public static final String TOOL_WINDOW_NEW_LEFT = "window.new_left";
+    /** The desktop opens a new full-screen window right of the one in front (ADR 0050, leader+Shift+Enter). */
+    public static final String TOOL_WINDOW_NEW_BAY = "window.new_bay";
     /** The desktop splits the focused window along its longer side (round 3, the bar's split tool). */
     public static final String TOOL_WINDOW_SPLIT = "window.split";
     // Round 3's chord table (K1-K10, terl-decisions-2026-11-28.md): each a Terl desktop tool.
@@ -469,11 +469,11 @@ public final class LauncherToolRegistry {
     public static final String TOOL_BAR_SEARCH = "bar.search";
     /** The desktop's edit mode opens (#439). */
     public static final String TOOL_EDIT_MODE_OPEN = "edit_mode.open";
-    /** {@code workspace.go.1}…{@code .9}: the desktop goes to that Workspace (#439). */
+    /** {@code workspace.go.1}…{@code .10}: the desktop goes to that Workspace (#439, leader+N). */
     public static final String TOOL_WORKSPACE_GO_PREFIX = "workspace.go.";
     /** {@code window.go.1}…{@code .10}: the desktop focuses window N of the row in front, in mark order (2026-11-29). */
     public static final String TOOL_WINDOW_GO_PREFIX = "window.go.";
-    /** {@code window.send.1}…{@code .9}: the desktop sends the focused window to that Workspace (#439). */
+    /** {@code window.send.1}…{@code .10}: the desktop sends the focused window to that Workspace (#439, leader+Shift+N). */
     public static final String TOOL_WINDOW_SEND_PREFIX = "window.send.";
     public static final String TOOL_WORKSPACE_PICKER = "workspace.picker";
     public static final String TOOL_WORKSPACE_SAVE_PROMPT = "workspace.save_prompt";
@@ -628,7 +628,7 @@ public final class LauncherToolRegistry {
         // it starts the saved programs and replace mode terminates the live workspace.
         // Only the tiling desktop runs it (TilingInput.forTool); a binding can name it.
         addUi(map, TOOL_WORKSPACE_LAYOUT_TOGGLE,
-            "Retired: Auto is the one layout (ADR 0045); kept so a bindings file naming it still reads.",
+            "Turn Auto tile on or off for the Workspace in front: on, new windows split the focused one.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_workspace_layout_toggle, 0, null, REQUIRES_TERL);
@@ -664,11 +664,11 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_window_tab, 0, null, REQUIRES_TERL);
-        addUi(map, TOOL_WINDOW_NEW_LEFT,
-            "Open a new terminal window to the left of the focused one.",
+        addUi(map, TOOL_WINDOW_NEW_BAY,
+            "Open a new full-screen terminal window to the right of the one in front.",
             schemaEmpty(),
             ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, R.string.tool_window_new_left, 0, null, REQUIRES_TERL);
+            CATEGORY_WINDOW, R.string.tool_window_new_bay, 0, null, REQUIRES_TERL);
         addUi(map, TOOL_WINDOW_SPLIT,
             "Split the focused window along its longer side with a new terminal.",
             schemaEmpty(),
@@ -720,7 +720,7 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_edit_mode_open, 0, null, REQUIRES_TERL);
-        // Window N has leader+N, Workspace N leader+Shift+N (0 is 10); sending has no default chord.
+        // Workspace N has leader+N, sending there leader+Shift+N (0 is 10, ADR 0050); window N has no default chord.
         for (int n = 1; n <= 10; n++) {
             addUi(map, TOOL_WINDOW_GO_PREFIX + n,
                 "Focus window " + n + " of the Workspace in front.",
@@ -732,7 +732,6 @@ public final class LauncherToolRegistry {
                 schemaEmpty(),
                 ToolRisk.LOW, false, ToolExecutor.TERMINAL,
                 CATEGORY_WINDOW, WORKSPACE_GO_TITLES[n - 1], 0, null, REQUIRES_TERL);
-            if (n > 9) continue;
             addUi(map, TOOL_WINDOW_SEND_PREFIX + n,
                 "Send the focused window to Workspace " + n + ".",
                 schemaEmpty(),
@@ -1636,7 +1635,7 @@ public final class LauncherToolRegistry {
             case TOOL_WINDOW_MOVE_UP:
             case TOOL_WINDOW_MOVE_DOWN:
             case TOOL_WINDOW_TAB:
-            case TOOL_WINDOW_NEW_LEFT:
+            case TOOL_WINDOW_NEW_BAY:
             case TOOL_WINDOW_SPLIT:
             case TOOL_WINDOW_SPLIT_OTHER:
             case TOOL_WINDOW_CONSUME_LEFT:
@@ -1689,9 +1688,7 @@ public final class LauncherToolRegistry {
      */
     public static boolean isRetiredUnderTerl(@Nullable String name) {
         return TOOL_PANE_SPLIT.equals(name) || TOOL_PANE_SPLIT_VERTICAL.equals(name)
-            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name)
-            // Auto is the one layout (ADR 0045): there is no layout to switch to.
-            || TOOL_WORKSPACE_LAYOUT_TOGGLE.equals(name);
+            || TOOL_PANE_SPLIT_HORIZONTAL.equals(name);
     }
 
     /**
@@ -1838,7 +1835,8 @@ public final class LauncherToolRegistry {
     private static final int[] WINDOW_SEND_TITLES = {
         R.string.tool_window_send_1, R.string.tool_window_send_2, R.string.tool_window_send_3,
         R.string.tool_window_send_4, R.string.tool_window_send_5, R.string.tool_window_send_6,
-        R.string.tool_window_send_7, R.string.tool_window_send_8, R.string.tool_window_send_9};
+        R.string.tool_window_send_7, R.string.tool_window_send_8, R.string.tool_window_send_9,
+        R.string.tool_window_send_10};
 
     /** Actions only the Terl desktop runs. */
     private static final AvailabilityPredicate REQUIRES_TERL = context ->

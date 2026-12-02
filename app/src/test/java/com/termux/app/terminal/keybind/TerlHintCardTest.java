@@ -97,7 +97,7 @@ public class TerlHintCardTest {
             TerlHintCard.Group.LAYOUT, TerlHintCard.Group.TOOLS), groups);
 
         assertEquals("↵", row(card, TerlHintCard.Family.TERMINAL).capsText());
-        assertEquals("⇧ ↵", row(card, TerlHintCard.Family.NEW_LEFT).capsText());
+        assertEquals("⇧ ↵", row(card, TerlHintCard.Family.NEW_BAY).capsText());
         assertEquals("W", row(card, TerlHintCard.Family.CLOSE).capsText());
         assertEquals("O", row(card, TerlHintCard.Family.POP_OUT).capsText());
         assertEquals("← ↑ ↓ →", row(card, TerlHintCard.Family.FOCUS).capsText());
@@ -112,13 +112,15 @@ public class TerlHintCardTest {
         assertEquals("- =", row(card, TerlHintCard.Family.WIDTH_NUDGE).capsText());
         assertEquals("⇧ - =", row(card, TerlHintCard.Family.HEIGHT_NUDGE).capsText());
         assertEquals("⇧ F", row(card, TerlHintCard.Family.FULL_WIDTH).capsText());
-        assertEquals("1 2 3 …0", row(card, TerlHintCard.Family.WINDOW_GO).capsText());
-        assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
-        assertNull("no default send-to-N chord", row(card, TerlHintCard.Family.SEND));
+        // ADR 0050: leader+N Workspace N, leader+Shift+N sends there; window N has no default chord.
+        assertEquals("1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
+        assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.SEND).capsText());
+        assertNull("no default window-N chord", row(card, TerlHintCard.Family.WINDOW_GO));
         assertEquals("PgUp PgDn", row(card, TerlHintCard.Family.WORKSPACE_STEP).capsText());
         assertEquals("V", row(card, TerlHintCard.Family.FLOAT).capsText());
         assertEquals("F", row(card, TerlHintCard.Family.FULL_SCREEN).capsText());
         assertEquals("G", row(card, TerlHintCard.Family.TAB).capsText());
+        assertEquals("T", row(card, TerlHintCard.Family.AUTO_TILE).capsText());
         assertEquals("Tab", row(card, TerlHintCard.Family.OVERVIEW).capsText());
         assertEquals("Space", row(card, TerlHintCard.Family.SEARCH).capsText());
         assertEquals(",", row(card, TerlHintCard.Family.EDIT_MODE).capsText());
@@ -126,7 +128,7 @@ public class TerlHintCardTest {
         TerlHintCard.Row move = row(card, TerlHintCard.Family.MOVE);
         assertNull(move.caps.get(0).chord);
         assertEquals("shift+left", move.caps.get(1).chord);
-        assertNull(row(card, TerlHintCard.Family.WINDOW_GO).caps.get(3).chord);
+        assertNull(row(card, TerlHintCard.Family.GO).caps.get(3).chord);
     }
 
     @Test
@@ -157,10 +159,10 @@ public class TerlHintCardTest {
 
     @Test
     public void aGapInTheWorkspacesShowsEveryKeyItHolds() {
-        // Window 5's key was taken off: the row must not read as 1 2 3 …0.
+        // Workspace 5's key was taken off: the row must not read as 1 2 3 …0.
         List<TerlHintCard.Section> card = card(terl("unmap ctrl+alt+5\n"));
-        assertEquals("1 2 3 4 6 7 8 9 0", row(card, TerlHintCard.Family.WINDOW_GO).capsText());
-        assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.GO).capsText());
+        assertEquals("1 2 3 4 6 7 8 9 0", row(card, TerlHintCard.Family.GO).capsText());
+        assertEquals("⇧ 1 2 3 …0", row(card, TerlHintCard.Family.SEND).capsText());
     }
 
     @Test

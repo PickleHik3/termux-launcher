@@ -197,7 +197,7 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.stack().current());
     }
 
-    @Test public void aNewTerminalFillsTheBayByTheLoopWhateverHasFocus() {
+    @Test public void aNewTerminalSplitsTheFocusedWindowAlongItsLongerSide() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
@@ -209,13 +209,16 @@ public class TilingDesktopTest {
         assertEquals(3, desktop.stack().focusedWindowId());
         assertEquals(3, host.created.size());
         assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(3)), host.panes.focusedHomeFloat());
-        // A T: the top over the bottom row, the new one bottom right whatever had focus.
+        // ADR 0050: the top window had focus, so it is the one that splits (this room's top half
+        // is taller than wide: one over the other); the bottom one keeps its half.
         int[] top = bounds(frame(desktop, 1));
-        int[] left = bounds(frame(desktop, 2));
-        int[] right = bounds(frame(desktop, 3));
-        assertTrue(top[1] + top[3] <= left[1]);
-        assertEquals(left[1], right[1]);
-        assertTrue(left[0] + left[2] <= right[0]);
+        int[] added = bounds(frame(desktop, 3));
+        int[] bottom = bounds(frame(desktop, 2));
+        assertEquals(top[0], added[0]);
+        assertEquals(top[2], added[2]);
+        assertTrue(top[1] + top[3] <= added[1]);
+        assertTrue(added[1] + added[3] <= bottom[1]);
+        assertEquals(top[3] + added[3], bottom[3], 16);
     }
 
     // ---- round 3: adding, splitting, resizing and moving windows -------------------------------------
@@ -236,20 +239,42 @@ public class TilingDesktopTest {
         assertEquals(4, desktop.frontFocusedWindowId());
     }
 
-    @Test public void leaderShiftEnterOpensTheNewWindowLeftOfTheFocusedOne() {
+    @Test public void leaderShiftEnterOpensAFullScreenWindowRightOfTheOneInFront() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         idle();
 
-        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WINDOW_NEW_BAY));
         idle();
 
-        TilingWorkspace one = desktop.stack().workspace(1);
-        assertEquals(3, one.groups().size());
-        assertEquals("between 1 and 2", 3, one.groups().get(1).active().id());
         assertEquals(3, desktop.stack().focusedWindowId());
-        assertEquals(bounds(frame(desktop, 1))[2], bounds(frame(desktop, 3))[2]);
+        int[] first = bounds(frame(desktop, 1));
+        int[] added = bounds(frame(desktop, 3));
+        assertTrue("to the right of the first bay", added[0] > first[0] + first[2]);
+        assertEquals("alone, it fills its bay", first[2], added[2]);
+        assertTrue("full height", added[3] > first[3]);
+    }
+
+    @Test public void withAutoTileOffANewTerminalIsAFullScreenBayAndTheSwitchIsKept() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertTrue(desktop.isAutoTile(1));
+        assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE));
+        assertFalse(desktop.isAutoTile(1));
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+
+        int[] first = bounds(frame(desktop, 1));
+        int[] added = bounds(frame(desktop, 2));
+        assertTrue("to the right of the first bay", added[0] > first[0] + first[2]);
+        assertEquals(first[2], added[2]);
+        assertEquals(first[3], added[3]);
+        assertTrue("the saved form keeps it",
+            desktop.stack().toJson().toString().contains("\"autoTile\":false"));
+        assertTrue(desktop.setAutoTile(1, true));
+        assertFalse("no change, nothing to do", desktop.setAutoTile(1, true));
     }
 
 

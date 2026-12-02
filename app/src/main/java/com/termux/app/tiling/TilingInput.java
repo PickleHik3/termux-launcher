@@ -29,11 +29,13 @@ import java.util.List;
 public final class TilingInput {
 
     /** A move of the stack, or nothing for input that stays where it was going. */
-    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_TERMINAL, NEW_TERMINAL_LEFT, SPLIT, CLOSE,
+    public enum Command { NONE, LEFT, RIGHT, UP, DOWN, NEW_TERMINAL, NEW_TERMINAL_BAY, SPLIT, CLOSE,
         FLOAT, PIN, TOGGLE_FULLSCREEN, MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, TAB,
         // Round 3's chord table (K1-K10).
         SPLIT_OTHER, CONSUME_LEFT, CONSUME_RIGHT, WIDTH_NEXT, WIDTH_PREVIOUS, NARROWER, WIDER, SHORTER, TALLER,
-        WORKSPACE_UP, WORKSPACE_DOWN, POP_OUT, FULL_WIDTH, CENTRE, FOCUS_FIRST, FOCUS_LAST }
+        WORKSPACE_UP, WORKSPACE_DOWN, POP_OUT, FULL_WIDTH, CENTRE, FOCUS_FIRST, FOCUS_LAST,
+        // ADR 0050: the Workspace in front's Auto tile on or off.
+        AUTO_TILE }
 
     private TilingInput() {}
 
@@ -48,10 +50,10 @@ public final class TilingInput {
             case LauncherToolRegistry.TOOL_WINDOW_NEW:
             case LauncherToolRegistry.TOOL_SESSION_NEW:
                 return Command.NEW_TERMINAL;
-            // Round 3: a new window left of the focused one, and Split (from Home both open the
-            // waiting Workspace, as a new window does).
-            case LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT:
-                return Command.NEW_TERMINAL_LEFT;
+            // A new full-screen bay right of the one in front (ADR 0050), and Split (from Home both
+            // open the waiting Workspace, as a new window does).
+            case LauncherToolRegistry.TOOL_WINDOW_NEW_BAY:
+                return Command.NEW_TERMINAL_BAY;
             case LauncherToolRegistry.TOOL_WINDOW_SPLIT:
                 return Command.SPLIT;
             case LauncherToolRegistry.TOOL_SESSION_NEXT:
@@ -121,6 +123,9 @@ public final class TilingInput {
                 return workspaceInFront ? Command.FOCUS_FIRST : Command.NONE;
             case LauncherToolRegistry.TOOL_WINDOW_FOCUS_LAST:
                 return workspaceInFront ? Command.FOCUS_LAST : Command.NONE;
+            // Auto tile on or off for the Workspace in front (ADR 0050, leader+T).
+            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
+                return workspaceInFront ? Command.AUTO_TILE : Command.NONE;
             default:
                 return Command.NONE;
         }
@@ -147,7 +152,7 @@ public final class TilingInput {
         return number <= windows.size() ? windows.get(number - 1).id() : TilingStack.NO_WINDOW;
     }
 
-    /** The Workspace number 1…9 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
+    /** The Workspace number 1…10 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
     public static int workspaceToSendTo(@Nullable String tool) {
         return numbered(tool, LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX);
     }

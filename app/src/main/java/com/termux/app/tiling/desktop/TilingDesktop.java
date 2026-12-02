@@ -973,7 +973,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /**
      * Minimises window {@code windowId} or shows it again ({@link TilingStack#setMinimised}): it
      * keeps its mark, dimmed, and a tap on the mark (focusing it) shows it. Minimised, it leaves its
-     * bay and its neighbour takes the space; shown again, the loop places it. False when nothing changed.
+     * bay and its neighbour takes the space; shown again, it goes where a new window would
+     * ({@code BayPlacement}). False when nothing changed.
      */
     public boolean setWindowMinimised(long windowId, boolean minimised) {
         if (mDestroyed) return false;
@@ -1112,7 +1113,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private boolean splitThe(boolean beside, @NonNull TilingWorkspace workspace, @NonNull Bays.State before,
                              @NonNull Bays.Metrics metrics, long focused) {
         if (Bays.split(before, focused, SPLIT_PROBE, beside, metrics) == null) return false;
-        long opened = openShellTile(null, false);
+        long opened = openShellTile(null);
         if (opened == TilingStack.NO_WINDOW || opened == focused) {
             focusChanged();
             return false;
@@ -1131,7 +1132,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     private Bays.State baysOf(@NonNull TilingWorkspace workspace, @NonNull Bays.Metrics metrics) {
         Bays.State before = mBays.get(workspace);
         if (before == null) before = Bays.decode(workspace.layoutState());
-        return Bays.sync(Bays.tilesOf(workspace), before, focusedTileOf(workspace), metrics);
+        return Bays.sync(Bays.tilesOf(workspace), before, focusedTileOf(workspace), metrics, workspace.autoTile());
     }
 
     /** {@code id}'s place in {@code state} laid out in {@code metrics}; null when it has none. */
@@ -1896,11 +1897,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return mStack.open(spec);
     }
 
-    /** Opens {@code spec} in front left of the focused window ({@link TilingStack#openLeft}). */
-    private long openTiledLeft(@NonNull WindowSpec spec) {
-        return mStack.openLeft(spec);
-    }
-
     /** Opens {@code spec} where a window nobody asked for joins ({@link #quietPlace}), as {@link #openTiled} does. */
     private long openQuietly(@NonNull WindowSpec spec) {
         Place place = quietPlace();
@@ -2137,8 +2133,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             case NEW_TERMINAL:
                 openTerminal();
                 return true;
-            case NEW_TERMINAL_LEFT:
-                openTerminalLeft();
+            case NEW_TERMINAL_BAY:
+                openTerminalBay();
+                return true;
+            case AUTO_TILE:
+                toggleAutoTile();
                 return true;
             case SPLIT:
                 split();
@@ -2843,35 +2842,64 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     /** {@link #openTerminal()} in {@code cwd}; null takes the focused terminal's directory. */
     private void openTerminal(@Nullable String cwdOrNull) {
         Place before = mStack.current();
-        openShellTile(cwdOrNull, false);
+        openShellTile(cwdOrNull);
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
     }
 
     /**
-     * Leader+Shift+Enter: a new terminal in a new bay left of the focused one (ADR 0048: the manual
-     * keys keep a new bay to the left); from Home a new window as ever.
+     * Leader+Shift+Enter: a new terminal in a new full-screen bay right of the one in front
+     * (ADR 0050), whatever Auto tile says; from Home a new window as ever.
      */
-    private void openTerminalLeft() {
+    private void openTerminalBay() {
         Place before = mStack.current();
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         Bays.Metrics metrics = workspace == null ? null : metrics();
         Bays.State bays = workspace == null ? null : baysOf(workspace, metrics);
-        long opened = openShellTile(null, true);
+        long opened = openShellTile(null);
         if (bays != null && opened != TilingStack.NO_WINDOW && mStack.workspace(currentLevel()) == workspace) {
-            mBays.put(workspace, Bays.newBay(Bays.remove(bays, opened), opened, true));
+            mBays.put(workspace, Bays.newBay(Bays.remove(bays, opened), opened));
         }
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();
     }
 
+    // ---- Auto tile (ADR 0050) --------------------------------------------------------------------
+
+    /** Whether Workspace {@code number}'s Auto tile is on; true for no such Workspace (the default). */
+    public boolean isAutoTile(int number) {
+        TilingWorkspace workspace = mStack.workspace(number);
+        return workspace == null || workspace.autoTile();
+    }
+
+    /**
+     * Turns Workspace {@code number}'s Auto tile on or off (the Workspace menu's switch, leader+T):
+     * on, new windows split the focused one; off, each opens a full-screen bay to the right. The
+     * windows already open stay where they are. False for no such Workspace or no change.
+     */
+    public boolean setAutoTile(int number, boolean on) {
+        if (mDestroyed) return false;
+        TilingWorkspace workspace = mStack.workspace(number);
+        if (workspace == null || workspace.autoTile() == on || !mStack.setAutoTile(number, on)) return false;
+        focusChanged();
+        return true;
+    }
+
+    /** Leader+T: the Workspace in front's Auto tile flips, with a short notice saying which. */
+    private void toggleAutoTile() {
+        if (!isWorkspaceInFront()) return;
+        int number = currentLevel();
+        boolean on = !isAutoTile(number);
+        if (!setAutoTile(number, on)) return;
+        AppNotice.show(mView.getContext(), on ? R.string.tiling_auto_tile_on : R.string.tiling_auto_tile_off);
+    }
+
     /**
      * Opens a terminal tile in {@code cwd} (null takes the focused terminal's directory) right of
-     * the focused window, or left of it when {@code left}; nothing is laid out yet. Returns its id.
+     * the focused window; nothing is laid out yet. Returns its id.
      */
-    private long openShellTile(@Nullable String cwdOrNull, boolean left) {
-        WindowSpec spec = shellSpec(cwdOrNull);
-        return left ? openTiledLeft(spec) : openTiled(spec);
+    private long openShellTile(@Nullable String cwdOrNull) {
+        return openTiled(shellSpec(cwdOrNull));
     }
 
     /** A shell in {@code cwdOrNull}, else in the focused terminal's directory. */
