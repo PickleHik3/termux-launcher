@@ -200,6 +200,17 @@ public class CarryTest {
     }
 
     @Test
+    public void endedKeepsASwallowGoingToTheStreamsEnd() {
+        Carry carry = new Carry();
+        withSecond(carry);
+        carry.release(Release.NOWHERE, true);
+        carry.ended();
+        assertEquals(State.IDLE, carry.state());
+        assertTrue(carry.swallowing());
+        assertEquals(-1, carry.carrier());
+    }
+
+    @Test
     public void aFailedLiftEndsThePress() {
         Carry carry = new Carry();
         lifted(carry);

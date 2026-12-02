@@ -32,6 +32,8 @@ import java.util.Set;
  *   join it ({@link #canMergeInto}); otherwise it lays out from that cell.</li>
  *   <li>A drop on the dock pins the apps in pick order ({@link #dockInsertOrder}); folders and
  *   widgets fly back.</li>
+ *   <li>A dock pin tapped by another finger joins too ({@link #addFromDock}): it lays out as a
+ *   one-cell app; on the dock it stays where it is; a stack holding one never merges.</li>
  * </ul>
  */
 public final class HomeMultiPick {
@@ -39,13 +41,27 @@ public final class HomeMultiPick {
     /** One picked item, as it stood where it was picked. */
     public static final class Item {
         @NonNull public final LauncherWidgetRecord origin;
+        /**
+         * The dock pin this item was picked from ({@link #addFromDock}), or null for a Home item.
+         * Such an item's origin is an app icon standing on no page ({@link #OFF_HOME}).
+         */
+        @Nullable public final String dockKey;
 
-        Item(@NonNull LauncherWidgetRecord origin) {
+        Item(@NonNull LauncherWidgetRecord origin, @Nullable String dockKey) {
             this.origin = origin;
+            this.dockKey = dockKey;
         }
 
         public int id() { return origin.appWidgetId; }
+
+        /** Whether it was picked off the dock rather than a Home page. */
+        public boolean fromDock() { return dockKey != null; }
     }
+
+    /** The page a dock pick's icon stands on: none of Home's. */
+    public static final int OFF_HOME = Integer.MAX_VALUE;
+    /** Ids for dock picks, counting down from here, clear of Home's record keys. */
+    private static final int FIRST_DOCK_ID = Integer.MIN_VALUE / 2;
 
     /** Where one item lands. */
     public static final class Placement {
@@ -82,7 +98,7 @@ public final class HomeMultiPick {
 
     /** A stack holding only the item the finger lifted. */
     public HomeMultiPick(@NonNull LauncherWidgetRecord lifted) {
-        items.add(new Item(lifted));
+        items.add(new Item(lifted, null));
     }
 
     /** How many items the stack holds, the lifted one included. */
@@ -99,8 +115,35 @@ public final class HomeMultiPick {
     /** Adds {@code record} at the end; false when it is already in the stack. */
     public boolean add(@NonNull LauncherWidgetRecord record) {
         if (contains(record.appWidgetId)) return false;
-        items.add(new Item(record));
+        items.add(new Item(record, null));
         return true;
+    }
+
+    /**
+     * Adds the dock pin keyed {@code dockKey}, app {@code app}, at the end: it lays out as a one-cell
+     * app icon. False when that pin is already in the stack.
+     */
+    public boolean addFromDock(@NonNull String dockKey, @NonNull AppRef app) {
+        int next = FIRST_DOCK_ID;
+        for (Item item : items) {
+            if (dockKey.equals(item.dockKey)) return false;
+            if (item.fromDock()) next = Math.min(next, item.id() - 1);
+        }
+        items.add(new Item(LauncherWidgetRecord.app(next, app, new WidgetCellRect(0, 0, 1, 1),
+            OFF_HOME, null), dockKey));
+        return true;
+    }
+
+    /** The item picked off the dock pin {@code dockKey}, or null. */
+    @Nullable public Item dockItem(@NonNull String dockKey) {
+        for (Item item : items) if (dockKey.equals(item.dockKey)) return item;
+        return null;
+    }
+
+    /** Whether any item was picked off the dock. */
+    public boolean hasDockItems() {
+        for (Item item : items) if (item.fromDock()) return true;
+        return false;
     }
 
     /** Takes the item {@code id} out; null when it is not there or is the lifted one. */
@@ -118,6 +161,8 @@ public final class HomeMultiPick {
     public boolean canMergeInto(@Nullable LauncherWidgetRecord target, int capacity) {
         if (target == null || contains(target.appWidgetId)) return false;
         if (!target.isApp() && !target.isFolder()) return false;
+        // A dock pin joins a Home folder only through its own carry: the stack lays out instead.
+        if (hasDockItems()) return false;
         Set<String> seen = new HashSet<>();
         if (target.isApp()) {
             if (target.appRef() == null) return false;

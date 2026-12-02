@@ -78,6 +78,28 @@ public interface DeckHost {
                             @NonNull DockFolderDeck deck) {
     }
 
+    /** Whether a lifted icon is carried on Home now, so a dock pin can join it (multi-pick). */
+    default boolean homeCarryPickOpen() {
+        return false;
+    }
+
+    /** Whether the dock pin keyed {@code key} is in the carry held on Home. */
+    default boolean homeCarryPicked(@NonNull String key) {
+        return false;
+    }
+
+    /**
+     * The dock pin keyed {@code key}, app {@code app}, joins the carry held on Home through
+     * {@code pick}; picked already, it leaves it ({@code pick} may then be null). True when either
+     * happened.
+     */
+    default boolean toggleHomeCarryPick(@NonNull String key,
+                                        @NonNull com.termux.app.launcher.model.AppRef app,
+                                        @androidx.annotation.Nullable
+                                        com.termux.app.launcher.widget.WidgetPaneController.DockPick pick) {
+        return false;
+    }
+
     /**
      * Puts {@code app} on Home, on the page in front when it has room (a screen reader's Move to
      * Home on a pin), offering an Undo that pins it back through {@code undone} and then takes it

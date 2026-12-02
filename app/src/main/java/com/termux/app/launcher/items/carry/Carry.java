@@ -273,6 +273,16 @@ public final class Carry {
         return Effect.NONE;
     }
 
+    /**
+     * The surface's carry is over however it ended (a drop written, a fly back landed, or one the
+     * surface settled itself): back to idle. A swallow under way goes on to the stream's end.
+     */
+    public void ended() {
+        state = State.IDLE;
+        carrier = -1;
+        second = -1;
+    }
+
     /** The last finger of the stream is up: a swallow is over. */
     public void streamEnded() {
         swallow = false;

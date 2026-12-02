@@ -1127,6 +1127,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onPinnedApp(int index) {
+        // A second finger's tap while an icon is carried on Home: the pin joins the carry.
+        if (mDeckCarry.pickIntoHome(index)) return;
         String folder = mView.pinnedFolderId(index);
         if (folder != null) {
             // A dock folder's tile: its apps in a popup above the bar over the tile, clear of the
@@ -1183,6 +1185,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public boolean onPinAction(int index, int action) {
         return mDeckCarry.pinAction(index, action);
+    }
+
+    @Override
+    public boolean pinPickable(int index) {
+        return mDeckCarry.canPickIntoHome(index);
     }
 
     /** Gives the App deck what a pinned app lifted off it needs: Home, the drop targets, the menu. */
