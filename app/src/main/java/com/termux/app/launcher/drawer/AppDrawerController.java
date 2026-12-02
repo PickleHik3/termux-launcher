@@ -1442,8 +1442,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     private boolean isReducedMotion() {
-        return Settings.Global.getFloat(mHost.context().getContentResolver(),
-            Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+        return com.termux.app.ReducedMotion.isEnabled(mHost.context());
     }
 
     // ------------------------------------------------------------------ views
