@@ -59,6 +59,19 @@ public interface DeckHost {
                             @NonNull DockFolderDeck deck) {
     }
 
+    /** Whether the popup of dock folder {@code folderId} is open. */
+    default boolean isFolderOpen(@NonNull String folderId) {
+        return false;
+    }
+
+    /** The open dock folder popup's tile moved to {@code anchor}: the popup is placed against it again. */
+    default void folderMoved(@NonNull android.view.View anchor) {
+    }
+
+    /** The open dock folder popup's tile left the bar: the popup closes. */
+    default void closeFolder() {
+    }
+
     /** A hold on dock folder {@code folderId}'s tile: its menu over {@code anchor}, writing through {@code deck}. */
     default void holdFolder(@NonNull String folderId, @NonNull android.view.View anchor,
                             @NonNull DockFolderDeck deck) {

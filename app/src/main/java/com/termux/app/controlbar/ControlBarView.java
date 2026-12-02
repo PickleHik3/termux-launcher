@@ -966,7 +966,7 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    /** How many pinned apps the bar holds, for tests. */
+    /** How many pins the bar holds, apps and folders. */
     int pinnedAppCount() {
         return mPinned.size();
     }

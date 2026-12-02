@@ -461,6 +461,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             // A new size needs glass cut for it; posted, never from inside the layout pass.
             if (r - l != or - ol || b - t != ob - ot) v.post(this::restyle);
+            // An open folder popup follows its tile to where the bar is laid out now.
+            if ((t != ot || b != ob || l != ol || r != or) && mFolderAnchor != null) {
+                v.post(this::followFolder);
+            }
         });
         desktop.setFrontListener(this);
     }
@@ -642,6 +646,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float ty = tyPx + mRaiseOffsetPx - mEditLiftPx;
         if (mView.getTranslationY() == ty) return;
         mView.setTranslationY(ty);
+        // The keyboard raised or lowered the bar under an open folder popup: it stays over the bar.
+        followFolder();
         // Home's letters, a row of the card, move with it.
         if (mAzRow != null && mAzRow.getTranslationY() != ty) mAzRow.setTranslationY(ty);
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
@@ -1091,8 +1097,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             android.graphics.Rect cell = new android.graphics.Rect();
             if (mView.pinnedCell(index, cell)) {
                 cell.top = Math.min(cell.top, mView.drawnTopPx());
-                mDeckHost.openFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell),
-                    mDeckCarry);
+                PinnedCellAnchor anchor = new PinnedCellAnchor(mView.getContext(), mView, cell);
+                mFolderAnchor = anchor;
+                mFolderAnchorId = folder;
+                mDeckHost.openFolder(folder, anchor, mDeckCarry);
             }
             return;
         }
@@ -1146,6 +1154,47 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setDeckHost(@NonNull DeckHost host) {
         mDeckHost = host;
         mDeckCarry.setHost(host);
+    }
+
+    /**
+     * The tile of the dock folder whose popup is open ({@link #mFolderAnchorId}), as the popup was
+     * placed against it; null when none was opened from the deck or it has closed.
+     */
+    @Nullable private PinnedCellAnchor mFolderAnchor;
+    @Nullable private String mFolderAnchorId;
+    /** The tile's cell as {@link #followFolder} reads it, kept so a ride allocates nothing. */
+    private final android.graphics.Rect mFolderCell = new android.graphics.Rect();
+
+    /**
+     * The bar moved (a ride with the keyboard, or a new layout) while a folder popup opened from
+     * its deck may be open: the popup is placed again over the tile, above the bar's drawn top and
+     * clear of the keyboard, as it was opened. A tile no longer on the bar closes it.
+     */
+    void followFolder() {
+        PinnedCellAnchor anchor = mFolderAnchor;
+        String id = mFolderAnchorId;
+        if (anchor == null || id == null) return;
+        if (!mDeckHost.isFolderOpen(id)) {
+            mFolderAnchor = null;
+            mFolderAnchorId = null;
+            return;
+        }
+        int index = -1;
+        for (int i = 0, n = mView.pinnedAppCount(); i < n; i++) {
+            if (id.equals(mView.pinnedFolderId(i))) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0 || !mView.pinnedCell(index, mFolderCell)) {
+            mFolderAnchor = null;
+            mFolderAnchorId = null;
+            mDeckHost.closeFolder();
+            return;
+        }
+        mFolderCell.top = Math.min(mFolderCell.top, mView.drawnTopPx());
+        anchor.setCell(mFolderCell);
+        mDeckHost.folderMoved(anchor);
     }
 
     /** What the App deck asks of the activity: a dock folder's popup and menu among it. */
