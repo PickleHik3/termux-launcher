@@ -18,8 +18,11 @@
 #      it was. However the run ends, this display is stopped again.
 #   5. Tries every way with a short 3D test, hardest scenes first. A way passes only if it
 #      really uses the graphics chip, finishes without crashing, and is clearly faster than
-#      the no-acceleration baseline.
-#   6. Keeps the fastest that passed and saves it, with every way's result for the launcher's
+#      the no-acceleration baseline. When Linux apps open in Windows, each way that passed is
+#      then tried the same way in a native window and in an X11 window, with what the launcher
+#      gives an app in a window; those windows show on screen for a few seconds each.
+#   6. Keeps the fastest that passed (in a window too, for Windows) and saves it, with every
+#      way's result for the launcher's
 #      Graphics acceleration page (~/.config/termux-launcher/x11-gpu-results.tsv).
 #   7. If a Debian container (proot-distro) is installed, repeats the test inside it.
 #   8. Removes the test program and the drivers that lost, unless you asked to keep them.
@@ -605,6 +608,8 @@ cleanup() {
   [ $ESTIMATE = 1 ] && return 0   # an estimate starts and installs nothing, and stops nothing
   [ $CLEANED = 1 ] && return 0; CLEANED=1
   trap '' INT TERM HUP
+  # A test window first (defined with step 5; a run that stopped before has none open).
+  if declare -F stop_client >/dev/null; then stop_client; fi
   stop_virgl; stop_display; drop_wrapper_download
   if [ $FINISHED = 0 ] && { [ -n "$BEFORE" ] || [ -n "$PROOT_BEFORE" ]; }; then
     if [ $KEEP = 1 ]; then say "Stopped before the end. Leaving every installed package in place, as asked."; return 0; fi
@@ -628,7 +633,8 @@ step 1 "Looking at the phone's graphics chip"
 # why (WHY), and, for a way known to freeze phones with this chip, why it is not tried (SKIP).
 # The launcher owns that list (X11GpuProbe); this script only measures.
 declare -A PKGS ENV HELPER WHY SKIP
-CANDIDATES=(); GPU_NAME=unknown
+# ROUTE: where Linux apps open, windows or single-screen; a table from an older launcher has none.
+CANDIDATES=(); GPU_NAME=unknown; ROUTE=single-screen
 if [ -n "$PROFILES" ]; then
   TABLE=$(cat "$PROFILES" 2>/dev/null) || TABLE=""
 else
@@ -760,25 +766,212 @@ run_test() {
   out=$(env $envs timeout $TEST_TIMEOUT $TEST_CMD 2>&1); rc=$?
   printf '\n### %s (exit %s)\n%s\n' "$name" "$rc" "$out" >>"$LOG"
   stop_virgl
+  classify "$name" "$rc" "$out"
+}
+
+# classify NAME EXIT OUTPUT -> RENDERER, SCORE, STATUS: one rule for every test, off-screen or in
+# a window. A way other than software passes only if the graphics chip drew it.
+classify() {
+  local name=$1 rc=$2 out=$3
   RENDERER=$(echo "$out" | sed -n 's/^ *GL_RENDERER: *//p' | head -1)
   SCORE=$(echo "$out" | sed -n 's/^ *glmark2 Score: *//p' | head -1 | tr -d ' \r'); SCORE=${SCORE:-0}
-  if [ $rc = 124 ]; then STATUS="timed out"
-  elif [ $rc != 0 ] || [ -z "$SCORE" ] || [ "$SCORE" = 0 ]; then STATUS="crashed"
+  case $SCORE in *[!0-9]*) SCORE=0 ;; esac
+  if [ "$rc" = 124 ]; then STATUS="timed out"
+  elif [ "$rc" != 0 ] || [ -z "$SCORE" ] || [ "$SCORE" = 0 ]; then STATUS="crashed"
   elif [ "$name" != software ] && echo "$RENDERER" | grep -qiE 'llvmpipe|lavapipe|softpipe'; then STATUS="not accelerated"
   else STATUS="ok"; fi
 }
 
+# ---------------------------------------------------------------------------------------------
+# The test in a window, when Linux apps open in Windows (ROUTE=windows in the launcher's table).
+# The off-screen test above never presents a frame, and a way can pass it and still fail in a
+# window, or rank differently there. So each way that passed off-screen, and software as the
+# baseline, opens one native window and one X11 window through the X server the windows share,
+# each with exactly what the launcher gives an app picked to that way (launcherctl x11 gpu
+# --wayland-env, the launcher's one owner of those lines). These windows are visible, so the pass
+# is short and every window is closed again however the run ends (stop_client, from cleanup).
+# vblank_mode=0 is the one line added: it keeps a window from waiting on the screen's refresh, so
+# a hidden or slow screen cannot stall a test and a fast way is not capped at the refresh rate.
+WL_SOCKET=$TMPDIR/wayland-0
+WINDOW_TIMEOUT=45
+WINDOW_TEST="-s 800x600 -b shadow:duration=2 -b refract:duration=2 -b terrain:duration=2"
+# no: not tried; void: software did not finish in a window, so nothing there can be compared; yes.
+WINDOWED=no; X_CLIENT=""
+CLIENT_PID=""; CLIENT_OUT=""
+declare -A W_STATUS W_SCORE W_RENDERER X_STATUS X_SCORE X_RENDERER ROUTE_FAIL
+
+# Stops the test window this run has open, and its program: the timeout leads a process group of
+# its own, so the group goes, then the pid alone where there is no such group.
+stop_client() {
+  if [ -n "$CLIENT_PID" ]; then
+    local pid=$CLIENT_PID
+    CLIENT_PID=""
+    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+    pkill -TERM -P "$pid" 2>/dev/null
+    for _ in 1 2 3 4; do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+      pkill -KILL -P "$pid" 2>/dev/null
+    fi
+  fi
+  [ -n "$CLIENT_OUT" ] && rm -f "$CLIENT_OUT"
+  CLIENT_OUT=""
+  true
+}
+
+# The number of the X server the windows share (Xwayland), read off its command line or its lock
+# file; fails while none runs. A desktop's own rootful server is not it.
+xwayland_number() {
+  local d a w pid l n
+  for d in /proc/[0-9]*; do
+    [ -O "$d" ] || continue
+    a=$(tr '\0' ' ' 2>/dev/null <"$d/cmdline") || continue
+    case "$a" in Xwayland|Xwayland\ *|*/Xwayland|*/Xwayland\ *) ;; *) continue ;; esac
+    case " $a " in *" -rootful "*) continue ;; esac
+    for w in $a; do case $w in :[0-9]*) echo "${w#:}"; return 0 ;; esac; done
+    pid=${d#/proc/}
+    for l in "$TMPDIR"/.X*-lock; do
+      [ -f "$l" ] || continue
+      [ "$(tr -dc 0-9 <"$l")" = "$pid" ] && { n=${l##*/.X}; echo "${n%-lock}"; return 0; }
+    done
+  done
+  return 1
+}
+
+# wl_exports WAY [X-NUMBER] -> the launcher's export lines for an app picked to WAY in a window.
+wl_exports() {
+  local out
+  out=$(launcherctl x11 gpu --wayland-env "$1" "${2:-}" 2>/dev/null) || return 1
+  case $out in *WAYLAND_DISPLAY=*) printf '%s\n' "$out" ;; *) return 1 ;; esac
+}
+
+# run_window NAME native|x11 EXPORTS -> RENDERER, SCORE, STATUS, like run_test.
+run_window() {
+  local name=$1 kind=$2 exports=$3 cmd out rc
+  if [ "$kind" = native ]; then cmd="glmark2-es2-wayland $WINDOW_TEST"; else cmd="$X_CLIENT $WINDOW_TEST"; fi
+  CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-window.XXXXXX") || { CLIENT_OUT=""; classify "$name" 1 ""; return; }
+  # The test display's DISPLAY goes; the launcher's lines bring the shared X server's, if any.
+  # shellcheck disable=SC2086
+  ( unset DISPLAY; eval "$exports"; export vblank_mode=0; exec timeout $WINDOW_TIMEOUT $cmd ) >"$CLIENT_OUT" 2>&1 &
+  CLIENT_PID=$!
+  wait "$CLIENT_PID"; rc=$?
+  CLIENT_PID=""
+  out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
+  printf '\n### %s in a window (%s, exit %s)\n%s\n' "$name" "$kind" "$rc" "$out" >>"$LOG"
+  classify "$name" "$rc" "$out"
+}
+
+# window_fails NATIVE-STATUS NATIVE-SCORE NATIVE-BASE X-STATUS X-SCORE X-BASE -> prints 1 when a
+# way fails in a window: it must finish on the graphics chip and be at least twice software in
+# each window that has a software baseline (X-BASE 0: the X11 window was not compared).
+window_fails() {
+  [ "$1" = ok ] && [ "${2:-0}" -ge $(( ${3:-0} * 2 )) ] || { echo 1; return; }
+  if [ "${6:-0}" -gt 0 ]; then
+    [ "$4" = ok ] && [ "${5:-0}" -ge $(( $6 * 2 )) ] || { echo 1; return; }
+  fi
+  echo 0
+}
+
+windowed_pass() {
+  local c xnum="" exports base_w base_x=0
+  [ "$ROUTE" = windows ] || return 0
+  if [ ! -S "$WL_SOCKET" ]; then
+    detail "Linux apps open in Windows, but the windows are not ready yet; skipping the test in a window."
+    return 0
+  fi
+  if ! command -v glmark2-es2-wayland >/dev/null; then
+    detail "The test program has no window version here; skipping the test in a window."
+    return 0
+  fi
+  command -v glmark2 >/dev/null && X_CLIENT=glmark2
+  xnum=$(xwayland_number) || xnum=""
+  if ! exports=$(wl_exports software "$xnum"); then
+    detail "Could not ask the launcher what apps in Windows get; skipping the test in a window."
+    return 0
+  fi
+  detail "Testing in a window, as Linux apps open: software first. Windows open for a few seconds each."
+  run_window software native "$exports"
+  W_STATUS[software]=$STATUS; W_SCORE[software]=$SCORE; W_RENDERER[software]=$RENDERER
+  if [ "$STATUS" != ok ]; then
+    WINDOWED=void
+    result "software in a window: $STATUS. Nothing can be compared in a window, so the choice follows the off-screen test."
+    return 0
+  fi
+  WINDOWED=yes; base_w=$SCORE
+  result "software in a window: score $base_w"
+  # The first window started the window host if it was not running; the shared X server follows it.
+  if [ -z "$xnum" ] && [ -n "$X_CLIENT" ]; then
+    for _ in $(seq 1 20); do xnum=$(xwayland_number) && break; xnum=""; sleep 0.5; done
+  fi
+  if [ -n "$xnum" ] && [ -n "$X_CLIENT" ] && exports=$(wl_exports software "$xnum"); then
+    run_window software x11 "$exports"
+    X_STATUS[software]=$STATUS; X_SCORE[software]=$SCORE; X_RENDERER[software]=$RENDERER
+    if [ "$STATUS" = ok ]; then base_x=$SCORE; result "software in an X11 window: score $base_x"
+    else result "software in an X11 window: $STATUS; X11 windows are not compared."; fi
+  else
+    detail "No X server for Linux windows is running, so only native windows are tested."
+  fi
+  for c in "${AVAILABLE[@]}"; do
+    [ "${STATUSES[$c]:-}" = ok ] || continue
+    if ! exports=$(wl_exports "$c" "$xnum"); then detail "Could not get $c's settings for a window; not tested there."; continue; fi
+    detail "Trying $c in a window ..."
+    if [ "${HELPER[$c]}" != "-" ]; then
+      # shellcheck disable=SC2086
+      ${HELPER[$c]} >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
+    fi
+    run_window "$c" native "$exports"
+    W_STATUS[$c]=$STATUS; W_SCORE[$c]=$SCORE; W_RENDERER[$c]=$RENDERER
+    if [ "$base_x" -gt 0 ]; then
+      run_window "$c" x11 "$exports"
+      X_STATUS[$c]=$STATUS; X_SCORE[$c]=$SCORE; X_RENDERER[$c]=$RENDERER
+    fi
+    stop_virgl
+    ROUTE_FAIL[$c]=$(window_fails "${W_STATUS[$c]}" "${W_SCORE[$c]}" "$base_w" \
+      "${X_STATUS[$c]:-}" "${X_SCORE[$c]:-0}" "$base_x")
+    if [ "${ROUTE_FAIL[$c]}" = 1 ]; then
+      result "$c in a window: ${W_STATUS[$c]}, score ${W_SCORE[$c]}${X_STATUS[$c]:+; X11 window: ${X_STATUS[$c]}, score ${X_SCORE[$c]}} — does not work well enough in a window."
+    else
+      result "$c in a window: score ${W_SCORE[$c]}${X_STATUS[$c]:+, X11 window: score ${X_SCORE[$c]}} — works."
+    fi
+  done
+}
+
+# pick_winner -> WINNER, WINNER_SCORE: the fastest off-screen way that is at least twice software
+# (BASE) and, when Linux apps open in Windows and that was measured, did not fail in a window
+# (ROUTE_FAIL). Software when none is.
+pick_winner() {
+  local c
+  WINNER=software; WINNER_SCORE=$BASE
+  for c in "${AVAILABLE[@]}"; do
+    [ "${STATUSES[$c]:-}" = ok ] && [ "${SCORES[$c]:-0}" -ge $((BASE * 2)) ] || continue
+    [ "${ROUTE_FAIL[$c]:-0}" = 1 ] && continue
+    if [ "$WINNER" = software ] || [ "${SCORES[$c]}" -gt "$WINNER_SCORE" ]; then
+      WINNER=$c; WINNER_SCORE=${SCORES[$c]}
+    fi
+  done
+}
+
 # write_results -> RESULTS_FILE: software first, then every way in the launcher's order, each
 # "name<TAB>outcome<TAB>score<TAB>renderer", the outcome one word (ok, crashed, timed-out,
-# not-accelerated, skipped, unavailable).
+# not-accelerated, skipped, unavailable). When the test in a window ran, six more columns: the
+# native window's outcome, score and renderer, then the X11 window's, empty where not measured.
+# A launcher that reads only the first four still reads the line.
 write_results() {
+  local c tab=$'\t' cr=$'\r' s r
   mkdir -p "$OUT_DIR"
   {
-    echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME."
+    echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME. Linux apps open in: ${ROUTE:-single-screen}."
     for c in software "${CANDIDATES[@]}"; do
       [ -n "${STATUSES[$c]:-}" ] || continue
-      printf '%s\t%s\t%s\t%s\n' "$c" "$(echo "${STATUSES[$c]}" | tr ' ' '-')" "${SCORES[$c]:-0}" \
-        "$(echo "${RENDERERS[$c]:-}" | tr '\t\r' '  ')"
+      s=${STATUSES[$c]}; r=${RENDERERS[$c]:-}; r=${r//[$tab$cr]/ }
+      printf '%s\t%s\t%s\t%s' "$c" "${s// /-}" "${SCORES[$c]:-0}" "$r"
+      if [ "${WINDOWED:-no}" != no ]; then
+        s=${W_STATUS[$c]:-}; r=${W_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }
+        printf '\t%s\t%s\t%s' "${s// /-}" "${W_SCORE[$c]:-}" "$r"
+        s=${X_STATUS[$c]:-}; r=${X_RENDERER[$c]:-}; r=${r//[$tab$cr]/ }
+        printf '\t%s\t%s\t%s' "${s// /-}" "${X_SCORE[$c]:-}" "$r"
+      fi
+      printf '\n'
     done
   } > "$RESULTS_FILE"
 }
@@ -795,8 +988,8 @@ BASE=$SCORE
 result "software: score $BASE, drawn by \"$RENDERER\""
 
 # Every way is tried, so the launcher's page can show each one's result; the fastest that is
-# clearly faster than software wins.
-WINNER=software; WINNER_SCORE=$BASE
+# clearly faster than software wins (pick_winner), unless it fails in a window where Linux apps
+# open in Windows.
 for c in "${AVAILABLE[@]}"; do
   detail "Trying $c ..."
   run_test "$c" "${ENV[$c]}" "${HELPER[$c]}"
@@ -805,7 +998,6 @@ for c in "${AVAILABLE[@]}"; do
     ok)
       if [ "$SCORE" -ge $((BASE * 2)) ]; then
         result "$c: score $SCORE, drawn by \"$RENDERER\" — works, and clearly faster than software."
-        if [ "$SCORE" -gt "$WINNER_SCORE" ] || [ "$WINNER" = software ]; then WINNER=$c; WINNER_SCORE=$SCORE; fi
       else
         result "$c: score $SCORE — works, but not faster enough than software ($BASE) to be worth it."
       fi ;;
@@ -813,6 +1005,14 @@ for c in "${AVAILABLE[@]}"; do
     *) result "$c: $STATUS." ;;
   esac
 done
+windowed_pass
+pick_winner
+if [ "$WINDOWED" = yes ]; then
+  for c in "${AVAILABLE[@]}"; do
+    [ "${ROUTE_FAIL[$c]:-0}" = 1 ] && [ "${SCORES[$c]:-0}" -gt "$WINNER_SCORE" ] &&
+      detail "$c was faster off-screen but does not work well enough in a window, so it is not chosen."
+  done
+fi
 write_results
 
 # ---------------------------------------------------------------------------------------------
