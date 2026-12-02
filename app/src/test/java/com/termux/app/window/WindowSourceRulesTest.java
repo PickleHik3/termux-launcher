@@ -249,8 +249,8 @@ public class WindowSourceRulesTest {
         "app/launcher/popup/AnchoredMenu.java:3",
         // elevation for a shadow or lift: classify when its layer moves
         "app/launcher/popup/AppMenuCard.java:3",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/launcher/widget/HomeFolderPopup.java:2",
+        // the panel's shadow, and a held app's lift shadow (it draws over the others by child order)
+        "app/launcher/widget/HomeFolderPopup.java:4",
         // lift shadow of the carried cell (it draws over its neighbours by child order)
         "app/launcher/widget/WidgetPaneController.java:6",
         // elevation for a shadow or lift: classify when its layer moves
@@ -306,7 +306,7 @@ public class WindowSourceRulesTest {
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts
-        "app/chrome/sheets/SheetsController.java:2"
+        "app/chrome/sheets/SheetsController.java:1"
     );
 
     /** Host interfaces over the cap, as path#Name (listed until under the cap, then deleted). */

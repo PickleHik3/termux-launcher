@@ -273,6 +273,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Holds pinned app {@code index}: its notifications and actions, anchored to the held icon, {@code anchor}. */
         void holdPinnedApp(int index, @NonNull View anchor);
 
+
         /**
          * Who hears the keyboard pill: a swipe up shows the launcher's keyboard, down puts it away
          * and keeps it down; a drag moves it with the finger where it can (#490). Asked on each touch.
@@ -377,6 +378,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final Host mHost;
     @NonNull private final Desktop mDesktop;
     @NonNull private final ControlBarView mView;
+    /** The App deck as the dock: apps carried onto it, and its pins lifted off it. */
+    @NonNull private final DeckCarry mDeckCarry;
     @Nullable private ControlBarRows mRows;
     /** The tools each place has stored (#452); null leaves the bar's own lists. */
     @Nullable private ControlBarRows.StoredTools mStoredTools;
@@ -430,6 +433,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHost = host;
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
+        mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
         mKeyboardPill = new KeyboardPillView(context, new KeyboardPill.Listener() {
             @Override public void onSwiped(@NonNull KeyboardPill.Swipe swipe) {
@@ -457,6 +461,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             // A new size needs glass cut for it; posted, never from inside the layout pass.
             if (r - l != or - ol || b - t != ob - ot) v.post(this::restyle);
+            // An open folder popup follows its tile to where the bar is laid out now.
+            if ((t != ot || b != ob || l != ol || r != or) && mFolderAnchor != null) {
+                v.post(this::followFolder);
+            }
         });
         desktop.setFrontListener(this);
     }
@@ -638,6 +646,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         float ty = tyPx + mRaiseOffsetPx - mEditLiftPx;
         if (mView.getTranslationY() == ty) return;
         mView.setTranslationY(ty);
+        // The keyboard raised or lowered the bar under an open folder popup: it stays over the bar.
+        followFolder();
         // Home's letters, a row of the card, move with it.
         if (mAzRow != null && mAzRow.getTranslationY() != ty) mAzRow.setTranslationY(ty);
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
@@ -933,7 +943,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
-                app.packageName, app.entry));
+                app.packageName, app.entry, app.folderId));
         }
         mView.setPinnedApps(apps);
     }
@@ -1080,13 +1090,141 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onPinnedApp(int index) {
+        String folder = mView.pinnedFolderId(index);
+        if (folder != null) {
+            // A dock folder's tile: its apps in a popup above the bar over the tile, clear of the
+            // bar's chips (the anchor reaches up to the bar's drawn top).
+            android.graphics.Rect cell = new android.graphics.Rect();
+            if (mView.pinnedCell(index, cell)) {
+                cell.top = Math.min(cell.top, mView.drawnTopPx());
+                PinnedCellAnchor anchor = new PinnedCellAnchor(mView.getContext(), mView, cell);
+                mFolderAnchor = anchor;
+                mFolderAnchorId = folder;
+                mDeckHost.openFolder(folder, anchor, mDeckCarry);
+            }
+            return;
+        }
         mHost.openPinnedApp(index);
         used();
     }
 
     @Override
     public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
+        String folder = mView.pinnedFolderId(index);
+        if (folder != null) {
+            mDeckHost.holdFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell),
+                mDeckCarry);
+            return;
+        }
         mHost.holdPinnedApp(index, new PinnedCellAnchor(mView.getContext(), mView, cell));
+    }
+
+    @Override
+    public boolean onPinnedAppLift(int index, @NonNull Drawable picture, int sizePx, float dx,
+                                   float dy, float rawX, float rawY) {
+        return mDeckCarry.lift(index, picture, sizePx, dx, dy, rawX, rawY);
+    }
+
+    @Override
+    public void onPinnedAppCarry(float rawX, float rawY) {
+        mDeckCarry.move(rawX, rawY);
+    }
+
+    @Override
+    public void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
+        mDeckCarry.end(rawX, rawY, canceled);
+    }
+
+    @Override
+    public boolean onDeckInsert(@NonNull com.termux.app.launcher.model.AppRef app, int at) {
+        return mDeckCarry.insert(app, at);
+    }
+
+    @Override
+    public boolean onDeckMerge(@NonNull com.termux.app.launcher.model.AppRef app, int into) {
+        return mDeckCarry.merge(app, into);
+    }
+
+    @Override
+    public boolean onPinAction(int index, int action) {
+        return mDeckCarry.pinAction(index, action);
+    }
+
+    /** Gives the App deck what a pinned app lifted off it needs: Home, the drop targets, the menu. */
+    public void setDeckHost(@NonNull DeckHost host) {
+        mDeckHost = host;
+        mDeckCarry.setHost(host);
+    }
+
+    /**
+     * The tile of the dock folder whose popup is open ({@link #mFolderAnchorId}), as the popup was
+     * placed against it; null when none was opened from the deck or it has closed.
+     */
+    @Nullable private PinnedCellAnchor mFolderAnchor;
+    @Nullable private String mFolderAnchorId;
+    /** The tile's cell as {@link #followFolder} reads it, kept so a ride allocates nothing. */
+    private final android.graphics.Rect mFolderCell = new android.graphics.Rect();
+
+    /**
+     * The bar moved (a ride with the keyboard, or a new layout) while a folder popup opened from
+     * its deck may be open: the popup is placed again over the tile, above the bar's drawn top and
+     * clear of the keyboard, as it was opened. A tile no longer on the bar closes it.
+     */
+    void followFolder() {
+        PinnedCellAnchor anchor = mFolderAnchor;
+        String id = mFolderAnchorId;
+        if (anchor == null || id == null) return;
+        if (!mDeckHost.isFolderOpen(id)) {
+            mFolderAnchor = null;
+            mFolderAnchorId = null;
+            return;
+        }
+        int index = -1;
+        for (int i = 0, n = mView.pinnedAppCount(); i < n; i++) {
+            if (id.equals(mView.pinnedFolderId(i))) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0 || !mView.pinnedCell(index, mFolderCell)) {
+            mFolderAnchor = null;
+            mFolderAnchorId = null;
+            mDeckHost.closeFolder();
+            return;
+        }
+        mFolderCell.top = Math.min(mFolderCell.top, mView.drawnTopPx());
+        anchor.setCell(mFolderCell);
+        mDeckHost.folderMoved(anchor);
+    }
+
+    /** What the App deck asks of the activity: a dock folder's popup and menu among it. */
+    @NonNull private DeckHost mDeckHost = DeckHost.NONE;
+
+    /**
+     * The App deck as a place to put down an app carried in from Home or the drawer (Terl's dock);
+     * it takes one only while it is shown.
+     */
+    @NonNull
+    public com.termux.app.dock.DockDrop dockDrop() {
+        return mView.dockDrop();
+    }
+
+    /** Whether the App deck takes an app put on it now: shown, on screen and not being edited. */
+    public boolean deckTakes() {
+        return mView.deckTakes();
+    }
+
+    /**
+     * Pins {@code app} after the deck's last pin (an item sent to the dock without a finger), as
+     * a drop past the last slot does. False when the deck takes none now or it is pinned already.
+     */
+    public boolean appendToDeck(@NonNull com.termux.app.launcher.model.AppRef app) {
+        return mView.deckTakes() && mDeckCarry.insert(app, Integer.MAX_VALUE);
+    }
+
+    /** Whether ({@code rawX}, {@code rawY}) on screen is over the App deck while it takes drops. */
+    public boolean isOverDeck(float rawX, float rawY) {
+        return mView.overDeck(rawX, rawY);
     }
 
     // ---- the reading slot (#428) -----------------------------------------------------------------

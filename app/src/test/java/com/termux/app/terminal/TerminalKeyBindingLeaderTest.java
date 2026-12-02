@@ -202,6 +202,18 @@ public class TerminalKeyBindingLeaderTest {
     }
 
     @Test
+    public void onlyTheUsersOwnBindingsAreUserBound() {
+        TerminalBindingConfig.Result config = TerminalBindingConfig.parse(
+            "map ctrl+f11 send-text zz\n", LauncherToolRegistry.getInstance(), true);
+        assertTrue(config.errors.toString(), config.errors.isEmpty());
+        TerminalKeyBindingResolver.installConfigForTesting(config);
+        TerminalKeyBindingResolver resolver = under("terl", null);
+        assertTrue(resolver.userBinds(key(KeyEvent.KEYCODE_F11, KeyEvent.META_CTRL_ON), SPLITS_ON));
+        assertFalse("a default", resolver.userBinds(key(KeyEvent.KEYCODE_V, CTRL_ALT), SPLITS_ON));
+        assertFalse("unbound", resolver.userBinds(key(KeyEvent.KEYCODE_F12, KeyEvent.META_CTRL_ON), SPLITS_ON));
+    }
+
+    @Test
     public void v1sCustomisedBindingsAreRecognised() {
         assertFalse(TerminalKeyBindingResolver.getInstance().hasCustomisedBindings());
         TerminalBindingConfig.Result config = TerminalBindingConfig.parse(

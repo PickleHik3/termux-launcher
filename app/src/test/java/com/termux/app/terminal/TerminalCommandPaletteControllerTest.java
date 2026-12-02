@@ -133,7 +133,7 @@ public class TerminalCommandPaletteControllerTest {
             }
         });
 
-        palette.openFromBar();
+        palette.open();
         assertTrue(palette.isOpen());
         float high = anchorY(palette);
 
@@ -174,7 +174,7 @@ public class TerminalCommandPaletteControllerTest {
                 return true;
             }
         });
-        palette.openFromBar();
+        palette.open();
         long t = 1_000_000_000L;
         for (int i = 0; i < 120; i++) palette.doFrame(t += 16_000_000L);
         android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
@@ -231,7 +231,7 @@ public class TerminalCommandPaletteControllerTest {
             }
         });
 
-        palette.openFromBar();
+        palette.open();
         long t = 1_000_000_000L;
         android.graphics.RectF frame = null;
         for (int i = 0; i < 120; i++) {

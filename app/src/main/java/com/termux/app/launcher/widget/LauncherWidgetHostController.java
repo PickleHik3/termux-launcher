@@ -612,6 +612,22 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         return placed;
     }
 
+    /** Puts a folder back as it was ({@link LauncherWidgetRepository#restoreFolder}). */
+    public boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
+                                 @NonNull String stableId) {
+        boolean restored = repository.restoreFolder(before, placedId, stableId);
+        if (restored) notifyChanged(AddResult.IGNORED);
+        return restored;
+    }
+
+    /** Moves an app inside a folder on Home ({@link LauncherWidgetRepository#moveInFolder}). */
+    public boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
+        LauncherWidgetRecord before = repository.get(folderId);
+        boolean moved = repository.moveInFolder(folderId, stableId, toIndex);
+        if (moved && before != repository.get(folderId)) notifyChanged(AddResult.IGNORED);
+        return moved;
+    }
+
     /** Renames a folder on Home; false when there is no such folder or the write failed. */
     public boolean renameFolder(int folderId, @Nullable String name,
                                 @NonNull String fallbackName) {

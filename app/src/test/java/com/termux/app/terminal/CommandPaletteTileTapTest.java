@@ -31,7 +31,6 @@ public class CommandPaletteTileTapTest {
 
     private final CommandPaletteView.Callbacks callbacks = new CommandPaletteView.Callbacks() {
         @Override public void onRowTapped(int index) { calls.add("row " + index); }
-        @Override public void onKeycapTapped(int index) { calls.add("cap " + index); }
         @Override public void onRowActionTapped(int index) { calls.add("chip " + index); }
         @Override public void onRowLongPressed(int index) { calls.add("long " + index); }
         @Override public void onOutsideTapped() { calls.add("outside"); }
@@ -41,7 +40,6 @@ public class CommandPaletteTileTapTest {
         CommandPaletteView view = new CommandPaletteView(ApplicationProvider.getApplicationContext());
         float density = view.getResources().getDisplayMetrics().density;
         view.setCallbacks(callbacks);
-        view.setTiles(true);
         view.setQuery(query, "Search, or > for actions");
         view.setRows(Arrays.asList(
             CommandPaletteView.Row.entry("Terminal", null, "", true),
@@ -52,7 +50,7 @@ public class CommandPaletteTileTapTest {
         int height = Math.round(640f * density);
         view.setModalBounds(new RectF(0f, 0f, width, height));
         view.setFrame(new RectF(8f * density, 200f * density, width - 8f * density,
-            560f * density), 26f, 1f, 1f, 0f, 1f);
+            560f * density), 26f, 1f, 1f);
         view.layout(0, 0, width, height);
         // Drawn once, as on screen, so the tiles are placed.
         view.draw(new android.graphics.Canvas(

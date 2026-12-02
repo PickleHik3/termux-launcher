@@ -488,9 +488,23 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * terminal historically swallowed unbound Ctrl+Alt strokes.
      */
     public boolean consumeLauncherChord(@NonNull KeyEvent e) {
+        return consumeLauncherChord(e, false);
+    }
+
+    /**
+     * {@link #consumeLauncherChord(KeyEvent)}; {@code overAppWindow} while the Display or a Linux
+     * window has the keys, where a stroke the user bound in their own file is the launcher's too,
+     * whatever its shape ({@link com.termux.app.leader.AppWindowStrokes}).
+     */
+    public boolean consumeLauncherChord(@NonNull KeyEvent e, boolean overAppWindow) {
+        TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         // The leader's chords, whatever the leader is typed as (Ctrl+Alt unless a Custom leader
-        // says otherwise, ADR 0042).
-        if (!TerminalKeyBindingResolver.getInstance().isLeaderStroke(e)) return false;
+        // says otherwise, ADR 0042), and over an app window the user's own bindings.
+        boolean leader = resolver.isLeaderStroke(e);
+        boolean userBound = !leader && overAppWindow
+            && resolver.userBinds(e, TerminalActionDispatcher.getInstance().actionContext());
+        if (!com.termux.app.leader.AppWindowStrokes.offeredToLauncher(leader, overAppWindow, userBound))
+            return false;
         return handleRegistryKeybinds(e, false);
     }
 

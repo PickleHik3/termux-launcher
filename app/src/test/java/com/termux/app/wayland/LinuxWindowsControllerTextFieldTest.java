@@ -1,6 +1,8 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -94,6 +96,20 @@ public class LinuxWindowsControllerTextFieldTest {
         callback.onTextInput(8L, false, 0, 0);
         idle();
         assertEquals("the keyboard the field raised goes down with it", 1, lowers);
+    }
+
+    /**
+     * The space bar's palette swipe (a tool: key) and the keyboard's own keys go on to the
+     * launcher while a Linux window is focused, as over the Display; what is typed goes to the app.
+     */
+    @Test
+    public void theLaunchersKeysPassAFocusedWindowAndTypedKeysDoNot() {
+        assertFalse(controller.keys().interceptKeyValue(
+            juloo.keyboard2.KeyValue.makeLauncherToolKey("app.command_palette", "p", 0), false, false, false));
+        assertFalse(controller.keys().interceptKeyValue(
+            juloo.keyboard2.KeyValue.getKeyByName("config"), false, false, false));
+        assertTrue(controller.keys().interceptKeyValue(
+            juloo.keyboard2.KeyValue.makeCharKey('a'), false, false, false));
     }
 
     @Test

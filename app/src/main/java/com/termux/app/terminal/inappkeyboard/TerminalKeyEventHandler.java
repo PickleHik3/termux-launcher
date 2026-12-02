@@ -123,6 +123,15 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
         default boolean yieldsToBindings() {
             return true;
         }
+
+        /**
+         * {@link #yieldsToBindings()} for one chord, as the key event the bindings would read: a
+         * surface that keeps the raw chords (an app window) still yields the strokes that are the
+         * launcher's.
+         */
+        default boolean yieldsToBindings(@NonNull KeyEvent chord) {
+            return yieldsToBindings();
+        }
     }
 
     /** Installs the overlay interceptor, or clears it with {@code null}. */
@@ -187,8 +196,6 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
      */
     private boolean offerToBindings(KeyValue value, TerminalModifiers modifiers,
                                     KeyValueInterceptor interceptor) {
-        if (interceptor != null && !interceptor.yieldsToBindings())
-            return false;
         boolean chord = modifiers.isCtrl() || modifiers.isAlt();
         if (!chord && !mHostActions.isBindingSequencePending())
             return false;
@@ -231,6 +238,8 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
         KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0,
             stroke.toKeyEventMetaState(), KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
             VIRTUAL_KEY_SOURCE);
+        if (interceptor != null && !interceptor.yieldsToBindings(down))
+            return false;
         return mHostActions.offerBindingChord(down);
     }
 

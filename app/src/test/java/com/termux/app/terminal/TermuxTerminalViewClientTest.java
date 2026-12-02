@@ -235,6 +235,32 @@ public class TermuxTerminalViewClientTest {
         }
     }
 
+    /**
+     * Over an app window (the Display, a Linux window) a stroke the user bound in their own file
+     * is the launcher's whatever its shape; elsewhere the gate leaves it to the terminal's own
+     * handling, and a stroke nobody bound goes to the app.
+     */
+    @Test
+    public void aStrokeTheUserBoundIsTheLaunchersOverAnAppWindow() throws IOException {
+        TerminalKeyBindingResolver.installConfigForTesting(TerminalBindingConfig.parse(
+            "map ctrl+f11 send-text x\n",
+            com.termux.launcherctl.LauncherToolRegistry.getInstance(), true));
+        try {
+            TermuxTerminalViewClient client = client(host());
+            KeyEvent bound = new KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F11, 0,
+                KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+            KeyEvent unbound = new KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F12, 0,
+                KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON);
+
+            assertTrue(client.consumeLauncherChord(bound, true));
+            assertFalse("away from an app window the gate asks only the leader",
+                client.consumeLauncherChord(bound, false));
+            assertFalse(client.consumeLauncherChord(unbound, true));
+        } finally {
+            TerminalKeyBindingResolver.resetForTesting();
+        }
+    }
+
     @Test
     public void aStrokeWithoutBothModifiersIsNeverTheLaunchers() throws IOException {
         TermuxTerminalViewClient client = client(host());

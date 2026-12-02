@@ -484,6 +484,24 @@ public final class LauncherWidgetRepository {
     }
 
     /**
+     * Puts a folder named {@code name} holding {@code apps} on Home at {@code cell} of
+     * {@code page}, as {@link #addAppAt} puts an app (a dock folder moved to Home). One commit.
+     * Returns the folder as stored, or null when the page is not there, the cell is taken or off
+     * the grid, or the write failed, with nothing changed.
+     */
+    @Nullable
+    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
+                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                                         int page, @NonNull WidgetCellRect cell) {
+        if (page < 0 || page >= pageCount || apps.isEmpty()) return null;
+        LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
+            new ArrayList<>(apps), cell, page);
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(record.appWidgetId, record);
+        return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
+    }
+
+    /**
      * Drops the app icon {@code draggedId} on {@code targetId} ({@link HomeFolderPolicy}): onto
      * another app icon, the two become one folder in the target's cell, under the target's key (so
      * a turned screen's shelved layout still places it), named after the dropped app ({@code fallbackName} when it has no label); onto a folder, the app
@@ -566,6 +584,46 @@ public final class LauncherWidgetRepository {
         next.put(placed.appWidgetId, placed);
         int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
         return commitValidated(next, pending, grid, nextPages, revision + 1) ? placed : null;
+    }
+
+    /**
+     * Undoes {@link #removeFromFolder} for an app whose carry landed nowhere: the icon
+     * {@code placedId} goes and the folder {@code before} is back under its key, the app in its
+     * old place, in one commit. Only when nothing has touched the folder since
+     * ({@link HomeFolderPolicy#canPutBack}); false otherwise, or when the write failed, with
+     * nothing changed.
+     */
+    public synchronized boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
+                                              @NonNull String stableId) {
+        LauncherWidgetRecord placed = records.get(placedId);
+        if (placed == null || !placed.isApp() || placed.appRef() == null
+            || !placed.appRef().stableId().equals(stableId)) return false;
+        if (!HomeFolderPolicy.canPutBack(before, records.get(before.appWidgetId), stableId)) {
+            return false;
+        }
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.remove(placedId);
+        next.put(before.appWidgetId, before);
+        int pages = Math.max(pageCount, before.page + 1);
+        return commitValidated(next, pending, grid, pages, revision + 1);
+    }
+
+    /**
+     * Moves the app {@code stableId} of the folder {@code folderId} to {@code toIndex} in its order
+     * ({@link HomeFolderPolicy#move}). True when the folder holds that order afterwards (also when
+     * nothing had to move); false when there is no such folder or app, or the write failed.
+     */
+    public synchronized boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
+        LauncherWidgetRecord folder = records.get(folderId);
+        if (folder == null || !folder.isFolder()) return false;
+        List<LauncherWidgetRecord.FolderApp> apps = folder.folderApps();
+        int from = HomeFolderPolicy.indexOf(apps, stableId);
+        if (from < 0 || toIndex < 0 || toIndex >= apps.size()) return false;
+        if (from == toIndex) return true;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(folderId, folder.withFolder(folder.folderName(),
+            HomeFolderPolicy.move(apps, from, toIndex)));
+        return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
     /**
@@ -1224,6 +1282,39 @@ public final class LauncherWidgetRepository {
             next.put(record.appWidgetId, record);
         }
         return commitValidated(next, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
+     * One commit for a drop that moves several Home items at once (a multi-pick, or its Undo): the
+     * records {@code remove} go, {@code put} are stored under their own keys, and Home has
+     * {@code nextPageCount} pages (more when the drop spilled onto new pages). All or nothing.
+     * Only app icons, folders and built-ins are removed this way; a widget's host id is not
+     * released here.
+     */
+    public synchronized boolean replaceRecords(@NonNull Collection<Integer> remove,
+                                               @NonNull Collection<LauncherWidgetRecord> put,
+                                               int nextPageCount) {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        for (Integer id : remove) {
+            LauncherWidgetRecord gone = next.get(id);
+            if (gone != null && !gone.isApp() && !gone.isFolder() && !gone.isBuiltin()) {
+                return false;
+            }
+            next.remove(id);
+        }
+        for (LauncherWidgetRecord record : put) {
+            LauncherWidgetRecord existing = records.get(record.appWidgetId);
+            // An icon may become a folder under its own key (a merge) and back (its Undo); a
+            // widget's id stays its provider's.
+            boolean items = existing != null && (existing.isApp() || existing.isFolder())
+                && (record.isApp() || record.isFolder());
+            if (existing != null && !items && (!existing.provider.equals(record.provider)
+                || existing.profileSerial != record.profileSerial)) {
+                return false;
+            }
+            next.put(record.appWidgetId, record);
+        }
+        return commitValidated(next, pending, grid, Math.max(1, nextPageCount), revision + 1);
     }
 
     public synchronized boolean removeRecord(int appWidgetId) {

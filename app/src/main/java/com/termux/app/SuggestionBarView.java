@@ -97,6 +97,7 @@ import com.termux.app.launcher.data.LauncherConfigSnapshot;
 import com.termux.app.launcher.data.LauncherFolderMutator;
 import com.termux.app.launcher.folder.FolderRenameModel;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
+import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.launcher.folder.LauncherFolderPopupController;
 import com.termux.app.launcher.popup.AnchoredMenu;
 import com.termux.app.launcher.popup.AnchoredMenuTheme;
@@ -372,6 +373,11 @@ public final class SuggestionBarView extends GridLayout
     private List<SuggestionBarButton> injectedSuggestionButtons;
 
     private PopupWindow folderPopupWindow;
+    /** The drag of the folder popup opened from Terl's App deck; null for any other popup. */
+    @Nullable private DockFolderPopupDrag folderPopupDrag;
+    /** Where the finger was when a folder popup's app was picked up. */
+    private float folderPickupRawX;
+    private float folderPickupRawY;
     private final LauncherFolderPopupController sharedFolderPopup =
         new LauncherFolderPopupController();
     @Nullable private View activePinnedDragSourceView;
@@ -2242,8 +2248,39 @@ public final class SuggestionBarView extends GridLayout
         return shortcutsMenu.isShowing();
     }
 
+    /** The App menu for an app held on the Terl bar: the bar's own rows, not the drawer's. */
+    /**
+     * Terl's App deck: dock folder {@code folderId}'s apps in the dock's folder popup over
+     * {@code anchor} (tap to open, hold for the App menu, the title renames). An app held and
+     * moved is dragged within it, and out of it onto {@code deck} ({@link DockFolderPopupDrag}).
+     * False when the store no longer holds it.
+     */
+    public boolean showDockFolderFor(@NonNull View anchor, @NonNull String folderId,
+                                     @NonNull DockFolderDeck deck) {
+        refreshPinnedItemsFromRepository();
+        PinnedFolderItem folder = resolveLatestFolder(folderId);
+        if (folder == null) return false;
+        showFolderPopup(folder, anchor, false, deck);
+        return true;
+    }
+
+    /**
+     * Terl's App deck: dock folder {@code folderId}'s menu (Rename, Choose apps, Delete) over
+     * {@code anchor}; Delete goes through {@code deck}, which offers it back.
+     */
+    public void showDockFolderMenuFor(@NonNull View anchor, @NonNull String folderId,
+                                      @NonNull DockFolderDeck deck) {
+        dismissShortcutsPopup();
+        refreshPinnedItemsFromRepository();
+        PinnedFolderItem folder = resolveLatestFolder(folderId);
+        if (folder != null) showFolderContextPopup(folder, -1, anchor, deck);
+    }
+
     public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry) {
-        showDrawerAppContextPopup(anchor, entry, null);
+        dismissShortcutsPopup();
+        AppMenuContext menu = new AppMenuContext(entry, anchor, -1, null, null);
+        menu.fromBar = true;
+        showAppContextPopup(menu);
     }
 
     private void invalidateBadgeViewTree(@Nullable View view) {
@@ -6020,6 +6057,12 @@ public final class SuggestionBarView extends GridLayout
 
     private void showFolderPopup(PinnedFolderItem folder, @Nullable View anchor,
                                  boolean beginRename) {
+        showFolderPopup(folder, anchor, beginRename, null);
+    }
+
+    /** The folder popup; one opened from Terl's App deck ({@code deck}) drags its apps. */
+    private void showFolderPopup(PinnedFolderItem folder, @Nullable View anchor,
+                                 boolean beginRename, @Nullable DockFolderDeck deck) {
         dismissFolderPopup();
         dismissAppContextPopup();
         dismissShortcutsPopup();
@@ -6038,11 +6081,21 @@ public final class SuggestionBarView extends GridLayout
             return;
         }
 
-        int rows = clamp(folder.rows, 1, PinnedFolderItem.MAX_GRID);
-        int cols = clamp(folder.cols, 1, PinnedFolderItem.MAX_GRID);
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int screenH = getResources().getDisplayMetrics().heightPixels;
-        int popupIconSize = computeFolderPopupIconSize(rows, cols, screenW, screenH);
+        // Terl's deck lays its folder out as Home does (DockFolderPopupGrid); v1's row keeps the
+        // folder's own grid, sized from the row's icons, which the deck does not have.
+        float density = getResources().getDisplayMetrics().density;
+        com.termux.app.launcher.folder.DockFolderPopupGrid deckGrid = deck == null ? null
+            : com.termux.app.launcher.folder.DockFolderPopupGrid.of(
+                com.termux.app.launcher.home.HomeSettings.folderDensity(getContext()),
+                folderEntries.size(), screenW / density, screenH / density);
+        int rows = deckGrid != null ? deckGrid.rows : clamp(folder.rows, 1, PinnedFolderItem.MAX_GRID);
+        int cols = deckGrid != null ? deckGrid.columns
+            : clamp(folder.cols, 1, PinnedFolderItem.MAX_GRID);
+        int popupIconSize = deckGrid != null ? dp(deckGrid.iconDp)
+            : computeFolderPopupIconSize(rows, cols, screenW, screenH);
+        int cellSize = deckGrid != null ? dp(deckGrid.cellDp) : popupIconSize + dp(8);
 
         RecyclerView grid = new RecyclerView(getContext());
         grid.setLayoutManager(new GridLayoutManager(getContext(), cols));
@@ -6053,8 +6106,7 @@ public final class SuggestionBarView extends GridLayout
             @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(
                 @NonNull ViewGroup parent, int viewType) {
                 FrameLayout holder = new FrameLayout(parent.getContext());
-                holder.setLayoutParams(new RecyclerView.LayoutParams(popupIconSize + dp(8),
-                    popupIconSize + dp(8)));
+                holder.setLayoutParams(new RecyclerView.LayoutParams(cellSize, cellSize));
                 return new RecyclerView.ViewHolder(holder) {};
             }
 
@@ -6116,26 +6168,39 @@ public final class SuggestionBarView extends GridLayout
         header.addView(title);
         header.addView(gear, new LinearLayout.LayoutParams(gearSize, gearSize));
         shell.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        int visibleRows = Math.max(1, Math.min(rows,
+        int visibleRows = deckGrid != null ? deckGrid.visibleRows : Math.max(1, Math.min(rows,
             (int) Math.ceil(folderEntries.size() / (float) cols)));
-        shell.addView(grid, new LinearLayout.LayoutParams(
-            Math.min(screenW, cols * (popupIconSize + dp(8))),
-            visibleRows * (popupIconSize + dp(8))));
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
+            Math.min(screenW, cols * cellSize), visibleRows * cellSize);
+        gridParams.gravity = Gravity.CENTER_HORIZONTAL;
+        shell.addView(grid, gridParams);
 
         int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         // The shared controller owns this window's lifecycle (grow-from-icon transition, dismissal),
-        // so the module builds it detached and only lends its placement policy.
-        folderPopupWindow = detachedMenuSurface.buildDetached(
-            MenuSpec.of(shell, overlayBase).build());
+        // so the module builds it detached and only lends its placement policy. On the deck it is
+        // as wide as Home's, so the title keeps its line beside the gear.
+        MenuSpec.Builder spec = MenuSpec.of(shell, overlayBase);
+        if (deckGrid != null) spec.width(dp(deckGrid.popupWidthDp));
+        folderPopupWindow = detachedMenuSurface.buildDetached(spec.build());
         final PopupWindow shownPopup = folderPopupWindow;
+        View panel = shownPopup.getContentView() != null ? shownPopup.getContentView() : shell;
+        final DockFolderPopupDrag drag = deck == null ? null : new DockFolderPopupDrag(deck,
+            folder.id, grid, folderEntries, cols, panel, sharedFolderPopup,
+            ReducedMotion.isEnabled(getContext()));
         sharedFolderPopup.show(shownPopup, folder.id, anchor,
             () -> detachedMenuSurface.placeAtAnchor(shownPopup, anchor, false), () -> {
+            if (drag != null) {
+                // Gone mid-drag: a carry on the deck ends there, and the app stays in the folder.
+                drag.abandon();
+                if (folderPopupDrag == drag) folderPopupDrag = null;
+            }
             cancelFolderRename();
             if (folderPopupWindow != null && !folderPopupWindow.isShowing()) {
                 folderPopupWindow = null;
             }
             if (pendingDrawerConfigRefresh) notifyDrawerConfigChanged();
         });
+        folderPopupDrag = drag;
         if (beginRename) title.post(title::performClick);
     }
 
@@ -6186,6 +6251,30 @@ public final class SuggestionBarView extends GridLayout
         reloadWithInput("", lastTerminalView);
     }
 
+    /** Whether a folder popup is up: {@code folderId}'s, or any with null. */
+    public boolean isFolderPopupShowing(@Nullable String folderId) {
+        return folderPopupWindow != null && sharedFolderPopup.isShowing()
+            && (folderId == null || folderId.equals(sharedFolderPopup.folderId()));
+    }
+
+    /** Back on an open folder popup: it closes, and a rename in it ends. False when none is up. */
+    public boolean closeFolderPopup() {
+        if (!isFolderPopupShowing(null)) return false;
+        dismissFolderPopup();
+        return true;
+    }
+
+    /**
+     * The open folder popup's tile moved to {@code anchor} (Terl's bar riding the keyboard): the
+     * popup is placed over it again. Left alone while an app is dragged out of it.
+     */
+    public void moveFolderPopup(@NonNull View anchor) {
+        PopupWindow popup = folderPopupWindow;
+        if (popup == null || !sharedFolderPopup.isShowing() || sharedFolderPopup.isHiddenForDrag())
+            return;
+        detachedMenuSurface.moveToAnchor(popup, anchor);
+    }
+
     private void dismissFolderPopup() {
         cancelFolderRename();
         if (folderPopupWindow != null) {
@@ -6218,7 +6307,13 @@ public final class SuggestionBarView extends GridLayout
         // A folder member has no dock slot to drag, so its pickup starts a folder-entry drag that
         // carries the member out of the folder instead of reordering a pinned index.
         Runnable folderEntryPickup = sourceFolder != null && folderEntryRef != null
-            ? () -> startFolderEntryDrag(pressTarget, entry, sourceFolder.id)
+            ? () -> {
+                // Terl's popup drags the app within it and out onto the deck; v1's starts the
+                // system drag its dock row takes.
+                DockFolderPopupDrag drag = folderPopupDrag;
+                if (drag != null) drag.begin(pressTarget, entry, folderPickupRawX, folderPickupRawY);
+                else startFolderEntryDrag(pressTarget, entry, sourceFolder.id);
+            }
             : null;
         bindContextLongPressGesture(pressTarget, pinnedIndex, allowDragPickup, () -> {
             dismissShortcutsPopup();
@@ -6359,6 +6454,16 @@ public final class SuggestionBarView extends GridLayout
         });
         pressTarget.setOnTouchListener((v, event) -> {
             if (event == null) return false;
+            DockFolderPopupDrag popupDrag = folderPopupDrag;
+            if (popupDrag != null && popupDrag.holds(pressTarget)) {
+                // A folder popup's app being dragged: the finger is the drag's until it lifts.
+                int popupAction = event.getActionMasked();
+                if (popupAction == MotionEvent.ACTION_UP || popupAction == MotionEvent.ACTION_CANCEL) {
+                    animateLaunchReleaseBounce(pressTarget);
+                }
+                popupDrag.onTouch(event);
+                return true;
+            }
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 animateLaunchPressDown(pressTarget);
@@ -6440,6 +6545,8 @@ public final class SuggestionBarView extends GridLayout
                             // The folder popup owns this drag's source window: start the drag
                             // first, then hide (not dismiss) the popup so the window survives
                             // until the drag ends (see startFolderEntryDrag).
+                            folderPickupRawX = rawX;
+                            folderPickupRawY = rawY;
                             folderEntryPickup.run();
                         } else {
                             dismissFolderPopup();
@@ -6610,11 +6717,12 @@ public final class SuggestionBarView extends GridLayout
         PinnedAppItem topPinnedApp = topPinned ? pinnedAppAt(topPinnedIndex) : null;
         PinnedAppItem folderApp = folderSource ? findFolderApp(sourceFolder, context.folderEntryRef) : null;
         AppMenuPlan.Inputs inputs = new AppMenuPlan.Inputs();
-        inputs.source = folderSource ? AppMenuPlan.Source.FOLDER_MEMBER
+        inputs.source = context.fromBar ? AppMenuPlan.Source.BAR
+            : folderSource ? AppMenuPlan.Source.FOLDER_MEMBER
             : context.removeFromHome != null ? AppMenuPlan.Source.HOME
             : topPinned ? AppMenuPlan.Source.PINNED : AppMenuPlan.Source.UNPINNED;
-        inputs.pinnedToDock = topPinned;
-        inputs.onDock = context.onDock && editDockListener != null;
+        inputs.pinnedToDock = topPinned || context.fromBar;
+        inputs.onDock = (context.onDock || context.fromBar) && editDockListener != null;
         inputs.badged = !linuxApp && LauncherNotificationBadgeStore.hasBadge(packageName);
         inputs.shortcutCount = shortcutCount;
         inputs.androidPackage = !linuxApp;
@@ -6624,7 +6732,8 @@ public final class SuggestionBarView extends GridLayout
         inputs.canMoveToCategory = categoryChoiceHandler != null;
         inputs.rootActions = !linuxApp && canRunRootAppAction(packageName);
         inputs.appDisabled = inputs.rootActions && isAppDisabled(packageName);
-        inputs.canHide = context.fromDrawer && com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef);
+        inputs.canHide = context.fromDrawer
+            && !com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef);
         inputs.canAddToFolder = categoryChoiceHandler != null && !linuxApp
             && configRepository != null
             && com.termux.app.launcher.folder.DrawerFolderChoices.showsAddToFolder(
@@ -6892,6 +7001,9 @@ public final class SuggestionBarView extends GridLayout
             case UNPIN:
                 return appMenuItem(R.string.app_menu_unpin, R.drawable.ic_app_menu_pin,
                     () -> removePinnedAt(pinnedIndex));
+            case REMOVE_FROM_DOCK:
+                return appMenuItem(R.string.app_menu_remove_from_dock, R.drawable.ic_app_menu_pin,
+                    () -> removeFromDockWithUndo(entry, pinnedIndex));
             case MOVE_TO_DOCK:
                 return appMenuItem(R.string.app_menu_move_to_dock, R.drawable.ic_app_menu_move_to_dock,
                     () -> moveContextEntryToDock(context));
@@ -6938,7 +7050,7 @@ public final class SuggestionBarView extends GridLayout
                 });
             case HIDE:
                 return appMenuItem(R.string.settings_x11_app_drawer_hide, R.drawable.ic_rl_eye_off,
-                    () -> hideLinuxAppWithUndo(entry));
+                    () -> hideAppWithUndo(entry));
             case FORCE_STOP:
                 return appMenuItem(R.string.app_menu_force_stop, R.drawable.ic_ms_stop_circle,
                     () -> runRootAppAction(entry, RootAction.FORCE_STOP));
@@ -7073,6 +7185,12 @@ public final class SuggestionBarView extends GridLayout
     }
 
     private void showFolderContextPopup(@NonNull PinnedFolderItem folder, int pinnedIndex, @NonNull View anchor) {
+        showFolderContextPopup(folder, pinnedIndex, anchor, null);
+    }
+
+    /** The folder menu; one held from Terl's App deck ({@code deck}) deletes with an Undo. */
+    private void showFolderContextPopup(@NonNull PinnedFolderItem folder, int pinnedIndex,
+                                        @NonNull View anchor, @Nullable DockFolderDeck deck) {
         dismissAppContextPopup();
         dismissFolderPopup();
 
@@ -7097,11 +7215,11 @@ public final class SuggestionBarView extends GridLayout
 
         TextView renameRow = menuRows.addActionRow(shell, "Rename", tintBase, () -> {
             dismissAppContextPopup();
-            showFolderPopup(folder, anchor, true);
+            showFolderPopup(folder, anchor, true, deck);
         });
         pendingMenuRows.add(new MenuRow(renameRow, () -> {
             dismissAppContextPopup();
-            showFolderPopup(folder, anchor, true);
+            showFolderPopup(folder, anchor, true, deck);
         }, false));
 
         TextView chooseAppsRow = menuRows.addActionRow(shell, "Choose apps", tintBase, () -> {
@@ -7119,20 +7237,20 @@ public final class SuggestionBarView extends GridLayout
             }
         }, false));
 
-        TextView deleteRow = menuRows.addActionRow(shell, "Delete", tintBase, () -> {
+        Runnable delete = () -> {
             dismissAppContextPopup();
+            if (deck != null) {
+                // Terl's deck takes it off with an Undo, as Unpin does.
+                deck.delete(folder.id);
+                return;
+            }
             int folderIndex = pinnedIndex >= 0 ? pinnedIndex : findPinnedFolderIndex(folder);
             if (folderIndex >= 0) {
                 removePinnedAt(folderIndex);
             }
-        });
-        pendingMenuRows.add(new MenuRow(deleteRow, () -> {
-            dismissAppContextPopup();
-            int folderIndex = pinnedIndex >= 0 ? pinnedIndex : findPinnedFolderIndex(folder);
-            if (folderIndex >= 0) {
-                removePinnedAt(folderIndex);
-            }
-        }, false));
+        };
+        TextView deleteRow = menuRows.addActionRow(shell, "Delete", tintBase, delete);
+        pendingMenuRows.add(new MenuRow(deleteRow, delete, false));
 
         int rowWidth = MenuRowWidths.normalize(pendingMenuRows);
         int contentWidth = MenuRowWidths.constrainHeader(header, rowWidth);
@@ -7974,6 +8092,8 @@ public final class SuggestionBarView extends GridLayout
         boolean onDock;
         /** The icon was pressed in the drawer (grid, search result or category tile). */
         boolean fromDrawer;
+        /** The icon was held on the Terl bar: the card is the bar's (Remove from dock, Edit dock). */
+        boolean fromBar;
 
         AppMenuContext(
             @NonNull LauncherAppEntry entry,
@@ -9037,17 +9157,35 @@ public final class SuggestionBarView extends GridLayout
      * Hides a Linux app from the drawer through the same switch its settings page holds, and offers
      * it back. Pins and folders keep pointing at it: only discovery is hidden.
      */
-    private void hideLinuxAppWithUndo(@NonNull LauncherAppEntry entry) {
+    private void hideAppWithUndo(@NonNull LauncherAppEntry entry) {
         Context context = getContext();
-        String id = com.termux.app.x11.X11Apps.desktopId(entry.appRef);
-        com.termux.app.x11.X11AppSettingsStore store = new com.termux.app.x11.X11AppSettingsStore(context);
-        store.setHiddenInDrawer(id, true);
+        // One store for every app: a Linux app's own settings switch writes the same set.
+        com.termux.app.launcher.data.LauncherHiddenAppsStore store =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context).hiddenApps();
+        AppRef ref = entry.appRef;
+        store.setHidden(ref, true);
         refreshDrawerAfterHiddenChange();
         AppNotice.undoable(context, context.getString(R.string.app_menu_hidden, entry.label),
             context.getString(R.string.home_item_removed_undo_hint), () -> {
-                store.setHiddenInDrawer(id, false);
+                store.setHidden(ref, false);
                 refreshDrawerAfterHiddenChange();
             }, com.termux.app.launcher.widget.HomeItemUndo.HOLD_MS, R.drawable.ic_rl_eye_off);
+    }
+
+    /** The bar's Remove from dock: the pin leaves the dock and an Undo puts it back where it was. */
+    private void removeFromDockWithUndo(@NonNull LauncherAppEntry entry, int pinnedIndex) {
+        PinnedAppItem pin = pinnedAppAt(pinnedIndex);
+        if (pin == null && configRepository != null) {
+            String target = resolveForSelectionRef(entry.appRef).stableId();
+            for (PinnedItem item : configRepository.loadPinnedItems()) {
+                if (item instanceof PinnedAppItem && target.equals(resolveForSelectionRef(
+                        ((PinnedAppItem) item).appRef).stableId())) {
+                    pin = (PinnedAppItem) item;
+                    break;
+                }
+            }
+        }
+        if (pin != null) unpinWithUndo(pin);
     }
 
     /** The drawer reads the provider's filtered list again, so the icon leaves (or returns) at once. */

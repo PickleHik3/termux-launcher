@@ -24,6 +24,13 @@ final class PinnedCellAnchor extends View {
         layout(0, 0, mCell.width(), mCell.height());
     }
 
+    /** The cell moved in the bar (another form, another page): the anchor stands for it there. */
+    void setCell(@NonNull Rect cellInBar) {
+        if (mCell.equals(cellInBar)) return;
+        mCell.set(cellInBar);
+        layout(0, 0, mCell.width(), mCell.height());
+    }
+
     @Override public void getLocationOnScreen(@NonNull int[] outLocation) {
         mBar.getLocationOnScreen(outLocation);
         outLocation[0] += mCell.left;

@@ -43,6 +43,20 @@ final class CommandPaletteBarRoom {
     static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
                                     float barTop, float barRight, float keysTop, float insetPx,
                                     float stripReservePx, float maxWidthPx) {
+        return of(hostWidth, roomTop, roomBottom, barLeft, barTop, barRight, keysTop, Float.NaN,
+            insetPx, stripReservePx, maxWidthPx);
+    }
+
+    /**
+     * {@link #of(float, float, float, float, float, float, float, float, float, float)} with the
+     * place's own rows standing over the bar and the keys: {@code rowsTop} is the top of the
+     * highest of them (a Workspace's folded window tabs while the keyboard is up), NaN for none.
+     * The glass ends above them, so nothing of it lies under a row that takes its own taps.
+     */
+    @NonNull
+    static CommandPaletteBarRoom of(float hostWidth, float roomTop, float roomBottom, float barLeft,
+                                    float barTop, float barRight, float keysTop, float rowsTop,
+                                    float insetPx, float stripReservePx, float maxWidthPx) {
         float freeLeft = 0f;
         float freeRight = hostWidth;
         float freeBottom = roomBottom;
@@ -56,6 +70,7 @@ final class CommandPaletteBarRoom {
             }
         }
         if (!Float.isNaN(keysTop)) freeBottom = Math.min(freeBottom, keysTop);
+        if (!Float.isNaN(rowsTop)) freeBottom = Math.min(freeBottom, rowsTop);
         float left = freeLeft + insetPx;
         float right = freeRight - insetPx;
         if (right - left > maxWidthPx) {
@@ -67,6 +82,27 @@ final class CommandPaletteBarRoom {
         float top = roomTop + insetPx;
         float anchor = Math.max(top + 1f, freeBottom - stripReservePx);
         return new CommandPaletteBarRoom(left, right, anchor, top, freeLeft, freeRight, freeBottom);
+    }
+
+    /**
+     * In the bar's glass, how far above the bar's row (its top at {@code barRowTop}) the palette's
+     * content ends: the rows standing between them (see {@link #of}) keep their place inside the
+     * bar's outline and the content stands on top of them. 0 when nothing stands between.
+     */
+    float liftAbove(float barRowTop) {
+        if (Float.isNaN(barRowTop)) return 0f;
+        return Math.max(0f, barRowTop - freeBottom);
+    }
+
+    /**
+     * The height the bar's morph is asked for while the content ends {@code liftPx} above its row
+     * ({@link #liftAbove}): the content's {@link #heightFor} with the lift beneath it; nothing when
+     * shut.
+     */
+    static float morphHeightFor(boolean open, float chromePx, float wantedResultsPx, float capPx,
+                                float roomPx, float liftPx) {
+        if (!open) return 0f;
+        return heightFor(true, chromePx, wantedResultsPx, capPx, roomPx) + Math.max(0f, liftPx);
     }
 
     /** The query line's pill radius, as the design draws it. */

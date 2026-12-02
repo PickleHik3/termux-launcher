@@ -296,6 +296,11 @@ public class TerminalPaneController {
          */
         default void onHomeFloatTurnedAway() {}
         /**
+         * The focused Home float handed focus to another window of the tiling desktop (a Display
+         * or Linux window): the keyboard stays as it is and types into that window.
+         */
+        default void onHomeFloatFocusHandedOver() {}
+        /**
          * A tap on Home beside every float (not a swipe that started there): the keyboard goes
          * away and the page in front is left with it down, unless Home holds it up.
          */
@@ -4376,17 +4381,36 @@ public class TerminalPaneController {
     }
 
     /**
+     * The focused Home float hands focus to another window of the tiling desktop: the same
+     * release, which the host hears as a hand-over (the keyboard stays) rather than as a release
+     * that closes the keyboard.
+     */
+    public void handHomeFloatFocusToWindow() {
+        releaseHomeFloatFocus(RELEASE_HANDED_OVER);
+    }
+
+    /** How the focused Home float let go: plain, its page turned away, or handed to a window. */
+    private static final int RELEASE_PLAIN = 0;
+    private static final int RELEASE_TURNED_AWAY = 1;
+    private static final int RELEASE_HANDED_OVER = 2;
+
+    /**
      * {@link #releaseHomeFloatFocus()}; {@code turnedAway} when Home's page turned away from the
      * float, which the host hears as a turn (its keyboard rides with the page) rather than as a
      * release that closes the keyboard.
      */
     private void releaseHomeFloatFocus(boolean turnedAway) {
+        releaseHomeFloatFocus(turnedAway ? RELEASE_TURNED_AWAY : RELEASE_PLAIN);
+    }
+
+    private void releaseHomeFloatFocus(int how) {
         if (mFocusedHomeFloat == null) return;
         mFocusedHomeFloat = null;
         applyHomeFloatLift();
         updateActiveBorders();
         activePaneChanged();
-        if (turnedAway) mHost.onHomeFloatTurnedAway();
+        if (how == RELEASE_TURNED_AWAY) mHost.onHomeFloatTurnedAway();
+        else if (how == RELEASE_HANDED_OVER) mHost.onHomeFloatFocusHandedOver();
         else mHost.onHomeFloatFocusReleased();
     }
 

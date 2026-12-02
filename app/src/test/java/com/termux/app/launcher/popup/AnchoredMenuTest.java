@@ -93,6 +93,45 @@ public class AnchoredMenuTest {
         menu.dismiss();
     }
 
+    // ---------------------------------------------------------------- the in-app keyboard
+
+    @Test
+    public void aKeyboardAtTheBottom_endsTheFrameAtItsTop() {
+        Rect frame = new Rect(0, 0, 1000, 2000);
+        AnchoredMenuGeometry.standOnKeyboard(frame, 1400, 2000);
+        assertEquals(new Rect(0, 0, 1000, 1400), frame);
+    }
+
+    @Test
+    public void aKeyboardFloatedToTheTop_leavesTheFrame() {
+        Rect frame = new Rect(0, 0, 1000, 2000);
+        AnchoredMenuGeometry.standOnKeyboard(frame, 100, 700);
+        assertEquals(new Rect(0, 0, 1000, 2000), frame);
+    }
+
+    @Test
+    public void aKeyboardBelowTheFrame_leavesTheFrame() {
+        // The system keyboard already ended the visible frame; the in-app one stands lower.
+        Rect frame = new Rect(0, 0, 1000, 1200);
+        AnchoredMenuGeometry.standOnKeyboard(frame, 1300, 2000);
+        assertEquals(new Rect(0, 0, 1000, 1200), frame);
+    }
+
+    @Test
+    public void aDrawerAppMenu_neverRunsUnderTheKeyboard() {
+        // A drawer cell on a screen whose keyboard stands at 1400: the card opens above or below
+        // the cell and stops, scrolling, at the keyboard's top.
+        Rect frame = new Rect(0, 0, 1080, 2400);
+        AnchoredMenuGeometry.standOnKeyboard(frame, 1400, 2400);
+        AppMenuGeometry.Placement out = new AppMenuGeometry.Placement();
+        for (Rect cell : new Rect[] {new Rect(40, 200, 240, 400), new Rect(40, 1100, 240, 1300)}) {
+            AppMenuGeometry.place(cell, frame, 600, 1600, 30, 26, 10, 10, 20, 60, out);
+            int cardBottom = out.y + out.windowHeight - 10;
+            assertTrue("bottom " + cardBottom + " for " + cell, cardBottom <= 1400);
+            assertTrue(out.scrolls);
+        }
+    }
+
     // ---------------------------------------------------------------- off-screen clamping
 
     @Test

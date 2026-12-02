@@ -120,6 +120,11 @@ public final class DisplayKeys {
         return applyDisplaySystemKeyboard(!mHost.isImeVisible());
     }
 
+    /** Whether the phone's keyboard was raised over the display here and not put down since. */
+    public boolean isDisplaySystemKeyboardUp() {
+        return mDisplaySystemKeyboardUp;
+    }
+
     /**
      * Put the phone's keyboard down over the display, whatever raised it. Nothing happens unless
      * this activity is the one that raised it, so a place that never asked for it is untouched.
