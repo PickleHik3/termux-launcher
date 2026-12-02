@@ -30,9 +30,10 @@ import java.util.UUID;
  * it moves between the dock and a folder. A pin some other path wrote (v1's dock, the pinned-apps
  * editor) takes a fresh id when it is first read.
  *
- * <p>A folder this backend brought into the store (moved in from Home, or made by a merge) that
- * later leaves the dock leaves the store too, as the Undo of a move from Home did before; a folder
- * the store already held keeps its drawer entity when it leaves the dock, as today.
+ * <p>A folder this backend brought into the store (moved in from Home, or made by a merge) is
+ * marked {@link PinnedFolderItem#dockOnly} there; when it later leaves the dock it leaves the store
+ * too, as the Undo of a move from Home did before, after a restart as before one. A folder the
+ * store already held keeps its drawer entity when it leaves the dock, as today.
  */
 public final class LegacyItemBackend implements ItemWriter.Backend {
 
@@ -92,7 +93,6 @@ public final class LegacyItemBackend implements ItemWriter.Backend {
 
     @NonNull private final PinStore store;
     @NonNull private final Map<String, Integer> idsByKey = new HashMap<>();
-    @NonNull private final Set<String> broughtIn = new HashSet<>();
     @NonNull private final ItemVersions versions = new ItemVersions();
     private int nextId = FIRST_ID;
 
@@ -150,6 +150,13 @@ public final class LegacyItemBackend implements ItemWriter.Backend {
 
     @Override
     public boolean write(@NonNull ItemSnapshot before, @NonNull ItemSnapshot after) {
+        // The dock's own folders, as the store marks them; one that leaves the dock leaves the store.
+        Set<String> dockOnly = new HashSet<>();
+        for (PinnedItem pin : store.load()) {
+            if (pin instanceof PinnedFolderItem && ((PinnedFolderItem) pin).dockOnly) {
+                dockOnly.add(((PinnedFolderItem) pin).id);
+            }
+        }
         List<PinnedItem> pins = new ArrayList<>();
         Map<String, Integer> keys = new HashMap<>();
         Set<String> folders = new HashSet<>();
@@ -159,7 +166,7 @@ public final class LegacyItemBackend implements ItemWriter.Backend {
                 keys.put(item.appKey(), item.id);
             } else if (item.kind == ItemKind.FOLDER) {
                 PinnedFolderItem folder = folderOf(item, after.members(item.id));
-                if (!store.holdsFolder(folder.id)) broughtIn.add(folder.id);
+                folder.dockOnly = dockOnly.contains(folder.id) || !store.holdsFolder(folder.id);
                 folders.add(folder.id);
                 pins.add(folder);
                 String key = folderKey(folder.id);
@@ -169,10 +176,8 @@ public final class LegacyItemBackend implements ItemWriter.Backend {
             }
         }
         if (!store.save(pins)) return false;
-        for (String folderId : new ArrayList<>(broughtIn)) {
-            if (folders.contains(folderId)) continue;
-            broughtIn.remove(folderId);
-            store.dropFolder(folderId);
+        for (String folderId : dockOnly) {
+            if (!folders.contains(folderId)) store.dropFolder(folderId);
         }
         idsByKey.clear();
         idsByKey.putAll(keys);

@@ -707,7 +707,7 @@ final class DeckCarry implements DockFolderDeck {
     /**
      * {@code p}, carried in from Home or the drawer (or out of a dock folder), let go over the
      * deck at {@code landing} ({@link ItemTarget#drop}): an app is pinned there or goes into the
-     * pin there; a folder is pinned there as it is, its Undo the deck's {@link #unpinMovedFolder};
+     * pin there, its Undo the deck as it was; a folder is pinned there as it is, its Undo the deck's {@link #unpinMovedFolder};
      * a stack's apps and folders are pinned there in pick order as one write, whose Undo gives
      * every one of them back. Written quietly: the surface it came from owns the move's notice.
      */
@@ -724,7 +724,13 @@ final class DeckCarry implements DockFolderDeck {
         boolean onPin = landing.kind == ItemTarget.Landing.Kind.MERGE;
         if (p instanceof Payload.App) {
             AppRef app = ((Payload.App) p).app;
-            return ItemTarget.Dropped.of(onPin ? merge(app, at) : insert(app, at));
+            ItemSnapshot before = writer().snapshot();
+            if (!(onPin ? merge(app, at) : insert(app, at))) return ItemTarget.Dropped.REFUSED;
+            // The dock's side of the drop's Undo, for a source that offers one (an app carried
+            // out of a Home folder): the deck as it was, while nothing changed since.
+            ItemCommand.Restore back = ItemWriter.inverseBetween(before, writer().snapshot());
+            return ItemTarget.Dropped.taken(back == null ? null
+                : () -> done(writer().commitQuiet(back)));
         }
         // A folder never goes into a folder, and a stack only parts the row.
         if (onPin) return ItemTarget.Dropped.REFUSED;

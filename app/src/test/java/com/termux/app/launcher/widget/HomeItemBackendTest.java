@@ -211,6 +211,68 @@ public class HomeItemBackendTest {
         assertEquals(Arrays.asList(B.stableId(), A.stableId()), stableIds(repository.get(b)));
     }
 
+    @Test public void anUndoWithOneItemThatFitsNowhereChangesNothing() {
+        int a = add(A, 0, cell(0, 0), "A");
+        repository.setPages(2, Collections.<Integer>emptyList());
+        // A built-in as wide as the grid, alone on its page.
+        int wide = repository.allocateBuiltinId();
+        assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(wide, "battery",
+            new WidgetCellRect(0, 0, WidgetGridDefinition.DEFAULT_COLUMNS, 1), 1, null)));
+        writer.snapshot();
+        assertTrue(writer.commit(new ItemCommand.Batch(Arrays.asList(
+            new ItemCommand.Remove(backend.itemIdOf(a)),
+            new ItemCommand.Remove(backend.itemIdOf(wide)))), "Removed").done());
+        repository.trimEmptyPageIds();
+        // The grid narrows: the built-in has no place anywhere now.
+        assertTrue(repository.setGridDefinition(new WidgetGridDefinition(
+            WidgetGridDefinition.DEFAULT_ROWS, WidgetGridDefinition.DEFAULT_COLUMNS - 1)));
+        int records = repository.records().size();
+
+        undo();
+
+        assertEquals(1, refused);
+        assertNull("the app that had a place is not put back alone", repository.get(a));
+        assertEquals(records, repository.records().size());
+    }
+
+    @Test public void whatAnUndoKeepsIsLetGoAfterTheWritesItCanSpan() {
+        int a = add(A, 0, cell(0, 0), "A");
+        int b = add(B, 0, cell(1, 0), "B");
+        writer.snapshot();
+        assertTrue(writer.commit(new ItemCommand.Remove(backend.itemIdOf(a)), "Removed").done());
+        assertTrue(backend.keptForUndo() > 0);
+        for (int i = 0; i < HomeItemBackend.KEPT_WRITES; i++) {
+            writer.snapshot();
+            assertTrue(writer.commitQuiet(new ItemCommand.Move(backend.itemIdOf(b),
+                backend.place(0, cell(2 + i % 2, 1)))).done());
+        }
+
+        assertEquals(0, backend.keptForUndo());
+    }
+
+    @Test public void anAppCarriedOutOfAFolderAndRemovedComesBackIntoTheFolder() {
+        add(A, 0, cell(0, 0), "A");
+        int b = add(B, 0, cell(1, 0), "B");
+        writer.snapshot();
+        assertTrue(writer.commitQuiet(new ItemCommand.Merge(backend.itemIdOf(
+            repository.records().get(0).appWidgetId), backend.itemIdOf(b), "Pair")).done());
+        com.termux.app.launcher.items.ItemSnapshot before = writer.snapshot();
+        int memberA = backend.memberIdOf(b, A.stableId());
+        // Carried out (the folder dissolves into B), then dropped on Remove.
+        assertTrue(writer.commitQuiet(new ItemCommand.Move(memberA,
+            backend.place(0, cell(3, 3)))).done());
+        assertTrue(writer.commitQuiet(new ItemCommand.Remove(memberA)).done());
+        assertEquals(1, repository.records().size());
+
+        ItemCommand.Restore back = ItemWriter.inverseBetween(before, writer.snapshot());
+        assertNotNull(back);
+        assertTrue(writer.commitQuiet(back).done());
+
+        assertEquals(1, repository.records().size());
+        assertTrue(repository.get(b).isFolder());
+        assertEquals(Arrays.asList(B.stableId(), A.stableId()), stableIds(repository.get(b)));
+    }
+
     private static List<String> stableIds(LauncherWidgetRecord folder) {
         List<String> out = new ArrayList<>();
         for (LauncherWidgetRecord.FolderApp app : folder.folderApps()) out.add(app.stableId());
