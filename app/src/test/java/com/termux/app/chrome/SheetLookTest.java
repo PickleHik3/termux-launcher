@@ -35,6 +35,13 @@ public class SheetLookTest {
     }
 
     @Test
+    public void sheetsWithNeitherStoreDoNotThrowAndWearTheFloor() {
+        SheetLook.Look sheets = SheetLook.sheets(null, null);
+        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent);
+        assertNull(sheets.cornersDp);
+    }
+
+    @Test
     public void sheetsUnderTerlWearTheLooksNumbersAtTheFloor() {
         terl.setCustomValue(TerlProperty.OPACITY, 20);
         terl.setCustomValue(TerlProperty.BLUR, 20);

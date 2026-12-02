@@ -52,6 +52,13 @@ public final class WindowLook {
             return null;
         }
 
+        /**
+         * The glass tint the windows wear (the Terl Tint's hue name and amount) as text; equal when
+         * it did not change, so a Tint change restyles open windows.
+         */
+        @NonNull
+        default String tintKey() { return ""; }
+
         boolean rimOn();
 
         /** The rim's colour name ({@code accent} or a named colour). */
@@ -97,7 +104,7 @@ public final class WindowLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode();
+            + look.keyboardMode() + "/" + look.tintKey();
     }
 
     public static int clampOpacity(int percent) {

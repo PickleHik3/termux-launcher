@@ -100,11 +100,19 @@ public final class SheetLook {
         return sCached;
     }
 
-    /** A sheet's glass: SHEETS under Terl, else {@code v1} (the sheets' floor already in it). */
+    /**
+     * A sheet's glass: SHEETS under Terl, else {@code v1} (the sheets' floor already in it). With
+     * neither, the floor and the shipped grain, as {@link SheetGlass} wears with no store.
+     */
     @NonNull
     public static Look sheets(@Nullable TerlLookStore terl, @Nullable ElementGlass v1) {
         if (terl == null && v1 != null) {
             return new Look(v1.opacityPercent, v1.blurDp, v1.grainPercent, v1.tintPercent, null, null);
+        }
+        if (terl == null) {
+            return new Look(SheetGlass.OPACITY_FLOOR_PERCENT, 0,
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .DEFAULT_VALUE_DOCK_GLASS_GRAIN, 0, null, null);
         }
         TerlGlass.Worn worn = TerlGlass.resolve(TerlSurface.SHEETS, terl);
         return new Look(worn.opacityPercent, worn.blurDp, worn.grainPercent,

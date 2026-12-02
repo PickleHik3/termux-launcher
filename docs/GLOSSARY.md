@@ -886,7 +886,8 @@ _Avoid_: wall ground (the retired single colour), unified background dim
 **Wallpaper dim**:
 A black dim over the wallpaper behind the Terminal's pages, set on the Terminal card. It darkens
 everything around the panes, the chrome's glass included; the panes' own darkness is their
-Opacity. Home's pages have none.
+Opacity. Home's pages have none. Under Terl, edit mode's Wallpaper card labels the row "Dim behind
+windows"; the legibility meter's one-tap action is still "Dim wallpaper". Both set this dim.
 _Avoid_: background dim, wallpaper opacity
 _ADR 0031 (accepted, not yet built): as built the Home card sets a dim for Home's pages, the Terminal's pages read a wall-wide one that no card sets, and chrome glass does not show it._
 

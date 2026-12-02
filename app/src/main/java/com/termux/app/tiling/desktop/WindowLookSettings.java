@@ -90,6 +90,12 @@ public final class WindowLookSettings implements WindowLook.Source {
             : mGlass.build(radiusPx, anchor, Math.max(0, glassBlurDp()), tintPercent, windowId, floating);
     }
 
+    @NonNull @Override
+    public String tintKey() {
+        com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(TerlSurface.WINDOWS, mLooks);
+        return com.termux.app.chrome.TerlGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
+    }
+
     @Override public boolean rimOn() { return mPreferences.isTerlWindowsRimShown(); }
 
     @NonNull @Override public String rimColour() { return mPreferences.getTerlWindowsRimColour(); }

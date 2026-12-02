@@ -411,6 +411,11 @@ public final class SuggestionBarView extends GridLayout
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? 0 : sheets.grainPercent;
         }
+        // Under Terl the plate's corners are Terl's.
+        @Override public float cornerRadiusPx() {
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            return sheets == null || sheets.cornersDp == null ? -1f : dp(sheets.cornersDp);
+        }
         // Under Terl the menu's plate also carries Terl's Tint colour at its amount.
         @Override public int plateTint(int tintBase) {
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
