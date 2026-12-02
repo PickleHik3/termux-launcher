@@ -93,6 +93,7 @@ public final class LegacyItemBackend implements ItemWriter.Backend {
     @NonNull private final PinStore store;
     @NonNull private final Map<String, Integer> idsByKey = new HashMap<>();
     @NonNull private final Set<String> broughtIn = new HashSet<>();
+    @NonNull private final ItemVersions versions = new ItemVersions();
     private int nextId = FIRST_ID;
 
     public LegacyItemBackend(@NonNull PinStore store) {
@@ -143,6 +144,7 @@ public final class LegacyItemBackend implements ItemWriter.Backend {
                 }
             }
         }
+        for (int i = 0; i < items.size(); i++) items.set(i, versions.stamp(items.get(i)));
         return ItemSnapshot.of(items, Collections.<Integer>emptyList());
     }
 
@@ -174,6 +176,7 @@ public final class LegacyItemBackend implements ItemWriter.Backend {
         }
         idsByKey.clear();
         idsByKey.putAll(keys);
+        versions.wrote(after);
         return true;
     }
 
