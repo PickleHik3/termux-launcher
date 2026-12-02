@@ -678,10 +678,32 @@ public class LauncherCtlApiServer {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
                 com.termux.app.x11.X11GpuProbe.Result gpu = com.termux.app.x11.X11GpuProbe.probe(context);
-                String format = queryParameters(request.query).get("format");
+                Map<String, String> gpuQuery = queryParameters(request.query);
+                String format = gpuQuery.get("format");
+                if ("wayland-env".equals(format)) {
+                    // What an app picked to this profile gets under Windows: the benchmark's
+                    // windowed pass evals it before each test client (X11LinuxAppRunner#waylandExports).
+                    com.termux.app.x11.X11GpuProbe.Profile profile =
+                        com.termux.app.x11.X11GpuProbe.Profile.of(gpuQuery.get("profile"));
+                    com.termux.app.x11.X11GpuProbe.Recommendation row = profile == null ? null : gpu.find(profile);
+                    if (row == null) {
+                        return new HttpResponse(404, "text/plain; charset=utf-8",
+                            "no such graphics profile on this phone\n".getBytes(StandardCharsets.UTF_8), null);
+                    }
+                    String x = gpuQuery.get("x");
+                    String xDisplay = x != null && x.matches("[0-9]{1,4}") ? ":" + x : null;
+                    String text = com.termux.app.x11.X11LinuxAppRunner.waylandExports(row,
+                        TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH + "/"
+                            + com.termux.app.wayland.WaylandAppRunner.SOCKET_NAME,
+                        xDisplay, com.termux.app.wayland.MesaWaylandOverlay.check());
+                    return new HttpResponse(200, "text/plain; charset=utf-8",
+                        text.getBytes(StandardCharsets.UTF_8), null);
+                }
                 if ("env".equals(format) || "table".equals(format)) {
                     // table: the profile list termux-x11-gpu-setup benchmarks (X11GpuProbe.Result#toTable).
-                    String text = "table".equals(format) ? gpu.toTable() : gpu.toEnv();
+                    String text = "table".equals(format)
+                        ? gpu.toTable(com.termux.app.x11.X11GpuProfileStore.opensInWindows(context))
+                        : gpu.toEnv();
                     return new HttpResponse(200, "text/plain; charset=utf-8",
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
@@ -3290,7 +3312,7 @@ public class LauncherCtlApiServer {
             "  launcherctl toast [--short] <text>\n" +
             "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
             "  launcherctl wallpaper get\n" +
-            "  launcherctl x11 gpu [--env|--table]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
             "  launcherctl linux-apps [--json]\n" +
             "  launcherctl linux-app open ID\n" +
             "  launcherctl media player|gone|seeked|streams ...   (the launcher's media helper)\n" +
@@ -3625,11 +3647,13 @@ public class LauncherCtlApiServer {
             "launcherctl x11 - Linux apps on the display\n" +
             "\n" +
             "Usage:\n" +
-            "  launcherctl x11 gpu [--env|--table]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
             "\n" +
             "gpu says which graphics profile fits this phone and whether its packages are\n" +
             "installed, and which one you picked; --env prints the exports instead, ready to\n" +
-            "eval; --table prints the profile list the graphics benchmark tries.\n" +
+            "eval; --table prints the profile list the graphics benchmark tries;\n" +
+            "--wayland-env prints the exports an app picked to PROFILE gets when Linux apps\n" +
+            "open in Windows (XDISPLAY: the number of the X server windows share, if any).\n" +
             "EOF\n" +
             "      ;;\n" +
             "    linux-apps) cat <<'EOF'\n" +
@@ -4378,10 +4402,11 @@ public class LauncherCtlApiServer {
             "        case \"${2:-}\" in\n" +
             "          --env) api GET \"/v1/x11/gpu?format=env\" ;;\n" +
             "          --table) api GET \"/v1/x11/gpu?format=table\" ;;\n" +
+            "          --wayland-env) api GET \"/v1/x11/gpu?format=wayland-env&profile=${3:-}&x=${4:-}\" ;;\n" +
             "          *) api GET /v1/x11/gpu ;;\n" +
             "        esac\n" +
             "        ;;\n" +
-            "      *) echo \"usage: launcherctl x11 gpu [--env|--table]\" >&2; exit 2 ;;\n" +
+            "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\" >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
             "  linux-apps)\n" +

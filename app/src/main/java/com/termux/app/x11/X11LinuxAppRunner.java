@@ -870,11 +870,10 @@ public final class X11LinuxAppRunner {
                 return;
             }
             GpuChoice gpu = appGraphics(app);
-            List<String> waylandLines = waylandEnv(waylandDisplay, xDisplay,
-                gpu.profile == null ? null : gpu.profile.id, appEnv(app, gpu, false));
             com.termux.app.wayland.MesaWaylandOverlay.Answer mesa = gpu.profile == X11GpuProbe.Profile.TURNIP_ZINK
                 ? com.termux.app.wayland.MesaWaylandOverlay.check() : null;
-            List<String> env = mesa == null ? waylandLines : LinuxWindowsEnv.withMesaOverlay(waylandLines, mesa);
+            List<String> env = waylandAppEnv(waylandDisplay, xDisplay, gpu.profile,
+                appEnv(app, gpu, false), mesa);
             if (mesa != null) noticeMesaOnce(mesa);
             String script = gpuServerBlock(gpu.server) + script(app, display, env, noSandbox, null);
             handler.post(() -> {
@@ -1243,6 +1242,38 @@ public final class X11LinuxAppRunner {
             LinuxWindowsEnv.displayNumber(xDisplay), gpuProfile));
         env.addAll(LinuxWindowsEnv.gpuEnv(appEnv, gpuProfile));
         return env;
+    }
+
+    /**
+     * Everything graphics-related a prefix app gets under Wayland Display, native or through
+     * Xwayland alike: {@link #waylandEnv}, then the patched Mesa overlay ({@code mesa}, checked
+     * only for {@code turnip-zink}; null leaves it out). {@link #launchOnWayland} and the
+     * graphics benchmark ({@link #waylandExports}) both build it here. Pure.
+     */
+    @NonNull
+    static List<String> waylandAppEnv(@NonNull String waylandDisplay, @Nullable String xDisplay,
+                                      @Nullable X11GpuProbe.Profile profile, @NonNull List<String> appEnv,
+                                      @Nullable com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
+        List<String> lines = waylandEnv(waylandDisplay, xDisplay, profile == null ? null : profile.id, appEnv);
+        return mesa == null ? lines : LinuxWindowsEnv.withMesaOverlay(lines, mesa);
+    }
+
+    /**
+     * The exports the graphics benchmark's windowed pass evals before it starts a test client
+     * under Wayland Display ({@code launcherctl x11 gpu --wayland-env}): what an app picked to
+     * {@code profile} gets, in the lines {@link #script} writes. {@code mesa} as in
+     * {@link #waylandAppEnv}. Pure.
+     */
+    @NonNull
+    public static String waylandExports(@NonNull X11GpuProbe.Recommendation profile,
+                                        @NonNull String waylandDisplay, @Nullable String xDisplay,
+                                        @Nullable com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
+        StringBuilder out = new StringBuilder();
+        for (String line : waylandAppEnv(waylandDisplay, xDisplay, profile.profile, profile.env,
+                profile.profile == X11GpuProbe.Profile.TURNIP_ZINK ? mesa : null)) {
+            out.append(exportLine(line));
+        }
+        return out.toString();
     }
 
     /** The window manager the user has configured, or empty when there is none. */

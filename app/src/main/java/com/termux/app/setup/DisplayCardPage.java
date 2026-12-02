@@ -678,7 +678,6 @@ final class DisplayCardPage implements SetupCardPage {
         X11GpuProbe.Result probe = sProbe;
         if (probe == null || mBenchStarting) return;
         Context app = mContext.getApplicationContext();
-        String table = probe.toTable();
         mBenchStarting = true;
         mBenchNotStarted = false;
         mImportStarted = false;
@@ -686,6 +685,8 @@ final class DisplayCardPage implements SetupCardPage {
         render();
         EXECUTOR.execute(() -> {
             X11GpuBenchmarkRun.Launch launch = null;
+            // Off the main thread: where Linux apps open is read from the preferences.
+            String table = probe.toTable(com.termux.app.x11.X11GpuProfileStore.opensInWindows(app));
             try {
                 File file = new File(TABLE_PATH);
                 File parent = file.getParentFile();
