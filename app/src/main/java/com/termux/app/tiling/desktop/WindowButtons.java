@@ -57,6 +57,12 @@ final class WindowButtons {
     @Nullable private float[] mGrow;
     private boolean mClosing;
 
+    /**
+     * The slab's x is the owner's physical left plus the box's, so it is anchored to the physical left:
+     * START would mirror it under a right-to-left layout.
+     */
+    static final int POPUP_GRAVITY = Gravity.TOP | Gravity.LEFT;
+
     WindowButtons(@NonNull View owner) {
         mOwner = owner;
     }
@@ -141,8 +147,7 @@ final class WindowButtons {
         mGrow = TitleBar.growFrom(from, box);
         mClosing = false;
         mOwner.getLocationInWindow(mAt);
-        popup.showAtLocation(mOwner, Gravity.TOP | Gravity.START, mAt[0] + Math.round(box.left),
-            mAt[1] + Math.round(box.top));
+        popup.showAtLocation(mOwner, POPUP_GRAVITY, mAt[0] + Math.round(box.left), mAt[1] + Math.round(box.top));
         grow();
         restartIdle();
     }
