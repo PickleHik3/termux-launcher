@@ -31,6 +31,10 @@ final class WorkspaceCapsuleDrawer {
     @NonNull final RectF plate = new RectF();
     @NonNull private final RectF mNumber = new RectF();
     @NonNull private final RectF mMore = new RectF();
+    /** The "…" cell for numbers that did not fit, empty with none; a tap on it opens the Switcher. */
+    @NonNull final RectF ellipsis = new RectF();
+    /** How many Workspaces the "…" cell stands for. */
+    int hiddenNumbers;
     /** Every other Workspace's cell, its number, its label and its state, in the capsule's order. */
     @NonNull final List<RectF> cells = new ArrayList<>();
     @NonNull private final List<Integer> mNumbers = new ArrayList<>();
@@ -61,6 +65,8 @@ final class WorkspaceCapsuleDrawer {
         plate.setEmpty();
         mNumber.setEmpty();
         mMore.setEmpty();
+        ellipsis.setEmpty();
+        hiddenNumbers = 0;
         cells.clear();
         mNumbers.clear();
         mLabels.clear();
@@ -69,6 +75,11 @@ final class WorkspaceCapsuleDrawer {
         mFrontLabel = null;
         mMoreLabel = null;
         mMoreState = WindowStateMark.NONE;
+    }
+
+    /** Whether the "…" cell holds ({@code x}, {@code y}). */
+    boolean ellipsisAt(float x, float y) {
+        return !ellipsis.isEmpty() && ellipsis.contains(x, y);
     }
 
     boolean shown() {
@@ -94,12 +105,17 @@ final class WorkspaceCapsuleDrawer {
         set(plate, start + plan.plateStart, plateFrom, start + plan.plateEnd, plateTo);
         set(mNumber, start + plan.numberStart, plateFrom, start + plan.numberEnd, plateTo);
         mFrontLabel = String.valueOf(rows.workspaceNumber);
-        if (rows.hiddenPips > 0) {
+        if (rows.hiddenPips > 0 && plan.moreEnd > plan.moreStart) {
             set(mMore, start + plan.moreStart, plateFrom, start + plan.moreEnd, plateTo);
             mMoreLabel = moreLabel(rows.hiddenPips);
             mMoreState = rows.hiddenState;
         }
-        int front = rows.frontWorkspaceIndex();
+        if (plan.hiddenNumbers > 0 && plan.ellipsisEnd > plan.ellipsisStart) {
+            set(ellipsis, start + plan.ellipsisStart, plateFrom, start + plan.ellipsisEnd, plateTo);
+            hiddenNumbers = plan.hiddenNumbers;
+        }
+        // The plan's own front: one source of truth, even when the front is not in the list.
+        int front = plan.front;
         boolean lastPlain = false;
         for (int i = plan.first; i <= plan.last && i < rows.workspaces.size(); i++) {
             if (i == front) {
@@ -117,6 +133,9 @@ final class WorkspaceCapsuleDrawer {
             lastPlain = true;
         }
     }
+
+    /** What stands for the numbers that did not fit. */
+    static final String ELLIPSIS = "\u2026";
 
     /** "+n": the windows past the pips shown. */
     @NonNull
@@ -188,6 +207,7 @@ final class WorkspaceCapsuleDrawer {
         }
         Paint text = mKit.text;
         if (mFrontLabel != null) drawLabel(canvas, text, mFrontLabel, mNumber, mKit.ink);
+        if (!ellipsis.isEmpty()) drawLabel(canvas, text, ELLIPSIS, ellipsis, idle);
         if (mMoreLabel != null) {
             drawLabel(canvas, text, mMoreLabel, mMore, idle);
             if (WindowMarkLook.draws(mMoreState)) drawMark(canvas, mMore, mMoreState);

@@ -741,11 +741,12 @@ _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 
 **Folded tabs** (tiling desktop, #487; moved into the bar 2026-12-02, spec decision 7):
 With Settings › Workspace › When the keyboard opens set to Fold into tabs, the tabs that stand in the
-control bar's row while the keyboard is up, in place of the bar's parts (the **Workspaces capsule**
-and the tools step aside), each a capsule of the bar's glass: the focused **window** takes the room
-and every other window of the Workspace is one tab, "number · name", numbered by its place. A tap
-swaps that window in; closing the keyboard brings the bar's parts back and puts every window back as
-it was. There is no row of its own above the bar. Fold into tabs is the default; Stay in place keeps
+control bar's row while the keyboard is up, in place of the bar's parts: while folded the tabs are
+the whole bar, and the **Workspaces capsule** and the tools return when the keyboard goes down. Each
+tab is a capsule of the bar's glass: the focused **window** takes the room and every other window of
+the Workspace is one tab, "number · name", numbered by its place, at least 48dp long. When they do
+not fit, the tabs around the focused window show and one "+n" cell opens the Switcher. A tap swaps
+that window in; closing the keyboard puts every window back as it was. There is no row of its own above the bar. Fold into tabs is the default; Stay in place keeps
 the strips and slivers instead. Code: `KeyboardFold` (`com.termux.app.tiling`), `FoldTabs`,
 `FoldTabDrawer` (`com.termux.app.controlbar`).
 _Avoid_: tab group (windows sharing one tile), tab strip, minimised

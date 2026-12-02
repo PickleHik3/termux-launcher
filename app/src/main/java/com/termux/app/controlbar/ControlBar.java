@@ -307,10 +307,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * The AI page left of Home 1 (ADR 0043), as Home's pages pill shows it: the Assistant mark
-     * before 1 while it is on, lit while it is in front (#485).
-     */
-    /**
      * Every Workspace of {@code desktop} that holds a window, and the one in front, in number order,
      * each with the most urgent state its windows wear (#488).
      */
@@ -340,6 +336,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return out;
     }
 
+    /**
+     * The AI page left of Home 1 (ADR 0043), as Home's pages pill shows it: the Assistant mark
+     * before 1 while it is on, lit while it is in front (#485).
+     */
     public interface AiPage {
         /** Whether the AI page is on. */
         boolean on();

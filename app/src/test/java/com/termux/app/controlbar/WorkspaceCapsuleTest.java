@@ -86,7 +86,7 @@ public class WorkspaceCapsuleTest {
 
     @Test
     public void theFrontStandsOnItsPlateNumberThenPipsAndTheOthersFollowInOrder() {
-        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(3), 0, 4, CELL, GAP, 0f, PAD, MIN, INSET, 1000f);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(3), 0, 4, CELL, GAP, 0f, 0f, PAD, MIN, INSET, 1000f);
         assertEquals(0, plan.first);
         assertEquals(2, plan.last);
         assertEquals(INSET, plan.plateStart, EPS);
@@ -104,7 +104,7 @@ public class WorkspaceCapsuleTest {
 
     @Test
     public void aFrontInTheMiddleKeepsTheNumbersInOrder() {
-        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(3), 1, 1, CELL, GAP, 0f, PAD, MIN, INSET, 1000f);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(3), 1, 1, CELL, GAP, 0f, 0f, PAD, MIN, INSET, 1000f);
         assertEquals(INSET, plan.cellStart(0), EPS);
         assertEquals(INSET + MIN, plan.plateStart, EPS);
         assertEquals(plan.plateEnd, plan.cellStart(2), EPS);
@@ -113,17 +113,17 @@ public class WorkspaceCapsuleTest {
     @Test
     public void hiddenWindowsReadAsPlusNAfterThePips() {
         float more = 16f;
-        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(1), 0, 4, CELL, GAP, more, PAD, MIN, INSET, 1000f);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(1), 0, 4, CELL, GAP, more, 0f, PAD, MIN, INSET, 1000f);
         assertEquals(plan.pipsStart + plan.pipsRoom, plan.moreStart, EPS);
         assertEquals(plan.moreStart + more, plan.moreEnd, EPS);
         assertEquals(plan.moreEnd + PAD, plan.plateEnd, EPS);
-        WorkspaceCapsule.Plan none = WorkspaceCapsule.plan(numbers(1), 0, 4, CELL, GAP, 0f, PAD, MIN, INSET, 1000f);
+        WorkspaceCapsule.Plan none = WorkspaceCapsule.plan(numbers(1), 0, 4, CELL, GAP, 0f, 0f, PAD, MIN, INSET, 1000f);
         assertEquals(none.moreStart, none.moreEnd, EPS);
     }
 
     @Test
     public void anEmptyWorkspaceIsItsNumberAlone() {
-        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(1), 0, 0, CELL, GAP, 0f, PAD, MIN, INSET, 1000f);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(1), 0, 0, CELL, GAP, 0f, 0f, PAD, MIN, INSET, 1000f);
         assertEquals(INSET + PAD + NUMBER + PAD, plan.plateEnd, EPS);
         assertEquals(0f, plan.pipsRoom, EPS);
         assertEquals(plan.plateEnd + INSET, plan.lengthPx, EPS);
@@ -133,8 +133,9 @@ public class WorkspaceCapsuleTest {
     public void pastTheCapTheFarthestNumbersDropFirstAndTheFrontStaysWhole() {
         // The front (Workspace 3 of 5) and its 2 pips, with room for two more numbers.
         float plate = PAD + NUMBER + PAD + 2 * CELL + GAP;
-        float cap = 2 * INSET + plate + 2 * MIN;
-        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(5), 2, 2, CELL, GAP, 0f, PAD, MIN, INSET, cap);
+        float cap = 2 * INSET + plate + 2 * MIN + MIN;
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(5), 2, 2, CELL, GAP, 0f, 0f, PAD, MIN, INSET, cap);
+        assertEquals("the \"...\" cell keeps its room, for the two dropped", 2, plan.hiddenNumbers);
         assertEquals("the one before joins after the one after", 1, plan.first);
         assertEquals(3, plan.last);
         assertFalse(plan.shows(0));
@@ -147,11 +148,54 @@ public class WorkspaceCapsuleTest {
     public void aCapShorterThanTheFrontNarrowsItsPipsAlone() {
         float plate = PAD + NUMBER + PAD + 4 * CELL + 3 * GAP;
         float cap = 2 * INSET + plate - 20f;
-        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(3), 0, 4, CELL, GAP, 0f, PAD, MIN, INSET, cap);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(3), 0, 4, CELL, GAP, 0f, 0f, PAD, MIN, INSET, cap);
         assertEquals(0, plan.first);
         assertEquals(0, plan.last);
         assertEquals(4 * CELL + 3 * GAP - 20f, plan.pipsRoom, EPS);
         assertEquals(cap, plan.lengthPx, EPS);
+    }
+
+    @Test
+    public void withNoPipsTheCapStillHolds() {
+        // The number alone fits; "+n" and the pads must give way when the cap is below them.
+        float more = 24f;
+        float full = 2 * INSET + PAD + NUMBER + PAD + more + PAD;
+        for (float cap : new float[] {full - 5f, full - 25f, 2 * INSET + NUMBER, 5f}) {
+            WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(1), 0, 0, CELL, GAP, more, 0f, PAD, MIN,
+                INSET, cap);
+            assertTrue("cap " + cap + " got " + plan.lengthPx, plan.lengthPx <= cap + EPS);
+        }
+        WorkspaceCapsule.Plan shy = WorkspaceCapsule.plan(numbers(1), 0, 0, CELL, GAP, more, 0f, PAD, MIN, INSET,
+            full - 5f);
+        assertEquals("+n goes first", shy.moreStart, shy.moreEnd, EPS);
+    }
+
+    @Test
+    public void droppedNumbersLeaveOneEllipsisCellAtTheEnd() {
+        float ellipsis = 12f;
+        float plate = PAD + NUMBER + PAD;
+        float cap = 2 * INSET + plate + MIN + WorkspaceCapsule.plainCell(ellipsis, PAD, MIN);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(6), 0, 0, CELL, GAP, 0f, ellipsis, PAD, MIN,
+            INSET, cap);
+        assertEquals(1, plan.last);
+        assertEquals(4, plan.hiddenNumbers);
+        assertEquals(plan.cellEnd(1), plan.ellipsisStart, EPS);
+        assertEquals(plan.ellipsisStart + WorkspaceCapsule.plainCell(ellipsis, PAD, MIN), plan.ellipsisEnd, EPS);
+        assertEquals(plan.ellipsisEnd + INSET, plan.lengthPx, EPS);
+        assertTrue(plan.lengthPx <= cap + EPS);
+    }
+
+    @Test
+    public void noEllipsisWhenEveryNumberFits() {
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(3), 0, 0, CELL, GAP, 0f, 12f, PAD, MIN, INSET,
+            1000f);
+        assertEquals(0, plan.hiddenNumbers);
+        assertEquals(plan.ellipsisStart, plan.ellipsisEnd, EPS);
+    }
+
+    @Test
+    public void thePlanNamesTheFront() {
+        assertEquals(2, WorkspaceCapsule.plan(numbers(4), 2, 0, CELL, GAP, 0f, 0f, PAD, MIN, INSET, 1000f).front);
     }
 
     @Test

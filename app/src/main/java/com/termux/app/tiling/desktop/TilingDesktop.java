@@ -3172,6 +3172,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             }
         }
         mFrontFoldTabs = frontFoldTabs;
+        mFrontFoldTabsPlace = mStack.current();
         mBays.clear();
         mBays.putAll(states);
         mView.keepPages(liveLevels);
@@ -3565,6 +3566,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The folded windows' tabs (#487) of the Workspace in front, as the last render left them. */
     @NonNull private List<KeyboardFold.Tab> mFrontFoldTabs = Collections.emptyList();
+    /** The place {@link #mFrontFoldTabs} were worked out for: tabs of another place are not the front's. */
+    @Nullable private Place mFrontFoldTabsPlace;
 
     /**
      * The folded windows' tabs (#487) of the Workspace in front while the keyboard is up with Fold
@@ -3572,7 +3575,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     @NonNull
     public List<KeyboardFold.Tab> frontFoldTabs() {
-        return mDestroyed || !isWorkspaceInFront() ? Collections.<KeyboardFold.Tab>emptyList() : mFrontFoldTabs;
+        if (mDestroyed || !isWorkspaceInFront() || !mStack.current().equals(mFrontFoldTabsPlace)) {
+            return Collections.<KeyboardFold.Tab>emptyList();
+        }
+        return mFrontFoldTabs;
     }
 
     /** Window {@code windowId}'s name on its folded tab, as its header tab says it; null for none. */

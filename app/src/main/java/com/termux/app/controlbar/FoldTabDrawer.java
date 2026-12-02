@@ -34,6 +34,11 @@ final class FoldTabDrawer {
     @NonNull private final float[] mSpan = new float[2];
     @NonNull private final RectF mGlyph = new RectF();
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
+    /** The "+n" cell for the tabs that did not fit: empty with none; a tap on it opens the Switcher. */
+    @NonNull final RectF more = new RectF();
+    /** How many tabs the "+n" cell stands for. */
+    int hidden;
+    @NonNull private int[] mNumbers = new int[8];
     private boolean mRail;
     private float mInsetAlong;
     private float mInsetAcross;
@@ -48,6 +53,8 @@ final class FoldTabDrawer {
         cells.clear();
         mTabs.clear();
         mLabels.clear();
+        more.setEmpty();
+        hidden = 0;
     }
 
     /**
@@ -63,11 +70,17 @@ final class FoldTabDrawer {
         mInsetAlong = insetAlong;
         mInsetAcross = insetAcross;
         float density = mKit.density;
-        for (int i = 0; i < tabs.size(); i++) {
-            ControlBarFront.FoldTab tab = tabs.get(i);
-            FoldTabs.cell(i, tabs.size(), start, end, gapPx, mSpan);
-            RectF cell = rail ? new RectF(acrossFrom, mSpan[0], acrossTo, mSpan[1])
-                : new RectF(mSpan[0], acrossFrom, mSpan[1], acrossTo);
+        int count = tabs.size();
+        if (mNumbers.length < count) mNumbers = new int[count];
+        for (int i = 0; i < count; i++) mNumbers[i] = tabs.get(i).number;
+        // Each tab keeps at least its minimum: when they do not fit, the ones around the focused
+        // window show and one "+n" cell opens the Switcher for the rest.
+        FoldTabs.Window window = FoldTabs.window(count, FoldTabs.anchor(mNumbers, count), end - start, gapPx,
+            FoldTabs.MIN_TAB_DP * density);
+        for (int i = 0; i < window.shown; i++) {
+            ControlBarFront.FoldTab tab = tabs.get(window.first + i);
+            FoldTabs.cell(i, window.slots(), start, end, gapPx, mSpan);
+            RectF cell = span(acrossFrom, acrossTo);
             cells.add(cell);
             mTabs.add(tab);
             // Down the rail a tab is too narrow for words: its glyph and number stand alone.
@@ -77,6 +90,22 @@ final class FoldTabDrawer {
             String name = rail ? "" : tab.name;
             mLabels.add(FoldTabs.label(tab.number, name, room, mKit.text::measureText));
         }
+        if (window.hidden > 0) {
+            FoldTabs.cell(window.shown, window.slots(), start, end, gapPx, mSpan);
+            more.set(span(acrossFrom, acrossTo));
+            hidden = window.hidden;
+        }
+    }
+
+    @NonNull
+    private RectF span(float acrossFrom, float acrossTo) {
+        return mRail ? new RectF(acrossFrom, mSpan[0], acrossTo, mSpan[1])
+            : new RectF(mSpan[0], acrossFrom, mSpan[1], acrossTo);
+    }
+
+    /** Whether ({@code x}, {@code y}) is on the "+n" cell. */
+    boolean moreAt(float x, float y) {
+        return !more.isEmpty() && more.contains(x, y);
     }
 
     /** The window whose tab holds ({@code x}, {@code y}), or -1. */
@@ -88,6 +117,12 @@ final class FoldTabDrawer {
     @NonNull
     ControlBarFront.FoldTab tab(int index) {
         return mTabs.get(index);
+    }
+
+    /** "+n": the tabs that did not fit. */
+    @NonNull
+    static String moreLabel(int hidden) {
+        return "+" + hidden;
     }
 
     /** The tabs: each a capsule of the bar's glass, concentric with the bar's corner. */
@@ -123,6 +158,16 @@ final class FoldTabDrawer {
                 mMarkPainter.draw(canvas, tab.state, mBadge[0], cell.top + mBadge[1], mBadge[2],
                     cell.top + mBadge[3], density);
             }
+        }
+        if (!more.isEmpty()) {
+            float across = mRail ? more.width() : more.height();
+            float corner = WorkspaceCapsule.innerRadiusPx(barRadiusPx, mInsetAlong, mInsetAcross, across);
+            mKit.capsule.draw(canvas, more, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            String label = moreLabel(hidden);
+            text.setColor(mKit.ink);
+            text.getFontMetrics(mMetrics);
+            canvas.drawText(label, more.centerX() - text.measureText(label) / 2f,
+                more.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
         }
     }
 

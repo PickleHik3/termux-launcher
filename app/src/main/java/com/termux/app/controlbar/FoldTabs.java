@@ -24,6 +24,55 @@ public final class FoldTabs {
     /** The kind glyph's size on a tab, in dp: a pip's ({@link WindowPips#GLYPH_DP}). */
     public static final float GLYPH_DP = WindowPips.GLYPH_DP;
 
+    /** The least a tab is long, in dp: with less room the tabs are a window of them and "+n". */
+    public static final float MIN_TAB_DP = 48f;
+
+    /**
+     * Which tabs show: {@code shown} of them from {@code first}, and a "+n" cell for the {@code
+     * hidden} others (the Switcher's), which takes the last slot of the line.
+     */
+    public static final class Window {
+        public final int first;
+        public final int shown;
+        public final int hidden;
+
+        Window(int first, int shown, int hidden) {
+            this.first = first;
+            this.shown = shown;
+            this.hidden = hidden;
+        }
+
+        /** The cells the line holds: the tabs shown, and "+n" when any are hidden. */
+        public int slots() {
+            return shown + (hidden > 0 ? 1 : 0);
+        }
+    }
+
+    /**
+     * The tabs that show on a line {@code lengthPx} long, each at least {@code minPx}, {@code
+     * gapPx} between two. All of them when they fit; else a window of them around the focused
+     * window's place ({@code anchor}, see {@link #anchor}) and one "+n" cell for the rest.
+     */
+    @NonNull
+    public static Window window(int count, int anchor, float lengthPx, float gapPx, float minPx) {
+        if (count <= 0) return new Window(0, 0, 0);
+        int fit = (int) Math.floor((lengthPx + gapPx) / Math.max(1f, minPx + gapPx));
+        if (fit >= count) return new Window(0, count, 0);
+        int shown = Math.max(1, fit - 1);
+        int first = Math.max(0, Math.min(count - shown, anchor - shown / 2));
+        return new Window(first, shown, count - shown);
+    }
+
+    /**
+     * Where the focused window stands among the tabs: the focused window has no tab, so its place
+     * is the first number missing from 1, 2, ... in {@code numbers} (the tabs' own, ascending);
+     * the tab index the focused window would sit before.
+     */
+    public static int anchor(@NonNull int[] numbers, int count) {
+        for (int i = 0; i < count; i++) if (numbers[i] != i + 1) return i;
+        return count;
+    }
+
     /** Measures a label's length in px. */
     public interface Measure {
         float of(@NonNull String text);

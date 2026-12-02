@@ -950,7 +950,7 @@ public final class TerminalCommandPaletteController
         followBarRow();
         float drawn = mTerlHost.barPaletteDrawnPx();
         float p = mBarFullPx > 0f ? clamp01(drawn / mBarFullPx) : 0f;
-        // The content ends above the rows standing on the bar (CommandPaletteBarRoom#liftAbove).
+        // The content ends above what stands on the bar (CommandPaletteBarRoom#liftAbove).
         float bottom = mBarRowTop - mBarLiftPx;
         mFrame.set(mBarRowLeft + mBarInsetPx, Math.min(bottom, mBarRowTop - drawn + mBarInsetPx),
             mBarRowRight - mBarInsetPx, bottom);
@@ -1015,7 +1015,7 @@ public final class TerminalCommandPaletteController
         float[] read = mBarRoomRead;
         readBarRoom(read, top, bottom);
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(mHost.getWidth(), read[0], read[1],
-            read[2], read[3], read[4], read[5], read[6],
+            read[2], read[3], read[4], read[5],
             CommandPaletteBarRoom.sideInsetPx(mTerlMarginPx, mHost.getWidth(), read[2],
                 read[4], dp(SIDE_INSET)),
             dp(SIDE_INSET), 0f, dp(BAR_MAX_WIDTH));
@@ -1060,9 +1060,9 @@ public final class TerminalCommandPaletteController
      * bottom, the bar's left, top and right, the keys' top and the place's rows' top, in host
      * coordinates (NaN for none).
      */
-    private final float[] mBarRoomRead = new float[7];
+    private final float[] mBarRoomRead = new float[6];
     /** {@link #mBarRoomRead} read again before a frame is drawn, to compare. */
-    private final float[] mBarRoomNow = new float[7];
+    private final float[] mBarRoomNow = new float[6];
 
     /**
      * In the bar's glass, how far above the bar's row the content ends: the place's rows standing
@@ -1073,8 +1073,7 @@ public final class TerminalCommandPaletteController
     /**
      * Reads what the glass from the bar stands in ({@link CommandPaletteBarRoom}) into {@code out}:
      * the room from {@code top} to {@code bottom}, the bar where it is drawn now (NaN while it is
-     * not shown), the top of the keyboard or the extra keys (NaN when none stand up) and the top
-     * of the place's rows standing over them (NaN for none).
+     * not shown) and the top of the keyboard or the extra keys (NaN when none stand up).
      */
     private void readBarRoom(@NonNull float[] out, float top, float bottom) {
         mHost.getLocationOnScreen(mLocation);
@@ -1103,9 +1102,6 @@ public final class TerminalCommandPaletteController
         out[3] = barTop;
         out[4] = barRight;
         out[5] = keysTop;
-        // The place's own rows over the bar and the keys (a Workspace's folded window tabs).
-        float rowsTop = mTerlHost.rowsOverBarTopOnScreen();
-        out[6] = Float.isNaN(rowsTop) ? Float.NaN : rowsTop - hostY;
     }
 
     /**

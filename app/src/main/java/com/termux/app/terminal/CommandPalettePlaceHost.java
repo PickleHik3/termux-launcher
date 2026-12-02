@@ -45,15 +45,6 @@ public interface CommandPalettePlaceHost {
     /** Pages Home to the float's page and restores it there (v1's wall). */
     default void restoreFloat(long id) { }
 
-    /**
-     * The top, in screen px, of the place's own rows standing over the bar and the keyboard (a
-     * Workspace's folded window tabs while the keyboard is up); NaN when none shows. The palette
-     * ends above it ({@link CommandPaletteBarRoom}). Read on every placement check: no allocation.
-     */
-    default float rowsOverBarTopOnScreen() {
-        return Float.NaN;
-    }
-
     /** One open window as its jump row names it. */
     final class Window {
         /** A Terl window, a v1 window, or a v1 Home float: what the jump row runs. */
