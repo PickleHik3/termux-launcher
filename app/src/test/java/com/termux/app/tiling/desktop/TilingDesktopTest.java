@@ -2432,6 +2432,57 @@ public class TilingDesktopTest {
         assertFalse("an unknown window is not picked up", desktop.onTabHeld(99));
     }
 
+    private static Object fieldOf(Object owner, String name) {
+        try {
+            java.lang.reflect.Field f = owner.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            return f.get(owner);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void touch(int action, long down, long at, float x, float y) {
+        android.view.MotionEvent ev = android.view.MotionEvent.obtain(down, at, action, x, y, 0);
+        root.dispatchTouchEvent(ev);
+        ev.recycle();
+    }
+
+    @Test public void tabTearHandsOffThroughDrop() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(desktop.joinTab(2, 1));
+        idle();
+        TilingDesktopView.WindowFrame top = frame(desktop, 2);
+        assertTrue(top.mTabBar.tabCount() >= 2);
+        android.graphics.Rect tab = new android.graphics.Rect();
+        top.mTabBar.tabBounds(0, tab);
+        int[] at = inRoot(top);
+        float x = at[0] + tab.exactCenterX();
+        float y = at[1] + tab.exactCenterY();
+        float tear = TitleBar.tearPx(activity.getResources().getDisplayMetrics().density);
+        long t0 = android.os.SystemClock.uptimeMillis();
+
+        touch(android.view.MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 16, x + 40f, y);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 32, x + 40f, y + tear + 40f);
+        assertTrue("the tear began a carry", desktop.isNavigating());
+        float carryX = (Float) fieldOf(view(desktop), "mCarryX");
+        // The desktop takes the stream at its next event (the strip gets the cancel), then every move is its own.
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 44, x + 100f, y + tear + 100f);
+        touch(android.view.MotionEvent.ACTION_MOVE, t0, t0 + 48, x + 200f, y + tear + 200f);
+        assertEquals("moves after the tear update the carry", x + 200f - inRoot(view(desktop))[0],
+            (Float) fieldOf(view(desktop), "mCarryX"), 2f);
+        assertTrue(carryX != (Float) fieldOf(view(desktop), "mCarryX"));
+
+        touch(android.view.MotionEvent.ACTION_UP, t0, t0 + 64, x + 200f, y + tear + 200f);
+        idle();
+        assertFalse("the release dropped it and ended the mode", desktop.isNavigating());
+        assertEquals((Long) com.termux.app.tiling.navigation.NavigationDrop.NO_WINDOW,
+            (Long) fieldOf(view(desktop), "mCarried"));
+    }
+
     @Test public void aWindowDroppedOnAnotherWindowsTopHalfStandsAboveIt() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

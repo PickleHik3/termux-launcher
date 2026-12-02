@@ -802,6 +802,9 @@ final class TilingTabStrip {
                         long window = mTabs.get(mDownIndex).windowId;
                         mSliding = false;
                         mHeld = true;
+                        // The slide took the stream from the ancestors; the carry's moves and drop live in the
+                        // desktop, so it gets the stream back, as the pill's drag leaves it.
+                        if (mHost.getParent() != null) mHost.getParent().requestDisallowInterceptTouchEvent(false);
                         mListener.onTabHeld(window, ev.getRawX(), ev.getRawY());
                     } else {
                         mFingerX = ev.getX();
