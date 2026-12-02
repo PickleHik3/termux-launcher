@@ -365,6 +365,12 @@ final class DeckCarry implements DockFolderDeck {
         }
     };
 
+    /** Home's carry a pin can join, or null. */
+    @Nullable
+    private com.termux.app.launcher.widget.WidgetPaneController.DockPicks picks() {
+        return mHost.homeDockPicks();
+    }
+
     /**
      * Whether pin {@code index} can join the carry held on Home now (a second finger's tap, or
      * "Add to moving items"): an app pin, while a lifted icon is carried there.
@@ -372,8 +378,8 @@ final class DeckCarry implements DockFolderDeck {
     boolean canPickIntoHome(int index) {
         String key = mView.pinnedKey(index);
         return key != null && mView.pinnedFolderId(index) == null
-            && mView.pinnedEntry(index) != null && mHost.homeCarryPickOpen()
-            && !mHost.homeCarryPicked(key);
+            && mView.pinnedEntry(index) != null && picks() != null && picks().canPickFromDock()
+            && !picks().pickedFromDock(key);
     }
 
     /**
@@ -386,8 +392,10 @@ final class DeckCarry implements DockFolderDeck {
         String key = mView.pinnedKey(index);
         LauncherAppEntry entry = mView.pinnedEntry(index);
         if (key == null || entry == null || mView.pinnedFolderId(index) != null) return false;
-        if (mHost.homeCarryPicked(key)) return mHost.toggleHomeCarryPick(key, entry.appRef, null);
-        if (!mHost.homeCarryPickOpen()) return false;
+        com.termux.app.launcher.widget.WidgetPaneController.DockPicks picks = picks();
+        if (picks == null) return false;
+        if (picks.pickedFromDock(key)) return picks.toggleDockPick(key, entry.appRef, null);
+        if (!picks.canPickFromDock()) return false;
         ItemUndo.PutBack back = appPutBack(key);
         if (back == null) return false;
         String label = entry.label == null ? "" : entry.label;
@@ -405,7 +413,7 @@ final class DeckCarry implements DockFolderDeck {
                 @Override public void putBack() { back.putBack(); }
             };
         mView.setPinPicked(key, true);
-        if (mHost.toggleHomeCarryPick(key, entry.appRef, pick)) return true;
+        if (picks.toggleDockPick(key, entry.appRef, pick)) return true;
         mView.setPinPicked(key, false);
         return false;
     }

@@ -1509,6 +1509,36 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         void putBack();
     }
 
+    /** What the dock asks of Home's carry for a pin to join it ({@link #dockPicks}). */
+    public interface DockPicks {
+        boolean canPickFromDock();
+        boolean pickedFromDock(@NonNull String dockKey);
+        boolean toggleDockPick(@NonNull String dockKey,
+                               @NonNull com.termux.app.launcher.model.AppRef app,
+                               @Nullable DockPick pick);
+    }
+
+    private final DockPicks dockPickPort = new DockPicks() {
+        @Override public boolean canPickFromDock() {
+            return WidgetPaneController.this.canPickFromDock();
+        }
+
+        @Override public boolean pickedFromDock(@NonNull String dockKey) {
+            return WidgetPaneController.this.pickedFromDock(dockKey);
+        }
+
+        @Override public boolean toggleDockPick(@NonNull String dockKey,
+                                                @NonNull com.termux.app.launcher.model.AppRef app,
+                                                @Nullable DockPick pick) {
+            return WidgetPaneController.this.toggleDockPick(dockKey, app, pick);
+        }
+    };
+
+    /** Home's carry as the dock sees it, for a pin to join. */
+    @NonNull public DockPicks dockPicks() {
+        return dockPickPort;
+    }
+
     /** Whether a dock pin can join the carry held now: a lifted icon's carry on Home. */
     public boolean canPickFromDock() {
         return stackOpen() && iconLiftSession;

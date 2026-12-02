@@ -23574,19 +23574,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
 
-        @Override public boolean homeCarryPickOpen() {
-            return mWidgetPaneController != null && mWidgetPaneController.canPickFromDock();
-        }
-
-        @Override public boolean homeCarryPicked(@NonNull String key) {
-            return mWidgetPaneController != null && mWidgetPaneController.pickedFromDock(key);
-        }
-
-        @Override public boolean toggleHomeCarryPick(@NonNull String key,
-                @NonNull com.termux.app.launcher.model.AppRef app,
-                @Nullable com.termux.app.launcher.widget.WidgetPaneController.DockPick pick) {
-            return mWidgetPaneController != null
-                && mWidgetPaneController.toggleDockPick(key, app, pick);
+        @Nullable @Override
+        public com.termux.app.launcher.widget.WidgetPaneController.DockPicks homeDockPicks() {
+            return mWidgetPaneController == null ? null : mWidgetPaneController.dockPicks();
         }
 
         @Override public boolean placeOnHome(
