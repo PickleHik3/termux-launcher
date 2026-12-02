@@ -3999,6 +3999,53 @@ public class TilingDesktopTest {
         assertEquals(0, top.getPaddingBottom());
     }
 
+    @Test public void bottomTitleBarUpdatesExistingWindows() {
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        idle();
+        TilingDesktopView view = view(desktop);
+        TilingDesktopView.WindowFrame tile = frame(desktop, 1);
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        int bar = Math.round(view.titleBarPx());
+        assertEquals(bar, tile.getPaddingTop());
+        assertEquals(bar, ((android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams()).topMargin);
+
+        view.setTitleBarAtBottom(true);
+
+        assertTrue(tile.mTabBar.atBottom());
+        assertEquals("the tile's content inset swaps", 0, tile.getPaddingTop());
+        assertEquals(bar, tile.getPaddingBottom());
+        assertTrue("an existing Float's bar moves too", floating.mBar.atBottom());
+        android.widget.FrameLayout.LayoutParams content =
+            (android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams();
+        assertEquals(0, content.topMargin);
+        assertEquals(bar, content.bottomMargin);
+
+        view.setTitleBarAtBottom(false);
+
+        assertFalse(tile.mTabBar.atBottom());
+        assertEquals(bar, tile.getPaddingTop());
+        assertEquals(0, tile.getPaddingBottom());
+        assertFalse(floating.mBar.atBottom());
+        assertEquals(bar, ((android.widget.FrameLayout.LayoutParams) floating.mContent.getLayoutParams()).topMargin);
+    }
+
+    @Test public void aFloatsTitlebarShowsOnlyWhatRunsAndItsPin() {
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        assertEquals("no Maximise on a Float", 3, floating.mBar.controlCount());
+        assertTrue(floating.mBar.pinBox() == null);
+
+        assertTrue(desktop.toggleFrontPin());
+        idle();
+        assertTrue("pinning updates the same bar", floatFrame(desktop, 2).mBar.pinBox() != null);
+        assertTrue(desktop.toggleFrontPin());
+        idle();
+        assertTrue(floatFrame(desktop, 2).mBar.pinBox() == null);
+    }
+
     @Test public void aPillWearsTheAccentWhileItsCardIsOpen() {
         TilingDesktop desktop = twoRows();
         TilingDesktopView.WindowFrame top = frame(desktop, 1);

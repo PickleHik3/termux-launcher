@@ -44,7 +44,7 @@ import java.util.Objects;
 final class TilingTabStrip {
 
     /** What the bar asks of its window: the pill's buttons, a tab's Close, and Rename. */
-    enum Button { MINIMISE, MAXIMISE, FLOAT, CLOSE, CLOSE_TAB, RENAME }
+    enum Button { MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME }
 
     /** What a tap, a drag or a hold on the bar asks for. */
     interface Listener {
@@ -116,9 +116,24 @@ final class TilingTabStrip {
 
     /** The buttons the pill grows into, left to right. */
     static final Button[] PILL_BUTTONS = {Button.MINIMISE, Button.MAXIMISE, Button.FLOAT, Button.CLOSE};
+    /** A Workspace Float's: no Maximise (a Float is not maximised); its Float is "back to tiles". */
+    private static final Button[] FLOAT_BUTTONS = {Button.MINIMISE, Button.TILE, Button.CLOSE};
+    /** A Home float's: it cannot be tiled or maximised either. */
+    private static final Button[] HOME_FLOAT_BUTTONS = {Button.MINIMISE, Button.CLOSE};
+
+    /** The buttons a window's pill offers: only those that run ({@link TilingStack}'s rules). */
+    @NonNull
+    static Button[] actionsFor(boolean floating, boolean home) {
+        if (!floating) return PILL_BUTTONS;
+        return home ? HOME_FLOAT_BUTTONS : FLOAT_BUTTONS;
+    }
     /** A tab's Close pill. */
     private static final Button[] TAB_BUTTONS = {Button.CLOSE_TAB};
 
+    /** The time between steps of a row scrolled by a sliding finger, in ms. */
+    private static final long EDGE_SCROLL_MS = 16L;
+    /** The pin mark after a pinned Float's name, in dp. */
+    static final float PIN_DP = 10f;
     /** A tab's glyph, in dp. */
     static final float ICON_DP = 12f;
     /** The room between a glyph and its label, in dp. */
@@ -184,6 +199,14 @@ final class TilingTabStrip {
     private boolean mCardOpen;
     /** Whether the bar lies along the window's bottom edge. */
     private boolean mAtBottom;
+    /** What the pill offers: a tile's four by default, fewer for a Float. */
+    @NonNull private Button[] mActions = PILL_BUTTONS;
+    /** Whether the window is a pinned Float: a small pin follows its name. */
+    private boolean mPinned;
+    @Nullable private Drawable mPinMark;
+    private float mNameWidth;
+    @NonNull private TitleBar.Box mPinBox = new TitleBar.Box(0f, 0f, 0f, 0f);
+    private boolean mPinShown;
 
     // The look: the window's corner, px, and the bar's tint with its alpha.
     private float mCornerPx;
@@ -334,6 +357,29 @@ final class TilingTabStrip {
         mDownWindow = TilingStack.NO_WINDOW;
     }
 
+    /** The window is a Float ({@code floating}) of Home or not: its pill offers what runs. True when it changed. */
+    boolean setActions(boolean floating, boolean home) {
+        Button[] actions = actionsFor(floating, home);
+        if (actions == mActions) return false;
+        mActions = actions;
+        return true;
+    }
+
+    /** The window is pinned: a pin mark follows its name; true when that changed. */
+    boolean setPinned(boolean pinned) {
+        if (pinned == mPinned) return false;
+        mPinned = pinned;
+        mLaidWidth = -1;
+        return true;
+    }
+
+    /** The pin mark's box in the frame, px; null when the window is not pinned or the name leaves no room. */
+    @Nullable
+    TitleBar.Box pinBox() {
+        ensureLaidOut();
+        return mPinShown ? mPinBox : null;
+    }
+
     /** The frame gained or lost focus: the pill's colour follows. True when it changed. */
     boolean setFocused(boolean focused) {
         if (focused == mFocused) return false;
@@ -425,13 +471,24 @@ final class TilingTabStrip {
     /** A sole window's name: its icon and as much of its name as fits before the pill. */
     private void layOutName() {
         mName = null;
+        mPinShown = false;
         if (mTabs.isEmpty()) return;
         String name = mTabs.get(0).name.trim();
-        float room = mRoom - ICON_DP * mDensity - LABEL_GAP_DP * mDensity;
+        float pin = mPinned ? (PIN_DP + LABEL_GAP_DP) * mDensity : 0f;
+        float room = mRoom - ICON_DP * mDensity - LABEL_GAP_DP * mDensity - pin;
         if (name.isEmpty() || room <= 0f) return;
         String shown = mText.measureText(name) <= room ? name : TabLabels.end(name, room, mMeasure);
         if (shown.isEmpty() || shown.equals(TabLabels.ELLIPSIS)) return;
         mName = shown;
+        mNameWidth = mText.measureText(shown);
+        if (!mPinned) return;
+        // The pin follows the name, centred in the bar's height.
+        float size = PIN_DP * mDensity;
+        float left = mLead + ICON_DP * mDensity + LABEL_GAP_DP * mDensity + mNameWidth
+            + LABEL_GAP_DP * mDensity;
+        float top = mBar.centerY() - size / 2f;
+        mPinBox = new TitleBar.Box(left, top, left + size, top + size);
+        mPinShown = true;
     }
 
     /** What the bar shows by name now, for tests; null for none or for a tab group. */
@@ -492,6 +549,20 @@ final class TilingTabStrip {
         if (mName != null) {
             mText.setColor(mInk);
             canvas.drawText(mName, x, cy + mBaselineOffset, mText);
+        }
+        if (mPinShown) {
+            if (mPinMark == null) {
+                Drawable pin = ContextCompat.getDrawable(mHost.getContext(), R.drawable.ic_ms_push_pin);
+                if (pin != null) {
+                    mPinMark = pin.mutate();
+                    mPinMark.setTint(mInk);
+                }
+            }
+            if (mPinMark != null) {
+                mPinMark.setBounds(Math.round(mPinBox.left), Math.round(mPinBox.top), Math.round(mPinBox.right),
+                    Math.round(mPinBox.bottom));
+                mPinMark.draw(canvas);
+            }
         }
     }
 
@@ -791,7 +862,8 @@ final class TilingTabStrip {
         if (mEdgePosted || mFit == null) return;
         if (TitleBar.edgeScrollStepPx(mFingerX, mLead, mLead + mRoom, mDensity) == 0f) return;
         mEdgePosted = true;
-        mHost.postOnAnimation(mEdgeScroll);
+        // A finger holding at the row's end steps it every 16 ms until it lifts or moves away.
+        mHost.postDelayed(mEdgeScroll, EDGE_SCROLL_MS);
     }
 
     /** One step of that scroll; the tab stays under the finger. Package-private for tests. */
@@ -833,8 +905,8 @@ final class TilingTabStrip {
         ensureLaidOut();
         if (mTabs.isEmpty()) return;
         final long shown = mShown;
-        TitleBar.Box box = TitleBar.buttons(mLaidWidth, mBar, mPill, mDensity, mAtBottom);
-        buttons().show(box, PILL_BUTTONS, mMaximised, button -> {
+        TitleBar.Box box = TitleBar.buttons(mLaidWidth, mBar, mPill, mDensity, mAtBottom, mActions.length);
+        buttons().show(box, mPill, mActions, mMaximised, button -> {
             mHost.invalidate();
             press(shown, button, mPill);
         });
@@ -849,7 +921,7 @@ final class TilingTabStrip {
         float l = mLead + fit.lefts[index] - mScroll;
         TitleBar.Box box = TitleBar.closePill(l, l + fit.widths[index], mLaidWidth, mBar, mDensity, mAtBottom);
         final TitleBar.Box anchor = new TitleBar.Box(l, mBar.top, l + fit.widths[index], mBar.bottom);
-        buttons().show(box, TAB_BUTTONS, mMaximised, button -> press(window, Button.CLOSE, anchor));
+        buttons().show(box, anchor, TAB_BUTTONS, mMaximised, button -> press(window, Button.CLOSE, anchor));
     }
 
     /** A Float's press on its bar at frame x was a tap: the pill shows its buttons. True when it was the pill's. */
@@ -864,6 +936,11 @@ final class TilingTabStrip {
         if (partAt(frameX, mCursorHit) == ON_PILL || mTabs.isEmpty()) return false;
         press(mShown, Button.RENAME, mPill);
         return true;
+    }
+
+    /** The floating buttons go at once (the bar moved or left). */
+    void dismissButtons() {
+        if (mButtons != null) mButtons.dismiss();
     }
 
     /** Whether the pill's buttons or a tab's Close pill float off the bar now. */
@@ -943,12 +1020,12 @@ final class TilingTabStrip {
 
     /** The controls a screen reader finds on the pill: its four buttons. */
     int controlCount() {
-        return PILL_BUTTONS.length;
+        return mActions.length;
     }
 
     @NonNull
     Button control(int k) {
-        return PILL_BUTTONS[Math.max(0, Math.min(PILL_BUTTONS.length - 1, k))];
+        return mActions[Math.max(0, Math.min(mActions.length - 1, k))];
     }
 
     /** Tab {@code i}'s target in the frame: a sole window's name, or its tab clipped to the bar. */
@@ -971,7 +1048,7 @@ final class TilingTabStrip {
     void controlBounds(int k, @NonNull Rect out) {
         ensureLaidOut();
         TitleBar.Box box = mPillTouch;
-        float slot = box.width() / PILL_BUTTONS.length;
+        float slot = box.width() / mActions.length;
         float left = box.left + k * slot;
         out.set(Math.round(left), Math.round(box.top), Math.round(left + slot), Math.round(box.bottom));
     }

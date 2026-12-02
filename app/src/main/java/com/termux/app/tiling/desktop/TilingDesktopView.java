@@ -232,8 +232,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** What its titlebar shows: its window's name and kind, as a tile's bar would. */
         @NonNull final TilingTabStrip.Tab tab;
 
+        /** It stands on a Home page: its titlebar offers no Float. */
+        final boolean home;
+
         FloatSpec(long windowId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
                   boolean pinned, @NonNull TilingTabStrip.Tab tab) {
+            this(windowId, name, box, focused, pinned, tab, false);
+        }
+
+        FloatSpec(long windowId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
+                  boolean pinned, @NonNull TilingTabStrip.Tab tab, boolean home) {
+            this.home = home;
             this.windowId = windowId;
             this.tab = tab;
             this.name = name;
@@ -397,8 +406,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** Whether every window's titlebar lies along its bottom edge: the one place the look's choice is read. */
     boolean titleBarAtBottom() {
-        // titleBarAtBottom: wired after feat/terl-tile-look merges
-        return false;
+        return mTitleBarAtBottom;
+    }
+
+    private boolean mTitleBarAtBottom;
+
+    /**
+     * The titlebar's side changed: every window already standing (tiles, Workspace Floats, Home's
+     * and the pinned layer's) moves its bar, swaps its content's inset and opens its controls on
+     * the bar's other side. Called from {@link #setLook} with the look's choice.
+     */
+    void setTitleBarAtBottom(boolean atBottom) {
+        if (atBottom == mTitleBarAtBottom) return;
+        mTitleBarAtBottom = atBottom;
+        for (Page page : mPages.values()) {
+            for (WindowFrame frame : page.mFrames.values()) frame.titleBarMoved();
+            for (FloatFrame floating : page.mFloats.mFrames.values()) floating.titleBarMoved();
+        }
+        for (FloatFrame floating : mPinned.mFrames.values()) floating.titleBarMoved();
+        if (mHomeFloats != null) for (FloatFrame floating : mHomeFloats.mFrames.values()) floating.titleBarMoved();
     }
 
     /** The titlebar's height, px: the rows it takes from every window. */
@@ -418,6 +444,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** The windows' look (#423): every frame wears it now and as it is made. */
     void setLook(@NonNull WindowLook.Source look) {
         mLook = look;
+        // titleBarAtBottom: once WindowLook.Source has titleBarAtBottom() (feat/terl-tile-look), call
+        // setTitleBarAtBottom(look.titleBarAtBottom()) here, before the frames restyle.
         for (Page page : mPages.values()) {
             for (WindowFrame frame : page.mFrames.values()) frame.restyle();
             for (FloatFrame floating : page.mFloats.mFrames.values()) floating.restyle();
@@ -1095,6 +1123,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int dx = mTrackpadAt[0];
             int dy = mTrackpadAt[1];
             scene.floatStripPx = titleBarPx();
+            scene.floatStripAtBottom = titleBarAtBottom();
             scene.floatEdgePx = FLOAT_EDGE_DP * mDensity;
             scene.floatCornerPx = FLOAT_CORNER_DP * mDensity;
             Page front = mPages.get(Math.round(mPosition));
@@ -2369,7 +2398,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 WindowFrame frame = page.mFrames.get(p.windowId);
                 if (frame == null || !frame.hasTabBar() || sx < p.left || sx >= p.right) continue;
-                if (sy < p.top || sy >= p.top + frame.mTabBar.heightPx()) continue;
+                float barH = frame.mTabBar.heightPx();
+                float barTop = frame.mTabBar.atBottom() ? p.bottom - barH : p.top;
+                if (sy < barTop || sy >= barTop + barH) continue;
                 // The carried tab's own group: a reorder, unless the whole group is carried.
                 if (mCarryWhole && frame.mTabBar.holds(mCarried)) break;
                 slot = frame.mTabBar.insertionAt(sx - p.left);
@@ -3145,6 +3176,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mGlass.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
                 mLook.groundColour(com.google.android.material.color.MaterialColors.getColor(this,
                     com.google.android.material.R.attr.colorSurface, Color.BLACK)), mGlassAlpha));
+        }
+
+        /** The titlebar's side changed: the bar, the content's inset and the outline follow. */
+        void titleBarMoved() {
+            if (mTabBar == null || !mTabBar.setAtBottom(titleBarAtBottom())) return;
+            mTabBar.dismissButtons();
+            syncTerminalInset();
+            invalidateOutline();
+            invalidate();
         }
 
         /** Takes the look again: corners, rim, dim, and the ground. */
@@ -4028,6 +4068,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
         }
 
+        /** The titlebar's side changed: the bar and its content's margin swap sides, its controls open the other way. */
+        void titleBarMoved() {
+            boolean atBottom = titleBarAtBottom();
+            if (!mBar.setAtBottom(atBottom)) return;
+            mBar.dismissButtons();
+            int bar = Math.round(titleBarPx());
+            LayoutParams content = (LayoutParams) mContent.getLayoutParams();
+            content.topMargin = atBottom ? 0 : bar;
+            content.bottomMargin = atBottom ? bar : 0;
+            mContent.setLayoutParams(content);
+            mContent.invalidateOutline();
+            invalidate();
+        }
+
         /** Takes the look again: the Float's corners, rim, titlebar and its content's. */
         void restyle() {
             mRim.setCornerRadius(floatRadiusPx());
@@ -4060,6 +4114,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             boolean drawn = mBar.set(mBarTab, spec.windowId, false);
             drawn |= mBar.setFocused(spec.focused);
+            drawn |= mBar.setActions(true, spec.home);
+            drawn |= mBar.setPinned(spec.pinned);
             if (drawn) invalidate();
             if (getContentDescription() == null || !spec.name.contentEquals(getContentDescription()))
                 setContentDescription(spec.name);
@@ -4154,7 +4210,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mBar.takesTouch(x, y)) return DRAG_MOVE;
             // The rule the Workspace cursor reads too, so its shape tells what a press here does.
             switch (CursorTarget.floatPartAt(getWidth(), getHeight(), x, y, titleBarPx(),
-                FLOAT_EDGE_DP * mDensity, FLOAT_CORNER_DP * mDensity)) {
+                FLOAT_EDGE_DP * mDensity, FLOAT_CORNER_DP * mDensity, mBar.atBottom())) {
                 case FLOAT_CORNER:
                     return DRAG_RESIZE;
                 case FLOAT_EDGE:
@@ -4266,6 +4322,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mBar.draw(canvas);
             float w = getWidth();
             float h = getHeight();
+            // The sizing corner stands above a bottom bar, not on it.
+            if (mBar.atBottom()) h -= titleBarPx();
             float inset = 5f * mDensity;
             float a = 8f * mDensity;
             float b = 4f * mDensity;

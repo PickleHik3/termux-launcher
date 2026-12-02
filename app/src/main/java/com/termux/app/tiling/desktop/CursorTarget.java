@@ -55,6 +55,8 @@ final class CursorTarget {
         boolean[] gapSideways = new boolean[4];
         /** A Float's name strip height, edge band and sizing corner, in px. */
         float floatStripPx;
+        /** Whether the strip lies along a Float's bottom edge (the titlebar's side). */
+        boolean floatStripAtBottom;
         float floatEdgePx;
         float floatCornerPx;
 
@@ -161,9 +163,9 @@ final class CursorTarget {
             float b = f[i * 4 + 3];
             if (!inside(x, y, l, t, r, b)) continue;
             Part part = floatPartAt(r - l, b - t, x - l, y - t, scene.floatStripPx, scene.floatEdgePx,
-                scene.floatCornerPx);
-            // A Float's body is its content's: from the content's corner, under the strip.
-            float localY = part == Part.BODY ? y - t - scene.floatStripPx : y - t;
+                scene.floatCornerPx, scene.floatStripAtBottom);
+            // A Float's body is its content's: from the content's corner, under a top strip.
+            float localY = part == Part.BODY && !scene.floatStripAtBottom ? y - t - scene.floatStripPx : y - t;
             out.set(scene.floatIds[i], part, x - l, localY);
             return;
         }
@@ -199,9 +201,20 @@ final class CursorTarget {
     @NonNull
     static Part floatPartAt(float width, float height, float x, float y, float stripPx, float edgePx,
                             float cornerPx) {
-        if (x >= width - cornerPx && y >= height - cornerPx) return Part.FLOAT_CORNER;
-        if (y < stripPx) return Part.FLOAT_EDGE;
+        return floatPartAt(width, height, x, y, stripPx, edgePx, cornerPx, false);
+    }
+
+    /** As above, the name strip along the bottom edge when {@code stripAtBottom} (the titlebar's side). */
+    @NonNull
+    static Part floatPartAt(float width, float height, float x, float y, float stripPx, float edgePx,
+                            float cornerPx, boolean stripAtBottom) {
+        // The sizing corner is the bottom right of the content: above a bottom bar, which keeps its band.
+        float floor = stripAtBottom ? height - stripPx : height;
+        if (stripAtBottom && y >= floor) return Part.FLOAT_EDGE;
+        if (x >= width - cornerPx && y >= floor - cornerPx) return Part.FLOAT_CORNER;
+        if (!stripAtBottom && y < stripPx) return Part.FLOAT_EDGE;
         if (x < edgePx || x >= width - edgePx || y >= height - edgePx) return Part.FLOAT_EDGE;
+        if (stripAtBottom && y < edgePx) return Part.FLOAT_EDGE;
         return Part.BODY;
     }
 

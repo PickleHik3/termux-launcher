@@ -7,6 +7,8 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -43,10 +45,17 @@ final class WindowButtons {
         void onPress(@NonNull TilingTabStrip.Button button);
     }
 
+    /** The grow out of the pill and the shrink back into it, in ms. */
+    static final long GROW_MS = 150L;
+
     @NonNull private final View mOwner;
     @Nullable private PopupWindow mPopup;
-    @NonNull private final Runnable mIdle = this::dismiss;
+    @NonNull private final Runnable mIdle = this::dismissAnimated;
     private final int[] mAt = new int[2];
+    @Nullable private View mSlab;
+    @Nullable private View mRow;
+    @Nullable private float[] mGrow;
+    private boolean mClosing;
 
     WindowButtons(@NonNull View owner) {
         mOwner = owner;
@@ -57,11 +66,12 @@ final class WindowButtons {
     }
 
     /**
-     * Shows {@code buttons} at {@code box} (the owner's coordinates, px); {@code maximised} names
-     * Maximise as Restore. A press goes to {@code press} after the buttons go.
+     * Shows {@code buttons} at {@code box} (the owner's coordinates, px), grown out of {@code from}
+     * (the pill's box) in one short ease; {@code maximised} names Maximise as Restore. A press goes
+     * to {@code press} after the buttons go.
      */
-    void show(@NonNull TitleBar.Box box, @NonNull TilingTabStrip.Button[] buttons, boolean maximised,
-              @NonNull Press press) {
+    void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
+              boolean maximised, @NonNull Press press) {
         dismiss();
         Context context = mOwner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -122,12 +132,37 @@ final class WindowButtons {
         popup.setOnDismissListener(() -> {
             mOwner.removeCallbacks(mIdle);
             if (mPopup == popup) mPopup = null;
+            // However it went (a tap elsewhere, Back, idle, a press): the pill is drawn again, dim.
+            mOwner.invalidate();
         });
         mPopup = popup;
+        mSlab = slab;
+        mRow = row;
+        mGrow = TitleBar.growFrom(from, box);
+        mClosing = false;
         mOwner.getLocationInWindow(mAt);
         popup.showAtLocation(mOwner, Gravity.TOP | Gravity.START, mAt[0] + Math.round(box.left),
             mAt[1] + Math.round(box.top));
+        grow();
         restartIdle();
+    }
+
+    /** One short ease from the pill's box to the slab (its outline and bounds), the glyphs fading in after. */
+    private void grow() {
+        View slab = mSlab;
+        View row = mRow;
+        float[] g = mGrow;
+        if (slab == null || row == null || g == null) return;
+        slab.setPivotX(0f);
+        slab.setPivotY(0f);
+        slab.setScaleX(g[0]);
+        slab.setScaleY(g[1]);
+        slab.setTranslationX(g[2]);
+        slab.setTranslationY(g[3]);
+        row.setAlpha(0f);
+        slab.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setDuration(GROW_MS)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        row.animate().alpha(1f).setStartDelay(GROW_MS / 2).setDuration(GROW_MS / 2).start();
     }
 
     private void restartIdle() {
@@ -135,8 +170,33 @@ final class WindowButtons {
         mOwner.postDelayed(mIdle, IDLE_MS);
     }
 
+    /** The buttons shrink back into the pill, then go. */
+    void dismissAnimated() {
+        View slab = mSlab;
+        View row = mRow;
+        float[] g = mGrow;
+        if (!isShowing() || slab == null || row == null || g == null) {
+            dismiss();
+            return;
+        }
+        if (mClosing) return;
+        mClosing = true;
+        mOwner.removeCallbacks(mIdle);
+        row.animate().cancel();
+        row.animate().alpha(0f).setStartDelay(0L).setDuration(GROW_MS / 2).start();
+        slab.animate().cancel();
+        slab.animate().scaleX(g[0]).scaleY(g[1]).translationX(g[2]).translationY(g[3]).setDuration(GROW_MS)
+            .setInterpolator(new AccelerateInterpolator()).withEndAction(this::dismiss).start();
+    }
+
     void dismiss() {
         mOwner.removeCallbacks(mIdle);
+        if (mSlab != null) mSlab.animate().cancel();
+        if (mRow != null) mRow.animate().cancel();
+        mSlab = null;
+        mRow = null;
+        mGrow = null;
+        mClosing = false;
         PopupWindow popup = mPopup;
         mPopup = null;
         if (popup != null && popup.isShowing()) popup.dismiss();
@@ -148,6 +208,7 @@ final class WindowButtons {
             case MINIMISE: return R.drawable.ic_rl_minimise;
             case MAXIMISE: return R.drawable.ic_rl_maximise;
             case FLOAT: return R.drawable.ic_rl_float_window;
+            case TILE: return R.drawable.ic_rl_layout;
             case CLOSE:
             case CLOSE_TAB:
             default: return R.drawable.ic_rl_window_close;
@@ -160,6 +221,7 @@ final class WindowButtons {
             case MINIMISE: return R.string.tiling_header_minimise;
             case MAXIMISE: return maximised ? R.string.tiling_header_restore : R.string.tiling_header_maximise;
             case FLOAT: return R.string.tiling_header_float;
+            case TILE: return R.string.tiling_header_tile;
             case RENAME: return R.string.tiling_header_rename;
             case CLOSE_TAB: return R.string.tiling_header_close_tab;
             case CLOSE:

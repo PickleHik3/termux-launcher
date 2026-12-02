@@ -2576,6 +2576,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 toggleWindowMaximised(windowId);
                 break;
             case FLOAT:
+            case TILE:
                 // The window floats over its tiles, or a Float tiles again; Home's windows are all Floats.
                 if (focusWindow(windowId)) toggleFrontFloat();
                 break;
@@ -3419,12 +3420,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         boolean landing = level != PINNED_LEVEL && mResidency.isLanding(level);
         for (TilingWindow window : windows) {
             FloatGeometry.Box box = FloatGeometry.clamp(boxOf(window, room), room);
+            Place place = mStack.placeOf(window.id());
             boolean holds = mResidency.holdsWindow(window.id(), distance, landing);
             mResidency.note(window.id(), distance, landing, GlassResidency.Surface.FLOAT,
                 WindowResidency.effectAreaPx(box.width * mDensity, box.height * mDensity, margin), level, holds);
             if (!holds) continue;
             specs.add(new TilingDesktopView.FloatSpec(window.id(), tabName(window), box,
-                window.id() == focused, window.isPinned(), headerTab(window)));
+                window.id() == focused, window.isPinned(), headerTab(window), place != null && place.isHome()));
             shown.add(window.id());
         }
         return specs;

@@ -220,6 +220,75 @@ public class TilingTabStripLookTest {
         assertEquals(java.util.Collections.singletonList(14L), pressed);
     }
 
+    @Test public void floatTitleBarOnlyEnablesSupportedActions() {
+        TilingTabStrip.Button[] tile = TilingTabStrip.actionsFor(false, false);
+        assertEquals(4, tile.length);
+        TilingTabStrip.Button[] floating = TilingTabStrip.actionsFor(true, false);
+        assertEquals(java.util.Arrays.asList(TilingTabStrip.Button.MINIMISE, TilingTabStrip.Button.TILE,
+            TilingTabStrip.Button.CLOSE), java.util.Arrays.asList(floating));
+        TilingTabStrip.Button[] home = TilingTabStrip.actionsFor(true, true);
+        assertEquals(java.util.Arrays.asList(TilingTabStrip.Button.MINIMISE, TilingTabStrip.Button.CLOSE),
+            java.util.Arrays.asList(home));
+        assertEquals("a Float says it goes back to tiles", com.termux.R.string.tiling_header_tile,
+            WindowButtons.nameOf(TilingTabStrip.Button.TILE, false));
+
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("vim"), 1, false);
+        assertTrue(strip.setActions(true, false));
+        assertFalse(strip.setActions(true, false));
+        assertEquals(3, strip.controlCount());
+        for (int k = 0; k < strip.controlCount(); k++) {
+            assertTrue(strip.control(k) != TilingTabStrip.Button.MAXIMISE);
+        }
+        assertTrue(strip.setActions(true, true));
+        assertEquals(2, strip.controlCount());
+        assertTrue("fewer buttons, the slab shrinks",
+            TitleBar.buttonsWidthPx(2f, 2) < TitleBar.buttonsWidthPx(2f, 3)
+                && TitleBar.buttonsWidthPx(2f, 3) < TitleBar.buttonsWidthPx(2f, 4));
+    }
+
+    @Test public void pinnedFloatTitleBarShowsPinState() {
+        TilingTabStrip strip = laidOut(600);
+        strip.set(tabs("vim"), 1, false);
+        assertTrue(strip.pinBox() == null);
+        assertTrue(strip.setPinned(true));
+        assertFalse(strip.setPinned(true));
+        TitleBar.Box pin = strip.pinBox();
+        assertTrue("a pin follows the name", pin != null && pin.width() > 0f);
+        assertTrue("inside the bar, clear of the pill", pin.right <= strip.pillBox().left);
+        assertEquals("vim", strip.barName());
+        // Unpinning an existing Float takes the mark off again.
+        assertTrue(strip.setPinned(false));
+        assertTrue(strip.pinBox() == null);
+    }
+
+    @Test public void popupDismissRestoresUnfocusedPill() {
+        int[] drawn = {0};
+        View host = new View(ApplicationProvider.getApplicationContext()) {
+            @Override public void invalidate() {
+                drawn[0]++;
+                super.invalidate();
+            }
+        };
+        TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
+            @Override public void onTabPressed(long windowId) { }
+            @Override public void onTabHeld(long windowId, float rawX, float rawY) { }
+            @Override public void onGripHeld(long shownId, float rawX, float rawY) { }
+            @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
+                                           @NonNull Rect anchor) { }
+            @Override public void onTabMove(long windowId, int step) { }
+            @Override public void onTabDetach(long windowId) { }
+        }, 0xFFFFFFFF, 0xFF3366CC);
+        host.layout(0, 0, 400, 200);
+        strip.set(tabs("vim"), 1, false);
+        strip.showButtons();
+        assertTrue(strip.buttonsShowing());
+        drawn[0] = 0;
+        strip.dismissButtons();
+        assertFalse(strip.buttonsShowing());
+        assertTrue("the bar draws again, the pill dim", drawn[0] > 0);
+    }
+
     @Test public void theHairlineReadsAsBeforeAtFullGroundAndThinsBelowIt() {
         assertTrue(TilingTabStrip.edgeAlpha(0xD9) == 0x40);
         assertTrue("full opacity draws 0x40", TilingTabStrip.edgeAlpha(255) == 0x40);
