@@ -1,0 +1,58 @@
+# Terl glass sliders: what shipped overnight and what is left (2026-12-02)
+
+Research: `docs/research/terl-glass-sliders-2026-12-02.md`. Merged into `v2-redesign` at `6420b3915`
+after seven blind review rounds (the last passed with P3s only), the full unit suite and the contract
+tests. Checked on the emulator (tl16b) in three rounds; nothing seen on pong yet.
+
+## Shipped
+
+- One resolver (`look/TerlGlass`) answers every Terl glass: Look, Custom, Tint colour and amount,
+  Corners. The Tint now reaches windows (open ones restyle on a change) and the Dock's palette; the
+  material rim no longer follows a hidden v1 cell; the Dock's ink is measured again on a hue change.
+- The drawer (card, Apps | Categories switch, blur on both routes), the held-app category and
+  shortcut menus (opacity, tint, Corners) and Home widgets follow the Terl look (`chrome/SheetLook`).
+- Window header capsules follow Workspace Opacity (never below 60%) and Corners (4 dp minimum).
+- Under Terl the Appearance doors (AI tool, widget menu, launcherctl, Settings rows, palette) open
+  edit mode on the matching card, Home included. The Wallpaper doors are unchanged (see below).
+- "Dim behind windows" names the wallpaper dim row; Dock and Workspace keep their #482 names.
+- Stored-frame Terl glass is declared in the glass registry as Wallpaper.
+
+## Decisions taken overnight, to confirm
+
+1. **Wallpaper dim on Home** stays off (ADR 0031 §4); the row is labelled "Dim behind windows".
+2. **Margin does not inset the drawer or palette** yet (deferred; that layout was moving overnight).
+3. **Header capsules** follow Opacity and Corners but draw no blur of their own (they sit on the
+   window's blurred glass). At Opacity 100 they are now fully solid (were 85%).
+4. **With blur off** (Solid, Blur 0) menu plates fill with the Terl tint base, not M3's surface
+   container.
+5. **Windows at Blur 0** keep a flat surface colour without the Tint hue; the Dock, sheets and menus
+   take the hue. Say if Solid windows should carry the Tint.
+6. **The held-app app menu card** (`AppMenuCard`) is "no plate, no glass" by design, so the Look does
+   not change it. Say if it should become glass.
+7. **A dock folder's own tint** is re-mixed by the Terl Tint in its menu.
+
+## Owed
+
+- **A Terl-only wallpaper picker.** Under Terl the Wallpaper doors still open the v1 picker inside the
+  v1 editor; Back from it lands on v1's Global card, and the picker's Look and Icon pack shortcuts
+  open the v1 editor. Routing the doors through edit mode first made Back worse (review 3), so it
+  was reverted.
+- **Live refraction** for sheets and windows: branch `feat/glass-live-refraction` (40a70a0b8, cut
+  before the merge; rebase first). Measure frame time on pong with several windows and a sheet open
+  before merging.
+- **Home floats** keep the terminal glass's own blur, opacity and tint. Following the Workspace look
+  needs the pane style and the float's stored frame, not only the Live picture.
+- **The palette from every door**: after the palette rewrite, confirm under Terl it wears the sheets'
+  material whichever door opened it.
+- Edit mode's Keyboard Form row still offers Floating and Split under Terl.
+- P3s from review 7: rows of an unblurred menu plate are not clipped to a large Corners value;
+  about eight preference objects per held-app menu show; no test pins `SuggestionBarView.menuTheme`'s
+  Terl corners and tint or `WindowLookSettings.tintKey`.
+- Seen on the emulator, not glass: the terminal's welcome box redraws broken after a window resize
+  (tiled windows at Corners 0 too); the Global card switches the stage to Home, so a Look cannot be
+  judged against a window while editing; Done counted "save 3 changes" then "save 4 changes".
+
+## Pong
+
+Every look above is owed on pong: `project-docs/device-checks.md`, the "Terl glass sliders and
+doors" entries and the palette blur entry.
