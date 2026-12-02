@@ -65,7 +65,7 @@ public final class AppMenuCardView extends FrameLayout {
         glass = slab;
         addView(slab, 0, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        fadeRows(groups);
+        fadeRows(groups, AppMenuGeometry.JOIN_RADIUS_DP * getResources().getDisplayMetrics().density + 1f);
     }
 
     /** Whether the card wears the glass slab. */
@@ -73,14 +73,15 @@ public final class AppMenuCardView extends FrameLayout {
         return glass != null;
     }
 
-    private static void fadeRows(@NonNull ViewGroup parent) {
+    private static void fadeRows(@NonNull ViewGroup parent, float joinPx) {
         for (int i = 0; i < parent.getChildCount(); i++) {
             View child = parent.getChildAt(i);
             if (child.getBackground() instanceof AppMenuRowDrawable) {
                 child.getBackground().setAlpha(ROW_SHADE_ON_GLASS_ALPHA);
+                ((AppMenuRowDrawable) child.getBackground()).squareJoins(joinPx);
                 child.setElevation(0f);
             }
-            if (child instanceof ViewGroup) fadeRows((ViewGroup) child);
+            if (child instanceof ViewGroup) fadeRows((ViewGroup) child, joinPx);
         }
     }
 
