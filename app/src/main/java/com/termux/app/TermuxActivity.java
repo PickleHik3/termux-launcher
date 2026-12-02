@@ -23242,6 +23242,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return layoutMarginPx(com.termux.app.place.SeamDress.Surface.FRAME);
         }
 
+        @Override public float sheetSideGapPx() {
+            // Under Terl the one Margin sets the sheet's sides, never less than the Dock's air.
+            return terlSheetSideGapPx();
+        }
+
         @Override public float searchKeyboardCornerRadiusPx() {
             // The corners the terminal pane wears under both Styles (paneCornerRadiusDp).
             return layoutCornersPx(com.termux.app.place.SeamDress.Surface.FRAME);
@@ -40542,6 +40547,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private final int[] mControlBarAt = new int[2];
     /** The bar's place on screen as the palette in its glass reads it, every frame. */
     @NonNull private final int[] mBarOnScreenAt = new int[2];
+
+    /**
+     * Under Terl, the drawer sheet's side gap ({@link com.termux.app.launcher.drawer.SheetSideGap}):
+     * the one Margin, never less than the Dock's air beside the bar as it stands on screen; -1
+     * without the control bar. Read once per open frame, not per frame.
+     */
+    private float terlSheetSideGapPx() {
+        if (mControlBar == null) return -1f;
+        float air = 0f;
+        View bar = mControlBar.view();
+        if (bar != null && bar.isShown() && bar.getWidth() > 0) {
+            bar.getLocationOnScreen(mBarOnScreenAt);
+            air = com.termux.app.launcher.drawer.SheetSideGap.dockAirPx(
+                bar.getRootView().getWidth(), mBarOnScreenAt[0], mBarOnScreenAt[0] + bar.getWidth());
+        }
+        return com.termux.app.launcher.drawer.SheetSideGap.px(dpToPx(controlBarMarginDp()), air);
+    }
 
     /**
      * The control bar's ink (ADR 0029 section 9): the theme's, chosen on the face kept for the
