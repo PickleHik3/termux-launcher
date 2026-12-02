@@ -1246,8 +1246,8 @@ public final class AppDrawerContentView extends FrameLayout
         AppDrawerCapsuleLayout.Result capsule = r.capsule;
         mPill.setCapsule(capsule != null, capsule == null ? 0f : capsule.trailingReservePx(),
             capsule != null && capsule.foldKeepsSwitch);
-        // The field has the keyboard while it is up over the drawer: the capsule's accent ring.
-        mPill.setFocusOutline(capsule != null
+        // The field has the keyboard while it is up over the drawer: the magnifier takes the accent.
+        mPill.setFieldFocused(capsule != null
             && mKeyboardTopPx != AppDrawerCapsuleLayout.NO_KEYBOARD);
         mChromeResult = r;
         applyGridTop();

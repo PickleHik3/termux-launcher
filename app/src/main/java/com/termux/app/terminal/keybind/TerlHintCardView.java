@@ -401,7 +401,7 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
     static int familyWords(@NonNull TerlHintCard.Family family) {
         switch (family) {
             case TERMINAL: return R.string.terl_hints_terminal;
-            case NEW_LEFT: return R.string.terl_hints_new_left;
+            case NEW_BAY: return R.string.terl_hints_new_bay;
             case CLOSE: return R.string.terl_hints_close;
             case POP_OUT: return R.string.terl_hints_pop_out;
             case FOCUS: return R.string.terl_hints_focus;
@@ -416,13 +416,13 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
             case WIDTH_NUDGE: return R.string.terl_hints_width_nudge;
             case HEIGHT_NUDGE: return R.string.terl_hints_height_nudge;
             case FULL_WIDTH: return R.string.terl_hints_full_width;
-            case WINDOW_GO: return R.string.terl_hints_window_go;
             case GO: return R.string.terl_hints_go;
             case SEND: return R.string.terl_hints_send;
             case WORKSPACE_STEP: return R.string.terl_hints_workspace_step;
             case FLOAT: return R.string.terl_hints_float;
             case FULL_SCREEN: return R.string.terl_hints_full_screen;
             case TAB: return R.string.terl_hints_tab;
+            case AUTO_TILE: return R.string.terl_hints_auto_tile;
             case OVERVIEW: return R.string.terl_hints_overview;
             case SEARCH: return R.string.terl_hints_search;
             default: return R.string.terl_hints_edit_mode;

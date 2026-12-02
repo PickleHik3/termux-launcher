@@ -34,14 +34,14 @@ public final class TerlHintCard {
 
     /** The actions the card names in its own words; a tool outside them wears its registry title. */
     public enum Family {
-        TERMINAL(Group.OPEN_CLOSE), NEW_LEFT(Group.OPEN_CLOSE), CLOSE(Group.OPEN_CLOSE), POP_OUT(Group.OPEN_CLOSE),
-        FOCUS(Group.FOCUS), FOCUS_ENDS(Group.FOCUS), CENTRE(Group.FOCUS), WINDOW_GO(Group.FOCUS),
+        TERMINAL(Group.OPEN_CLOSE), NEW_BAY(Group.OPEN_CLOSE), CLOSE(Group.OPEN_CLOSE), POP_OUT(Group.OPEN_CLOSE),
+        FOCUS(Group.FOCUS), FOCUS_ENDS(Group.FOCUS), CENTRE(Group.FOCUS),
         MOVE(Group.MOVE), CONSUME(Group.MOVE),
         SPLIT(Group.RESIZE_SPLIT), SPLIT_OTHER(Group.RESIZE_SPLIT), WIDTH_NEXT(Group.RESIZE_SPLIT),
         WIDTH_PREVIOUS(Group.RESIZE_SPLIT), WIDTH_NUDGE(Group.RESIZE_SPLIT), HEIGHT_NUDGE(Group.RESIZE_SPLIT),
         FULL_WIDTH(Group.RESIZE_SPLIT),
         GO(Group.WORKSPACES), SEND(Group.WORKSPACES), WORKSPACE_STEP(Group.WORKSPACES),
-        FLOAT(Group.LAYOUT), FULL_SCREEN(Group.LAYOUT), TAB(Group.LAYOUT),
+        FLOAT(Group.LAYOUT), FULL_SCREEN(Group.LAYOUT), TAB(Group.LAYOUT), AUTO_TILE(Group.LAYOUT),
         OVERVIEW(Group.TOOLS), SEARCH(Group.TOOLS), EDIT_MODE(Group.TOOLS);
 
         @NonNull public final Group group;
@@ -146,7 +146,8 @@ public final class TerlHintCard {
     public static Family familyOf(@NonNull String toolName) {
         switch (toolName) {
             case LauncherToolRegistry.TOOL_WINDOW_NEW: return Family.TERMINAL;
-            case LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT: return Family.NEW_LEFT;
+            case LauncherToolRegistry.TOOL_WINDOW_NEW_BAY:
+            case LauncherToolRegistry.TOOL_WINDOW_NEW_LEFT: return Family.NEW_BAY;
             case LauncherToolRegistry.TOOL_WINDOW_CLOSE: return Family.CLOSE;
             case LauncherToolRegistry.TOOL_WINDOW_POP_OUT: return Family.POP_OUT;
             case LauncherToolRegistry.TOOL_WINDOW_PREVIOUS:
@@ -185,11 +186,12 @@ public final class TerlHintCard {
             case LauncherToolRegistry.TOOL_WINDOW_FLOAT: return Family.FLOAT;
             case LauncherToolRegistry.TOOL_WINDOW_FULLSCREEN: return Family.FULL_SCREEN;
             case LauncherToolRegistry.TOOL_WINDOW_TAB: return Family.TAB;
+            case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE: return Family.AUTO_TILE;
             case LauncherToolRegistry.TOOL_SESSION_BROWSER: return Family.OVERVIEW;
             case LauncherToolRegistry.TOOL_BAR_SEARCH: return Family.SEARCH;
             case LauncherToolRegistry.TOOL_EDIT_MODE_OPEN: return Family.EDIT_MODE;
             default:
-                if (toolName.startsWith(LauncherToolRegistry.TOOL_WINDOW_GO_PREFIX)) return Family.WINDOW_GO;
+                // window.go.N has no default chord, so no card row (the tools stay).
                 if (toolName.startsWith(LauncherToolRegistry.TOOL_WORKSPACE_GO_PREFIX)) return Family.GO;
                 if (toolName.startsWith(LauncherToolRegistry.TOOL_WINDOW_SEND_PREFIX)) return Family.SEND;
                 return null;

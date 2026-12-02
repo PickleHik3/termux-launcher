@@ -58,30 +58,6 @@ public class WorkspaceCapsuleTest {
         assertEquals(0, WorkspaceCapsule.firstPip(3, 2));
     }
 
-    // ---- corners
-
-    @Test
-    public void theCornerIsTheBarsLessTheInsetSoBothArcsShareACentre() {
-        assertEquals(14f, WorkspaceCapsule.innerRadiusPx(20f, 6f, 6f, 40f), EPS);
-        // Unequal insets: the nearer edge sets it.
-        assertEquals(16f, WorkspaceCapsule.innerRadiusPx(20f, 6f, 4f, 40f), EPS);
-    }
-
-    @Test
-    public void aRoundBarGivesACapsuleAndNeverPastHalfTheBreadth() {
-        // A 52 px bar at its full 26 px round: the 40 px capsule 6 in is a capsule (20).
-        assertEquals(20f, WorkspaceCapsule.innerRadiusPx(26f, 6f, 6f, 40f), EPS);
-        assertEquals(20f, WorkspaceCapsule.innerRadiusPx(100f, 6f, 6f, 40f), EPS);
-    }
-
-    @Test
-    public void aSquareOrSmallBarGivesNoNegativeCorner() {
-        assertEquals(0f, WorkspaceCapsule.innerRadiusPx(4f, 6f, 6f, 40f), EPS);
-        assertEquals(0f, WorkspaceCapsule.innerRadiusPx(0f, 6f, 6f, 40f), EPS);
-        // A short capsule clamps to half its breadth.
-        assertEquals(5f, WorkspaceCapsule.innerRadiusPx(20f, 2f, 2f, 10f), EPS);
-    }
-
     // ---- the capsule's layout
 
     @Test

@@ -34,6 +34,8 @@ final class PlaceDrawer {
     @Nullable private final Drawable mHomeIcon;
     @NonNull private final Map<WindowKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
+    /** The badge's corner, px; negative for a pill. */
+    private float mCornerPx = -1f;
 
     PlaceDrawer(@NonNull Context context, @NonNull BarDrawKit kit, @NonNull RectF badge,
                 @Nullable Drawable homeIcon, @NonNull Map<WindowKind, Drawable> kindIcons,
@@ -74,6 +76,11 @@ final class PlaceDrawer {
         return label;
     }
 
+    /** The badge's corner, px; negative for a pill (the rail's). */
+    void setCornerPx(float cornerPx) {
+        mCornerPx = cornerPx;
+    }
+
     /**
      * The place badge: its number, icon and name in the bar's ink, on a backing away from the ink
      * ({@link PlacePill}) under the accent's tint, so they read whatever the pill stands on (pong
@@ -81,7 +88,8 @@ final class PlaceDrawer {
      */
     void drawBadge(@NonNull Canvas canvas, @NonNull ControlBarRows rows, int placeBacking) {
         if (mBadge.isEmpty()) return;
-        float corner = Math.min(mBadge.width(), mBadge.height()) / 2f;
+        float half = Math.min(mBadge.width(), mBadge.height()) / 2f;
+        float corner = mCornerPx < 0f ? half : Math.min(mCornerPx, half);
         mKit.capsule.drawFill(canvas, mBadge, corner, placeBacking);
         mFill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
         canvas.drawRoundRect(mBadge, corner, corner, mFill);

@@ -1823,7 +1823,7 @@ public final class TerminalActionDispatcher {
                 }
 
                 case LauncherToolRegistry.TOOL_WORKSPACE_LAYOUT_TOGGLE:
-                    return error(409, "not_applicable", "Only a Workspace of the tiling desktop has a layout to switch");
+                    return error(409, "not_applicable", "Only a Workspace of the tiling desktop has Auto tile");
                 // The tiling desktop runs these two (#421); here it changed nothing, or is off.
                 case LauncherToolRegistry.TOOL_WINDOW_FLOAT:
                     return error(409, "not_applicable",

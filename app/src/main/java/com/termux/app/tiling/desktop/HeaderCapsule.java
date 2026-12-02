@@ -1,5 +1,6 @@
 package com.termux.app.tiling.desktop;
 
+import com.termux.app.chrome.ConcentricCorner;
 import com.termux.app.look.TerlGlass;
 
 /**
@@ -9,7 +10,7 @@ import com.termux.app.look.TerlGlass;
  */
 final class HeaderCapsule {
     /** The least a capsule's corner is, in dp. */
-    static final float MIN_RADIUS_DP = 4f;
+    static final float MIN_RADIUS_DP = ConcentricCorner.MIN_RADIUS_DP;
 
     private HeaderCapsule() {}
 
@@ -18,8 +19,7 @@ final class HeaderCapsule {
      * the capsule's height.
      */
     static float radiusPx(float windowCornerPx, float padPx, float capsuleHeightPx, float density) {
-        float r = Math.max(windowCornerPx - padPx, MIN_RADIUS_DP * density);
-        return Math.min(r, Math.max(0f, capsuleHeightPx / 2f));
+        return ConcentricCorner.radiusPx(windowCornerPx, padPx, capsuleHeightPx, density);
     }
 
     /** A capsule's ground alpha (0..255) for the Windows Opacity, floored like a sheet's. */

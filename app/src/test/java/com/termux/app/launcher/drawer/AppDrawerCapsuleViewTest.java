@@ -146,7 +146,7 @@ public class AppDrawerCapsuleViewTest {
         layout();
         AppDrawerSearchPillView pill = content.getSearchPill();
         assertEquals(keyboardTop - edge, pill.getBottom());
-        assertTrue(pill.isFocusOutlineShown());
+        assertTrue(pill.isFieldFocused());
         assertEquals("the grid never runs under the keyboard", keyboardTop,
             content.getGrid().getBottom());
         assertTrue("its last row rests above the capsule", content.getGrid().getBottom()
@@ -155,7 +155,7 @@ public class AppDrawerCapsuleViewTest {
         content.setKeyboardTopPx(AppDrawerCapsuleLayout.NO_KEYBOARD);
         layout();
         assertEquals(HEIGHT - edge, pill.getBottom());
-        assertFalse(pill.isFocusOutlineShown());
+        assertFalse(pill.isFieldFocused());
     }
 
     @Test public void offTheSheetTheStackedSwitchIsBack() {

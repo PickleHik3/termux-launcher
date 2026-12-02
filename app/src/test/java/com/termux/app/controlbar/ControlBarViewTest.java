@@ -1271,4 +1271,19 @@ public class ControlBarViewTest {
         }
         System.out.println(out);
     }
+
+    @Test public void theWorkspacesCapsuleStandsAsFarFromTheSideAsFromTheTop() {
+        // The place zone is the Workspaces capsule here: one gap to both edges of its corner.
+        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        assertTrue(badge.top > 0f);
+        assertEquals(badge.top, badge.left, 0.5f);
+    }
+
+    @Test public void aLineEndingInToolsKeepsTheSidePad() {
+        float[] out = new float[1 + 4 * 64];
+        int n = view.stateRects(out);
+        float right = 0f;
+        for (int i = 0; i < n; i++) right = Math.max(right, out[1 + i * 4 + 2]);
+        assertEquals(388f - ControlBarView.SIDE_PAD_DP, right, 0.5f);
+    }
 }

@@ -5,6 +5,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 
 import androidx.annotation.NonNull;
+import com.termux.app.chrome.ConcentricCorner;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
@@ -81,6 +82,9 @@ final class WorkspaceCapsuleDrawer {
     boolean ellipsisAt(float x, float y) {
         return !ellipsis.isEmpty() && ellipsis.contains(x, y);
     }
+
+    private float mCapsuleCorner;
+    private float mPlateCorner;
 
     boolean shown() {
         return !capsule.isEmpty();
@@ -165,26 +169,29 @@ final class WorkspaceCapsuleDrawer {
         else out.set(alongFrom, acrossFrom, alongTo, acrossTo);
     }
 
-    /** The capsule's corner for a bar whose own corner is {@code barRadiusPx}: concentric with it. */
-    float capsuleRadius(float barRadiusPx) {
+    /**
+     * Takes the corner concentric with the bar's {@code barCornerPx} (the nearer edge's gap sets
+     * it) and the plate's with the capsule's; true when either moved.
+     */
+    boolean followCorner(float barCornerPx, float density) {
         float across = mRail ? capsule.width() : capsule.height();
-        return WorkspaceCapsule.innerRadiusPx(barRadiusPx, mInsetAlong, mInsetAcross, across);
-    }
-
-    /** The plate's corner: concentric with the capsule's. */
-    float plateRadius(float barRadiusPx) {
-        float across = mRail ? plate.width() : plate.height();
-        return WorkspaceCapsule.innerRadiusPx(capsuleRadius(barRadiusPx), mPlateInset, mPlateInset, across);
+        float plateAcross = mRail ? plate.width() : plate.height();
+        float outer = ConcentricCorner.radiusPx(barCornerPx, Math.min(mInsetAlong, mInsetAcross), across, density);
+        float inner = ConcentricCorner.radiusPx(outer, mPlateInset, plateAcross, density);
+        boolean changed = outer != mCapsuleCorner || inner != mPlateCorner;
+        mCapsuleCorner = outer;
+        mPlateCorner = inner;
+        return changed;
     }
 
     /**
      * The capsule, its plate and its numbers, under the pips: the capsule in the bar's capsule
      * glass, the plate in {@code placeBacking} under the accent's tint (the place badge's look).
      */
-    void draw(@NonNull Canvas canvas, float barRadiusPx, int placeBacking) {
+    void draw(@NonNull Canvas canvas, int placeBacking) {
         if (capsule.isEmpty()) return;
         float density = mKit.density;
-        float outer = capsuleRadius(barRadiusPx);
+        float outer = mCapsuleCorner;
         mKit.capsule.draw(canvas, capsule, outer, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
         Paint fill = mKit.fill;
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
@@ -199,7 +206,7 @@ final class WorkspaceCapsuleDrawer {
             else canvas.drawRect(cell.left - hair / 2f, cell.top, cell.left + hair / 2f, cell.bottom, fill);
         }
         if (!plate.isEmpty()) {
-            float corner = plateRadius(barRadiusPx);
+            float corner = mPlateCorner;
             mKit.capsule.drawFill(canvas, plate, corner, placeBacking);
             fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
             canvas.drawRoundRect(plate, corner, corner, fill);

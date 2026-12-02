@@ -6,6 +6,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
+import com.termux.app.chrome.ConcentricCorner;
 
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.WindowKind;
@@ -125,14 +126,29 @@ final class FoldTabDrawer {
         return "+" + hidden;
     }
 
+    private float mCorner;
+
+    /**
+     * Takes the tabs' corner concentric with the bar's {@code barCornerPx} (the nearer edge's gap
+     * sets it); true when it moved.
+     */
+    boolean followCorner(float barCornerPx, float density) {
+        float across = 0f;
+        if (!cells.isEmpty()) across = mRail ? cells.get(0).width() : cells.get(0).height();
+        else if (!more.isEmpty()) across = mRail ? more.width() : more.height();
+        float corner = ConcentricCorner.radiusPx(barCornerPx, Math.min(mInsetAlong, mInsetAcross), across, density);
+        boolean changed = corner != mCorner;
+        mCorner = corner;
+        return changed;
+    }
+
     /** The tabs: each a capsule of the bar's glass, concentric with the bar's corner. */
-    void draw(@NonNull Canvas canvas, float barRadiusPx) {
+    void draw(@NonNull Canvas canvas) {
         float density = mKit.density;
         Paint text = mKit.text;
         for (int i = 0; i < cells.size(); i++) {
             RectF cell = cells.get(i);
-            float across = mRail ? cell.width() : cell.height();
-            float corner = WorkspaceCapsule.innerRadiusPx(barRadiusPx, mInsetAlong, mInsetAcross, across);
+            float corner = mCorner;
             mKit.capsule.draw(canvas, cell, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
             ControlBarFront.FoldTab tab = mTabs.get(i);
             String label = mLabels.get(i);
@@ -160,8 +176,7 @@ final class FoldTabDrawer {
             }
         }
         if (!more.isEmpty()) {
-            float across = mRail ? more.width() : more.height();
-            float corner = WorkspaceCapsule.innerRadiusPx(barRadiusPx, mInsetAlong, mInsetAcross, across);
+            float corner = mCorner;
             mKit.capsule.draw(canvas, more, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
             String label = moreLabel(hidden);
             text.setColor(mKit.ink);

@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
  * bar's start holding every Workspace that exists, in number order. The one in front stands
  * expanded on a lit plate: its number, then its window pips (at most {@link #MOST_PIPS}, then
  * "+n"); every other Workspace is its number alone. The capsule's corners are concentric with the
- * bar's ({@link #innerRadiusPx}), and the plate's with the capsule's.
+ * bar's ({@link com.termux.app.chrome.ConcentricCorner}), and the plate's with the capsule's.
  *
  * <p>Positions run along the capsule's line from its start, x along a row and y down the rail, so
  * one answer serves both. Worked out when the rows or the bar's size change, never per draw.</p>
@@ -38,22 +38,6 @@ public final class WorkspaceCapsule {
         int shown = shownPips(windows);
         if (shown <= 0 || lit < shown) return 0;
         return Math.min(windows - shown, lit - shown + 1);
-    }
-
-    /**
-     * A corner nested in another: the inner radius is the outer's less the inset between them,
-     * so both arcs share one centre. With unequal insets along and across, the nearer edge sets
-     * it. Never negative (no concave corner) and never past a capsule's half its breadth.
-     *
-     * @param outerPx the outer shape's corner radius
-     * @param insetAlongPx the room between the outer edge and this one along the line
-     * @param insetAcrossPx the room between them across the line
-     * @param acrossPx this shape's breadth across the line
-     */
-    public static float innerRadiusPx(float outerPx, float insetAlongPx, float insetAcrossPx, float acrossPx) {
-        float inset = Math.max(0f, Math.min(insetAlongPx, insetAcrossPx));
-        float radius = Math.max(0f, outerPx - inset);
-        return Math.min(radius, Math.max(0f, acrossPx) / 2f);
     }
 
     /** Where the capsule's parts stand, from its start along its line. */

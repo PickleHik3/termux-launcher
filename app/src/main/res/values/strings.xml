@@ -2837,7 +2837,7 @@
     <string name="tool_window_move_up">Move window up a Workspace</string>
     <string name="tool_window_move_down">Move window down a Workspace</string>
     <string name="tool_window_tab">Tab with neighbour</string>
-    <string name="tool_window_new_left">New window to the left</string>
+    <string name="tool_window_new_bay">New full-screen window</string>
     <string name="tool_window_split">New window here</string>
     <string name="tool_window_split_other">Split window the other way</string>
     <string name="tool_window_consume_left">Join or leave column, left</string>
@@ -2857,7 +2857,7 @@
     <string name="tool_window_centre">Centre column</string>
     <string name="tool_window_focus_first">First column</string>
     <string name="tool_window_focus_last">Last column</string>
-    <string name="tool_workspace_layout_toggle">Switch layout</string>
+    <string name="tool_workspace_layout_toggle">Auto tile</string>
     <string name="tool_bar_search">Search</string>
     <string name="tool_edit_mode_open">Edit mode</string>
     <!-- The Terl key's hint card: its header names the held leader ("Terl +", "Ctrl+Alt +"). -->
@@ -2870,7 +2870,8 @@
     <string name="terl_hints_group_layout">Layout</string>
     <string name="terl_hints_group_tools">Tools</string>
     <string name="terl_hints_terminal">New window</string>
-    <string name="terl_hints_new_left">New window left</string>
+    <string name="terl_hints_new_bay">New full-screen window</string>
+    <string name="terl_hints_auto_tile">Auto tile</string>
     <string name="terl_hints_split">Split</string>
     <string name="terl_hints_split_other">Split the other way</string>
     <string name="terl_hints_pop_out">Pop out</string>
@@ -2883,7 +2884,6 @@
     <string name="terl_hints_height_nudge">Shorter / taller</string>
     <string name="terl_hints_full_width">Full width</string>
     <string name="terl_hints_workspace_step">Workspace above / below</string>
-    <string name="terl_hints_window_go">Window</string>
     <string name="terl_hints_close">Close</string>
     <string name="terl_hints_focus">Focus</string>
     <string name="terl_hints_move">Move</string>
@@ -2945,6 +2945,7 @@
     <string name="tool_workspace_go_9">Go to Workspace 9</string>
     <string name="tool_workspace_go_10">Go to Workspace 10</string>
     <string name="tool_window_send_9">Send window to Workspace 9</string>
+    <string name="tool_window_send_10">Send window to Workspace 10</string>
     <string name="tool_window_move_left">Move window left</string>
     <string name="tool_window_move_right">Move window right</string>
     <string name="tool_pane_consume">Consume next window into this pane</string>
