@@ -149,7 +149,7 @@ public class WindowButtonsTest {
             b -> pressed[0]++);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         assertTrue(buttons.isShowing());
-        View slot = popupOf(buttons).slotForTest();
+        View slot = (View) popupOf(buttons).getContentView().getParent();
         tap(sheets, slot.getX() + slot.getWidth() / 2f, slot.getY() + slot.getHeight() / 2f);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         assertEquals("the tap reached the Close button", 1, pressed[0]);
@@ -166,7 +166,7 @@ public class WindowButtonsTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         LayerPopupWindow popup = popupOf(buttons);
         org.junit.Assert.assertNull("only the rounded glass draws", popup.getBackground());
-        org.junit.Assert.assertNull("no square under the glass", popup.slotForTest().getBackground());
+        org.junit.Assert.assertNull("no square under the glass", ((View) popup.getContentView().getParent()).getBackground());
     }
 
     @Test
@@ -189,13 +189,56 @@ public class WindowButtonsTest {
             TilingTabStrip.Button.MAXIMISE, TilingTabStrip.Button.FLOAT, TilingTabStrip.Button.CLOSE},
             false, b -> { });
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
-        View slot = popupOf(buttons).slotForTest();
+        View slot = (View) popupOf(buttons).getContentView().getParent();
         int[] at = new int[2];
         sheets.getLocationInWindow(at);
         float left = slot.getX() + at[0];
         assertTrue("left edge on screen: " + left, left >= 0f);
         assertTrue("right edge on screen", left + slot.getWidth() <= 720f);
-        assertEquals(0, WindowButtons.fitLeft(-40, 40, 720));
-        assertEquals(680, WindowButtons.fitLeft(700, 40, 720));
+        assertEquals(0, WindowButtons.fitLeft(-40, 40, 0, 720));
+        assertEquals(680, WindowButtons.fitLeft(700, 40, 0, 720));
+        assertEquals("a host that starts right of zero", 100, WindowButtons.fitLeft(20, 40, 100, 500));
+    }
+
+    @Test
+    public void growStartsFromTheBoxTheSlabReallyFills() throws Exception {
+        layered(-300, 300);
+        float density = activity.getResources().getDisplayMetrics().density;
+        TitleBar.Box bar = new TitleBar.Box(0f, 0f, 500f, 24f * density);
+        TitleBar.Box pill = new TitleBar.Box(100f, 2f, 190f, 22f * density);
+        TitleBar.Box box = TitleBar.buttons(500f, bar, pill, density, false, 4);
+        WindowButtons buttons = new WindowButtons(owner);
+        buttons.show(box, pill, new TilingTabStrip.Button[] {TilingTabStrip.Button.MINIMISE,
+            TilingTabStrip.Button.MAXIMISE, TilingTabStrip.Button.FLOAT, TilingTabStrip.Button.CLOSE},
+            false, b -> { });
+        java.lang.reflect.Field f = WindowButtons.class.getDeclaredField("mGrow");
+        f.setAccessible(true);
+        float[] grow = (float[]) f.get(buttons);
+        View slot = (View) popupOf(buttons).getContentView().getParent();
+        // The slab's left in the owner's coordinates (the owner stands at -300, the sheets at 0).
+        float left = slot.getTranslationX() + 300f;
+        float[] expected = TitleBar.growFrom(pill, new TitleBar.Box(left, box.top,
+            left + WindowButtons.rowWidthPx(density, 4), box.top + box.height()));
+        assertEquals(expected[0], grow[0], 0.01f);
+        assertEquals(expected[2], grow[2], 1.5f);
+    }
+
+    @Test
+    public void plainPopupStillShowsAndDismissesWithoutTerl() throws Exception {
+        activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        View plainOwner = new View(activity);
+        root.addView(plainOwner, new FrameLayout.LayoutParams(500, 200));
+        activity.setContentView(root, new ViewGroup.LayoutParams(720, 1280));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        float density = activity.getResources().getDisplayMetrics().density;
+        TitleBar.Box bar = new TitleBar.Box(0f, 0f, 500f, 24f * density);
+        TitleBar.Box box = TitleBar.closePill(100f, 300f, 500f, bar, density, false);
+        WindowButtons buttons = new WindowButtons(plainOwner);
+        buttons.show(box, bar, new TilingTabStrip.Button[] {TilingTabStrip.Button.CLOSE_TAB}, false, b -> { });
+        assertTrue(buttons.isShowing());
+        buttons.dismiss();
+        org.junit.Assert.assertFalse(buttons.isShowing());
+        org.junit.Assert.assertFalse(buttons.holdsContent());
     }
 }

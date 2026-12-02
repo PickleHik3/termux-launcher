@@ -52,6 +52,7 @@ final class WindowButtons {
     @Nullable private PopupWindow mPopup;
     @NonNull private final Runnable mIdle = this::dismissAnimated;
     private final int[] mAt = new int[2];
+    private final int[] mBounds = new int[2];
     @Nullable private View mSlab;
     @Nullable private View mRow;
     @Nullable private float[] mGrow;
@@ -138,8 +139,8 @@ final class WindowButtons {
             ViewGroup.LayoutParams.MATCH_PARENT));
         PopupWindow popup = layered ? new LayerPopupWindow(mOwner, slab, width, height)
             : new PopupWindow(slab, width, height, true);
-        // Only the rounded glass draws: the theme's popup background is a square behind it.
-        popup.setBackgroundDrawable(null);
+        // Only the rounded glass draws: a layer popup takes the theme's popup background, a square behind it.
+        if (layered) popup.setBackgroundDrawable(null);
         popup.setFocusable(true);
         popup.setOutsideTouchable(true);
         popup.setOnDismissListener(() -> {
@@ -160,14 +161,33 @@ final class WindowButtons {
         mPopup = popup;
         mSlab = slab;
         mRow = row;
-        mGrow = TitleBar.growFrom(from, box);
         mClosing = false;
-        mOwner.getLocationInWindow(mAt);
-        View window = mOwner.getRootView();
-        int viewport = window != null && window.getWidth() > 0 ? window.getWidth()
-            : context.getResources().getDisplayMetrics().widthPixels;
-        popup.showAtLocation(mOwner, POPUP_GRAVITY, fitLeft(mAt[0] + Math.round(box.left), width, viewport),
-            mAt[1] + Math.round(box.top));
+        // The slab stays inside the host that places it: the layer host (window coordinates) for a
+        // layer popup, else the window on the screen (a plain popup places in screen coordinates).
+        ViewGroup host = layered
+            ? WindowLayers.host(mOwner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
+        int viewportLeft;
+        int viewport;
+        if (host != null) {
+            mOwner.getLocationInWindow(mAt);
+            host.getLocationInWindow(mBounds);
+            viewportLeft = mBounds[0];
+            viewport = host.getWidth();
+        } else {
+            mOwner.getLocationOnScreen(mAt);
+            mOwner.getRootView().getLocationOnScreen(mBounds);
+            viewportLeft = mBounds[0];
+            viewport = mOwner.getRootView().getWidth();
+        }
+        if (viewport <= 0) {
+            viewportLeft = 0;
+            viewport = context.getResources().getDisplayMetrics().widthPixels;
+        }
+        int x = fitLeft(mAt[0] + Math.round(box.left), width, viewportLeft, viewport);
+        // Grow and shrink run between the pill and the box the slab really fills.
+        float left = x - mAt[0];
+        mGrow = TitleBar.growFrom(from, new TitleBar.Box(left, box.top, left + width, box.top + height));
+        popup.showAtLocation(mOwner, POPUP_GRAVITY, x, mAt[1] + Math.round(box.top));
         grow();
         restartIdle();
     }
@@ -183,9 +203,12 @@ final class WindowButtons {
         return n * size + (n - 1) * gap;
     }
 
-    /** {@code left} of a slab {@code width} wide moved inside a viewport {@code viewport} wide (it wins over the left when too wide). */
-    static int fitLeft(int left, int width, int viewport) {
-        return Math.max(0, Math.min(left, viewport - width));
+    /**
+     * {@code left} of a slab {@code width} wide moved inside the viewport that starts at
+     * {@code viewportLeft} and is {@code viewportWidth} wide (the viewport's left wins when the slab is too wide).
+     */
+    static int fitLeft(int left, int width, int viewportLeft, int viewportWidth) {
+        return Math.max(viewportLeft, Math.min(left, viewportLeft + viewportWidth - width));
     }
 
     /** One short ease from the pill's box to the slab (its outline and bounds), the glyphs fading in after. */

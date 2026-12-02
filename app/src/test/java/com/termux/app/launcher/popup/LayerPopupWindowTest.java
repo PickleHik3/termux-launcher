@@ -107,6 +107,17 @@ public class LayerPopupWindowTest {
     }
 
     @Test
+    public void theOrderIsFixedWhenThePopupShows() {
+        LayerPopupWindow popup = shown(200, 120);
+        View later = new View(activity);
+        sheets.addView(later, new FrameLayout.LayoutParams(720, 1280));
+
+        View frame = (View) popup.slotForTest().getParent();
+        assertTrue("a view added after the show stands over the popup",
+            sheets.indexOfChild(later) > sheets.indexOfChild(frame));
+    }
+
+    @Test
     public void theRenameChipStaysOverAPopupWhenItIsLast() {
         View chip = new View(activity);
         chip.setId(R.id.terminal_rename_chip_host);

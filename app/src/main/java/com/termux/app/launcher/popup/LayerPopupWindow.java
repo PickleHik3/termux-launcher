@@ -108,7 +108,7 @@ public final class LayerPopupWindow extends PopupWindow {
     /** The card's holder in the layer, for tests. */
     @VisibleForTesting
     @NonNull
-    public View slotForTest() {
+    View slotForTest() {
         return mSlot;
     }
 
@@ -231,7 +231,8 @@ public final class LayerPopupWindow extends PopupWindow {
     /**
      * Where a popup joins its layer: on top of everything there (-1, appended), except that the
      * rename chip, when it is the last child, stays over the popup (a rename started in the popup
-     * stands over it). A view added after the chip (Overview) is below the popup.
+     * stands over it). A view added after the chip (Overview) is below the popup. The order is
+     * fixed when the popup shows: a view added to the layer later stands over it.
      */
     static int insertIndex(@NonNull ViewGroup host) {
         View chip = host.findViewById(R.id.terminal_rename_chip_host);
