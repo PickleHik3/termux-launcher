@@ -315,7 +315,7 @@ public final class AppDrawerContentView extends FrameLayout
             }
 
             @Override public float cardCornerRadiusPx() {
-                return mCardCornerRadiusPx;
+                return Math.max(0f, mCardCornerRadiusPx);
             }
 
             @Nullable @Override
@@ -332,7 +332,8 @@ public final class AppDrawerContentView extends FrameLayout
     @Nullable private com.termux.app.launcher.widget.WidgetGridSizePopup mGridSizePopup;
     /** Edit mode, owned here: one value for the whole drawer, never stored. */
     @NonNull private AppDrawerEditModel mEditModel = AppDrawerEditModel.OFF;
-    private float mCardCornerRadiusPx;
+    /** The drawer card's corner, px; -1 until the drawer is first dressed. */
+    private float mCardCornerRadiusPx = -1f;
     /** True only inside {@link #cancelContentTouch}: that cancel is the content's, not the corner tab's. */
     private boolean mCancellingContent;
     @Nullable private LauncherAppDataProvider mProvider;
@@ -4101,7 +4102,18 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** The drawer card's corner radius, for the corner tab's own corner. */
     public void setCardCornerRadiusPx(float radiusPx) {
-        mCardCornerRadiusPx = Math.max(0f, radiusPx);
+        float next = Math.max(0f, radiusPx);
+        if (mCardCornerRadiusPx == next) return;
+        mCardCornerRadiusPx = next;
+        // The search capsule, its switch and its clear button are concentric with the card.
+        mPill.setSheetCornerPx(next);
+        mSectionSwitch.setSheetCornerPx(next);
+        mClearButton.setSheetCornerPx(next);
+        // The glass slab under the capsule is cut to the capsule's corner: dress it again.
+        if (mSearchGlass != null) {
+            mSwitchGlassKey = null;
+            applySwitchGlass();
+        }
     }
 
     /** What dresses the corner tab: the terminal panes' own style and border, as the panes pass them. */
@@ -4152,7 +4164,7 @@ public final class AppDrawerContentView extends FrameLayout
         @Override public void getOutline(View view, android.graphics.Outline out) {
             float right = mSearchGlassRight < 0f ? view.getWidth() : mSearchGlassRight;
             out.setRoundRect(Math.round(mSearchGlassLeft), 0, Math.round(right), view.getHeight(),
-                view.getHeight() / 2f);
+                mPill.resolveRadiusPx());
         }
     };
 
@@ -4281,8 +4293,10 @@ public final class AppDrawerContentView extends FrameLayout
             mSearchGlass = glass;
         }
         AppDrawerChromeLayout.Result chrome = mChromeResult;
-        float radius = AppDrawerSectionSwitchGlass.radiusPx(chrome != null ? chrome.searchHeightPx
-            : Math.round(AppDrawerSearchPillView.HEIGHT_DP * mDensity));
+        int searchHeight = chrome != null ? chrome.searchHeightPx
+            : Math.round(AppDrawerSearchPillView.HEIGHT_DP * mDensity);
+        float radius = mCardCornerRadiusPx < 0f ? searchHeight * 0.5f
+            : AppDrawerCapsuleLayout.capsuleRadiusPx(mCardCornerRadiusPx, searchHeight, mDensity);
         boolean shown = com.termux.app.wall.pageswitch.PageBarGlass.dress(getContext(), look,
             this, glass, radius, com.termux.app.wall.pageswitch.PageBarGlassStyle.CONCAVE);
         mPill.setGlassShown(shown);
