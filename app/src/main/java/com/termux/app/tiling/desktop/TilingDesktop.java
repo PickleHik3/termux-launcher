@@ -1957,6 +1957,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        withdrawRowActions();
         mPictures.release();
         if (sLive == this) sLive = null;
         mHandler.removeCallbacksAndMessages(null);
@@ -2429,6 +2430,83 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             return;
         }
         if (mStack.focusWindow(windowId)) focusChanged();
+    }
+
+    // ---- the row swipe (spec terl-tiling-rework decision 5) ----------------------------------------
+
+    /**
+     * Whether tile {@code windowId} of the Workspace in front is a terminal that gives a sideways
+     * drag away ({@link com.termux.app.terminal.TerminalBodySwipe#yieldsSideways}): no selection, no
+     * program tracking the mouse or asking for touch reports, not in mouse mode. A Linux app's
+     * window, the Display and the Assistant keep their own swipes.
+     */
+    @Override
+    public boolean terminalGivesSwipe(long windowId) {
+        if (mDestroyed || !isWorkspaceInFront()) return false;
+        TilingWindow window = mStack.window(windowId);
+        if (window == null || window.kind() != WindowKind.SHELL || window.isFloat()) return false;
+        TerminalPaneController panes = mHost.panes();
+        TerminalView view = panes == null ? null : panes.getViewForSession(shellOf(windowId));
+        if (view == null) return false;
+        com.termux.terminal.TerminalEmulator emulator = view.mEmulator;
+        return com.termux.app.terminal.TerminalBodySwipe.yieldsSideways(false, view.isSelectingText(),
+            emulator != null && emulator.isMouseTrackingActive(),
+            emulator != null && emulator.isTouchReportsMode(), view.isTouchMouseMode());
+    }
+
+    @Override
+    public void onTerminalSwipe(long windowId, int step) {
+        stepBay(windowId, step);
+    }
+
+    /**
+     * The row moves one bay {@code step} (-1 left, 1 right) from tile {@code fromId}'s and the
+     * window focused last there takes focus ({@link Bays#bayStep}); the row scrolls to it as for
+     * any focus. False past the first or last bay, or for a window outside the bays.
+     */
+    public boolean stepBay(long fromId, int step) {
+        if (mDestroyed || !isWorkspaceInFront()) return false;
+        TilingWorkspace workspace = mStack.workspace(currentLevel());
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        long to = state == null ? Bays.NONE : Bays.bayStep(state, fromId, step);
+        return to != Bays.NONE && focusWindow(to);
+    }
+
+    /**
+     * Next and Previous window as a screen reader's actions on a tile's terminal: the row swipe
+     * without a swipe. Given once per terminal view, withdrawn when its window floats and when the
+     * desktop goes. The window is read from the view's shell when the action runs, so a view that
+     * shows another shell since steps from that shell's window.
+     */
+    private void offerRowActions(@Nullable TerminalView view) {
+        if (view == null || mRowActionViews.containsKey(view)) return;
+        int next = ViewCompat.addAccessibilityAction(view,
+            view.getContext().getString(R.string.tool_window_next), (v, args) -> rowActionStep(v, 1));
+        int previous = ViewCompat.addAccessibilityAction(view,
+            view.getContext().getString(R.string.tool_window_previous), (v, args) -> rowActionStep(v, -1));
+        mRowActionViews.put(view, new int[] {next, previous});
+    }
+
+    private boolean rowActionStep(@NonNull View view, int step) {
+        TerminalSession shell = view instanceof TerminalView ? ((TerminalView) view).getCurrentSession() : null;
+        long id = shell == null ? TilingStack.NO_WINDOW : windowOfShell(shell);
+        return id != TilingStack.NO_WINDOW && stepBay(id, step);
+    }
+
+    /** The terminal views given row actions, and the actions' ids. */
+    @NonNull private final java.util.WeakHashMap<TerminalView, int[]> mRowActionViews = new java.util.WeakHashMap<>();
+
+    private void withdrawRowActions(@Nullable TerminalView view) {
+        int[] ids = view == null ? null : mRowActionViews.remove(view);
+        if (ids == null) return;
+        for (int id : ids) if (id != View.NO_ID) ViewCompat.removeAccessibilityAction(view, id);
+    }
+
+    private void withdrawRowActions() {
+        for (Map.Entry<TerminalView, int[]> entry : mRowActionViews.entrySet()) {
+            for (int id : entry.getValue()) if (id != View.NO_ID) ViewCompat.removeAccessibilityAction(entry.getKey(), id);
+        }
+        mRowActionViews.clear();
     }
 
     @Override
@@ -3854,6 +3932,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 hosted = panes.openHostedFloat(shell, hostedId);
             }
             panes.attachHostedFloat(hosted, frame);
+            TerminalView rowView = panes.getViewForSession(shellOf(id));
+            if (window.isFloat()) withdrawRowActions(rowView);
+            else offerRowActions(rowView);
         }
         if (changed) scheduleSave();
     }

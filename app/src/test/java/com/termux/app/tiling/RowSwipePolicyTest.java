@@ -1,0 +1,75 @@
+package com.termux.app.tiling;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+/** The row swipe on a terminal (spec terl-tiling-rework decision 5): what it claims and what it steps. */
+public class RowSwipePolicyTest {
+
+    private static final float SLOP = 8f;
+    private static final long LONG_PRESS = 400L;
+    private static final float COMMIT = 64f;
+    private static final float FLING = 400f;
+
+    private static RowSwipePolicy.Start start(float dx, float dy) {
+        return RowSwipePolicy.start(dx, dy, 50L, 1, SLOP, LONG_PRESS);
+    }
+
+    @Test
+    public void aFingerInsideTheSlopWaits() {
+        assertEquals(RowSwipePolicy.Start.WAIT, start(5f, 5f));
+        assertEquals(RowSwipePolicy.Start.WAIT, start(0f, 0f));
+    }
+
+    @Test
+    public void aClearlySidewaysStartClaims() {
+        assertEquals(RowSwipePolicy.Start.CLAIM, start(12f, 0f));
+        assertEquals(RowSwipePolicy.Start.CLAIM, start(-12f, 3f));
+        // Exactly 1.5 times as far across as down still claims.
+        assertEquals(RowSwipePolicy.Start.CLAIM, start(15f, 10f));
+    }
+
+    @Test
+    public void aScrollThatDriftsStaysTheTerminals() {
+        assertEquals(RowSwipePolicy.Start.YIELD, start(0f, 12f));
+        assertEquals(RowSwipePolicy.Start.YIELD, start(10f, 10f));
+        assertEquals(RowSwipePolicy.Start.YIELD, start(14f, -10f));
+    }
+
+    @Test
+    public void aSecondFingerIsAPinch() {
+        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(20f, 0f, 50L, 2, SLOP, LONG_PRESS));
+        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(0f, 0f, 50L, 2, SLOP, LONG_PRESS));
+    }
+
+    @Test
+    public void aStillFingerAtTheLongPressIsTheSelections() {
+        assertEquals(RowSwipePolicy.Start.YIELD, RowSwipePolicy.start(2f, 0f, LONG_PRESS, 1, SLOP, LONG_PRESS));
+        assertEquals(RowSwipePolicy.Start.WAIT, RowSwipePolicy.start(2f, 0f, LONG_PRESS - 1, 1, SLOP, LONG_PRESS));
+    }
+
+    @Test
+    public void aFingerGoingLeftStepsToTheBayOnTheRight() {
+        assertEquals(1, RowSwipePolicy.release(-80f, 0f, COMMIT, FLING));
+        assertEquals(-1, RowSwipePolicy.release(80f, 0f, COMMIT, FLING));
+    }
+
+    @Test
+    public void aShortSlowSwipeStepsNothing() {
+        assertEquals(0, RowSwipePolicy.release(-40f, -100f, COMMIT, FLING));
+        assertEquals(0, RowSwipePolicy.release(0f, -1000f, COMMIT, FLING));
+    }
+
+    @Test
+    public void aFlickStepsHoweverShort() {
+        assertEquals(1, RowSwipePolicy.release(-20f, -FLING, COMMIT, FLING));
+        assertEquals(-1, RowSwipePolicy.release(20f, 900f, COMMIT, FLING));
+    }
+
+    @Test
+    public void aFlickBackAgainstTheTravelStepsNothing() {
+        assertEquals(0, RowSwipePolicy.release(-100f, 600f, COMMIT, FLING));
+        assertEquals(0, RowSwipePolicy.release(100f, -600f, COMMIT, FLING));
+    }
+}
