@@ -62,6 +62,10 @@ public class ControlBarDeckCarryTest {
             @Override public void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
                 heard.add("end " + (canceled ? "cancel" : "release"));
             }
+            @Override public boolean onPinAction(int index, int action) {
+                heard.add("action " + index + " " + action);
+                return true;
+            }
             @Override public boolean onDeckInsert(@NonNull AppRef app, int at) {
                 heard.add("insert " + app.packageName + " at " + at);
                 return true;
@@ -177,5 +181,88 @@ public class ControlBarDeckCarryTest {
         view.beginLift(2);
         assertEquals(-1, view.releaseLifted(rawX(slotX(2, 0.5f)), rawY(deck().iconCentreY)));
         view.endDeckCarry();
+    }
+
+    /** A two-finger event: the carrying finger (id 0) at ({@code x0}, {@code y}), the other (id 1) at {@code x1}. */
+    private void touch2(int action, float x0, float x1, float y, long at) {
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            props[i] = new MotionEvent.PointerProperties();
+            props[i].id = i;
+            props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            coords[i] = new MotionEvent.PointerCoords();
+            coords[i].x = i == 0 ? x0 : x1;
+            coords[i].y = y;
+        }
+        view.onTouchEvent(MotionEvent.obtain(t, t + at, action, 2, props, coords, 0, 0, 1f, 1f, 0, 0,
+            0, 0));
+    }
+
+    private static int pointer(int action, int index) {
+        return action | (index << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+    }
+
+    @Test public void aSecondFingersSwipeTurnsTheDeckUnderACarriedPin() {
+        assertTrue(deck().pages > 1);
+        holdIcon(1);
+        float y = deck().iconCentreY;
+        float x = slotX(1, 0.5f);
+        touch(MotionEvent.ACTION_MOVE, x + 60f, y, 700L);
+        touch2(pointer(MotionEvent.ACTION_POINTER_DOWN, 1), x + 60f, 300f, y, 720L);
+        touch2(MotionEvent.ACTION_MOVE, x + 60f, 200f, y, 740L);
+        touch2(pointer(MotionEvent.ACTION_POINTER_UP, 1), x + 60f, 100f, y, 760L);
+        assertEquals(1, view.appPage());
+        assertEquals(Arrays.asList("held 1", "lift 1", "carry"), heard);
+        touch(MotionEvent.ACTION_UP, x + 60f, y, 800L);
+        assertEquals(Arrays.asList("held 1", "lift 1", "carry", "end release"), heard);
+    }
+
+    @Test public void theCarryingFingerLiftingFirstLetsThePinGo() {
+        holdIcon(1);
+        float y = deck().iconCentreY;
+        float x = slotX(1, 0.5f);
+        touch(MotionEvent.ACTION_MOVE, x + 60f, y, 700L);
+        touch2(pointer(MotionEvent.ACTION_POINTER_DOWN, 1), x + 60f, 300f, y, 720L);
+        touch2(pointer(MotionEvent.ACTION_POINTER_UP, 0), x + 60f, 300f, y, 740L);
+        assertEquals(Arrays.asList("held 1", "lift 1", "end release"), heard);
+        // The finger left behind does nothing: no tap, no page swipe.
+        touch(MotionEvent.ACTION_MOVE, 100f, y, 760L);
+        touch(MotionEvent.ACTION_UP, 100f, y, 780L);
+        assertEquals(Arrays.asList("held 1", "lift 1", "end release"), heard);
+        assertEquals(0, view.appPage());
+    }
+
+    private List<CharSequence> actionLabels(int id) {
+        androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.obtain();
+        view.populateMarkNodeForTest(id, node);
+        List<CharSequence> labels = new ArrayList<>();
+        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat a
+                : node.getActionList()) {
+            if (a.getId() >= ControlBarView.PIN_ACTION_BASE) labels.add(a.getLabel());
+        }
+        return labels;
+    }
+
+    /** These pins have no catalogue entry, so Home has nothing to take: no Move to Home. */
+    @Test public void eachPinOffersTheMovesADragMakes() {
+        assertEquals(Arrays.asList("Move right", "Remove from dock"),
+            actionLabels(ControlBarView.APP_BASE));
+        assertEquals(Arrays.asList("Move left", "Move right", "Remove from dock"),
+            actionLabels(ControlBarView.APP_BASE + 1));
+    }
+
+    @Test public void aPinsActionGoesThroughTheDeck() {
+        assertTrue(view.performNodeActionForTest(ControlBarView.APP_BASE + 1,
+            ControlBarView.PIN_ACTION_BASE + ControlBarView.Listener.PIN_MOVE_LEFT));
+        assertTrue(view.performNodeActionForTest(ControlBarView.APP_BASE + 2,
+            ControlBarView.PIN_ACTION_BASE + ControlBarView.Listener.PIN_REMOVE));
+        assertEquals(Arrays.asList("action 1 0", "action 2 3"), heard);
+    }
+
+    @Test public void theRunsNextAppsCellIsNoNodeWhileEveryPinFits() {
+        assertTrue(view.runMoreCell().isEmpty());
+        assertEquals(null, view.labelOf(ControlBarView.RUN_MORE_NODE));
     }
 }

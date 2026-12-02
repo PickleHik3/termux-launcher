@@ -11,6 +11,7 @@ import com.termux.R;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherFolderMutator;
+import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
@@ -37,10 +38,13 @@ import java.util.UUID;
  * deck; onto Remove, or let go where nothing takes it, it leaves the deck with an Undo; onto
  * Uninstall the system asks. A dock folder's tile lifts and moves the same way (onto Home it becomes
  * a Home folder), and an app rested on a pin and let go there goes into it as a folder
- * ({@link DeckPins#merge}). Every change is written into the dock's one pin store
+ * ({@link DeckPins#merge}). An app dragged out of a dock folder's popup carries on here the same
+ * way ({@link DockFolderDeck}): onto the deck or a pin it leaves the folder, onto Home it moves there,
+ * onto Remove it leaves with an Undo, and let go where nothing takes it, it stays in the folder.
+ * Every change is written into the dock's one pin store
  * ({@link LauncherConfigRepository}) through {@link DeckPins}, and the bar reads it back at once.
  */
-final class DeckCarry {
+final class DeckCarry implements DockFolderDeck {
 
     @NonNull private final ControlBarView mView;
     @NonNull private DeckHost mHost = DeckHost.NONE;
@@ -58,6 +62,8 @@ final class DeckCarry {
     private boolean mBackOnDeck;
     /** Home was following the icon when it was let go: a refusal there is Home's to explain. */
     private boolean mHomeHad;
+    /** The dock folder the carried app was dragged out of, or null for a pin lifted off the deck. */
+    @Nullable private String mMemberFolder;
 
     DeckCarry(@NonNull ControlBarView view, @NonNull Runnable refresh) {
         mView = view;
@@ -166,6 +172,7 @@ final class DeckCarry {
     }
 
     private void clear() {
+        mMemberFolder = null;
         mCarry = null;
         mDrop = null;
         mLifted = null;
@@ -191,6 +198,12 @@ final class DeckCarry {
         }
 
         @Override public boolean dropOnDock(float rawX, float rawY) {
+            if (mMemberFolder != null) {
+                // Out of a folder: the deck takes it as an app carried in (insert, merge), which
+                // takes it out of the folder there.
+                AppRef member = mLiftedApp;
+                return member != null && mView.dockDrop().dropApp(member, rawX, rawY);
+            }
             int to = mView.releaseLifted(rawX, rawY);
             int into = mView.liftedMergeTarget();
             AppRef app = mLiftedApp;
@@ -215,6 +228,13 @@ final class DeckCarry {
         }
 
         @Override public void onTarget(@NonNull HomeDropTargets.Target target) {
+            String folder = mMemberFolder;
+            AppRef member = mLiftedApp;
+            if (folder != null && member != null) {
+                if (target == HomeDropTargets.Target.UNINSTALL) mHost.requestUninstall(member);
+                else takeOut(folder, member, true);
+                return;
+            }
             String lifted = mLifted;
             if (lifted == null) return;
             AppRef app = mLiftedApp;
@@ -227,13 +247,21 @@ final class DeckCarry {
 
         @Override public void onPlacedOnHome() {
             // Moved, not copied: it leaves the deck, and a move takes no Undo.
+            String folder = mMemberFolder;
+            AppRef member = mLiftedApp;
+            if (folder != null && member != null) {
+                takeOut(folder, member, false);
+                return;
+            }
             String lifted = mLifted;
             if (lifted != null) unpin(lifted, false);
         }
 
         @Override public void onReturned() {
             // Let go where nothing took it: off the deck, with an Undo. A cancel, a release back
-            // on the deck and a page of Home with no room (Home says so) keep the pin.
+            // on the deck and a page of Home with no room (Home says so) keep the pin. An app out
+            // of a folder was never taken out of it: it is back in its slot.
+            if (mMemberFolder != null) return;
             String lifted = mLifted;
             if (lifted != null && !mCanceled && !mBackOnDeck && !mHomeHad) unpin(lifted, true);
         }
@@ -247,6 +275,135 @@ final class DeckCarry {
             return mHost.liftReducedMotion();
         }
     };
+
+    /**
+     * A screen reader's action on pin {@code index} ({@link ControlBarView.Listener#onPinAction}),
+     * through the same writes a drag makes: a step left or right along the pins, onto Home (an app;
+     * a move, no Undo), or off the deck with an Undo. True when it was done.
+     */
+    boolean pinAction(int index, int action) {
+        String key = mView.pinnedKey(index);
+        if (key == null) return false;
+        switch (action) {
+            case ControlBarView.Listener.PIN_MOVE_LEFT:
+                return move(index, index - 1);
+            case ControlBarView.Listener.PIN_MOVE_RIGHT:
+                return move(index, index + 1);
+            case ControlBarView.Listener.PIN_MOVE_HOME: {
+                LauncherAppEntry entry = mView.pinnedEntry(index);
+                if (entry == null || mView.pinnedFolderId(index) != null) return false;
+                if (!mHost.placeOnHome(entry)) return false;
+                unpin(key, false);
+                return true;
+            }
+            case ControlBarView.Listener.PIN_REMOVE:
+                unpin(key, true);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // ---- an app in a dock folder's popup -----------------------------------------------------------
+
+    @Override
+    public void reorder(@NonNull String folderId, @NonNull AppRef app, int to) {
+        LauncherConfigRepository store = store();
+        List<PinnedItem> stored = store.loadPinnedItems();
+        if (!DeckPins.moveInFolder(stored, folderId, app.stableId(), to)) return;
+        store.savePinnedItems(stored);
+        mRefresh.run();
+    }
+
+    @Override
+    public void delete(@NonNull String folderId) {
+        unpin(DeckPins.folderKey(folderId), true);
+    }
+
+    @Override
+    public boolean liftOut(@NonNull String folderId, @NonNull AppRef app, @NonNull String label,
+                           @NonNull Drawable picture, int sizePx, float dx, float dy, float rawX,
+                           float rawY) {
+        if (mCarry != null) end(rawX, rawY, true);
+        Context context = mView.getContext();
+        HomeAppDrop drop = new HomeAppDrop(app, label, picture, sizePx);
+        mHost.dismissAppMenu();
+        List<HomeDropTargets.Target> targets = LiftDropPolicy.targetsFor(LiftDropPolicy.Item.DOCK_APP,
+            LiftOverlay.canUninstall(context, app));
+        IconCarry carry = new IconCarry(mView, LiftDropPolicy.Item.DOCK_APP, drop, targets, mCarryHost);
+        mCarry = carry;
+        mDrop = drop;
+        mLifted = null;
+        mLiftedApp = app;
+        mMemberFolder = folderId;
+        mSource = -1;
+        mCanceled = false;
+        mBackOnDeck = false;
+        mHomeHad = false;
+        if (!carry.begin(picture, sizePx, dx, dy, rawX, rawY)) {
+            clear();
+            mView.endDeckCarry();
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void carry(float rawX, float rawY) {
+        move(rawX, rawY);
+    }
+
+    @Override
+    public void drop(float rawX, float rawY, boolean canceled) {
+        end(rawX, rawY, canceled);
+    }
+
+    /**
+     * App {@code app}, carried out of folder {@code folderId}, let go on the deck at {@code at}: it
+     * leaves the folder for that place (a folder left with one app dissolves into it, in place).
+     */
+    private boolean outOfFolder(@NonNull String folderId, @NonNull AppRef app,
+                                @NonNull List<String> shown, int at) {
+        LauncherConfigRepository store = store();
+        List<PinnedItem> stored = store.loadPinnedItems();
+        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
+        if (folder == null) return false;
+        int index = DeckPins.storeIndex(stored, shown, at);
+        if (LauncherFolderMutator.moveFolderAppToTopLevel(stored, folder, app.stableId(), index)
+                != LauncherFolderMutator.AppendResult.APPLIED) return false;
+        store.savePinnedItems(stored);
+        mRefresh.run();
+        return true;
+    }
+
+    /**
+     * Takes {@code app} out of dock folder {@code folderId} (put on Home, or onto Remove), offering
+     * it back into the folder at its slot when {@code undo}.
+     */
+    private void takeOut(@NonNull String folderId, @NonNull AppRef app, boolean undo) {
+        LauncherConfigRepository store = store();
+        List<PinnedItem> stored = store.loadPinnedItems();
+        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
+        if (folder == null) return;
+        PinnedFolderItem before = DeckPins.snapshot(folder);
+        int folderIndex = DeckPins.indexOf(stored, DeckPins.folderKey(folderId));
+        int memberIndex = DeckPins.memberIndex(folder, app.stableId());
+        PinnedAppItem member = DeckPins.takeFromFolder(stored, folderId, app.stableId());
+        if (member == null) return;
+        store.savePinnedItems(stored);
+        mRefresh.run();
+        if (!undo) return;
+        Context context = mView.getContext();
+        AppNotice.undoable(context, context.getString(R.string.dock_item_removed),
+            context.getString(R.string.home_item_removed_undo_hint), () -> {
+                LauncherConfigRepository again = store();
+                List<PinnedItem> now = again.loadPinnedItems();
+                if (!DeckPins.putBack(now, before, folderIndex, member, memberIndex)) return;
+                again.savePinnedItems(now);
+                mRefresh.run();
+            }, HomeItemUndo.HOLD_MS, R.drawable.ic_rl_delete);
+    }
+
 
     // ---- the pin store ---------------------------------------------------------------------------
 
@@ -275,6 +432,8 @@ final class DeckCarry {
     boolean insert(@NonNull AppRef app, int at) {
         List<String> shown = shownIds();
         if (shown == null) return false;
+        String folder = mMemberFolder;
+        if (folder != null) return outOfFolder(folder, app, shown, at);
         AppRef ref = app;
         if (ref.activityName == null || ref.activityName.isEmpty()) {
             LauncherAppEntry entry = LauncherAppDataProvider.getInstance(mView.getContext()).findByRef(app);
@@ -300,6 +459,9 @@ final class DeckCarry {
         String target = mView.pinnedKey(into);
         if (target == null) return false;
         Context context = mView.getContext();
+        String folder = mMemberFolder;
+        // Rested on its own folder: it stays where it was.
+        if (folder != null && target.equals(DeckPins.folderKey(folder))) return false;
         AppRef ref = app;
         if (ref.activityName == null || ref.activityName.isEmpty()) {
             LauncherAppEntry entry = LauncherAppDataProvider.getInstance(context).findByRef(app);
@@ -307,8 +469,13 @@ final class DeckCarry {
         }
         LauncherConfigRepository store = store();
         List<PinnedItem> stored = store.loadPinnedItems();
+        PinnedAppItem pin = new PinnedAppItem(ref);
+        if (folder != null) {
+            pin = DeckPins.takeFromFolder(stored, folder, app.stableId());
+            if (pin == null) return false;
+        }
         LauncherFolderMutator.AppendResult result = DeckPins.merge(stored, target,
-            new PinnedAppItem(ref), UUID.randomUUID().toString(),
+            pin, UUID.randomUUID().toString(),
             context.getString(R.string.home_folder_default_name));
         if (result == LauncherFolderMutator.AppendResult.CAPACITY) {
             AppNotice.show(context, R.string.folder_capacity_reached, false);

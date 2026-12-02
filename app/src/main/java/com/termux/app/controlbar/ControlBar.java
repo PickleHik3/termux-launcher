@@ -1089,7 +1089,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             // A dock folder's tile: its apps in a popup over the tile.
             android.graphics.Rect cell = new android.graphics.Rect();
             if (mView.pinnedCell(index, cell)) {
-                mDeckHost.openFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell));
+                mDeckHost.openFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell),
+                    mDeckCarry);
             }
             return;
         }
@@ -1101,7 +1102,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
         String folder = mView.pinnedFolderId(index);
         if (folder != null) {
-            mDeckHost.holdFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell));
+            mDeckHost.holdFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell),
+                mDeckCarry);
             return;
         }
         mHost.holdPinnedApp(index, new PinnedCellAnchor(mView.getContext(), mView, cell));
@@ -1131,6 +1133,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public boolean onDeckMerge(@NonNull com.termux.app.launcher.model.AppRef app, int into) {
         return mDeckCarry.merge(app, into);
+    }
+
+    @Override
+    public boolean onPinAction(int index, int action) {
+        return mDeckCarry.pinAction(index, action);
     }
 
     /** Gives the App deck what a pinned app lifted off it needs: Home, the drop targets, the menu. */
