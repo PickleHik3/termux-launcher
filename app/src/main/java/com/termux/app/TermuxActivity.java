@@ -5108,7 +5108,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public boolean wallpaperPassthrough() {
                         return shouldUseWallpaperPassthroughMode();
                     }
-                    @Override public int cardBlurDp() { return getEffectiveExtraKeysBlurRadius(); }
+                    @Override public int cardBlurDp() { return drawerBlurDp(); }
                     @Override public int glassBaseColor() {
                         return com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory
                             .resolveDockGlassBaseColor(TermuxActivity.this);
@@ -7959,6 +7959,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return 0;
         }
         return Math.max(0, mPreferences.getExtraKeysBlurRadius(stackLookPage()));
+    }
+
+    /**
+     * The drawer's blur radius: the sheets' under Terl (while the wallpaper can be sampled), else
+     * the dock's as {@link #getEffectiveExtraKeysBlurRadius()} gives it.
+     */
+    private int drawerBlurDp() {
+        if (mPreferences != null && wallpaperSampleable()
+            && com.termux.app.chrome.SheetLook.terlLook(mPreferences) != null) {
+            return Math.max(0, com.termux.app.chrome.SheetLook.sheets(mPreferences).blurDp);
+        }
+        return getEffectiveExtraKeysBlurRadius();
     }
 
     /**
@@ -23148,7 +23160,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int drawerSearchGlassBlurDp() {
-            return getEffectiveExtraKeysBlurRadius();
+            return drawerBlurDp();
         }
 
         @Nullable @Override public com.termux.app.terminal.PaneSurfaceStyle drawerTabStyle() {
