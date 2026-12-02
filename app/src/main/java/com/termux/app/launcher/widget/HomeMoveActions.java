@@ -20,7 +20,7 @@ public final class HomeMoveActions {
     /**
      * The actions for an item on {@code page} of {@code pageCount}. Next page stays offered on the
      * last page (it makes a page), unless the item is alone there and so would only trade pages.
-     * Only an app can go to the dock, and only when a dock is there to take it.
+     * Add to dock is offered when {@code dockable} ({@link #dockable}).
      */
     @NonNull
     public static List<Action> actionsFor(int page, int pageCount, boolean aloneOnPage,
@@ -31,6 +31,19 @@ public final class HomeMoveActions {
         if (dockable) out.add(Action.ADD_TO_DOCK);
         out.add(Action.REMOVE);
         return out;
+    }
+
+    /**
+     * Whether an item can go to the dock: only when a dock is there to take items
+     * ({@code dockTakesItems}), an app always, a folder only when that dock holds folders as pins
+     * ({@code dockTakesFolders}, Terl's App deck; v1's row does not). A widget or a shortcut never.
+     */
+    public static boolean dockable(boolean app, boolean folder, boolean dockTakesItems,
+                                   boolean dockTakesFolders) {
+        if (!dockTakesItems) return false;
+        if (app) return LiftDropPolicy.accepts(LiftDropPolicy.Item.HOME_APP, LiftDropPolicy.Place.DOCK);
+        return folder && dockTakesFolders
+            && LiftDropPolicy.accepts(LiftDropPolicy.Item.HOME_FOLDER, LiftDropPolicy.Place.DOCK);
     }
 
     /**

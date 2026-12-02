@@ -206,8 +206,9 @@ public final class HomeItemUndo {
     static LauncherWidgetRecord rekeyed(@NonNull LauncherWidgetRecord record, int id) {
         if (id == record.appWidgetId) return record;
         if (record.isFolder()) {
+            // The options carry what a folder brought from the dock (FolderTransfer).
             return LauncherWidgetRecord.folder(id, record.folderName(), record.folderApps(),
-                record.cell, record.page);
+                record.cell, record.page, record.sizeOptions());
         }
         AppRef app = record.appRef();
         if (record.isApp() && app != null) {

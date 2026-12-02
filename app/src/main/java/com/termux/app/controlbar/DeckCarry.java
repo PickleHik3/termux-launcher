@@ -12,6 +12,7 @@ import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.data.LauncherFolderMutator;
 import com.termux.app.launcher.folder.DockFolderDeck;
+import com.termux.app.launcher.items.FolderTransfer;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
@@ -93,6 +94,8 @@ final class DeckCarry implements DockFolderDeck {
         HomeAppDrop drop;
         boolean uninstallable;
         AppRef app;
+        LiftDropPolicy.Item item = folderId != null ? LiftDropPolicy.Item.DOCK_FOLDER
+            : LiftDropPolicy.Item.DOCK_APP;
         if (folderId != null) {
             drop = folderDrop(folderId, picture, sizePx);
             if (drop == null) return false;
@@ -107,10 +110,9 @@ final class DeckCarry implements DockFolderDeck {
             app = entry.appRef;
         }
         mHost.dismissAppMenu();
-        // A folder takes the dock app's targets without Uninstall: Remove takes it off the deck.
-        List<HomeDropTargets.Target> targets = LiftDropPolicy.targetsFor(LiftDropPolicy.Item.DOCK_APP,
-            uninstallable);
-        IconCarry carry = new IconCarry(mView, LiftDropPolicy.Item.DOCK_APP, drop, targets, mCarryHost);
+        // A folder has no Uninstall: Remove takes it off the deck.
+        List<HomeDropTargets.Target> targets = LiftDropPolicy.targetsFor(item, uninstallable);
+        IconCarry carry = new IconCarry(mView, item, drop, targets, mCarryHost);
         mCarry = carry;
         mDrop = drop;
         mLifted = key;
@@ -146,29 +148,42 @@ final class DeckCarry implements DockFolderDeck {
     }
 
     /**
-     * The drop a lifted folder makes on Home: Home puts down a folder of its apps, under its name
-     * ({@link HomeAppDrop#asFolder}). Null when the store no longer holds it.
+     * The drop a lifted folder makes on Home: Home puts down the same folder
+     * ({@link FolderTransfer#toHome}), and an Undo of that move puts the pin back where it stood.
+     * Null when the store no longer holds it.
      */
     @Nullable
     private HomeAppDrop folderDrop(@NonNull String folderId, @NonNull Drawable picture, int sizePx) {
-        PinnedFolderItem folder = null;
-        for (PinnedItem item : store().loadPinnedItems()) {
-            if (item instanceof PinnedFolderItem && folderId.equals(((PinnedFolderItem) item).id)) {
-                folder = (PinnedFolderItem) item;
-                break;
-            }
-        }
+        List<PinnedItem> stored = store().loadPinnedItems();
+        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
         if (folder == null || folder.apps.isEmpty()) return null;
-        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(mView.getContext());
-        List<LauncherWidgetRecord.FolderApp> apps = new ArrayList<>(folder.apps.size());
-        for (PinnedAppItem member : folder.apps) {
-            LauncherAppEntry entry = provider.findByRef(member.appRef);
-            apps.add(new LauncherWidgetRecord.FolderApp(member.appRef,
-                entry != null ? entry.label : null));
-        }
-        String name = folder.title == null || folder.title.trim().isEmpty()
-            ? mView.getContext().getString(R.string.home_folder_default_name) : folder.title;
-        return new HomeAppDrop(folder.apps.get(0).appRef, name, picture, sizePx).asFolder(apps);
+        FolderTransfer.HomeFolder home = homeFolder(folder);
+        Runnable undone = pinBack(folder, DeckPins.indexOf(stored, DeckPins.folderKey(folderId)));
+        return new HomeAppDrop(folder.apps.get(0).appRef, home.name, picture, sizePx)
+            .asFolder(home.apps, home.options, undone);
+    }
+
+    /** {@code folder} as Home holds it, its apps under the labels the catalogue gives them now. */
+    @NonNull
+    private FolderTransfer.HomeFolder homeFolder(@NonNull PinnedFolderItem folder) {
+        Context context = mView.getContext();
+        LauncherAppDataProvider provider = LauncherAppDataProvider.getInstance(context);
+        return FolderTransfer.toHome(folder, ref -> {
+            LauncherAppEntry entry = provider.findByRef(ref);
+            return entry != null ? entry.label : null;
+        }, context.getString(R.string.home_folder_default_name));
+    }
+
+    /** Puts {@code pin} back at store index {@code index} (the Undo of a move off the deck). */
+    @NonNull
+    private Runnable pinBack(@NonNull PinnedItem pin, int index) {
+        return () -> {
+            LauncherConfigRepository again = store();
+            List<PinnedItem> now = again.loadPinnedItems();
+            if (!DeckPins.restore(now, pin, index)) return;
+            again.savePinnedItems(now);
+            mRefresh.run();
+        };
     }
 
     private void clear() {
@@ -290,8 +305,10 @@ final class DeckCarry implements DockFolderDeck {
             case ControlBarView.Listener.PIN_MOVE_RIGHT:
                 return move(index, index + 1);
             case ControlBarView.Listener.PIN_MOVE_HOME: {
+                String folderId = mView.pinnedFolderId(index);
+                if (folderId != null) return folderToHome(folderId);
                 LauncherAppEntry entry = mView.pinnedEntry(index);
-                if (entry == null || mView.pinnedFolderId(index) != null) return false;
+                if (entry == null) return false;
                 if (!mHost.placeOnHome(entry)) return false;
                 unpin(key, false);
                 return true;
@@ -302,6 +319,21 @@ final class DeckCarry implements DockFolderDeck {
             default:
                 return false;
         }
+    }
+
+    /**
+     * A screen reader's Move to Home on folder {@code folderId}: the same folder goes on Home
+     * ({@link FolderTransfer#toHome}) and leaves the deck, with an Undo that puts it back.
+     */
+    private boolean folderToHome(@NonNull String folderId) {
+        List<PinnedItem> stored = store().loadPinnedItems();
+        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
+        if (folder == null || folder.apps.isEmpty()) return false;
+        String key = DeckPins.folderKey(folderId);
+        Runnable undone = pinBack(folder, DeckPins.indexOf(stored, key));
+        if (!mHost.placeFolderOnHome(homeFolder(folder), undone)) return false;
+        unpin(key, false);
+        return true;
     }
 
     // ---- an app in a dock folder's popup -----------------------------------------------------------
@@ -449,6 +481,55 @@ final class DeckCarry implements DockFolderDeck {
         mRefresh.run();
         return true;
     }
+
+    /**
+     * Pins {@code folder}, carried in from Home, at deck index {@code at} as it is
+     * ({@link FolderTransfer#toDock}): under its own id unless the deck already has a pin of that
+     * id, when it takes a new one. False when the deck cannot tell where that is.
+     */
+    boolean insertFolder(@NonNull PinnedFolderItem folder, int at) {
+        List<String> shown = shownIds();
+        if (shown == null || folder.apps.isEmpty()) return false;
+        LauncherConfigRepository store = store();
+        boolean known = store.loadSnapshot().folders.containsKey(folder.id);
+        List<PinnedItem> stored = store.loadPinnedItems();
+        PinnedFolderItem pin = folder;
+        if (DeckPins.indexOf(stored, DeckPins.folderKey(pin.id)) >= 0) {
+            pin = FolderTransfer.withId(folder, UUID.randomUUID().toString());
+            known = false;
+        }
+        if (!DeckPins.insert(stored, shown, at, pin)) return false;
+        store.savePinnedItems(stored);
+        if (!known) mMovedIn.add(pin.id);
+        if (!pin.id.equals(folder.id)) mPinnedAs.put(folder.id, pin.id);
+        mRefresh.run();
+        return true;
+    }
+
+    /**
+     * The Undo of {@link #insertFolder}: the folder that came in as {@code movedId} leaves the deck again, and a
+     * folder the store did not hold before the move leaves the store with it. False when it is
+     * not on the deck.
+     */
+    boolean unpinMovedFolder(@NonNull String movedId) {
+        String pinnedAs = mPinnedAs.remove(movedId);
+        String folderId = pinnedAs != null ? pinnedAs : movedId;
+        LauncherConfigRepository store = store();
+        List<PinnedItem> stored = store.loadPinnedItems();
+        if (DeckPins.remove(stored, DeckPins.folderKey(folderId)) < 0) return false;
+        if (mMovedIn.remove(folderId)) {
+            store.dissolveFolder(store.loadSnapshot().revision, folderId);
+        } else {
+            store.savePinnedItems(stored);
+        }
+        mRefresh.run();
+        return true;
+    }
+
+    /** Folders a move from Home brought into the pin store, until their Undo is used. */
+    @NonNull private final java.util.Set<String> mMovedIn = new java.util.HashSet<>();
+    /** A folder moved in under another id than it came with (its own was taken): came with, pinned as. */
+    @NonNull private final java.util.Map<String, String> mPinnedAs = new java.util.HashMap<>();
 
     /**
      * Puts {@code app} (carried in, or lifted off the deck) into the pin at deck index

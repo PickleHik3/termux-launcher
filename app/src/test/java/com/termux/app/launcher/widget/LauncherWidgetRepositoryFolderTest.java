@@ -229,6 +229,53 @@ public class LauncherWidgetRepositoryFolderTest {
         assertEquals(before, memory.value);
     }
 
+    /** A folder off the dock keeps what it carries (FolderTransfer's options) through a reload. */
+    @Test public void aDockFoldersOptionsSurviveAReload() {
+        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
+        Bundle options = new Bundle();
+        options.putInt("folder.rows", 2);
+        options.putInt("folder.tint", 0xFF3366CC);
+        options.putBoolean("folder.tintOn", true);
+        options.putString("folder.dockId", "f1");
+        java.util.List<LauncherWidgetRecord.FolderApp> apps = java.util.Arrays.asList(
+            new LauncherWidgetRecord.FolderApp(MAPS, "Maps"),
+            new LauncherWidgetRecord.FolderApp(CLOCK, "Clock"));
+        LauncherWidgetRecord placed = repository.addFolderAt("Travel", apps, 0,
+            new WidgetCellRect(1, 1, 2, 2), options);
+        assertNotNull(placed);
+
+        LauncherWidgetRecord read = new LauncherWidgetRepository(memory).get(placed.appWidgetId);
+        assertNotNull(read);
+        assertTrue(read.isFolder());
+        assertEquals("Travel", read.folderName());
+        Bundle kept = read.sizeOptions();
+        assertEquals(2, kept.getInt("folder.rows"));
+        assertEquals(0xFF3366CC, kept.getInt("folder.tint"));
+        assertTrue(kept.getBoolean("folder.tintOn"));
+        assertEquals("f1", kept.getString("folder.dockId"));
+    }
+
+    /** Move to Home on a dock folder: the page in front when it has room, else a new page. */
+    @Test public void addFolderTakesThePageInFrontOrMakesOne() {
+        WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
+        LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
+        assertTrue(repository.setGridDefinition(new WidgetGridDefinition(1, 2)));
+        java.util.List<LauncherWidgetRecord.FolderApp> apps = java.util.Arrays.asList(
+            new LauncherWidgetRecord.FolderApp(MAPS, "Maps"),
+            new LauncherWidgetRecord.FolderApp(CLOCK, "Clock"));
+        LauncherWidgetRecord first = repository.addFolder("One", apps, 0, null);
+        assertNotNull(first);
+        assertEquals(0, first.page);
+        assertNotNull(repository.addApp(MAIL, 0, label("Mail")));
+        LauncherWidgetRecord second = repository.addFolder("Two", apps, 0, new Bundle());
+        assertNotNull(second);
+        assertEquals("a new page after the last, in the same commit", 1, second.page);
+        assertEquals(2, repository.pageCount());
+        assertNull("a folder of no app is refused",
+            repository.addFolder("None", java.util.Collections.emptyList(), 0, null));
+    }
+
     @Test public void aFullPageInFrontSendsTheRemovedAppToANewPage() {
         WidgetTestFixtures.Memory memory = new WidgetTestFixtures.Memory();
         LauncherWidgetRepository repository = new LauncherWidgetRepository(memory);
