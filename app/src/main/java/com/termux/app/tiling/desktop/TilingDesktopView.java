@@ -2606,12 +2606,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             applyCrowd();
         }
 
-        /** Tells each window whether it shares the page: only a window whose answer changed restyles. */
         /** The windows the page holds: tiles and its own Floats. */
         int windowCount() {
             return mFrames.size() + mFloats.mFrames.size();
         }
 
+        /** Tells each window whether it shares the page: only a window whose answer changed restyles. */
         private void applyCrowd() {
             boolean crowded = FocusRim.crowded(mFrames.size(), mFloats.mFrames.size(), mPinned.mFrames.size());
             for (WindowFrame frame : mFrames.values()) frame.setCrowded(crowded);
@@ -3867,7 +3867,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Takes the look again: the Float's corners, rim and its content's. */
         void restyle() {
             mRim.setCornerRadius(floatRadiusPx());
-            applyTitleLead();
             applyFloatRim();
             invalidateOutline();
             mContent.restyle();

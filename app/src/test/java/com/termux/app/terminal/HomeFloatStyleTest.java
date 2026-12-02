@@ -48,10 +48,11 @@ public class HomeFloatStyleTest {
     private static final class Source implements HomeFloatStyle.Source {
         TerlGlass.Worn windows;
         boolean wallpaper = true;
+        int framesAsked;
         @Nullable @Override public TerlGlass.Worn windows() { return windows; }
         @Override public boolean wallpaperMode() { return wallpaper; }
-        @Nullable @Override public Bitmap frame(int blurDp) { return null; }
-        @Override public boolean crossfade(int blurDp) { return false; }
+        @Nullable @Override public Bitmap frame(int blurDp) { framesAsked++; return null; }
+        @Override public boolean crossfade(int blurDp) { framesAsked++; return true; }
         @Override public int glassTint(@NonNull TerlGlass.Worn w) { return 0x7F000000; }
         @Override public int flatTint(@NonNull TerlGlass.Worn w) { return 0x3F000000; }
         @Nullable @Override public Drawable grainLayer(int percent) { return null; }
@@ -93,6 +94,21 @@ public class HomeFloatStyleTest {
         source.wallpaper = true;
         assertEquals(0x99, style.paneGlassVeil(new Rect(), new Object()));
         assertNull(style.paneGlassEvenOut(new Rect(), new Object()));
+    }
+
+    @Test
+    public void underTerlOffTheWallpaperNoFrameIsAskedFor() {
+        Source source = new Source();
+        source.windows = windows();
+        source.wallpaper = false;
+        HomeFloatStyle style = new HomeFloatStyle(new Base(), source);
+        assertNull(style.paneGlassBlurFrame());
+        assertFalse(style.paneGlassCrossfade());
+        assertEquals(0, source.framesAsked);
+        source.wallpaper = true;
+        style.paneGlassBlurFrame();
+        assertTrue(style.paneGlassCrossfade());
+        assertEquals(2, source.framesAsked);
     }
 
     @Test

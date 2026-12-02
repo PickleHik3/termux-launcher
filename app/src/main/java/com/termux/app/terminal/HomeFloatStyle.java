@@ -55,14 +55,17 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
             mSource.wallpaperMode());
     }
 
+    /** Under Terl off the wallpaper a float wears no glass, so no frame is asked for (or baked and kept). */
     @Nullable @Override public Bitmap paneGlassBlurFrame() {
         TerlGlass.Worn w = mSource.windows();
-        return w == null ? mBase.paneGlassBlurFrame() : mSource.frame(HomeFloatGlass.blurDp(w, 0));
+        if (w == null) return mBase.paneGlassBlurFrame();
+        return mSource.wallpaperMode() ? mSource.frame(HomeFloatGlass.blurDp(w, 0)) : null;
     }
 
     @Override public boolean paneGlassCrossfade() {
         TerlGlass.Worn w = mSource.windows();
-        return w == null ? mBase.paneGlassCrossfade() : mSource.crossfade(HomeFloatGlass.blurDp(w, 0));
+        if (w == null) return mBase.paneGlassCrossfade();
+        return mSource.wallpaperMode() && mSource.crossfade(HomeFloatGlass.blurDp(w, 0));
     }
 
     @Override public int paneGlassTintColor() {
