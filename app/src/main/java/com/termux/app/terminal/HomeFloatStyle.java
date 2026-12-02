@@ -35,7 +35,9 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         int tintColour(@NonNull TerlGlass.Worn windows);
         @Nullable Drawable grainLayer(int percent);
         /** The legibility veil of the terminal pane {@code key} names over a ground tinted {@code tint}. */
-        int veil(@NonNull Rect rootRect, @NonNull Object key, int tint);
+        int veil(@NonNull Rect rootRect, int tint, int opacityPercent);
+        /** The even-out matrix the float at {@code rootRect} is drawn through, solved by {@link #veil}; null for none. */
+        @Nullable ColorMatrix evenOut(@NonNull Rect rootRect);
     }
 
     @NonNull private final PaneSurfaceStyle mBase;
@@ -88,11 +90,14 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public int paneGlassVeil(@NonNull Rect r) { return paneGlassVeil(r, new Rect(r)); }
     @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) {
         TerlGlass.Worn w = mSource.windows();
-        return w == null ? mBase.paneGlassVeil(r, key) : mSource.veil(r, key, mSource.tintColour(w));
+        return w == null || !mSource.wallpaperMode() ? mBase.paneGlassVeil(r, key)
+            : mSource.veil(r, mSource.tintColour(w), w.opacityPercent);
     }
-    @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return mBase.paneGlassEvenOut(r); }
+    @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return paneGlassEvenOut(r, new Rect(r)); }
+    /** Under Terl the matrix solved with the Windows Opacity (by {@link #paneGlassVeil}, asked just before). */
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
-        return mBase.paneGlassEvenOut(r, key);
+        return mSource.windows() == null || !mSource.wallpaperMode() ? mBase.paneGlassEvenOut(r, key)
+            : mSource.evenOut(r);
     }
     @Override public void paneGlassPark(@NonNull Object key, boolean parked) { mBase.paneGlassPark(key, parked); }
     @Override public void paneGlassForget(@NonNull Object key) { mBase.paneGlassForget(key); }

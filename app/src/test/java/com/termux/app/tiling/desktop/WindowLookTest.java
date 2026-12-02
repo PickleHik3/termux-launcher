@@ -111,6 +111,28 @@ public class WindowLookTest {
         assertEquals(0xFF111112, settings.shellGroundColour(0xFF111111));
     }
 
+    /**
+     * Open windows restyle, and re-dress their shells' ground (the render attaches each hosted
+     * shell again), when the fingerprint moves: the Tint colour and amount must move it.
+     */
+    @Test public void theLiveLooksFingerprintMovesWithTheTintColourAndAmount() {
+        com.termux.app.look.TerlLookStore store = new com.termux.app.look.StoredTerlLookStore(
+            new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TerlLooks.FROSTED, true);
+        WindowLookSettings settings = new WindowLookSettings(null, store, null, id -> "");
+        String before = settings.tintKey();
+        store.setTint(com.termux.app.look.TerlLookStore.TINT_SECONDARY);
+        String coloured = settings.tintKey();
+        org.junit.Assert.assertNotEquals(before, coloured);
+        store.setTint(com.termux.app.look.TerlLookStore.TINT_PRIMARY);
+        org.junit.Assert.assertNotEquals(coloured, settings.tintKey());
+        store.pick(com.termux.app.look.TerlLooks.TINTED, true);
+        String amount = settings.tintKey();
+        store.setCustomTint(60);
+        store.pick(com.termux.app.look.TerlLookStore.CUSTOM, true);
+        org.junit.Assert.assertNotEquals(amount, settings.tintKey());
+    }
+
     private static WindowLook.Source tinted(String key) {
         return new WindowLook.Source() {
             @Override public int gapDp() { return 8; }

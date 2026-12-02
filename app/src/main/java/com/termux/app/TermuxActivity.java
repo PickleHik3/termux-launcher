@@ -4860,6 +4860,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Nullable private com.termux.app.terminal.PaneSurfaceStyle mHomeFloatStyle;
 
+    /**
+     * A Home float's legibility under Terl, solved as a glass with an Opacity of its own is
+     * (the widgets' route): the veil and the even-out matrix are the Windows Opacity's, not the
+     * terminal's.
+     */
+    @NonNull
+    private com.termux.app.chrome.OnGlass.Resolution homeFloatLegibility(@NonNull Rect rootRect, int tint,
+                                                                         int opacityPercent) {
+        int foreground = com.termux.terminal.TerminalColors.COLOR_SCHEME
+            .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
+        updateEvenOutPolicy();
+        return mChrome.ink().widget(rootRect, com.termux.app.chrome.OnGlass.opaque(tint),
+            com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
+            com.termux.app.chrome.OnGlass.opaque(foreground),
+            com.termux.app.terminal.PaneGlass.dimTerminalInk(foreground), opacityPercent);
+    }
+
     /** The legibility veil of a terminal pane over {@code tint}: the terminal's own, or a Home float's under Terl. */
     private int terminalPaneVeil(@NonNull Rect rootRect, @NonNull Object key, int tint) {
         if (mChrome == null || !shouldUseWallpaperPassthroughMode()) return Color.TRANSPARENT;
@@ -4903,8 +4920,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(windows))
                         .look(windows.tintAmountPercent).flatTint(surface);
                 }
-                @Override public int veil(@NonNull Rect rootRect, @NonNull Object key, int tint) {
-                    return terminalPaneVeil(rootRect, key, tint);
+                @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) {
+                    return homeFloatLegibility(rootRect, tint, opacityPercent).veil;
+                }
+                @Nullable @Override public android.graphics.ColorMatrix evenOut(@NonNull Rect rootRect) {
+                    return mChrome == null ? null : mChrome.ink().widgetEvenOutMatrix(rootRect);
                 }
                 @Nullable @Override public Drawable grainLayer(int percent) {
                     return percent > 0 ? mChrome.glass().grainLayer(percent) : null;
