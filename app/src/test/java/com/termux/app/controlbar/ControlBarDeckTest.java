@@ -167,10 +167,12 @@ public class ControlBarDeckTest {
         assertEquals(0, view.appPage());
     }
 
-    @Test public void theKeyboardUpRowAndTheRailHaveNoDeck() {
+    @Test public void theKeyboardUpRowKeepsTheDeckAndTheRailHasNone() {
+        // Calm bar, "Keyboard up": the top row folds away and the app row does not change.
+        boolean reflections = view.reflectionsShown();
         view.setForm(ControlBarForm.ONE_ROW);
-        assertFalse(view.deckShown());
-        assertFalse(view.reflectionsShown());
+        assertTrue(view.deckShown());
+        assertEquals(reflections, view.reflectionsShown());
         view.setForm(ControlBarForm.RAIL);
         assertFalse(view.deckShown());
     }

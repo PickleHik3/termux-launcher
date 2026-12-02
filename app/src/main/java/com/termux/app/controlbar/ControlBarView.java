@@ -763,6 +763,7 @@ public final class ControlBarView extends View {
         if (placeChanged) beginPlaceMove();
         moveThumb(mRows, rows);
         mRows = rows;
+        mKit.form = placedForm(mForm);
         if (placeChanged) retargetMorph(true);
         place();
         invalidate();
@@ -805,22 +806,41 @@ public final class ControlBarView extends View {
 
     /** The bar's shape; nothing happens when it is the one shown. */
     public void setForm(@NonNull ControlBarForm form) {
-        if (form == mKit.form) return;
+        if (form == mForm) return;
+        ControlBarForm placed = placedForm(form);
+        // Home's two rows and its one row on the keyboard are one placement: the top row folds
+        // away over the keyboard's reveal (ControlBarFold), so nothing is recorded to fade.
         // The form that follows a place change (a Workspace is one row) is part of that move: its
         // leaving parts stay the ones recorded as it began.
-        if (form.isRail() || !placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+        if (placed != mKit.form && (form.isRail()
+                || !placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis()))) {
             mPlaceStartMs = -1L;
             snapshotForMorph();
         }
-        mKit.form = form;
+        mForm = form;
+        mKit.form = placed;
         retargetMorph(true);
         place();
         invalidate();
     }
 
+    /** The form the bar is laid out in (its room), as the layout set it. */
     @NonNull
     ControlBarForm form() {
-        return mKit.form;
+        return mForm;
+    }
+
+    /** The form the layout set ({@link #setForm}); {@link BarDrawKit#form} is the one cells are placed in. */
+    @NonNull private ControlBarForm mForm = ControlBarForm.TWO_ROWS;
+
+    /**
+     * The form the cells are placed in for the layout's {@code form}: on Home a row is always the
+     * two rows, the top row folded away while the keyboard is up ({@link ControlBarFold}), so the
+     * app row stands at the same place in both; elsewhere the form itself.
+     */
+    @NonNull
+    private ControlBarForm placedForm(@NonNull ControlBarForm form) {
+        return mRows != null && mRows.home && !form.isRail() ? ControlBarForm.TWO_ROWS : form;
     }
 
     /**
@@ -905,6 +925,7 @@ public final class ControlBarView extends View {
     void setStatusInDock(boolean inDock) {
         if (inDock == mStatusInDock) return;
         mStatusInDock = inDock;
+        retargetMorph(false);
         place();
         requestLayout();
         invalidate();
@@ -1223,7 +1244,7 @@ public final class ControlBarView extends View {
         ControlBarRows rows = mRows;
         // Before the front is read there is no place: the layout's thickness stands.
         if (rows == null) return null;
-        return ControlBarMorph.State.of(mKit.form, ControlBarPlacement.Place.of(rows.home),
+        return ControlBarMorph.State.of(mForm, ControlBarPlacement.Place.of(rows.home),
             mPalettePx > 0f);
     }
 
@@ -1231,6 +1252,7 @@ public final class ControlBarView extends View {
     private void retargetMorph(boolean crossfade) {
         ControlBarMorph.State state = morphState();
         if (state == null) {
+            mMorphState = null;
             mRoomPx = 0;
             mTargetPx = -1;
             if (mMorph != null) {
@@ -1244,18 +1266,30 @@ public final class ControlBarView extends View {
         ControlBarRows rows = mRows;
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows == null || rows.home);
         boolean az = mAzBandPx > 0;
-        mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az) * mKit.density);
+        ControlBarMorph.State before = mMorphState;
+        mMorphState = state;
+        mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock) * mKit.density);
         // The palette's px stand above the room as they are: the palette's own number.
         int target = mRoomPx + (state.holdsPalette() ? Math.round(mPalettePx) : 0);
-        if (target == mTargetPx && mMorph != null) return;
+        if (target == mTargetPx && mMorph != null) {
+            if (before != state) notifyMorphBounds();
+            return;
+        }
         mTargetPx = target;
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         if (mMorph == null) {
             mMorph = new ControlBarMorph.Run(target);
         } else {
+            // Home's two rows and its keyboard row are the fold's, which rides the keyboard: the
+            // morph lands at once. A morph out of the fold (the palette) starts where it is drawn.
+            boolean fold = foldState(before) && foldState(state);
+            if (!fold && foldState(before) && mMorph.doneAt(now)) {
+                mMorph = new ControlBarMorph.Run(ControlBarFold.heightPx(twoRowsRoomPx(),
+                    appRowRoomPx(), mFold));
+            }
             // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
             boolean moving = placeMoving(now);
-            boolean jump = !isAttachedToWindow() || getHeight() <= 0
+            boolean jump = fold || !isAttachedToWindow() || getHeight() <= 0
                 || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
                 || (moving && mPlaceFade);
             // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
@@ -1273,14 +1307,95 @@ public final class ControlBarView extends View {
      */
     public int morphBoundsPx() {
         if (mMorph == null) return -1;
-        return (int) Math.ceil(mMorph.boundsPx(
-            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (folding(now)) {
+            return (int) Math.ceil(ControlBarFold.boundsPx(twoRowsRoomPx(), mTargetPx, mFold,
+                mForm == ControlBarForm.ONE_ROW));
+        }
+        return (int) Math.ceil(mMorph.boundsPx(now));
     }
 
     /** The outline's drawn height now, px: the view's height at rest or for a rail. */
     private float outlineHeightPx() {
         if (mMorph == null) return getHeight();
-        return mMorph.heightAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (folding(now)) return ControlBarFold.heightPx(twoRowsRoomPx(), appRowRoomPx(), mFold);
+        return mMorph.heightAt(now);
+    }
+
+    // ---- the keyboard fold (ControlBarFold) -----------------------------------------------------
+
+    /** The state the morph last stood for; null before the first. */
+    @Nullable private ControlBarMorph.State mMorphState;
+    /** How far Home's top row has folded away: the keyboard's reveal, as the ride last read it. */
+    private float mFold;
+
+    /**
+     * The keyboard's reveal on this frame ({@link ControlBarFold#fraction}): on Home the top row
+     * folds that far, by its outline and alpha only. The bounds change once when the fold leaves
+     * its form's end and once when it lands there; nothing is laid out in between.
+     */
+    public void setFold(float fold) {
+        float value = Math.max(0f, Math.min(1f, fold));
+        if (value == mFold) return;
+        int before = morphBoundsPx();
+        mFold = value;
+        if (!folding(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) return;
+        invalidateOutline();
+        invalidate();
+        if (morphBoundsPx() != before) notifyMorphBounds();
+    }
+
+    /** The fold as last ridden, for tests. */
+    float fold() {
+        return mFold;
+    }
+
+    /** Whether {@code state} is one of the fold's two ends: Home's two rows or its keyboard row. */
+    private boolean foldState(@Nullable ControlBarMorph.State state) {
+        return (state == ControlBarMorph.State.HOME || state == ControlBarMorph.State.KEYBOARD_UP)
+            && mRows != null && mRows.home;
+    }
+
+    /** Whether the fold draws the outline now: Home's rows, no other morph running. */
+    private boolean folding(long now) {
+        return mMorph != null && foldState(mMorphState) && mMorph.doneAt(now);
+    }
+
+    /** Both rows' room on Home, px: the fold's open end and the box Home's cells stand in. */
+    private int twoRowsRoomPx() {
+        return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.HOME,
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock) * mKit.density);
+    }
+
+    /** The app row's room on Home, px: the fold's folded end. */
+    private int appRowRoomPx() {
+        return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.KEYBOARD_UP,
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock) * mKit.density);
+    }
+
+    /** Whether the cells stand in Home's two rows (the top row there, or folded away). */
+    private boolean homePlaced() {
+        return mRows != null && mRows.home && mKit.form == ControlBarForm.TWO_ROWS;
+    }
+
+    /**
+     * How far the top row is folded as drawn: the fold on Home's rows; folded under the palette,
+     * which stands in the keyboard's row; 0 anywhere else (a Workspace has no fold).
+     */
+    private float drawnFold() {
+        if (!homePlaced()) return 0f;
+        if (mMorphState == ControlBarMorph.State.PALETTE_OPEN) return 1f;
+        return mFold;
+    }
+
+    /**
+     * Whether the top row takes touches: everywhere but Home's keyboard row, where it has folded
+     * away. Touches read the settled form, never a fold mid-way.
+     */
+    private boolean topRowLive() {
+        if (!homePlaced()) return true;
+        return mForm == ControlBarForm.TWO_ROWS && mMorphState != ControlBarMorph.State.PALETTE_OPEN;
     }
 
     /** The palette's part of the outline drawn now, above the row, px: what the palette fills. */
@@ -1301,12 +1416,18 @@ public final class ControlBarView extends View {
         if (mSnapShown && placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
             return PlaceMorph.rowTopPx(getHeight(), outlineHeightPx());
         }
-        return ControlBarCrossfade.nodeTopPx(getHeight(), mRoomPx);
+        return ControlBarCrossfade.nodeTopPx(getHeight(), mRoomPx > 0 ? contentHeightPx() : 0);
     }
 
-    /** The height the cells are placed in: the state's room, or the view's (a rail). */
+    /**
+     * The height the cells are placed in: the state's room, or the view's (a rail). Home's rows
+     * stand in both rows' room whatever the form, bottom-anchored, so the app row keeps its place
+     * as the top row folds away above it.
+     */
     private int contentHeightPx() {
-        return mRoomPx > 0 ? mRoomPx : getHeight();
+        if (mRoomPx <= 0) return getHeight();
+        if (homePlaced()) return twoRowsRoomPx();
+        return mRoomPx;
     }
 
     private void notifyMorphBounds() {
@@ -1595,21 +1716,23 @@ public final class ControlBarView extends View {
         // A–Z letters, when they are a row of the card, take the band above the bottom padding.
         float pad = dp(ControlBarPlacement.PAD_DP);
         float side = dp(SIDE_PAD_DP);
-        boolean tall = lines.size() == 2;
+        // Two rows are Placement's own heights (the bar is laid out to their sum), Home's app row
+        // alone among them (status out of the dock); one row is the room.
+        boolean tall = mKit.form == ControlBarForm.TWO_ROWS;
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows.home);
         float shared = Math.max(0f, height - mAzBandPx - 2 * pad) / lines.size();
         float top = pad;
         for (int i = 0; i < lines.size(); i++) {
-            // Two rows are Placement's own heights (the bar is laid out to their sum); one row is the room.
-            float row = !tall ? shared : dp(i == 0 ? ControlBarPlacement.topRowDp()
-                : ControlBarPlacement.bottomRowDp(place));
+            boolean bottomRow = tall && lines.get(i).contains(ControlBarRows.Zone.TOOLS);
+            float row = !tall ? shared : dp(bottomRow ? ControlBarPlacement.bottomRowDp(place)
+                : ControlBarPlacement.topRowDp());
             if (lines.get(i).contains(ControlBarRows.Zone.MARKS)) {
                 mStripBandFrom = top;
                 mStripBandTo = top + row;
             }
-            if (tall && i == 1 && deckForm(rows)) {
+            if (bottomRow && deckForm(rows)) {
                 placeDeckLine(rows, lines.get(i), top, top + row, side, width - side);
-            } else if (tall && i == 1) {
+            } else if (bottomRow) {
                 placeCapsuleLine(rows, lines.get(i), top + row / 2f, side, width - side);
             } else {
                 placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP), side, width - side);
@@ -2088,19 +2211,18 @@ public final class ControlBarView extends View {
     private void drawContent(@NonNull Canvas canvas) {
         ControlBarRows rows = mRows;
         if (rows == null) return;
-        mPlace.drawBadge(canvas, rows, mPlaceBacking);
-        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
-        if (rows.home) {
-            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
-                mPillChrome, mPillLitInk);
-            // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
-            if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
-        } else {
-            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
-                mPillChrome, mPillLitInk);
+        // Home's top row folds away over the keyboard: it fades as its height collapses, by its
+        // alpha alone, and is not drawn once folded.
+        float alpha = ControlBarFold.topRowAlpha(drawnFold());
+        if (alpha > 0f) {
+            int layer = -1;
+            if (alpha < 1f) {
+                layer = canvas.saveLayerAlpha(0f, 0f, getWidth(),
+                    dp(ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()), Math.round(alpha * 255f));
+            }
+            drawTopRow(canvas, rows);
+            if (layer >= 0) canvas.restoreToCount(layer);
         }
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
-            readingRestT());
         if (mDeckShown) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             int armed = mDrop.armed();
@@ -2119,6 +2241,23 @@ public final class ControlBarView extends View {
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+    }
+
+    /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
+    private void drawTopRow(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
+        mPlace.drawBadge(canvas, rows, mPlaceBacking);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (rows.home) {
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
+                mPillChrome, mPillLitInk);
+            // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
+            if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
+        } else {
+            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
+                mPillChrome, mPillLitInk);
+        }
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
+            readingRestT());
     }
 
     /**
@@ -2247,13 +2386,14 @@ public final class ControlBarView extends View {
                 mDownTime = event.getEventTime();
                 mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
                     && y >= mDeck.deckTop && y <= mDeck.deckBottom;
-                if (mStrip.count() > 0 && inStripBand(x, y)
+                boolean topRow = topRowLive();
+                if (topRow && mStrip.count() > 0 && inStripBand(x, y)
                         && mSlide.down(mStrip, alongStrip(x, y))) {
                     mTouch = TOUCH_MARKS;
                     mTouchIndex = mStrip.indexAt(alongStrip(x, y));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (onMarkRow(x, y)) {
+                } else if (topRow && onMarkRow(x, y)) {
                     mTouch = TOUCH_MARK_ROW;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchIndex = hit(mToolCells, x, y)) >= 0) {
@@ -2281,13 +2421,13 @@ public final class ControlBarView extends View {
                     if (pinned < mPinned.size()) mDownPackage = mPinned.get(pinned).packageName;
                     if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (!mReading.isEmpty() && mReading.contains(x, y)) {
+                } else if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) {
                     mTouch = TOUCH_READING;
                     // The glyph under the finger is the popover's tab (#494).
                     mReadingGlyph = ReadingDrawer.glyphsShown(mReadingValue, mGlyphs)
                         ? mReadingDrawer.glyphAt(x, y) : null;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
+                } else if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
                     // Home's badge too: its tap opens the Workspace list (review of round 3).
                     mTouch = TOUCH_BADGE;
                     mDownOnBadge = true;
@@ -3438,12 +3578,13 @@ public final class ControlBarView extends View {
 
     /** The virtual node under {@code (x, y)}, or {@link ExploreByTouchHelper#INVALID_ID}. */
     int virtualViewAt(float x, float y) {
-        if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
-        if (mStrip.count() > 0 && inStripBand(x, y)) {
+        boolean topRow = topRowLive();
+        if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
+        if (topRow && mStrip.count() > 0 && inStripBand(x, y)) {
             int mark = mStrip.indexAt(alongStrip(x, y));
             if (mark >= 0) return mark;
         }
-        if (!mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
+        if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
         int tool = hit(mToolCells, x, y);
         if (tool >= 0) return TOOL_BASE + tool;
         int app = hit(mPinnedCells, x, y);
@@ -3628,13 +3769,15 @@ public final class ControlBarView extends View {
 
         @Override
         protected void getVisibleVirtualViews(List<Integer> ids) {
-            for (int i = 0; i < mStrip.count(); i++) ids.add(i);
+            // Home's top row folded away over the keyboard has no nodes.
+            boolean topRow = topRowLive();
+            if (topRow) for (int i = 0; i < mStrip.count(); i++) ids.add(i);
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
-            if (!mReading.isEmpty()) ids.add(READING_NODE);
-            if (badgeHoldable() || badgeTappable()) ids.add(BADGE_NODE);
+            if (topRow && !mReading.isEmpty()) ids.add(READING_NODE);
+            if (topRow && (badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);
         }
 
         @Override

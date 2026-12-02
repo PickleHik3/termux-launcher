@@ -109,7 +109,10 @@ public class ControlBarAzRowTest {
             float two = ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place, false);
             assertEquals(two + ControlBarPlacement.AZ_ROW_DP,
                 ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, place, true), 0f);
-            assertEquals(ControlBarPlacement.ONE_ROW_DP + ControlBarPlacement.AZ_ROW_DP,
+            // Home's one row (the keyboard up) is its app row: the top row folds away (ControlBarFold).
+            float one = place == ControlBarPlacement.Place.HOME ? StatusPlacement.homeDockThicknessDp(false)
+                : ControlBarPlacement.ONE_ROW_DP;
+            assertEquals(one + ControlBarPlacement.AZ_ROW_DP,
                 ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW, place, true), 0f);
         }
     }

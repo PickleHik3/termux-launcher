@@ -117,12 +117,15 @@ public final class ControlBarRows {
     /**
      * {@link #lines(ControlBarForm, boolean, boolean)} with status's place (#492): on Home, two
      * rows without status in the dock keep only their bottom row (the app row, navigator and
-     * search); the status row, Home's pages with it, stands in the top bar or nowhere.
+     * search); the status row, Home's pages with it, stands in the top bar or nowhere. Home's one
+     * row is that app row as well: the keyboard folds the top row away ({@link ControlBarFold}).
      */
     @NonNull
     public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home,
                                          boolean statusInDock) {
         if (home && form == ControlBarForm.TWO_ROWS && !statusInDock) return HOME_APP_ROW_LINES;
+        // Home's one row (the keyboard up): the top row has folded away, the app row stays (ControlBarFold).
+        if (home && form == ControlBarForm.ONE_ROW) return HOME_APP_ROW_LINES;
         if (home || form == ControlBarForm.TWO_ROWS) return lines(form, reading);
         return WORKSPACE_ROW_LINES;
     }

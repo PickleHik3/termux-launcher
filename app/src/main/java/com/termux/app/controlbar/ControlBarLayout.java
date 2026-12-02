@@ -335,6 +335,7 @@ public final class ControlBarLayout {
         if (!form.ridesKeyboard()) {
             mRideTyPx = 0f;
             mBar.ride(0f);
+            mBar.fold(foldAt(restTranslationPx()));
         }
         // Held, the stack draws no frame to ride on: the bar stands at the rest it was laid out for.
         else if (mLauncher.stack().held()) rideAgain();
@@ -357,6 +358,8 @@ public final class ControlBarLayout {
             mRideTyPx = 0f;
             mDrawnBottomAbovePx = Float.NaN;
             mBar.ride(0f);
+            // Nothing to ride: the fold stands at the keyboard's rest.
+            mBar.fold(foldAt(restTranslationPx()));
             return;
         }
         int gap = marginPx();
@@ -383,6 +386,8 @@ public final class ControlBarLayout {
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
             floorPx(), drawnStack, drawn, gap);
         mBar.ride(mRideTyPx);
+        // The same frame's keyboard share folds Home's top row: one number for both.
+        mBar.fold(foldAt(drawn));
         int top = drawnTopAbovePx();
         if (top != mToldTopAbovePx) {
             mToldTopAbovePx = top;
@@ -518,6 +523,19 @@ public final class ControlBarLayout {
     private int heldKeysPx() {
         int keys = mLauncher.stack().keyboardKeysPx();
         return keys >= 0 ? keys : mLauncher.keyboardDownLaidOutPx();
+    }
+
+    /**
+     * How far Home's top row has folded away with the stack drawn {@code translationPx} down
+     * ({@link ControlBarFold#fraction}): the launcher keyboard's reveal; folded at once for the
+     * phone's keyboard, the palette and the Terminal mode, which the one row stands for without
+     * a reveal to ride.
+     */
+    private float foldAt(float translationPx) {
+        return ControlBarFold.fraction(mLauncher.launcherKeyboardShown(),
+            mLauncher.phoneKeyboardShown() || mBar.paletteOpen() || mLauncher.terminalMode(),
+            mLauncher.keyboardDownLaidOutPx(),
+            heldKeysPx(), translationPx);
     }
 
     /** The stack's translation at its rest now: the down keyboard's share, else 0. */
