@@ -170,11 +170,11 @@ public class EditorRowsTest {
     }
 
     @Test
-    public void theHomeCardHoldsOneTransitionRowOfFiveGlyphTilesInTheEnumsOrder() {
+    public void theHomeCardHoldsOneTransitionRowOfFourGlyphTilesInTheEnumsOrder() {
         // Page transition is Global's Screen (spec §3).
         assertTrue(EditorRows.tier(EditorCard.APPEARANCE, ALL, 3).contains(Row.PAGE_TRANSITION));
         assertEquals(Kind.SEGMENTS, Row.PAGE_TRANSITION.kind);
-        assertEquals(5, com.termux.app.launcher.home.HomePageTransition.values().length);
+        assertEquals(4, com.termux.app.launcher.home.HomePageTransition.values().length);
         assertEquals("slide", com.termux.app.launcher.home.HomePageTransition.values()[0].value);
     }
 

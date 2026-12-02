@@ -585,7 +585,7 @@ public class EditorRowKindsTest {
             assertNotNull(name, drawable);
             assertEquals(name, f.dp(24), drawable.getIntrinsicWidth());
         }
-        assertEquals(40, EditorGlyphs.all().length);
+        assertEquals(39, EditorGlyphs.all().length);
     }
 
     @Test
