@@ -23477,6 +23477,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
 
+        @Override public void keyboardPutDownByHand() {
+            // Slid out from under the drawer by Back or the hide key: down for real now.
+            putKeyboardDownUnderDrawer();
+        }
+
         @Override public boolean drawerCloseLowersKeyboard() {
             // The same question lowerDrawerSearchKeyboard asks once the close has finished.
             return com.termux.app.x11.DisplayKeyboardRoute.drawerCloseLowers(mSheets.drawerRaisedKeyboard(),
@@ -32289,8 +32294,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean closeKeyboardForBack() {
         boolean onHome = mTilingDesktop != null ? !mTilingDesktop.isWorkspaceInFront()
             : mPages.isCommitted(com.termux.app.page.PageKind.HOME);
+        // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
+        com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
+        boolean keyboardUp = committedKeyboardVisible() && (drawer == null || !drawer.isKeyboardGoingDown());
         if (!com.termux.app.chrome.TerlBackPolicy.keyboardTakesBack(isTerlDesktopOn(),
-                committedKeyboardVisible(), onHome, isHomeKeyboardAlwaysOn())) return false;
+                keyboardUp, onHome, isHomeKeyboardAlwaysOn())) return false;
         hideKeyboardByHand();
         if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
         return true;
@@ -32302,8 +32310,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void hideKeyboardByHand() {
         if (mTouchpad.applyDisplayFrameKeyboard(false)) return;
-        if (mInAppKeyboard != null)
-            mInAppKeyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+        if (mInAppKeyboard == null) return;
+        // Over the open drawer the drawer's reveal holds the keyboard on screen inside a stack
+        // frozen with it up: the drawer slides it out and then puts it down for real
+        // (keyboardPutDownByHand), or a hide alone leaves it showing (emulator, 12-02).
+        com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
+        if (drawer != null && drawer.putKeyboardDownByHand()) return;
+        putKeyboardDownUnderDrawer();
+    }
+
+    /** The app drawer while it is engaged (it owns the keyboard band then), else null. */
+    @Nullable
+    private com.termux.app.launcher.drawer.AppDrawerController drawerHoldingKeyboard() {
+        return mSheets.isAppDrawerEngaged() ? mSheets.appDrawerControllerIfBuilt() : null;
+    }
+
+    /**
+     * The keyboard down by hand, and under an engaged drawer one stack pass laid out for it down,
+     * as the drawer's freeze would otherwise keep the stack (and the bar) at its keyboard-up rest.
+     */
+    private void putKeyboardDownUnderDrawer() {
+        if (mInAppKeyboard == null) return;
+        mInAppKeyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+        layOutAccessoryStackForDrawerKeyboard();
     }
 
     private final com.termux.app.leader.LeaderGate mLeaderGate = new com.termux.app.leader.LeaderGate();
