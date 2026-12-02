@@ -1924,6 +1924,12 @@ public final class ControlBarView extends View {
         return new float[] {mCapsule.capsuleCornerPx(), mCapsule.plateCornerPx()};
     }
 
+    /** The folded tabs' corner and the first tab's height, px (tests). */
+    float[] foldTabCornerPx() {
+        return new float[] {mFoldTabs.cornerPx(),
+            mFoldTabs.cells.isEmpty() ? 0f : mFoldTabs.cells.get(0).height()};
+    }
+
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
     private void followDeckCorner() {
         mDeck.followCorner(bottomCornerPx(), dp(ControlBarPlacement.PAD_DP), mKit.density);

@@ -132,6 +132,8 @@ final class FoldTabDrawer {
      * Takes the tabs' corner concentric with the bar's {@code barCornerPx} (the nearer edge's gap
      * sets it); true when it moved.
      */
+    float cornerPx() { return mCorner; }
+
     boolean followCorner(float barCornerPx, float density) {
         float across = 0f;
         if (!cells.isEmpty()) across = mRail ? cells.get(0).width() : cells.get(0).height();

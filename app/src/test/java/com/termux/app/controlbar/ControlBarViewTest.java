@@ -475,6 +475,23 @@ public class ControlBarViewTest {
         assertTrue("the plate nests in the capsule", corners[1] <= corners[0]);
     }
 
+    @Test public void theFoldedTabsAreRoundedConcentricWithAFloatingBar() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setCornerRadiusPx(26f);
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
+            new ControlBarFront.Window(3, WindowKind.SHELL)), 1).withFoldTabs(Arrays.asList(
+                new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE)))));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 52);
+        float[] tab = view.foldTabCornerPx();
+        assertTrue("a tab was placed", tab[1] > 0f);
+        assertTrue("the tabs are rounded: " + tab[0], tab[0] > 0f);
+        assertEquals(com.termux.app.chrome.ConcentricCorner.radiusPx(26f, 6f, tab[1], 1f), tab[0], 0.01f);
+    }
+
     @Test public void aWorkspacesOneRowHoldsTheCapsuleWithItsPipsTheToolsNavigationAndSearch() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
