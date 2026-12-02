@@ -2329,6 +2329,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private boolean mCarryFromTab;
     /** The carry is a whole window (a group with all its tabs), lifted by its grip. */
     private boolean mCarryWhole;
+    /** The carry dwelt at the row's right end, no bay beyond: letting go makes a bay past it. */
+    private boolean mEndBay;
     /** Where a carried tab goes in its target's tabs ({@link TilingTabStrip#insertionAt}); -1 appends. */
     private int mDropSlot = -1;
     /** The header showing the carried tab's insertion marker, if any. */
@@ -2361,6 +2363,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mDropAt = null;
         mCarryFromTab = false;
         mCarryWhole = false;
+        mEndBay = false;
         mDropSlot = -1;
         showDropHint(null, -1, null);
         mEdgePan.reset();
@@ -2392,6 +2395,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float sy = py - room.top;
             mDropAt = NavigationDrop.at(tiles, mCarried, sx, sy, NAVIGATION_GAP_CATCH_DP * mDensity, span);
             mDropLevel = level;
+            if (mEndBay) {
+                // Held at the row's end: the drop is the new bay past it, lit as a gap's band is.
+                mDropAt = NavigationDrop.pastEnd(tiles, mCarried, NAVIGATION_GAP_CATCH_DP * mDensity, span);
+                mDropSlot = -1;
+                showDropHint(null, -1, null);
+                return;
+            }
             headerDrop(page, layout, sx, sy);
             return;
         }
@@ -2466,8 +2476,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         long now = SystemClock.uptimeMillis();
         NavigationEdgePan.Edge fired = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
             getHeight() - mInsetBottom, edgesAllowed(), now);
-        if (fired != NavigationEdgePan.Edge.NONE) {
+        if (fired == NavigationEdgePan.Edge.RIGHT && atRowEnd()) {
+            // Nothing to the right: the dwell makes the destination, a new bay past the end.
+            mEndBay = true;
+            updateDrop();
+        } else if (fired != NavigationEdgePan.Edge.NONE) {
             movePlace(fired);
+            updateDrop();
+        }
+        if (mEndBay && mEdgePan.edge() != NavigationEdgePan.Edge.RIGHT) {
+            mEndBay = false;
             updateDrop();
         }
         // One last redraw clears the glow when the finger leaves the band.
@@ -2475,7 +2493,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (mEdgePan.edge() != NavigationEdgePan.Edge.NONE) scheduleEdgeFrame();
     }
 
-    /** The edges a carry may cross: the strip's ends and the places above (never Home) and below. */
+    /** The edges a carry may cross: the row's left end back, its right end (a new bay past it), the places above (never Home) and below (a new Workspace waits there). */
     private int edgesAllowed() {
         int level = Math.round(mPosition);
         int allowed = 0;
@@ -2485,12 +2503,40 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float scroll = scrollOf(level, page);
             float max = Math.max(0f, layout.stripWidth - roomOf(page).width());
             if (scroll > 0.5f) allowed |= NavigationEdgePan.ALLOW_LEFT;
-            if (scroll < max - 0.5f) allowed |= NavigationEdgePan.ALLOW_RIGHT;
+            if (scroll < max - 0.5f || endBayOpen(layout)) allowed |= NavigationEdgePan.ALLOW_RIGHT;
         }
         // Home is never a drop target: the lowest place a carry reaches is the first Workspace.
         if (level - 1 >= Math.max(mFirstLevel, 1)) allowed |= NavigationEdgePan.ALLOW_TOP;
         if (level + 1 <= mLastLevel) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
         return allowed;
+    }
+
+    /** Whether the page in front stands at the right end of its row. */
+    private boolean atRowEnd() {
+        int level = Math.round(mPosition);
+        Page page = mPages.get(level);
+        ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
+        if (page == null || layout == null || page.mFullScreen) return false;
+        return scrollOf(level, page) >= Math.max(0f, layout.stripWidth - roomOf(page).width()) - 0.5f;
+    }
+
+    /** Whether letting go past the row's end would change anything: not when the carried window is alone in the last bay. */
+    private boolean endBayOpen(@NonNull ScrollingLayoutPolicy.Layout layout) {
+        int last = -1;
+        int inLast = 0;
+        boolean carriedIn = false;
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.column > last) {
+                last = p.column;
+                inLast = 0;
+                carriedIn = false;
+            }
+            if (p.column == last) {
+                inLast++;
+                carriedIn |= p.windowId == mCarried;
+            }
+        }
+        return last >= 0 && !(inLast == 1 && carriedIn);
     }
 
     /** One place toward {@code edge}: a room's width along the strip, or the next Workspace. */

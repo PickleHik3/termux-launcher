@@ -2563,6 +2563,67 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(2), desktop.front());
     }
 
+    /** Picks window {@code id} up at its centre, holds at ({@code x}, {@code y}) for {@code holdMs}, lets go there. */
+    private void carryAndHold(@NonNull TilingDesktop desktop, long id, float x, float y, long holdMs,
+                              @NonNull Runnable whileHeld) {
+        float[] from = centreOf(frame(desktop, id));
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), x, y);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(holdMs));
+        whileHeld.run();
+        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), x, y);
+        idle();
+    }
+
+    @Test public void carryDwellCreatesDestinationsAtOuterEdges() {
+        // Right: held at the row's end, no bay beyond, the drop makes a bay past the end.
+        TilingDesktop right = start();
+        right.run(TilingInput.Command.DOWN);
+        right.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        assertEquals(Place.workspace(1), right.stack().placeOf(1));
+        carryAndHold(right, 1, view(right).getWidth() - 2f, 600f, 9000L, () -> {
+            assertEquals("the dwell made the new bay the destination", Boolean.TRUE, fieldOf(view(right), "mEndBay"));
+            assertEquals(com.termux.app.tiling.navigation.NavigationDrop.Type.COLUMN,
+                ((com.termux.app.tiling.navigation.NavigationDrop.Drop) fieldOf(view(right), "mDropAt")).type);
+        });
+        assertEquals("the arming ends with the carry", Boolean.FALSE, fieldOf(view(right), "mEndBay"));
+        assertEquals("one Workspace still", Place.workspace(1), right.stack().placeOf(1));
+        assertTrue("window 1 stands in a bay to the right of window 2",
+            bounds(frame(right, 1))[0] > bounds(frame(right, 2))[0]);
+    }
+
+    @Test public void aCarryHeldAtTheBottomMakesAWorkspaceBelowAndNeverReachesHome() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        float[] from = centreOf(frame(desktop, 2));
+        desktop.toggleNavigation();
+        idle();
+        long now = android.os.SystemClock.uptimeMillis();
+        touch(android.view.MotionEvent.ACTION_DOWN, now, now, from[0], from[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50L));
+        // Up into Home: blocked, the view never leaves the first Workspace.
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], 4f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(4000L));
+        assertTrue("Home stays out of reach: " + view(desktop).position(), view(desktop).position() >= 0.99f);
+        touch(android.view.MotionEvent.ACTION_MOVE, now, android.os.SystemClock.uptimeMillis(), from[0], 1995f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(4000L));
+        touch(android.view.MotionEvent.ACTION_UP, now, android.os.SystemClock.uptimeMillis(), from[0], 1995f);
+        idle();
+
+        assertEquals("a Workspace below the last, and the drop lands there", Place.workspace(2),
+            desktop.stack().placeOf(2));
+        assertEquals(Place.workspace(1), desktop.stack().placeOf(1));
+    }
+
     @Test public void aTapThatStopsASettleFindsTheWindowWhereItIsDrawn() {
         host.motion = true;
         TilingDesktop desktop = start();
