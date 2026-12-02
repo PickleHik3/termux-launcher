@@ -36010,6 +36010,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (stack != null) stack.bind(visible);
     }
 
+    private boolean isShellLookedAt(@NonNull TerminalSession session) {
+        boolean tiling = mTilingDesktop != null;
+        return com.termux.app.terminal.AttentionPolicy.isLookedAt(
+            mIsVisible,
+            mPaneWallController == null || mPaneWallController.isTerminalOnScreen(),
+            mPaneController != null && session == mPaneController.getActiveSession(),
+            tiling, tiling && mTilingDesktop.isShellFocusedInFront(session));
+    }
+
     /**
      * Record that {@code session} asked for the user. The terminal bell is the signal: it is what
      * shells, editors, and agent CLIs already ring when a command finishes or a prompt needs an
@@ -36022,6 +36031,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int pid = session.getPid();
         if (pid < 1 || mPaneController == null) return;
         if (mScene != null) mScene.onBell(mPaneController.getViewForSession(session));
+        // A shell the user is looking at right now leaves nothing to find later.
+        if (isShellLookedAt(session)) return;
         // The pane's own border glows until the user focuses it; every bell, OSC 9/777/99 message
         // and launcherctl notify lands here.
         mPaneController.setPaneAttention(session,
