@@ -988,10 +988,12 @@ public final class Bays {
         int next = b + (step < 0 ? -1 : 1);
         if (next < 0 || next >= state.bays.size()) return NONE;
         Bay bay = state.bays.get(next);
+        // A bay caught empty mid-change steps nowhere rather than failing under the finger.
+        if (bay == null || bay.root == null) return NONE;
         for (long recent : bay.recent) if (find(bay.root, recent)) return recent;
         Node node = bay.root;
         while (node instanceof Split) node = ((Split) node).first;
-        return ((Leaf) node).id;
+        return node instanceof Leaf ? ((Leaf) node).id : NONE;
     }
 
     private static long pick(@NonNull Bay bay, @NonNull List<Placed> candidates, boolean bottomLeft) {

@@ -2474,19 +2474,33 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /**
      * Next and Previous window as a screen reader's actions on a tile's terminal: the row swipe
-     * without a swipe. Given once per terminal view and taken back when the desktop goes.
+     * without a swipe. Given once per terminal view, withdrawn when its window floats and when the
+     * desktop goes. The window is read from the view's shell when the action runs, so a view that
+     * shows another shell since steps from that shell's window.
      */
-    private void offerRowActions(long windowId, @Nullable TerminalView view) {
+    private void offerRowActions(@Nullable TerminalView view) {
         if (view == null || mRowActionViews.containsKey(view)) return;
         int next = ViewCompat.addAccessibilityAction(view,
-            view.getContext().getString(R.string.tool_window_next), (v, args) -> stepBay(windowId, 1));
+            view.getContext().getString(R.string.tool_window_next), (v, args) -> rowActionStep(v, 1));
         int previous = ViewCompat.addAccessibilityAction(view,
-            view.getContext().getString(R.string.tool_window_previous), (v, args) -> stepBay(windowId, -1));
+            view.getContext().getString(R.string.tool_window_previous), (v, args) -> rowActionStep(v, -1));
         mRowActionViews.put(view, new int[] {next, previous});
+    }
+
+    private boolean rowActionStep(@NonNull View view, int step) {
+        TerminalSession shell = view instanceof TerminalView ? ((TerminalView) view).getCurrentSession() : null;
+        long id = shell == null ? TilingStack.NO_WINDOW : windowOfShell(shell);
+        return id != TilingStack.NO_WINDOW && stepBay(id, step);
     }
 
     /** The terminal views given row actions, and the actions' ids. */
     @NonNull private final java.util.WeakHashMap<TerminalView, int[]> mRowActionViews = new java.util.WeakHashMap<>();
+
+    private void withdrawRowActions(@Nullable TerminalView view) {
+        int[] ids = view == null ? null : mRowActionViews.remove(view);
+        if (ids == null) return;
+        for (int id : ids) if (id != View.NO_ID) ViewCompat.removeAccessibilityAction(view, id);
+    }
 
     private void withdrawRowActions() {
         for (Map.Entry<TerminalView, int[]> entry : mRowActionViews.entrySet()) {
@@ -3918,7 +3932,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 hosted = panes.openHostedFloat(shell, hostedId);
             }
             panes.attachHostedFloat(hosted, frame);
-            if (!window.isFloat()) offerRowActions(id, panes.getViewForSession(shellOf(id)));
+            TerminalView rowView = panes.getViewForSession(shellOf(id));
+            if (window.isFloat()) withdrawRowActions(rowView);
+            else offerRowActions(rowView);
         }
         if (changed) scheduleSave();
     }

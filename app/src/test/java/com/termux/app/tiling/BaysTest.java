@@ -468,6 +468,16 @@ public class BaysTest {
     }
 
     @Test
+    @SuppressWarnings("ConstantConditions")
+    public void aRowSwipeOntoAnEmptyBayGoesNowhere() {
+        List<Bays.Bay> bays = new ArrayList<>();
+        bays.add(new Bays.Bay(new Bays.Leaf(1), new long[] {1}));
+        bays.add(new Bays.Bay(null, new long[0]));
+        Bays.State state = new Bays.State(bays, 1, 0);
+        assertEquals(Bays.NONE, Bays.bayStep(state, 1, 1));
+    }
+
+    @Test
     public void upAndDownMoveInsideTheBayAndAtItsEdgeLeaveIt() {
         Bays.State state = open(1, 2, 3);
         assertEquals(1, Bays.neighbour(state, 3, Bays.UP, PHONE));

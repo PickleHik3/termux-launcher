@@ -3218,6 +3218,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         protected void onDetachedFromWindow() {
             if (mTabBar != null) mTabBar.release();
             mTabTouch = false;
+            mSwipe = SWIPE_IDLE;
+            if (mSwipeVelocity != null) {
+                mSwipeVelocity.recycle();
+                mSwipeVelocity = null;
+            }
             super.onDetachedFromWindow();
         }
 
@@ -3591,6 +3596,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         public boolean onInterceptTouchEvent(MotionEvent ev) {
+            // Every new gesture starts with no row swipe, whichever early return it takes below.
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) mSwipe = SWIPE_IDLE;
             // Edit mode presses nothing: focus would move the tile under the finger before the tap is read.
             if (!mInFloat && mWindowTap == null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 mListener.onWindowPressed(mWindowId);
@@ -3628,6 +3635,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /**
          * Watches a touch on the body until {@link RowSwipePolicy#start} decides; true once it
          * claims, which takes the gesture from the terminal. A Float's body never pages a row.
+         *
+         * <p>The one owner of a sideways swipe on a tile's terminal: the desktop stands over the
+         * v1 wall as a sibling, so a gesture whose DOWN the terminal here took never reaches the
+         * wall's {@code BorderDrag} body swipe or {@code SeamSwipe}, and the tile's terminal is a
+         * hosted float in this frame, never the wall's window or a {@code HomeFloatLayer} child,
+         * which those paths ask about.
          */
         private boolean watchSwipe(@NonNull MotionEvent ev) {
             switch (ev.getActionMasked()) {
