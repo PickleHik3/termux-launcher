@@ -254,6 +254,36 @@ public class TilingTabStripLookTest {
         assertEquals(java.util.Collections.singletonList(14L), pressed);
     }
 
+    @Test public void scrolledTabsCannotBeHitOutsideTheirClip() {
+        java.util.List<Long> pressed = new java.util.ArrayList<>();
+        java.util.List<Long> torn = new java.util.ArrayList<>();
+        TilingTabStrip strip = recording(pressed, torn);
+        String[] names = new String[14];
+        for (int i = 0; i < names.length; i++) names[i] = "t" + i;
+        strip.set(tabs(names), 1, false);
+        float y = strip.barBox().centerY();
+        Rect first = new Rect();
+        strip.tabBounds(0, first);
+        touch(strip, android.view.MotionEvent.ACTION_DOWN, first.exactCenterX(), y);
+        touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f, y);
+        for (int i = 0; i < 400; i++) touch(strip, android.view.MotionEvent.ACTION_MOVE, 350f + (i % 2), y);
+        touch(strip, android.view.MotionEvent.ACTION_CANCEL, 350f, y);
+        assertTrue("the row scrolled", strip.scrollPx() > 0f);
+        Rect shown = new Rect();
+        strip.tabBounds(13, shown);
+
+        // The blank left of the visible tabs is the grip, not a tab scrolled under it.
+        int lead = Integer.MAX_VALUE;
+        for (int i = 0; i < names.length; i++) {
+            strip.tabBounds(i, shown);
+            if (!shown.isEmpty()) lead = Math.min(lead, shown.left);
+        }
+        assertTrue("a lead-in to hit", lead > 1 && lead < Integer.MAX_VALUE);
+        assertEquals(TabStripLayout.ON_GRIP, strip.partAt(lead - 1f));
+        strip.tabBounds(13, shown);
+        assertEquals(TabStripLayout.ON_TAB, strip.partAt(shown.exactCenterX()));
+    }
+
     @Test public void floatTitleBarOnlyEnablesSupportedActions() {
         TilingTabStrip.Button[] tile = TilingTabStrip.actionsFor(false, false);
         assertEquals(4, tile.length);

@@ -736,7 +736,8 @@ final class TilingTabStrip {
         index[0] = -1;
         if (x >= mPillTouch.left) return ON_PILL;
         TabStripLayout.Tabs fit = mFit;
-        if (fit != null) {
+        // Only the interval the tabs are drawn in: scrolled, one runs under the lead-in blank.
+        if (fit != null && x >= mLead && x < mLead + mRoom) {
             int i = TabStripLayout.tabAt(fit, x - mLead, mScroll);
             if (i >= 0) {
                 index[0] = i;
