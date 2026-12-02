@@ -935,6 +935,7 @@ public final class TerminalCommandPaletteController
         // ignored the rounded corners and cut off hard instead of falling off. CommandPaletteView
         // draws the shadow itself, outside the frame, following the same animated rounded rect.
         mGlass.setElevation(0f);
+        mView.setCard(-1f, 0f);
         mView.setFrame(mFrame, mCurrentRadius, ramp(p, BODY_FADE_START, BODY_FADE_END), p);
         mGlass.invalidateOutline();
     }
@@ -955,6 +956,8 @@ public final class TerminalCommandPaletteController
         mFrame.set(mBarRowLeft + mBarInsetPx, Math.min(bottom, mBarRowTop - drawn + mBarInsetPx),
             mBarRowRight - mBarInsetPx, bottom);
         mCurrentRadius = 0f;
+        // The bar's glass is the card: the tiles are concentric with its corner.
+        mView.setCard(mTerlHost.barCornerPx(), mBarInsetPx);
         mView.setFrame(mFrame, 0f, ramp(p, BODY_FADE_START, BODY_FADE_END), p);
     }
 
