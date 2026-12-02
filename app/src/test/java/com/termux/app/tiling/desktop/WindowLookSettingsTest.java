@@ -41,7 +41,9 @@ public class WindowLookSettingsTest {
     }
 
     @Test public void theDefaultsAreTheTicketsOwn() {
-        assertEquals(8, look.gapDp());
+        assertEquals(4, look.gapDp());
+        assertEquals("tiles are nearly square", 4, look.cornerDp());
+        assertFalse(look.titleBarAtBottom());
         assertTrue(look.rimOn());
         assertEquals("accent", look.rimColour());
         assertEquals(0, look.unfocusedDimPercent());
@@ -83,22 +85,72 @@ public class WindowLookSettingsTest {
             .putInt(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN, 14)
             .commit();
         assertEquals(8, prefs.getTerlMarginDp());
-        assertEquals("the gap between windows", 8, look.gapDp());
+        assertEquals("the dock keeps the Margin; the windows' gap is its own", 4, look.gapDp());
         assertEquals("the dock's gap from the screen's edge",
             8, com.termux.app.controlbar.ControlBarPlacement.marginDp(prefs));
     }
 
-    /** #499: one write of the Margin moves the gap between windows and the dock's edge gap together. */
-    @Test public void theMarginIsTheEdgeGapAndTheGapBetweenWindows() {
+    /** The Margin is the dock's edge air only; the windows' gap is a key of its own. */
+    @Test public void theMarginIsTheEdgeGapOnly() {
         prefs.setTerlMarginDp(3);
-        assertEquals(3, look.gapDp());
+        assertEquals(4, look.gapDp());
+        prefs.setTerlWindowsTileGapDp(6);
+        assertEquals(6, look.gapDp());
+        assertEquals(3, prefs.getTerlMarginDp());
+        prefs.setTerlWindowsTileGapDp(99);
+        assertEquals(24, look.gapDp());
         assertEquals(3, com.termux.app.controlbar.ControlBarPlacement.marginDp(prefs));
         assertEquals("a fresh install's Margin is the Gap's default",
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP,
             com.termux.app.controlbar.ControlBarPlacement.marginDp(null));
     }
 
+    @Test public void theWindowsOwnCornersIgnoreGlobalsAndTheTitleBarSideIsStored() {
+        look = new WindowLookSettings(prefs, new StoredTerlLookStore(new MemoryLookStore()), apps, id -> "app");
+        prefs.setTerlWindowsCornersDp(9);
+        assertEquals(9, look.cornerDp());
+        prefs.setTerlWindowsCornersDp(-3);
+        assertEquals("no negative radius", 0, look.cornerDp());
+        prefs.setTerlWindowsCornersDp(99);
+        assertEquals(48, look.cornerDp());
+        prefs.setTerlWindowsTitleBar("bottom");
+        assertTrue(look.titleBarAtBottom());
+        prefs.setTerlWindowsTitleBar("junk");
+        assertFalse(look.titleBarAtBottom());
+        assertTrue(WindowLook.fingerprint(look).contains("/false/"));
+    }
+
+    @Test public void aFreshInstallWearsTheTilesAndAnUpgradeKeepsWhatItSaw() {
+        android.content.SharedPreferences raw = prefs.getSharedPreferences();
+        WindowLookPin.run(raw, true);
+        assertEquals(4, look.gapDp());
+        assertEquals(4, look.cornerDp());
+        assertFalse(look.titleBarAtBottom());
+        assertEquals("the dock does not move", 8, prefs.getTerlMarginDp());
+
+        raw.edit().clear().putInt("terl.look.corners", 20).putBoolean("used", true).commit();
+        WindowLookPin.run(raw, false);
+        assertEquals("the stored Global corners", 20, look.cornerDp());
+        assertEquals("the old Gap", 8, look.gapDp());
+        assertEquals(8, prefs.getTerlMarginDp());
+        prefs.setTerlWindowsCornersDp(6);
+        WindowLookPin.run(raw, false);
+        assertEquals("the pin runs once", 6, look.cornerDp());
+    }
+
+    @Test public void anUpgradeKeepsAStoredGapAndTheGlobalDefaultCorners() {
+        android.content.SharedPreferences raw = prefs.getSharedPreferences();
+        raw.edit().clear().putInt("terl_windows_gap", 12).putBoolean("used", true).commit();
+        WindowLookPin.run(raw, false);
+        assertEquals("the tile gap takes the stored Margin", 12, look.gapDp());
+        assertEquals(12, prefs.getTerlMarginDp());
+        assertEquals(StoredTerlLookStore.DEFAULT_CORNER_DP, look.cornerDp());
+    }
+
     @Test public void onlyTheWindowsKeysAreRead() {
+        assertTrue(WindowLookSettings.readsKey("terl_windows_corners"));
+        assertTrue(WindowLookSettings.readsKey("terl_windows_tile_gap"));
+        assertTrue(WindowLookSettings.readsKey("terl_windows_title_bar"));
         assertTrue(WindowLookSettings.readsKey("terl_windows_rim"));
         assertTrue(WindowLookSettings.readsKey("terl_linux_opacity"));
         assertTrue(WindowLookSettings.readsKey("x11_app_opacity_firefox"));

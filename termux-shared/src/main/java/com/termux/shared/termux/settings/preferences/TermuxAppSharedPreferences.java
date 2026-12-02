@@ -972,6 +972,46 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v)), false);
     }
 
+    /** The gap between windows in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_TILE_GAP}). */
+    public int getTerlWindowsTileGapDp() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, v));
+    }
+
+    public void setTerlWindowsTileGapDp(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, v)), false);
+    }
+
+    /** The windows' own corner radius in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_CORNERS}). */
+    public int getTerlWindowsCornersDp() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_CORNERS);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, v));
+    }
+
+    public void setTerlWindowsCornersDp(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, v)), false);
+    }
+
+    /** Whether the titlebar sits at the windows' bottom edge ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_TITLE_BAR}). */
+    public boolean isTerlWindowsTitleBarAtBottom() {
+        return TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM.equals(
+            SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
+                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR, true));
+    }
+
+    /** Writes the titlebar's side: {@code bottom}, else {@code top}. */
+    public void setTerlWindowsTitleBar(@NonNull String side) {
+        SharedPreferenceUtils.setString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
+            TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM.equals(side)
+                ? TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM
+                : TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_TOP, false);
+    }
+
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_UNFOCUSED_DIM}. */
     public int getTerlWindowsUnfocusedDim() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM,

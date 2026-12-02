@@ -387,7 +387,8 @@ public class EditModeLooksCardsTest {
         }
         controller.openCard(Card.WINDOWS);
         idle();
-        assertNull("the Workspace card has no Gap row", labelled(layer, "Gap"));
+        assertNotNull("the Workspace card has the windows' own Gap row", labelled(layer, "Gap"));
+        assertNull("the Margin stays on the Global card", labelled(layer, label(com.termux.R.string.edit_mode_margin)));
     }
 
     @NonNull

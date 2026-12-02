@@ -62,7 +62,10 @@ home.folders	Folders. How tightly a Home folder packs its apps. People say: fold
 home.numerals	Widget numerals. Whether Home's clock and widgets draw their numbers plain or evenly spaced. People say: change the clock's font; use monospaced numbers on the widgets
 home.ai_page	AI page. Adds the Assistant as a page to the left of your first Home page. People say: where is the assistant; add the AI page; I want to chat with the assistant; remove the assistant page
 home.monochrome_icons	Monochrome icons. Draws every app icon in grey. People say: make the icons black and white; the icons are too colourful
-windows.gap	Margin. The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush. People say: windows are too close together; make the bar flush; the bar floats too far from the edge
+windows.gap	Margin. The air around the dock at the screen's edges, in dp. 0 stands the dock flush. People say: make the bar flush; the bar floats too far from the edge
+windows.tile_gap	Gap. The air between windows, in dp. People say: windows are too close together; put more space between the windows
+windows.corners	Corners. How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners. People say: make the windows square; the windows are too round
+windows.title_bar	Title bar. Whether each window's title bar sits at its top or its bottom edge. People say: put the window title bar at the bottom; move the window title bars
 windows.rim	Rim. A line round the window that has the keys. People say: I can't tell which window is focused
 windows.rim_colour	Rim colour. The colour of the focused window's rim. Accent follows the Tint. People say: change the window border colour; the focused window outline colour
 windows.unfocused_dim	Unfocused dim. How much the windows without the keys are darkened, in percent. People say: dim the windows I'm not typing in

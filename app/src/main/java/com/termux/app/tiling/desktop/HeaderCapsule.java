@@ -1,12 +1,10 @@
 package com.termux.app.tiling.desktop;
 
 import com.termux.app.chrome.ConcentricCorner;
-import com.termux.app.look.TerlGlass;
 
 /**
- * The window header's capsules as the look has them: their corner is the window's, concentric
- * (less the header's padding), and their ground takes the Windows Opacity at the sheets' floor so
- * labels stay readable. They take no glass of their own: they sit on the window's blurred glass.
+ * A capsule inside a window's titlebar (the shown tab's lit ground): its corner is the window's,
+ * concentric (less the bar's inset).
  */
 final class HeaderCapsule {
     /** The least a capsule's corner is, in dp. */
@@ -20,11 +18,5 @@ final class HeaderCapsule {
      */
     static float radiusPx(float windowCornerPx, float padPx, float capsuleHeightPx, float density) {
         return ConcentricCorner.radiusPx(windowCornerPx, padPx, capsuleHeightPx, density);
-    }
-
-    /** A capsule's ground alpha (0..255) for the Windows Opacity, floored like a sheet's. */
-    static int groundAlpha(int windowsOpacityPercent) {
-        int percent = TerlGlass.sheetOpacityPercent(Math.min(100, windowsOpacityPercent));
-        return Math.round(percent * 255f / 100f);
     }
 }

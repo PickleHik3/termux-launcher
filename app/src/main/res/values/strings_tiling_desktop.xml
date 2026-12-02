@@ -12,7 +12,11 @@
     <string name="tiling_header_maximise">Maximize</string>
     <string name="tiling_header_restore">Restore size</string>
     <string name="tiling_header_close">Close</string>
-    <string name="tiling_header_more">Window menu</string>
+    <string name="tiling_header_float">Float</string>
+    <string name="tiling_header_tile">Back to tiles</string>
+    <string name="tiling_header_close_tab">Close tab</string>
+    <string name="tiling_header_rename">Rename</string>
+    <string name="tiling_header_controls">Window controls</string>
     <string name="tiling_header_move_left">Move tab left</string>
     <string name="tiling_header_move_right">Move tab right</string>
     <string name="tiling_header_detach">Move to its own window</string>

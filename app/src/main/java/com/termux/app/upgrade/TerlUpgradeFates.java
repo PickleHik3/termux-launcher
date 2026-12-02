@@ -158,6 +158,9 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.HOME_NUMERALS.id, Fate.FRESH);
         // Window looks (#423) are look values: fresh with the Terl look.
         m.put(SettingDeclarations.WINDOWS_GAP.id, Fate.FRESH);
+        m.put(SettingDeclarations.WINDOWS_TILE_GAP.id, Fate.FRESH);
+        m.put(SettingDeclarations.WINDOWS_CORNERS.id, Fate.FRESH);
+        m.put(SettingDeclarations.WINDOWS_TITLE_BAR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_UNFOCUSED_DIM.id, Fate.FRESH);
@@ -290,6 +293,7 @@ public final class TerlUpgradeFates {
             TERMUX_APP.KEY_TERMINAL_MARGIN_ADJUSTMENT_DEFAULT_MIGRATION_DONE,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MIGRATED, TERMUX_APP.KEY_WALL_MIGRATION_VERSION,
             TERMUX_APP.KEY_KEYBOARD_OPACITY_SENTINEL_HEALED, TERMUX_APP.KEY_X11_DEFAULTS_APPLIED,
+            TERMUX_APP.KEY_TERL_WINDOW_LOOK_PINNED,
             TERMUX_APP.KEY_DISPLAY_ENABLE_PROMPTED, TERMUX_APP.KEY_WALLPAPER_READ_PERMISSION_PROMPTED,
             TERMUX_APP.KEY_EXTRA_KEYS_ASSISTANT_ROW_WRITTEN, TERMUX_APP.KEY_EXTRA_KEYS_DEFAULT_OFFERED,
             TERMUX_APP.KEY_FIRST_BOOT_TOUR_COMPLETED_VERSION,

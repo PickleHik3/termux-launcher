@@ -2274,7 +2274,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     boolean dropWindow(long windowId, int level, @NonNull NavigationDrop.Drop drop) {
         TilingWindow window = mStack.window(windowId);
-        if (window == null || window.isFloat() || level < 1) return false;
+        if (window == null || level < 1) return false;
+        // A Float carried by its pill keeps being a Float: it only changes Workspace.
+        if (window.isFloat()) return drop.type != NavigationDrop.Type.NONE && mStack.moveWindow(windowId, Place.workspace(level));
         switch (drop.type) {
             case TAB:
                 return mStack.joinTab(windowId, drop.targetId);
@@ -2295,13 +2297,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     private boolean placeDropped(long windowId, long targetId, @NonNull NavigationDrop.Side side, boolean newBay) {
         Place place = mStack.placeOf(targetId);
-        if (place == null || place.isHome() || windowId == targetId) return false;
+        if (place == null || place.isHome()) return false;
         TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
         if (workspace == null) return false;
         if (!place.equals(mStack.placeOf(windowId)) && !mStack.moveWindow(windowId, place)) return false;
         // A window that shared a tile leaves it first: it lands as a window of its own.
         int group = groupIndexOf(workspace, windowId);
-        if (group >= 0 && workspace.groups().get(group).windows().size() > 1) mStack.moveWithin(windowId, group + 1);
+        boolean shared = group >= 0 && workspace.groups().get(group).windows().size() > 1;
+        if (windowId == targetId && !shared) return false;
+        if (shared) {
+            mStack.moveWithin(windowId, group + 1);
+            // Dropped past its own tile: the tabs that stayed behind are the target now.
+            if (windowId == targetId) targetId = workspace.groups().get(group).active().id();
+        }
         Bays.Metrics metrics = metrics();
         Bays.State bays = baysOf(workspace, metrics);
         Bays.State placed;
@@ -2543,19 +2551,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return mNavigating;
     }
 
-    /** Opens a window's menu from its header's ⋯; the control bar answers. */
-    public interface WindowMenuOpener {
-        /** Opens window {@code windowId}'s menu by {@code anchor}, a rect on screen. */
-        void openWindowMenu(long windowId, @NonNull android.graphics.Rect anchor);
-    }
-
-    @Nullable private WindowMenuOpener mMenuOpener;
-
-    /** Who opens the window menu for a header's ⋯; null for none. */
-    public void setWindowMenuOpener(@Nullable WindowMenuOpener opener) {
-        mMenuOpener = opener;
-    }
-
     /** Window {@code windowId}'s card opened ({@code open}) or closed (#496): its pill wears the accent while open. */
     public void setWindowCardOpen(long windowId, boolean open) {
         if (mDestroyed) return;
@@ -2575,20 +2570,34 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 focusWindow(windowId);
                 toggleWindowMaximised(windowId);
                 break;
+            case FLOAT:
+            case TILE:
+                // The window floats over its tiles, or a Float tiles again; Home's windows are all Floats.
+                if (focusWindow(windowId)) toggleFrontFloat();
+                break;
+            case RENAME:
+                renameWindowAsked(windowId);
+                break;
             case CLOSE:
+            case CLOSE_TAB:
+            default:
                 // A window of the Workspace in front closes where it stands: focus, and with it
-                // the keyboard, stays on the window typed in.
+                // the keyboard, stays on the window typed in. A running program asks first.
                 if (isWorkspaceInFront() && mStack.current().equals(mStack.placeOf(windowId))) closeAsked(windowId);
                 else closeWindowAsked(windowId);
                 break;
-            case MORE:
-            default: {
-                WindowMenuOpener opener = mMenuOpener;
-                focusWindow(windowId);
-                if (opener != null) opener.openWindowMenu(windowId, anchor);
-                break;
-            }
         }
+    }
+
+    @Override
+    public void onTabSlid(long windowId, long besideId, boolean before) {
+        if (mDestroyed || mStack.window(windowId) == null || mStack.window(besideId) == null) return;
+        long shown = shownTabOf(windowId);
+        int level = currentLevel();
+        if (!mStack.joinTab(windowId, besideId, before)) return;
+        // A reorder keeps the group's selection and focus (spec section 05).
+        if (shown != TilingStack.NO_WINDOW) mStack.focusWindow(shown);
+        afterRearrange(level);
     }
 
     @Override
@@ -2674,7 +2683,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         long first = carried.get(0).id();
         boolean changed;
         long keep = TilingStack.NO_WINDOW;
-        if (drop.type == NavigationDrop.Type.TAB) {
+        if (drop.type == NavigationDrop.Type.TAB && !carried.get(0).isFloat()) {
             if (level < 1) return false;
             List<TilingWindow> target = groupOf(drop.targetId);
             if (target.isEmpty()) return false;
@@ -3227,7 +3236,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             // so keyboard down gives back the layout as laid out.
             KeyboardFold.Arranged covered = fullScreen != null ? null
                 : KeyboardFold.arrange(mLook.keyboardMode(), shown, state.focused, scroll, mRoom.width(),
-                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity);
+                    viewport.height, mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity,
+                    mLook.titleBarAtBottom());
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldBays(number, layout, scroll, viewport.width);
@@ -3406,12 +3416,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         boolean landing = level != PINNED_LEVEL && mResidency.isLanding(level);
         for (TilingWindow window : windows) {
             FloatGeometry.Box box = FloatGeometry.clamp(boxOf(window, room), room);
+            Place place = mStack.placeOf(window.id());
             boolean holds = mResidency.holdsWindow(window.id(), distance, landing);
             mResidency.note(window.id(), distance, landing, GlassResidency.Surface.FLOAT,
                 WindowResidency.effectAreaPx(box.width * mDensity, box.height * mDensity, margin), level, holds);
             if (!holds) continue;
             specs.add(new TilingDesktopView.FloatSpec(window.id(), tabName(window), box,
-                window.id() == focused, window.isPinned()));
+                window.id() == focused, window.isPinned(), headerTab(window), place != null && place.isHome()));
             shown.add(window.id());
         }
         return specs;
@@ -3627,8 +3638,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /** The header's height, in px: a tab group's strip and every single window's header. */
     private float headerPx() {
-        android.util.DisplayMetrics metrics = mView.getResources().getDisplayMetrics();
-        return TabStripLayout.heightPx(mDensity, mDensity > 0f ? metrics.scaledDensity / mDensity : 1f);
+        return mView.titleBarPx();
     }
 
     /** The headers of a page: its tab groups' {@code strips}, and one tab for each other window in {@code live}. */
@@ -3654,6 +3664,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             mView.pageAt(e.getKey()).setTabStrips(e.getValue(), tabsOf(e.getValue()),
                 maximised == null ? Collections.<Long>emptySet() : maximised);
         }
+        // An open Float's bar and description are not a tile's header: they say the new name too.
+        mView.forEachFloat((id, frame) -> {
+            TilingWindow window = mStack.window(id);
+            if (window != null) frame.relabel(tabName(window), headerTab(window));
+        });
     }
 
     /** Each tab of {@code strips} as its header shows it: icon, label and full folder. */

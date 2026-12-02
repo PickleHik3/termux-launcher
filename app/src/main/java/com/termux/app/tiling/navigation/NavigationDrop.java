@@ -149,6 +149,28 @@ public final class NavigationDrop {
         return onWindow(target, x, y);
     }
 
+    /**
+     * What letting go does when the carry has been held at the right end of a row with no bay beyond:
+     * a bay of its own past the last one, its band lit {@code catchPx} deep along the row's end; NONE
+     * when {@code carried} is already alone in the last bay. No windows: the place's first bay.
+     */
+    @NonNull
+    public static Drop pastEnd(@NonNull List<Tile> tiles, long carried, boolean leavesNothing, float catchPx,
+                               @NonNull float[] span) {
+        if (tiles.isEmpty()) return new Drop(Type.COLUMN, NO_WINDOW, Side.LEFT, span[0], span[1], span[2], span[3]);
+        TreeMap<Integer, List<Tile>> columns = new TreeMap<>();
+        for (Tile tile : tiles) {
+            List<Tile> column = columns.get(tile.column);
+            if (column == null) columns.put(tile.column, column = new ArrayList<>());
+            column.add(tile);
+        }
+        List<Tile> last = columns.lastEntry().getValue();
+        if (leavesNothing && last.size() == 1 && last.get(0).windowId == carried) return Drop.NOTHING;
+        float right = rightOf(last);
+        return new Drop(Type.COLUMN, staying(last, carried).windowId, Side.RIGHT, right - catchPx, span[1], right,
+            span[3]);
+    }
+
     /** A bay's left and right edges: its windows' outermost. */
     private static float leftOf(@NonNull List<Tile> bay) {
         float left = Float.MAX_VALUE;

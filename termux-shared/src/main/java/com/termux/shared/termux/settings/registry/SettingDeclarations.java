@@ -763,8 +763,8 @@ public final class SettingDeclarations {
         "windows.gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
         TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
         TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
-        "The air between windows and around the dock at the screen's edges, in dp. 0 stands the dock flush.")
-        .saidAs("windows are too close together", "make the bar flush",
+        "The air around the dock at the screen's edges, in dp. 0 stands the dock flush.")
+        .saidAs("make the bar flush",
             "the bar floats too far from the edge").notOffered();
 
     /**
@@ -797,6 +797,37 @@ public final class SettingDeclarations {
         "accent", false, SettingRefresh.RESTYLE).described("Rim colour",
         "The colour of the focused window's rim. Accent follows the Tint.")
         .saidAs("change the window border colour", "the focused window outline colour").notOffered();
+
+    /** The gap between windows in dp: desktop tiles, apart from the Margin the dock keeps. */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_TILE_GAP = SettingDeclaration.integer(
+        "windows.tile_gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
+        TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP, SettingRefresh.RESTYLE).described("Gap",
+        "The air between windows, in dp.")
+        .saidAs("windows are too close together", "put more space between the windows").notOffered()
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
+    /** The windows' own corner radius in dp: desktop tiles, apart from Global's Corners. */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_CORNERS = SettingDeclaration.integer(
+        "windows.corners", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
+        TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, 1,
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_CORNERS, SettingRefresh.RESTYLE).described("Corners",
+        "How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners.")
+        .saidAs("make the windows square", "the windows are too round").notOffered()
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
+    /** Which edge of its window the titlebar sits on. */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_TITLE_BAR = SettingDeclaration.choice(
+        "windows.title_bar", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
+        Arrays.asList("top", "bottom"),
+        Arrays.asList(TERMUX_APP.TERL_WINDOWS_TITLE_BAR_TOP, TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM),
+        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR, false, SettingRefresh.RESTYLE)
+        .described("Title bar", "Whether each window's title bar sits at its top or its bottom edge.")
+        .saidAs("put the window title bar at the bottom", "move the window title bars").notOffered()
+        .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
     /** How much an unfocused window is dimmed, in percent (#423). */
     @NonNull
@@ -848,7 +879,7 @@ public final class SettingDeclarations {
             TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, TERL_BAR_IN_DRAWER, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION,
             HOME_AZ_EDGE, HOME_PAGE_DOTS, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT));

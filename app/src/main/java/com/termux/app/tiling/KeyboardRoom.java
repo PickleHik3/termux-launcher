@@ -96,6 +96,16 @@ public final class KeyboardRoom {
     @Nullable
     public static List<Shown> arrange(@NonNull List<Window> windows, long focused, float viewLeft, float viewRight,
                                       float visibleBottom, float gap, float density) {
+        return arrange(windows, focused, viewLeft, viewRight, visibleBottom, gap, density, false);
+    }
+
+    /**
+     * As above; with {@code barAtBottom} the strip a window above or below shows is its bottom edge,
+     * where the titlebar is, standing where its top strip would.
+     */
+    @Nullable
+    public static List<Shown> arrange(@NonNull List<Window> windows, long focused, float viewLeft, float viewRight,
+                                      float visibleBottom, float gap, float density, boolean barAtBottom) {
         Window f = null;
         float lowest = 0f;
         for (Window w : windows) {
@@ -140,11 +150,13 @@ public final class KeyboardRoom {
                 out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, top - w.top,
                     clipLeft, 0f, clipLeft + sliver, bottom - top));
             } else if (w.bottom <= f.top + EPS) {
-                out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, 0f - w.top,
-                    0f, 0f, w.right - w.left, strip));
+                float from = barAtBottom ? Math.max(0f, w.bottom - w.top - strip) : 0f;
+                out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, -(w.top + from),
+                    0f, from, w.right - w.left, from + strip));
             } else if (w.top >= f.bottom - EPS) {
-                out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, visibleBottom - strip - w.top,
-                    0f, 0f, w.right - w.left, strip));
+                float from = barAtBottom ? Math.max(0f, w.bottom - w.top - strip) : 0f;
+                out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, visibleBottom - strip - (w.top + from),
+                    0f, from, w.right - w.left, from + strip));
             } else {
                 // Beside, past the nearest neighbour: under the focused window, out of sight.
                 out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, 0f, 0f, 0f, 0f, 0f));
@@ -173,11 +185,19 @@ public final class KeyboardRoom {
     @Nullable
     public static Covered over(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
                                float viewWidth, float visibleBottom, float gap, float density) {
+        return over(layout, focused, scroll, viewWidth, visibleBottom, gap, density, false);
+    }
+
+    /** As above, the covered windows' strips taken from their titlebar edge ({@code barAtBottom}: the bottom). */
+    @Nullable
+    public static Covered over(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
+                               float viewWidth, float visibleBottom, float gap, float density, boolean barAtBottom) {
         List<Window> windows = new ArrayList<>(layout.placements.size());
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             windows.add(new Window(p.windowId, p.left, p.top, p.right, p.bottom));
         }
-        List<Shown> shown = arrange(windows, focused, scroll, scroll + viewWidth, visibleBottom, gap, density);
+        List<Shown> shown = arrange(windows, focused, scroll, scroll + viewWidth, visibleBottom, gap, density,
+            barAtBottom);
         if (shown == null) return null;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         java.util.Map<Long, Shown> covers = new java.util.HashMap<>();

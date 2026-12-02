@@ -118,6 +118,9 @@ public class TermuxApplication extends Application {
             // An upgrade keeps the drawer type it had; decided on the real freshness, which the
             // appearance reset below would otherwise turn into "fresh".
             surfacePreferences.pinDrawerViewType(freshInstall);
+            // An upgrade keeps the windows' Corners and Gap it wore before desktop tiles.
+            if (surfacePreferences.getSharedPreferences() != null)
+                com.termux.app.tiling.desktop.WindowLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
             // An install from before the wall rework takes Start in from its usage mode, once.
             android.content.SharedPreferences nudgeStore = surfacePreferences.getSharedPreferences();
             wallMigrationStoredBefore = nudgeStore != null && nudgeStore.contains(

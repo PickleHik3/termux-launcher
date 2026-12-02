@@ -1,0 +1,250 @@
+package com.termux.app.tiling.desktop;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+
+import com.termux.R;
+import com.termux.app.launcher.popup.LayerPopupWindow;
+import com.termux.app.launcher.popup.PopupGlass;
+import com.termux.app.launcher.popup.PopupGlassPolicy;
+import com.termux.app.window.WindowLayers;
+
+/**
+ * What floats off a window's titlebar (spec {@code terl-title-bar-2026-12-02.md}, decisions 6 and 7):
+ * the pill's four buttons (minimise, maximise, float, close) or a tab's Close pill. Real popup glass
+ * ({@link PopupGlass}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,
+ * the solid Tint card where there is no Live picture. One slab carries every button, so it takes
+ * one Live slot. It goes on a tap anywhere else, Back, {@link #IDLE_MS} without a touch, or once a
+ * button is used.
+ */
+final class WindowButtons {
+
+    /** How long the buttons stay without a touch, in ms. */
+    static final long IDLE_MS = 3000L;
+    /** A button's glyph, in dp. */
+    static final float GLYPH_DP = 16f;
+
+    /** What a button press asks for. */
+    interface Press {
+        void onPress(@NonNull TilingTabStrip.Button button);
+    }
+
+    /** The grow out of the pill and the shrink back into it, in ms. */
+    static final long GROW_MS = 150L;
+
+    @NonNull private final View mOwner;
+    @Nullable private PopupWindow mPopup;
+    @NonNull private final Runnable mIdle = this::dismissAnimated;
+    private final int[] mAt = new int[2];
+    @Nullable private View mSlab;
+    @Nullable private View mRow;
+    @Nullable private float[] mGrow;
+    private boolean mClosing;
+
+    /**
+     * The slab's x is the owner's physical left plus the box's, so it is anchored to the physical left:
+     * START would mirror it under a right-to-left layout.
+     */
+    static final int POPUP_GRAVITY = Gravity.TOP | Gravity.LEFT;
+
+    WindowButtons(@NonNull View owner) {
+        mOwner = owner;
+    }
+
+    /** Whether the slab, row or grow numbers are still held, for tests. */
+    boolean holdsContent() {
+        return mSlab != null || mRow != null || mGrow != null;
+    }
+
+    boolean isShowing() {
+        return mPopup != null && mPopup.isShowing();
+    }
+
+    /**
+     * Shows {@code buttons} at {@code box} (the owner's coordinates, px), grown out of {@code from}
+     * (the pill's box) in one short ease; {@code maximised} names Maximise as Restore. A press goes
+     * to {@code press} after the buttons go.
+     */
+    void show(@NonNull TitleBar.Box box, @NonNull TitleBar.Box from, @NonNull TilingTabStrip.Button[] buttons,
+              boolean maximised, @NonNull Press press) {
+        dismiss();
+        Context context = mOwner.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int size = Math.round(TitleBar.BUTTON_DP * density);
+        int gap = Math.round(TitleBar.BUTTON_GAP_DP * density);
+        int width = Math.round(box.width());
+        int height = Math.round(box.height());
+        int ink = com.google.android.material.color.MaterialColors.getColor(mOwner,
+            com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
+        int surface = com.google.android.material.color.MaterialColors.getColor(mOwner,
+            com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY);
+        boolean terl = PopupGlass.terlOn(context);
+        boolean layered = PopupGlassPolicy.hostedInLayer(terl, WindowLayers.layerOf(mOwner));
+        PopupGlass.Look terlLook = PopupGlass.terlLook(context, surface);
+        // A capsule: the slab's corner is half its height whatever the sheets' corner is.
+        PopupGlass.Look look = terlLook == null
+            ? new PopupGlass.Look(100, 0, 0, size / 2f, surface)
+            : new PopupGlass.Look(terlLook.opacityPercent, terlLook.blurDp, terlLook.grainPercent,
+                size / 2f, terlLook.tintRgb);
+        PopupGlass glass = new PopupGlass(context, mOwner, look,
+            PopupGlassPolicy.asksLive(terl, layered, look.blurDp));
+        LinearLayout row = new LinearLayout(context) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent ev) {
+                // A touch on the buttons keeps them: the idle wait starts again.
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) restartIdle();
+                return super.dispatchTouchEvent(ev);
+            }
+        };
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < buttons.length; i++) {
+            TilingTabStrip.Button button = buttons[i];
+            ImageView glyph = new ImageView(context);
+            glyph.setImageResource(glyphOf(button));
+            glyph.setImageTintList(ColorStateList.valueOf(ink));
+            glyph.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            int pad = Math.max(0, Math.round((TitleBar.BUTTON_DP - GLYPH_DP) * density / 2f));
+            glyph.setPadding(pad, pad, pad, pad);
+            glyph.setContentDescription(context.getString(nameOf(button, maximised)));
+            glyph.setBackground(com.termux.app.chrome.surface.PhysicalSurfaceViews.rowStateLayer(context,
+                com.termux.app.chrome.surface.PhysicalSurfaceViews.spec(context,
+                    com.termux.app.chrome.surface.PhysicalSurface.Level.RAISED)));
+            glyph.setOnClickListener(v -> {
+                dismiss();
+                press.onPress(button);
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            if (i > 0) params.leftMargin = gap;
+            row.addView(glyph, params);
+        }
+        FrameLayout slab = glass.root();
+        slab.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        PopupWindow popup = layered ? new LayerPopupWindow(mOwner, slab, width, height)
+            : new PopupWindow(slab, width, height, true);
+        popup.setFocusable(true);
+        popup.setOutsideTouchable(true);
+        popup.setOnDismissListener(() -> {
+            mOwner.removeCallbacks(mIdle);
+            if (mPopup == popup) {
+                // Dismissed from outside (Back, a tap elsewhere): the slab and its row go with it.
+                if (mSlab != null) mSlab.animate().cancel();
+                if (mRow != null) mRow.animate().cancel();
+                mSlab = null;
+                mRow = null;
+                mGrow = null;
+                mClosing = false;
+                mPopup = null;
+            }
+            // However it went (a tap elsewhere, Back, idle, a press): the pill is drawn again, dim.
+            mOwner.invalidate();
+        });
+        mPopup = popup;
+        mSlab = slab;
+        mRow = row;
+        mGrow = TitleBar.growFrom(from, box);
+        mClosing = false;
+        mOwner.getLocationInWindow(mAt);
+        popup.showAtLocation(mOwner, POPUP_GRAVITY, mAt[0] + Math.round(box.left), mAt[1] + Math.round(box.top));
+        grow();
+        restartIdle();
+    }
+
+    /** One short ease from the pill's box to the slab (its outline and bounds), the glyphs fading in after. */
+    private void grow() {
+        View slab = mSlab;
+        View row = mRow;
+        float[] g = mGrow;
+        if (slab == null || row == null || g == null) return;
+        slab.setPivotX(0f);
+        slab.setPivotY(0f);
+        slab.setScaleX(g[0]);
+        slab.setScaleY(g[1]);
+        slab.setTranslationX(g[2]);
+        slab.setTranslationY(g[3]);
+        row.setAlpha(0f);
+        slab.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f).setDuration(GROW_MS)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        row.animate().alpha(1f).setStartDelay(GROW_MS / 2).setDuration(GROW_MS / 2).start();
+    }
+
+    private void restartIdle() {
+        mOwner.removeCallbacks(mIdle);
+        mOwner.postDelayed(mIdle, IDLE_MS);
+    }
+
+    /** The buttons shrink back into the pill, then go. */
+    void dismissAnimated() {
+        View slab = mSlab;
+        View row = mRow;
+        float[] g = mGrow;
+        if (!isShowing() || slab == null || row == null || g == null) {
+            dismiss();
+            return;
+        }
+        if (mClosing) return;
+        mClosing = true;
+        mOwner.removeCallbacks(mIdle);
+        row.animate().cancel();
+        row.animate().alpha(0f).setStartDelay(0L).setDuration(GROW_MS / 2).start();
+        slab.animate().cancel();
+        slab.animate().scaleX(g[0]).scaleY(g[1]).translationX(g[2]).translationY(g[3]).setDuration(GROW_MS)
+            .setInterpolator(new AccelerateInterpolator()).withEndAction(this::dismiss).start();
+    }
+
+    void dismiss() {
+        mOwner.removeCallbacks(mIdle);
+        if (mSlab != null) mSlab.animate().cancel();
+        if (mRow != null) mRow.animate().cancel();
+        mSlab = null;
+        mRow = null;
+        mGrow = null;
+        mClosing = false;
+        PopupWindow popup = mPopup;
+        mPopup = null;
+        if (popup != null && popup.isShowing()) popup.dismiss();
+    }
+
+    @DrawableRes
+    static int glyphOf(@NonNull TilingTabStrip.Button button) {
+        switch (button) {
+            case MINIMISE: return R.drawable.ic_rl_minimise;
+            case MAXIMISE: return R.drawable.ic_rl_maximise;
+            case FLOAT: return R.drawable.ic_rl_float_window;
+            case TILE: return R.drawable.ic_rl_layout;
+            case CLOSE:
+            case CLOSE_TAB:
+            default: return R.drawable.ic_rl_window_close;
+        }
+    }
+
+    @StringRes
+    static int nameOf(@NonNull TilingTabStrip.Button button, boolean maximised) {
+        switch (button) {
+            case MINIMISE: return R.string.tiling_header_minimise;
+            case MAXIMISE: return maximised ? R.string.tiling_header_restore : R.string.tiling_header_maximise;
+            case FLOAT: return R.string.tiling_header_float;
+            case TILE: return R.string.tiling_header_tile;
+            case RENAME: return R.string.tiling_header_rename;
+            case CLOSE_TAB: return R.string.tiling_header_close_tab;
+            case CLOSE:
+            default: return R.string.tiling_header_close;
+        }
+    }
+}

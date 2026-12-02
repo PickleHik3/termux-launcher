@@ -117,6 +117,27 @@ public class TrackpadPoliciesTest {
     }
 
     @Test
+    public void aBottomTitlebarMovesTheFloatsStripAndSizingCornerWithIt() {
+        // The Float is 100 x 100 at (50, 50): strip 20, edges 10, corner 30.
+        CursorTarget.Part top = CursorTarget.floatPartAt(100f, 100f, 50f, 10f, 20f, 10f, 30f, false);
+        assertEquals("a top bar's band moves it", CursorTarget.Part.FLOAT_EDGE, top);
+        assertEquals(CursorTarget.Part.FLOAT_EDGE,
+            CursorTarget.floatPartAt(100f, 100f, 50f, 90f, 20f, 10f, 30f, true));
+        assertEquals("the top is the content's again", CursorTarget.Part.BODY,
+            CursorTarget.floatPartAt(100f, 100f, 50f, 15f, 20f, 10f, 30f, true));
+        assertEquals("the corner stands above the bar", CursorTarget.Part.FLOAT_CORNER,
+            CursorTarget.floatPartAt(100f, 100f, 95f, 70f, 20f, 10f, 30f, true));
+        assertEquals("and not on it", CursorTarget.Part.FLOAT_EDGE,
+            CursorTarget.floatPartAt(100f, 100f, 95f, 95f, 20f, 10f, 30f, true));
+        CursorTarget.Scene s = scene();
+        s.floatStripAtBottom = true;
+        CursorTarget.Result r = new CursorTarget.Result();
+        CursorTarget.at(s, 100f, 100f, r);
+        assertEquals(CursorTarget.Part.BODY, r.part);
+        assertEquals("the body starts at the Float's top", 50f, r.localY, 0f);
+    }
+
+    @Test
     public void floatsComeFirstThenPillsThenGapsThenTiles() {
         CursorTarget.Scene s = scene();
         CursorTarget.Result r = new CursorTarget.Result();

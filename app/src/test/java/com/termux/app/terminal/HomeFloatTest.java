@@ -71,6 +71,68 @@ public class HomeFloatTest {
         mController.setHomeFloatObstructions(ROOM_TOP, DOCK_TOP, -1);
     }
 
+    /** A style whose own radius is 26 dp and whose Home float follows {@code corners[0]} under Terl. */
+    private PaneSurfaceStyle styleWithWindowCorners(int[] corners) {
+        final com.termux.app.look.TerlLookStore store =
+            new com.termux.app.look.StoredTerlLookStore(new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TerlLooks.FROSTED, true);
+        final com.termux.app.look.TerlGlass.Worn worn =
+            com.termux.app.look.TerlGlass.resolve(com.termux.app.look.TerlSurface.WINDOWS, store);
+        return new PaneSurfaceStyle() {
+            private HomeFloatStyle mFloat;
+            @Override public boolean isPaneGlassActive() { return false; }
+            @Override public android.graphics.Bitmap paneGlassBlurFrame() { return null; }
+            @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
+            @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }
+            @Override public int paneGlassTintColor() { return 0; }
+            @Override public android.graphics.drawable.Drawable paneGlassGrainLayer() { return null; }
+            @Override public int paneGlassGrainStrength() { return 0; }
+            @Override public float paneGlassCornerRadiusPx() { return 0f; }
+            @Override public int paneCornerRadiusDp() { return 26; }
+            @Override public int paneGapDp() { return 0; }
+            @Override public boolean paneGlassCrossfade() { return false; }
+            @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) { return 0; }
+            @Override public android.graphics.ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
+                return null;
+            }
+            @NonNull @Override public PaneSurfaceStyle forHomeFloat() {
+                if (mFloat == null) mFloat = new HomeFloatStyle(this, new HomeFloatStyle.Source() {
+                    @Override public int cornerDp() { return corners[0]; }
+                    @Override public com.termux.app.look.TerlGlass.Worn windows() { return worn; }
+                    @Override public boolean wallpaperMode() { return false; }
+                    @Override public android.graphics.Bitmap frame(int blurDp) { return null; }
+                    @Override public boolean crossfade(int blurDp) { return false; }
+                    @Override public int glassTint(@NonNull com.termux.app.look.TerlGlass.Worn w) { return 0; }
+                    @Override public int flatTint(@NonNull com.termux.app.look.TerlGlass.Worn w) { return 0; }
+                    @Override public android.graphics.drawable.Drawable grainLayer(int percent) { return null; }
+                    @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) { return 0; }
+                    @Override public android.graphics.ColorMatrix evenOut(@NonNull Rect rootRect) { return null; }
+                });
+                return mFloat;
+            }
+        };
+    }
+
+    /** The radius the float's content outline cuts at (Robolectric's Outline does not report it). */
+    private static float outlineRadius(@NonNull View container) throws Exception {
+        java.lang.reflect.Field field = container.getClass().getDeclaredField("mOutlineRadiusPx");
+        field.setAccessible(true);
+        return field.getFloat(container);
+    }
+
+    @Test
+    public void windowCornersUpdateAnOpenFloat() throws Exception {
+        int[] corners = {4};
+        mController.setSurfaceStyle(styleWithWindowCorners(corners));
+        float density = context().getResources().getDisplayMetrics().density;
+        TerminalPaneController.Window window = mController.openHomeFloat(terminal(), 0);
+        View container = containerOf(window);
+        assertEquals("a float wears the windows' Corners, not Home's 26", 4 * density, outlineRadius(container), 0.01f);
+        corners[0] = 10;
+        mController.onWindowCornersChanged();
+        assertEquals("an open float follows a change", 10 * density, outlineRadius(container), 0.01f);
+    }
+
     // --- Birth ---
 
     @Test
