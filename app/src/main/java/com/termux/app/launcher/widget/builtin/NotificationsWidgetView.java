@@ -377,9 +377,15 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        // Under Terl the composer holds the system keyboard (AGENTS.md: the system IME), taken
+        // only once it shows and given back when it goes; with Terl off nothing is taken.
+        final boolean[] held = new boolean[1];
         popup.setOnDismissListener(() -> {
             if (replyPopup == popup) replyPopup = null;
-            services.host().onSystemImeReleased();
+            if (held[0]) {
+                held[0] = false;
+                services.host().onSystemImeReleased();
+            }
         });
         if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
             // In the launcher's layer nothing resizes for the system keyboard: the composer stands
@@ -393,14 +399,20 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
                 popup.update(at[0], top, -1, -1);
             });
         }
-        // The launcher takes the system keyboard's hold before it shows (AGENTS.md: the system IME).
-        services.host().onSystemImeRequested();
         replyPopup = popup;
         try {
             popup.showAsDropDown(this, 0, -getHeight());
         } catch (RuntimeException e) {
             replyPopup = null;
             return;
+        }
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
+            if (!popup.isShowing()) {   // no host to stand in: nothing was shown, nothing is held
+                replyPopup = null;
+                return;
+            }
+            held[0] = true;
+            services.host().onSystemImeRequested();
         }
         field.requestFocus();
         field.post(() -> {
