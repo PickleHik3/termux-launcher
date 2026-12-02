@@ -88,11 +88,11 @@ public interface DeckHost {
 
     /**
      * Puts {@code folder} on Home, on the page in front when it has room (a screen reader's Move
-     * to Home on a folder tile), offering an Undo that takes it off Home and runs {@code undone}.
-     * False when Home could not take it.
+     * to Home on a folder tile), offering an Undo that pins it back through {@code undone} as Home
+     * holds it then and takes it off Home. False when Home could not take it.
      */
     default boolean placeFolderOnHome(@NonNull FolderTransfer.HomeFolder folder,
-                                      @NonNull Runnable undone) {
+                                      @NonNull FolderTransfer.PutBack undone) {
         return false;
     }
 }

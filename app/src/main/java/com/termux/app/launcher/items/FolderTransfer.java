@@ -60,6 +60,20 @@ public final class FolderTransfer {
         }
     }
 
+    /**
+     * The dock's side of undoing a folder's move to Home: it pins the folder as Home holds it now
+     * ({@link #toDock(LauncherWidgetRecord, String)}, so apps added on Home since come back with
+     * it) where it stood on the dock.
+     */
+    public interface PutBack {
+        /**
+         * Pins {@code now} back; what takes that pin off again (when Home then fails to let the
+         * folder go, so it is never on both nor on neither), or null when the dock refused and
+         * nothing changed.
+         */
+        @Nullable Runnable putBack(@NonNull PinnedFolderItem now);
+    }
+
     private FolderTransfer() {}
 
     /**

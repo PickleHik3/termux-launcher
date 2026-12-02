@@ -9,27 +9,35 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
-import com.termux.app.launcher.data.LauncherConfigRepository;
-import com.termux.app.launcher.data.LauncherFolderMutator;
 import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.launcher.items.FolderTransfer;
+import com.termux.app.launcher.items.ItemCommand;
+import com.termux.app.launcher.items.ItemKind;
+import com.termux.app.launcher.items.ItemRules;
+import com.termux.app.launcher.items.ItemSnapshot;
+import com.termux.app.launcher.items.ItemUndo;
+import com.termux.app.launcher.items.ItemUndoNotices;
+import com.termux.app.launcher.items.ItemWriter;
+import com.termux.app.launcher.items.LauncherItem;
+import com.termux.app.launcher.items.LegacyItemBackend;
+import com.termux.app.launcher.items.Container;
+import com.termux.app.launcher.items.Place;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedFolderItem;
-import com.termux.app.launcher.model.PinnedItem;
 import com.termux.app.launcher.widget.HomeAppDrop;
 import com.termux.app.launcher.widget.HomeDropTargets;
-import com.termux.app.launcher.widget.HomeItemUndo;
 import com.termux.app.launcher.widget.IconCarry;
-import com.termux.app.launcher.widget.LauncherWidgetRecord;
 import com.termux.app.launcher.widget.LiftDropPolicy;
 import com.termux.app.launcher.widget.LiftOverlay;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.notice.TerminalDress;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -38,12 +46,16 @@ import java.util.UUID;
  * lifts one). Back onto the deck it moves along the pins; onto Home it moves there and leaves the
  * deck; onto Remove, or let go where nothing takes it, it leaves the deck with an Undo; onto
  * Uninstall the system asks. A dock folder's tile lifts and moves the same way (onto Home it becomes
- * a Home folder), and an app rested on a pin and let go there goes into it as a folder
- * ({@link DeckPins#merge}). An app dragged out of a dock folder's popup carries on here the same
- * way ({@link DockFolderDeck}): onto the deck or a pin it leaves the folder, onto Home it moves there,
- * onto Remove it leaves with an Undo, and let go where nothing takes it, it stays in the folder.
- * Every change is written into the dock's one pin store
- * ({@link LauncherConfigRepository}) through {@link DeckPins}, and the bar reads it back at once.
+ * a Home folder), and an app rested on a pin and let go there goes into it as a folder. An app
+ * dragged out of a dock folder's popup carries on here the same way ({@link DockFolderDeck}): onto
+ * the deck or a pin it leaves the folder, onto Home it moves there, onto Remove it leaves with an
+ * Undo, and let go where nothing takes it, it stays in the folder.
+ *
+ * <p>Every change is a command to the one {@link ItemWriter} (over the dock's pin store, through
+ * {@link LegacyItemBackend}), named by item id, and the bar reads the store back at once. A change
+ * the user made on the deck offers the writer's Undo; one that only finishes a move another
+ * surface made (an app carried in from Home, a pin that went to Home) is written quietly, as that
+ * surface owns the move's Undo.
  */
 final class DeckCarry implements DockFolderDeck {
 
@@ -56,7 +68,6 @@ final class DeckCarry implements DockFolderDeck {
     @Nullable private String mLifted;
     /** The lifted pin's app, or null for a folder. */
     @Nullable private AppRef mLiftedApp;
-    private int mSource = -1;
     /** The carry ended by a cancel, not a release. */
     private boolean mCanceled;
     /** The release went back onto the deck, which kept the icon where it was. */
@@ -65,6 +76,7 @@ final class DeckCarry implements DockFolderDeck {
     private boolean mHomeHad;
     /** The dock folder the carried app was dragged out of, or null for a pin lifted off the deck. */
     @Nullable private String mMemberFolder;
+    @Nullable private ItemWriter mWriter;
 
     DeckCarry(@NonNull ControlBarView view, @NonNull Runnable refresh) {
         mView = view;
@@ -117,7 +129,6 @@ final class DeckCarry implements DockFolderDeck {
         mDrop = drop;
         mLifted = key;
         mLiftedApp = app;
-        mSource = index;
         mCanceled = false;
         mBackOnDeck = false;
         mHomeHad = false;
@@ -149,18 +160,18 @@ final class DeckCarry implements DockFolderDeck {
 
     /**
      * The drop a lifted folder makes on Home: Home puts down the same folder
-     * ({@link FolderTransfer#toHome}), and an Undo of that move puts the pin back where it stood.
-     * Null when the store no longer holds it.
+     * ({@link FolderTransfer#toHome}), and an Undo of that move pins it back where it stood, as
+     * Home holds it then. Null when the store no longer holds it.
      */
     @Nullable
     private HomeAppDrop folderDrop(@NonNull String folderId, @NonNull Drawable picture, int sizePx) {
-        List<PinnedItem> stored = store().loadPinnedItems();
-        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
+        ItemSnapshot snapshot = writer().snapshot();
+        PinnedFolderItem folder = dockFolder(snapshot, folderId);
         if (folder == null || folder.apps.isEmpty()) return null;
         FolderTransfer.HomeFolder home = homeFolder(folder);
-        Runnable undone = pinBack(folder, DeckPins.indexOf(stored, DeckPins.folderKey(folderId)));
+        FolderTransfer.PutBack putBack = putBack(rankOf(snapshot, DeckPins.folderKey(folderId)));
         return new HomeAppDrop(folder.apps.get(0).appRef, home.name, picture, sizePx)
-            .asFolder(home.apps, home.options, undone);
+            .asFolder(home.apps, home.options, putBack);
     }
 
     /** {@code folder} as Home holds it, its apps under the labels the catalogue gives them now. */
@@ -174,15 +185,23 @@ final class DeckCarry implements DockFolderDeck {
         }, context.getString(R.string.home_folder_default_name));
     }
 
-    /** Puts {@code pin} back at store index {@code index} (the Undo of a move off the deck). */
+    /**
+     * The dock's side of undoing a folder's move to Home: the folder as Home holds it then goes
+     * back at dock rank {@code rank}, and what Home is given back takes it off again.
+     */
     @NonNull
-    private Runnable pinBack(@NonNull PinnedItem pin, int index) {
-        return () -> {
-            LauncherConfigRepository again = store();
-            List<PinnedItem> now = again.loadPinnedItems();
-            if (!DeckPins.restore(now, pin, index)) return;
-            again.savePinnedItems(now);
+    private FolderTransfer.PutBack putBack(int rank) {
+        return now -> {
+            ItemWriter writer = writer();
+            if (dockFolder(writer.snapshot(), now.id) != null) return null;
+            ItemWriter.Result result = writer.commitQuiet(LegacyItemBackend.addFolder(now, rank));
+            ItemCommand.Restore inverse = result.inverse;
+            if (!result.done() || inverse == null) return null;
             mRefresh.run();
+            return () -> {
+                writer.commitQuiet(inverse);
+                mRefresh.run();
+            };
         };
     }
 
@@ -192,7 +211,6 @@ final class DeckCarry implements DockFolderDeck {
         mDrop = null;
         mLifted = null;
         mLiftedApp = null;
-        mSource = -1;
     }
 
     private final IconCarry.Host mCarryHost = new IconCarry.Host() {
@@ -228,8 +246,10 @@ final class DeckCarry implements DockFolderDeck {
                 mBackOnDeck = !merged;
                 return merged;
             }
-            int from = mSource;
-            boolean moved = to >= 0 && from >= 0 && move(from, to);
+            // By the lifted pin's key, not the index it was lifted from: the pins may have
+            // changed under the lift.
+            String lifted = mLifted;
+            boolean moved = to >= 0 && lifted != null && moveTo(lifted, to);
             mBackOnDeck = !moved;
             return moved;
         }
@@ -261,7 +281,7 @@ final class DeckCarry implements DockFolderDeck {
         }
 
         @Override public void onPlacedOnHome() {
-            // Moved, not copied: it leaves the deck, and a move takes no Undo.
+            // Moved, not copied: it leaves the deck; Home owns the move's Undo.
             String folder = mMemberFolder;
             AppRef member = mLiftedApp;
             if (folder != null && member != null) {
@@ -293,17 +313,17 @@ final class DeckCarry implements DockFolderDeck {
 
     /**
      * A screen reader's action on pin {@code index} ({@link ControlBarView.Listener#onPinAction}),
-     * through the same writes a drag makes: a step left or right along the pins, onto Home (an app;
-     * a move, no Undo), or off the deck with an Undo. True when it was done.
+     * through the same writes a drag makes: a step left or right along the pins, onto Home (a
+     * move; Home offers a folder's Undo), or off the deck with an Undo. True when it was done.
      */
     boolean pinAction(int index, int action) {
         String key = mView.pinnedKey(index);
         if (key == null) return false;
         switch (action) {
             case ControlBarView.Listener.PIN_MOVE_LEFT:
-                return move(index, index - 1);
+                return moveTo(key, index - 1);
             case ControlBarView.Listener.PIN_MOVE_RIGHT:
-                return move(index, index + 1);
+                return moveTo(key, index + 1);
             case ControlBarView.Listener.PIN_MOVE_HOME: {
                 String folderId = mView.pinnedFolderId(index);
                 if (folderId != null) return folderToHome(folderId);
@@ -314,8 +334,7 @@ final class DeckCarry implements DockFolderDeck {
                 return true;
             }
             case ControlBarView.Listener.PIN_REMOVE:
-                unpin(key, true);
-                return true;
+                return unpin(key, true);
             default:
                 return false;
         }
@@ -326,12 +345,12 @@ final class DeckCarry implements DockFolderDeck {
      * ({@link FolderTransfer#toHome}) and leaves the deck, with an Undo that puts it back.
      */
     private boolean folderToHome(@NonNull String folderId) {
-        List<PinnedItem> stored = store().loadPinnedItems();
-        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
+        ItemSnapshot snapshot = writer().snapshot();
+        PinnedFolderItem folder = dockFolder(snapshot, folderId);
         if (folder == null || folder.apps.isEmpty()) return false;
         String key = DeckPins.folderKey(folderId);
-        Runnable undone = pinBack(folder, DeckPins.indexOf(stored, key));
-        if (!mHost.placeFolderOnHome(homeFolder(folder), undone)) return false;
+        FolderTransfer.PutBack putBack = putBack(rankOf(snapshot, key));
+        if (!mHost.placeFolderOnHome(homeFolder(folder), putBack)) return false;
         unpin(key, false);
         return true;
     }
@@ -340,11 +359,13 @@ final class DeckCarry implements DockFolderDeck {
 
     @Override
     public void reorder(@NonNull String folderId, @NonNull AppRef app, int to) {
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        if (!DeckPins.moveInFolder(stored, folderId, app.stableId(), to)) return;
-        store.savePinnedItems(stored);
-        mRefresh.run();
+        ItemWriter writer = writer();
+        writer.snapshot();
+        int folder = backend().idOf(DeckPins.folderKey(folderId));
+        int member = backend().idOf(memberKey(folderId, app));
+        if (folder == 0 || member == 0) return;
+        done(writer.commit(new ItemCommand.Move(member, new Place.Folder(folder, to)),
+            string(R.string.dock_item_moved)));
     }
 
     @Override
@@ -368,7 +389,6 @@ final class DeckCarry implements DockFolderDeck {
         mLifted = null;
         mLiftedApp = app;
         mMemberFolder = folderId;
-        mSource = -1;
         mCanceled = false;
         mBackOnDeck = false;
         mHomeHad = false;
@@ -392,20 +412,22 @@ final class DeckCarry implements DockFolderDeck {
 
     /**
      * App {@code app}, carried out of folder {@code folderId}, let go on the deck at {@code at}: it
-     * leaves the folder for that place (a folder left with one app dissolves into it, in place).
+     * leaves the folder for that place (a folder left with one app dissolves into it, in place),
+     * with an Undo that puts it back in the folder, the folder made again if it dissolved.
      */
     private boolean outOfFolder(@NonNull String folderId, @NonNull AppRef app,
                                 @NonNull List<String> shown, int at) {
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
-        if (folder == null) return false;
-        int index = DeckPins.storeIndex(stored, shown, at);
-        if (LauncherFolderMutator.moveFolderAppToTopLevel(stored, folder, app.stableId(), index)
-                != LauncherFolderMutator.AppendResult.APPLIED) return false;
-        store.savePinnedItems(stored);
-        mRefresh.run();
-        return true;
+        ItemWriter writer = writer();
+        ItemSnapshot snapshot = writer.snapshot();
+        int member = backend().idOf(memberKey(folderId, app));
+        if (member == 0) return false;
+        int rank = DeckPins.rankOf(dockKeys(snapshot, null), shown, at);
+        ItemWriter.Result result = writer.commit(new ItemCommand.Move(member, new Place.Dock(rank)),
+            string(R.string.dock_item_moved));
+        if (result.status == ItemWriter.Status.NOT_ALLOWED) {
+            AppNotice.show(mView.getContext(), R.string.dock_already_has_app, false);
+        }
+        return done(result);
     }
 
     /**
@@ -413,31 +435,82 @@ final class DeckCarry implements DockFolderDeck {
      * it back into the folder at its slot when {@code undo}.
      */
     private void takeOut(@NonNull String folderId, @NonNull AppRef app, boolean undo) {
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        PinnedFolderItem folder = DeckPins.folder(stored, folderId);
-        if (folder == null) return;
-        PinnedFolderItem before = DeckPins.snapshot(folder);
-        int folderIndex = DeckPins.indexOf(stored, DeckPins.folderKey(folderId));
-        int memberIndex = DeckPins.memberIndex(folder, app.stableId());
-        PinnedAppItem member = DeckPins.takeFromFolder(stored, folderId, app.stableId());
-        if (member == null) return;
-        store.savePinnedItems(stored);
-        mRefresh.run();
-        if (!undo) return;
-        Context context = mView.getContext();
-        AppNotice.undoable(context, context.getString(R.string.dock_item_removed),
-            context.getString(R.string.home_item_removed_undo_hint), () -> {
-                LauncherConfigRepository again = store();
-                List<PinnedItem> now = again.loadPinnedItems();
-                if (!DeckPins.putBack(now, before, folderIndex, member, memberIndex)) return;
-                again.savePinnedItems(now);
-                mRefresh.run();
-            }, HomeItemUndo.HOLD_MS, R.drawable.ic_rl_delete);
+        ItemWriter writer = writer();
+        writer.snapshot();
+        int member = backend().idOf(memberKey(folderId, app));
+        if (member == 0) return;
+        ItemCommand command = new ItemCommand.Remove(member);
+        done(undo ? writer.commit(command, string(R.string.dock_item_removed))
+            : writer.commitQuiet(command));
     }
 
+    // ---- the writer ----------------------------------------------------------------------------------
 
-    // ---- the pin store ---------------------------------------------------------------------------
+    @NonNull
+    private ItemWriter writer() {
+        ItemWriter writer = mWriter;
+        if (writer == null) {
+            Context context = mView.getContext();
+            writer = new ItemWriter(backend(), ItemRules.Capacities.DEFAULT, ItemUndo.shared(),
+                new ItemUndoNotices(context.getApplicationContext()));
+            mWriter = writer;
+        }
+        return writer;
+    }
+
+    @NonNull
+    private LegacyItemBackend backend() {
+        return LegacyItemBackend.dock(mView.getContext());
+    }
+
+    /** Refreshes the bar after a write that was done; whether it was. */
+    private boolean done(@NonNull ItemWriter.Result result) {
+        if (!result.done()) return false;
+        mRefresh.run();
+        return true;
+    }
+
+    @NonNull
+    private String string(int id) {
+        return mView.getContext().getString(id);
+    }
+
+    @NonNull
+    private static String memberKey(@NonNull String folderId, @NonNull AppRef app) {
+        return DeckPins.folderKey(folderId) + "/" + app.stableId();
+    }
+
+    /** The keys of the dock's top-level pins in order, leaving out {@code without}. */
+    @NonNull
+    static List<String> dockKeys(@NonNull ItemSnapshot snapshot, @Nullable String without) {
+        List<LauncherItem> pins = snapshot.children(Container.DOCK);
+        List<String> keys = new ArrayList<>(pins.size());
+        for (LauncherItem pin : pins) {
+            String key = LegacyItemBackend.keyOf(pin);
+            if (key != null && !key.equals(without)) keys.add(key);
+        }
+        return keys;
+    }
+
+    /** The dock rank of the pin keyed {@code key}, or the end when it is not there. */
+    private static int rankOf(@NonNull ItemSnapshot snapshot, @NonNull String key) {
+        List<String> keys = dockKeys(snapshot, null);
+        int at = keys.indexOf(key);
+        return at >= 0 ? at : keys.size();
+    }
+
+    /** Dock folder {@code folderId} as a pin-store folder, or null when the dock has none. */
+    @Nullable
+    private static PinnedFolderItem dockFolder(@NonNull ItemSnapshot snapshot,
+                                               @NonNull String folderId) {
+        for (LauncherItem pin : snapshot.children(Container.DOCK)) {
+            if (pin.kind == ItemKind.FOLDER
+                    && folderId.equals(pin.extras.get(LegacyItemBackend.FOLDER_ID))) {
+                return LegacyItemBackend.folderOf(pin, snapshot.members(pin.id));
+            }
+        }
+        return null;
+    }
 
     /** The keys of the pins the deck shows, in order; null when one is not known. */
     @Nullable
@@ -452,89 +525,79 @@ final class DeckCarry implements DockFolderDeck {
         return ids;
     }
 
+    /** {@code app} with its activity filled in from the catalogue when it came without one. */
     @NonNull
-    private LauncherConfigRepository store() {
-        return LauncherConfigRepository.getInstance(mView.getContext());
+    private AppRef resolved(@NonNull AppRef app) {
+        if (app.activityName != null && !app.activityName.isEmpty()) return app;
+        LauncherAppEntry entry = LauncherAppDataProvider.getInstance(mView.getContext()).findByRef(app);
+        return entry != null ? entry.appRef : app;
     }
 
     /**
      * Pins {@code app}, carried in from Home or the drawer, at deck index {@code at}. False when it
-     * is pinned already (and says so) or the deck cannot tell where that is.
+     * is pinned already (and says so) or the deck cannot tell where that is. Written quietly: the
+     * surface it came from owns the move.
      */
     boolean insert(@NonNull AppRef app, int at) {
         List<String> shown = shownIds();
         if (shown == null) return false;
         String folder = mMemberFolder;
         if (folder != null) return outOfFolder(folder, app, shown, at);
-        AppRef ref = app;
-        if (ref.activityName == null || ref.activityName.isEmpty()) {
-            LauncherAppEntry entry = LauncherAppDataProvider.getInstance(mView.getContext()).findByRef(app);
-            if (entry != null) ref = entry.appRef;
-        }
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        if (!DeckPins.insert(stored, shown, at, new PinnedAppItem(ref))) {
+        ItemWriter writer = writer();
+        int rank = DeckPins.rankOf(dockKeys(writer.snapshot(), null), shown, at);
+        LauncherItem pin = LegacyItemBackend.appItem(0, new PinnedAppItem(resolved(app)),
+            new Place.Dock(rank));
+        ItemWriter.Result result = writer.commitQuiet(new ItemCommand.Add(pin));
+        if (result.status == ItemWriter.Status.NOT_ALLOWED) {
             AppNotice.show(mView.getContext(), R.string.dock_already_has_app, false);
-            return false;
         }
-        store.savePinnedItems(stored);
-        mRefresh.run();
-        return true;
+        return done(result);
     }
 
     /**
      * Pins {@code folder}, carried in from Home, at deck index {@code at} as it is
      * ({@link FolderTransfer#toDock}): under its own id unless the deck already has a pin of that
-     * id, when it takes a new one. False when the deck cannot tell where that is.
+     * id, when it takes a new one. False when the deck cannot tell where that is. Home owns the
+     * move's Undo ({@link #unpinMovedFolder}).
      */
     boolean insertFolder(@NonNull PinnedFolderItem folder, int at) {
         List<String> shown = shownIds();
         if (shown == null || folder.apps.isEmpty()) return false;
-        LauncherConfigRepository store = store();
-        boolean known = store.loadSnapshot().folders.containsKey(folder.id);
-        List<PinnedItem> stored = store.loadPinnedItems();
+        ItemWriter writer = writer();
+        ItemSnapshot snapshot = writer.snapshot();
         PinnedFolderItem pin = folder;
-        if (DeckPins.indexOf(stored, DeckPins.folderKey(pin.id)) >= 0) {
+        if (dockFolder(snapshot, pin.id) != null) {
             pin = FolderTransfer.withId(folder, UUID.randomUUID().toString());
-            known = false;
         }
-        if (!DeckPins.insert(stored, shown, at, pin)) return false;
-        store.savePinnedItems(stored);
-        if (!known) mMovedIn.add(pin.id);
+        int rank = DeckPins.rankOf(dockKeys(snapshot, null), shown, at);
+        if (!done(writer.commitQuiet(LegacyItemBackend.addFolder(pin, rank)))) return false;
         if (!pin.id.equals(folder.id)) mPinnedAs.put(folder.id, pin.id);
-        mRefresh.run();
         return true;
     }
 
     /**
-     * The Undo of {@link #insertFolder}: the folder that came in as {@code movedId} leaves the deck again, and a
-     * folder the store did not hold before the move leaves the store with it. False when it is
-     * not on the deck.
+     * The dock's side of undoing {@link #insertFolder}: the folder that came in as
+     * {@code movedId} leaves the deck again, and a folder the store did not hold before the move
+     * leaves the store with it ({@link LegacyItemBackend}). False when it is not on the deck.
      */
     boolean unpinMovedFolder(@NonNull String movedId) {
-        String pinnedAs = mPinnedAs.remove(movedId);
+        String pinnedAs = mPinnedAs.get(movedId);
         String folderId = pinnedAs != null ? pinnedAs : movedId;
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        if (DeckPins.remove(stored, DeckPins.folderKey(folderId)) < 0) return false;
-        if (mMovedIn.remove(folderId)) {
-            store.dissolveFolder(store.loadSnapshot().revision, folderId);
-        } else {
-            store.savePinnedItems(stored);
-        }
-        mRefresh.run();
+        ItemWriter writer = writer();
+        writer.snapshot();
+        int id = backend().idOf(DeckPins.folderKey(folderId));
+        if (id == 0 || !done(writer.commitQuiet(new ItemCommand.Remove(id)))) return false;
+        mPinnedAs.remove(movedId);
         return true;
     }
 
-    /** Folders a move from Home brought into the pin store, until their Undo is used. */
-    @NonNull private final java.util.Set<String> mMovedIn = new java.util.HashSet<>();
     /** A folder moved in under another id than it came with (its own was taken): came with, pinned as. */
-    @NonNull private final java.util.Map<String, String> mPinnedAs = new java.util.HashMap<>();
+    @NonNull private final Map<String, String> mPinnedAs = new HashMap<>();
 
     /**
-     * Puts {@code app} (carried in, or lifted off the deck) into the pin at deck index
-     * {@code into}: a new folder with an app pin, or the end of a folder. False, with a notice
-     * for a full folder or one that holds it already, when it did not.
+     * Puts {@code app} (carried in, lifted off the deck, or out of a dock folder) into the pin at
+     * deck index {@code into}: a new folder with an app pin, or the end of a folder. False, with a
+     * notice for a full folder or one that holds it already, when it did not.
      */
     boolean merge(@NonNull AppRef app, int into) {
         String target = mView.pinnedKey(into);
@@ -543,66 +606,68 @@ final class DeckCarry implements DockFolderDeck {
         String folder = mMemberFolder;
         // Rested on its own folder: it stays where it was.
         if (folder != null && target.equals(DeckPins.folderKey(folder))) return false;
-        AppRef ref = app;
-        if (ref.activityName == null || ref.activityName.isEmpty()) {
-            LauncherAppEntry entry = LauncherAppDataProvider.getInstance(context).findByRef(app);
-            if (entry != null) ref = entry.appRef;
-        }
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        PinnedAppItem pin = new PinnedAppItem(ref);
+        ItemWriter writer = writer();
+        writer.snapshot();
+        int targetId = backend().idOf(target);
+        if (targetId == 0) return false;
+        String title = context.getString(R.string.home_folder_default_name);
+        ItemCommand command;
+        boolean ours = true;
         if (folder != null) {
-            pin = DeckPins.takeFromFolder(stored, folder, app.stableId());
-            if (pin == null) return false;
+            int member = backend().idOf(memberKey(folder, app));
+            if (member == 0) return false;
+            command = new ItemCommand.Merge(member, targetId, title);
+        } else if (mLifted != null && mLifted.equals(app.stableId())) {
+            command = new ItemCommand.Merge(backend().idOf(mLifted), targetId, title);
+        } else {
+            // Carried in from Home or the drawer: that surface owns the move.
+            ours = false;
+            command = ItemCommand.Merge.incoming(LegacyItemBackend.appItem(0,
+                new PinnedAppItem(resolved(app)), new Place.Dock(0)), targetId, title);
         }
-        LauncherFolderMutator.AppendResult result = DeckPins.merge(stored, target,
-            pin, UUID.randomUUID().toString(),
-            context.getString(R.string.home_folder_default_name));
-        if (result == LauncherFolderMutator.AppendResult.CAPACITY) {
+        ItemWriter.Result result = ours
+            ? writer.commit(command, context.getString(R.string.dock_item_into_folder))
+            : writer.commitQuiet(command);
+        if (result.status == ItemWriter.Status.FOLDER_FULL) {
             AppNotice.show(context, R.string.folder_capacity_reached, false);
-        } else if (result == LauncherFolderMutator.AppendResult.DUPLICATE) {
+        } else if (result.status == ItemWriter.Status.NOT_ALLOWED) {
             AppNotice.show(context, R.string.folder_already_contains_app, false);
         }
-        if (result != LauncherFolderMutator.AppendResult.APPLIED) return false;
-        store.savePinnedItems(stored);
-        mRefresh.run();
-        return true;
-    }
-
-    /** Moves the pin at deck index {@code from} to {@code to}. */
-    private boolean move(int from, int to) {
-        List<String> shown = shownIds();
-        if (shown == null) return false;
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        if (!DeckPins.move(stored, shown, from, to)) return false;
-        store.savePinnedItems(stored);
-        mRefresh.run();
-        return true;
+        return done(result);
     }
 
     /**
-     * Takes the pin keyed {@code key} (an app or a folder) off the deck, offering it back for
-     * Home's Undo hold when {@code undo}.
+     * Moves the pin keyed {@code key} so the deck shows it at {@code to}, counted in the deck once
+     * it has left its place, with an Undo. Found by key at the time of the move, so a pin inserted
+     * or taken away while it was lifted does not move another one.
      */
-    private void unpin(@NonNull String key, boolean undo) {
-        LauncherConfigRepository store = store();
-        List<PinnedItem> stored = store.loadPinnedItems();
-        int at = DeckPins.indexOf(stored, key);
-        if (at < 0) return;
-        PinnedItem pin = stored.remove(at);
-        store.savePinnedItems(stored);
-        mRefresh.run();
-        if (!undo) return;
-        Context context = mView.getContext();
-        PinnedItem item = pin;
-        AppNotice.undoable(context, context.getString(R.string.dock_item_removed),
-            context.getString(R.string.home_item_removed_undo_hint), () -> {
-                LauncherConfigRepository again = store();
-                List<PinnedItem> now = again.loadPinnedItems();
-                if (!DeckPins.restore(now, item, at)) return;
-                again.savePinnedItems(now);
-                mRefresh.run();
-            }, HomeItemUndo.HOLD_MS, R.drawable.ic_rl_delete);
+    private boolean moveTo(@NonNull String key, int to) {
+        List<String> shown = shownIds();
+        if (shown == null) return false;
+        int from = shown.indexOf(key);
+        if (from < 0 || to < 0 || to >= shown.size() || from == to) return false;
+        List<String> rest = new ArrayList<>(shown);
+        rest.remove(from);
+        ItemWriter writer = writer();
+        ItemSnapshot snapshot = writer.snapshot();
+        int id = backend().idOf(key);
+        if (id == 0) return false;
+        int rank = DeckPins.rankOf(dockKeys(snapshot, key), rest, to);
+        return done(writer.commit(new ItemCommand.Move(id, new Place.Dock(rank)),
+            string(R.string.dock_item_moved)));
+    }
+
+    /**
+     * Takes the pin keyed {@code key} (an app or a folder) off the deck, offering it back with the
+     * writer's Undo when {@code undo}. Whether it was taken off.
+     */
+    private boolean unpin(@NonNull String key, boolean undo) {
+        ItemWriter writer = writer();
+        writer.snapshot();
+        int id = backend().idOf(key);
+        if (id == 0) return false;
+        ItemCommand command = new ItemCommand.Remove(id);
+        return done(undo ? writer.commit(command, string(R.string.dock_item_removed))
+            : writer.commitQuiet(command));
     }
 }
