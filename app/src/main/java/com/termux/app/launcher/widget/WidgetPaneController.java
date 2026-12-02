@@ -1296,11 +1296,60 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * the one on screen.
      */
     private void removeFromFolder(int folderId, @NonNull String stableId) {
-        LauncherWidgetRecord placed = widgets.removeFromFolder(folderId, stableId, currentPage);
-        if (placed == null) return;
-        if (placed.page != currentPage) {
-            pane.showNotice(pane.getContext().getString(R.string.home_app_added, placed.page + 1));
+        takeOutOfFolder(folderId, stableId, true);
+    }
+
+    /** An app taken out of a Home folder onto Home ({@link #takeOutOfFolder}). */
+    private static final class TakenOut {
+        /** The icon as placed. */
+        @NonNull final LauncherWidgetRecord placed;
+        /** Home's items before it was taken out. */
+        @NonNull final com.termux.app.launcher.items.ItemSnapshot before;
+        /** The way back into the folder, the folder back too if taking it out dissolved it. */
+        @NonNull final ItemCommand.Restore inverse;
+
+        TakenOut(@NonNull LauncherWidgetRecord placed,
+                 @NonNull com.termux.app.launcher.items.ItemSnapshot before,
+                 @NonNull ItemCommand.Restore inverse) {
+            this.placed = placed;
+            this.before = before;
+            this.inverse = inverse;
         }
+    }
+
+    /**
+     * Takes app {@code stableId} out of folder {@code folderId} onto Home as an icon through the
+     * one writer: the page in front when it has room, else the first page that has, else a new
+     * page ({@link HomeItemPlacementPolicy}); what is left of the folder follows the folder rules
+     * (a last app takes the folder's cell). With {@code undoable} the notice names the page and
+     * its Undo puts the app back into the folder. Null, nothing changed, when it did not go.
+     */
+    @Nullable
+    private TakenOut takeOutOfFolder(int folderId, @NonNull String stableId, boolean undoable) {
+        LauncherWidgetRepository repository = widgets.repository();
+        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(
+            repository.gridDefinition(), repository.pageCount(), currentPage,
+            repository::recordsOnPage, 1, 1);
+        if (choice == null) return null;
+        ItemWriter writer = homeWriter();
+        HomeItemBackend items = homeItems();
+        int member = items.memberIdOf(folderId, stableId);
+        if (member == 0) return null;
+        if (choice.appendsPage && repository.addPage() < 0) return null;
+        com.termux.app.launcher.items.ItemSnapshot before = writer.snapshot();
+        ItemCommand.Move move = new ItemCommand.Move(member, items.place(choice.page, choice.cell));
+        ItemWriter.Result result = undoable
+            ? writer.commit(move, pane.getContext().getString(R.string.home_app_added,
+                choice.page + 1), this::homeUndone)
+            : writer.commitQuiet(move);
+        ItemCommand.Restore inverse = result.inverse;
+        if (!result.done() || inverse == null) {
+            trimPages();
+            return null;
+        }
+        onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
+        LauncherWidgetRecord placed = repository.get(items.keyOf(member));
+        return placed == null ? null : new TakenOut(placed, before, inverse);
     }
 
     /**
@@ -1320,10 +1369,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (layoutLocked || edit != null || carry != null || appDrop != null || hold != null) {
             return false;
         }
-        LauncherWidgetRecord before = widgets.repository().get(folderId);
-        LauncherWidgetRecord placed = widgets.removeFromFolder(folderId, stableId, currentPage);
-        LauncherWidgetRecord record = placed == null ? null
-            : widgets.repository().get(placed.appWidgetId);
+        TakenOut out = takeOutOfFolder(folderId, stableId, false);
+        LauncherWidgetRecord record = out == null ? null
+            : widgets.repository().get(out.placed.appWidgetId);
         if (record == null) return false;
         clearDisplacementPreview(false);
         iconLiftSession = true;
@@ -1353,8 +1401,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         edit.turn.page = currentPage;
         folderCarryId = record.appWidgetId;
         folderCarrySource = source;
-        folderReturn = before == null ? null
-            : new FolderReturn(before, record.appWidgetId, stableId);
+        folderReturn = new FolderReturn(out, folderId, record.appWidgetId);
         Rect carried = new Rect(home);
         carried.offset(Math.round(rawX - edit.dragStartRawX), Math.round(rawY - edit.dragStartRawY));
         pane.widgetDragLayer().lift(source, carried);
@@ -1367,16 +1414,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return true;
     }
 
-    /** A folder as it stood before an app was carried out of it, to fly the app back into. */
+    /** An app carried out of a folder, with the way back into it. */
     private static final class FolderReturn {
-        @NonNull final LauncherWidgetRecord before;
+        @NonNull final TakenOut out;
+        /** The folder's key on Home, the cell the picture flies back onto. */
+        final int folderKey;
         final int placedId;
-        @NonNull final String stableId;
 
-        FolderReturn(@NonNull LauncherWidgetRecord before, int placedId, @NonNull String stableId) {
-            this.before = before;
+        FolderReturn(@NonNull TakenOut out, int folderKey, int placedId) {
+            this.out = out;
+            this.folderKey = folderKey;
             this.placedId = placedId;
-            this.stableId = stableId;
         }
     }
 
@@ -1389,14 +1437,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * nothing done, when the folder has changed since and cannot be put back.
      */
     private boolean flyBackIntoFolder(@NonNull FolderReturn back, boolean lifted) {
-        if (!widgets.restoreFolder(back.before, back.placedId, back.stableId)) return false;
+        // The writer's Undo check: refused when the folder or the icon has changed since.
+        if (!homeWriter().commitQuiet(back.out.inverse).done()) return false;
         folderReturn = null;
+        onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
         pane.widgetEditOverlay().clearRefusal();
         if (lifted) returnDraggedCell(back.placedId);
         clearDisplacementPreview(false);
         edit.turn.createdPage = -1;
         trimPages();
-        LauncherWidgetRecord folder = widgets.repository().get(back.before.appWidgetId);
+        LauncherWidgetRecord folder = widgets.repository().get(back.folderKey);
         if (folder != null) currentPage = folder.page;
         clampCurrentPage();
         render();
@@ -1406,6 +1456,29 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 !host.reducedMotion());
         }
         return true;
+    }
+
+    /**
+     * An app carried out of a folder was put down on Home: one Undo, through the one writer, puts
+     * it back into the folder (the folder back too if taking it out dissolved it), in place of
+     * the put-down's own Undo.
+     */
+    private void offerFolderCarryUndo(@NonNull FolderReturn back) {
+        ItemWriter writer = homeWriter();
+        ItemCommand.Restore restore = ItemWriter.inverseBetween(back.out.before, writer.snapshot());
+        if (restore == null) return;
+        android.content.Context context = pane.getContext();
+        LauncherWidgetRecord placed = widgets.repository().get(back.placedId);
+        int page = placed != null ? placed.page : currentPage;
+        ItemUndo.shared().offer(new ItemUndoNotices(context),
+            context.getString(R.string.home_app_added, page + 1), false, () -> {
+                if (destroyed) return false;
+                ItemWriter.Result undone = homeWriter().commitQuiet(restore);
+                if (!undone.done()) return false;
+                onWidgetRepositoryChanged(LauncherWidgetHostController.AddResult.IGNORED);
+                homeUndone(undone);
+                return true;
+            });
     }
 
     // ---- Multi-pick: a carry of several items (HomeMultiPick) ----------------------------------
@@ -1834,16 +1907,16 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     /**
      * A stack let go on the icon or folder {@code target}: every picked app joins it, target
-     * first, as one command of the one writer (one Undo from a lifted stack). Named after the first
-     * picked app, as a single drop names it; onto a folder, its name stays.
+     * first, as one command of the one writer (one Undo from a lifted stack). Named after the
+     * target, as a single drop names it ({@link HomeFolderPolicy#newFolderName}); onto a folder,
+     * its name stays.
      */
     private boolean mergeStack(@NonNull HomeMultiPick held, @NonNull LauncherWidgetRecord target) {
         List<HomeMultiPick.Item> picked = held.items();
         if (picked.isEmpty()) return false;
-        LauncherWidgetRecord.FolderApp first = HomeFolderPolicy.entryOf(picked.get(0).origin);
-        if (first == null) return false;
         String title = target.isFolder() ? target.folderName()
-            : HomeFolderPolicy.name(first.label, folderFallbackName());
+            : HomeFolderPolicy.newFolderName(HomeFolderPolicy.entryOf(target),
+                folderFallbackName());
         ItemWriter writer = homeWriter();
         HomeItemBackend items = homeItems();
         int targetId = items.itemIdOf(target.appWidgetId);
@@ -3211,6 +3284,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             && flyBackIntoFolder(back, lifted)) {
             return;
         }
+        if (settledHere && back != null && back.placedId == appWidgetId) offerFolderCarryUndo(back);
         // Dropped over a page with no room for it: the widget goes home, and so does the page.
         boolean blocked = crossed && !committed && !canceled;
         // A widget that would not step aside says so as the drop springs back. A drop sent home
@@ -3372,7 +3446,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         LauncherWidgetRecord.FolderApp dropped = HomeFolderPolicy.entryOf(record);
         if (dropped == null) return null;
         String title = target.isFolder() ? target.folderName()
-            : HomeFolderPolicy.name(dropped.label, folderFallbackName());
+            : HomeFolderPolicy.newFolderName(HomeFolderPolicy.entryOf(target),
+                folderFallbackName());
         ItemWriter writer = homeWriter();
         HomeItemBackend items = homeItems();
         ItemCommand.Merge merge = new ItemCommand.Merge(items.itemIdOf(record.appWidgetId),

@@ -152,6 +152,25 @@ public class ItemWriterTest {
         assertEquals(Arrays.asList("c", "d", "F"), dock(r.snapshot));
     }
 
+    @Test public void theWayBackOverTwoCommitsPutsAnAppBackInItsFolder() {
+        ItemSnapshot before = start();
+        // Carried out of folder H onto Home (which dissolves it), then put down in another cell.
+        ItemWriter.Result out = apply(before, new ItemCommand.Move(31,
+            new Place.HomePage(PAGE, 2, 0, 1, 1)));
+        ItemWriter.Result down = apply(out.snapshot, new ItemCommand.Move(31,
+            new Place.HomePage(PAGE, 3, 2, 1, 1)));
+        ItemCommand.Restore back = ItemWriter.inverseBetween(before, down.snapshot);
+        assertNotNull(back);
+        ItemWriter.Result undone = apply(down.snapshot, back);
+        assertEquals(ItemWriter.Status.DONE, undone.status);
+        assertSameItems(before, undone.snapshot);
+        // Moved again since: refused.
+        ItemWriter.Result again = apply(down.snapshot, new ItemCommand.Move(31,
+            new Place.HomePage(PAGE, 0, 3, 1, 1)));
+        assertEquals(ItemWriter.Status.MOVED_SINCE, apply(again.snapshot, back).status);
+        assertNull(ItemWriter.inverseBetween(before, before));
+    }
+
     @Test public void aBatchHoldsNoBatchNorRestore() {
         assertEquals(ItemWriter.Status.NOT_ALLOWED, apply(start(), new ItemCommand.Batch(
             Collections.singletonList(new ItemCommand.Batch(Collections.<ItemCommand>emptyList()))))

@@ -169,6 +169,37 @@ public final class ItemWriter {
     }
 
     /**
+     * The way back from {@code after} to {@code before} when several commits lie between them (an
+     * app carried out of a folder and then put down): as a command's inverse, it applies only while
+     * every item it names is as {@code after} holds it. Null when nothing changed.
+     */
+    @Nullable
+    public static ItemCommand.Restore inverseBetween(@NonNull ItemSnapshot before,
+                                                     @NonNull ItemSnapshot after) {
+        List<LauncherItem> put = new ArrayList<>();
+        Set<Integer> drop = new HashSet<>();
+        Map<Integer, Integer> expect = new HashMap<>();
+        Set<Integer> absent = new HashSet<>();
+        for (LauncherItem item : after.items()) {
+            LauncherItem was = before.get(item.id);
+            if (was == null) {
+                drop.add(item.id);
+                expect.put(item.id, item.version);
+            } else if (!sameButVersion(was, item)) {
+                put.add(was);
+                expect.put(item.id, item.version);
+            }
+        }
+        for (LauncherItem was : before.items()) {
+            if (after.get(was.id) != null) continue;
+            put.add(was);
+            absent.add(was.id);
+        }
+        if (put.isEmpty() && drop.isEmpty()) return null;
+        return new ItemCommand.Restore(put, drop, expect, absent);
+    }
+
+    /**
      * In a batch, a merge onto an icon an earlier part folded into a new folder goes into that
      * folder, so a stack merged onto an icon is one merge per app onto the same target.
      */
