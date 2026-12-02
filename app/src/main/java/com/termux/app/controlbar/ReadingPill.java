@@ -1,5 +1,7 @@
 package com.termux.app.controlbar;
 
+import androidx.core.graphics.ColorUtils;
+
 import com.termux.app.chrome.GlassInk;
 
 /**
@@ -44,6 +46,19 @@ public final class ReadingPill {
 
     /** The backing's opacity under the reading, of 255: the capsule glass's tint ({@link CapsuleLook}). */
     public static final int BACKING_ALPHA = CapsuleLook.TINT_ALPHA;
+
+    /**
+     * The charging bolt's colour over the battery's {@code fill}: whichever of {@code ink} and the
+     * pill's backing (the ink's opposite) stands out more against it. The fill may be translucent;
+     * it is measured as it shows, over the opaque backing.
+     */
+    public static int boltOn(int ink, int fill) {
+        int backing = backingColor(ink) | 0xFF000000;
+        int shown = ColorUtils.compositeColors(fill, backing);
+        return ColorUtils.calculateContrast(backing, shown)
+            >= ColorUtils.calculateContrast(ink | 0xFF000000, shown)
+            ? backing : ink;
+    }
 
     /**
      * The pill's own backing under a reading in {@code ink} (ARGB): the side away from the ink, a

@@ -547,9 +547,7 @@ final class ReadingDrawer {
      * opposite) stands out more against it, so a pale yellow fill takes the dark one.
      */
     private int boltOn(int fill) {
-        int backing = ReadingPill.backingColor(mKit.ink) | 0xFF000000;
-        return ColorUtils.calculateContrast(backing, fill) >= ColorUtils.calculateContrast(mKit.ink | 0xFF000000, fill)
-            ? backing : mKit.ink;
+        return ReadingPill.boltOn(mKit.ink, fill);
     }
 
     /**
