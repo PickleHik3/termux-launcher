@@ -31,6 +31,28 @@ tests. Checked on the emulator (tl16b) in three rounds; nothing seen on pong yet
    not change it. Say if it should become glass.
 7. **A dock folder's own tint** is re-mixed by the Terl Tint in its menu.
 
+## Decided with the developer (2026-12-02, grilling; supersedes the list above where they differ)
+
+1. A Tint colour tints windows too, under Solid and at Blur 0.
+2. A Dock folder's own colour wins over the Tint.
+3. Home stays bright: "Dim behind windows" dims Workspaces only (ADR 0031 §4 stands).
+4. The tab pill is fully solid at Workspace opacity 100; below, it follows, never under 60%.
+5. Margin also sets the drawer's and the palette's gap, never below the Dock's air.
+6. A Home float looks like a Workspace window: Workspace Opacity, Blur and Tint, Live and stored alike.
+7. Edit mode's Global card keeps the stage on the Workspace you were on.
+8. Every Wallpaper door opens edit mode's Wallpaper card with the picker over it; Done or Back
+   returns to that card, never the v1 editor (a Terl-only picker; the photo picker's return lands
+   there too; the picker's Look and Icon pack shortcuts go to edit mode).
+9. Every popup is real glass that blurs what is beneath it (windows, Dock, icons): app menus in the
+   Dock, drawer and Home, category and shortcut menus, notification and status cards; they follow
+   the Look. This moves them from separate PopupWindows into a window layer, as Live surfaces.
+10. A popup that cannot get a Live picture shows a solid card in the Tint colour, never the
+    wallpaper-only blur.
+11. Under Terl the Keyboard card offers Docked only; a stored Floating or Split choice is kept and
+    comes back with Terl off.
+12. Live refraction (Depth and Shine) goes to every glass only if pong shows no lost smoothness;
+    otherwise the Dock alone keeps it.
+
 ## Owed
 
 - **A Terl-only wallpaper picker.** Under Terl the Wallpaper doors still open the v1 picker inside the
