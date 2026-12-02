@@ -23417,6 +23417,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mWidgetPaneController.addAppShowing(app) >= 0;
         }
 
+        @Override public boolean placeFolderOnHome(
+                @NonNull com.termux.app.launcher.items.FolderTransfer.HomeFolder folder,
+                @NonNull Runnable undone) {
+            if (mWidgetPaneController == null) return false;
+            if (mTilingDesktop != null) mTilingDesktop.home();
+            return mWidgetPaneController.addFolderShowing(folder, undone);
+        }
+
         @Override public void requestUninstall(@NonNull com.termux.app.launcher.model.AppRef app) {
             try {
                 startActivity(new Intent(Intent.ACTION_DELETE,
