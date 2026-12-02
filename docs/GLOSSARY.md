@@ -672,11 +672,19 @@ dragged up carries its window to a place. It replaced the Workspace list. Spec:
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
-One phone-sized group of up to three **windows** inside a **Workspace**. A Workspace is a row of
-bays and the phone rests on exactly one. A bay fills in a fixed order: one window, then two rows,
-then the bottom row split in two; the next new window opens a new bay to the right. Windows pushed
-aside by a resize stay inside their own bay. Spec: `project-docs/active/tiling-wall-2026-11-30.md`.
+One phone-sized group of **windows** inside a **Workspace**. A Workspace is a row of bays and the
+phone rests on exactly one. A new window from the keys splits the focused one along its longer side
+until the bay holds three (four in a bay wider than tall); the next opens a full-screen bay to the
+right, as leader+Shift+Return always does (ADR 0050). With the Workspace's **Auto tile** off every
+new window is a bay of its own. Windows pushed aside by a resize stay inside their own bay. Spec:
+`project-docs/active/tiling-wall-2026-11-30.md`, `project-docs/active/terl-tiling-rework-2026-12-02.md`.
 _Avoid_: screen (the phone's display), group (that is a **Tab group**), frame, column
+
+**Auto tile** (tiling desktop, ADR 0050):
+A **Workspace**'s switch, on by default and kept with it: on, a new window splits the focused one
+(see **Bay**); off, every new window opens as a full-screen bay to the right and the user arranges
+by hand. leader+T flips it for the Workspace in front. Code: `BayPlacement`, `TilingDesktop.setAutoTile`.
+_Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
 **Window pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 The thin pill centred on a **window**'s top border, in place of a header. A tap opens the

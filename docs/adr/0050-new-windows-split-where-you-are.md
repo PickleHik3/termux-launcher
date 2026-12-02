@@ -1,0 +1,52 @@
+---
+status: accepted
+date: 2026-12-02
+amends: 0048 §2 (a bay no longer fills by a fixed loop)
+---
+
+# New windows split where you are
+
+Spec: `project-docs/active/terl-tiling-rework-2026-12-02.md`, decisions 1 to 4. Builds on ADR 0048.
+
+ADR 0048 filled a bay by a fixed loop: one window, two rows, the bottom row split in two, then a
+new bay, whatever had focus. In use it did not feel natural: the new window landed where the loop
+said, not where the user was working, and the only other key opened a full-screen window to the
+left, with nothing to the right. Hyprland's numbered Workspaces and dwindle split are what the
+users the keys were made for already know.
+
+## Decision
+
+1. **The keys split the focused window** along its longer side (side by side when it is wider
+   than tall, else one over the other), and the new window takes the second half (Hyprland's
+   dwindle). A bay holds three windows when it is taller than wide and four when wider; once the
+   focused bay holds that many, or a half would fall under the least pane, leader+Return opens a
+   new full-screen bay right of it. `BayPlacement` owns the rule and `Bays.sync` applies it.
+2. **leader+Shift+Return opens a full-screen bay right of the bay in front**, whatever the bay
+   holds. No chord opens one to the left; a drop still can.
+3. **Auto tile is per Workspace**, on by default and kept with the Workspace's saved form. Off,
+   every new window opens as a full-screen bay to the right and the user arranges by hand.
+   leader+T (`workspace.layout.toggle`) flips it for the Workspace in front with a short notice;
+   the control bar calls `TilingDesktop.setAutoTile(number, on)`.
+4. **Number chords follow Hyprland**: leader+N goes to Workspace N and leader+Shift+N sends the
+   focused window there (0 is 10). Focusing window N keeps its tool (`window.go.N`) but no
+   default chord: a leader-relative stroke is stored under Ctrl+Alt, so leader+Alt+N cannot be
+   told from leader+N.
+
+By hand nothing changes: dragging a window or a gap keeps ADR 0048 §3, and splits from the window
+card or leader+J still go down to the least pane.
+
+## Considered
+
+- **Keep the loop and add a right-hand key.** Fixes the missing chord but keeps windows landing
+  away from the focus.
+- **Plain dwindle with no cap.** The fourth window in portrait would be an eighth of a phone; the
+  cap opens a new bay instead, as the loop did.
+- **leader+Alt+N for window N.** Wanted by the spec, but the binding store has no room for it
+  without a new stroke form for every leader; left for a later change if window N is missed.
+
+## Consequences
+
+- Rotating keeps a bay's tree (stored in its portrait form), so a portrait T becomes left, top
+  right, bottom right; a landscape bay of four rotated to portrait holds four.
+- A window shown again (unminimised, tiled from a Float, moved in) goes where a new window would.
+- `window.new_left` is gone; a bindings file naming it no longer binds anything.
