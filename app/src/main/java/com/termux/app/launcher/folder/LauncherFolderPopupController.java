@@ -110,6 +110,8 @@ public final class LauncherFolderPopupController {
     }
 
     public boolean isShowing() { return popup != null && popup.isShowing(); }
+    /** Whether the panel is out of sight for a drag or carry that started in it. */
+    public boolean isHiddenForDrag() { return hiddenForDrag; }
     @Nullable public String folderId() { return folderId; }
 
     public void dismiss() {

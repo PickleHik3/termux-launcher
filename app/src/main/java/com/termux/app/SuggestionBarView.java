@@ -6237,6 +6237,30 @@ public final class SuggestionBarView extends GridLayout
         reloadWithInput("", lastTerminalView);
     }
 
+    /** Whether a folder popup is up: {@code folderId}'s, or any with null. */
+    public boolean isFolderPopupShowing(@Nullable String folderId) {
+        return folderPopupWindow != null && sharedFolderPopup.isShowing()
+            && (folderId == null || folderId.equals(sharedFolderPopup.folderId()));
+    }
+
+    /** Back on an open folder popup: it closes, and a rename in it ends. False when none is up. */
+    public boolean closeFolderPopup() {
+        if (!isFolderPopupShowing(null)) return false;
+        dismissFolderPopup();
+        return true;
+    }
+
+    /**
+     * The open folder popup's tile moved to {@code anchor} (Terl's bar riding the keyboard): the
+     * popup is placed over it again. Left alone while an app is dragged out of it.
+     */
+    public void moveFolderPopup(@NonNull View anchor) {
+        PopupWindow popup = folderPopupWindow;
+        if (popup == null || !sharedFolderPopup.isShowing() || sharedFolderPopup.isHiddenForDrag())
+            return;
+        detachedMenuSurface.moveToAnchor(popup, anchor);
+    }
+
     private void dismissFolderPopup() {
         cancelFolderRename();
         if (folderPopupWindow != null) {

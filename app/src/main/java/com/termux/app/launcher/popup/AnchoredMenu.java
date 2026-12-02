@@ -495,6 +495,30 @@ public final class AnchoredMenu {
         }
     }
 
+    /**
+     * Places {@code popup}, already showing, against {@code anchor} again, by the same policy as
+     * {@link #placeAtAnchor}: for an anchor that moved under it (the bar riding the keyboard). The
+     * window moves only when its place changed.
+     */
+    public void moveToAnchor(@NonNull PopupWindow popup, @NonNull View anchor) {
+        if (!popup.isShowing()) return;
+        int screenW = host.getResources().getDisplayMetrics().widthPixels;
+        Rect visibleFrame = visibleFrame();
+        anchor.getLocationOnScreen(moveAt);
+        moveAnchor.set(moveAt[0], moveAt[1], moveAt[0] + anchor.getWidth(),
+            moveAt[1] + anchor.getHeight());
+        AnchoredMenuGeometry.anchoredPosition(moveAnchor, popup.getWidth(), popup.getHeight(),
+            screenW, visibleFrame, dp(AnchoredMenuGeometry.GAP_DP), moveXY);
+        host.getRootView().getLocationOnScreen(moveAt);
+        // PopupWindow.update leaves the window alone when nothing changed.
+        popup.update(AnchoredMenuGeometry.toWindowX(moveXY[0], moveAt[0]),
+            AnchoredMenuGeometry.toWindowY(moveXY[1], moveAt[1]), -1, -1);
+    }
+
+    private final int[] moveAt = new int[2];
+    private final int[] moveXY = new int[2];
+    private final Rect moveAnchor = new Rect();
+
     // ------------------------------------------------------------------ dismissing
 
     /**
