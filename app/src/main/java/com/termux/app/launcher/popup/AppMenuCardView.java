@@ -26,6 +26,14 @@ public final class AppMenuCardView extends FrameLayout {
     @NonNull private final ScrollView scroller;
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrow = new Path();
+    /** Under Terl, the glass slab the groups stand on; null for the plain card. */
+    @androidx.annotation.Nullable private View glass;
+
+    /**
+     * How much of a row's shade stays over the glass slab under Terl, 0..255: enough to tell the
+     * groups apart, little enough that the glass reads through.
+     */
+    static final int ROW_SHADE_ON_GLASS_ALPHA = 72;
 
     public AppMenuCardView(@NonNull Context context, @NonNull LinearLayout groups) {
         super(context);
@@ -48,6 +56,47 @@ public final class AppMenuCardView extends FrameLayout {
     }
 
     /**
+     * Under Terl the card stands on {@code slab}, one glass slab behind its groups
+     * ({@link PopupGlass}): the rows' shades go faint over it and cast no shadow, and no arrow is
+     * drawn (the slab is the surface). Once, before the card is placed.
+     */
+    public void wearGlass(@NonNull View slab) {
+        if (glass != null) return;
+        glass = slab;
+        addView(slab, 0, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        fadeRows(groups, AppMenuGeometry.JOIN_RADIUS_DP * getResources().getDisplayMetrics().density + 1f);
+    }
+
+    /** Whether the card wears the glass slab. */
+    public boolean wearsGlass() {
+        return glass != null;
+    }
+
+    private static void fadeRows(@NonNull ViewGroup parent, float joinPx) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child.getBackground() instanceof AppMenuRowDrawable) {
+                child.getBackground().setAlpha(ROW_SHADE_ON_GLASS_ALPHA);
+                ((AppMenuRowDrawable) child.getBackground()).squareJoins(joinPx);
+                child.setElevation(0f);
+            }
+            if (child instanceof ViewGroup) fadeRows((ViewGroup) child, joinPx);
+        }
+    }
+
+    /** Stands the slab on the groups' box: inside the shadow room and clear of the arrow's room. */
+    private void fitGlass(int left, int top, int right, int bottom) {
+        View slab = glass;
+        if (slab == null) return;
+        LayoutParams params = (LayoutParams) slab.getLayoutParams();
+        if (params.leftMargin == left && params.topMargin == top && params.rightMargin == right
+            && params.bottomMargin == bottom) return;
+        params.setMargins(left, top, right, bottom);
+        slab.setLayoutParams(params);
+    }
+
+    /**
      * Lays the card out for {@code placement}: the scroll view inset by the shadow room and the
      * arrow, and the arrow pointing out of the edge that faces the icon.
      *
@@ -63,6 +112,12 @@ public final class AppMenuCardView extends FrameLayout {
         scroller.setClipToPadding(placement.scrolls);
         scroller.setVerticalFadingEdgeEnabled(placement.scrolls);
         scroller.setFadingEdgeLength(placement.scrolls ? shadowRoom * 4 : 0);
+        fitGlass(shadowRoom, top, shadowRoom, bottom);
+        if (glass != null) {
+            arrow.reset();
+            invalidate();
+            return;
+        }
 
         arrowPaint.setColor(arrowShade);
         float half = arrowWidth / 2f;
@@ -90,6 +145,7 @@ public final class AppMenuCardView extends FrameLayout {
         scroller.setClipToPadding(scrolls);
         scroller.setVerticalFadingEdgeEnabled(scrolls);
         scroller.setFadingEdgeLength(scrolls ? shadowRoom * 4 : 0);
+        fitGlass(shadowRoom, shadowRoom, shadowRoom, shadowRoom);
         arrow.reset();
         invalidate();
     }

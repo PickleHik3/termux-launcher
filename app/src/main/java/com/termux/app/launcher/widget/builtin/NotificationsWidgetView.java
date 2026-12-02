@@ -343,20 +343,76 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
             return true;
         });
 
-        PopupWindow popup = new PopupWindow(row, Math.max(s.dp(240), getWidth()),
-            ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        // Under Terl the composer is the Look's glass: Live in the launcher's window layer, else
+        // the solid Tint card (PopupGlassPolicy). With Terl off, the card's own plate as always.
+        boolean terl = com.termux.app.launcher.popup.PopupGlass.terlOn(context);
+        boolean layered = com.termux.app.launcher.popup.PopupGlassPolicy.hostedInLayer(terl,
+            com.termux.app.window.WindowLayers.layerOf(this));
+        com.termux.app.launcher.popup.PopupGlass.Look look = terl
+            ? com.termux.app.launcher.popup.PopupGlass.terlLook(context, s.containerHigh) : null;
+        View shown = row;
+        if (look != null) {
+            com.termux.app.launcher.popup.PopupGlass glass =
+                new com.termux.app.launcher.popup.PopupGlass(context, this, look,
+                    com.termux.app.launcher.popup.PopupGlassPolicy.asksLive(true, layered,
+                        look.blurDp));
+            row.setBackground(null);
+            row.setElevation(0f);
+            glass.root().setElevation(s.dp(6));
+            glass.root().addView(row, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            shown = glass.root();
+        }
+        int popupWidth = Math.max(s.dp(240), getWidth());
+        PopupWindow popup;
+        if (layered) {
+            popup = new com.termux.app.launcher.popup.LayerPopupWindow(this, shown, popupWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            popup.setFocusable(true);
+        } else {
+            popup = new PopupWindow(shown, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        }
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        popup.setOnDismissListener(() -> { if (replyPopup == popup) replyPopup = null; });
+        // Under Terl the composer holds the system keyboard (AGENTS.md: the system IME), taken
+        // only once it shows and given back when it goes; with Terl off nothing is taken.
+        final boolean[] held = new boolean[1];
+        popup.setOnDismissListener(() -> {
+            if (replyPopup == popup) replyPopup = null;
+            if (held[0]) {
+                held[0] = false;
+                services.host().onSystemImeReleased();
+            }
+        });
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
+            // In the launcher's layer nothing resizes for the system keyboard: the composer stands
+            // above it whenever it comes, goes or changes height.
+            final View card = shown;
+            ((com.termux.app.launcher.popup.LayerPopupWindow) popup).setOnImeMoved(() -> {
+                int[] at = new int[2];
+                getLocationInWindow(at);
+                int top = com.termux.app.launcher.popup.LayerPopups.topAboveIme(at[1],
+                    card.getHeight(), com.termux.app.launcher.popup.LayerPopups.imeTopInWindow(this), 0);
+                popup.update(at[0], top, -1, -1);
+            });
+        }
         replyPopup = popup;
         try {
             popup.showAsDropDown(this, 0, -getHeight());
         } catch (RuntimeException e) {
             replyPopup = null;
             return;
+        }
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
+            if (!popup.isShowing()) {   // no host to stand in: nothing was shown, nothing is held
+                replyPopup = null;
+                return;
+            }
+            held[0] = true;
+            services.host().onSystemImeRequested();
         }
         field.requestFocus();
         field.post(() -> {

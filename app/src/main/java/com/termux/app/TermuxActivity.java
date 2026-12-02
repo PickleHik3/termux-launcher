@@ -2800,6 +2800,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? insetsCompat.getInsets(Type.ime()).bottom : 0;
             if (imeBottomPx != mLastDispatchedImeBottomPx) {
                 mLastDispatchedImeBottomPx = imeBottomPx;
+                // The popups in the layer stand above the keyboard; placed after this dispatch.
+                com.termux.app.launcher.popup.LayerPopups popups =
+                    com.termux.app.launcher.popup.LayerPopups.of(v);
+                if (popups != null) {
+                    View root = v.getRootView();
+                    v.post(() -> popups.onImeMoved(imeBottomPx, root.getHeight()));
+                }
                 // Dispatched ahead of this traversal's measure: the grid is held from here, so
                 // the window resizing for a system keyboard reflows nothing until the geometry
                 // pass this books has laid the chrome out around it — one resize, not two.
@@ -3198,14 +3205,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public boolean dispatchTouchEvent(MotionEvent ev) {
         Trace.beginSection("Touch.dispatch");
         try {
+            // A press on a popup in the layer, or anywhere while a modal one is up, is the popups'
+            // whole stream, ahead of every window-level claim below (LayerPopups).
+            boolean popupClaimed = mLayerPopupStream.claims(getWindow().peekDecorView(), ev);
             // A display that comes up after the user has started doing something does not pull
             // them over to it (Start in = Display).
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 mStartOnDisplayPending = false;
                 if (mLayeredPhoto != null) mLayeredPhoto.noteTouch();
                 // A raised control bar (full screen, #426) drops back on a touch outside it.
-                if (mControlBar != null) mControlBar.onWindowTouchDown(ev.getRawX(), ev.getRawY());
+                // A press on a popup card is not a touch outside the bar.
+                if (mControlBar != null && !popupClaimed) mControlBar.onWindowTouchDown(ev.getRawX(), ev.getRawY());
             }
+            if (popupClaimed) return super.dispatchTouchEvent(ev);
             // Maximised, a swipe from the top or the bottom edge is the system's (and brings the
             // row back from the top): none of it reaches the window under the edge.
             if (mTermuxActivityRootView != null && mMaximise.onWindowTouch(ev.getActionMasked(),
@@ -3257,6 +3269,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** True from a down on the notice pill to its lift: the stream goes to the views alone. */
     private boolean mNoticePillStream;
+
+    /** Whether the popups in the layer hold the current touch stream (LayerPopups). */
+    private final com.termux.app.launcher.popup.LayerPopups.Stream mLayerPopupStream =
+        new com.termux.app.launcher.popup.LayerPopups.Stream();
+
+    /** Set when a Back press closed a layer popup, so its release is the launcher's too. */
+    private boolean mLayerPopupBackUp;
+
+    /** The popups standing in this window's layer; null before the window has a decor. */
+    @Nullable
+    private com.termux.app.launcher.popup.LayerPopups layerPopups() {
+        return getWindow() == null ? null
+            : com.termux.app.launcher.popup.LayerPopups.of(getWindow().peekDecorView());
+    }
 
     /** The status host, found once: every window touch asks it whether the thin row owns it. */
     @Nullable private com.termux.app.statusbar.StatusBarSwipeLayout mStatusRowHost;
@@ -17603,8 +17629,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean pressBlocked(float rawX, float rawY) {
             // Edit pages covers the whole window: the bars' long-press is not under it.
+            com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
             return mSurfaceEditor.isActive() || isAppDrawerOpen()
-                || (mAzTabLayer != null && mAzTabLayer.isOnTab(rawX, rawY));
+                || (mAzTabLayer != null && mAzTabLayer.isOnTab(rawX, rawY))
+                || (popups != null && popups.blocksPress(rawX, rawY));
         }
 
         @Override public void cancelViewStream(@NonNull MotionEvent cancel) {
@@ -23701,6 +23729,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mLinuxWindows != null) mLinuxWindows.cancelCarry();
             }
             // The lifted picture is a drawing over the wall, not a card: nothing exits with it.
+            @Override public void exitViews(@NonNull java.util.List<View> out) { }
+        });
+        // A focusable popup in the layer (a reply composer, a status card) is a layer over the
+        // page: its keys stay with its focused view. Back closes the newest popup, focusable or
+        // not (a menu card too).
+        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
+            @Override public boolean onBack() {
+                com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
+                return popups != null && popups.onBack();
+            }
+            @Override public boolean isOpen() {
+                com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
+                return popups != null && popups.anyFocusableOpen();
+            }
+            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
+                com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
+                if (popups != null) popups.dismissAll();
+            }
+            // A popup is not a member of the Home exit: it closes at once.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // terl-back: HINT_CARD
@@ -32166,6 +32213,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Navigation mode (#433): no window takes a key; Back and a layer over the page go on.
         if (mTilingDesktop != null && com.termux.app.tiling.navigation.NavigationKeys.swallows(
             mTilingDesktop.isNavigating(), event.isSystem(), mOverlays.anyOpen())) return true;
+        // Back closes a popup standing in the layer before any window (Display, Linux app,
+        // terminal) hears it, focusable or not; its release goes with it.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                com.termux.app.launcher.popup.LayerPopups popups = layerPopups();
+                if (popups != null && popups.onBack()) {
+                    mLayerPopupBackUp = true;
+                    return true;
+                }
+            } else if (event.getAction() == KeyEvent.ACTION_UP && mLayerPopupBackUp) {
+                mLayerPopupBackUp = false;
+                return true;
+            }
+        }
         if (routeKeyToTerlLinuxWindow(event)) return true;
         if (routeKeyNobodyHolds(event)) {
             // DIAG(back-path): revert before merge.

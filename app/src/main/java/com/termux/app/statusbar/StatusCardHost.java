@@ -188,8 +188,27 @@ public final class StatusCardHost {
         mCardWidthPx = maxWidth;
         mCardFocusable = focusable;
         FrameLayout container = new CardFrame(context);
-        final float radius = style.cornerRadiusPx();
-        container.setBackground(style.cardBackground());
+        // Under Terl the card is the Look's glass: Live in the launcher's window layer, else the
+        // solid Tint card (PopupGlassPolicy). With Terl off, the style's card as always.
+        boolean terl = com.termux.app.launcher.popup.PopupGlass.terlOn(context);
+        boolean layered = com.termux.app.launcher.popup.PopupGlassPolicy.hostedInLayer(terl,
+            com.termux.app.window.WindowLayers.layerOf(anchor));
+        com.termux.app.launcher.popup.PopupGlass.Look look = terl
+            ? com.termux.app.launcher.popup.PopupGlass.terlLook(context,
+                com.google.android.material.color.MaterialColors.getColor(context,
+                    com.google.android.material.R.attr.colorSurface, 0))
+            : null;
+        final float radius = look != null ? look.cornerRadiusPx : style.cornerRadiusPx();
+        if (look != null) {
+            com.termux.app.launcher.popup.PopupGlass glass =
+                new com.termux.app.launcher.popup.PopupGlass(context, anchor, look,
+                    com.termux.app.launcher.popup.PopupGlassPolicy.asksLive(true, layered,
+                        look.blurDp));
+            container.addView(glass.root(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            container.setBackground(style.cardBackground());
+        }
         container.setClipToOutline(true);
         container.setOutlineProvider(new ViewOutlineProvider() {
             @Override
@@ -202,14 +221,26 @@ public final class StatusCardHost {
         // rounded arc and is clipped square at the window edge, which reads as tinted sharp
         // corners behind the card (issue #13). The 1dp outline stroke carries the edge instead.
         int pad = Math.round(style.contentInsetPx());
-        container.setPadding(pad, pad, pad, pad);
-        container.addView(content,
-            new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams contentParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (look != null) {
+            // The glass fills the card edge to edge, so the inset is the content's own margin.
+            contentParams.setMargins(pad, pad, pad, pad);
+        } else {
+            container.setPadding(pad, pad, pad, pad);
+        }
+        container.addView(content, contentParams);
 
-        PopupWindow popup = new PopupWindow(container,
-            focusable ? maxWidth : ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, focusable);
+        int popupWidth = focusable ? maxWidth : ViewGroup.LayoutParams.WRAP_CONTENT;
+        PopupWindow popup;
+        if (layered) {
+            popup = new com.termux.app.launcher.popup.LayerPopupWindow(anchor, container,
+                popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+            popup.setFocusable(focusable);
+        } else {
+            popup = new PopupWindow(container, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT,
+                focusable);
+        }
         popup.setBackgroundDrawable(new ColorDrawable(0));   // required for outside-touch dismissal
         popup.setOutsideTouchable(focusable);
         popup.setClippingEnabled(true);                      // keep the card inside screen bounds
