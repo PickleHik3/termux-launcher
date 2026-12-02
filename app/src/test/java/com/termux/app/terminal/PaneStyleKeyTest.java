@@ -29,7 +29,7 @@ import android.app.Application;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class PaneStyleKeyTest {
 
-    private static final class Style implements PaneSurfaceStyle {
+    private static class Style implements PaneSurfaceStyle {
         boolean glass = true;
         boolean border = true;
         Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
@@ -180,6 +180,7 @@ public class PaneStyleKeyTest {
         style.tint = 0x11223344;
         PaneStyleKey after = PaneStyleKey.of(style);
         assertFalse(after.sameButWallGround(before));
+        // Off Terl a float is dressed with the style itself, so the float fields add nothing.
         assertEquals("tint,wallBehindColor", after.movedFields(before));
     }
 
@@ -191,5 +192,36 @@ public class PaneStyleKeyTest {
         assertEquals("", key.movedFields(PaneStyleKey.of(style)));
         assertFalse(key.sameButWallGround(null));
         assertEquals("all", key.movedFields(null));
+    }
+
+    @Test
+    public void aHomeFloatStyleMovingMovesTheKeyAlone() {
+        Style floats = new Style();
+        Style style = new Style() {
+            @Override public PaneSurfaceStyle forHomeFloat() { return floats; }
+        };
+        PaneStyleKey before = PaneStyleKey.of(style);
+        floats.tint = 0x11223344;
+        PaneStyleKey after = PaneStyleKey.of(style);
+        assertFalse(after.equals(before));
+        assertEquals("floatTint", after.movedFields(before));
+    }
+
+    @Test
+    public void noFloatOnScreenAsksNoFloatLook() {
+        Style floats = new Style();
+        Style style = new Style() {
+            @Override public PaneSurfaceStyle forHomeFloat() { return floats; }
+        };
+        PaneStyleKey none = PaneStyleKey.of(style, false);
+        floats.tint = 0x11223344;
+        assertEquals(none, PaneStyleKey.of(style, false));
+        assertNotEquals(none, PaneStyleKey.of(style, true));
+    }
+
+    @Test
+    public void aStyleThatIsItsOwnFloatLookAddsNothing() {
+        Style style = new Style();
+        assertEquals(PaneStyleKey.of(style, false), PaneStyleKey.of(style, true));
     }
 }

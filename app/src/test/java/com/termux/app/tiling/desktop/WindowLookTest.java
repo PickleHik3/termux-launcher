@@ -88,6 +88,63 @@ public class WindowLookTest {
         org.junit.Assert.assertNotEquals(base, WindowLook.fingerprint(tinted("auto/50")));
     }
 
+    @Test public void aFlatGroundKeepsItsSurfaceUntilTheTintMixesIn() {
+        assertEquals(0xFF123456, WindowLook.DEFAULT.groundColour(0xFF123456));
+        com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop
+            .WindowLookSettings(null, null, null, id -> "");
+        assertEquals(0xFF123456, settings.groundColour(0xFF123456));
+        settings.setGroundTint(tintedBy(0x100));
+        assertEquals(0xFF123556, settings.groundColour(0xFF123456));
+    }
+
+    /** A collaborator under a named Tint whose mix adds {@code bits} to the ground (and 0 at amount 0). */
+    private static WindowGroundTint tintedBy(int bits) {
+        com.termux.app.look.TerlLookStore store = new com.termux.app.look.StoredTerlLookStore(
+            new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TerlLooks.TINTED, true);
+        store.setTint(com.termux.app.look.TerlLookStore.TINT_PRIMARY);
+        com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
+            com.termux.app.look.TerlSurface.WINDOWS, store);
+        return new WindowGroundTint(() -> worn,
+            (hue, amount, background) -> amount == 0 ? background : background + bits);
+    }
+
+    @Test public void aShellGroundTakesTheTintShiftAndKeepsItsAlphaAndAutoIsUntouched() {
+        // No Tint: full equals zero, the palette background stays exactly as it was.
+        assertEquals(0x80102030, WindowLook.withTintShift(0x80102030, 0xFF404040, 0xFF404040));
+        // A Tint adds (full - zero) per channel to the palette's own colour.
+        assertEquals(0x80203040, WindowLook.withTintShift(0x80102030, 0xFF404040, 0xFF505050));
+        // Clamped at both ends.
+        assertEquals(0xFFFF0020, WindowLook.withTintShift(0xFFF00010, 0xFF000010, 0xFF200020));
+        com.termux.app.tiling.desktop.WindowLookSettings settings = new com.termux.app.tiling.desktop
+            .WindowLookSettings(null, null, null, id -> "");
+        assertEquals(0xFF111111, settings.shellGroundColour(0xFF111111));
+        settings.setGroundTint(tintedBy(0x01));
+        assertEquals(0xFF111112, settings.shellGroundColour(0xFF111111));
+    }
+
+    /**
+     * Open windows restyle, and re-dress their shells' ground (the render attaches each hosted
+     * shell again), when the fingerprint moves: the Tint colour and amount must move it.
+     */
+    @Test public void theLiveLooksFingerprintMovesWithTheTintColourAndAmount() {
+        com.termux.app.look.TerlLookStore store = new com.termux.app.look.StoredTerlLookStore(
+            new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TerlLooks.FROSTED, true);
+        WindowLookSettings settings = new WindowLookSettings(null, store, null, id -> "");
+        String before = settings.tintKey();
+        store.setTint(com.termux.app.look.TerlLookStore.TINT_SECONDARY);
+        String coloured = settings.tintKey();
+        org.junit.Assert.assertNotEquals(before, coloured);
+        store.setTint(com.termux.app.look.TerlLookStore.TINT_PRIMARY);
+        org.junit.Assert.assertNotEquals(coloured, settings.tintKey());
+        store.pick(com.termux.app.look.TerlLooks.TINTED, true);
+        String amount = settings.tintKey();
+        store.setCustomTint(60);
+        store.pick(com.termux.app.look.TerlLookStore.CUSTOM, true);
+        org.junit.Assert.assertNotEquals(amount, settings.tintKey());
+    }
+
     private static WindowLook.Source tinted(String key) {
         return new WindowLook.Source() {
             @Override public int gapDp() { return 8; }

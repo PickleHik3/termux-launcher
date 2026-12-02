@@ -581,6 +581,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** Shows the pinned Floats ({@code floats}, in {@code room}) over every page. */
     void setPinnedFloats(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
         mPinned.set(floats, room);
+        // A pinned float is a window on every page: each page counts it for its cue.
+        for (Page page : mPages.values()) page.applyCrowd();
+        applyPinnedCrowd();
+    }
+
+    /** The pinned Floats wear the cue by what the front page holds beside them. */
+    private void applyPinnedCrowd() {
+        Page front = mPages.get(Math.round(mPosition));
+        int onPage = front == null ? 0 : front.windowCount();
+        boolean crowded = FocusRim.crowded(onPage, 0, mPinned.mFrames.size());
+        for (FloatFrame floating : mPinned.mFrames.values()) floating.setCrowded(crowded);
     }
 
     /** The pinned Floats' layer, which every page slides under. */
@@ -2592,6 +2603,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Shows the page's own Floats ({@code floats}, in {@code room}), over its tiles. */
         void setFloats(@NonNull List<FloatSpec> floats, @NonNull FloatGeometry.Room room) {
             mFloats.set(floats, room);
+            applyCrowd();
+        }
+
+        /** The windows the page holds: tiles and its own Floats. */
+        int windowCount() {
+            return mFrames.size() + mFloats.mFrames.size();
+        }
+
+        /** Tells each window whether it shares the page: only a window whose answer changed restyles. */
+        private void applyCrowd() {
+            boolean crowded = FocusRim.crowded(mFrames.size(), mFloats.mFrames.size(), mPinned.mFrames.size());
+            for (WindowFrame frame : mFrames.values()) frame.setCrowded(crowded);
+            for (FloatFrame floating : mFloats.mFrames.values()) floating.setCrowded(crowded);
+            applyPinnedCrowd();
         }
 
         /** Where the windows stand: the room inside the page's air ({@link #setRoom}), in the page's coordinates. */
@@ -2801,6 +2826,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (WindowFrame frame : dropped) mStrip.removeView(frame);
             mFrames.clear();
             mFrames.putAll(keep);
+            applyCrowd();
             LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
             int stripWidth = (int) Math.ceil(layout.stripWidth);
             int stripHeight = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -3089,8 +3115,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mGlass.setCornerRadius(radiusPx());
             if (getBackground() != mGlass) setBackground(mGlass);
             mGlass.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
-                com.google.android.material.color.MaterialColors.getColor(this,
-                    com.google.android.material.R.attr.colorSurface, Color.BLACK), mGlassAlpha));
+                mLook.groundColour(com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK)), mGlassAlpha));
         }
 
         /** Takes the look again: corners, rim, dim, and the ground. */
@@ -3109,6 +3135,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private boolean mRimLaid;
+        /** Two or more windows share the Workspace: the focused one's rim is the focus cue ({@link FocusRim}). */
+        private boolean mCrowded;
+
+        /** Only a change of the count restyles the rim; a focus change restyles the two windows involved. */
+        void setCrowded(boolean crowded) {
+            if (mCrowded == crowded) return;
+            mCrowded = crowded;
+            if (mFocused) applyRim();
+        }
+
+        private int focusRimColour() {
+            return WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
+        }
         /** A Float's content has no rim of its own (the Float wears it); this is its focus, for the dim. */
         private boolean mDimFocus;
 
@@ -3119,9 +3158,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private void applyRim() {
-            int width = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
-            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT
-                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+            int width = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
+            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT : focusRimColour());
             mRimLaid = true;
         }
 
@@ -3419,10 +3457,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void prepareDragBox(int reachPx) {
             mDragGround.setColor(dragGroundColour());
             mLiveReach = Math.max(0, reachPx);
-            int rim = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
+            int rim = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
             mDragRim.setStrokeWidth(rim);
-            mDragRim.setColor(rim == 0 ? Color.TRANSPARENT
-                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+            mDragRim.setColor(rim == 0 ? Color.TRANSPARENT : focusRimColour());
         }
 
         /**
@@ -3618,6 +3655,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         @Override public float cornerRadiusPx() {
             return Math.max(0, mLook.cornerDp()) * mDensity;
+        }
+
+        /** The palette's background moved by the Windows Tint, so a terminal's ground matches a Linux frame's. */
+        @Override public int groundColour(int paletteBackground) {
+            return mLook.shellGroundColour(paletteBackground);
         }
 
         /** A terminal's ground is the Windows glass, as a Linux frame's is: side by side they match. */
@@ -3817,23 +3859,32 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private int titleLeadPx() {
-            return Math.round(NameStripPolicy.floatTitleLeadPx(floatRadiusPx(), RIM_DP * mDensity,
-                NAME_PAD_DP * mDensity));
+            // The rim the Float wears now, the focus cue's included.
+            int rim = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
+            return Math.round(NameStripPolicy.floatTitleLeadPx(floatRadiusPx(), rim, NAME_PAD_DP * mDensity));
         }
 
         /** Takes the look again: the Float's corners, rim and its content's. */
         void restyle() {
             mRim.setCornerRadius(floatRadiusPx());
-            applyTitleLead();
             applyFloatRim();
             invalidateOutline();
             mContent.restyle();
         }
 
         private void applyFloatRim() {
-            int width = WindowLook.rimWidthPx(mFocused, mLook.rimOn(), RIM_DP, mDensity);
-            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT
-                : WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext())));
+            int width = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
+            int colour = WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
+            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT : colour);
+            applyTitleLead();
+        }
+
+        private boolean mCrowded;
+
+        void setCrowded(boolean crowded) {
+            if (mCrowded == crowded) return;
+            mCrowded = crowded;
+            if (mFocused) applyFloatRim();
         }
 
         /** Stands at {@code spec}'s box in {@code room}; nothing is set that is already so. */

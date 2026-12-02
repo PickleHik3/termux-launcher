@@ -90,6 +90,21 @@ public final class WindowLookSettings implements WindowLook.Source {
             : mGlass.build(radiusPx, anchor, Math.max(0, glassBlurDp()), tintPercent, windowId, floating);
     }
 
+    @Nullable private WindowGroundTint mGroundTint;
+
+    /** The Tint's rule for window grounds; the activity gives its glass factory's mix to it. */
+    public void setGroundTint(@Nullable WindowGroundTint tint) {
+        mGroundTint = tint;
+    }
+
+    @Override public int shellGroundColour(int background) {
+        return mGroundTint == null ? background : mGroundTint.shell(background);
+    }
+
+    @Override public int groundColour(int surface) {
+        return mGroundTint == null ? surface : mGroundTint.flat(surface);
+    }
+
     @NonNull @Override
     public String tintKey() {
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(TerlSurface.WINDOWS, mLooks);

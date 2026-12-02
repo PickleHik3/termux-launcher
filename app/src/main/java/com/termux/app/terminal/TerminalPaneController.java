@@ -4126,6 +4126,22 @@ public class TerminalPaneController {
         mWindowFloatGlass = glass;
     }
 
+    /** The style a Home float is dressed with: Terl's Windows look under Terl, else the terminal's. */
+    @Nullable
+    private PaneSurfaceStyle homeFloatStyle() {
+        return mSurfaceStyle == null ? null : mSurfaceStyle.forHomeFloat();
+    }
+
+    /** Whether Home floats wear a glass slab: under Terl even with the terminal's own glass off. */
+    private boolean homeFloatGlassActive() {
+        return PaneGlass.isActive(homeFloatStyle());
+    }
+
+    private boolean isHomeFloatSession(@NonNull TerminalSession session) {
+        for (Leaf leaf : mHomeFloatContainers.keySet()) if (leaf.session == session) return true;
+        return false;
+    }
+
     @Nullable
     private FloatGlass floatGlassOf(@NonNull FloatingPaneContainer container) {
         return container.mIsHomeFloat ? mHomeFloatGlass : mWindowFloatGlass;
@@ -4886,7 +4902,7 @@ public class TerminalPaneController {
         if (mHomeFloatContainers.isEmpty()) return;
         PaneBorderStyle.Palette palette = PaneRim.palette(mHostView.getContext());
         float density = mHostView.getResources().getDisplayMetrics().density;
-        boolean glassShape = paneGlassActive();
+        boolean glassShape = homeFloatGlassActive();
         float radiusPx = paneRadiusPx();
         for (Window w : mHomeFloats) {
             Leaf leaf = w.active;
@@ -5108,7 +5124,7 @@ public class TerminalPaneController {
                 ? emulator.mColors.mCurrentColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND]
                 : com.termux.terminal.TerminalColors.COLOR_SCHEME
                     .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
-            setBackgroundColor(HomeFloatPolicy.hostedGround(background,
+            setBackgroundColor(HomeFloatPolicy.hostedGround(slot.groundColour(background),
                 slot.groundAlpha(background, foreground)));
         }
 
@@ -6481,6 +6497,7 @@ public class TerminalPaneController {
 
     /** What the last {@link #applyPaneGlass()} shaped the panes for; a repeat re-shapes nothing. */
     private boolean mDressedGlassActive;
+    private boolean mDressedHomeGlassActive;
     private float mDressedGlassRadiusPx = Float.NaN;
     private int mDressedGlassPaneCount = -1;
     private boolean mDressedOpeningLine;
@@ -6557,7 +6574,8 @@ public class TerminalPaneController {
                 if (backdrop.getVisibility() != View.GONE) backdrop.setVisibility(View.GONE);
                 continue;
             }
-            if (!PaneGlass.apply(mSurfaceStyle, frame, backdrop, radiusPx, true))
+            PaneSurfaceStyle style = isHomeFloatSession(entry.getKey()) ? homeFloatStyle() : mSurfaceStyle;
+            if (!PaneGlass.apply(style, frame, backdrop, radiusPx, true))
                 releasePanePlank(frame);
         }
         // A float's titlebar is cut from the same glass as its pane, in the same pass; and its
@@ -6566,8 +6584,11 @@ public class TerminalPaneController {
             container.titlebar().dress(mSurfaceStyle, radiusPx);
             syncFloatLiveGlass(container);
         }
+        // Asked only with floats to dress: it reads the settings when Terl is off.
+        boolean homeGlass = !mHomeFloatContainers.isEmpty() && homeFloatGlassActive();
         for (FloatingPaneContainer container : mHomeFloatContainers.values()) {
-            container.titlebar().dress(mSurfaceStyle, radiusPx);
+            container.titlebar().dress(homeFloatStyle(), radiusPx);
+            container.dressFill(homeGlass);
             syncFloatLiveGlass(container);
         }
         // The corner tab is cut from the same glass as the pane it grows out of, and re-dressed
@@ -6586,7 +6607,9 @@ public class TerminalPaneController {
         boolean openingLine = mSurfaceStyle != null && mSurfaceStyle.paneOpeningLine();
         boolean shapeMoved = active != mDressedGlassActive || radiusPx != mDressedGlassRadiusPx
             || mPaneFrames.size() != mDressedGlassPaneCount
-            || openingLine != mDressedOpeningLine;
+            || openingLine != mDressedOpeningLine
+            || homeGlass != mDressedHomeGlassActive;
+        mDressedHomeGlassActive = homeGlass;
         mDressedOpeningLine = openingLine;
         mDressedGlassActive = active;
         mDressedGlassRadiusPx = radiusPx;
@@ -8764,11 +8787,8 @@ public class TerminalPaneController {
             FrameLayout content = new com.termux.app.chrome.LiveBackdropFrameLayout(getContext());
             // On glass the float's fill would sit between the frost and the text and flatten the
             // slab back to a panel; the pane's own glass is the float's surface instead.
-            if (!paneGlassActive()) {
-                content.setBackgroundColor(MaterialColors.getColor(getContext(),
-                    com.termux.shared.R.attr.termuxColorSurfacePanel,
-                    ContextCompat.getColor(getContext(), R.color.termux_surface_panel)));
-            }
+            mContent = content;
+            dressFill(mIsHomeFloat ? homeFloatGlassActive() : paneGlassActive());
             // pane_active_border is a foreground stroke, not a clip — without this the terminal's
             // own rectangular cell-background fill pokes a black triangle past each rounded corner.
             final float cornerRadiusPx = paneRadiusPx();
@@ -8798,9 +8818,26 @@ public class TerminalPaneController {
                     }
                 });
             mTitlebar.setMaximised(FloatTitlebarPolicy.isMaximised(leaf.floatRestoreFrac));
-            mTitlebar.dress(mSurfaceStyle, paneRadiusPx());
+            mTitlebar.dress(mIsHomeFloat ? homeFloatStyle() : mSurfaceStyle, paneRadiusPx());
             addView(mTitlebar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(FloatTitlebarPolicy.HEIGHT_DP)));
+        }
+
+        @Nullable private FrameLayout mContent;
+        private int mFillGlass = -1;
+
+        /** The float's fill: the panel colour, or none while a glass slab is the surface. Sets only on a change. */
+        void dressFill(boolean glass) {
+            int now = glass ? 1 : 0;
+            if (mContent == null || mFillGlass == now) return;
+            mFillGlass = now;
+            if (glass) {
+                mContent.setBackground(null);
+            } else {
+                mContent.setBackgroundColor(MaterialColors.getColor(getContext(),
+                    com.termux.shared.R.attr.termuxColorSurfacePanel,
+                    ContextCompat.getColor(getContext(), R.color.termux_surface_panel)));
+            }
         }
 
         @NonNull FloatTitlebarView titlebar() {

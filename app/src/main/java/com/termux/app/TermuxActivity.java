@@ -2033,7 +2033,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Home's widgets and floats wear their glass through the Home page. */
     private final com.termux.app.launcher.home.HomeGlass mHomeGlass =
         new com.termux.app.launcher.home.HomeGlass(mGlass, mPages::declareGlass,
-            () -> mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0);
+            () -> com.termux.app.terminal.HomeFloatGlass.blurDp(homeFloatWindowsLook(),
+                mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0));
     /** The floats inside terminal windows wear their glass through the Terminal page. */
     private final com.termux.app.terminal.TerminalGlass mTerminalGlass =
         new com.termux.app.terminal.TerminalGlass(mGlass, mPages::declareGlass,
@@ -4857,6 +4858,93 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return isTerminalGlassConfigured() && mPreferences.isTerminalBorderEnabled();
     }
 
+    @Nullable private com.termux.app.terminal.PaneSurfaceStyle mHomeFloatStyle;
+
+    /**
+     * A Home float's legibility under Terl, solved as a glass with an Opacity of its own is
+     * (the widgets' route): the veil and the even-out matrix are the Windows Opacity's, not the
+     * terminal's.
+     */
+    @NonNull
+    private com.termux.app.chrome.OnGlass.Resolution homeFloatLegibility(@NonNull Rect rootRect, int tint,
+                                                                         int opacityPercent) {
+        int foreground = com.termux.app.tiling.desktop.WindowGroundTint.paletteForeground();
+        updateEvenOutPolicy();
+        return mChrome.ink().widget(rootRect, com.termux.app.chrome.OnGlass.opaque(tint),
+            com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
+            com.termux.app.chrome.OnGlass.opaque(foreground),
+            com.termux.app.terminal.PaneGlass.dimTerminalInk(foreground), opacityPercent);
+    }
+
+    /** The legibility veil of a terminal pane over {@code tint}: the terminal's own, or a Home float's under Terl. */
+    private int terminalPaneVeil(@NonNull Rect rootRect, @NonNull Object key, int tint) {
+        if (mChrome == null || !shouldUseWallpaperPassthroughMode()) return Color.TRANSPARENT;
+        updateEvenOutPolicy();
+        int foreground = com.termux.app.tiling.desktop.WindowGroundTint.paletteForeground();
+        return mChrome.ink().terminalPane(rootRect, key, tint,
+            com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
+            com.termux.app.chrome.OnGlass.opaque(foreground),
+            com.termux.app.terminal.PaneGlass.dimTerminalInk(foreground)).veil;
+    }
+    /** The stored frame the Home floats paint from under Terl; kept out of the cache's recycler. */
+    @Nullable private Bitmap mHomeFloatFrame;
+
+    /**
+     * What a Home float is dressed with: under Terl a Workspace window's glass (Opacity, Blur, Tint),
+     * else {@code base}'s own. One object, reading live.
+     */
+    @NonNull
+    private com.termux.app.terminal.PaneSurfaceStyle homeFloatStyle(
+            @NonNull com.termux.app.terminal.PaneSurfaceStyle base) {
+        if (mHomeFloatStyle != null) return mHomeFloatStyle;
+        mHomeFloatStyle = new com.termux.app.terminal.HomeFloatStyle(base,
+            new com.termux.app.terminal.HomeFloatStyle.Source() {
+                @Nullable @Override public com.termux.app.look.TerlGlass.Worn windows() {
+                    return homeFloatWindowsLook();
+                }
+                @Override public boolean wallpaperMode() { return shouldUseWallpaperPassthroughMode(); }
+                @Nullable @Override public Bitmap frame(int blurDp) {
+                    Bitmap frame = windowGlassFrame(blurDp);
+                    mHomeFloatFrame = frame;
+                    return frame;
+                }
+                @Override public boolean crossfade(int blurDp) {
+                    return mChrome.blurCache().isCrossfadedRadius(blurDp)
+                        && !ReducedMotion.isEnabled(TermuxActivity.this);
+                }
+                @Override public int glassTint(@NonNull com.termux.app.look.TerlGlass.Worn windows) {
+                    return terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(windows))
+                        .look(windows.tintAmountPercent).flatTint(homeFloatSurface(windows));
+                }
+                @Override public int flatTint(@NonNull com.termux.app.look.TerlGlass.Worn windows) {
+                    return windowGroundTint().flat(homeFloatSurface(windows));
+                }
+                @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) {
+                    return homeFloatLegibility(rootRect, tint, opacityPercent).veil;
+                }
+                @Nullable @Override public android.graphics.ColorMatrix evenOut(@NonNull Rect rootRect) {
+                    return mChrome == null ? null : mChrome.ink().widgetEvenOutMatrix(rootRect);
+                }
+                @Nullable @Override public Drawable grainLayer(int percent) {
+                    return percent > 0 ? mChrome.glass().grainLayer(percent) : null;
+                }
+            });
+        return mHomeFloatStyle;
+    }
+
+    /** The terminal surface colour at the Windows Opacity: what a float's tint is mixed over. */
+    private int homeFloatSurface(@NonNull com.termux.app.look.TerlGlass.Worn windows) {
+        return (com.termux.app.terminal.HomeFloatGlass.tintAlpha(windows) << 24)
+            | (resolveTerminalSurfaceColor() & 0x00FFFFFF);
+    }
+
+    /** The Windows surface's numbers a Home float wears: null with Terl off, or before the chrome is up. */
+    @Nullable
+    private com.termux.app.look.TerlGlass.Worn homeFloatWindowsLook() {
+        if (!isTerlDesktopOn() || mChrome == null) return null;
+        return com.termux.app.look.TerlGlass.resolve(com.termux.app.look.TerlSurface.WINDOWS, terlLooks());
+    }
+
     /**
      * The glass supplier the pane controller paints from. Every value it reads is the same one the
      * dock and status surfaces use, so "Match all surfaces" moves the panes with everything else.
@@ -4951,14 +5039,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // wallpaper the text stands on the palette's own background (terminalTextGround)
                 // and nothing is measured; a pane with no slab is asked too (PaneGlass), so the
                 // ground follows its tint under every Look.
-                if (mChrome == null || !shouldUseWallpaperPassthroughMode()) return Color.TRANSPARENT;
-                updateEvenOutPolicy();
-                int foreground = com.termux.terminal.TerminalColors.COLOR_SCHEME
-                    .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
-                return mChrome.ink().terminalPane(rootRect, key, paneGlassTintColor(),
-                    com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
-                    com.termux.app.chrome.OnGlass.opaque(foreground),
-                    com.termux.app.terminal.PaneGlass.dimTerminalInk(foreground)).veil;
+                return terminalPaneVeil(rootRect, key, paneGlassTintColor());
             }
 
             @Override @Nullable
@@ -5003,6 +5084,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // Every look wears the dock's gradient rim; over a slab whose program draws its
                 // own edge, the pane's border yields to that edge (PaneRim.SlabEdge).
                 return true;
+            }
+
+            @NonNull @Override public com.termux.app.terminal.PaneSurfaceStyle forHomeFloat() {
+                // Terl off: a float wears the terminal's own glass, so the style itself answers.
+                return homeFloatWindowsLook() == null ? this : homeFloatStyle(this);
             }
 
             @Override public boolean paneOpeningLine() {
@@ -5225,7 +5311,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // This runs behind every chrome apply, several times a page change, and the style is a
         // live view that looks new each time: re-dress the panes and pages only when what it
         // answers has moved.
-        com.termux.app.terminal.PaneStyleKey key = com.termux.app.terminal.PaneStyleKey.of(style);
+        boolean floatsOnScreen = mPaneController.homeFloatCount() > 0;
+        // The stored frame the floats paint from is let go with them, and with the look that wore it.
+        if (!floatsOnScreen || homeFloatWindowsLook() == null || !shouldUseWallpaperPassthroughMode())
+            mHomeFloatFrame = null;
+        com.termux.app.terminal.PaneStyleKey key =
+            com.termux.app.terminal.PaneStyleKey.of(style, floatsOnScreen);
         com.termux.app.terminal.PaneStyleKey previousKey = mAppliedPaneStyleKey;
         if (key.equals(previousKey)) return;
         mAppliedPaneStyleKey = key;
@@ -10210,7 +10301,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (frame == null) {
             return false;
         }
-        if (frame == mPaneGlassFrame || frame == mPaneGlassClearFrame || frame == mWallBehindFrame) {
+        if (frame == mPaneGlassFrame || frame == mPaneGlassClearFrame || frame == mWallBehindFrame
+                || frame == mHomeFloatFrame) {
             return true;   // a pane is drawing it right now; recycling it would crash its next draw
         }
         if (mWallpaperBackdropView != null && (mWallpaperBackdropView.heldFrame() == frame
@@ -16161,6 +16253,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable @Override
             public com.termux.app.chrome.LivePicture wear(@NonNull View slab,
                     @Nullable Runnable redress) {
+                // Under Terl a float at Blur 0 records nothing: its slab carries the tint alone.
+                com.termux.app.look.TerlGlass.Worn windows = homeFloatWindowsLook();
+                if (windows != null && windows.blurDp <= 0) {
+                    mHomeGlass.drop(slab);
+                    return null;
+                }
                 return mHomeGlass.wearFloat(slab, redress);
             }
             @Override public void drop(@NonNull View slab) { mHomeGlass.drop(slab); }
@@ -39117,8 +39215,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return chip == null ? "" : chip.appId;
                 }, () -> runOnUiThread(this::applyWindowLook));
             mWindowLook.setGlass(this::windowGlass);
+            mWindowLook.setGroundTint(windowGroundTint());
         }
         mTilingDesktop.setWindowLook(mWindowLook);
+    }
+
+    @Nullable private com.termux.app.tiling.desktop.WindowGroundTint mWindowGroundTint;
+
+    /** The one Tint rule for window grounds, windows and Home floats alike; only the glass factory is ours. */
+    @NonNull
+    private com.termux.app.tiling.desktop.WindowGroundTint windowGroundTint() {
+        if (mWindowGroundTint == null) {
+            mWindowGroundTint = new com.termux.app.tiling.desktop.WindowGroundTint(
+                () -> mChrome == null ? null : com.termux.app.look.TerlGlass.resolve(
+                    com.termux.app.look.TerlSurface.WINDOWS, terlLooks()),
+                this::windowGroundMix);
+        }
+        return mWindowGroundTint;
+    }
+
+    /** The glass factory's Tint mix for a window ground: {@code hue} at {@code amountPercent} over {@code background}. */
+    private int windowGroundMix(@NonNull String hue, int amountPercent, int background) {
+        return terlTintedGlass(hue).look(amountPercent).tintBase(background);
     }
 
     /**
@@ -40511,8 +40629,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.GlassSurfaceFactory terlTintedGlass(@NonNull String tint) {
         com.termux.app.chrome.GlassSurfaceFactory glass = mChrome.glass();
         if (com.termux.app.look.TerlLookStore.tintAmountPercent(tint) == 0) return glass;
-        return glass.withLook(glass.look().withHue(com.termux.app.chrome.GlassLook.Hue.of(tint)));
+        // Chrome applies ask this per surface; one tinted factory per hue, until the base look moves.
+        com.termux.app.chrome.GlassLook baseLook = glass.look();
+        if (glass != mTintedGlassBase || !baseLook.equals(mTintedGlassBaseLook)) {
+            mTintedGlasses.clear();
+            mTintedGlassBase = glass;
+            mTintedGlassBaseLook = baseLook;
+        }
+        com.termux.app.chrome.GlassSurfaceFactory tinted = mTintedGlasses.get(tint);
+        if (tinted == null) {
+            tinted = glass.withLook(baseLook.withHue(com.termux.app.chrome.GlassLook.Hue.of(tint)));
+            mTintedGlasses.put(tint, tinted);
+        }
+        return tinted;
     }
+
+    @Nullable private com.termux.app.chrome.GlassSurfaceFactory mTintedGlassBase;
+    @Nullable private com.termux.app.chrome.GlassLook mTintedGlassBaseLook;
+    private final java.util.HashMap<String, com.termux.app.chrome.GlassSurfaceFactory> mTintedGlasses =
+        new java.util.HashMap<>();
 
     /**
      * The stored frame a Terl glass at {@code blurDp} and {@code opacityPercent} samples now: none
