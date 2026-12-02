@@ -114,6 +114,7 @@ public final class AppDrawerSearchPillView extends View {
      * glyph and takes no clear tap of its own.
      */
     private boolean mCapsule;
+    private float mSheetCornerPx = -1f;
     private float mTrailingReservePx;
     /**
      * Terl's capsule folds with its switch kept at the right end: the reserve stays through the
@@ -304,9 +305,21 @@ public final class AppDrawerSearchPillView extends View {
         return mFold <= 0f ? getWidth() : mDrawnRight;
     }
 
-    /** The radius actually painted: a full capsule on every drawer type and surface. */
+    /**
+     * The sheet's corner the capsule is concentric with, set when the drawer is dressed;
+     * negative: a full pill.
+     */
+    public void setSheetCornerPx(float sheetCornerPx) {
+        float next = sheetCornerPx < 0f ? -1f : sheetCornerPx;
+        if (mSheetCornerPx == next) return;
+        mSheetCornerPx = next;
+        invalidate();
+    }
+
+    /** The radius painted: the sheet's corner less the edge gap, up to a full pill. */
     public float resolveRadiusPx() {
-        return getHeight() * 0.5f;
+        return mSheetCornerPx < 0f ? getHeight() * 0.5f
+            : AppDrawerCapsuleLayout.capsuleRadiusPx(mSheetCornerPx, getHeight(), mDensity);
     }
 
     @Override

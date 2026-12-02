@@ -2,6 +2,8 @@ package com.termux.app.launcher.drawer;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.chrome.ConcentricCorner;
+
 /**
  * Terl's drawer sheet's one capsule, pure: the search field on the left and, on the right, the
  * section switch (Default only) or, while a query shows, the round clear button. The
@@ -274,6 +276,32 @@ public final class AppDrawerCapsuleLayout {
         int content = Math.round(Math.max(0, rows) * Math.max(0f, rowHeightPx));
         int anchored = listHeightPx - Math.max(0, bottomPaddingPx) - content;
         return Math.max(Math.max(0, contentTopPx), anchored);
+    }
+
+    /**
+     * The capsule's corner: concentric with the sheet's ({@code sheetCornerPx} less
+     * {@link #EDGE_DP}), at least {@link ConcentricCorner#MIN_RADIUS_DP}, at most a full pill.
+     */
+    public static float capsuleRadiusPx(float sheetCornerPx, float capsuleHeightPx, float density) {
+        return ConcentricCorner.radiusPx(sheetCornerPx, EDGE_DP * density, capsuleHeightPx, density);
+    }
+
+    /**
+     * The switch's or the clear button's corner: concentric with the capsule's, less
+     * {@link #PADDING_DP}, for a control {@code controlHeightPx} tall.
+     */
+    public static float controlRadiusPx(float sheetCornerPx, float controlHeightPx, float density) {
+        float capsule = capsuleRadiusPx(sheetCornerPx, HEIGHT_DP * density, density);
+        return ConcentricCorner.radiusPx(capsule, PADDING_DP * density, controlHeightPx, density);
+    }
+
+    /**
+     * A segment's corner inside a control whose corner is {@code controlRadiusPx}: concentric
+     * with it, less the segment's inset.
+     */
+    public static float segmentRadiusPx(float controlRadiusPx, float insetPx, float segmentHeightPx,
+                                        float density) {
+        return ConcentricCorner.radiusPx(controlRadiusPx, insetPx, segmentHeightPx, density);
     }
 
     private static int px(float dp, float density) {

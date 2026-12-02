@@ -82,6 +82,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     @Nullable private InkSource mAccentSource;
     /** Inside Terl's one capsule: its sizes and the accent-lit segment. */
     private boolean mCapsule;
+    private float mSheetCornerPx = -1f;
     private final AppDrawerSectionSwitchGeometry.Layout mProbe =
         new AppDrawerSectionSwitchGeometry.Layout();
     @Nullable private AppDrawerSectionPager mPager;
@@ -144,6 +145,14 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
      * Stands inside Terl's one capsule: 44dp tall, the lit segment the accent's tint, the body a
      * faint wash with no hairline of its own (the capsule has the rim). Off is the stacked switch.
      */
+    /** The sheet's corner the capsule switch is concentric with; negative: a pill. */
+    public void setSheetCornerPx(float sheetCornerPx) {
+        float next = sheetCornerPx < 0f ? -1f : sheetCornerPx;
+        if (mSheetCornerPx == next) return;
+        mSheetCornerPx = next;
+        invalidate();
+    }
+
     public void setCapsuleStyle(boolean capsule) {
         if (mCapsule == capsule) return;
         mCapsule = capsule;
@@ -263,6 +272,10 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
         int ink = mInkSource != null ? mInkSource.ink() : Color.WHITE;
         float inset = mStroke.getStrokeWidth() * 0.5f;
         float radius = layout.height * 0.5f;
+        if (mCapsule && mSheetCornerPx >= 0f) {
+            radius = Math.min(radius,
+                AppDrawerCapsuleLayout.controlRadiusPx(mSheetCornerPx, layout.height, mDensity));
+        }
         if (mCapsule) {
             mRect.set(0f, 0f, layout.width, layout.height);
             mFill.setColor(withAlpha(ink, CAPSULE_BODY_ALPHA));
@@ -279,6 +292,10 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
             layout.capsuleTop, AppDrawerSectionSwitchGeometry.capsuleRight(layout, mPosition),
             layout.capsuleBottom);
         float capsuleRadius = (layout.capsuleBottom - layout.capsuleTop) * 0.5f;
+        if (mCapsule && mSheetCornerPx >= 0f) {
+            capsuleRadius = AppDrawerCapsuleLayout.segmentRadiusPx(radius,
+                layout.capsuleTop, layout.capsuleBottom - layout.capsuleTop, mDensity);
+        }
         int accent = mAccentSource != null ? mAccentSource.ink() : Color.TRANSPARENT;
         if (mCapsule && Color.alpha(accent) != 0) {
             mFill.setColor(ColorUtils.setAlphaComponent(accent, CAPSULE_SELECTED_ALPHA));

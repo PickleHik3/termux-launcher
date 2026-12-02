@@ -4101,7 +4101,18 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** The drawer card's corner radius, for the corner tab's own corner. */
     public void setCardCornerRadiusPx(float radiusPx) {
-        mCardCornerRadiusPx = Math.max(0f, radiusPx);
+        float next = Math.max(0f, radiusPx);
+        if (mCardCornerRadiusPx == next) return;
+        mCardCornerRadiusPx = next;
+        // The search capsule, its switch and its clear button are concentric with the card.
+        mPill.setSheetCornerPx(next);
+        mSectionSwitch.setSheetCornerPx(next);
+        mClearButton.setSheetCornerPx(next);
+        // The glass slab under the capsule is cut to the capsule's corner: dress it again.
+        if (mSearchGlass != null) {
+            mSwitchGlassKey = null;
+            applySwitchGlass();
+        }
     }
 
     /** What dresses the corner tab: the terminal panes' own style and border, as the panes pass them. */
@@ -4152,7 +4163,7 @@ public final class AppDrawerContentView extends FrameLayout
         @Override public void getOutline(View view, android.graphics.Outline out) {
             float right = mSearchGlassRight < 0f ? view.getWidth() : mSearchGlassRight;
             out.setRoundRect(Math.round(mSearchGlassLeft), 0, Math.round(right), view.getHeight(),
-                view.getHeight() / 2f);
+                mPill.resolveRadiusPx());
         }
     };
 
@@ -4281,8 +4292,10 @@ public final class AppDrawerContentView extends FrameLayout
             mSearchGlass = glass;
         }
         AppDrawerChromeLayout.Result chrome = mChromeResult;
-        float radius = AppDrawerSectionSwitchGlass.radiusPx(chrome != null ? chrome.searchHeightPx
-            : Math.round(AppDrawerSearchPillView.HEIGHT_DP * mDensity));
+        int searchHeight = chrome != null ? chrome.searchHeightPx
+            : Math.round(AppDrawerSearchPillView.HEIGHT_DP * mDensity);
+        float radius = AppDrawerCapsuleLayout.capsuleRadiusPx(mCardCornerRadiusPx, searchHeight,
+            mDensity);
         boolean shown = com.termux.app.wall.pageswitch.PageBarGlass.dress(getContext(), look,
             this, glass, radius, com.termux.app.wall.pageswitch.PageBarGlassStyle.CONCAVE);
         mPill.setGlassShown(shown);

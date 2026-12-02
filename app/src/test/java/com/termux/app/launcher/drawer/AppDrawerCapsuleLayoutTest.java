@@ -248,4 +248,40 @@ public class AppDrawerCapsuleLayoutTest {
         assertEquals("never under the keyboard", px(420f), up.listBottomPx);
         assertEquals(up.capsuleTopPx - px(12f), up.gridBottomPx);
     }
+
+    private static float capsuleR(float sheetDp) {
+        return AppDrawerCapsuleLayout.capsuleRadiusPx(sheetDp * D, 56f * D, D) / D;
+    }
+
+    private static float controlR(float sheetDp) {
+        return AppDrawerCapsuleLayout.controlRadiusPx(sheetDp * D, 44f * D, D) / D;
+    }
+
+    private static float segmentR(float sheetDp) {
+        return AppDrawerCapsuleLayout.segmentRadiusPx(controlR(sheetDp) * D, 3f * D, 38f * D, D) / D;
+    }
+
+    /** The capsule's corner is the sheet's less the 12dp gap, floored at 4dp, up to a pill. */
+    @Test public void theCapsuleFollowsTheSheetsCorner() {
+        assertEquals(12f, capsuleR(24f), 0.01f);
+        assertEquals(4f, capsuleR(12f), 0.01f);
+        assertEquals(28f, capsuleR(48f), 0.01f);
+        assertEquals("a square sheet floors at 4dp", 4f, capsuleR(0f), 0.01f);
+        assertEquals("never rounder than a pill", 28f, capsuleR(200f), 0.01f);
+    }
+
+    /** The switch and the clear button are the capsule's corner less the 6dp padding. */
+    @Test public void theControlsAreConcentricWithTheCapsule() {
+        assertEquals(6f, controlR(24f), 0.01f);
+        assertEquals(4f, controlR(12f), 0.01f);
+        assertEquals(22f, controlR(48f), 0.01f);
+        assertEquals(4f, controlR(0f), 0.01f);
+    }
+
+    /** A segment is the switch's corner less its 3dp inset, floored at 4dp. */
+    @Test public void theSegmentIsConcentricWithTheSwitch() {
+        assertEquals(4f, segmentR(24f), 0.01f);
+        assertEquals(19f, segmentR(48f), 0.01f);
+        assertEquals(4f, segmentR(0f), 0.01f);
+    }
 }

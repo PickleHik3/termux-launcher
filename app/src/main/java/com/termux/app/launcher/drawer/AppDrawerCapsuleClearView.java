@@ -32,6 +32,8 @@ public final class AppDrawerCapsuleClearView extends View {
 
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.RectF mRect = new android.graphics.RectF();
+    private float mSheetCornerPx = -1f;
     private final float mDensity;
     @Nullable private InkSource mInkSource;
 
@@ -47,6 +49,14 @@ public final class AppDrawerCapsuleClearView extends View {
         mStroke.setStrokeCap(Paint.Cap.ROUND);
         mStroke.setStrokeWidth(STROKE_DP * mDensity);
         setContentDescription(context.getString(R.string.app_drawer_search_clear));
+    }
+
+    /** The sheet's corner the clear button is concentric with, through the capsule; negative: round. */
+    public void setSheetCornerPx(float sheetCornerPx) {
+        float next = sheetCornerPx < 0f ? -1f : sheetCornerPx;
+        if (mSheetCornerPx == next) return;
+        mSheetCornerPx = next;
+        invalidate();
     }
 
     public void setInkSource(@Nullable InkSource source) {
@@ -65,7 +75,10 @@ public final class AppDrawerCapsuleClearView extends View {
         float r = Math.min(w, h) * 0.5f;
         mFill.setColor(ColorUtils.setAlphaComponent(ink,
             Math.round(Color.alpha(ink) * WASH_ALPHA / 255f)));
-        canvas.drawCircle(cx, cy, r, mFill);
+        float corner = mSheetCornerPx < 0f ? r
+            : Math.min(r, AppDrawerCapsuleLayout.controlRadiusPx(mSheetCornerPx, h, mDensity));
+        mRect.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
+        canvas.drawRoundRect(mRect, corner, corner, mFill);
         float arm = CROSS_DP * mDensity;
         mStroke.setColor(ink);
         canvas.drawLine(cx - arm, cy - arm, cx + arm, cy + arm, mStroke);
