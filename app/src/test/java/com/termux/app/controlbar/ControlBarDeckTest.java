@@ -88,7 +88,7 @@ public class ControlBarDeckTest {
     @Test public void twelvePinnedAppsFlowOntoThreePagesOfFiveAtThreeSixtyDp() {
         assertTrue(view.deckShown());
         assertEquals(5, deck().perPage);
-        assertEquals(48f, deck().targetPx, 1e-3f);
+        assertTrue("the five cells spread over the deck, never under 48 dp", deck().targetPx >= 48f);
         assertEquals(3, view.appPageCount());
         assertEquals(0, view.appPage());
     }
