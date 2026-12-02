@@ -16333,10 +16333,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .forName(door, com.termux.app.surfaces.EditorDoor.SECTION_INTENT)
             .log(com.termux.app.surfaces.EditorCard.forKey(initialSection));
         // A shader door: the picker comes up and its live host opens that shader's editor.
-        if (com.termux.app.chrome.wallpaper.ShaderEditorRequest.send(shader)) openWallpaperDoor(false);
+        if (com.termux.app.chrome.wallpaper.ShaderEditorRequest.send(shader))
+            openWallpaperDoor(com.termux.app.editmode.WallpaperDoorPlan.SHADER_DOOR_PICKS_PICTURE);
         else openAppearanceSurface(initialSection, null, null);
         // A Settings row's door: closing the editor goes back to Settings.
-        if (fromSettings) mAppearanceFromSettings = true;
+        // Edit mode has no way back to Settings, so only the v1 editor is told.
+        if (fromSettings && !isTerlDesktopOn()) mAppearanceFromSettings = true;
     }
 
     /** Settings' "Appearance" row: the launcher comes forward with the Appearance surface open. */
@@ -16349,7 +16351,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.surfaces.EditorDoor.SECTION_INTENT.log(null);
         openAppearanceSurface();
         // Settings' Appearance row: closing the surface goes back to Settings, as its old Look page did.
-        mAppearanceFromSettings = fromSettings;
+        mAppearanceFromSettings = fromSettings && !isTerlDesktopOn();
     }
 
     /**
@@ -26898,6 +26900,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * so the door that follows opens the editor without a wait.
      */
     private void prepareWallpaperDoor() {
+        // Under Terl the door opens edit mode's card, which never uses the v1 picker prepared here.
+        if (isTerlDesktopOn()) return;
         mOverviewRestore = null;
         mAppearance.prepareWallpaper();
     }
@@ -27671,7 +27675,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.surfaces.EditorCard card = door.route(currentWallPlace(), null);
         if (door.opensWallpaperPicker()) {
             // The picker over that card, as the wizard opens it; its Done closes the editor.
-            openWallpaperDoor(false);
+            openWallpaperDoor(door.opensWallpaperPicker());
             return;
         }
         openSurfaceEditor(card);
@@ -40334,7 +40338,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the Terl Tint read now (Auto mixes none).
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TerlGlassSpecs.surface(
-            global, radiusPx, mFancierGlassLook, blurDp, opacityPercent, worn.tintAmountPercent);
+            global, radiusPx, mFancierGlassLook, blurDp, opacityPercent, worn.tintAmountPercent,
+            worn.rim);
         com.termux.app.chrome.GlassSurfaceFactory glass =
             terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(worn));
         float density = getResources().getDisplayMetrics().density;

@@ -20,8 +20,8 @@ public final class TerlGlassSpecs {
     @NonNull
     public static GlassStack.Spec surface(@NonNull ElementGlass global, float radiusPx,
                                           @Nullable GlassRefraction.Look fancier, int blurDp,
-                                          int opacityPercent, int tintAmountPercent) {
-        return SheetGlass.terlSpec(global, radiusPx, fancier, blurDp, opacityPercent)
+                                          int opacityPercent, int tintAmountPercent, boolean rim) {
+        return SheetGlass.terlSpec(global, radiusPx, fancier, blurDp, opacityPercent, rim)
             .withTintStrength(tintAmountPercent);
     }
 
@@ -31,7 +31,7 @@ public final class TerlGlassSpecs {
                                           @Nullable GlassRefraction.Look fancier,
                                           @NonNull TerlGlass.Worn worn) {
         return surface(global, radiusPx, fancier, worn.blurDp, worn.opacityPercent,
-            worn.tintAmountPercent);
+            worn.tintAmountPercent, worn.rim);
     }
 
     /** The Tint colour {@code worn} mixes in, as the glass factory takes it: Auto for none. */
