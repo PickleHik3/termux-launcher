@@ -36014,7 +36014,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean tiling = mTilingDesktop != null;
         return com.termux.app.terminal.AttentionPolicy.isLookedAt(
             mIsVisible,
-            mPaneWallController == null || mPaneWallController.isTerminalOnScreen(),
+            mPaneWallController == null || mPaneWallController.terminalHasPixels(),
             mPaneController != null && session == mPaneController.getActiveSession(),
             tiling, tiling && mTilingDesktop.seenShell() == session);
     }
@@ -36031,11 +36031,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int pid = session.getPid();
         if (pid < 1 || mPaneController == null) return;
         if (mScene != null) mScene.onBell(mPaneController.getViewForSession(session));
-        // A shell the user is looking at right now leaves nothing to find later.
-        if (isShellLookedAt(session)) return;
-        // The pane's own border glows until the user focuses it; every bell, OSC 9/777/99 message
-        // and launcherctl notify lands here.
-        mPaneController.setPaneAttention(session,
+        // A shell the user is looking at right now leaves no lasting mark: only the pill's short
+        // flash below. Otherwise the pane's own border glows until the user focuses it; every
+        // bell, OSC 9/777/99 message and launcherctl notify lands here.
+        boolean lookedAt = isShellLookedAt(session);
+        if (!lookedAt) mPaneController.setPaneAttention(session,
             com.termux.app.terminal.PaneAttention.Cause.BELL, true);
         if (mCurrentWSession != null
             && mPaneController.shellsOf(mCurrentWSession.currentWindow()).contains(session)) {
@@ -36045,6 +36045,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }, FOCUSED_BELL_MS);
             return;
         }
+        if (lookedAt) return;
         if (!mAttentionShellPids.add(pid)) return;
         refreshTerminalWindowBar();
     }
