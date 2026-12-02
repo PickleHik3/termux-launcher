@@ -26,15 +26,18 @@ public class FocusRimTest {
         assertEquals(Math.round(FocusRim.STRONG_DP * D), FocusRim.widthPx(true, true, false, 2f, D));
     }
 
-    @Test public void alphaIsWholeForTheCueAndTheColoursOtherwise() {
-        assertEquals(255, FocusRim.alpha(true, true, 0x33FFFFFF));
-        assertEquals(0x33, FocusRim.alpha(true, false, 0x33FFFFFF));
-        assertEquals(0x33, FocusRim.alpha(false, true, 0x33FFFFFF));
-    }
-
     @Test public void twoOrMoreWindowsShowTheCue() {
         assertFalse(FocusRim.crowded(0));
         assertFalse(FocusRim.crowded(1));
         assertTrue(FocusRim.crowded(2));
+    }
+
+    @Test public void aPinnedFloatCountsAsAWindowOnThePage() {
+        assertFalse(FocusRim.crowded(1, 0, 0));
+        // One tile and a pinned Float, one Float and a pinned one, two pinned: each shows the cue.
+        assertTrue(FocusRim.crowded(1, 0, 1));
+        assertTrue(FocusRim.crowded(0, 1, 1));
+        assertTrue(FocusRim.crowded(0, 0, 2));
+        assertFalse(FocusRim.crowded(0, 0, 1));
     }
 }

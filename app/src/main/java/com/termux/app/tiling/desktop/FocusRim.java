@@ -19,13 +19,13 @@ public final class FocusRim {
         return WindowLook.rimWidthPx(focused, rimOn, lookRimDp, density);
     }
 
-    /** The rim's alpha, 0..255: whole when the rim is the focus cue, else the colour's own. */
-    public static int alpha(boolean focused, boolean crowded, int colour) {
-        return focused && crowded ? 255 : (colour >>> 24);
-    }
-
     /** Whether a Workspace of {@code windowsOnScreen} windows shows the cue. */
     public static boolean crowded(int windowsOnScreen) {
         return windowsOnScreen >= 2;
+    }
+
+    /** Whether a page's {@code tiles} and {@code floats}, with the {@code pinnedFloats} over every page, show the cue. */
+    public static boolean crowded(int tiles, int floats, int pinnedFloats) {
+        return crowded(tiles + floats + pinnedFloats);
     }
 }
