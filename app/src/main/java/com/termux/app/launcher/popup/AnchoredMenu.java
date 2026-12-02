@@ -680,6 +680,15 @@ public final class AnchoredMenu {
             M3.styleMenuPopup(host.getContext(), popup);
             // The plain surface honours the user's menu opacity preference too.
             android.graphics.drawable.Drawable surface = popup.getBackground();
+            float plainCorner = theme.cornerRadiusPx();
+            // Under Terl the plain plate wears Terl's Corners and Tint as the blur plate does.
+            if (plainCorner >= 0f && surface instanceof MaterialShapeDrawable) {
+                MaterialShapeDrawable plain = (MaterialShapeDrawable) surface;
+                plain.setShapeAppearanceModel(
+                    plain.getShapeAppearanceModel().withCornerSize(plainCorner));
+                plain.setFillColor(ColorStateList.valueOf(
+                    0xFF000000 | (theme.plateTint(spec.tintBase) & 0x00FFFFFF)));
+            }
             if (surface != null) {
                 int plainAlpha = AnchoredMenuGeometry.clamp(
                     Math.max(theme.opacityPercent(), spec.minimumOpacityPercent), 0, 100);
