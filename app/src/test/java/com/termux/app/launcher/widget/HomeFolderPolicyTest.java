@@ -50,14 +50,14 @@ public class HomeFolderPolicyTest {
         return apps;
     }
 
-    @Test public void mergePutsTheDroppedAppFirstAndNamesTheFolderAfterIt() {
+    @Test public void mergePutsTheTargetFirstAndNamesTheFolderAfterTheDroppedApp() {
         HomeFolderPolicy.Contents made = HomeFolderPolicy.merge(app("Maps"), app("Clock"),
             "Folder");
         assertNotNull(made);
         assertEquals("Maps", made.name);
         assertEquals(2, made.apps.size());
-        assertEquals("com.Maps", made.apps.get(0).app().packageName);
-        assertEquals("com.Clock", made.apps.get(1).app().packageName);
+        assertEquals("com.Clock", made.apps.get(0).app().packageName);
+        assertEquals("com.Maps", made.apps.get(1).app().packageName);
     }
 
     @Test public void mergeOfAnAppWithNoLabelFallsBackToTheGivenName() {

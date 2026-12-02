@@ -244,8 +244,8 @@ public final class ItemRules {
 
     /**
      * The member order of a folder made by dropping {@code dragged} on {@code target}: the target
-     * first (the dock's {@code DeckPins.merge}). Home's {@code HomeFolderPolicy.merge} puts the
-     * dropped app first; that difference is open with the developer (spec 1.3, ItemRulesTest).
+     * first, as on the dock ({@code DeckPins.merge}) and on Home ({@code HomeFolderPolicy.merge});
+     * the developer's decision of 2026-12-02.
      */
     @NonNull
     public static <T> List<T> mergedOrder(@NonNull T dragged, @NonNull T target) {
