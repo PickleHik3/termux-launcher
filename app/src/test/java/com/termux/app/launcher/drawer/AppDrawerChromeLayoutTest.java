@@ -255,16 +255,16 @@ public class AppDrawerChromeLayoutTest {
                 true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false));
         assertTrue(r.capsule != null);
         assertEquals(112, r.searchHeightPx);
-        assertEquals(1080 - 2 * 24, r.searchWidthPx);
-        assertEquals("12dp from the sheet's bottom, whatever the old inset", 24,
+        assertEquals(1080 - 2 * 12, r.searchWidthPx);
+        assertEquals("6dp from the sheet's bottom, whatever the old inset", 12,
             r.searchBottomMarginPx);
-        assertEquals(24, r.barLeftPx);
-        assertEquals(2000 - 24 - 112, r.barTopPx);
+        assertEquals(12, r.barLeftPx);
+        assertEquals(2000 - 12 - 112, r.barTopPx);
         assertEquals("the switch is 44dp tall", 88, r.switchHeightPx);
-        assertEquals("centred in the capsule", 24 + 12, r.switchBottomMarginPx);
-        assertEquals("6dp in from the capsule's right end", 24 + 12, r.switchRightMarginPx);
+        assertEquals("centred in the capsule", 12 + 12, r.switchBottomMarginPx);
+        assertEquals("6dp in from the capsule's right end", 12 + 12, r.switchRightMarginPx);
         assertEquals(Math.round(12f * 2f), r.contentTopPx);
-        assertEquals(24 + 112 + 24, r.contentBottomPx);
+        assertEquals(12 + 112 + 24, r.contentBottomPx);
         assertEquals(r.contentBottomPx, r.foldBandPx);
         assertEquals(300, r.capsule.controlRightPx - r.capsule.controlLeftPx);
         assertEquals(r.capsule.trailingReservePx(), 12 + 300 + 12);
@@ -298,8 +298,8 @@ public class AppDrawerChromeLayoutTest {
         AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
             new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
                 true, 1200, 300, false));
-        assertEquals(2000 - 1200 + 24, r.searchBottomMarginPx);
-        assertEquals(1200 - 24 - 112, r.barTopPx);
+        assertEquals(2000 - 1200 + 12, r.searchBottomMarginPx);
+        assertEquals(1200 - 12 - 112, r.barTopPx);
         assertTrue(2000 - r.contentBottomPx < r.barTopPx);
     }
 
@@ -308,8 +308,8 @@ public class AppDrawerChromeLayoutTest {
         AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
             new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 0, false, false,
                 true, 500, 300, false));
-        assertEquals(24, r.searchBottomMarginPx);
-        assertEquals(24 + 112 + 24, r.contentBottomPx);
+        assertEquals(12, r.searchBottomMarginPx);
+        assertEquals(12 + 112 + 24, r.contentBottomPx);
         assertEquals(0, r.barTopPx);
     }
 
@@ -355,7 +355,7 @@ public class AppDrawerChromeLayoutTest {
                 true, 1200, 300, false));
         assertEquals(2000 - 1200, r.listBottomMarginPx);
         assertEquals(r.contentBottomPx - r.listBottomMarginPx, r.foldBandPx);
-        assertEquals(24 + 112 + 24, r.foldBandPx);
+        assertEquals(12 + 112 + 24, r.foldBandPx);
     }
 
     /**
