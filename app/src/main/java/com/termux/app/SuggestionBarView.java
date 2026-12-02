@@ -6067,11 +6067,21 @@ public final class SuggestionBarView extends GridLayout
             return;
         }
 
-        int rows = clamp(folder.rows, 1, PinnedFolderItem.MAX_GRID);
-        int cols = clamp(folder.cols, 1, PinnedFolderItem.MAX_GRID);
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int screenH = getResources().getDisplayMetrics().heightPixels;
-        int popupIconSize = computeFolderPopupIconSize(rows, cols, screenW, screenH);
+        // Terl's deck lays its folder out as Home does (DockFolderPopupGrid); v1's row keeps the
+        // folder's own grid, sized from the row's icons, which the deck does not have.
+        float density = getResources().getDisplayMetrics().density;
+        com.termux.app.launcher.folder.DockFolderPopupGrid deckGrid = deck == null ? null
+            : com.termux.app.launcher.folder.DockFolderPopupGrid.of(
+                com.termux.app.launcher.home.HomeSettings.folderDensity(getContext()),
+                folderEntries.size(), screenW / density, screenH / density);
+        int rows = deckGrid != null ? deckGrid.rows : clamp(folder.rows, 1, PinnedFolderItem.MAX_GRID);
+        int cols = deckGrid != null ? deckGrid.columns
+            : clamp(folder.cols, 1, PinnedFolderItem.MAX_GRID);
+        int popupIconSize = deckGrid != null ? dp(deckGrid.iconDp)
+            : computeFolderPopupIconSize(rows, cols, screenW, screenH);
+        int cellSize = deckGrid != null ? dp(deckGrid.cellDp) : popupIconSize + dp(8);
 
         RecyclerView grid = new RecyclerView(getContext());
         grid.setLayoutManager(new GridLayoutManager(getContext(), cols));
@@ -6082,8 +6092,7 @@ public final class SuggestionBarView extends GridLayout
             @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(
                 @NonNull ViewGroup parent, int viewType) {
                 FrameLayout holder = new FrameLayout(parent.getContext());
-                holder.setLayoutParams(new RecyclerView.LayoutParams(popupIconSize + dp(8),
-                    popupIconSize + dp(8)));
+                holder.setLayoutParams(new RecyclerView.LayoutParams(cellSize, cellSize));
                 return new RecyclerView.ViewHolder(holder) {};
             }
 
@@ -6145,17 +6154,20 @@ public final class SuggestionBarView extends GridLayout
         header.addView(title);
         header.addView(gear, new LinearLayout.LayoutParams(gearSize, gearSize));
         shell.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        int visibleRows = Math.max(1, Math.min(rows,
+        int visibleRows = deckGrid != null ? deckGrid.visibleRows : Math.max(1, Math.min(rows,
             (int) Math.ceil(folderEntries.size() / (float) cols)));
-        shell.addView(grid, new LinearLayout.LayoutParams(
-            Math.min(screenW, cols * (popupIconSize + dp(8))),
-            visibleRows * (popupIconSize + dp(8))));
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
+            Math.min(screenW, cols * cellSize), visibleRows * cellSize);
+        gridParams.gravity = Gravity.CENTER_HORIZONTAL;
+        shell.addView(grid, gridParams);
 
         int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         // The shared controller owns this window's lifecycle (grow-from-icon transition, dismissal),
-        // so the module builds it detached and only lends its placement policy.
-        folderPopupWindow = detachedMenuSurface.buildDetached(
-            MenuSpec.of(shell, overlayBase).build());
+        // so the module builds it detached and only lends its placement policy. On the deck it is
+        // as wide as Home's, so the title keeps its line beside the gear.
+        MenuSpec.Builder spec = MenuSpec.of(shell, overlayBase);
+        if (deckGrid != null) spec.width(dp(deckGrid.popupWidthDp));
+        folderPopupWindow = detachedMenuSurface.buildDetached(spec.build());
         final PopupWindow shownPopup = folderPopupWindow;
         View panel = shownPopup.getContentView() != null ? shownPopup.getContentView() : shell;
         final DockFolderPopupDrag drag = deck == null ? null : new DockFolderPopupDrag(deck,

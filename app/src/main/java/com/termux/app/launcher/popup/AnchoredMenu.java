@@ -418,8 +418,18 @@ public final class AnchoredMenu {
         if (visibleFrame.isEmpty()) {
             visibleFrame.set(0, 0, screenW, screenH);
         }
+        View keys = host.getRootView().findViewById(R.id.inapp_keyboard_container);
+        if (keys != null && keys.isShown() && keys.getHeight() > 0) {
+            // The window's visible frame knows only the system keyboard; every menu reads the
+            // in-app one here too, so none opens under the keys.
+            keys.getLocationOnScreen(keyboardAt);
+            AnchoredMenuGeometry.standOnKeyboard(visibleFrame, keyboardAt[1],
+                keyboardAt[1] + keys.getHeight());
+        }
         return visibleFrame;
     }
+
+    private final int[] keyboardAt = new int[2];
 
     /**
      * Builds the panel and places it beside {@code mainMenu}, vertically centred on the row that
@@ -468,12 +478,7 @@ public final class AnchoredMenu {
      */
     public void placeAtAnchor(@NonNull PopupWindow popup, @Nullable View anchor, boolean animate) {
         int screenW = host.getResources().getDisplayMetrics().widthPixels;
-        int screenH = host.getResources().getDisplayMetrics().heightPixels;
-        Rect visibleFrame = new Rect(0, 0, screenW, screenH);
-        host.getWindowVisibleDisplayFrame(visibleFrame);
-        if (visibleFrame.isEmpty()) {
-            visibleFrame.set(0, 0, screenW, screenH);
-        }
+        Rect visibleFrame = visibleFrame();
         int gap = dp(AnchoredMenuGeometry.GAP_DP);
         if (anchor != null) {
             int[] location = new int[2];

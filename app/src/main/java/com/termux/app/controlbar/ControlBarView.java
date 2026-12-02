@@ -698,6 +698,8 @@ public final class ControlBarView extends View {
                 }
             }
         });
+        // An app carried out of the drawer is Home's; the bar passes its points on (DeckDragRelay).
+        setOnDragListener(new DeckDragRelay());
     }
 
     @Nullable
@@ -2860,6 +2862,14 @@ public final class ControlBarView extends View {
     String pinnedKey(int index) {
         return index >= 0 && index < mPinned.size() ? mPinned.get(index).key() : null;
     }
+
+    /** The bar's drawn top in the view, px: the outline's top, above every row and chip. */
+    int drawnTopPx() {
+        ControlBarMorph.outline(mAnchorOutline, getWidth(), getHeight(), outlineHeightPx());
+        return Math.round(mAnchorOutline[1]);
+    }
+
+    private final float[] mAnchorOutline = new float[4];
 
     /** Pin {@code index}'s cell in the bar, as a hold reports it; false when it is not on screen. */
     boolean pinnedCell(int index, @NonNull Rect out) {

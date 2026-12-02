@@ -1086,9 +1086,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void onPinnedApp(int index) {
         String folder = mView.pinnedFolderId(index);
         if (folder != null) {
-            // A dock folder's tile: its apps in a popup over the tile.
+            // A dock folder's tile: its apps in a popup above the bar over the tile, clear of the
+            // bar's chips (the anchor reaches up to the bar's drawn top).
             android.graphics.Rect cell = new android.graphics.Rect();
             if (mView.pinnedCell(index, cell)) {
+                cell.top = Math.min(cell.top, mView.drawnTopPx());
                 mDeckHost.openFolder(folder, new PinnedCellAnchor(mView.getContext(), mView, cell),
                     mDeckCarry);
             }
