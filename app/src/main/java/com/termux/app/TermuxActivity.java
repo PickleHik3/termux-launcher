@@ -39960,6 +39960,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The windows' look (#423): gap, rim, dim, Linux opacity, and an app's own opacity.
             if (com.termux.app.tiling.desktop.WindowLookSettings.readsKey(key)) {
                 mArrangementAutosaveHandler.post(this::applyWindowLook);
+                // Home floats wear the windows' Corners too.
+                if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS.equals(key)) {
+                    mArrangementAutosaveHandler.post(() -> {
+                        if (mPaneController != null) mPaneController.onWindowCornersChanged();
+                    });
+                }
             }
             // What the Windows card shows (the look and the terminals' text), written from outside.
             if (key != null && (com.termux.app.tiling.desktop.WindowLookSettings.readsKey(key)
