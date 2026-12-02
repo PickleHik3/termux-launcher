@@ -4133,6 +4133,49 @@ public class TilingDesktopTest {
         assertEquals("Pinned box", String.valueOf(floatFrame(desktop, 2).getContentDescription()));
     }
 
+    private static java.util.Set<String> actionLabels(@NonNull View view) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat a
+            : androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo())
+                .getActionList()) {
+            if (a.getLabel() != null) out.add(a.getLabel().toString());
+        }
+        return out;
+    }
+
+    @Test public void floatTitlebarActionsAreAccessible() {
+        TilingDesktop desktop = twoRows();
+        desktop.toggleFrontFloat();
+        idle();
+        android.content.res.Resources r = activity.getResources();
+        java.util.Set<String> labels = actionLabels(floatFrame(desktop, 2));
+        assertTrue(labels.contains(r.getString(com.termux.R.string.tiling_header_controls)));
+        assertTrue(labels.contains(r.getString(com.termux.R.string.tiling_header_rename)));
+        assertTrue(labels.contains(r.getString(com.termux.R.string.tiling_header_minimise)));
+        assertTrue(labels.contains(r.getString(com.termux.R.string.tiling_header_close)));
+        assertTrue("a Workspace Float goes back to tiles", labels.contains(r.getString(com.termux.R.string.tiling_header_tile)));
+
+        // The actions reach the bar: Rename asks the listener, the controls action opens the popup.
+        assertTrue(floatFrame(desktop, 2).performAccessibilityAction(0x01000480, null));
+        assertTrue(floatFrame(desktop, 2).mBar.buttonsShowing());
+    }
+
+    @Test public void aHomeFloatsTitlebarActionsHaveNoBackToTiles() {
+        host.homeLayer = new FrameLayout(activity);
+        root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22));
+        TilingDesktop desktop = start();
+        long id = desktop.stack().openIn(Place.home(0), WindowSpec.shell(null), true);
+        desktop.onRoomChanged();
+        idle();
+        android.content.res.Resources r = activity.getResources();
+        java.util.Set<String> labels = actionLabels(floatFrame(desktop, id));
+        assertTrue(labels.contains(r.getString(com.termux.R.string.tiling_header_controls)));
+        assertTrue(labels.contains(r.getString(com.termux.R.string.tiling_header_rename)));
+        assertTrue(labels.contains(r.getString(com.termux.R.string.tiling_header_close)));
+        assertFalse(labels.contains(r.getString(com.termux.R.string.tiling_header_tile)));
+    }
+
     @Test public void aPillWearsTheAccentWhileItsCardIsOpen() {
         TilingDesktop desktop = twoRows();
         TilingDesktopView.WindowFrame top = frame(desktop, 1);

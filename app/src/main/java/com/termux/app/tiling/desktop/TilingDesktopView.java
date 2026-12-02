@@ -3944,6 +3944,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * the steps its strip and corner drags make, Float or back to the tiles, Send to.
          */
         private final class FloatMoves extends androidx.core.view.AccessibilityDelegateCompat {
+            /** Clear of the moves' ids ({@link WindowHeaderAccess#ACTION_MOVE_BASE} + 64). */
+            private static final int ACTION_CONTROLS = 0x01000480;
+            private static final int ACTION_RENAME = 0x01000481;
+            private static final int ACTION_CONTROL_BASE = 0x01000490;
+            private static final int ACTION_CONTROL_MAX = 8;
+
             @Override
             public void onInitializeAccessibilityNodeInfo(@NonNull View host,
                                                           @NonNull androidx.core.view.accessibility.AccessibilityNodeInfoCompat info) {
@@ -3953,11 +3959,34 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     info.addAction(new androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         WindowHeaderAccess.ACTION_MOVE_BASE + i, moves.get(i).label(getResources())));
                 }
+                // The bar is drawn, so its pill's controls and its Rename are the Float's own actions too.
+                info.addAction(new androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    ACTION_CONTROLS, getResources().getString(R.string.tiling_header_controls)));
+                info.addAction(new androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    ACTION_RENAME, getResources().getString(R.string.tiling_header_rename)));
+                for (int k = 0; k < mBar.controlCount() && k < ACTION_CONTROL_MAX; k++) {
+                    info.addAction(new androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        ACTION_CONTROL_BASE + k, getResources().getString(WindowButtons.nameOf(mBar.control(k), false))));
+                }
             }
 
             @Override
             @SuppressWarnings("deprecation")
             public boolean performAccessibilityAction(@NonNull View host, int action, @Nullable android.os.Bundle args) {
+                if (action == ACTION_CONTROLS) {
+                    mBar.showButtons();
+                    return true;
+                }
+                if (action == ACTION_RENAME) {
+                    mBar.press(TilingTabStrip.Button.RENAME, 0);
+                    return true;
+                }
+                int control = action - ACTION_CONTROL_BASE;
+                if (control >= 0 && control < ACTION_CONTROL_MAX) {
+                    if (control >= mBar.controlCount()) return false;
+                    mBar.press(mBar.control(control), control);
+                    return true;
+                }
                 int index = action - WindowHeaderAccess.ACTION_MOVE_BASE;
                 if (index < 0 || index >= WindowHeaderAccess.ACTION_MOVE_MAX) {
                     return super.performAccessibilityAction(host, action, args);
