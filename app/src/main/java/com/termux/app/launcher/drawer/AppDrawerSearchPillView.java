@@ -42,7 +42,6 @@ import com.termux.R;
 public final class AppDrawerSearchPillView extends View {
 
     /** The focus outline's width: the board's 1.5dp accent ring. */
-    private static final float FOCUS_STROKE_DP = 1.5f;
 
     /** The pill's two taps. Both are display-surface reports; the pill changes nothing itself. */
     public interface Callbacks {
@@ -216,7 +215,7 @@ public final class AppDrawerSearchPillView extends View {
         return (int) Math.ceil(2f * padH + glyph + GLYPH_TO_TEXT_DP * mDensity + hint);
     }
 
-    /** The capsule wears the accent outline while the field has the keyboard. */
+    /** The search glyph takes the accent while the field has the keyboard; the capsule has no ring. */
     public void setFocusOutline(boolean shown) {
         if (mFocusOutline == shown) return;
         mFocusOutline = shown;
@@ -339,18 +338,8 @@ public final class AppDrawerSearchPillView extends View {
             mFill.setColor(ColorUtils.setAlphaComponent(onSurface, FILL_ALPHA));
             canvas.drawRoundRect(mBounds, radius, radius, mFill);
         }
-        if (mFocusOutline) {
-            float ring = Math.max(1f, FOCUS_STROKE_DP * mDensity);
-            float half = ring * 0.5f;
-            mBounds.set(left + half, half, right - half, height - half);
-            mStroke.setStrokeWidth(ring);
-            mStroke.setColor(accent);
-            canvas.drawRoundRect(mBounds, radius, radius, mStroke);
-            mStroke.setStrokeWidth(Math.max(1f, mDensity));
-        } else {
-            mStroke.setColor(ColorUtils.setAlphaComponent(onSurface, STROKE_ALPHA));
-            canvas.drawRoundRect(mBounds, radius, radius, mStroke);
-        }
+        mStroke.setColor(ColorUtils.setAlphaComponent(onSurface, STROKE_ALPHA));
+        canvas.drawRoundRect(mBounds, radius, radius, mStroke);
 
         float padH = PAD_H_DP * mDensity;
         mText.setTextSize(TEXT_SP * mScaledDensity);
