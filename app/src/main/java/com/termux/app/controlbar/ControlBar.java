@@ -2121,7 +2121,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onPlaceHeld() {
         if (mDesktop.front().isHome()) return;
-        mMenuOpen = WorkspaceMenu.show(mView, !mDesktop.frontWindows().isEmpty(), mDesktop.frontAutoTile(),
+        mMenuOpen = true;
+        WorkspaceMenu.show(mView, !mDesktop.frontWindows().isEmpty(), mDesktop.frontAutoTile(),
             new WorkspaceMenu.Choice() {
                 @Override public void onAutoTileChosen(boolean on) { mDesktop.setFrontAutoTile(on); }
                 @Override public void onSaveChosen() { ControlBar.this.onSaveChosen(); }

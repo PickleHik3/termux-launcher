@@ -13,7 +13,6 @@ import android.widget.PopupMenu;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.WindowSpec;
-import com.termux.app.tiling.TilingWorkspace;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -33,7 +32,7 @@ public class WorkspaceMenuTest {
         return menu;
     }
 
-    @Test public void theAutoTileRowIsFirstAndASwitchShowingTheState() {
+    @Test public void theAutoTileRowIsFirstAndACheckableRowShowingTheState() {
         Menu on = menuOf(true, true);
         assertEquals(2, on.size());
         assertTrue(on.getItem(0).isCheckable());
@@ -45,27 +44,20 @@ public class WorkspaceMenuTest {
         assertEquals(1, menuOf(false, true).size());
     }
 
-    @Test public void theStackKeepsTheSwitchTheMenuReads() {
+    @Test public void aPreviewOfAnAutoTileOffWorkspaceAddsAFullBayWhereOnSplits() {
         TilingStack stack = TilingStack.empty(0);
         stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        assertTrue(stack.workspace(1).autoTile());
-        assertTrue(stack.setAutoTile(1, false));
-        assertFalse(stack.workspace(1).autoTile());
-    }
-
-    @Test public void anAutoTileOffWorkspacePreviewsOneBayPerWindow() {
-        TilingStack stack = TilingStack.empty(0);
-        for (String d : new String[] {"/a", "/b", "/c"}) stack.openIn(Place.workspace(1), WindowSpec.shell(d), false);
+        stack.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
         stack.goTo(Place.workspace(1));
-        TilingWorkspace ws = stack.workspace(1);
-        stack.setAutoTile(1, false);
         com.termux.app.tiling.Bays.Metrics room = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
-        com.termux.app.tiling.Bays.State fresh = com.termux.app.tiling.Bays.sync(
-            com.termux.app.tiling.Bays.tilesOf(ws), null, com.termux.app.tiling.Bays.NONE, room, false);
-        stack.setLayoutState(1, com.termux.app.tiling.Bays.encode(fresh));
-        assertEquals(3, Switcher.baysOf(stack.workspace(1)).size());
+        com.termux.app.tiling.Bays.State saved = com.termux.app.tiling.Bays.sync(
+            com.termux.app.tiling.Bays.tilesOf(stack.workspace(1)), null, com.termux.app.tiling.Bays.NONE, room);
+        stack.setLayoutState(1, com.termux.app.tiling.Bays.encode(saved));
+        int before = Switcher.baysOf(stack.workspace(1)).size();
+        stack.openIn(Place.workspace(1), WindowSpec.shell("/c"), false);
         stack.setAutoTile(1, true);
-        // Switching back on does not change what a preview of the saved bays shows from a stale save.
-        assertEquals(3, Switcher.baysOf(stack.workspace(1)).size());
+        assertEquals(before, Switcher.baysOf(stack.workspace(1)).size());
+        stack.setAutoTile(1, false);
+        assertEquals(before + 1, Switcher.baysOf(stack.workspace(1)).size());
     }
 }
