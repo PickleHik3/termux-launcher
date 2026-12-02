@@ -9,6 +9,8 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
+import com.termux.R;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -45,6 +47,7 @@ public class CommandPalettePlaceRowsTest {
         @Override public void restoreFloats() { ran.add("restore"); }
         @Override public void addWidget() { ran.add("widget"); }
         @Override public void focusWindow(long id) { ran.add("focus " + id); }
+        @Override public void restoreFloat(long id) { ran.add("float " + id); }
     }
 
     private static List<String> tools(@NonNull List<CommandPaletteFilter.Entry> rows) {
@@ -77,6 +80,34 @@ public class CommandPalettePlaceRowsTest {
         assertEquals("htop", rows.get(1).title);
         assertEquals(CommandPalettePlaceRows.CATEGORY_WINDOWS, rows.get(1).category);
         assertTrue(rows.get(2).subtitle.contains("2"));
+    }
+
+    @Test
+    public void onV1TheSessionsWindowsAndAHomeFloatJumpInTheWindowsSection() {
+        Host host = new Host();
+        host.home = true;
+        host.windows = Arrays.asList(
+            CommandPaletteTerlHost.Window.ofSession(3L, "build", 1, true, 0),
+            CommandPaletteTerlHost.Window.ofSession(4L, "Window 2", 2, false, 1),
+            CommandPaletteTerlHost.Window.ofHomeFloat(8L, "notes", 1),
+            CommandPaletteTerlHost.Window.ofHomeFloat(9L, "scratch", -1));
+        List<CommandPaletteFilter.Entry> rows = CommandPalettePlaceRows.rows(context, host);
+        assertEquals(Arrays.asList("window.select", "window.select",
+                CommandPalettePlaceRows.TOOL_RESTORE_FLOAT, CommandPalettePlaceRows.TOOL_RESTORE_FLOAT),
+            tools(rows.subList(5, 9)));
+        for (CommandPaletteFilter.Entry row : rows.subList(5, 9))
+            assertEquals(CommandPalettePlaceRows.CATEGORY_WINDOWS, row.category);
+        assertEquals(1, rows.get(6).arguments.optInt("index", -1));
+        assertEquals("Window 2", context.getString(R.string.palette_jump_window, 2));
+        assertEquals(context.getString(R.string.palette_jump_window_current, 1), rows.get(5).subtitle);
+        assertEquals(context.getString(R.string.palette_jump_float_page, 2), rows.get(7).subtitle);
+        assertEquals(context.getString(R.string.palette_jump_float), rows.get(8).subtitle);
+        assertEquals(9L, rows.get(8).arguments.optLong("window_id", -1));
+        host.ran.clear();
+        assertTrue(CommandPalettePlaceRows.runHostRow(rows.get(7), host));
+        assertEquals(Arrays.asList("float 8"), host.ran);
+        assertFalse("window.select goes to the dispatcher",
+            CommandPalettePlaceRows.runHostRow(rows.get(5), host));
     }
 
     @Test

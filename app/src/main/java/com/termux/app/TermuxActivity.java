@@ -40121,6 +40121,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * v1's jump rows: a row per window of the current session, a Home float jumping to its page
+     * and restoring there, any other window by its place in the row.
+     */
+    @NonNull
+    private List<com.termux.app.terminal.CommandPaletteTerlHost.Window> v1PaletteWindows() {
+        List<com.termux.app.terminal.CommandPaletteTerlHost.Window> out = new ArrayList<>();
+        if (mPaneController == null) return out;
+        for (com.termux.app.terminal.SessionBrowserModel.Session session : getSessionBrowserSessions()) {
+            if (!session.current) continue;
+            for (com.termux.app.terminal.SessionBrowserModel.Window window : session.windows) {
+                int number = window.index + 1;
+                String title = window.label != null ? window.label
+                    : getString(R.string.palette_jump_window_unnamed, number);
+                com.termux.app.terminal.TerminalPaneController.Window home =
+                    mPaneController.homeFloatById(window.id);
+                out.add(home != null
+                    ? com.termux.app.terminal.CommandPaletteTerlHost.Window.ofHomeFloat(
+                        window.id, title, home.homePage())
+                    : com.termux.app.terminal.CommandPaletteTerlHost.Window.ofSession(
+                        window.id, title, number, window.current, window.index));
+            }
+        }
+        return out;
+    }
+
+    /**
      * What the palette asks of the place it opens over: the Terl desktop and its control bar, or
      * v1's wall when Terl is off (no bar: the palette stands on its own glass).
      */
@@ -40276,7 +40302,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public List<Window> windows() {
-            if (mTilingDesktop == null) return java.util.Collections.emptyList();
+            if (mTilingDesktop == null) return v1PaletteWindows();
             com.termux.app.tiling.TilingStack stack = mTilingDesktop.snapshot();
             long focused = mTilingDesktop.frontFocusedWindowId();
             List<Window> out = new ArrayList<>();
@@ -40292,6 +40318,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void focusWindow(long id) {
             if (mTilingDesktop != null) mTilingDesktop.focusWindow(id);
+        }
+
+        @Override public void restoreFloat(long id) {
+            com.termux.app.terminal.TerminalPaneController.Window window =
+                mPaneController == null ? null : mPaneController.homeFloatById(id);
+            if (window != null) showHomeFloat(window);
         }
 
         @Nullable @Override public Material material() {
