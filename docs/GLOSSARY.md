@@ -699,14 +699,15 @@ A **Workspace**'s switch, on by default and kept with it: on, a new window split
 by hand. leader+T flips it for the Workspace in front. Code: `BayPlacement`, `TilingDesktop.setAutoTile`.
 _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
-**Window pill** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
-The thin pill centred on a **window**'s top border, in place of a header. A tap opens the
-**window card** under it, and the pill wears the accent while the card is open (#496). Dragging it
-picks the window up.
-_Avoid_: header, title bar, tab strip, grip, pill (alone)
+**Window pill** (tiling desktop, decided 2026-11-30; moved into the **titlebar** 2026-12-02):
+The short capsule at the right end of a **window**'s **titlebar**, in the focus colour on the
+focused window. Dragging it picks the window up at once (a **tab group** whole); a tap grows it into
+four floating glass buttons: minimise, maximise, float and close. It no longer opens the
+**window card**. Spec: `project-docs/active/terl-title-bar-2026-12-02.md`.
+_Avoid_: header, tab strip, grip, pill (alone)
 
 **Window card** (tiling desktop, #496):
-What a tap on a **window pill** (or a hold on the window's mark in the bar) opens: a raised physical
+What a hold on the window's mark in the bar opens (a tap on the **window pill** did until 2026-12-02): a raised physical
 surface with the window's name, Rename and a round Close; four state tiles, Tiled, Maximised,
 Floating and Full screen, the window's own lit with the accent; Split beside, Split below, Minimise
 and Pin to all; and Send to, a chip per **Workspace** (the window's own dimmed), Home, and New.
@@ -773,10 +774,10 @@ the strips and slivers instead. Code: `KeyboardFold` (`com.termux.app.tiling`), 
 _Avoid_: tab group (windows sharing one tile), tab strip, minimised
 
 **Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
-Several **windows** sharing one tile in **Auto**'s row, one shown at a time under a thin glass tab
-strip (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
-a tab leaves by being dragged out or by leader+G. Tabs switch by a tap
-or a swipe along the strip, and by leader+Up/Down. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
+Several **windows** sharing one tile in **Auto**'s row, one shown at a time, its tabs on the left of the
+**titlebar** (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
+a tab is reordered by dragging it along the row and leaves by being dragged out or by leader+G. Tabs
+switch by a tap or a swipe along the row, and by leader+Up/Down; a tap on the shown tab offers its Close. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
 _Avoid_: tabbed tile (Dwindle's word), stack (windows top over bottom in a column), tabs (for the group)
 
 **Terminal entry**:
@@ -795,7 +796,11 @@ Fast off for new panes until the app is updated. In code a `TerminalContent` beh
 _Avoid_: core (in prose), backend, Ghostty mode, renderer (drawing is the same for both)
 
 **Titlebar**:
-The translucent glass strip along the top of every floating pane, Home float and the scratchpad:
+Under Terl (2026-12-02): the 18 dp glass bar flush with every **window**'s top edge (or bottom, a
+choice on edit mode's Workspace card) on terminals, Linux app windows, Floats and Home floats, never
+on a terminal widget: the name or a **tab group**'s tabs on the left, the **window pill** on the
+right. Spec: `project-docs/active/terl-title-bar-2026-12-02.md`.
+Before Terl: the translucent glass strip along the top of every floating pane, Home float and the scratchpad:
 the drag handle and Minimise, Maximise and Close; Dock is in the menu a long press on the handle
 opens. It carries no readings: the status bar shows them on both halves (2026-10-21). It replaces
 the floating pane's move corner and pill; resizing stays at the bottom-right corner.
