@@ -1293,6 +1293,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The keyboard state and the page the editor stages it in. */
     private boolean mStageTyping;
     private int mStagePage;
+    /** The stage brought a hidden Dock up ({@link #raise}); {@link #clearStage} lowers it again. */
+    private boolean mStageRaised;
+    /** Whether the Dock is the Dock editor's stage now. */
+    public boolean isStaged() {
+        return mStageKind != null;
+    }
     @Nullable private EditorStage mEditorStage;
 
     /**
@@ -1334,6 +1340,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mStageKind = kind;
         mStageTyping = typing;
         mStagePage = page;
+        // The Dock is the editor's stage: a hidden one is brought up as edit mode brings it (raise),
+        // and clear() puts it back as it was.
+        if (!mStageRaised) mStageRaised = raise();
         syncStage();
         // On the grid the letters are not the bar's: the joined row goes while staged.
         syncAzRow();
@@ -1343,6 +1352,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void clearStage() {
         if (mStageKind == null) return;
         mStageKind = null;
+        if (mStageRaised) {
+            mStageRaised = false;
+            lower();
+        }
         mView.setStaged(false, null);
         syncButtonRows();
         syncAzRow();

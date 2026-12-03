@@ -68,6 +68,7 @@ public class ControlBarEditorStageTest {
     private final List<String> sent = new ArrayList<>();
     private final List<String> heard = new ArrayList<>();
     private DockLayouts shipped;
+    private boolean fullScreen;
 
     @Before public void setUp() {
         ControlBar.resetDockPages();
@@ -125,6 +126,26 @@ public class ControlBarEditorStageTest {
         List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
         rows.add(1, keys("esc", "tab"));
         return DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
+    }
+
+    /** Full screen hides the Dock; staged it is visible, and clearing puts the hidden state back. */
+    @Test public void hiddenDockIsVisibleOnlyWhileStaged() {
+        fullScreen = true;
+        bar.onFrontChanged();
+        assertEquals(View.GONE, view.getVisibility());
+        assertFalse(bar.isStaged());
+        stage.show(DockLayoutKind.HOME, false, 0);
+        assertTrue(bar.isStaged());
+        assertEquals(View.VISIBLE, view.getVisibility());
+        stage.clear();
+        assertFalse(bar.isStaged());
+        assertEquals(View.GONE, view.getVisibility());
+        // A Dock that was showing stays showing.
+        fullScreen = false;
+        bar.onFrontChanged();
+        stage.show(DockLayoutKind.HOME, false, 0);
+        stage.clear();
+        assertEquals(View.VISIBLE, view.getVisibility());
     }
 
     @Test
@@ -375,7 +396,7 @@ public class ControlBarEditorStageTest {
         @Override public void newTerminal() { heard.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { return false; }
         @Override public boolean toggleFrontMouseMode() { return false; }
-        @Override public boolean frontFullScreen() { return false; }
+        @Override public boolean frontFullScreen() { return fullScreen; }
         @Override public boolean setFrontFullScreen(boolean value) { return false; }
     }
 

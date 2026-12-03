@@ -3345,7 +3345,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (action == MotionEvent.ACTION_DOWN) mDockSeamOwned = false;
         com.termux.app.wall.PaneWallLayout wall = mPaneWallController == null ? null
             : mPaneWallController.wall();
-        boolean taken = wall != null && wall.dispatchDockSeamTouch(ev);
+        // While the Dock is the Dock editor's stage its overlay owns every drag over it: the seam
+        // pages nothing.
+        boolean staged = mControlBar != null && mControlBar.isStaged();
+        boolean taken = !staged && wall != null && wall.dispatchDockSeamTouch(ev);
         if (taken && !mDockSeamOwned) {
             mDockSeamOwned = true;
             MotionEvent cancel = MotionEvent.obtain(ev);
