@@ -15,8 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
-import com.termux.app.controlbar.ControlBarTool;
-import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.ControlBar;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
@@ -430,21 +429,13 @@ final class DockEditorCards {
         return key.isEmpty() ? key : key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
     }
 
-    /** A tool's name as the Dock says it; other launcher actions by their id. */
+    /**
+     * An action's name as the Dock says it ({@link ControlBar#actionName}): a tool's name or the
+     * launcher action's title, and "Action" for an id nothing names; never the raw id.
+     */
     @NonNull
     static String actionName(@NonNull Context context, @NonNull String id) {
-        ControlBarTool tool = ControlBarToolOrder.tool(id);
-        if (tool == null) return id;
-        switch (tool) {
-            case DRAWER: return context.getString(R.string.control_bar_tool_drawer);
-            case KEYBOARD: return context.getString(R.string.control_bar_tool_keyboard);
-            case SPLIT: return context.getString(R.string.control_bar_tool_split);
-            case NEW_TERMINAL: return context.getString(R.string.control_bar_tool_new_terminal);
-            case WINDOW_MENU: return context.getString(R.string.control_bar_tool_window_menu);
-            case MOUSE_MODE: return context.getString(R.string.control_bar_tool_mouse_mode);
-            case NAVIGATION: return context.getString(R.string.control_bar_tool_navigation);
-            case SEARCH: return context.getString(R.string.control_bar_tool_search);
-            default: return id;
-        }
+        String name = ControlBar.actionName(context, id);
+        return name != null ? name : context.getString(R.string.dock_button_action);
     }
 }
