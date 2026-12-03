@@ -300,4 +300,27 @@ public final class ControlBarPlacement {
     public static int pageInsetPx(int pageInsetPx, int barTopInsetPx) {
         return Math.max(Math.max(0, pageInsetPx), Math.max(0, barTopInsetPx));
     }
+
+    /**
+     * The bar's top above the screen's bottom on a stack reaching {@code stackPx} above it, in the
+     * form it wears on a rest with the keyboard up or down ({@code keyboardUp}): the form the bar
+     * is going to, not the one a fall still holds until the keyboard reports down.
+     */
+    public interface BarTop {
+        int abovePx(int stackPx, boolean keyboardUp);
+    }
+
+    /**
+     * Where a wall page under a row-form bar ends above the wall's bottom: its own inset
+     * ({@link com.termux.app.place.PageRoom#wallInsetPx}, its room plus the band Android's
+     * navigation keeps) and never under the bar. The bar is read on that same inset, the stack
+     * counted from the screen's bottom as the bar itself stands on it: read on the room alone, an
+     * up keyboard's stack came out the kept band short and the page ended that far under the bar
+     * (emulator, 12-03: the Assistant's composer under the bar's foot).
+     */
+    public static int wallPageInsetPx(int roomPx, int keptBandPx, boolean keyboardUp,
+                                      @NonNull BarTop bar) {
+        int inset = com.termux.app.place.PageRoom.wallInsetPx(roomPx, keptBandPx);
+        return pageInsetPx(inset, bar.abovePx(inset, keyboardUp));
+    }
 }

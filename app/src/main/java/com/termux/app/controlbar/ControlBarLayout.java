@@ -221,13 +221,24 @@ public final class ControlBarLayout {
     /** The bar's shape now: a rail in landscape, one row while typing or under the Terminal mode. */
     @NonNull
     ControlBarForm formNow() {
+        mTypingSeen = mLauncher.launcherKeyboardShown();
+        return formFor(mTypingSeen);
+    }
+
+    /**
+     * The bar's shape on a rest with the launcher's keyboard up or down ({@code launcherUp}): the
+     * one {@link #formNow} wears once that rest is reported, and what a page standing on that
+     * rest is laid out against, so a fall's landing lays the page out once, for the form the bar
+     * returns to (emulator 12-03: the form came back ~0.5 s after the keyboard had gone).
+     */
+    @NonNull
+    ControlBarForm formFor(boolean launcherUp) {
         boolean landscape = mHost.getResources().getConfiguration().orientation
             == Configuration.ORIENTATION_LANDSCAPE;
-        mTypingSeen = mLauncher.launcherKeyboardShown();
         // The palette in the bar's glass stands on the one row, with the keyboard up or down.
         float density = mHost.getResources().getDisplayMetrics().density;
         boolean wide = com.termux.app.tiling.Bays.baysShown(mHost.getWidth(), density, 0f) > 1;
-        return ControlBarForm.of(landscape, mTypingSeen || mLauncher.phoneKeyboardShown()
+        return ControlBarForm.of(landscape, launcherUp || mLauncher.phoneKeyboardShown()
             || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
     }
 
@@ -493,10 +504,51 @@ public final class ControlBarLayout {
         // The same frame's keyboard share folds Home's top row: one number for both.
         mBar.fold(foldAt(drawn));
         int top = drawnTopAbovePx();
-        if (top != mToldTopAbovePx) {
+        // The outline's top moves with the fold as well as the ride: a page ending on it hears both.
+        int outlineTop = Math.round(drawnOutlineTopAbovePx());
+        if (top != mToldTopAbovePx || outlineTop != mToldOutlineTopAbovePx) {
             mToldTopAbovePx = top;
+            mToldOutlineTopAbovePx = outlineTop;
             mLauncher.barRode();
         }
+    }
+
+    /** The outline's drawn top last told ({@link Host#barRode}); MIN_VALUE before the first. */
+    private int mToldOutlineTopAbovePx = Integer.MIN_VALUE;
+
+    /**
+     * How far the bar's outline is drawn above the host's bottom on this frame: where the stack
+     * carries its bottom and the rows the outline draws now (Home's top row folding away as the
+     * keyboard comes up, {@link ControlBarFold}). What stands on the bar as the user sees it (a
+     * wall page's foot, {@link PageKeyboardRide}) ends here. Before the bar rides, its rest's.
+     */
+    public float drawnOutlineTopAbovePx() {
+        if (!mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx)
+            || mBar.view().getHeight() <= 0) return topAbovePx();
+        return mDrawnBottomAbovePx + mBar.outlineHeightPx();
+    }
+
+    /**
+     * Whether the bar is riding the keyboard away from its rest on this frame: its drawn bottom is
+     * not the one it is laid out for (or will be, once a posted layout lands), on a stack drawn
+     * away from its rest's translation.
+     */
+    public boolean ridingKeyboard() {
+        if (!mBar.form().ridesKeyboard() || Float.isNaN(mDrawnBottomAbovePx)
+            || mLauncher.stack().held()) return false;
+        return Math.abs(mStackTranslationPx - restTranslationPx()) >= 0.5f
+            && Math.abs(mDrawnBottomAbovePx - settledBottomPx(marginPx())) >= 0.5f;
+    }
+
+    /**
+     * The lowest the bar's drawn top goes while it rides the keyboard, above the host's bottom:
+     * standing on Android's navigation (or the pill's band) at its gap, at its thinnest rows (the
+     * one row the fold ends on). A page laid out this low never ends above the bar mid-ride.
+     */
+    public int rideFloorAbovePx() {
+        ControlBarForm form = mBar.form();
+        return floorPx() + marginPx()
+            + Math.min(thicknessPx(form), thicknessPx(ControlBarForm.ONE_ROW));
     }
 
     /**
@@ -553,10 +605,11 @@ public final class ControlBarLayout {
      * ({@link Stack#emptyTopPx}), at the form's thickness. One owner of the number the bar and
      * the pages read (review P2: Home kept the room the bar no longer stood on).
      */
-    public int pageTopInsetPx(int reservedStackPx) {
-        ControlBarForm form = mBar.form();
-        return ControlBarPlacement.topInsetPx(floorPx(),
-            drawnOf(reservedStackPx, true), marginPx(), roomPx(form));
+    public int pageTopInsetPx(int reservedStackPx, boolean keyboardUp) {
+        ControlBarForm form = formFor(keyboardUp);
+        int room = form == mBar.form() ? roomPx(form) : thicknessPx(form);
+        return ControlBarPlacement.topInsetPx(floorPx(), drawnOf(reservedStackPx,
+            mLauncher.stack().restingEmptyTopPx(keyboardUp)), marginPx(), room);
     }
 
     /**
