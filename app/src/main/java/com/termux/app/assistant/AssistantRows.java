@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WORKING, WAITING, ERROR, CUTOFF, CARD }
+    public enum Type { USER, ANSWER, WORKING, WAITING, ERROR, CUTOFF, CARD, UNSURE }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind { MODEL_STOPPED, TIMEOUT, EMPTY, OTHER, NOT_LOADED, NOT_DOWNLOADED, MEMORY }
@@ -200,7 +200,7 @@ public final class AssistantRows {
                         rows.add(new Row(Type.ANSWER, m.id, text, false, false, false, false, null, false, key));
                     }
                     if (m.id == context.unsureRowId) {
-                        rows.add(new Row(Type.WORKING, m.id, "", true, false, false, false, null, false, "w" + m.id));
+                        rows.add(new Row(Type.UNSURE, m.id, "", false, false, false, false, null, false, "u" + m.id));
                     }
                     ErrorKind kind = errorKind(m.errorCode);
                     rows.add(new Row(Type.ERROR, m.id, "", false, false, false, newest, kind,

@@ -135,6 +135,7 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
             case WORKING: return new StatusHolder(context, false);
             case WAITING: return new StatusHolder(context, true);
+            case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
             case CARD: return new CardHolder(context, actions);
             default: return new CutoffHolder(context);
@@ -496,6 +497,15 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         private final TextView text;
         private final FaceView mini;
         private final boolean waiting;
+
+        /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
+        static StatusHolder unsure(@NonNull Context context) {
+            StatusHolder h = new StatusHolder(context, false);
+            h.text.setText("");
+            h.text.setVisibility(View.GONE);
+            h.itemView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            return h;
+        }
 
         StatusHolder(@NonNull Context context, boolean waiting) {
             super(new LinearLayout(context));

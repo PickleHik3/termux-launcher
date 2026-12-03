@@ -433,6 +433,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         setTitleFor(next);
     }
 
+    long unsureRowIdForTest() {
+        return unsureRowId;
+    }
+
     private void setTitleFor(@NonNull Screen s) {
         chatView.setTitle(s != Screen.CONVERSATION ? context.getString(R.string.assistant_title)
             : chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
@@ -441,7 +445,11 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     /** A new error reads UNSURE once; what the chat already held on opening does not. */
     private void noteErrorForFace() {
         AssistantMessage last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
-        long errorId = last != null && AssistantMessage.STATE_ERROR.equals(last.state) ? last.id : -1L;
+        errorForFace(last != null && AssistantMessage.STATE_ERROR.equals(last.state) ? last.id : -1L);
+    }
+
+    /** The newest message's error id (or -1); the first call after opening only records it. */
+    void errorForFace(long errorId) {
         if (!errorSeeded) {
             errorSeeded = true;
             reactedErrorId = errorId;
@@ -451,6 +459,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             director.react(FaceDirector.Reaction.UNSURE);
             // The status row keeps the mini through the reaction, then goes (05).
             unsureRowId = errorId;
+            scheduleRender();
             main.postDelayed(() -> {
                 if (unsureRowId != errorId) return;
                 unsureRowId = 0L;
