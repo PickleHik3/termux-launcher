@@ -43422,9 +43422,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void onImeVisibilityChanged(boolean visible) {
-        // DIAG(kb-fold): the phone keyboard's visibility as the bar hears it; revert before merge.
-        android.util.Log.d("kb-fold", "ime t=" + android.os.SystemClock.uptimeMillis()
-            + " visible=" + visible + " launcherUp=" + isInAppKeyboardShown());
         // Typing folds the control bar to one row (#427).
         if (mControlBarLayout != null) mControlBarLayout.post();
         if (!visible && !mAzGesture.isActive()) {
