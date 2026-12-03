@@ -27,6 +27,8 @@ final class AiBarMark implements FaceDirector.Listener {
     private boolean mAttached;
     private boolean mShown;
     private boolean mUpdateRequested;
+    private final float[] mFill = new float[4];
+    private final RectF mOutline = new RectF();
 
     AiBarMark(@NonNull Runnable invalidate, @NonNull Runnable requestUpdate) {
         mInvalidate = invalidate;
@@ -108,10 +110,24 @@ final class AiBarMark implements FaceDirector.Listener {
             cell.centerY() + h / 2f);
     }
 
-    /** The mark centred in {@code cell} at its size, in {@code ink}; lit dots take the full ink. */
+    /**
+     * The thumb's outline in {@code cell}: the stadium the thumb draws when it stands on the cell
+     * ({@link PageSegments#litFill}, rounded to half its height), written into {@code out}.
+     */
+    static void thumbOutline(@NonNull RectF cell, float density, @NonNull float[] fillScratch,
+                             @NonNull RectF out) {
+        PageSegments.litFill(cell.left, cell.right, cell.top, cell.height(), density, fillScratch);
+        out.set(fillScratch[0], fillScratch[1], fillScratch[2], fillScratch[3]);
+    }
+
+    /**
+     * The mark centred in {@code cell} at its size, in {@code ink}; lit dots take the full ink. A
+     * dot that would leave the thumb's rounded ends is not drawn, whichever page is in front.
+     */
     void draw(@NonNull Canvas canvas, @NonNull RectF cell, float widthPx, float heightPx, int ink,
-              @NonNull RectF scratch) {
+              @NonNull RectF scratch, float density) {
         place(cell, widthPx, heightPx, scratch);
-        FaceMark.draw(canvas, scratch, frame(), ink, ink);
+        thumbOutline(cell, density, mFill, mOutline);
+        FaceMark.draw(canvas, scratch, frame(), ink, ink, mOutline);
     }
 }
