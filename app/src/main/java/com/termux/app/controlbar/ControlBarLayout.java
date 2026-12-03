@@ -68,15 +68,13 @@ public final class ControlBarLayout {
         }
 
         /**
-         * The bar was laid out again or took another form: what ends at its top (the drawer sheet)
-         * reads it again.
+         * The bar was laid out again or took another form.
          */
         default void barMoved() {}
 
         /**
          * The bar's drawn top moved ({@link #drawnTopAbovePx}): by a ride, or by a layout landing
-         * after the frame that read it. What ends at its top (the drawer sheet) follows it on the
-         * same frame (round 6: the sheet stood over the bar for a frame of the drawer's settle).
+         * after the frame that read it; what stands above the bar (the command palette) follows it.
          */
         default void barRode() {}
     }

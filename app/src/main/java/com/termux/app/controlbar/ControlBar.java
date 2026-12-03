@@ -1135,7 +1135,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             || (mFullScreenHost != null && mFullScreenHost.surfaceOpen());
     }
 
-    /** The open drawer's sheet stands over the bar's place ({@link DrawerBar#underSheet}). */
+    /** The open drawer's sheet stands over the bar's place. */
     private boolean mUnderSheet;
 
     /**
@@ -1147,6 +1147,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mUnderSheet == under) return;
         mUnderSheet = under;
         showForState();
+    }
+
+    /** The bar stands under the drawer's sheet from the pull's first frame until it is closed. */
+    public static boolean underSheetAt(float drawerProgress) {
+        return drawerProgress > 0f;
     }
 
     /** Whether the bar stands under the drawer's sheet now. */

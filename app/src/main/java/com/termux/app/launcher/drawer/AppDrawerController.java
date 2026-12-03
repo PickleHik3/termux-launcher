@@ -302,19 +302,10 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         default boolean scrollPutsKeyboardDown() { return false; }
 
         /**
-         * The band the drawer ends above as drawn on this frame, or -1 when it is the rest's
-         * ({@link #sheetsBandPx}) on every frame. Under the control bar it is the bar's drawn top:
-         * the sheet's bottom follows the bar through its ride (the keyboard the scroll sends away
-         * carries the bar down, and the sheet with it: one settle). The content keeps the rest's.
-         */
-        default int liveSheetsBandPx() { return -1; }
-
-        /**
          * How far this frame slides the built-in keyboard's band down from where it stands up
          * ({@link AppDrawerKeyboardSeparation#keyboardSlidePx}; 0 at its top, all of it at reveal
          * 0), -1 while it moves none (no band, a keyboard that stays, the system keyboard); told
-         * before the frame reads {@link #liveSheetsBandPx}, so what rides on the keyboard (the
-         * control bar) moves on the same frame.
+         * so what rides on the keyboard (the control bar) moves on the same frame.
          */
         default void keyboardBandSlid(float slidePx) {}
 
@@ -1779,9 +1770,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         FrameLayout host = mHostLayout;
         if (host == null || host.getWidth() <= 0 || host.getHeight() <= 0) return null;
         host.getLocationOnScreen(mHostLocation);
-        // The band this rect ends above: a frame whose band is drawn elsewhere shifts by the
-        // difference (AppDrawerKeyboardSeparation#withBandAt).
-        mOpenRectBandPx = sheetsBandPx();
         if (!mRoundedStyle) {
             return AppDrawerKeyboardSeparation.dockedCardRestFrame(host.getWidth(),
                 host.getHeight(), hostBleedTopPx(), sheetsBandPx(), mHost.searchKeyboardMarginPx(),
@@ -1822,9 +1810,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         ViewGroup.MarginLayoutParams margins = hostMargins();
         return margins == null ? 0f : Math.max(0f, -margins.topMargin);
     }
-
-    /** The band {@link #mOpenRect} was resolved to end above ({@link #sheetsBandPx}). */
-    private float mOpenRectBandPx;
 
     /** The band at the screen's bottom the host reaches through, from the one owner. */
     private float sheetsBandPx() {
@@ -2419,15 +2404,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     }
 
     /**
-     * The band the drawer ends above ({@link Host#sheetsBandPx}) moved without its host laying out
-     * (the control bar settled for the keyboard going): the open rect is read again, as a host
-     * layout reads it.
-     */
-    public void onSheetsBandChanged() {
-        onHostLayoutChanged();
-    }
-
-    /**
      * Recomputes <em>only</em> the open rect. Not the bands, not the gap, not the dock rect: those
      * are frozen for the life of the transition on purpose, and a layout pass provoked by the system
      * IME rising is precisely the moment re-reading them would bake the transforms already applied
@@ -2520,33 +2496,9 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
      * first — the rounded accessory recipe pins the keyboard to its bottom edge.
      */
     private void applyFrame(float progress) {
-        mApplyingFrame = true;
-        try {
-            applyFrameNow(progress);
-        } finally {
-            mApplyingFrame = false;
-        }
+        applyFrameNow(progress);
         if (!mCapturingSettledScene) payKeyboardDownIfSlidAway();
     }
-
-    /** True while {@link #applyFrame} writes: what it tells the host may answer back, not re-enter. */
-    private boolean mApplyingFrame;
-
-    /**
-     * The control bar's drawn top moved outside this drawer's frame (its layout landed, or the
-     * stack it rides was drawn): the sheet ending at its top is drawn again now, so the two never
-     * stand a frame apart (round 6: a frame of the settle showed the sheet over the bar).
-     */
-    public void onBarRode() {
-        if (!mEngaged || mApplyingFrame || mCapturingSettledScene) return;
-        // The frame already drawn carried this band (a sheet-band change in the same pass): one
-        // geometry pass, nothing drawn twice.
-        if (mHost.liveSheetsBandPx() == mFrameLiveBandPx) return;
-        applyFrame(mProgress.value);
-    }
-
-    /** The live band the last frame ended above ({@link Host#liveSheetsBandPx}). */
-    private int mFrameLiveBandPx = Integer.MIN_VALUE;
 
     /**
      * A keyboard the scroll sent away goes down for real once the reveal has slid it all the way
@@ -2674,9 +2626,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mHost.keyboardBandSlid(!bandMoves ? -1f : keyboardSlides ? keyboardSlidePx
             : AppDrawerKeyboardSeparation.keyboardSlidePx(mHostLayout.getHeight(),
                 mKeyboardBand.topPx, k));
-        mFrameLiveBandPx = mHost.liveSheetsBandPx();
-        openRect = AppDrawerKeyboardSeparation.withBandAt(openRect, mOpenRectBandPx,
-            mFrameLiveBandPx);
         Frame frame = AppDrawerTransitionGeometry.resolvePlaneFrame(dockRect, openRect, p,
             lift + seedOffset);
         boolean scrimAroundKeyboard = scrimRunsAroundKeyboard(k,

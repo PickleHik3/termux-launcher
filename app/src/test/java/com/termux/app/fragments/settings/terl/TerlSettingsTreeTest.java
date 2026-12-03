@@ -88,7 +88,7 @@ public class TerlSettingsTreeTest {
                 SettingDeclarations.HOME_LABEL_SIZE.id, SettingDeclarations.HOME_LABEL_TWO_LINES.id,
                 SettingDeclarations.HOME_LABEL_SHADOW.id, SettingDeclarations.HOME_FOLDERS.id,
                 SettingDeclarations.HOME_MONOCHROME_ICONS.id,
-                SettingDeclarations.TERL_BAR_IN_DRAWER.id, SettingDeclarations.NOTIFICATION_DOTS.id,
+                SettingDeclarations.NOTIFICATION_DOTS.id,
                 SettingDeclarations.WALLPAPER_PARALLAX.id)) {
             assertEquals(id, TerlSettingsTree.Group.HOME, groupOf(id));
         }
