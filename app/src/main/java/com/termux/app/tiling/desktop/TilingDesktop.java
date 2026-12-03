@@ -2466,8 +2466,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     }
 
     @Override
-    public void onTerminalSwipe(long windowId, int step) {
-        stepBay(windowId, step);
+    public boolean onTerminalSwipe(long windowId, int step) {
+        return stepBay(windowId, step);
     }
 
     /**

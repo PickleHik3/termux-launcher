@@ -124,7 +124,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** A row swipe on tile {@code windowId} lifted: the row steps one bay {@code step} (-1 left, 1 right). */
-        default void onTerminalSwipe(long windowId, int step) {}
+        default boolean onTerminalSwipe(long windowId, int step) { return false; }
 
         /** The empty Workspace's New terminal was tapped. */
         void onNewTerminalPressed();
@@ -3011,6 +3011,38 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return dropped;
         }
 
+        /** The row's offset when a claimed swipe began and the most it scrolls: the drag's frame of reference. */
+        private float mSwipeStartScroll;
+        private float mSwipeMaxScroll;
+
+        /** A row swipe is claimed: the strip stops where it is and the finger owns its offset. */
+        void swipeBegin() {
+            stopStrip();
+            mSwipeStartScroll = -mStrip.getTranslationX();
+            mSwipeMaxScroll = mLayout == null ? 0f : Math.max(0f, mLayout.stripWidth - roomOf(this).width());
+        }
+
+        /** The finger has travelled {@code dx} px: the strip's translation, the one number a focus scroll animates, follows. */
+        void swipeTo(float dx) {
+            float x = -RowSwipePolicy.follow(mSwipeStartScroll, dx, mSwipeMaxScroll);
+            if (mStrip.getTranslationX() != x) mStrip.setTranslationX(x);
+        }
+
+        /** The swipe stepped nothing, or its step found no bay: the strip goes back to where the swipe found it. */
+        void swipeSettleBack() {
+            float target = -mSwipeStartScroll;
+            float from = mStrip.getTranslationX();
+            if (from == target) return;
+            stopStrip();
+            if (!isShown() || mMotionKind == StackMotion.Kind.FADE) {
+                mStrip.setTranslationX(target);
+                return;
+            }
+            long ms = RowSwipePolicy.settleMs(from - target, Math.max(1f, roomOf(this).width()), StackMotion.MOVE_MS);
+            mStrip.animate().translationX(target).setDuration(ms)
+                .withEndAction(TilingDesktopView.this::notifyRest).start();
+        }
+
         /** The strip's slide after a navigation pan, on the wall's page spring; null at rest. */
         @Nullable private ValueAnimator mStripSpring;
 
@@ -3826,6 +3858,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private long mSwipeDownTime;
         /** Made on the first watched touch and kept: one per frame, cleared per gesture. */
         @Nullable private VelocityTracker mSwipeVelocity;
+        /** The page whose row the claimed swipe moves; null when the frame is in no page. */
+        @Nullable private Page mSwipePage;
+
+        @Nullable
+        private Page swipePage() {
+            for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) {
+                if (p instanceof Page) return (Page) p;
+            }
+            return null;
+        }
+
+        /** The row's own motion ends with the gesture, one way or the other. */
+        private void endSwipe(int step) {
+            Page page = mSwipePage;
+            mSwipePage = null;
+            mSwipe = SWIPE_IDLE;
+            boolean stepped = step != 0 && mListener.onTerminalSwipe(mWindowId, step);
+            if (!stepped && page != null) page.swipeSettleBack();
+        }
 
         /**
          * Watches a touch on the body until {@link RowSwipePolicy#start} decides; true once it
@@ -3864,6 +3915,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         return false;
                     }
                     mSwipe = SWIPE_CLAIMED;
+                    mSwipePage = swipePage();
+                    if (mSwipePage != null) mSwipePage.swipeBegin();
                     return true;
                 }
                 default:
@@ -3878,6 +3931,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_MOVE:
                     if (mSwipeVelocity != null) mSwipeVelocity.addMovement(ev);
+                    if (mSwipe == SWIPE_CLAIMED && mSwipePage != null) mSwipePage.swipeTo(ev.getX() - mSwipeDownX);
                     break;
                 case MotionEvent.ACTION_POINTER_DOWN:
                     mSwipe = SWIPE_SPENT;
@@ -3890,12 +3944,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         step = RowSwipePolicy.release(ev.getX() - mSwipeDownX, mSwipeVelocity.getXVelocity(),
                             RowSwipePolicy.COMMIT_DP * mDensity, RowSwipePolicy.FLING_DP_PER_S * mDensity);
                     }
-                    mSwipe = SWIPE_IDLE;
-                    if (step != 0) mListener.onTerminalSwipe(mWindowId, step);
+                    endSwipe(step);
                     break;
                 }
                 case MotionEvent.ACTION_CANCEL:
-                    mSwipe = SWIPE_IDLE;
+                    endSwipe(0);
                     break;
                 default:
                     break;

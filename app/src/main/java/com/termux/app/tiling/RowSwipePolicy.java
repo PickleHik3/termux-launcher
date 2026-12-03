@@ -75,4 +75,32 @@ public final class RowSwipePolicy {
         if (Math.abs(vx) >= flingPx) return (vx < 0f) == (dx < 0f) ? step : 0;
         return Math.abs(dx) >= commitPx ? step : 0;
     }
+
+    /** Past the first or last bay the row follows this share of the finger's travel. */
+    public static final float EDGE_RESISTANCE = 1f / 3f;
+
+    /**
+     * The row's scroll offset while a claimed finger has travelled {@code dx} px across, the row
+     * having stood at {@code startScroll} when it was claimed and scrolling over {@code 0..maxScroll}.
+     * The row follows the finger 1:1 (a finger going left scrolls further right); beyond either end
+     * it gives only {@link #EDGE_RESISTANCE} of the travel.
+     */
+    public static float follow(float startScroll, float dx, float maxScroll) {
+        float max = Math.max(0f, maxScroll);
+        float s = startScroll - dx;
+        if (s < 0f) return s * EDGE_RESISTANCE;
+        if (s > max) return max + (s - max) * EDGE_RESISTANCE;
+        return s;
+    }
+
+    /**
+     * How long the row's remaining {@code remainingPx} takes to settle, on the focus scroll's
+     * {@code fullMs} over {@code fullPx} (one bay's travel): the same speed, never under a frame
+     * (16 ms) nor over the full time.
+     */
+    public static long settleMs(float remainingPx, float fullPx, long fullMs) {
+        if (fullPx <= 0f) return fullMs;
+        float share = Math.min(1f, Math.abs(remainingPx) / fullPx);
+        return Math.max(16L, Math.min(fullMs, Math.round(fullMs * share)));
+    }
 }

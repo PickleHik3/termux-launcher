@@ -72,4 +72,26 @@ public class RowSwipePolicyTest {
         assertEquals(0, RowSwipePolicy.release(-100f, 600f, COMMIT, FLING));
         assertEquals(0, RowSwipePolicy.release(100f, -600f, COMMIT, FLING));
     }
+
+    @Test
+    public void theRowFollowsTheFingerOneToOneInsideTheEnds() {
+        assertEquals(300f, RowSwipePolicy.follow(400f, 100f, 1000f), 0.001f);
+        assertEquals(450f, RowSwipePolicy.follow(400f, -50f, 1000f), 0.001f);
+    }
+
+    @Test
+    public void pastTheEndsTheRowGivesAThirdOfTheTravel() {
+        assertEquals(-10f, RowSwipePolicy.follow(0f, 30f, 1000f), 0.001f);
+        assertEquals(1010f, RowSwipePolicy.follow(1000f, -30f, 1000f), 0.001f);
+        assertEquals(-10f, RowSwipePolicy.follow(20f, 50f, 1000f), 0.001f);
+        assertEquals(0f, RowSwipePolicy.follow(0f, 0f, 0f), 0.001f);
+    }
+
+    @Test
+    public void theSettleRunsAtTheFocusScrollsSpeed() {
+        assertEquals(250L, RowSwipePolicy.settleMs(500f, 1000f, 500L));
+        assertEquals(500L, RowSwipePolicy.settleMs(1500f, 1000f, 500L));
+        assertEquals(16L, RowSwipePolicy.settleMs(0f, 1000f, 500L));
+        assertEquals(500L, RowSwipePolicy.settleMs(10f, 0f, 500L));
+    }
 }
