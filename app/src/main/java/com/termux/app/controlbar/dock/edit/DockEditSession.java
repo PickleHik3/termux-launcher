@@ -98,6 +98,12 @@ public final class DockEditSession {
             if (!mSink.save(next)) return REFUSED_BY_SINK;
             mCurrent = next;
             mKnown = next;
+            // A session that ended where it began leaves no step: Undo would close the card and change nothing.
+            if (next.equals(mUndo.peekLast())) {
+                mUndo.removeLast();
+                mPosition--;
+                mJoinKey = null;
+            }
             return null;
         }
         String refused = commit(next);
