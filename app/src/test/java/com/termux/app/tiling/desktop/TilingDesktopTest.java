@@ -4991,6 +4991,56 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.stack().current());
     }
 
+    /** A Home press that closed an overlay goes on to Workspace 1 under Start in = Workspace only. */
+    @Test public void homeAfterAnOverlayClosesGoesToWorkspaceOneUnderStartInWorkspace() {
+        TilingDesktop desktop = start();
+        assertEquals(Place.home(0), desktop.stack().current());
+
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("Start in = Home: the place underneath stays", Place.home(0),
+            desktop.stack().current());
+
+        desktop.setStartIn(HomePlacePolicy.StartIn.WORKSPACE);
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("Start in = Workspace: on to Workspace 1 in the same press", Place.workspace(1),
+            desktop.stack().current());
+
+        desktop.homeAfterClose();
+        idle();
+        assertEquals("pressed there it stays", Place.workspace(1), desktop.stack().current());
+    }
+
+    /** Terminal only: Home inside the launcher goes to Workspace 1, from another app it returns to the place left. */
+    @Test public void terminalOnlyHomeFromAnAppReturnsToThePlaceLeft() {
+        TilingDesktop desktop = start();
+        desktop.setHasHome(false);
+        idle();
+        desktop.stack().openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        for (HomePlacePolicy.StartIn startIn : HomePlacePolicy.StartIn.values()) {
+            desktop.setStartIn(startIn);
+            desktop.goTo(Place.workspace(2));
+            idle();
+            assertEquals(Place.workspace(2), desktop.stack().current());
+
+            desktop.homePress(true);
+            idle();
+            assertEquals(startIn + ": from another app the place left stays", Place.workspace(2),
+                desktop.stack().current());
+
+            desktop.homeAfterClose();
+            idle();
+            assertEquals(startIn + ": closing an overlay keeps the place", Place.workspace(2),
+                desktop.stack().current());
+
+            desktop.homePress(false);
+            idle();
+            assertEquals(startIn + ": inside the launcher Home goes to Workspace 1", Place.workspace(1),
+                desktop.stack().current());
+        }
+    }
+
     @NonNull private TilingDesktop startIn(@NonNull HomePlacePolicy.StartIn startIn) {
         paneHost = new SilentPaneHost();
         host.panes = new TerminalPaneController(paneHost, new FrameLayout(activity),

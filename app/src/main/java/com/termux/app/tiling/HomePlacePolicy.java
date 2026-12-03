@@ -12,9 +12,10 @@ import androidx.annotation.Nullable;
  * on a first start), the Home button brings the Home page forward from inside the launcher and a
  * press from another app returns to the place left. Start in = Workspace makes Workspace 1 home,
  * like any other launcher's home screen: a cold start lands there and the Home button goes there
- * from anywhere, another app and the Home page included; the Home page is one more page to visit.
- * Without a Home page (Use as Terminal only) Start in is not offered and Workspace 1 is home as it
- * always was there.
+ * from anywhere, another app, an open overlay and the Home page included; the Home page is one
+ * more page to visit. Without a Home page (Use as Terminal only) Start in is not offered and
+ * Workspace 1 is home as it always was there: the Home button inside the launcher goes to
+ * Workspace 1, and a press from another app returns to the place left, whatever Start in holds.
  *
  * <p>Pure; {@code TilingDesktop} asks it, the activity feeds it Start in.
  */
@@ -59,6 +60,15 @@ public final class HomePlacePolicy {
      * only when Start in is Workspace.
      */
     public static boolean homeOnReturn(@Nullable StartIn startIn, boolean hasHome) {
+        return hasHome && startIn == StartIn.WORKSPACE;
+    }
+
+    /**
+     * Whether a Home press that closed an overlay (the app drawer, a sheet; after "leave" when it
+     * held unsaved changes) goes on home in the same press: only when Start in is Workspace. Under
+     * Start in = Home, and under Terminal only, the overlay closes and the place underneath stays.
+     */
+    public static boolean homeAfterClose(@Nullable StartIn startIn, boolean hasHome) {
         return hasHome && startIn == StartIn.WORKSPACE;
     }
 

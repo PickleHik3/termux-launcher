@@ -3080,6 +3080,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean fromApp = step == HomeExitPolicy.Step.RETURN;
         if (mTilingDesktop != null && (fromApp || step == HomeExitPolicy.Step.GO_HOME)) {
             mTilingDesktop.homePress(fromApp);
+        } else if (mTilingDesktop != null && step == HomeExitPolicy.Step.CLOSE_STAY) {
+            mTilingDesktop.homeAfterClose();
         }
         // A home press while the launcher is in front and nothing was open lands on the page Start
         // in names as Home, from a window or from another Home page; with something open it stays
