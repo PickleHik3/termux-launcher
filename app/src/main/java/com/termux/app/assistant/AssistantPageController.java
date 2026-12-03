@@ -999,8 +999,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         }
         switch (kind) {
             case REMOTE_NOT_SET_UP:
-                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_no_model_title),
-                    context.getString(R.string.assistant_notice_no_model_body), -1, false,
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_remote_title),
+                    context.getString(R.string.assistant_notice_remote_body), -1, false,
                     context.getString(R.string.assistant_choose_model), choose, null, null, false);
             case NONE:
             case NOT_DOWNLOADED:
