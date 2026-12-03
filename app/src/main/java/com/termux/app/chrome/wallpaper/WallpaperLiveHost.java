@@ -92,6 +92,16 @@ public final class WallpaperLiveHost {
         void onSystemWallpaperChanged();
     }
 
+    /**
+     * Opens the framing step for a picked video. The activity owns it under a fixed key, so the
+     * result reaches whichever host is up when it returns, or a rebuilt one
+     * ({@link VideoFramingTrip}); this host may be gone by then.
+     */
+    public interface VideoFramingDoor {
+        /** Launches the step for {@code video}; false when it cannot open (the video then imports unframed). */
+        boolean launch(@NonNull Uri video, @NonNull WallpaperFramingActivity.Request request);
+    }
+
     /** Copies a picked video or GIF into the app and describes it. Called off the main thread. */
     public interface VideoSource {
         /** The no-op source until the real import is wired in. */
@@ -197,9 +207,14 @@ public final class WallpaperLiveHost {
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mTextureLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mVideoLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mDepthLauncher;
-    /** The framing step for a picked video, and the pick it is framing. */
-    @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mFramingLauncher;
-    @Nullable private Uri mFramingVideo;
+    /** The framing step for a picked video: the activity's ({@link VideoFramingDoor}). */
+    @Nullable private VideoFramingDoor mVideoFramingDoor;
+    /**
+     * A pick or framing step this host launched is out and its answer not back yet: the picker
+     * must stay up while the launcher is stopped under it, or the answer finds no one.
+     */
+    private boolean mAwaitingResult;
+    private boolean mFramedVideoTaken;
     /** The framing step for a shader's photo, and the pick and shader it is framing. */
     @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mPhotoFramingLauncher;
     @Nullable private Uri mFramingPhoto;
@@ -274,7 +289,10 @@ public final class WallpaperLiveHost {
                 @Override public void onImport() {
                     ActivityResultLauncher<String[]> launcher = mImportLauncher;
                     if (launcher == null) toast(R.string.shader_import_unavailable);
-                    else launcher.launch(SHADER_MIME_TYPES);
+                    else {
+                        mAwaitingResult = true;
+                        launcher.launch(SHADER_MIME_TYPES);
+                    }
                 }
 
                 @Override public void onPickTexture(@NonNull String id) {
@@ -292,6 +310,7 @@ public final class WallpaperLiveHost {
                         return;
                     }
                     mDepthTarget = id;
+                    mAwaitingResult = true;
                     launcher.launch(new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
                 }
@@ -316,6 +335,7 @@ public final class WallpaperLiveHost {
                         toast(R.string.shader_import_unavailable);
                         return;
                     }
+                    mAwaitingResult = true;
                     launcher.launch(new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageAndVideo.INSTANCE).build());
                 }
@@ -375,6 +395,26 @@ public final class WallpaperLiveHost {
     /** Where Choose video or GIF hands the picked file; until set, it says video is not ready. */
     public void setVideoSource(@NonNull VideoSource source) {
         mVideoSource = source;
+    }
+
+    /** Where a picked video goes to be framed; until set, a picked video imports unframed. */
+    public void setVideoFramingDoor(@Nullable VideoFramingDoor door) {
+        mVideoFramingDoor = door;
+    }
+
+    /** Whether a pick or framing step this host launched has not answered yet. */
+    public boolean awaitingResult() {
+        return mAwaitingResult && !mReleased;
+    }
+
+    /** Whether a framed video was handed to this host: its side is Video, whatever side was carried. */
+    public boolean tookFramedVideo() {
+        return mFramedVideoTaken && !mReleased;
+    }
+
+    /** Whether this host was let go: a framing answer then goes to the next one. */
+    public boolean isReleased() {
+        return mReleased;
     }
 
     /** Whether a page sits left of Home page 1 now: a video's framing then keeps a quarter screen of left reach. */
@@ -474,8 +514,6 @@ public final class WallpaperLiveHost {
         if (mTextureLauncher != null) mTextureLauncher.unregister();
         if (mDepthLauncher != null) mDepthLauncher.unregister();
         if (mVideoLauncher != null) mVideoLauncher.unregister();
-        if (mFramingLauncher != null) mFramingLauncher.unregister();
-        mFramingLauncher = null;
         if (mPhotoFramingLauncher != null) mPhotoFramingLauncher.unregister();
         mPhotoFramingLauncher = null;
         mImportLauncher = null;
@@ -1173,6 +1211,7 @@ public final class WallpaperLiveHost {
         ActivityResultLauncher<PickVisualMediaRequest> launcher = mTextureLauncher;
         if (launcher == null) return;
         mTextureTarget = id;
+        mAwaitingResult = true;
         launcher.launch(new PickVisualMediaRequest.Builder()
             .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
     }
@@ -1241,8 +1280,6 @@ public final class WallpaperLiveHost {
             new ActivityResultContracts.PickVisualMedia(), this::onDepthPicked);
         mVideoLauncher = activity.getActivityResultRegistry().register(prefix + "video",
             new ActivityResultContracts.PickVisualMedia(), this::onVideoPicked);
-        mFramingLauncher = activity.getActivityResultRegistry().register(prefix + "video_framing",
-            new WallpaperFramingActivity.Contract(), this::onVideoFramed);
         mPhotoFramingLauncher = activity.getActivityResultRegistry().register(prefix + "photo_framing",
             new WallpaperFramingActivity.Contract(), this::onPhotoFramed);
     }
@@ -1258,6 +1295,7 @@ public final class WallpaperLiveHost {
     }
 
     private void onShaderFilePicked(@Nullable Uri uri) {
+        mAwaitingResult = false;
         if (uri == null || mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         IO.execute(() -> {
@@ -1296,6 +1334,7 @@ public final class WallpaperLiveHost {
     private void onTexturePicked(@Nullable Uri uri) {
         final String id = mTextureTarget;
         mTextureTarget = null;
+        mAwaitingResult = false;
         if (uri == null || id == null || mReleased || mEditor == null) return;
         final ActivityResultLauncher<WallpaperFramingActivity.Request> framing = mPhotoFramingLauncher;
         if (framing == null) {
@@ -1312,6 +1351,7 @@ public final class WallpaperLiveHost {
                 int[] size = ManagedWallpaper.portraitSize(app);
                 mFramingPhoto = uri;
                 mFramingPhotoId = id;
+                mAwaitingResult = true;
                 framing.launch(WallpaperFramingActivity.Request.shaderPhoto(uri, size[0], size[1],
                     mPageLeftOfHome.getAsBoolean(), ShaderStore.pendingPhoto(app, id)));
             });
@@ -1324,6 +1364,7 @@ public final class WallpaperLiveHost {
         final String id = mFramingPhotoId;
         mFramingPhoto = null;
         mFramingPhotoId = null;
+        mAwaitingResult = false;
         final Context app = mContext.getApplicationContext();
         if (uri == null || id == null) return;
         if (mReleased || mEditor == null || !id.equals(mEditor.id())
@@ -1377,6 +1418,7 @@ public final class WallpaperLiveHost {
     private void onDepthPicked(@Nullable Uri uri) {
         final String id = mDepthTarget;
         mDepthTarget = null;
+        mAwaitingResult = false;
         if (uri == null || id == null || mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         final ShaderEditorPage.Draft d = mEditor.draft();
@@ -1415,9 +1457,10 @@ public final class WallpaperLiveHost {
      * way to open the step, the video is imported as it always was.
      */
     private void onVideoPicked(@Nullable Uri uri) {
+        mAwaitingResult = false;
         if (uri == null || mReleased || mVideo == null) return;
-        final ActivityResultLauncher<WallpaperFramingActivity.Request> framing = mFramingLauncher;
-        if (framing == null) {
+        final VideoFramingDoor door = mVideoFramingDoor;
+        if (door == null) {
             importPicked(uri);
             return;
         }
@@ -1432,29 +1475,33 @@ public final class WallpaperLiveHost {
                     return;
                 }
                 int[] size = ManagedWallpaper.portraitSize(app);
-                mFramingVideo = uri;
-                framing.launch(WallpaperFramingActivity.Request.video(
-                    Uri.fromFile(VideoFramingStore.frameFile(app)), size[0], size[1],
-                    mPageLeftOfHome.getAsBoolean(), VideoFramingStore.pending(app)));
+                if (!door.launch(uri, WallpaperFramingActivity.Request.video(
+                        Uri.fromFile(VideoFramingStore.frameFile(app)), size[0], size[1],
+                        mPageLeftOfHome.getAsBoolean(), VideoFramingStore.pending(app)))) {
+                    importPicked(uri);
+                }
             });
         });
     }
 
-    /** The framing step ended: Apply (or a fit left as it opened) imports the video; Cancel leaves everything as it was. */
-    private void onVideoFramed(@Nullable Integer resultCode) {
-        final Uri uri = mFramingVideo;
-        mFramingVideo = null;
-        final Context app = mContext.getApplicationContext();
-        if (uri == null || mReleased || mVideo == null) {
-            IO.execute(() -> VideoFramingStore.discardPending(app));
-            return;
-        }
+    /**
+     * The framing step for {@code uri} ended. The activity hands it to the host up now, which
+     * need not be the one that launched it: the picker turns to Video, Apply (or a fit left as it
+     * opened) imports the video, Cancel leaves everything as it was. False when this host was let
+     * go and did nothing.
+     */
+    public boolean takeFramedVideo(@NonNull Uri uri, @Nullable Integer resultCode) {
+        if (mReleased || mVideo == null) return false;
+        mFramedVideoTaken = true;
+        if (mKind != WallpaperMotion.Kind.VIDEO) showKind(WallpaperMotion.Kind.VIDEO);
         if (resultCode != null && resultCode == Activity.RESULT_CANCELED) {
+            final Context app = mContext.getApplicationContext();
             IO.execute(() -> VideoFramingStore.discardPending(app));
-            return;
+            return true;
         }
         // A step that failed leaves no framing pending: the video keeps its fit.
         importPicked(uri);
+        return true;
     }
 
     private void importPicked(@NonNull Uri uri) {

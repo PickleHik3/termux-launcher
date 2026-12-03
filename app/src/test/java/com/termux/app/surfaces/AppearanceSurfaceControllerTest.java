@@ -285,6 +285,25 @@ public class AppearanceSurfaceControllerTest {
     }
 
     @Test
+    public void reopenWithFramedVideoKeepsVideoSelected() {
+        surface.resumeWallpaper();
+        settle();
+        host.page.side = "LIVE";
+        AppearanceSurfaceController.Relaunch carried = surface.carry();
+        assertNotNull(carried);
+        surface.onHostDestroyed();
+
+        host.tookVideo = true;
+        AppearanceSurfaceController next = new AppearanceSurfaceController(host, editor);
+        editor.presented = false;
+        assertTrue(next.reopen(carried, null));
+        ShadowLooper.runUiThreadTasks();
+        assertTrue(next.isWallpaperShown());
+        assertNull("the waiting video keeps the side, the carried one is not restored",
+            host.page.restoredSide);
+    }
+
+    @Test
     public void aRelaunchKeepsTheDoorTheSideAndTheScroll() {
         surface.resumeWallpaper();
         settle();
@@ -803,6 +822,8 @@ public class AppearanceSurfaceControllerTest {
         /** {@link #whenReady} answers only when {@link #becomeReady} runs. */
         boolean deferReady;
         @Nullable Runnable readyWaiter;
+        boolean tookVideo;
+        @Override public boolean tookFramedVideo() { return tookVideo; }
 
         @Override public void whenReady(@NonNull Runnable ready) {
             if (deferReady) {
@@ -893,6 +914,7 @@ public class AppearanceSurfaceControllerTest {
         @Nullable String returnState;
         @Nullable AppearanceSurfaceController.Navigator navigator;
         boolean closedByUser;
+        boolean tookVideo;
         final List<String> closes = new ArrayList<>();
         final List<String> events = new ArrayList<>();
 
@@ -914,6 +936,7 @@ public class AppearanceSurfaceControllerTest {
                                              @NonNull Consumer<AppearanceSurfaceController.OverviewPage> ready) {
             this.navigator = navigator;
             events.add("build");
+            page.tookVideo = tookVideo;
             if (deferBuild) {
                 built = ready;
                 return;
