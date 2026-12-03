@@ -573,19 +573,23 @@ public final class DockEdit {
         // One rule for every edit (add, drop, move, swap, resize, group): a block makes its row stay on every
         // page, so no block may sit on a page after the first. Checked on the layout the edit would produce,
         // and only when it is the edit that breaks it, so a Dock already carrying one can still be mended.
-        if (blockAfterFirstPage(next) && !blockAfterFirstPage(base.of(kind))) return Result.refused(BLOCK_FIRST_PAGE);
+        if (blocksAfterFirstPage(next) > blocksAfterFirstPage(base.of(kind))) return Result.refused(BLOCK_FIRST_PAGE);
         return check(base.with(kind, next), spot);
     }
 
-    /** Whether any row of {@code layout} holds a block on a page after its first. */
-    private static boolean blockAfterFirstPage(@NonNull DockLayout layout) {
+    /**
+     * How many blocks {@code layout}'s rows hold on pages after their first. An edit may not add to
+     * them, so a Dock that already holds one stays editable but never hides another.
+     */
+    private static int blocksAfterFirstPage(@NonNull DockLayout layout) {
+        int count = 0;
         for (DockRow row : layout.rows()) {
             List<List<DockItem>> pages = row.pages();
             for (int page = 1; page < pages.size(); page++) {
-                for (DockItem item : pages.get(page)) if (item.isBlock()) return true;
+                for (DockItem item : pages.get(page)) if (item.isBlock()) count++;
             }
         }
-        return false;
+        return count;
     }
 
     @NonNull

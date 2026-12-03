@@ -969,6 +969,21 @@ public class DockEditorControllerTest {
         assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
     }
 
+    @Test
+    public void aHiddenBlockAlreadyThereDoesNotLetAnotherHide() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        DockRow block = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2)));
+        DockRow hidden = row(DockRow.Show.ALWAYS, false, key("esc", 0))
+            .withPage(1, Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2)));
+        storeTerminal(wide, block, hidden);
+        controller.open();
+        DockLayouts before = stored;
+        assertFalse(controller.move(DockEdit.Spot.of(1, 0, 0), new DockEditorGestures.Drop(0, 1, 5)));
+        assertEquals(before, stored);
+        assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
+    }
+
     private void storeBlockAndButtonRow() {
         DockRow row = DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2)))
