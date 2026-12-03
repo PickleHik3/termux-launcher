@@ -87,6 +87,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Widget numerals | `home.numerals` | sans, mono | sans | Whether Home's clock and widgets draw their numbers in a sans or a monospaced face. |
 | AI page | `home.ai_page` | false, true | false | Adds the Assistant as a page to the left of your first Home page. |
 | Monochrome icons | `home.monochrome_icons` | false, true | false | Draws every app icon in grey. |
+| App search prefix | `drawer.search_prefix` | any characters; the first one starts the search | % | Type this character in the terminal to start app search. |
 | Use Terl as | `home.use_as` | home, terminal | home | Whether Terl is your home screen with Home pages, or a terminal that opens on its windows. |
 
 ## Keys

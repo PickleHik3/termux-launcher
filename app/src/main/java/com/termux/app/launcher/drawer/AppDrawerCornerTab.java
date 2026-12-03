@@ -49,11 +49,11 @@ final class AppDrawerCornerTab {
         /** The Edit button ran: enter edit mode. */
         void enterEdit();
 
-        /** Whether the category tiles have a stored order Reset order could clear. */
-        boolean hasCustomCategoryOrder();
-
-        /** Reset order ran: clear the stored order, refresh the tiles and leave edit mode. */
-        void resetCategoryOrder();
+        /**
+         * Reset order, or null when the tiles have no stored order to put back. Running it clears
+         * the order, refreshes the tiles and leaves edit mode.
+         */
+        @androidx.annotation.Nullable Runnable categoryOrderReset();
 
         /** The tick ran: leave edit mode. */
         void leaveEdit();
@@ -223,7 +223,7 @@ final class AppDrawerCornerTab {
     private void applyButtons(@NonNull PaneControlsView tab) {
         int[] ids = AppDrawerCornerTabButtons.ids(mHost.editModel(), mHost.viewType(),
             mHost.section(), AppDrawerCornerTabButtons.EDIT_BUTTON_SHIPPED,
-            mHost.hasCustomCategoryOrder());
+            mHost.categoryOrderReset() != null);
         java.util.ArrayList<PaneControlsView.Action> actions = new java.util.ArrayList<>(ids.length);
         android.content.Context context = tab.getContext();
         for (int id : ids) {
@@ -325,7 +325,8 @@ final class AppDrawerCornerTab {
                 break;
             }
             case AppDrawerCornerTabButtons.RESET_ORDER:
-                mHost.resetCategoryOrder();
+                Runnable reset = mHost.categoryOrderReset();
+                if (reset != null) reset.run();
                 break;
             case AppDrawerCornerTabButtons.TICK:
                 mHost.leaveEdit();

@@ -213,6 +213,19 @@ final class TerlSettingRows {
                 EditTextPreference text = new EditTextPreference(context);
                 text.setSummary(declaration.summary);
                 text.setDialogTitle(declaration.title);
+                // The setting may keep something other than what was typed (a blank entry is
+                // stored as the default): once the entry is saved, the row reads it back.
+                text.setOnPreferenceChangeListener((preference, value) -> {
+                    EditTextPreference field = (EditTextPreference) preference;
+                    new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                        androidx.preference.PreferenceDataStore store =
+                            field.getPreferenceDataStore();
+                        if (store == null) return;
+                        String stored = store.getString(field.getKey(), declaration.defaultValue());
+                        if (stored != null && !stored.equals(field.getText())) field.setText(stored);
+                    });
+                    return true;
+                });
                 row = text;
                 break;
             }

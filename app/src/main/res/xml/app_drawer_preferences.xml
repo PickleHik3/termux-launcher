@@ -39,6 +39,12 @@
         app:entryValues="@array/app_launcher_drawer_az_side_values" />
 
     <SwitchPreferenceCompat
+        app:key="app_launcher_drawer_search_on_open"
+        app:title="@string/settings_app_drawer_search_on_open_title"
+        app:summary="@string/settings_app_drawer_search_on_open_summary"
+        android:defaultValue="false" />
+
+    <SwitchPreferenceCompat
         app:key="app_launcher_drawer_search_android_keyboard"
         app:title="@string/settings_app_drawer_search_android_keyboard_title"
         app:summary="@string/settings_app_drawer_search_android_keyboard_summary"

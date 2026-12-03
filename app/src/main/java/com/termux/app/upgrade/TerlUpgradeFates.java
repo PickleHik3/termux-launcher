@@ -198,6 +198,9 @@ public final class TerlUpgradeFates {
         }
         m.put(LeaderChordSettingAdapter.KEY, Fate.CARRY);
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.KEY, Fate.CARRY);
+        // The drawer's Remember position and Start in the lower half went with their code.
+        m.put("app_launcher_drawer_remember_position", Fate.DROP);
+        m.put("app_launcher_drawer_lower_start", Fate.DROP);
         // The control bar's own margin retired into the one Margin, the windows' Gap (#499).
         m.put(TERMUX_APP.KEY_TERL_BAR_MARGIN, Fate.DROP);
         // Live blur answers through its adapter now (its default follows the phone); a choice the

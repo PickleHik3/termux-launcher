@@ -294,12 +294,9 @@ public final class AppDrawerContentView extends FrameLayout
                 AppDrawerContentView.this.enterEdit(AppDrawerEditModel.Entry.CORNER_BUTTON);
             }
 
-            @Override public boolean hasCustomCategoryOrder() {
-                return !mCategoryOrderStore.read().isEmpty();
-            }
-
-            @Override public void resetCategoryOrder() {
-                AppDrawerContentView.this.resetCategoryOrder();
+            @Nullable @Override public Runnable categoryOrderReset() {
+                return mCategoryOrderStore.read().isEmpty()
+                    ? null : AppDrawerContentView.this::resetCategoryOrder;
             }
 
             @Override public void leaveEdit() {
