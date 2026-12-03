@@ -265,30 +265,35 @@ public final class DisplayTouchpad {
     }
 
     /**
-     * Put up the keyboard the touchpad borrows its frame from. Nobody asked for a keyboard here,
-     * so the visibility listener is held off: this must not read as the user pinning one.
+     * Put up the keyboard the touchpad borrows its frame from, as mouse mode's own
+     * ({@link com.termux.app.terminal.inappkeyboard.KeyboardOwner.Raiser#MOUSE_MODE}). Nobody asked
+     * for a keyboard here, so the visibility listener is held off: this must not read as the user
+     * pinning one.
      */
     public void raiseDisplayFrameKeyboard() {
-        if (mHost.inAppKeyboard() == null) return;
+        TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
+        if (keyboard == null) return;
         mRaisingDisplayFrameKeyboard = true;
         try {
-            mHost.inAppKeyboard().show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .ShowReason.KEYBOARD_ACTION);
+            keyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.MOUSE_MODE_RAISED,
+                TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         } finally {
             mRaisingDisplayFrameKeyboard = false;
         }
     }
 
     /**
-     * Take down the keyboard the touchpad had raised for its frame, now that the pad is gone.
-     * Nobody asked for a keyboard to go here either, so the visibility listener is held off.
+     * The touchpad let its frame go: what mouse mode raised for it goes down, and only that (a
+     * keyboard you had up before mouse mode, or claimed since, stays; the owner decides, parked or
+     * not). Nobody asked for a keyboard to go here either, so the visibility listener is held off.
      */
     public void lowerDisplayFrameKeyboard() {
-        if (mHost.inAppKeyboard() == null || !mHost.inAppKeyboard().isVisible()) return;
+        TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
+        if (keyboard == null) return;
         mRaisingDisplayFrameKeyboard = true;
         try {
-            mHost.inAppKeyboard().hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .HideReason.KEYBOARD_ACTION);
+            keyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.MOUSE_MODE_ENDED,
+                TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION, TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
         } finally {
             mRaisingDisplayFrameKeyboard = false;
         }
