@@ -3553,10 +3553,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         private void applyRim() {
             int colour = focusRimColour();
+            // A Linux app that is opaque covers the glass: the lamp could not be seen through it.
+            int covers = mGround == GROUND_LINUX ? mLinuxOpacity : 0;
             float light = mInFloat ? 0f
-                : FocusRim.underLight(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity());
+                : FocusRim.underLight(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers);
             boolean draws = com.termux.app.chrome.UnderLight.apply(getBackground(), colour, light) && !mInFloat;
-            float rim = FocusRim.rimStrength(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), draws);
+            float rim = FocusRim.rimStrength(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers, draws);
             mRimLaid = true;
             mRim.setCue(colour, rim);
             // A drag's preview wears its own rim (the laid-out one is hidden): it follows the cue too.

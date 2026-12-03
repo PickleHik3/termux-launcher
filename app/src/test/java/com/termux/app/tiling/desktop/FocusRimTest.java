@@ -50,4 +50,11 @@ public class FocusRimTest {
         assertEquals("lone, Rim off", 0f, FocusRim.rimStrength(true, false, false, 30, false), 0f);
         assertEquals("unfocused", 0f, FocusRim.rimStrength(false, true, true, 100, false), 0f);
     }
+
+    @Test public void anOpaqueContentKeepsTheRimOverALitGlass() {
+        assertEquals(1f, FocusRim.rimStrength(true, true, true, 30, 100, true), 0f);
+        assertEquals(0f, FocusRim.rimStrength(true, true, true, 30, 60, true), 0f);
+        assertEquals(0f, FocusRim.underLight(true, true, true, 30, 100), 0f);
+        assertEquals(1f, FocusRim.underLight(true, true, true, 30, 60), 0f);
+    }
 }

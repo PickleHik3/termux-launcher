@@ -38,7 +38,17 @@ public final class FocusRim {
      * the window's Opacity ({@code opacityPercent}) leaves no glass to see it through.
      */
     public static float underLight(boolean focused, boolean crowded, boolean rimOn, int opacityPercent) {
-        return opacityPercent >= 100 ? 0f : cueStrength(focused, crowded, rimOn);
+        return underLight(focused, crowded, rimOn, opacityPercent, 0);
+    }
+
+    /**
+     * As {@link #underLight(boolean, boolean, boolean, int)}, and nothing where the window's content
+     * ({@code contentOpacityPercent}: an opaque Linux app, 0 for content that shows its glass)
+     * covers the glass, so the lamp could not be seen.
+     */
+    public static float underLight(boolean focused, boolean crowded, boolean rimOn, int opacityPercent,
+                                   int contentOpacityPercent) {
+        return opacityPercent >= 100 || contentOpacityPercent >= 100 ? 0f : cueStrength(focused, crowded, rimOn);
     }
 
     /**
@@ -48,7 +58,16 @@ public final class FocusRim {
      */
     public static float rimStrength(boolean focused, boolean crowded, boolean rimOn, int opacityPercent,
                                     boolean glassLights) {
-        if (opacityPercent < 100 && glassLights) return 0f;
+        return rimStrength(focused, crowded, rimOn, opacityPercent, 0, glassLights);
+    }
+
+    /**
+     * As {@link #rimStrength(boolean, boolean, boolean, int, boolean)}, and the rim stays where the
+     * content ({@code contentOpacityPercent}) is opaque over the glass: an opaque Linux window.
+     */
+    public static float rimStrength(boolean focused, boolean crowded, boolean rimOn, int opacityPercent,
+                                    int contentOpacityPercent, boolean glassLights) {
+        if (opacityPercent < 100 && contentOpacityPercent < 100 && glassLights) return 0f;
         return cueStrength(focused, crowded, rimOn);
     }
 }

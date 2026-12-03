@@ -695,6 +695,30 @@ public class TilingDesktopTest {
         assertEquals("a swap to a plain frame brings the rim back", 1f, focused.rimCueNow(), 0f);
     }
 
+    /** An opaque Linux app covers its glass: the rim stays; lowering its opacity gives way to the lamp. */
+    @Test public void opaqueLinuxTileKeepsFocusRim() {
+        TilingDesktop desktop = start();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        view.setLook(glassLook(true));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView.WindowFrame focused = null;
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) {
+            TilingDesktopView.WindowFrame f = view.frameOf(window.id());
+            if (f.underLightNow() > 0f) focused = f;
+        }
+        assertNotNull(focused);
+        focused.setLinuxOpacity(100);
+        assertEquals("an opaque Linux app covers the glass: the rim stays", 1f, focused.rimCueNow(), 0f);
+        assertEquals("and no lamp is lit under it", 0f, focused.underLightNow(), 0f);
+        focused.setLinuxOpacity(60);
+        assertEquals("a see-through one lets the lamp show: no rim", 0f, focused.rimCueNow(), 0f);
+        assertEquals(1f, focused.underLightNow(), 0f);
+        focused.setLinuxOpacity(100);
+        assertEquals("and back", 1f, focused.rimCueNow(), 0f);
+    }
+
     /** A drag's preview rim follows a glass swap while the drag is on, both ways. */
     @Test public void dragRimFollowsGlassSwaps() {
         TilingDesktop desktop = start();
