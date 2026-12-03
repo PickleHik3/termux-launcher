@@ -39908,6 +39908,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // reach over its room.
         host.addView(mControlBar.handleView(), host.indexOfChild(bottomStack),
             mControlBarLayout.handleParams());
+        // The folded tabs' pills (a row-form bar's): floating glass above the bar, riding with it.
+        host.addView(mControlBar.foldRowView(), host.indexOfChild(bottomStack),
+            mControlBarLayout.foldRowParams());
         // The keyboard pill (ADR 0048 §6): in the gap under the bar, riding with it.
         host.addView(mControlBar.keyboardPillView(), host.indexOfChild(bottomStack),
             mControlBarLayout.keyboardPillParams());

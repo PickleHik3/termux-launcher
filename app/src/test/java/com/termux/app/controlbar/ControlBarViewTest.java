@@ -60,6 +60,7 @@ public class ControlBarViewTest {
                                                 @androidx.annotation.Nullable ReadingKind glyph) {
                 heard.add("reading held" + (cell.isEmpty() ? " empty" : ""));
             }
+            @Override public void onFoldTab(long windowId) { heard.add("fold " + windowId); }
             @Override public void onPlaceHeld() { heard.add("place held"); }
             @Override public void onBarHeld() { heard.add("bar held"); }
             @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
@@ -476,20 +477,182 @@ public class ControlBarViewTest {
     }
 
     @Test public void theFoldedTabsAreRoundedConcentricWithAFloatingBar() {
-        view.setForm(ControlBarForm.ONE_ROW);
+        view.setForm(ControlBarForm.RAIL);
         view.setCornerRadiusPx(26f);
         view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
             new ControlBarFront.Window(3, WindowKind.SHELL)), 1).withFoldTabs(Arrays.asList(
                 new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
                 new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE)))));
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 52);
+        view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 52, 388);
         float[] tab = view.foldTabCornerPx();
         assertTrue("a tab was placed", tab[1] > 0f);
         assertTrue("the tabs are rounded: " + tab[0], tab[0] > 0f);
         assertEquals(com.termux.app.chrome.ConcentricCorner.radiusPx(26f, 6f, tab[1], 1f), tab[0], 0.01f);
+    }
+
+    @Test public void aRowBarFloatsItsFoldedTabsAboveItAndARailKeepsThemInline() {
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE))));
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(folded);
+        assertTrue("a row floats them above", view.foldRowPx() > 0);
+        assertEquals("the pills' row shows", android.view.View.VISIBLE, view.foldRow().getVisibility());
+        view.setForm(ControlBarForm.RAIL);
+        assertEquals("a rail keeps them in the bar", 0, view.foldRowPx());
+    }
+
+    @Test public void theOpenPaletteStandsAboveTheFoldedTabsPills() {
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE))));
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(folded);
+        assertTrue(view.foldRowPx() > 0);
+        assertEquals("shut: nothing to clear", 0, view.paletteClearPx());
+        view.setPaletteHeightPx(200f);
+        assertEquals("open: the pills' room", view.foldRowPx(), view.paletteClearPx());
+    }
+
+    private ControlBarRows foldedRows(long... ids) {
+        List<ControlBarFront.Window> windows = new ArrayList<>();
+        List<ControlBarFront.FoldTab> tabs = new ArrayList<>();
+        windows.add(new ControlBarFront.Window(1, WindowKind.SHELL));
+        for (long id : ids) {
+            windows.add(new ControlBarFront.Window(id, WindowKind.SHELL));
+            tabs.add(new ControlBarFront.FoldTab(id, (int) id, WindowKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE));
+        }
+        return ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, windows, 1).withFoldTabs(tabs));
+    }
+
+    @Test public void closingPaletteKeepsFoldClearanceWhileItsOutlineStands() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2));
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 52);
+        view.setPaletteHeightPx(200f);
+        view.setPaletteHeightPx(0f);
+        assertTrue("the outline still stands above the row", view.paletteDrawnPx() > 0f
+            || view.paletteClearPx() == 0);
+        if (view.paletteDrawnPx() > 0f) {
+            assertEquals("still clear of the pills while drawn", view.foldRowPx(), view.paletteClearPx());
+        }
+    }
+
+    @Test public void drawerOcclusionHidesThePillsButKeepsTheirRoom() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2));
+        int room = view.foldRowPx();
+        assertTrue(room > 0);
+        view.setVisibility(View.INVISIBLE);
+        assertEquals("room unchanged", room, view.foldRowPx());
+        assertEquals(View.INVISIBLE, view.foldRow().getVisibility());
+        view.setVisibility(View.VISIBLE);
+        assertEquals(room, view.foldRowPx());
+        assertEquals(View.VISIBLE, view.foldRow().getVisibility());
+    }
+
+    @Test public void reinkingInvalidatesTheFoldPills() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2));
+        org.robolectric.shadows.ShadowView shadow = org.robolectric.Shadows.shadowOf(view.foldRow());
+        shadow.clearWasInvalidated();
+        view.setInks(0xFF123456, 0xFFABCDEF);
+        assertTrue(shadow.wasInvalidated());
+    }
+
+    @Test public void aPressedPillWhoseSlotWasReboundActivatesNothing() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2, 3));
+        FoldTabRowView mine = view.foldRow();
+        heard.clear();
+        List<ControlBarFront.FoldTab> a = new ArrayList<>(Arrays.asList(
+            new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+            new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE)));
+        mine.setTabs(a, 28f, 4f);
+        mine.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        mine.layout(0, 0, 388, 28);
+        mine.rebuild();
+        View first = mine.pills().get(0);
+        long t = SystemClock.uptimeMillis();
+        first.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
+        // Window 2 closes between down and up: the slot now holds window 3.
+        mine.setTabs(Arrays.asList(a.get(1)), 28f, 4f);
+        mine.rebuild();
+        // The release's click (a detached view posts it, so it is performed here).
+        first.performClick();
+        assertTrue("nothing activated: " + heard, heard.isEmpty());
+        first.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
+        first.performClick();
+        assertEquals("a steady press still activates its window", Arrays.asList("fold 3"), heard);
+    }
+
+    @Test public void aCancelledTouchDoesNotRejectALaterAssistiveClick() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2, 3));
+        FoldTabRowView row = view.foldRow();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        row.rebuild();
+        View first = row.pills().get(0);
+        heard.clear();
+        long t = SystemClock.uptimeMillis();
+        first.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
+        view.setRows(foldedRows(3));
+        row.rebuild();
+        first.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, 1f, 1f, 0));
+        first.performClick();
+        assertEquals(Arrays.asList("fold 3"), heard);
+    }
+
+    @Test public void ridingTheRowDrawsItsPillsAgain() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2));
+        FoldTabRowView row = view.foldRow();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        row.rebuild();
+        org.robolectric.shadows.ShadowView shadow = org.robolectric.Shadows.shadowOf(row.pills().get(0));
+        shadow.clearWasInvalidated();
+        view.setTranslationY(-30f);
+        assertTrue(shadow.wasInvalidated());
+    }
+
+    @Test public void oneLayoutPassDressesEachChangedPillOnce() {
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
+            new ControlBarFront.Window(3, WindowKind.SHELL)), 1).withFoldTabs(Arrays.asList(
+                new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE))));
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(folded);
+        FoldTabRowView row = view.foldRow();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        row.rebuild();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        assertEquals(2, row.pills().size());
+        final int[] cuts = {0};
+        FoldTabRowView.Glass glass = (radius, pill) -> {
+            cuts[0]++;
+            return new android.graphics.drawable.ColorDrawable(0x33FFFFFF);
+        };
+        assertEquals(2, row.dressPills(glass, false));
+        assertEquals("unchanged pills are not cut again", 0, row.dressPills(glass, false));
+        assertEquals(2, cuts[0]);
     }
 
     @Test public void aWorkspacesOneRowHoldsTheCapsuleWithItsPipsTheToolsNavigationAndSearch() {

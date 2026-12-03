@@ -36,7 +36,7 @@ public final class FoldTabs {
         public final int shown;
         public final int hidden;
 
-        Window(int first, int shown, int hidden) {
+        public Window(int first, int shown, int hidden) {
             this.first = first;
             this.shown = shown;
             this.hidden = hidden;
