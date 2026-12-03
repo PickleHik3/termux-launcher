@@ -135,6 +135,8 @@ final class DockEditorSheet extends CoordinatorLayout {
 
         TextInputLayout searchLayout = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputFilledStyle);
+        // A plain hint: shown while empty, gone while there is text, back when cleared. No floating label.
+        searchLayout.setHintEnabled(false);
         mSearch = new com.google.android.material.textfield.TextInputEditText(searchLayout.getContext());
         mSearch.setSingleLine(true);
         mSearch.setHint(R.string.dock_editor_search);
@@ -244,6 +246,9 @@ final class DockEditorSheet extends CoordinatorLayout {
         params.bottomMargin = bottom;
         setLayoutParams(params);
     }
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull View card() { return mSheet; }
 
     @androidx.annotation.VisibleForTesting
     int imeOverlap() {

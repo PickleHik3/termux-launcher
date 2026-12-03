@@ -197,15 +197,18 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             mInsetBottom = bars.bottom;
             mInsetLeft = bars.left;
             mInsetRight = bars.right;
-            // The system keyboard's reach into the sheet: the search field's results stay above it.
-            getLocationInWindow(mAt);
-            mSheet.setImeOverlap(DockEditorSheet.imeOverlapPx(
-                insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()),
-                insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom,
-                getRootView().getHeight(), mAt[1] + getHeight()));
+            applyIme(insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()),
+                insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom);
             refresh();
             return insets;
         });
+    }
+
+    /** The system keyboard's reach into the sheet: its card stands above the keyboard, the results between. */
+    private void applyIme(boolean visible, int imeBottomPx) {
+        getLocationInWindow(mAt);
+        mSheet.setImeOverlap(DockEditorSheet.imeOverlapPx(visible, imeBottomPx, getRootView().getHeight(),
+            mAt[1] + getHeight()));
     }
 
     @NonNull
