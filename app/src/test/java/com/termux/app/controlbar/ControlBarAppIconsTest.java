@@ -1,0 +1,185 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.ComponentCallbacks2;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.desktop.TilingDesktop;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * App buttons' icons (ADR 0051; review P2s): read once the apps' catalogue has loaded, read again
+ * when the artwork changes, held only for the App buttons placed now and given back on a trim.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
+public class ControlBarAppIconsTest {
+
+    private static final String MAIL = "org.example.mail";
+
+    private Activity activity;
+    private ControlBar bar;
+    private boolean loaded;
+    @Nullable private Bitmap artwork;
+    private final List<Runnable> waiting = new ArrayList<>();
+    private int asked;
+
+    @Before public void setUp() {
+        activity = Robolectric.buildActivity(Activity.class).setup().get();
+        bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        artwork = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+        bar.setAppIcons(this::icon, work -> {
+            asked++;
+            if (loaded) work.run();
+            else waiting.add(work);
+        });
+    }
+
+    /** The icon store: nothing until the catalogue has loaded (a cold start with no pins). */
+    @Nullable
+    private Drawable icon(@NonNull String packageName) {
+        if (!loaded || !MAIL.equals(packageName) || artwork == null) return null;
+        return new BitmapDrawable(activity.getResources(), artwork);
+    }
+
+    /** Home's shipped rows and a row holding one App button, shown in {@code show}. */
+    private void showAppRow(@NonNull DockRow.Show show) {
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        rows.add(DockRow.of(show, true, Collections.singletonList(
+            DockItem.button(DockButton.of(DockAct.app(MAIL)), 0))));
+        bar.onFrontChanged();
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
+        lay();
+    }
+
+    private void lay() {
+        View view = bar.view();
+        int height = ((ControlBarView) view).morphBoundsPx();
+        assertTrue("the bar has a room: " + height, height > 0);
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, height);
+        ShadowLooper.idleMainLooper();
+    }
+
+    @Nullable
+    private Drawable held() {
+        return ((ControlBarView) bar.view()).buttonArt().icon(MAIL);
+    }
+
+    @Test
+    public void appButtonRefreshesAfterCatalogueLoad() {
+        showAppRow(DockRow.Show.ALWAYS);
+        assertEquals(1, ((ControlBarView) bar.view()).mButtonItems.size());
+        // Cold start, no pins: the catalogue is not loaded, so the button asks for it, once.
+        assertNull(held());
+        assertEquals(1, asked);
+        lay();
+        assertEquals("asked once per set", 1, asked);
+
+        // The scan lands: the icon is read with no layout change in between.
+        loaded = true;
+        for (Runnable work : new ArrayList<>(waiting)) work.run();
+        Drawable first = held();
+        assertNotNull(first);
+        assertSame(artwork, ((BitmapDrawable) first).getBitmap());
+
+        // The artwork is invalidated (an icon pack): the new artwork replaces it.
+        Bitmap next = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+        artwork = next;
+        bar.refreshButtonIcons();
+        assertSame(next, ((BitmapDrawable) held()).getBitmap());
+    }
+
+    @Test
+    public void trimReleasesButtonArtwork() {
+        loaded = true;
+        showAppRow(DockRow.Show.ALWAYS);
+        assertNotNull(held());
+
+        // Pressure while the Dock is on screen keeps what it draws; the UI hidden gives it back.
+        bar.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+        assertNotNull(held());
+        bar.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+        assertTrue(((ControlBarView) bar.view()).buttonArt().icons().isEmpty());
+        // Back on screen, the icon is read again from the store.
+        bar.view().dispatchWindowVisibilityChanged(View.VISIBLE);
+        assertNotNull(held());
+
+        // A row not shown in the keyboard state keeps no icon: only placed buttons hold one.
+        showAppRow(DockRow.Show.KEYBOARD_DOWN);
+        assertNotNull(held());
+        bar.setTyping(true);
+        lay();
+        assertTrue(((ControlBarView) bar.view()).buttonArt().icons().isEmpty());
+        bar.setTyping(false);
+        lay();
+        assertNotNull(held());
+    }
+
+    private static final class FakeDesktop implements ControlBar.Desktop {
+        @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
+        @NonNull @Override public Place front() { return Place.home(0); }
+        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
+        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
+        @Override public long frontFocusedWindowId() { return -1; }
+        @Override public boolean focusWindow(long windowId) { return true; }
+        @Override public void split() { }
+        @Override public void newTerminal() { }
+        @Override public boolean toggleFrontKeyboard() { return false; }
+        @Override public boolean toggleFrontMouseMode() { return false; }
+        @Override public boolean frontFullScreen() { return false; }
+        @Override public boolean setFrontFullScreen(boolean value) { return false; }
+    }
+
+    private static final class FakeHost implements ControlBar.Host {
+        @Override public int homePageCount() { return 1; }
+        @Override public int homePageInFront() { return 0; }
+        @Override public void showHomePage(int page) { }
+        @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return Collections.emptyList(); }
+        @Override public void openPinnedApp(int index) { }
+        @Override public void holdPinnedApp(int index, @NonNull View anchor) { }
+        @Override public void openSearch() { }
+        @Override public void openDrawer() { }
+        @Override public void openOverview() { }
+        @Override public boolean drawerToolShown() { return false; }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+        @Override public float cornerRadiusPx() { return 0f; }
+        @Override public int ink() { return 0xFFFFFFFF; }
+        @Override public int accent() { return 0xFF00FF00; }
+    }
+}

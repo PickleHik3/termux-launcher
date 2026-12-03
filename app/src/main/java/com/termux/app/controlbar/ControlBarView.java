@@ -777,6 +777,9 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
         mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
+        mButtonArt = new DockButtonArt(context.getResources(), () -> {
+            if (!mButtonItems.isEmpty()) invalidate();
+        });
         mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb, mAiMark);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
@@ -1123,8 +1126,11 @@ public final class ControlBarView extends View {
     /** Ctrl, Alt, Shift and Fn as they stand, in {@code DockAct.MODIFIERS}' order; null at rest. */
     @NonNull private final DockButtonLook.State[] mModifierLooks =
         new DockButtonLook.State[com.termux.app.controlbar.dock.DockAct.MODIFIERS.size()];
-    /** App buttons' icons by package, from the launcher's icon store. */
-    @NonNull private final Map<String, Drawable> mButtonIcons = new java.util.HashMap<>();
+    /** App buttons' icons, for the App buttons placed now only, given back on a trim. */
+    @NonNull private final DockButtonArt mButtonArt;
+    /** Reads the App buttons' icons after a placing changed them, out of the layout pass. */
+    @NonNull private final Runnable mResolveButtonArt = this::resolveButtonArt;
+    @NonNull private final android.os.Handler mMainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     /**
      * The buttons shown and their targets (their whole cells, the row's full height), in the
      * room's coordinates and in step: what a touch on a button row is hit-tested against.
@@ -1190,11 +1196,25 @@ public final class ControlBarView extends View {
         if (!mButtonItems.isEmpty()) invalidate();
     }
 
-    /** App buttons' icons by package; the view owns these instances. Redraws only. */
-    void setButtonIcons(@NonNull Map<String, Drawable> icons) {
-        mButtonIcons.clear();
-        mButtonIcons.putAll(icons);
-        if (!mButtonItems.isEmpty()) invalidate();
+    /** Where App buttons' icons come from and the catalogue they resolve against. */
+    void setButtonArtSource(@Nullable DockButtonArt.Source source, @Nullable DockButtonArt.Catalogue catalogue) {
+        mButtonArt.setSource(source, catalogue);
+    }
+
+    /** The launcher's artwork changed: App buttons' icons are read again. */
+    void refreshButtonArt() {
+        mButtonArt.refresh();
+    }
+
+    /** Memory is short: App buttons' icons are given back at the levels {@link DockButtonArt} says. */
+    void trimButtonArt(int level) {
+        mButtonArt.trim(level);
+    }
+
+    /** App buttons' icons as held now, for tests. */
+    @NonNull
+    DockButtonArt buttonArt() {
+        return mButtonArt;
     }
 
     /**
@@ -2087,6 +2107,7 @@ public final class ControlBarView extends View {
     /** Places every cell for the rows, the pinned apps and the size. */
     private void place() {
         placeCells();
+        wantButtonArt();
         mAccess.invalidateRoot();
     }
 
@@ -2900,7 +2921,7 @@ public final class ControlBarView extends View {
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
-            mWindowInFront, mButtonIcons);
+            mWindowInFront, mButtonArt.icons());
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3571,6 +3592,27 @@ public final class ControlBarView extends View {
     private boolean badgeHoldable() {
         ControlBarRows rows = mRows;
         return rows != null && !rows.home && !mBadge.isEmpty();
+    }
+
+    /**
+     * The App buttons placed changed: their icons are read once the placing is over (never inside
+     * a layout pass). A rail, or no rows shown, wants none: what was held goes.
+     */
+    private void wantButtonArt() {
+        if (!mButtonArt.want(mButtonItems)) return;
+        mMainHandler.removeCallbacks(mResolveButtonArt);
+        mMainHandler.post(mResolveButtonArt);
+    }
+
+    private void resolveButtonArt() {
+        mButtonArt.resolve();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        // Icons given back on a trim while the launcher was away are read again on its return.
+        if (visibility == VISIBLE) mButtonArt.shown();
     }
 
     @Override

@@ -12599,6 +12599,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mLiveBackdrop != null) mLiveBackdrop.trimPages(level);
         // A Linux window on its own layer goes back to its TextureView; the layer's buffers go.
         if (mLinuxWindows != null) mLinuxWindows.onTrimMemory();
+        // The Dock's App buttons give their icons back to the icon store's budget once hidden.
+        if (mControlBar != null) mControlBar.onTrimMemory(level);
         // Live window residency (section 4.8): views beyond the adjacent ring, and from
         // RUNNING_LOW every place but the one in front, let go; the shells keep running.
         if (mTilingDesktop != null) {
@@ -40390,7 +40392,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.launcher.data.LauncherConfigRepository.getInstance(this)
             .addListener(mControlBarPinnedListener);
         mControlBarArtworkListener = () -> mArrangementAutosaveHandler.post(() -> {
-            if (mControlBar != null) mControlBar.refreshPinnedApps();
+            if (mControlBar == null) return;
+            mControlBar.refreshPinnedApps();
+            mControlBar.refreshButtonIcons();
         });
         com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this)
             .addIconArtworkListener(mControlBarArtworkListener);
@@ -40417,7 +40421,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
             com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
             return entry == null ? null : provider.icons().artwork(entry);
-        });
+        }, apps::warmAsync);
         mControlBar.setDockLayouts(dockLayouts.current());
         mControlBar.setModifiers(mExtraKeyModifiers);
         // The reading slot builds on v1's sources and keeps the one sampler running only while it

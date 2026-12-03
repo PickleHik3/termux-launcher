@@ -972,13 +972,28 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         @Nullable Drawable icon(@NonNull String packageName);
     }
 
-    @Nullable private AppIcons mAppIcons;
+    /**
+     * Where App buttons' icons come from, and the apps' catalogue they resolve against: an icon
+     * that does not resolve yet (a cold start with no pins has not loaded it) is read again once
+     * {@code catalogue} has loaded. The icons are read again now.
+     */
+    public void setAppIcons(@Nullable AppIcons icons, @Nullable CatalogueLoad catalogue) {
+        mView.setButtonArtSource(icons == null ? null : icons::icon,
+            catalogue == null ? null : catalogue::whenLoaded);
+    }
 
-    /** Where App buttons' icons come from; the rows are drawn again with them. */
-    public void setAppIcons(@Nullable AppIcons icons) {
-        mAppIcons = icons;
-        DockButtonRows rows = mView.buttonRows();
-        if (rows != DockButtonRows.NONE) mView.setButtonIcons(buttonIcons(rows));
+    /** The launcher's icon artwork changed (an icon pack, an app updated): App buttons read theirs again. */
+    public void refreshButtonIcons() {
+        mView.refreshButtonArt();
+    }
+
+    /**
+     * Memory is short at {@code level} ({@code ComponentCallbacks2}): the App buttons' icons are
+     * given back from the UI hidden on, leaving their pixels to the icon store's budget, and read
+     * again when the Dock is shown.
+     */
+    public void onTrimMemory(int level) {
+        mView.trimButtonArt(level);
     }
 
     /** The Dock layouts as last fed; null until the store is read (the shipped Dock stands). */
@@ -1045,29 +1060,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         DockButtonRows rows = DockButtonRows.of(layout);
         if (rows.equals(mView.buttonRows())) return;
-        mView.setButtonIcons(buttonIcons(rows));
+        // The App buttons' icons follow what the view places (DockButtonArt).
         mView.setButtonRows(rows);
-    }
-
-    /** An own icon per App button's package, from the launcher's icon store. */
-    @NonNull
-    private java.util.Map<String, Drawable> buttonIcons(@NonNull DockButtonRows rows) {
-        java.util.Map<String, Drawable> icons = new java.util.HashMap<>();
-        for (boolean typing : new boolean[] {false, true}) {
-            List<DockRow> shown = new ArrayList<>(rows.above(typing));
-            shown.addAll(rows.below(typing));
-            for (DockRow row : shown) {
-                for (DockItem item : row.itemsOf(0)) {
-                    if (item.isBlock() || item.button().tap().kind() != DockAct.Kind.APP) continue;
-                    String pkg = item.button().tap().packageName();
-                    if (icons.containsKey(pkg)) continue;
-                    Drawable icon = mAppIcons == null ? null : mAppIcons.icon(pkg);
-                    Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
-                    if (icon != null) icons.put(pkg, state != null ? state.newDrawable(mView.getResources()) : icon);
-                }
-            }
-        }
-        return icons;
     }
 
     /** The tools each place holds changed (or were read): the rows are read again. */
