@@ -205,9 +205,15 @@ public final class DockLayoutStore {
      */
     @Nullable
     public synchronized String update(@NonNull DockLayouts layouts) {
+        refresh();
+        return store(layouts);
+    }
+
+    /** Stores {@code layouts} over the lines held now; the caller holds the lock and has refreshed. */
+    @Nullable
+    private String store(@NonNull DockLayouts layouts) {
         DockLimits.Problem problem = DockLimits.check(layouts);
         if (problem.isProblem()) return problem.message();
-        refresh();
         DockLayouts shipped = shippedLayouts();
         Map<String, String> all = DockLayoutText.format(layouts, DockNames.INSTANCE);
         Map<String, String> next = new LinkedHashMap<>();
@@ -241,7 +247,8 @@ public final class DockLayoutStore {
             String reason = e.getMessage();
             return reason == null || reason.isEmpty() ? "The layouts cannot be stored." : reason;
         }
-        return next == current ? null : update(next);
+        // One refresh and one read of the stored lines for the whole rewrite.
+        return next == current ? null : store(next);
     }
 
     /**
