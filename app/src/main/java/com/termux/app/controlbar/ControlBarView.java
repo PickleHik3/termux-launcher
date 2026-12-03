@@ -3088,7 +3088,7 @@ public final class ControlBarView extends View {
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
-            mKeyTarget, mButtonArt.icons(), mButtonPressed);
+            mKeyTarget, mButtonArt, mButtonPressed);
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
