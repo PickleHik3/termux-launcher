@@ -353,7 +353,7 @@ public class ControlBarStackDrawnTest {
     }
 
     /**
-     * Show the control bar in the drawer off (the default): while the drawer is on screen the bar
+     * While the drawer is on screen the bar
      * stands under its sheet, keeping its layout (the sheet grows from its place, its ride goes
      * on) and drawing nothing; then it is back as it was.
      */

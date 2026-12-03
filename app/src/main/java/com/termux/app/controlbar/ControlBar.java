@@ -1009,7 +1009,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             || (mFullScreenHost != null && mFullScreenHost.surfaceOpen());
     }
 
-    /** The open drawer's sheet stands over the bar's place ({@link DrawerBar#underSheet}). */
+    /** The open drawer's sheet stands over the bar's place. */
     private boolean mUnderSheet;
 
     /**
