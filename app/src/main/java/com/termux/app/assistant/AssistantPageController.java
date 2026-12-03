@@ -547,7 +547,11 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         chatsView.setVisibility(View.VISIBLE);
         chatsView.setTranslationX(-width);
         chatsView.setAlpha(0f);
-        chatsView.animate().translationX(0f).alpha(1f).setDuration(220L)
+        // The chat moves out as far as the list moves in, on the same curve: the two headers stand
+        // side by side and only one title is ever over the other's place.
+        chatView.animate().translationX(width).setDuration(CHATS_SLIDE_MS)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        chatsView.animate().translationX(0f).alpha(1f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
                 if (chatsOpen) chatView.setVisibility(View.INVISIBLE);
             }).start();
@@ -558,11 +562,16 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         chatsOpen = false;
         chatView.setVisibility(View.VISIBLE);
         int width = Math.max(page.getWidth(), 1);
-        chatsView.animate().translationX(-width).alpha(0f).setDuration(220L)
+        chatView.animate().translationX(0f).setDuration(CHATS_SLIDE_MS)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        chatsView.animate().translationX(-width).alpha(0f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
                 if (!chatsOpen) chatsView.setVisibility(View.GONE);
             }).start();
     }
+
+    /** The Chats list's slide over the chat, and the chat's out from under it, ms. */
+    static final long CHATS_SLIDE_MS = 220L;
 
     @Override
     public void onBack() {
