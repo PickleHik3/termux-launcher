@@ -37,8 +37,6 @@ public final class DockExtraKeysImport {
     private static final String KEYBOARD_ACTION = "keyboard";
     /** The old DRAWER key opened Overview, which is this tool. */
     private static final String DRAWER_ACTION = "session.browser";
-    private static final int MAX_NAME_LENGTH = 24;
-    private static final String FALLBACK_NAME = "key";
 
     /** What an import did. Immutable. */
     public static final class Result {
@@ -228,11 +226,11 @@ public final class DockExtraKeysImport {
         }
         String label = isCustomDisplay(key) ? key.getDisplay() : null;
         DockButton plain = new DockButton(tap, up, label, null);
-        if (DockLayoutText.bareToken(plain, defined.keySet()) != null) return plain;
+        if (!DockButtonNaming.needsName(plain, defined.keySet())) return plain;
         for (DockButton existing : defined.values()) {
             if (existing.withName(null).equals(plain)) return existing;
         }
-        DockButton named = plain.withName(freeName(plain, defined.keySet()));
+        DockButton named = plain.withName(DockButtonNaming.freeName(plain, defined.keySet()));
         defined.put(named.name(), named);
         return named;
     }
@@ -341,39 +339,4 @@ public final class DockExtraKeysImport {
     // ----------------------------------------------------------------------------------------
     // Names
     // ----------------------------------------------------------------------------------------
-
-    /** A valid name no button has and no row word reads as something else, from the label or the act. */
-    @NonNull
-    private static String freeName(@NonNull DockButton button, @NonNull Set<String> taken) {
-        String base = slug(button.label());
-        if (base.isEmpty()) base = slug(button.tap().value());
-        if (base.isEmpty()) base = FALLBACK_NAME;
-        String name = base;
-        for (int n = 2; !isFree(name, taken); n++) name = base + n;
-        return name;
-    }
-
-    private static boolean isFree(@NonNull String name, @NonNull Set<String> taken) {
-        if (!DockButton.isValidName(name) || taken.contains(name)) return false;
-        if (DockNames.INSTANCE.isKey(name) || DockNames.INSTANCE.isAction(name)) return false;
-        return DockLayoutText.bareToken(DockButton.of(DockAct.key(name)), new HashSet<String>()) != null;
-    }
-
-    /** Lower case letters and digits, other runs of characters one {@code -}; empty when none is left. */
-    @NonNull
-    private static String slug(@Nullable String text) {
-        if (text == null) return "";
-        StringBuilder out = new StringBuilder();
-        for (char c : text.toLowerCase(Locale.ROOT).toCharArray()) {
-            boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
-            if (ok) {
-                out.append(c);
-            } else if (out.length() > 0 && out.charAt(out.length() - 1) != '-') {
-                out.append('-');
-            }
-        }
-        while (out.length() > 0 && out.charAt(out.length() - 1) == '-') out.setLength(out.length() - 1);
-        if (out.length() > MAX_NAME_LENGTH) out.setLength(MAX_NAME_LENGTH);
-        return out.toString();
-    }
 }

@@ -151,8 +151,13 @@ public final class DockLimits {
                     return "At most " + MAX_ROWS_KEYBOARD_DOWN + " rows can show with the keyboard down.";
                 case TOO_MANY_ROWS_TYPING:
                     return "At most " + MAX_ROWS_TYPING + " rows can show while typing.";
-                case BAD_WIDTH:
+                case BAD_WIDTH: {
+                    DockBlock block = DockBlock.ofId(mName);
+                    if (block != null) {
+                        return "The " + blockTitle(mName) + " must be at least " + block.minCells() + " cells wide.";
+                    }
                     return "A button or block must be at least one cell wide.";
+                }
                 case ITEM_OUTSIDE_CELLS:
                     return "It does not fit inside the cells of the row.";
                 case ITEMS_OVERLAP:
@@ -412,8 +417,11 @@ public final class DockLimits {
         Set<Integer> closedPills = new HashSet<>();
         for (int i = 0; i < items.size(); i++) {
             DockItem item = items.get(i);
+            DockBlock narrow = item.block();
             if (item.width() < 1) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
+            } else if (narrow != null && item.width() < narrow.minCells()) {
+                out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, narrow.id()));
             } else if (item.first() < 0 || item.end() > cells) {
                 out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));
             }
