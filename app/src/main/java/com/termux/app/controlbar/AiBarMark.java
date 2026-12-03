@@ -100,13 +100,18 @@ final class AiBarMark implements FaceDirector.Listener {
         return frame == null ? FaceMark.READY : frame;
     }
 
+    /** Where the mark stands: {@code widthPx} x {@code heightPx} (held to the cell) centred in {@code cell}, into {@code out}. */
+    static void place(@NonNull RectF cell, float widthPx, float heightPx, @NonNull RectF out) {
+        float w = Math.min(widthPx, cell.width());
+        float h = Math.min(heightPx, cell.height());
+        out.set(cell.centerX() - w / 2f, cell.centerY() - h / 2f, cell.centerX() + w / 2f,
+            cell.centerY() + h / 2f);
+    }
+
     /** The mark centred in {@code cell} at its size, in {@code ink}; lit dots take the full ink. */
     void draw(@NonNull Canvas canvas, @NonNull RectF cell, float widthPx, float heightPx, int ink,
               @NonNull RectF scratch) {
-        float w = Math.min(widthPx, cell.width());
-        float h = Math.min(heightPx, cell.height());
-        scratch.set(cell.centerX() - w / 2f, cell.centerY() - h / 2f, cell.centerX() + w / 2f,
-            cell.centerY() + h / 2f);
+        place(cell, widthPx, heightPx, scratch);
         FaceMark.draw(canvas, scratch, frame(), ink, ink);
     }
 }

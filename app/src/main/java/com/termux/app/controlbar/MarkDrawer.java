@@ -50,7 +50,9 @@ final class MarkDrawer {
         @Override public boolean drawMark(@NonNull Canvas canvas, int pip, @NonNull RectF cell, int ink) {
             ControlBarRows rows = mLabelRows;
             if (rows == null || pip >= rows.marks.size() || !rows.marks.get(pip).isAssistant()) return false;
-            mAiMark.draw(canvas, cell, mKit.dp(AI_MARK_W_DP), mKit.dp(AI_MARK_H_DP), ink, mMarkRect);
+            // Inside the thumb's fill, which stands TRACK_PAD in from the cell.
+            float room = cell.width() - 2f * mKit.dp(PageSegments.TRACK_PAD_DP);
+            mAiMark.draw(canvas, cell, Math.min(mKit.dp(AI_MARK_W_DP), room), mKit.dp(AI_MARK_H_DP), ink, mMarkRect);
             return true;
         }
     };
@@ -75,6 +77,12 @@ final class MarkDrawer {
             mLabels = grown;
         }
         return mLabels[index];
+    }
+
+    /** The first cell's width: the AI page's own where {@code rows} lead with it, else {@code cell}. */
+    float firstCellPx(@NonNull ControlBarRows rows, float cell) {
+        boolean ai = rows.home && !rows.marks.isEmpty() && rows.marks.get(0).isAssistant();
+        return ai ? PageSegments.markCellPx(mKit.dp(AI_MARK_W_DP), mKit.density) : cell;
     }
 
     /** A Home page segment's width when there are {@code pages} numbers: for the widest of them. */

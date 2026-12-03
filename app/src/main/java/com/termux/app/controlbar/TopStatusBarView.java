@@ -309,7 +309,8 @@ final class TopStatusBarView extends View {
         int shown = rows == null || !rows.home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
         float cell = rows == null ? 0f : mMarks.segmentCellPx(rows.homePageMarks());
         float gap = dp(ControlBarView.MARK_GAP_DP);
-        float pages = WindowPips.packedPx(shown, cell, gap);
+        float first = rows == null ? cell : mMarks.firstCellPx(rows, cell);
+        float pages = WindowPips.packedPx(shown, cell, gap) + (shown > 0 ? first - cell : 0f);
         mValuesShown = false;
         float pill = 0f;
         if (mReadingShown && mValue != null) {
@@ -346,7 +347,7 @@ final class TopStatusBarView extends View {
         if (pill <= 0f) mReading.setEmpty();
         mStripLeft = pad;
         float room = Math.max(0f, (pill > 0f ? readingLeft - dp(TopStatusBar.GAP_DP) : width - pad) - pad);
-        mStrip = new MarkStrip(shown, cell, gap, room);
+        mStrip = new MarkStrip(shown, cell, gap, room, first);
     }
 
     /** {@code text}'s width at the reading's size and face. */

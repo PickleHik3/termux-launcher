@@ -1152,7 +1152,8 @@ public final class ControlBarView extends View {
         if (zone == ControlBarRows.Zone.MARKS) {
             int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
             float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP));
+            float extra = rows.home && shown > 0 ? mMarks.firstCellPx(rows, cell) - cell : 0f;
+            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP)) + extra;
         }
         int count = rows.tools.size();
         return count <= 0 ? 0f : count * tool + (count - 1) * dp(INNER_GAP_DP);
@@ -2375,7 +2376,8 @@ public final class ControlBarView extends View {
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
                     float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
+                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom,
+                        rows.home ? mMarks.firstCellPx(rows, cell) : cell);
                     break;
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
