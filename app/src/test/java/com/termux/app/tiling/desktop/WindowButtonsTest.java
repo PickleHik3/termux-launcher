@@ -171,9 +171,9 @@ public class WindowButtonsTest {
 
     @Test
     public void rowFitsPopupAtFractionalDensity() {
-        // 26dp and 2dp at 2.25x: 58.5 and 4.5 px round to 59 and 5 each, so four buttons need 251.
-        assertEquals(251, WindowButtons.rowWidthPx(2.25f, 4));
-        assertEquals(59, WindowButtons.rowWidthPx(2.25f, 1));
+        // 30dp and 2dp at 2.25x: 67.5 and 4.5 px round to 68 and 5 each, so four buttons need 287.
+        assertEquals(287, WindowButtons.rowWidthPx(2.25f, 4));
+        assertEquals(68, WindowButtons.rowWidthPx(2.25f, 1));
     }
 
     @Test

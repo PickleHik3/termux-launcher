@@ -275,7 +275,7 @@ final class WindowButtons {
             case TILE: return R.drawable.ic_rl_layout;
             case CLOSE:
             case CLOSE_TAB:
-            default: return R.drawable.ic_rl_window_close;
+            default: return R.drawable.ic_rl_close;
         }
     }
 

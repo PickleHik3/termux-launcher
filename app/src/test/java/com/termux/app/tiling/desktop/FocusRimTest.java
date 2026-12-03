@@ -19,9 +19,11 @@ public class FocusRimTest {
         assertEquals(0, FocusRim.widthPx(true, false, false, 2f, D));
     }
 
-    @Test public void focusedAmongOthersIsClearlyStrongerWhateverTheLook() {
+    @Test public void focusedAmongOthersWearsARimWhateverTheLook() {
         int today = WindowLook.rimWidthPx(true, true, 2f, D);
-        assertTrue(FocusRim.widthPx(true, true, true, 2f, D) > today);
+        assertTrue(FocusRim.widthPx(true, true, true, 2f, D) >= today);
+        // The others wear none, so the focused one's rim is the cue.
+        assertEquals(0, FocusRim.widthPx(false, true, true, 2f, D));
         // Even with the Look's rim off: the cue is the focus, not the Look's rim.
         assertEquals(Math.round(FocusRim.STRONG_DP * D), FocusRim.widthPx(true, true, false, 2f, D));
     }

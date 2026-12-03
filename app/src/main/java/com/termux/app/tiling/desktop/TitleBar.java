@@ -27,7 +27,7 @@ final class TitleBar {
     /** The room between the tabs and the pill's reach, in dp. */
     static final float ROOM_GAP_DP = 4f;
     /** A floating button's size, the room between buttons, and the air between them and the bar, in dp. */
-    static final float BUTTON_DP = 26f;
+    static final float BUTTON_DP = 30f;
     static final float BUTTON_GAP_DP = 2f;
     static final float FLOAT_GAP_DP = 4f;
     /** How many buttons the pill grows into: minimise, maximise, float and close. */
