@@ -365,6 +365,14 @@ public final class ControlBarLayout {
         if (!(mBar.view().getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         ControlBarForm before = mBar.form();
         ControlBarForm form = formNow();
+        // DIAG(kb-fold): when the form changes and who asked; revert before merge.
+        StackTraceElement[] stack = new Throwable().getStackTrace();
+        StringBuilder from = new StringBuilder();
+        for (int i = 1; i < Math.min(stack.length, 7); i++) from.append(" <- ").append(stack[i]);
+        android.util.Log.d("kb-fold", "sync t=" + android.os.SystemClock.uptimeMillis()
+            + " " + before + "->" + form + " launcherUp=" + mLauncher.launcherKeyboardShown()
+            + " phoneUp=" + mLauncher.phoneKeyboardShown() + " palette=" + mBar.paletteOpen()
+            + " downLaidOut=" + mLauncher.keyboardDownLaidOutPx() + from);
         mBar.setForm(form);
         View bar = mBar.view();
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) bar.getLayoutParams();
@@ -438,6 +446,15 @@ public final class ControlBarLayout {
         mBar.ride(mRideTyPx);
         // The same frame's keyboard share folds Home's top row: one number for both.
         mBar.fold(foldAt(drawn));
+        // DIAG(kb-fold): the fold's inputs on every ride frame; revert before merge.
+        android.util.Log.d("kb-fold", "ride t=" + android.os.SystemClock.uptimeMillis()
+            + " form=" + mBar.form() + " launcherUp=" + mLauncher.launcherKeyboardShown()
+            + " phoneUp=" + mLauncher.phoneKeyboardShown() + " palette=" + mBar.paletteOpen()
+            + " terminal=" + mLauncher.terminalMode() + " downLaidOut=" + mLauncher.keyboardDownLaidOutPx()
+            + " keys=" + heldKeysPx() + " tr=" + translationPx + " drawn=" + drawn
+            + " fold=" + foldAt(drawn) + " outlineH=" + mBar.outlineHeightPx()
+            + " barH=" + bar.getHeight() + " typingSeen=" + mTypingSeen + " posted=" + mSyncPosted
+            + " held=" + mLauncher.stack().held());
         int top = drawnTopAbovePx();
         // The outline's top moves with the fold as well as the ride: a page ending on it hears both.
         int outlineTop = Math.round(drawnOutlineTopAbovePx());
