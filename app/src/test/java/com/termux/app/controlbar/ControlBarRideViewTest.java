@@ -403,6 +403,35 @@ public class ControlBarRideViewTest {
         assertFalse(card.dispatchTouchEvent(down));
     }
 
+    /** Review P1: once the keyboard owns the strip, the card left drawing its foot takes no input. */
+    @Test public void footOnlyPeekDoesNotHandleInput() {
+        gesture = 24;
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        KeyboardPeekView card = (KeyboardPeekView) bar.keyboardPeekView();
+        card.setDrawnRows(24, BAND + 24, false);
+        assertFalse("the band is the keyboard's", card.onBand(BAND / 2f));
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(0L, 0L,
+            android.view.MotionEvent.ACTION_DOWN, 100f, BAND / 2f, 0);
+        assertFalse(card.dispatchTouchEvent(down));
+        android.view.accessibility.AccessibilityNodeInfo info =
+            android.view.accessibility.AccessibilityNodeInfo.obtain();
+        card.onInitializeAccessibilityNodeInfo(info);
+        for (android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction a : info.getActionList()) {
+            assertFalse("no keyboard action on a foot-only card",
+                a.getId() == com.termux.R.id.keyboard_pill_action_show
+                    || a.getId() == com.termux.R.id.keyboard_pill_action_hide);
+        }
+        assertFalse(card.performAccessibilityAction(com.termux.R.id.keyboard_pill_action_show, null));
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, card.getImportantForAccessibility());
+
+        card.setDrawnRows(24, BAND + 24, true);
+        assertTrue("the band is the card's again", card.onBand(BAND / 2f));
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, card.getImportantForAccessibility());
+    }
+
     /** Review P2: the bar reserves the card's band only where the card can show. */
     @Test public void withoutAHandleTheBarStandsOnTheNavigationFloorWithoutThePeekBand() {
         handleApplies = false;

@@ -117,7 +117,12 @@ final class KeyboardPeekView extends View {
         if (footDrawnPx == mFootDrawnPx && bandFromPx == mBandFromPx && bandDrawn == mBandDrawn) return;
         mFootDrawnPx = footDrawnPx;
         mBandFromPx = bandFromPx;
+        boolean ownershipChanged = bandDrawn != mBandDrawn;
         mBandDrawn = bandDrawn;
+        if (ownershipChanged) {
+            setImportantForAccessibility(bandDrawn
+                ? IMPORTANT_FOR_ACCESSIBILITY_AUTO : IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
         invalidate();
     }
 
@@ -183,19 +188,22 @@ final class KeyboardPeekView extends View {
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent ev) {
         // The foot under Android's navigation is Android's: a swipe there goes home, as it did
-        // before the card reached it.
+        // before the card reached it. Once the keyboard owns the strip, the band is the keyboard's
+        // too; a drag already under way keeps going.
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !onBand(ev.getY())) return false;
         return mTouch.onTouchEvent(this, ev);
     }
 
-    /** Whether a touch at {@code yPx} down the card is on its band, above the foot. */
+    /** Whether a touch at {@code yPx} down the card is on its band, above the foot, while the card owns the strip. */
     boolean onBand(float yPx) {
-        return yPx < getHeight() - mFootPx;
+        return mBandDrawn && yPx < getHeight() - mFootPx;
     }
 
     @Override
     public void onInitializeAccessibilityNodeInfo(@NonNull AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
+        // A card showing only its foot is not a control: the keyboard above it owns the strip.
+        if (!mBandDrawn) return;
         // One control, "Keyboard": a screen reader shows or hides it as a tap or a swipe does.
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
             R.id.keyboard_pill_action_show, getContext().getString(R.string.control_bar_keyboard_pill_show)));
@@ -205,7 +213,7 @@ final class KeyboardPeekView extends View {
 
     @Override
     public boolean performAccessibilityAction(int action, @Nullable android.os.Bundle arguments) {
-        if (KeyboardGrip.performAction(action, mListener)) return true;
+        if (mBandDrawn && KeyboardGrip.performAction(action, mListener)) return true;
         return super.performAccessibilityAction(action, arguments);
     }
 
