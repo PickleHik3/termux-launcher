@@ -92,13 +92,17 @@ public class KeyboardSheetLookTest {
         KeyboardSheetLook.Wearer<Object> wearer = new KeyboardSheetLook.Wearer<>();
         Object keys = "keys";
         Object frame = "frame";
-        assertFalse("nothing worn, nothing to move", wearer.moves(keys));
+        assertEquals("nothing worn, nothing to release", null,
+            KeyboardSheetLook.viewToRelease(wearer.worn(), keys));
         wearer.set(keys);
-        assertFalse("same target", wearer.moves(keys));
-        assertTrue("Docked to Floating", wearer.moves(frame));
-        assertTrue("card gone", wearer.moves(null));
-        assertEquals(keys, wearer.worn());
+        assertEquals("same target", null, KeyboardSheetLook.viewToRelease(wearer.worn(), keys));
+        assertEquals("Docked to Floating", keys,
+            KeyboardSheetLook.viewToRelease(wearer.worn(), frame));
+        assertEquals("card gone", keys, KeyboardSheetLook.viewToRelease(wearer.worn(), null));
+        wearer.set(frame);
+        assertEquals("Floating to Docked", frame,
+            KeyboardSheetLook.viewToRelease(wearer.worn(), keys));
         wearer.set(null);
-        assertFalse(wearer.moves(frame));
+        assertEquals(null, KeyboardSheetLook.viewToRelease(wearer.worn(), frame));
     }
 }
