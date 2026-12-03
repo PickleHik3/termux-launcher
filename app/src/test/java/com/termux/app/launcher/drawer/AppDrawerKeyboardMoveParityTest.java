@@ -99,4 +99,21 @@ public class AppDrawerKeyboardMoveParityTest {
                 AppDrawerKeyboardSeparation.keyboardSlidePx(hostHeight, restTop, reveal), 1e-3f);
         }
     }
+
+    @Test
+    public void droppedFramesStayOnTheTimedMove() {
+        for (boolean open : new boolean[] {true, false}) {
+            KeyboardMoveChannel channel = new KeyboardMoveChannel(open ? 0f : 1f);
+            channel.target = open ? 1f : 0f;
+            KeyboardMove.Run run = new KeyboardMove.Run(open ? 0f : 1f);
+            long startMs = 5_000L;
+            run.start(open, startMs, false);
+            // Frames 100 ms apart, well past the spring loop's 33 ms cap.
+            channel.tickAt(false, startMs * 1_000_000L);
+            for (long t = startMs + 100L; t < startMs + 500L; t += 100L) {
+                channel.tickAt(false, t * 1_000_000L);
+                assertEquals(run.revealAt(t), channel.value, 1e-4f);
+            }
+        }
+    }
 }

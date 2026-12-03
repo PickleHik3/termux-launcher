@@ -1028,7 +1028,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // The reveal rides this loop rather than one of its own: the plane's bottom edge and the
         // keyboard's top are the same edge to the eye, and two Choreographer callbacks would show
         // them a frame apart.
-        boolean revealMoving = mReveal.tick(reducedMotion, dt);
+        boolean revealMoving = mReveal.tickAt(reducedMotion, frameTimeNanos);
         // The rope and the scrub highlight, on this loop rather than one of their own — the growing
         // rectangle and the letters inside it are one surface.
         AppDrawerContentView content = mContent;

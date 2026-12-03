@@ -40448,7 +40448,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int keyboardTopPx() {
             if (mStack == null) emptyTopPx(false, false);
-            return com.termux.app.controlbar.StackDrawnTop.keyboardTopPx(mKeyboardColumn, false);
+            return com.termux.app.controlbar.StackDrawnTop.glassTopPx(
+                findViewById(R.id.inapp_keyboard_view_host), mStack);
         }
 
         @Override public int keyboardSidePx() {

@@ -57,13 +57,13 @@ public final class KeyboardHandleTouch {
                 mDragging = false;
                 if (mVelocity == null) mVelocity = VelocityTracker.obtain();
                 else mVelocity.clear();
-                mVelocity.addMovement(ev);
+                addScreenMovement(mVelocity, ev);
                 if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
                 mHandle.setPressed(true);
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 if (!mTracking) return false;
-                if (mVelocity != null) mVelocity.addMovement(ev);
+                if (mVelocity != null) addScreenMovement(mVelocity, ev);
                 float dy = ev.getRawY() - mDownY;
                 if (!mDragAsked && Math.abs(dy) > mTouchSlop) {
                     mDragAsked = true;
@@ -79,7 +79,7 @@ public final class KeyboardHandleTouch {
                 float dy = ev.getRawY() - mDownY;
                 float vy = 0f;
                 if (mVelocity != null) {
-                    mVelocity.addMovement(ev);
+                    addScreenMovement(mVelocity, ev);
                     mVelocity.computeCurrentVelocity(1000);
                     vy = mVelocity.getYVelocity();
                 }
@@ -109,6 +109,18 @@ public final class KeyboardHandleTouch {
             default:
                 return mTracking;
         }
+    }
+
+    /**
+     * Feeds {@code ev} to {@code tracker} in screen coordinates: the view the finger is on moves
+     * with it, so its own coordinates would hide the pull. The event's offset is put back.
+     */
+    static void addScreenMovement(@NonNull VelocityTracker tracker, @NonNull MotionEvent ev) {
+        float dx = ev.getRawX() - ev.getX();
+        float dy = ev.getRawY() - ev.getY();
+        ev.offsetLocation(dx, dy);
+        tracker.addMovement(ev);
+        ev.offsetLocation(-dx, -dy);
     }
 
     /** Lets the velocity tracker go: the view left the window. */

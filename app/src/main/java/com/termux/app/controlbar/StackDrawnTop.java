@@ -64,6 +64,26 @@ public final class StackDrawnTop {
     }
 
     /**
+     * The top of {@code glass} (the keyboard's own glass) as drawn, in {@code stack}'s coordinates
+     * (translations of the glass and of what it sits in counted, the stack's own left out), or -1
+     * when the glass is not shown or is not inside the stack. The peek card rides on this, not on
+     * the column's highest content, which a dock row or the height panel can supply.
+     */
+    public static int glassTopPx(@Nullable View glass, @Nullable View stack) {
+        if (stack == null || !shows(glass)) return -1;
+        float top = 0f;
+        View view = glass;
+        while (view != null && view != stack) {
+            if (view.getVisibility() != View.VISIBLE) return -1;
+            top += view.getTop() + view.getTranslationY();
+            android.view.ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        if (view == null) return -1;
+        return Math.max(0, Math.round(top));
+    }
+
+    /**
      * A row host's drawn top inside the rows, or NaN: shown, on the stack across its width, and, for
      * a host of rows, holding one that is shown.
      */

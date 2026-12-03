@@ -25,6 +25,7 @@ public final class KeyboardMoveChannel {
     private float mTo;
     private float mElapsedMs;
     private long mDurationMs;
+    private long mStartNanos;
     /** The value this channel last wrote: a different one was set from outside. */
     private float mWritten;
 
@@ -50,6 +51,19 @@ public final class KeyboardMoveChannel {
      * @return whether it is still moving and needs another frame
      */
     public boolean tick(boolean reduced, float dtSeconds) {
+        return step(reduced, false, 0L, dtSeconds);
+    }
+
+    /**
+     * Like {@link #tick(boolean, float)} but by the clock: a move's elapsed time is {@code
+     * nowNanos} less the frame it started on, so a frame that arrives late (dropped frames) still
+     * lands where the activity's timed move ({@link KeyboardMove.Run}) would be.
+     */
+    public boolean tickAt(boolean reduced, long nowNanos) {
+        return step(reduced, true, nowNanos, 0f);
+    }
+
+    private boolean step(boolean reduced, boolean clocked, long nowNanos, float dtSeconds) {
         if (reduced) {
             reset(target);
             return false;
@@ -58,6 +72,7 @@ public final class KeyboardMoveChannel {
             mFrom = value;
             mTo = target;
             mElapsedMs = 0f;
+            mStartNanos = nowNanos;
             mDurationMs = durationMs(mFrom, mTo);
         }
         if (mDurationMs <= 0L) {
@@ -65,7 +80,8 @@ public final class KeyboardMoveChannel {
             mWritten = value;
             return false;
         }
-        mElapsedMs += Math.max(0f, dtSeconds) * 1000f;
+        if (clocked) mElapsedMs = Math.max(0L, nowNanos - mStartNanos) / 1_000_000f;
+        else mElapsedMs += Math.max(0f, dtSeconds) * 1000f;
         if (mElapsedMs >= mDurationMs) {
             value = mTo;
             mWritten = value;
