@@ -36,8 +36,10 @@ import java.util.concurrent.Executor;
  *
  * <p>An icon the store holds is taken at once; a miss loads (and is copied) on the worker (the
  * pinned apps' art thread) and is published on the main thread, the button drawn without its icon
- * until then. Icons that do not resolve yet (the apps' catalogue not loaded on a cold start) are
- * read again once it has loaded, asked once per set. Once given back on a trim nothing is read
+ * until then (its plate alone: a label there would flash before every icon). Icons that do not
+ * resolve yet (the apps' catalogue not loaded on a cold start) are read again once it has loaded,
+ * asked once per set; an entry with no icon after that has none ({@link #absent}), and its button
+ * draws its label. Once given back on a trim nothing is read
  * again, by a late load, the catalogue or an artwork change, until the Dock is shown
  * ({@link #shown}).</p>
  */
@@ -98,6 +100,12 @@ final class DockButtonArt {
     private int mHeldBytes;
     /** Entries wanted whose icon did not fit the budget: their buttons draw their label. */
     @NonNull private final List<String> mUnfit = new ArrayList<>();
+    /**
+     * Entries wanted that have no icon (the app is gone): a load came back empty with the apps'
+     * catalogue loaded. Their buttons draw their label; they are still read with every set, so
+     * an icon that appears replaces the label.
+     */
+    @NonNull private final List<String> mAbsent = new ArrayList<>();
     @NonNull private final Runnable mChanged;
     @NonNull private Executor mWorker;
     @NonNull private Executor mMain;
@@ -210,6 +218,9 @@ final class DockButtonArt {
         for (int i = mUnfit.size() - 1; i >= 0; i--) {
             if (!mWanted.contains(mUnfit.get(i))) mUnfit.remove(i);
         }
+        for (int i = mAbsent.size() - 1; i >= 0; i--) {
+            if (!mWanted.contains(mAbsent.get(i))) mAbsent.remove(i);
+        }
         if (!mUnfit.isEmpty() && fits(mLoading.size())) {
             mUnfit.clear();
             changed = true;
@@ -249,22 +260,34 @@ final class DockButtonArt {
     private void loaded(int generation, @NonNull List<String> keys, @NonNull Drawable[] icons) {
         if (generation != mGeneration || mReleased) return;
         boolean changed = false;
-        boolean missing = false;
+        List<String> missing = null;
         for (int i = 0; i < icons.length; i++) {
             String key = keys.get(i);
             mLoading.remove(key);
             if (!mWanted.contains(key) || mIcons.containsKey(key)) continue;
             Drawable icon = icons[i];
             if (icon == null) {
-                missing = true;
+                if (missing == null) missing = new ArrayList<>();
+                missing.add(key);
                 continue;
             }
             changed |= hold(key, icon);
         }
         Catalogue catalogue = mCatalogue;
-        if (missing && catalogue != null && !mCatalogueAsked) {
+        if (missing != null && catalogue != null && !mCatalogueAsked) {
+            // Perhaps only not resolved yet: read once more when the catalogue has loaded.
             mCatalogueAsked = true;
+            if (changed) mChanged.run();
             catalogue.whenLoaded(this::resolve);
+            return;
+        }
+        if (missing != null) {
+            // Empty with the catalogue loaded (or none to wait for): these have no icon.
+            for (String key : missing) {
+                if (mAbsent.contains(key)) continue;
+                mAbsent.add(key);
+                changed = true;
+            }
         }
         if (changed) mChanged.run();
     }
@@ -281,6 +304,7 @@ final class DockButtonArt {
         }
         mIcons.put(key, icon);
         mHeldBytes += cost;
+        mAbsent.remove(key);
         return true;
     }
 
@@ -293,12 +317,13 @@ final class DockButtonArt {
     private void clearHeld() {
         mIcons.clear();
         mUnfit.clear();
+        mAbsent.clear();
         mHeldBytes = 0;
     }
 
     /** The artwork changed (an icon pack, an app updated): every icon is read again, unless given back. */
     void refresh() {
-        boolean had = !mIcons.isEmpty() || !mUnfit.isEmpty();
+        boolean had = !mIcons.isEmpty() || !mUnfit.isEmpty() || !mAbsent.isEmpty();
         clearHeld();
         mCatalogueAsked = false;
         newGeneration();
@@ -322,7 +347,7 @@ final class DockButtonArt {
 
     /** Gives every icon back; nothing is read again until {@link #shown}. */
     void release() {
-        boolean had = !mIcons.isEmpty() || !mUnfit.isEmpty();
+        boolean had = !mIcons.isEmpty() || !mUnfit.isEmpty() || !mAbsent.isEmpty();
         clearHeld();
         mReleased = true;
         mCatalogueAsked = false;
@@ -377,6 +402,14 @@ final class DockButtonArt {
      */
     boolean unfit(@NonNull DockAct app) {
         return !mUnfit.isEmpty() && mUnfit.contains(keyOf(app));
+    }
+
+    /**
+     * Whether the App act {@code app} has no icon to wait for: every read came back empty with the
+     * apps' catalogue loaded. Its button draws its label. A list read, for drawing.
+     */
+    boolean absent(@NonNull DockAct app) {
+        return !mAbsent.isEmpty() && mAbsent.contains(keyOf(app));
     }
 
     /** What the icons held cost now, bytes. */

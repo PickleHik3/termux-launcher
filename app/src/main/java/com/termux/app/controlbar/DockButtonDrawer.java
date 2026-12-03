@@ -171,8 +171,10 @@ final class DockButtonDrawer {
                     Drawable icon = appArt.icon(button.tap());
                     if (icon != null) {
                         drawApp(canvas, icon, cell, dimmed);
-                    } else {
-                        // No icon yet, or over the icons' budget: the button reads as its label.
+                    } else if (appArt.unfit(button.tap()) || appArt.absent(button.tap())) {
+                        // Over the icons' budget, or the app has no icon: the button reads as its
+                        // label. While an icon is still loading the plate stays bare, so no label
+                        // flashes before it.
                         drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left,
                             cell.centerY(), legendInk, true);
                     }
