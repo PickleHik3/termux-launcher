@@ -708,6 +708,20 @@ public class TilingDesktopTest {
         assertEquals("the settle went to the latest rest", -50f, page.mStrip.getTranslationX(), 0.5f);
     }
 
+    @Test public void aRelayoutUnderAHeldSwipeReportsTheVisibilityOfTheStripsOffset() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        page.swipeBegin();
+        page.swipeTo(-90f);
+        float held = -page.mStrip.getTranslationX();
+        assertEquals("the page reports the offset under the finger", held, page.heldSwipeScroll(), 0.001f);
+        page.setWindows(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        assertEquals("a relayout still reports the held offset", held, page.heldSwipeScroll(), 0.001f);
+        page.swipeEnd();
+        assertTrue("no offset is held after the swipe", Float.isNaN(page.heldSwipeScroll()));
+    }
+
     @Test public void aSidewaysSwipeOnATerminalMovesTheRowAtOnceAndStepsOnReleaseThoughTheFrameMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

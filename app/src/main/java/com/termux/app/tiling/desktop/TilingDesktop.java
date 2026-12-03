@@ -2468,6 +2468,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @Override
     public void onRowSwipeVisibility(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float width) {
         if (mDestroyed) return;
+        markAway(layout, scroll, width);
+        tellScreenedAway();
+    }
+
+    /** Sets which of {@code layout}'s windows stand off screen with the row at {@code scroll}. */
+    private void markAway(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float width) {
         for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
             if (TilingLivePolicy.screensAway(placement.left, placement.right, scroll, width) > 0f) {
                 mAwayNow.add(placement.windowId);
@@ -2475,7 +2481,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 mAwayNow.remove(placement.windowId);
             }
         }
-        tellScreenedAway();
     }
 
     @Override
@@ -3262,6 +3267,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
                 fullScreen != null ? fullScreen.id() : state.focused, live,
                 number == current && !mView.isResizingGap()
                     && fullScreen == null && Float.isNaN(slid));
+            // A swipe holds the strip under the finger: what shows follows its offset, not the rest's.
+            float heldScroll = page.heldSwipeScroll();
+            if (!Float.isNaN(heldScroll)) markAway(shown, heldScroll, viewport.width);
             page.setCovers(covered == null ? Collections.<Long, KeyboardRoom.Shown>emptyMap() : covered.covers);
             if (number == current) {
                 frontFoldTabs = covered == null ? Collections.<KeyboardFold.Tab>emptyList() : covered.tabs;

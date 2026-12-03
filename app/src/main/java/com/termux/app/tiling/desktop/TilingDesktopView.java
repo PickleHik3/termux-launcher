@@ -3038,6 +3038,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // A focus that scrolls slides the strip there: only its translation moves. A held swipe
             // owns the offset: it learns the new rest and the settle goes there.
             if (!mSwipeActive) stopStrip();
+            // A held swipe leaves the strip under the finger: what shows is what that offset shows.
+            else mVisibleSig = visibleSig(-mStrip.getTranslationX());
             if (!mSwipeActive && mStrip.getTranslationX() != -scroll) {
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
@@ -3097,8 +3099,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mSwipeStartScroll = -mStrip.getTranslationX();
             float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
             mDragFoldShift = mSwipeStartScroll - rest;
-            mVisibleSig = visibleSig(mSwipeStartScroll);
+            // A settle this claim cut short may have published nothing for where the strip stands.
+            trackVisibility(mSwipeStartScroll, true);
         }
+
+        /** The strip's offset while a swipe holds it, else NaN: what a render's visibility must follow. */
+        float heldSwipeScroll() {
+            return mSwipeActive ? -mStrip.getTranslationX() : Float.NaN;
+        }
+
+        /** Publishes the visibility of the offset the finger left the strip at, as a settle's crossings do. */
+        private final ValueAnimator.AnimatorUpdateListener mSettleTrack =
+            new ValueAnimator.AnimatorUpdateListener() {
+                @Override public void onAnimationUpdate(@NonNull ValueAnimator a) {
+                    trackVisibility(-mStrip.getTranslationX(), false);
+                }
+            };
 
         /** Which windows show at {@code scroll}, as one number: it changes when a window crosses the viewport's edge. */
         private int visibleSig(float scroll) {
@@ -3106,10 +3122,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (layout == null) return 0;
             float width = roomOf(this).width();
             int sig = 0;
-            int i = 0;
-            for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                i++;
-                if (TilingLivePolicy.screensAway(p.left, p.right, scroll, width) <= 0f) sig += i * 31 + 7;
+            java.util.List<ScrollingLayoutPolicy.Placement> placements = layout.placements;
+            for (int i = 0, n = placements.size(); i < n; i++) {
+                ScrollingLayoutPolicy.Placement p = placements.get(i);
+                if (TilingLivePolicy.screensAway(p.left, p.right, scroll, width) <= 0f) sig += (i + 1) * 31 + 7;
             }
             return sig;
         }
@@ -3165,17 +3181,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // Where the focused bay rests now: a focus slide the swipe cut short, or a room that changed meanwhile, are in it.
             float target = Float.isNaN(mStripRest) ? -mSwipeStartScroll : mStripRest;
             float from = mStrip.getTranslationX();
-            // Panes the drag showed or hid hear the rest's answer again.
-            trackVisibility(-target, false);
-            if (from == target) return;
+            if (from == target) {
+                trackVisibility(-target, false);
+                return;
+            }
             stopStrip();
             if (!isShown() || mMotionKind == StackMotion.Kind.FADE) {
                 mStrip.setTranslationX(target);
+                trackVisibility(-target, false);
                 return;
             }
+            // Panes hear the change as the strip crosses the viewport's edges, not before it moves.
             long ms = RowSwipePolicy.settleMs(from - target, Math.max(1f, roomOf(this).width()), StackMotion.MOVE_MS);
-            mStrip.animate().translationX(target).setDuration(ms)
-                .withEndAction(TilingDesktopView.this::notifyRest).start();
+            mStrip.animate().translationX(target).setDuration(ms).setUpdateListener(mSettleTrack)
+                .withEndAction(() -> {
+                    trackVisibility(-target, false);
+                    notifyRest();
+                }).start();
         }
 
         /** The strip's slide after a navigation pan, on the wall's page spring; null at rest. */
@@ -3183,7 +3205,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Stops the strip's slide where it is drawn: the eased one and the spring alike. */
         void stopStrip() {
-            mStrip.animate().cancel();
+            mStrip.animate().setUpdateListener(null).cancel();
             ValueAnimator spring = mStripSpring;
             mStripSpring = null;
             if (spring != null) spring.cancel();
