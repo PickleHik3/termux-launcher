@@ -13,6 +13,14 @@ import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -791,6 +799,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The place as last told: a change of place is a change of thickness, which the layout hears. */
     private ControlBarPlacement.Place mPlaceSeen = ControlBarPlacement.Place.HOME;
     @Nullable private Runnable mAzRowListener;
+    /** {@link #azFollowsGrid} as last told, and who hears it change. */
+    private boolean mAzFollowsGridSeen;
+    @Nullable private Runnable mAzOwnerListener;
 
     /**
      * The view the letters are drawn and scrubbed in while they are a row of the bar's card: the
@@ -879,7 +890,25 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * ({@link ControlBarPlacement#carriesAzRow}).
      */
     public boolean azRowAsked() {
-        return mAzRow != null && mAzRowWanted && homeInFront();
+        if (mAzRow == null || !homeInFront()) return false;
+        // The A–Z setting asks for the fixed rows' letters only; a layout on its grid carries them
+        // exactly where it shows its A–Z row, whatever the setting says; an empty one none.
+        if (!azFollowsGrid()) return mAzRowWanted;
+        return mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ);
+    }
+
+    /**
+     * Whether Home's letters follow the Dock layout's grid rather than the A–Z setting: Home is in
+     * front and its layout is not placed on the fixed rows. The activity then joins the letters to
+     * the bar and stands the setting's own bars aside ({@link #setAzOwnerListener}).
+     */
+    public boolean azFollowsGrid() {
+        return homeInFront() && mView.placement() != DockPlacement.Case.UNCHANGED;
+    }
+
+    /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */
+    public void setAzOwnerListener(@Nullable Runnable listener) {
+        mAzOwnerListener = listener;
     }
 
     /** Whether the letters' row is a row of the card now: asked, and the bar a row, not a rail. */
@@ -900,6 +929,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (row.getVisibility() != visibility) row.setVisibility(visibility);
             float ty = mView.getTranslationY();
             if (row.getTranslationY() != ty) row.setTranslationY(ty);
+        }
+        boolean follows = azFollowsGrid();
+        if (follows != mAzFollowsGridSeen) {
+            mAzFollowsGridSeen = follows;
+            Runnable owner = mAzOwnerListener;
+            // After this pass: the activity resolves Home's arrangement again.
+            if (owner != null) mView.post(owner);
         }
         boolean asked = azRowAsked();
         // Before the first front is read there is no place to be thick for.
@@ -954,6 +990,339 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mEditLiftPx == px) return;
         mEditLiftPx = px;
         ride(mRideTyPx);
+    }
+
+    // ---- the Dock layouts (ADR 0051) --------------------------------------------------------------
+
+    /**
+     * Where App buttons' icons come from: the launcher's icon store. A button names a package and,
+     * optionally, one of its activities ({@code activity} null for the package's default entry);
+     * each entry has its own icon and name, as its tap opens it.
+     */
+    public interface AppIcons {
+        /** The entry's launcher icon, loading it on a miss; called off the main thread. Null for none. */
+        @Nullable Drawable icon(@NonNull String packageName, @Nullable String activity);
+
+        /** The entry's icon if the store holds it now, never loading; called on the main thread. */
+        @Nullable
+        default Drawable held(@NonNull String packageName, @Nullable String activity) {
+            return null;
+        }
+
+        /** The app's name, as a screen reader says an App button; null when not known. */
+        @Nullable
+        default CharSequence label(@NonNull String packageName, @Nullable String activity) {
+            return null;
+        }
+    }
+
+    /**
+     * Where App buttons' icons come from, and the apps' catalogue they resolve against: an icon
+     * that does not resolve yet (a cold start with no pins has not loaded it) is read again once
+     * {@code catalogue} has loaded. The icons are read again now.
+     */
+    public void setAppIcons(@Nullable AppIcons icons, @Nullable CatalogueLoad catalogue) {
+        mView.setButtonArtSource(icons == null ? null : new DockButtonArt.Source() {
+                @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
+                    return icons.icon(packageName, activity);
+                }
+
+                @Nullable @Override public Drawable held(@NonNull String packageName, @Nullable String activity) {
+                    return icons.held(packageName, activity);
+                }
+
+                @Nullable @Override public CharSequence label(@NonNull String packageName, @Nullable String activity) {
+                    return icons.label(packageName, activity);
+                }
+            },
+            catalogue == null ? null : catalogue::whenLoaded);
+    }
+
+    /** The launcher's icon artwork changed (an icon pack, an app updated): App buttons read theirs again. */
+    public void refreshButtonIcons() {
+        mView.refreshButtonArt();
+    }
+
+    /**
+     * Memory is short at {@code level} ({@code ComponentCallbacks2}): the App buttons' icons are
+     * given back from the UI hidden on, leaving their pixels to the icon store's budget, and read
+     * again when the Dock is shown.
+     */
+    public void onTrimMemory(int level) {
+        mView.trimButtonArt(level);
+    }
+
+    /**
+     * Where a Dock key goes on Home (ADR 0051): whether a floating terminal holds the focus there.
+     * A Workspace's target is its focused window, which the desktop already tells.
+     */
+    public interface HomeKeyTarget {
+        boolean floatFocused();
+    }
+
+    @Nullable private HomeKeyTarget mHomeKeyTarget;
+    /** The place in front as last read, for the key target; null before the first read. */
+    @Nullable private ControlBarFront mKeyFront;
+
+    /**
+     * Where Dock buttons' keys and apps go (ADR 0051): the old extra-keys strip's own sender and a
+     * pinned icon's way of opening an app, so a Dock key does what the strip's key of that name
+     * does and shares its modifiers with every keyboard.
+     */
+    public interface DockSender {
+        /**
+         * Sends one key as the strip's button of that name sends it: to the focused terminal, or
+         * to the Linux window in front when its keys go there. A sequence is several calls in turn.
+         */
+        void sendKey(@NonNull com.termux.shared.termux.extrakeys.ExtraKeyButton key);
+
+        /** Opens the app as a pinned icon's tap opens it; {@code activity} null for its launcher one. */
+        void openApp(@NonNull String packageName, @Nullable String activity);
+    }
+
+    @Nullable private DockSender mDockSender;
+
+    /** Where Dock buttons send their keys and open their apps; null: they do nothing. */
+    public void setDockSender(@Nullable DockSender sender) {
+        mDockSender = sender;
+    }
+
+    /**
+     * The focused terminal may have changed with nothing else the bar hears (a floating terminal
+     * on Home taking or giving back the focus): the keys' target is read again.
+     */
+    public void onKeyTargetMaybeChanged() {
+        // Another terminal may hold the focus now: a press under way never types into it.
+        mView.cancelButtonPress();
+        syncKeyTarget();
+    }
+
+    @Override
+    public void onDockPage(int page) {
+        sDockPages[mDockKind.ordinal()] = page;
+    }
+
+    @Override
+    public void onDockAct(@NonNull DockAct act, boolean hold) {
+        DockSender sender = mDockSender;
+        switch (act.kind()) {
+            case MODIFIER: {
+                // One state with the launcher keyboard and a hardware keyboard: the next key spends it.
+                ExtraKeyModifiers modifiers = mModifiers;
+                com.termux.shared.termux.extrakeys.SpecialButton button =
+                    com.termux.shared.termux.extrakeys.SpecialButton.valueOf(DockKeys.name(act.value()));
+                if (modifiers == null || button == null || !keysHaveTarget()) return;
+                if (hold) modifiers.hold(button);
+                else modifiers.tap(button);
+                return;
+            }
+            case ACTION: {
+                // One of the bar's tools does what its tap in the tools row does.
+                ControlBarTool tool = ControlBarToolOrder.tool(act.value());
+                if (tool != null) {
+                    onTool(tool);
+                    return;
+                }
+                // Any other launcher action runs as the strip's tool keys run it.
+                com.termux.shared.termux.extrakeys.ExtraKeyButton key =
+                    DockKeys.button(DockKeys.TOOL_KEY_PREFIX + act.value(), false);
+                if (sender != null && key != null) sender.sendKey(key);
+                used();
+                return;
+            }
+            case APP:
+                if (sender != null) sender.openApp(act.packageName(), act.activity());
+                used();
+                return;
+            case TEXT_FIELD:
+                // Drawn, not yet used: nothing is sent.
+                return;
+            default: {
+                // Keys and text: only to a window that takes them, each key in turn.
+                if (sender == null || !keysHaveTarget()) return;
+                java.util.List<com.termux.shared.termux.extrakeys.ExtraKeyButton> keys = DockKeys.of(act);
+                for (int i = 0; i < keys.size(); i++) sender.sendKey(keys.get(i));
+                used();
+                return;
+            }
+        }
+    }
+
+    /** Where a Dock key goes on Home; null: nowhere (keys there are dimmed). */
+    public void setHomeKeyTarget(@Nullable HomeKeyTarget target) {
+        mHomeKeyTarget = target;
+        syncKeyTarget();
+    }
+
+    /**
+     * Whether a Dock key has somewhere to go now ({@link DockButtonRows#keysHaveTarget}): the one
+     * answer the keys' dimming reads, and the one a key sent must read.
+     */
+    public boolean keysHaveTarget() {
+        ControlBarFront front = mKeyFront;
+        return front != null && DockButtonRows.keysHaveTarget(front, homeFloatFocused());
+    }
+
+    /** Whether the keys' window differs between {@code before} and {@code now}: place or focus. */
+    static boolean keyTargetMoved(@Nullable ControlBarFront before, @NonNull ControlBarFront now) {
+        return before != null && (before.home != now.home || before.workspaceNumber != now.workspaceNumber
+            || before.focusedId != now.focusedId);
+    }
+
+    private boolean homeFloatFocused() {
+        HomeKeyTarget target = mHomeKeyTarget;
+        try {
+            return target != null && target.floatFocused();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void syncKeyTarget() {
+        mView.setKeyTarget(keysHaveTarget());
+    }
+
+    /** The Dock layouts as last fed; null until the store is read (the shipped Dock stands). */
+    @Nullable private DockLayouts mDockLayouts;
+    /** The layouts the settings derive today, beside them: a row equal to one of these is not a button row. */
+    @Nullable private DockLayouts mShippedLayouts;
+    /** Which layout the window in front takes. */
+    @NonNull private DockLayoutKind mDockKind = DockLayoutKind.HOME;
+    /** The modifiers' shared state the button rows draw (read only). */
+    @Nullable private ExtraKeyModifiers mModifiers;
+    @NonNull private final ExtraKeyModifiers.Listener mModifierListener = (button, state) -> syncModifiers();
+
+    /**
+     * The Dock layouts changed (or were read): the button rows of the layout in front are drawn and
+     * counted in the bar's height. Null keeps the shipped Dock. {@code shipped} is what the settings
+     * derive today ({@code DockLayoutStore.shipped()}): a row equal to one of its rows stays with
+     * the shipped band.
+     */
+    public void setDockLayouts(@Nullable DockLayouts layouts, @Nullable DockLayouts shipped) {
+        mDockLayouts = layouts;
+        mShippedLayouts = shipped;
+        syncButtonRows();
+    }
+
+    /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
+    public void setTyping(boolean typing) {
+        mView.setTyping(typing);
+        // A layout on its grid may hold the letters in one keyboard state only.
+        syncAzRow();
+        // A float taking or giving back Home's focus raises or lowers the keyboard: read it again.
+        syncKeyTarget();
+    }
+
+    /** Whether the bar was last told a keyboard is up. */
+    public boolean typing() {
+        return mView.typing();
+    }
+
+    /** What the layout's button rows add to the bar's thickness while {@code typing}, dp. */
+    public float buttonRowsDp(boolean typing) {
+        return mView.buttonRowsDp(typing);
+    }
+
+    /**
+     * The layout in front's whole thickness while {@code typing} when it is placed on its grid or
+     * empty, dp (0: no Dock); NaN when it keeps the fixed rows ({@link DockButtonRows#layoutDp}).
+     */
+    public float layoutDp(boolean typing) {
+        return mView.layoutDp(typing);
+    }
+
+    /** Ctrl, Alt, Shift and Fn's shared state, which armed and locked modifier buttons show. */
+    public void setModifiers(@Nullable ExtraKeyModifiers modifiers) {
+        if (mModifiers == modifiers) return;
+        if (mModifiers != null) mModifiers.removeListener(mModifierListener);
+        mModifiers = modifiers;
+        if (modifiers != null) modifiers.addListener(mModifierListener);
+        syncModifiers();
+    }
+
+    private void syncModifiers() {
+        ExtraKeyModifiers modifiers = mModifiers;
+        for (int i = 0; i < DockAct.MODIFIERS.size(); i++) {
+            ExtraKeyModifiers.State state = modifiers == null ? ExtraKeyModifiers.State.OFF
+                : modifiers.state(com.termux.shared.termux.extrakeys.SpecialButton.valueOf(
+                    DockAct.MODIFIERS.get(i).toUpperCase(java.util.Locale.ROOT)));
+            mView.setModifierLook(i, state == ExtraKeyModifiers.State.ARMED ? DockButtonLook.State.ARMED
+                : state == ExtraKeyModifiers.State.LOCKED ? DockButtonLook.State.LOCKED : null);
+        }
+    }
+
+    /** The layout in front's button rows to the view, and its App buttons' icons. */
+    private void syncButtonRows() {
+        DockLayouts layouts = mDockLayouts;
+        DockLayouts shippedLayouts = mShippedLayouts;
+        DockLayout layout = null;
+        DockLayout shipped = null;
+        try {
+            if (layouts != null) layout = layouts.of(mDockKind);
+            if (shippedLayouts != null) shipped = shippedLayouts.of(mDockKind);
+        } catch (RuntimeException e) {
+            // A layout that cannot be read leaves the shipped Dock.
+            layout = null;
+        }
+        DockButtonRows rows = DockButtonRows.of(layout, shipped);
+        // The kind's kept page, unless the layout no longer has it (then its first, kept so).
+        int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
+        sDockPages[mDockKind.ordinal()] = page;
+        if (!rows.equals(mView.buttonRows())) {
+            // The App buttons' icons follow what the view places (DockButtonArt).
+            mView.setButtonRows(rows);
+            syncAzRow();
+        }
+        mView.setDockPage(page);
+    }
+
+    // ---- the Dock's pages (ADR 0051) -------------------------------------------------------------
+
+    /**
+     * The page in front of each layout kind's turning rows (0-based), kept while the process lives:
+     * the Dock comes back on the page it was left on, unless that page is gone.
+     */
+    private static final int[] sDockPages = new int[DockLayoutKind.values().length];
+
+    /** Forgets every kept page, for tests. */
+    static void resetDockPages() {
+        java.util.Arrays.fill(sDockPages, 0);
+    }
+
+    /** The page in front of {@code kind}'s turning rows (0-based). */
+    public int dockPage(@NonNull DockLayoutKind kind) {
+        return DockPages.pageOf(sDockPages[kind.ordinal()], dockPageCount(kind));
+    }
+
+    /** How many pages {@code kind}'s layout turns through; 1 with no layout. */
+    public int dockPageCount(@NonNull DockLayoutKind kind) {
+        return DockPages.pageCount(dockLayout(kind));
+    }
+
+    /** How many pages row {@code row} of {@code kind}'s layout has ({@link DockRow#pageCount}); 0 for no such row. */
+    public int dockRowPageCount(@NonNull DockLayoutKind kind, int row) {
+        DockLayout layout = dockLayout(kind);
+        if (layout == null || row < 0 || row >= layout.rows().size()) return 0;
+        return layout.rows().get(row).pageCount();
+    }
+
+    /**
+     * Brings page {@code page} (0-based) of {@code kind}'s turning rows in front: at once when that
+     * layout is in front, else when it next is. A page the layout does not have is its first.
+     */
+    public void setDockPage(@NonNull DockLayoutKind kind, int page) {
+        sDockPages[kind.ordinal()] = DockPages.pageOf(page, dockPageCount(kind));
+        if (kind == mDockKind) mView.setDockPage(sDockPages[kind.ordinal()]);
+    }
+
+    @Nullable
+    private DockLayout dockLayout(@NonNull DockLayoutKind kind) {
+        DockLayouts layouts = mDockLayouts;
+        try {
+            return layouts == null ? null : layouts.of(kind);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The tools each place holds changed (or were read): the rows are read again. */
@@ -1088,7 +1457,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void startRaise() {
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
-            : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock())
+            : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock(),
+                mView.buttonRowsDp(mView.typing()), mView.layoutDp(mView.typing()))
                 * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.
@@ -1220,10 +1590,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
         mView.setLitTool(litTool());
-        ControlBarRows rows = ControlBarRows.of(front(), mHost.drawerToolShown(), mStoredTools);
+        ControlBarFront front = front();
+        ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
+        DockLayoutKind kind = DockButtonRows.kindOf(front);
+        // Another layout in front, or another window taking the keys: a press under way ends.
+        if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) mView.cancelButtonPress();
+        mDockKind = kind;
+        mKeyFront = front;
+        syncKeyTarget();
         if (rows.equals(mRows)) {
+            // Focus moved between a terminal and a Linux app: the layout in front may change.
+            syncButtonRows();
             // Full screen or navigation mode came or went: their hints may come or go (round 3).
             if (mWatch != null && (wasFull != mFull.fullScreen() || wasNavigating != mNavigatingSeen)) {
                 mWatch.onFrontChanged();
@@ -1241,6 +1620,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mSearchEnded != null) mSearchEnded.run();
         }
         mView.setRows(rows);
+        syncButtonRows();
         if (mTopBar != null && rows.home) mTopBar.setRows(rows);
         if (homeChanged) {
             syncAzRow();

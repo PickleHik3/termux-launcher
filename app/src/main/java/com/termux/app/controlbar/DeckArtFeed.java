@@ -178,6 +178,11 @@ final class DeckArtFeed {
         return cache;
     }
 
+    /** Runs {@code work} on the deck's art thread: other Dock art that must not load on the main thread. */
+    void execute(@NonNull Runnable work) {
+        executor().execute(work);
+    }
+
     /** One low-priority thread that ends when idle: the deck's renders are few and rare. */
     @NonNull
     private ThreadPoolExecutor executor() {
