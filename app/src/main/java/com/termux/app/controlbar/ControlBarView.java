@@ -1345,15 +1345,128 @@ public final class ControlBarView extends View {
 
     /** Who hears that {@link #stageGeometry} changed; null for none. */
     @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
+    /** Where the staged layout stands, as last built after a placing or a layout pass. */
+    @NonNull private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry mStageGeometry =
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+    /** Each staged grid row's rectangle as placed, room coordinates, beside {@code gridRows}. */
+    @NonNull private final List<RectF> mStageRowRects = new ArrayList<>();
+    /** The geometry is built once after the pass that placed or laid out the bar, out of it. */
+    private boolean mStagePosted;
+    @NonNull private final Runnable mBuildStage = this::buildStageGeometry;
+    @NonNull private final int[] mStageAt = new int[2];
+    @NonNull private final int[] mStageRootAt = new int[2];
 
     void setStageListener(@Nullable com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener) {
         mStageListener = listener;
     }
 
-    /** Where the staged layout stands, in the window root's coordinates. */
+    /**
+     * Where the staged layout stands, in the window root's coordinates; empty while nothing is
+     * staged, before the first layout, and on a rail. Built once per pass, so a field read here.
+     */
     @NonNull
     com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometry() {
-        return com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+        return mStageGeometry;
+    }
+
+    /** Builds the geometry after this pass (a placing or a layout), once however often it is asked. */
+    private void postStageGeometry() {
+        if (mStagePosted) return;
+        mStagePosted = true;
+        mMainHandler.post(mBuildStage);
+    }
+
+    /** The geometry as placed now; the listener hears it only when it differs from the last. */
+    private void buildStageGeometry() {
+        mStagePosted = false;
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry next = stageGeometryNow();
+        if (sameGeometry(next, mStageGeometry)) return;
+        mStageGeometry = next;
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
+        if (listener != null) listener.onGeometryChanged();
+    }
+
+    @NonNull
+    private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometryNow() {
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry empty =
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+        if (!mStaged || mKit.form.isRail() || placement() != DockPlacement.Case.CHANGED || getWidth() <= 0) {
+            return empty;
+        }
+        int height = contentHeightPx();
+        boolean typing = placedTyping();
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        if (height <= 0 || mStageRowRects.size() != grid.size()) return empty;
+        // The room's coordinates to the window root's: the bar's place in it, and its row's top.
+        getLocationInWindow(mStageAt);
+        android.view.ViewGroup root = com.termux.app.window.WindowLayers.windowRoot(getRootView()::findViewById);
+        if (root != null) {
+            root.getLocationInWindow(mStageRootAt);
+            mStageAt[0] -= mStageRootAt[0];
+            mStageAt[1] -= mStageRootAt[1];
+        }
+        float dx = mStageAt[0];
+        float dy = mStageAt[1] + contentTopPx();
+        int cells = mButtonRows.cells();
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        List<com.termux.app.controlbar.dock.editor.DockEditorStage.Row> rows = new ArrayList<>(grid.size());
+        for (int i = 0; i < grid.size(); i++) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            RectF band = mStageRowRects.get(i);
+            int index = mButtonRows.gridRowIndex(typing, i);
+            boolean turns = DockPages.turns(row);
+            int page = mDockPages > 1 ? DockPages.rowPage(row, mDockPage) : 0;
+            int pageCount = turns ? Math.max(1, row.pageCount()) : 1;
+            // The cells as the row was placed (DockButtonRows.place, placeBlock): the same grid.
+            com.termux.app.controlbar.dock.DockGrid cellsGrid =
+                new com.termux.app.controlbar.dock.DockGrid(band.left, band.right, gap, cells);
+            List<com.termux.app.controlbar.dock.editor.DockEditorStage.Box> boxes = new ArrayList<>(cells);
+            for (int c = 0; c < cells; c++) {
+                com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(c, 1);
+                boxes.add(stageBox(span.from, band.top, span.to, band.bottom, dx, dy));
+            }
+            List<com.termux.app.controlbar.dock.editor.DockEditorStage.Item> items = new ArrayList<>();
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
+                if (item.first() < 0 || item.end() > cells) continue;
+                com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
+                    com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first()),
+                    stageBox(span.from, band.top, span.to, band.bottom, dx, dy), item.width()));
+            }
+            rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
+                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items));
+        }
+        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
+            stageBox(0f, 0f, getWidth(), height, dx, dy), rows);
+    }
+
+    @NonNull
+    private static com.termux.app.controlbar.dock.editor.DockEditorStage.Box stageBox(float left, float top,
+                                                                                    float right, float bottom,
+                                                                                    float dx, float dy) {
+        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Box(Math.round(left + dx),
+            Math.round(top + dy), Math.round(right + dx), Math.round(bottom + dy));
+    }
+
+    /** Whether two geometries answer alike: the card, and every row, cell and item. */
+    static boolean sameGeometry(@NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry a,
+                                @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry b) {
+        if (a == b) return true;
+        if (!a.card.equals(b.card) || a.rows.size() != b.rows.size()) return false;
+        for (int i = 0; i < a.rows.size(); i++) {
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row x = a.rows.get(i);
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row y = b.rows.get(i);
+            if (x.index != y.index || x.page != y.page || x.pageCount != y.pageCount || !x.bounds.equals(y.bounds)
+                || !x.cells.equals(y.cells) || x.items.size() != y.items.size()) {
+                return false;
+            }
+            for (int k = 0; k < x.items.size(); k++) {
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Item p = x.items.get(k);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Item q = y.items.get(k);
+                if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width) return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -1404,6 +1517,7 @@ public final class ControlBarView extends View {
         // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE);
         float y = cardPad;
+        boolean staged = mButtonRows.staged();
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
             // The A–Z row is the letters' own view at the card's bottom: its height stays there.
@@ -1411,6 +1525,7 @@ public final class ControlBarView extends View {
             // activity's view, not the bar's).
             if (!mButtonRows.staged() && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
             float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
+            if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
             int placed = mButtonItems.size();
             placeRow(row, left, right, y, bottom, gap);
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
@@ -2817,6 +2932,16 @@ public final class ControlBarView extends View {
         // The page actions follow what was placed: a turning row shown, a page either side.
         syncPageActions();
         mAccess.invalidateRoot();
+        // The Dock editor reads where the staged layout stands after this pass (and once more
+        // when it is no longer staged, so it hears the geometry go).
+        if (mStaged || !mStageGeometry.isEmpty()) postStageGeometry();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // The bar moved or the room settled: the staged layout's place in the window may differ.
+        if (mStaged) postStageGeometry();
     }
 
     private void placeCells() {
@@ -2859,6 +2984,7 @@ public final class ControlBarView extends View {
         mButtonPressed = -1;
         mButtonsAbove.setEmpty();
         mButtonsBelow.setEmpty();
+        mStageRowRects.clear();
         mTopRowTopPx = 0f;
         ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;

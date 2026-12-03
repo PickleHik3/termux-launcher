@@ -224,6 +224,97 @@ public class ControlBarEditorStageTest {
         assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
     }
 
+    @Test
+    public void theGeometryListsHomesRowsWithTheirSpotsAndTheSameCellsTouchUses() {
+        front(Place.workspace(2), homeWithKeys());
+        assertTrue(stage.geometry().isEmpty());
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        assertFalse(geometry.isEmpty());
+        DockLayout home = homeWithKeys().of(DockLayoutKind.HOME);
+        // Every row of Home's layout that shows with the keyboard down, top to bottom.
+        int shown = 0;
+        for (DockRow row : home.rows()) if (row.shows(false)) shown++;
+        assertEquals(shown, geometry.rows.size());
+        DockEditorStage.Row keys = geometry.row(1);
+        assertNotNull(keys);
+        assertEquals(home.cells(), keys.cells.size());
+        DockEditorStage.Item esc = geometry.item(DockEdit.Spot.of(1, 0, 0));
+        DockEditorStage.Item tab = geometry.item(DockEdit.Spot.of(1, 0, 1));
+        assertNotNull(esc);
+        assertNotNull(tab);
+        assertEquals(1, esc.width);
+        // The item stands where the key's touch target is (the view is the window here).
+        RectF cell = view.mButtonCells.get(0);
+        float top = view.contentTopPx();
+        assertEquals(Math.round(cell.left), esc.bounds.left);
+        assertEquals(Math.round(cell.top + top), esc.bounds.top);
+        assertEquals(Math.round(cell.right), esc.bounds.right);
+        assertEquals(keys.cells.get(0), esc.bounds);
+        // Blocks are items too: the place chip's row holds the PLACE block at its first cell.
+        DockEditorStage.Row first = geometry.rows.get(0);
+        assertEquals(0, first.index);
+        assertFalse(first.items.isEmpty());
+        // The card holds every row.
+        DockEditorStage.Row last = geometry.rows.get(geometry.rows.size() - 1);
+        assertTrue(geometry.card.top <= first.bounds.top);
+        assertTrue(geometry.card.bottom >= last.bounds.bottom);
+
+        stage.clear();
+        lay();
+        assertTrue(stage.geometry().isEmpty());
+    }
+
+    @Test
+    public void aStoreChangeWhileShownUpdatesTheGeometryAndTellsTheListenerOnce() {
+        front(Place.home(0), homeWithKeys());
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        int[] told = new int[1];
+        stage.setListener(() -> told[0]++);
+        // The editor saves a step: F1 joins the key row.
+        DockLayout home = homeWithKeys().of(DockLayoutKind.HOME);
+        List<DockRow> rows = new ArrayList<>(home.rows());
+        rows.set(1, keys("esc", "tab", "f1"));
+        bar.setDockLayouts(DockLayouts.linked(home.withRows(rows), DockLayoutDefaults.terminal()), shipped);
+        lay();
+        assertEquals(1, told[0]);
+        assertNotNull(stage.geometry().item(DockEdit.Spot.of(1, 0, 2)));
+        // The same placing again changes nothing: nobody is told.
+        lay();
+        assertEquals(1, told[0]);
+    }
+
+    @Test
+    public void pageTwoPutsPageTwosItemsInTheGeometry() {
+        DockRow turning = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+            DockItem.button(DockButton.of(DockAct.key("tab")), 0)))
+            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("f1")), 3)));
+        DockLayout terminal = DockLayoutDefaults.terminal().withRows(Collections.singletonList(turning));
+        front(Place.workspace(1), DockLayouts.linked(shipped.of(DockLayoutKind.HOME), terminal));
+        stage.show(DockLayoutKind.TERMINAL, false, 1);
+        lay();
+        DockEditorStage.Row row = stage.geometry().row(0);
+        assertNotNull(row);
+        assertEquals(1, row.page);
+        assertEquals(2, row.pageCount);
+        assertNull(row.itemAt(0));
+        assertNotNull(row.itemAt(3));
+        assertEquals(DockEdit.Spot.of(0, 1, 3), row.itemAt(3).spot);
+        // The kind's own kept page is untouched by the editor's.
+        assertEquals(0, bar.dockPage(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void theRailAnswersEmpty() {
+        front(Place.home(0), homeWithKeys());
+        view.setForm(ControlBarForm.RAIL);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertTrue(stage.geometry().isEmpty());
+    }
+
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return place; }
