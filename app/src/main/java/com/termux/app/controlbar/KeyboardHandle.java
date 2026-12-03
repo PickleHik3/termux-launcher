@@ -75,13 +75,17 @@ public final class KeyboardHandle {
 
     private static final Action[] WHILE_DOCKED = {Action.CLOSE, Action.FLOATING};
     private static final Action[] WHILE_FLOATING = {Action.CLOSE, Action.DOCKED};
+    private static final Action[] CLOSE_ONLY = {Action.CLOSE};
 
     /**
      * The pills the popup offers: close, and the other style (one at a time, by the keyboard's
-     * state): Floating while docked, Docked while floating. Shared arrays; not to be changed.
+     * state): Floating while docked, Docked while floating; only close while the drawer's sheet is
+     * set on the keyboard. Shared arrays; not to be changed.
      */
     @NonNull
-    public static Action[] popupActions(boolean floating) {
+    public static Action[] popupActions(boolean floating, boolean sheetSet) {
+        // The drawer's sheet is on the keyboard: a form change would move it under the drawer.
+        if (sheetSet) return CLOSE_ONLY;
         return floating ? WHILE_FLOATING : WHILE_DOCKED;
     }
 

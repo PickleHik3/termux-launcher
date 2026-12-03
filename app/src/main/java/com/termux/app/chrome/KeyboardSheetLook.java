@@ -29,32 +29,6 @@ public final class KeyboardSheetLook {
     }
 
     /**
-     * What to do when the sheet's target may have changed (a form change, the card built or
-     * destroyed) while a sheet is set: the view to release through the ordinary disengage path,
-     * or null when the wearer still is the target. Releasing drops the sheet glass; the next
-     * frame of the drawer rebuilds it for the new target and engages that.
-     */
-    @androidx.annotation.Nullable
-    public static <V> V viewToRelease(@androidx.annotation.Nullable V worn,
-                                      @androidx.annotation.Nullable V target) {
-        return worn != null && worn != target ? worn : null;
-    }
-
-    /** Which view wears the sheet now, so a change of target can undress the old one. */
-    public static final class Wearer<V> {
-        @androidx.annotation.Nullable private V mWorn;
-
-        @androidx.annotation.Nullable
-        public V worn() {
-            return mWorn;
-        }
-
-        public void set(@androidx.annotation.Nullable V view) {
-            mWorn = view;
-        }
-    }
-
-    /**
      * How much of the sheet's glass the keyboard wears, 0..1: the drawer's fraction while the
      * keyboard is up, 0 while it is down (a keyboard that is not drawn has nothing to dress).
      */

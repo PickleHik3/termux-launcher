@@ -72,9 +72,17 @@ public class KeyboardHandleTest {
     @Test
     public void thePopupOffersCloseAndTheOtherStyleOnly() {
         assertArrayEquals(new KeyboardHandle.Action[] {KeyboardHandle.Action.CLOSE, KeyboardHandle.Action.FLOATING},
-            KeyboardHandle.popupActions(false));
+            KeyboardHandle.popupActions(false, false));
         assertArrayEquals(new KeyboardHandle.Action[] {KeyboardHandle.Action.CLOSE, KeyboardHandle.Action.DOCKED},
-            KeyboardHandle.popupActions(true));
+            KeyboardHandle.popupActions(true, false));
+    }
+
+    @Test
+    public void withTheDrawerOpenOnTheKeyboardThePopupOffersOnlyClose() {
+        assertArrayEquals(new KeyboardHandle.Action[] {KeyboardHandle.Action.CLOSE},
+            KeyboardHandle.popupActions(false, true));
+        assertArrayEquals(new KeyboardHandle.Action[] {KeyboardHandle.Action.CLOSE},
+            KeyboardHandle.popupActions(true, true));
     }
 
     @Test

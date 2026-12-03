@@ -86,23 +86,4 @@ public class KeyboardSheetLookTest {
         assertEquals("no frame yet, nothing wears it", null,
             KeyboardSheetLook.dressTarget(keys, null, true));
     }
-
-    @Test
-    public void aTargetChangeWhileEngagedMovesTheDress() {
-        KeyboardSheetLook.Wearer<Object> wearer = new KeyboardSheetLook.Wearer<>();
-        Object keys = "keys";
-        Object frame = "frame";
-        assertEquals("nothing worn, nothing to release", null,
-            KeyboardSheetLook.viewToRelease(wearer.worn(), keys));
-        wearer.set(keys);
-        assertEquals("same target", null, KeyboardSheetLook.viewToRelease(wearer.worn(), keys));
-        assertEquals("Docked to Floating", keys,
-            KeyboardSheetLook.viewToRelease(wearer.worn(), frame));
-        assertEquals("card gone", keys, KeyboardSheetLook.viewToRelease(wearer.worn(), null));
-        wearer.set(frame);
-        assertEquals("Floating to Docked", frame,
-            KeyboardSheetLook.viewToRelease(wearer.worn(), keys));
-        wearer.set(null);
-        assertEquals(null, KeyboardSheetLook.viewToRelease(wearer.worn(), frame));
-    }
 }

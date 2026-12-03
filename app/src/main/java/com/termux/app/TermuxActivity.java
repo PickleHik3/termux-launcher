@@ -9074,6 +9074,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #applyInAppKeyboardHostMaterial}'s dressing; true when the bed frosts the display. */
     private boolean dressInAppKeyboardHost(@NonNull ChromeSpec state) {
+        // A form change under the drawer's sheet: it lets go first, so the new form's material is
+        // set bare, and it goes back on top once that is dressed.
+        View sheetKeys = findViewById(R.id.inapp_keyboard_view_host);
+        if (mKeyboardSheetView != null && mKeyboardSheetView
+            != com.termux.app.chrome.KeyboardSheetLook.dressTarget(sheetKeys,
+                mFloatingKeyboardFrame, isKeyboardFloating()))
+            dropKeyboardSheet();
+        boolean frosts = dressInAppKeyboardHostBody(state);
+        if (mKeyboardSheetDropped) {
+            mKeyboardSheetDropped = false;
+            if (mDrawerSheetFraction > 0f)
+                onKeyboardSheetFraction(mDrawerSheetFraction, mDrawerSheetProgress);
+        }
+        return frosts;
+    }
+
+    private boolean dressInAppKeyboardHostBody(@NonNull ChromeSpec state) {
         View surfaceHost = findViewById(R.id.inapp_keyboard_view_host);
         if (surfaceHost == null) {
             return false;
@@ -9226,6 +9243,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFloatingGlassDressed = false;
         if (frame == null) return;
         mKeyboardHostBackground.release();
+        mKeyboardHostInner = null;
         frame.setBackgroundResource(R.drawable.floating_keyboard_card);
     }
 
@@ -9389,33 +9407,59 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * (its top rounded at its own top) while it wears the sheet: {@link
      * com.termux.app.chrome.KeyboardSheetLook#outline}.
      */
-    private final com.termux.app.chrome.KeyboardSheetLook.Wearer<View> mKeyboardSheetWearer =
-        new com.termux.app.chrome.KeyboardSheetLook.Wearer<>();
+    /** The view the sheet's glass was built for and is dressed on; null while no sheet is set. */
+    @Nullable private View mKeyboardSheetView;
+    /** The drawer's last frame, so the dress path can put a dropped sheet back after a form change. */
+    private float mDrawerSheetFraction;
+    private float mDrawerSheetProgress;
+    private boolean mKeyboardSheetDropped;
+
+    /**
+     * Lets go of the sheet completely, through the disengage path for the view that wears it:
+     * its background is its own again (the keys' host under a Floating card paints nothing; a
+     * Floating card not yet in glass its solid), its outline clip is back, and the glass is
+     * dropped. The dress path then sets the new form's material, and the sheet comes back with it
+     * ({@link #dressInAppKeyboardHost(ChromeSpec)}).
+     */
+    private void dropKeyboardSheet() {
+        View old = mKeyboardSheetView;
+        mKeyboardSheetView = null;
+        if (old == null && mKeyboardSheet.sheet() == null && !mKeyboardSheet.engaged()) return;
+        mKeyboardSheet.setFraction(0f);
+        mKeyboardSheet.setSheet(null, 0);
+        mKeyboardSheetDropped = true;
+        if (old != null) dressKeyboardSheetHost(old);
+    }
+
+    /** What {@code host} wears given the sheet as it stands: its inner under the sheet, or alone. */
+    private void dressKeyboardSheetHost(@NonNull View host) {
+        if (host == mFloatingKeyboardFrame && !mKeyboardSheet.engaged() && !mFloatingGlassDressed) {
+            host.setBackgroundResource(R.drawable.floating_keyboard_card);
+        } else if (host != mFloatingKeyboardFrame && isKeyboardFloating()) {
+            // The keys' host under a Floating card paints nothing.
+            if (host.getBackground() != null) host.setBackground(null);
+        } else {
+            host.setBackground(mKeyboardSheet.dress(mKeyboardHostInner));
+        }
+        // The card's top moves to the keyboard's own while it wears the sheet, and back.
+        if (host.getOutlineProvider() == mKeyboardOutline
+            && mKeyboardOutline.setClip(keyboardOutlineClip(host)))
+            host.invalidateOutline();
+    }
 
     private void onKeyboardSheetFraction(float drawerFraction, float progress) {
+        mDrawerSheetFraction = drawerFraction;
+        mDrawerSheetProgress = progress;
         View keysHost = findViewById(R.id.inapp_keyboard_view_host);
         // A Floating keyboard's glass is on its card frame; the sheet dresses that, and the keys'
         // host inside it stays bare.
         View host = com.termux.app.chrome.KeyboardSheetLook.dressTarget(keysHost,
             mFloatingKeyboardFrame, isKeyboardFloating());
-        // The target changed under an open drawer (form change, card built or destroyed): the
-        // sheet lets go of its old view as it does when the drawer leaves, and the rest of this
-        // call builds fresh glass for the new target.
-        View old = com.termux.app.chrome.KeyboardSheetLook.viewToRelease(
-            mKeyboardSheetWearer.worn(), host);
-        if (old != null) {
-            mKeyboardSheet.setFraction(0f);
-            mKeyboardSheet.setSheet(null, 0);
-            mKeyboardSheetWearer.set(null);
-            if (old == mFloatingKeyboardFrame) {
-                restoreFloatingKeyboardCard();
-            } else {
-                // The keys' host under a Floating card paints nothing.
-                old.setBackground(null);
-                if (old.getOutlineProvider() == mKeyboardOutline
-                    && mKeyboardOutline.setClip(keyboardOutlineClip(old)))
-                    old.invalidateOutline();
-            }
+        // The form changed under the sheet: let go of it; the dress path sets the new form's
+        // material first and puts the sheet back on top of it.
+        if (mKeyboardSheetView != null && mKeyboardSheetView != host) {
+            dropKeyboardSheet();
+            return;
         }
         float f = host == null ? 0f : com.termux.app.chrome.KeyboardSheetLook.glassFraction(
             isInAppKeyboardShown(), drawerFraction);
@@ -9424,22 +9468,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (f > 0f && mKeyboardSheet.sheet() == null) {
             float top = keyboardTopRadiusPx();
             mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
-            mKeyboardSheetWearer.set(host);
+            mKeyboardSheetView = host;
         }
         mKeyboardSheet.setFraction(f);
         mKeyboardSheet.setDim(com.termux.app.chrome.KeyboardSheetLook.dimAlpha(f, progress));
         if (mKeyboardSheet.engaged() != wasEngaged && host != null) {
-            host.setBackground(mKeyboardSheet.dress(mKeyboardHostInner));
+            dressKeyboardSheetHost(host);
             if (host != keysHost && keysHost != null && keysHost.getBackground() != null)
                 keysHost.setBackground(null);
-            // The card's top moves to the keyboard's own while it wears the sheet, and back.
-            if (host.getOutlineProvider() == mKeyboardOutline
-                && mKeyboardOutline.setClip(keyboardOutlineClip(host)))
-                host.invalidateOutline();
         }
         if (f <= 0f && mKeyboardSheet.sheet() != null) {
             mKeyboardSheet.setSheet(null, 0);
-            mKeyboardSheetWearer.set(null);
+            mKeyboardSheetView = null;
         }
     }
 
@@ -18627,14 +18667,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onFloatingFrameDestroyed() {
             // Only what belongs to the card goes: the sheet's glass if it wore it, and the held
             // background if the card was dressed with it.
-            if (mKeyboardSheetWearer.worn() == mFloatingKeyboardFrame) {
-                mKeyboardSheet.setFraction(0f);
-                mKeyboardSheet.setSheet(null, 0);
-                mKeyboardSheetWearer.set(null);
-            }
-            if (mFloatingGlassDressed) {
+            if (mKeyboardSheetView != null && mKeyboardSheetView == mFloatingKeyboardFrame)
+                dropKeyboardSheet();
+            View card = mFloatingKeyboardFrame;
+            Drawable held = card == null ? null : card.getBackground();
+            if (held != null && mKeyboardHostBackground.holds(held)) {
                 mKeyboardHostBackground.release();
-                mKeyboardHostInner = null;
+                if (mKeyboardHostInner == held) mKeyboardHostInner = null;
             }
             mFloatingKeyboardFrame = null;
             mFloatingHandleArt = null;
@@ -41834,6 +41873,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new com.termux.app.controlbar.KeyboardHandleMenu.Host() {
                     @Override public boolean floating() {
                         return isKeyboardFloating();
+                    }
+
+                    @Override public boolean sheetSet() {
+                        return mKeyboardSheet.sheet() != null || mKeyboardSheet.engaged();
                     }
 
                     @Override public void onAction(@NonNull com.termux.app.controlbar.KeyboardHandle.Action action) {

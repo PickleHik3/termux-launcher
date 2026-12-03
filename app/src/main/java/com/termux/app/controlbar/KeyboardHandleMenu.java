@@ -40,6 +40,9 @@ public final class KeyboardHandleMenu {
         /** Whether the keyboard is floating now: picks the other style's pill. */
         boolean floating();
 
+        /** Whether the drawer's sheet is set on the keyboard now: only Close is offered. */
+        default boolean sheetSet() { return false; }
+
         /** The pill's action; the popup is already gone. */
         void onAction(@NonNull KeyboardHandle.Action action);
     }
@@ -102,7 +105,7 @@ public final class KeyboardHandleMenu {
         dismiss();
         Context context = owner.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        KeyboardHandle.Action[] actions = KeyboardHandle.popupActions(mHost.floating());
+        KeyboardHandle.Action[] actions = KeyboardHandle.popupActions(mHost.floating(), mHost.sheetSet());
         int pill = Math.round(PILL_DP * density);
         int gap = Math.round(GAP_DP * density);
         int ink = com.google.android.material.color.MaterialColors.getColor(owner,
