@@ -8,7 +8,7 @@ plain `adb -s <serial>` works the same. Add what you had to find out; fix what t
 
 - Package `com.termux` on the Termux edition (`com.termux.launcher.nix`, `io.vaj.tl` on the
   others). Main activity `.app.TermuxActivity`; it is also the HOME activity.
-- Build for the emulator: `./gradlew :app:assembleDebug`, then install
+- Build for the emulator: `gradle-slot :app:assembleDebug`, then install
   `app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk` (`ad install` keeps
   data). Pong runs staging or diagnostic builds during development; the release build only just before an update ships (`docs/agents/building.md`).
 - After installing on the emulator the launcher becomes home. Before handing the emulator over:
@@ -155,7 +155,7 @@ then lands on whatever icon is under it.
 - `ad ui` truncates the terminal's text: read the terminal from a `zoom` crop, or run the command
   through `ad runas` instead.
 - Force-stop the app after a density or font-scale change.
-- `./gradlew :app:connectedDebugAndroidTest` installs its own copy of the app and **uninstalls it when the run ends**: the launcher's data (prefs, managed wallpaper, pins, tour) is gone and the next `ad install` is a first run. Run device checks before the instrumentation tests, or set the state up again after.
+- `gradle-slot :app:connectedDebugAndroidTest` installs its own copy of the app and **uninstalls it when the run ends**: the launcher's data (prefs, managed wallpaper, pins, tour) is gone and the next `ad install` is a first run. Run device checks before the instrumentation tests, or set the state up again after.
 - Settings reopens on the page it was left on: Back to the root before searching (`settings_search_input`).
 - Voice: with no speech model the dictate action opens Google's dictation dialog, not the card, and
   the emulator has no microphone; the card's checks run on pong.
