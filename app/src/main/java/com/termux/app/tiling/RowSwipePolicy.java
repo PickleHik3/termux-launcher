@@ -86,10 +86,20 @@ public final class RowSwipePolicy {
      * it gives only {@link #EDGE_RESISTANCE} of the travel.
      */
     public static float follow(float startScroll, float dx, float maxScroll) {
-        float max = Math.max(0f, maxScroll);
+        return follow(startScroll, dx, 0f, maxScroll);
+    }
+
+    /**
+     * {@link #follow(float, float, float)} bounded to {@code lowScroll..highScroll}, the bays that
+     * hold views (the neighbour each side of the one in front): past either end the row gives
+     * {@link #EDGE_RESISTANCE} of the travel. A bound the row already stands beyond moves out to it.
+     */
+    public static float follow(float startScroll, float dx, float lowScroll, float highScroll) {
+        float low = Math.min(lowScroll, startScroll);
+        float high = Math.max(Math.max(highScroll, low), startScroll);
         float s = startScroll - dx;
-        if (s < 0f) return s * EDGE_RESISTANCE;
-        if (s > max) return max + (s - max) * EDGE_RESISTANCE;
+        if (s < low) return low - (low - s) * EDGE_RESISTANCE;
+        if (s > high) return high + (s - high) * EDGE_RESISTANCE;
         return s;
     }
 

@@ -2987,9 +2987,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 strip.height = stripHeight;
                 mStrip.setLayoutParams(strip);
             }
-            // A focus that scrolls slides the strip there: only its translation moves.
-            stopStrip();
-            if (mStrip.getTranslationX() != -scroll) {
+            // A focus that scrolls slides the strip there: only its translation moves. A held swipe
+            // owns the offset: it learns the new rest and the settle goes there.
+            if (!mSwipeActive) stopStrip();
+            if (!mSwipeActive && mStrip.getTranslationX() != -scroll) {
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
                     mStrip.setAlpha(StackMotion.FADE_FROM);
@@ -3015,7 +3016,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The row's offset when a claimed swipe began and the most it scrolls: the drag's frame of reference. */
         private float mSwipeStartScroll;
-        private float mSwipeMaxScroll;
+        /** A claimed swipe holds the strip: a relayout leaves its translation to the finger. */
+        private boolean mSwipeActive;
         /** Counts {@link #placeWindows}: a step that relaid out the page has set where the strip goes. */
         int mPlaced;
         /** Where the strip rests for the focused bay as last laid out: the number a focus scroll animates to. */
@@ -3026,15 +3028,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void swipeBegin() {
             stopStrip();
             mSwipePlaced = mPlaced;
+            mSwipeActive = true;
             // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
             if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
             mSwipeStartScroll = -mStrip.getTranslationX();
-            mSwipeMaxScroll = mLayout == null ? 0f : Math.max(0f, mLayout.stripWidth - roomOf(this).width());
         }
 
         /** The finger has travelled {@code dx} px: the strip's translation, the one number a focus scroll animates, follows. */
         void swipeTo(float dx) {
-            float x = -RowSwipePolicy.follow(mSwipeStartScroll, dx, mSwipeMaxScroll);
+            // The row may show the focused bay's neighbours, which are the bays that hold views.
+            float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
+            float width = roomOf(this).width();
+            float low = mLayout == null ? rest : mLayout.adjacentBayScroll(rest, false, width);
+            float high = mLayout == null ? rest : mLayout.adjacentBayScroll(rest, true, width);
+            float x = -RowSwipePolicy.follow(mSwipeStartScroll, dx, low, high);
             if (mStrip.getTranslationX() != x) mStrip.setTranslationX(x);
         }
 
@@ -3042,6 +3049,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether the page was laid out since the swipe began, so the strip is on its way to its bay. */
         boolean swipeRelaidOut() {
             return mPlaced != mSwipePlaced;
+        }
+
+        /** The swipe is over: relayouts own the strip again, and only those after this count as the step's. */
+        void swipeEnd() {
+            mSwipeActive = false;
+            mSwipePlaced = mPlaced;
         }
 
         void swipeSettleBack() {
@@ -3436,6 +3449,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar != null) mTabBar.release();
             mTabTouch = false;
             mSwipe = SWIPE_IDLE;
+            if (mSwipePage != null) {
+                mSwipePage.swipeEnd();
+                mSwipePage = null;
+            }
             if (mSwipeVelocity != null) {
                 mSwipeVelocity.recycle();
                 mSwipeVelocity = null;
@@ -3904,6 +3921,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             Page page = mSwipePage;
             mSwipePage = null;
             mSwipe = SWIPE_IDLE;
+            if (page != null) page.swipeEnd();
             boolean stepped = step != 0 && mListener.onTerminalSwipe(mWindowId, step);
             // A step that never relaid the page out would leave the row where the finger let go.
             if (page != null && (!stepped || !page.swipeRelaidOut())) page.swipeSettleBack();
@@ -3947,7 +3965,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     }
                     mSwipe = SWIPE_CLAIMED;
                     mSwipePage = swipePage();
-                    if (mSwipePage != null) mSwipePage.swipeBegin();
+                    if (mSwipePage != null) {
+                        mSwipePage.swipeBegin();
+                        // The claiming move is not redelivered here: the row takes it now.
+                        mSwipePage.swipeTo(ev.getRawX() - mSwipeDownRawX);
+                    }
                     return true;
                 }
                 default:
