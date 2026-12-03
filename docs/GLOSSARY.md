@@ -629,9 +629,15 @@ Terminal when a terminal window is open, else Home). It is also what the page ov
 button sets: a Home page, the first terminal window or the display window. It replaces the usage
 mode's Terminal alone. Under **Use as** Terminal only it offers Terminal and Display, and a stored
 Home reads as the Terminal.
+Under Terl (ADR 0051) it has two values, Home (the default) and **Workspace** (`home.start_in`,
+policy in `HomePlacePolicy`), kept under the same key; a stored Display or Assistant reads as Home.
+The Home button goes to what is set, like any launcher's home: Home is the Home page (from another
+app, the place left); Workspace is Workspace 1 from anywhere, another app and the Home page
+included, and pressed there it stays, so the Home page is one more page to visit. A cold start
+lands there too (Home opens where the desktop was left). Under **Use as** Terminal only it is not
+offered and Workspace 1 is home.
 _Avoid_: default place, start page, usage mode
 _ADR 0015 (proposed): retires into the **home page**._
-_Dock layouts (decided 2026-12-03, ADR 0051, not built): returns under Terl, which had dropped it, with two values, Home and Workspace. The home press goes to what is set; for Workspace that is Workspace 1, and the Home page is then one more page to visit._
 
 **Use as**:
 Home screen (the default) or Terminal only, asked on the welcome sheet's first page and kept in

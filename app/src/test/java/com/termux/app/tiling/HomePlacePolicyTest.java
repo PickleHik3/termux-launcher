@@ -1,0 +1,60 @@
+package com.termux.app.tiling;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.tiling.HomePlacePolicy.StartIn;
+
+import org.junit.Test;
+
+/** Which place is home under Terl, from Start in and Use as (ADR 0051 §6). */
+public class HomePlacePolicyTest {
+
+    @Test
+    public void readsWorkspaceAndEverythingElseAsHome() {
+        assertEquals(StartIn.WORKSPACE, StartIn.read("workspace"));
+        assertEquals(StartIn.HOME, StartIn.read("home"));
+        assertEquals("v1's Display is a window now", StartIn.HOME, StartIn.read("display"));
+        assertEquals(StartIn.HOME, StartIn.read("assistant"));
+        assertEquals(StartIn.HOME, StartIn.read(null));
+    }
+
+    @Test
+    public void startInHomeKeepsTodaysWay() {
+        assertNull("a cold start opens where it was left", HomePlacePolicy.coldStart(StartIn.HOME, true));
+        assertEquals(Place.home(2), HomePlacePolicy.homePress(StartIn.HOME, true, 2));
+        assertFalse("a press from an app returns to the place left",
+            HomePlacePolicy.homeOnReturn(StartIn.HOME, true));
+        assertFalse(HomePlacePolicy.moves(StartIn.HOME, true, 0, Place.home(0)));
+        assertTrue(HomePlacePolicy.moves(StartIn.HOME, true, 0, Place.workspace(1)));
+    }
+
+    @Test
+    public void startInWorkspaceMakesWorkspaceOneHome() {
+        assertEquals(Place.workspace(1), HomePlacePolicy.coldStart(StartIn.WORKSPACE, true));
+        assertEquals(Place.workspace(1), HomePlacePolicy.homePress(StartIn.WORKSPACE, true, 1));
+        assertTrue("from another app too", HomePlacePolicy.homeOnReturn(StartIn.WORKSPACE, true));
+        assertTrue("from the Home page", HomePlacePolicy.moves(StartIn.WORKSPACE, true, 0, Place.home(0)));
+        assertTrue(HomePlacePolicy.moves(StartIn.WORKSPACE, true, 0, Place.workspace(3)));
+        assertFalse("pressed there it stays",
+            HomePlacePolicy.moves(StartIn.WORKSPACE, true, 0, Place.workspace(1)));
+    }
+
+    @Test
+    public void terminalOnlyKeepsTodaysWayWhateverStartInSays() {
+        for (StartIn startIn : StartIn.values()) {
+            assertNull(HomePlacePolicy.coldStart(startIn, false));
+            assertEquals(Place.workspace(1), HomePlacePolicy.homePress(startIn, false, 0));
+            assertFalse(HomePlacePolicy.homeOnReturn(startIn, false));
+        }
+    }
+
+    @Test
+    public void noStartInReadsAsHome() {
+        assertNull(HomePlacePolicy.coldStart(null, true));
+        assertEquals(Place.home(0), HomePlacePolicy.homePress(null, true, -1));
+        assertFalse(HomePlacePolicy.homeOnReturn(null, true));
+    }
+}
