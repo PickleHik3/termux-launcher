@@ -808,7 +808,7 @@ public class DockEditorControllerTest {
         DockLayouts before = stored;
         controller.picked(entry("block:marks"));
         assertEquals(before, stored);
-        assertEquals(Collections.singletonList(Say.BLOCK_FIRST_PAGE), screen.said);
+        assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
     }
 
     @Test
@@ -879,7 +879,7 @@ public class DockEditorControllerTest {
         assertFalse(controller.holdRelease(100, 130));
         assertEquals(before, stored);
         assertTrue(controller.sheetOpen());
-        assertEquals(Collections.singletonList(Say.BLOCK_FIRST_PAGE), screen.said);
+        assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
     }
 
     @Test
@@ -964,9 +964,50 @@ public class DockEditorControllerTest {
         storeTerminal(wide, block);
         controller.open();
         DockLayouts before = stored;
-        assertFalse(controller.move(DockEdit.Spot.of(1, 0, 0), new DockEditorGestures.Drop(0, 1, 0)));
+        assertFalse(controller.move(DockEdit.Spot.of(1, 0, 0), new DockEditorGestures.Drop(0, 1, 5)));
         assertEquals(before, stored);
-        assertEquals(Collections.singletonList(Say.BLOCK_FIRST_PAGE), screen.said);
+        assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
+    }
+
+    private void storeBlockAndButtonRow() {
+        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2)))
+            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2, DockItem.NO_PILL)));
+        storeTerminal(row);
+    }
+
+    @Test
+    public void swappingLaterPageButtonWithBlockIsRefused() {
+        storeBlockAndButtonRow();
+        controller.open();
+        DockLayouts before = stored;
+        assertFalse(controller.move(DockEdit.Spot.of(0, 1, 0), new DockEditorGestures.Drop(0, 0, 0)));
+        assertEquals(before, stored);
+        assertEquals(DockEdit.BLOCK_FIRST_PAGE, screen.notices.get(screen.notices.size() - 1));
+    }
+
+    @Test
+    public void blockMovePreviewMatchesDrop() {
+        storeBlockAndButtonRow();
+        controller.open();
+        DockEdit.Spot block = DockEdit.Spot.of(0, 0, 0);
+        DockEdit.Result preview = DockEdit.move(controller.layouts(), controller.kind(), block, 0, 1, 5);
+        assertFalse(preview.isOk());
+        assertFalse(controller.move(block, new DockEditorGestures.Drop(0, 1, 5)));
+        assertEquals(preview.message(), screen.notices.get(screen.notices.size() - 1));
+    }
+
+    @Test
+    public void refusedBlockMoveReloadsExternalChange() {
+        storeBlockAndButtonRow();
+        controller.open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        storeTerminal(row(DockRow.Show.ALWAYS, false, key("left", 0)));
+        DockLayouts external = stored;
+        assertFalse(controller.move(DockEdit.Spot.of(0, 0, 0), new DockEditorGestures.Drop(0, 1, 5)));
+        assertEquals(external, stored);
+        assertEquals(external.of(DockLayoutKind.TERMINAL), controller.layout());
+        assertTrue(controller.selection().isEmpty());
     }
 
     @Test
