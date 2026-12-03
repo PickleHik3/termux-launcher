@@ -22,12 +22,6 @@ public final class DrawerSettings {
     /** App search › Open the only match. Off: Enter opens it, as it always did. */
     public static final String KEY_OPEN_ONLY_MATCH = "app_launcher_drawer_open_only_match";
 
-    /** Drawer › Remember position. Off: the list starts at the top on every open. */
-    public static final String KEY_REMEMBER_POSITION = "app_launcher_drawer_remember_position";
-
-    /** Drawer › Start in the lower half. Off: the list starts under the search pill. */
-    public static final String KEY_LOWER_START = "app_launcher_drawer_lower_start";
-
     /** Drawer › Search bar at the bottom. Off: the bar stands at the top, as it always did. */
     public static final String KEY_SEARCH_BOTTOM = "app_launcher_drawer_search_bottom";
 
@@ -35,8 +29,7 @@ public final class DrawerSettings {
     public static final String KEY_AZ_SIDE = "app_launcher_drawer_az_side";
 
     public static boolean owns(@Nullable String key) {
-        return KEY_OPEN_ONLY_MATCH.equals(key) || KEY_REMEMBER_POSITION.equals(key)
-            || KEY_LOWER_START.equals(key) || KEY_SEARCH_BOTTOM.equals(key)
+        return KEY_OPEN_ONLY_MATCH.equals(key) || KEY_SEARCH_BOTTOM.equals(key)
             || KEY_AZ_SIDE.equals(key);
     }
 
@@ -45,16 +38,8 @@ public final class DrawerSettings {
         return AppDrawerAzSide.fromValue(HomeSettings.getString(context, KEY_AZ_SIDE, null));
     }
 
-    public static boolean lowerStart(@NonNull Context context) {
-        return HomeSettings.getBoolean(context, KEY_LOWER_START, false);
-    }
-
     public static boolean searchBottom(@NonNull Context context) {
         return HomeSettings.getBoolean(context, KEY_SEARCH_BOTTOM, false);
-    }
-
-    public static boolean rememberPosition(@NonNull Context context) {
-        return HomeSettings.getBoolean(context, KEY_REMEMBER_POSITION, false);
     }
 
     public static boolean openOnlyMatch(@NonNull Context context) {

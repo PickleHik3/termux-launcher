@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 
@@ -29,6 +30,11 @@ import com.termux.R;
 import com.termux.app.settings.LauncherSettings;
 import com.termux.app.page.Page;
 import com.termux.app.page.PageHost;
+import com.termux.app.ReducedMotion;
+import com.termux.app.assistant.face.FaceClock;
+import com.termux.app.assistant.face.FaceDirector;
+import com.termux.app.assistant.face.FaceState;
+import com.termux.app.assistant.face.FaceStateMapper;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.termux.CategorySortNow;
 import com.termux.app.fragments.settings.termux.TaiModelCentreFragment;
@@ -64,7 +70,40 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private static final int REQUEST_MIC = 0x4153;
     private static final long SNACKBAR_MS = 4000L;
 
+    /** What the page's face views offer the controller: join the director, swap hero for header mark. */
+    interface FaceViews {
+        void bindFace(@NonNull FaceDirector director);
+
+        void showHeaderMark(boolean shown);
+
+        /** The page's screen changed: the composer dresses for it. */
+        void setScreen(@NonNull Screen screen);
+    }
+
+    /** Which of the page's three screens shows: Idle, Composing (empty thread, typing or dictating) or a conversation. */
+    enum Screen { IDLE, COMPOSING, CONVERSATION }
+
+    /** A clock for a host with no frame pipeline: the face never moves. */
+    private static final FaceClock INERT_CLOCK = new FaceClock() {
+        @Override public long nowMs() { return 0L; }
+        @Override public void postFrame(Runnable r) { }
+        @Override public void postDelayed(Runnable r, long delayMs) { }
+        @Override public void cancel(Runnable r) { }
+    };
+
     private final Context context;
+    private final FaceDirector director;
+    private final FaceViews faceViews;
+    private boolean dictating;
+    private boolean threadEmpty = true;
+    private long unsureRowId;
+    @Nullable private Screen screen;
+    private boolean fieldFocused;
+    /** The launcher's keyboard was seen up while the field held focus: its going down then ends the typing. */
+    private boolean keyboardSeenUp;
+    private long reactedErrorId = -1L;
+    private boolean errorSeeded;
+    private boolean faceTail;
     /** The launcher's settings registry, fetched once per page: render, Apply and Undo reuse it. */
     @Nullable private SettingsRegistry deviceRegistry;
     private final View page;
@@ -114,8 +153,13 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
                             @NonNull Page self, @NonNull AssistantChatView chatView,
-                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette) {
+                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
+                            @NonNull FaceViews faceViews, @Nullable FaceClock faceClock) {
         this.context = context;
+        this.faceViews = faceViews;
+        director = new FaceDirector(faceClock == null ? INERT_CLOCK : faceClock, new java.util.Random());
+        director.setReducedMotion(ReducedMotion.isEnabled(context));
+        faceViews.bindFace(director);
         this.page = page;
         this.host = host;
         this.self = self;
@@ -154,8 +198,12 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             long saved = prefs().getLong(KEY_CHAT, -1L);
             chatId = saved;
         }
+        stopFaceTail();
         engine.addListener(this);
         status.addObserver(this);
+        errorSeeded = false;
+        director.setActive(true);
+        updateFace();
         reload();
         loadRecent();
         render();
@@ -177,6 +225,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         shown = false;
         offers.onHidden();
         engine.removeListener(this);
+        dictating = false;
+        director.setActive(false);
+        updateFace();
+        if (engine.isGenerating()) startFaceTail();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         status.removeObserver(this);
@@ -185,8 +237,21 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         commitPendingDelete();
     }
 
+    /** The director the control bar's mark mirrors; it outlives the page's visibility, not the page. */
+    @NonNull
+    FaceDirector faceDirector() {
+        return director;
+    }
+
+    /** The page is gone from the wall: no frame, no idle timer, no listener survives. */
+    void releaseFace() {
+        stopFaceTail();
+        director.release();
+    }
+
     void onDetached() {
         onHidden();
+        releaseFace();
         io.shutdown();
     }
 
@@ -283,6 +348,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         rc.generatingId = generating;
         rc.liveText = generating == 0L ? null : engine.liveText(generating);
         rc.sending = sending;
+        rc.unsureRowId = unsureRowId;
         AssistantCards cards = AssistantCards.shared();
         cards.adopt(messages);
         if (cards.anyApplied()) cards.refreshAll(registry());
@@ -296,14 +362,17 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());
+        threadEmpty = rows.isEmpty();
+        updateScreen();
         if (follow) chatView.thread().post(chatView::scrollToEnd);
         else chatView.updateJump();
-        chatView.setTitle(chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
         chatView.setNewChatEnabled(!rows.isEmpty());
         chatView.composer().setGenerating(engine.isGenerating());
         updateChip();
         updateNotice();
         updateAnswerStatus();
+        updateFace();
+        noteErrorForFace();
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
         if (generating == 0L && !messages.isEmpty() && AssistantMessage.STATE_STREAMING
             .equals(messages.get(messages.size() - 1).state) && !renderScheduled) {
@@ -321,6 +390,116 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             live == null || live.isEmpty(), kind, engine.answerPhase());
         String name = snap == null ? "" : context.getString(AssistantModelPresenter.fullName(snap.defaultModel.modelId));
         chatView.setAnswerStatus(stage, name);
+    }
+
+    // ---------------------------------------------------------------------------- face
+
+    /** The face follows the model, dictation and a waiting request; attention only on the ready face. */
+    private void updateFace() {
+        FaceStateMapper.RequestPhase phase = FaceStateMapper.RequestPhase.NONE;
+        if (engine.isGenerating()) {
+            long id = engine.generatingMessageId();
+            String live = id == 0L ? null : engine.liveText(id);
+            phase = live == null || live.isEmpty() ? FaceStateMapper.RequestPhase.WAITING
+                : FaceStateMapper.RequestPhase.STREAMING;
+        }
+        AssistantModelStatus.Snapshot snap = snapshot;
+        AssistantModelStatus.Kind kind = snap == null ? null : snap.defaultModel.state.kind;
+        applyFace(kind, dictating, phase);
+        boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
+            || kind == AssistantModelStatus.Kind.DOWNLOADED;
+        chatView.setOnDevice(onPhone);
+        updateScreen();
+    }
+
+    /** The director's state and attention for what the assistant is doing (tests feed it directly). */
+    void applyFace(@Nullable AssistantModelStatus.Kind kind, boolean dictating,
+                   @NonNull FaceStateMapper.RequestPhase phase) {
+        FaceState state = FaceStateMapper.forPage(kind, dictating, phase);
+        director.setState(state);
+        boolean toward = fieldFocused && state == FaceState.READY;
+        director.setAttention(toward ? FaceStateMapper.FIELD_ATTENTION_X : 0,
+            toward ? FaceStateMapper.FIELD_ATTENTION_Y : 0);
+    }
+
+    /** The screen from the thread and the composer; the header, hero, title and composer follow it, each only on a change. */
+    private void updateScreen() {
+        Screen next = !threadEmpty ? Screen.CONVERSATION
+            : fieldFocused || dictating ? Screen.COMPOSING : Screen.IDLE;
+        if (next == screen) {
+            setTitleFor(next);
+            return;
+        }
+        screen = next;
+        faceViews.showHeaderMark(next == Screen.COMPOSING);
+        faceViews.setScreen(next);
+        setTitleFor(next);
+    }
+
+    long unsureRowIdForTest() {
+        return unsureRowId;
+    }
+
+    private void setTitleFor(@NonNull Screen s) {
+        chatView.setTitle(s != Screen.CONVERSATION ? context.getString(R.string.assistant_title)
+            : chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
+    }
+
+    /** A new error reads UNSURE once; what the chat already held on opening does not. */
+    private void noteErrorForFace() {
+        AssistantMessage last = messages.isEmpty() ? null : messages.get(messages.size() - 1);
+        errorForFace(last != null && AssistantMessage.STATE_ERROR.equals(last.state) ? last.id : -1L);
+    }
+
+    /** The newest message's error id (or -1); the first call after opening only records it. */
+    void errorForFace(long errorId) {
+        if (!errorSeeded) {
+            errorSeeded = true;
+            reactedErrorId = errorId;
+            return;
+        }
+        if (errorId > 0 && errorId != reactedErrorId) {
+            director.react(FaceDirector.Reaction.UNSURE);
+            // The status row keeps the mini through the reaction, then goes (05).
+            unsureRowId = errorId;
+            scheduleRender();
+            main.postDelayed(() -> {
+                if (unsureRowId != errorId) return;
+                unsureRowId = 0L;
+                if (shown) render();
+            }, FaceStateMapper.Reaction.UNSURE.durationMs);
+        }
+        reactedErrorId = errorId;
+    }
+
+    private void reactToCard(@NonNull FaceStateMapper.CardResult result) {
+        FaceStateMapper.Reaction reaction = FaceStateMapper.forCard(result);
+        if (reaction == FaceStateMapper.Reaction.PLEASED) director.react(FaceDirector.Reaction.PLEASED);
+        else if (reaction == FaceStateMapper.Reaction.UNSURE) director.react(FaceDirector.Reaction.UNSURE);
+    }
+
+    private final AssistantEngine.Listener faceTailListener = new AssistantEngine.Listener() {
+        @Override public void onMessageChanged(long chatId, long messageId) { main.post(AssistantPageController.this::faceTick); }
+        @Override public void onChatsChanged() { main.post(AssistantPageController.this::faceTick); }
+    };
+
+    /** With the page away, a running request keeps the face (and the bar mark) current until it ends. */
+    private void startFaceTail() {
+        if (faceTail) return;
+        faceTail = true;
+        engine.addListener(faceTailListener);
+    }
+
+    private void stopFaceTail() {
+        if (!faceTail) return;
+        faceTail = false;
+        engine.removeListener(faceTailListener);
+    }
+
+    private void faceTick() {
+        if (!faceTail) return;
+        updateFace();
+        if (!engine.isGenerating()) stopFaceTail();
     }
 
     private boolean containsMessage(long id) {
@@ -442,17 +621,30 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     @Override
     public void applyCard(long messageId) {
         AssistantCards cards = AssistantCards.shared();
+        boolean proposed = cards.get(messageId) != null;
         if (cards.apply(messageId, registry(),
             LauncherSettings.applier())) {
+            reactToCard(FaceStateMapper.CardResult.APPLIED);
             render();
+        } else if (proposed) {
+            reactToCard(FaceStateMapper.CardResult.APPLY_FAILED);
         }
     }
 
     @Override
     public void undoCard(long messageId) {
-        AssistantCards.shared().undo(messageId, registry(),
+        boolean back = AssistantCards.shared().undo(messageId, registry(),
             LauncherSettings.applier());
+        if (!back) reactToCard(FaceStateMapper.CardResult.CHANGED_SINCE);
         render();
+    }
+
+    @Override
+    public void declineCard(long messageId) {
+        if (AssistantCards.shared().decline(messageId)) {
+            reactToCard(FaceStateMapper.CardResult.NOT_NOW);
+            render();
+        }
     }
 
     @Override
@@ -724,6 +916,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         updateChip();
         updateNotice();
         updateAnswerStatus();
+        updateFace();
         engine.setModelReady(AssistantModelPresenter.canAnswer(next));
     }
 
@@ -913,6 +1106,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     @Override
     public void onFieldFocused(boolean focused) {
+        fieldFocused = focused;
+        if (!focused) keyboardSeenUp = false;
+        updateScreen();
+        updateFace();
         typingFocusChanged(focused);
     }
 
@@ -954,6 +1151,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
             @Override public void onFinished(@NonNull String text, boolean cancelled, boolean failed) {
                 chatView.composer().setListening(false);
+                dictating = false;
+                updateFace();
                 if (cancelled) return;
                 if (text.isEmpty()) {
                     if (!failed) Snackbar.make(page, R.string.assistant_didnt_catch, Snackbar.LENGTH_SHORT).show();
@@ -962,6 +1161,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
                 chatView.composer().insertDictation(text);
             }
         });
+        dictating = result == AssistantDictation.Start.STARTED;
+        updateFace();
         if (result == AssistantDictation.Start.NO_PERMISSION) showMicNotice();
         else if (result == AssistantDictation.Start.NO_SPEECH_MODEL) showSpeechNotice();
         updateNotice();
@@ -1027,16 +1228,62 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
         View field = chatView.composer().field();
         if (imm != null) imm.hideSoftInputFromWindow(field.getWindowToken(), 0);
+        dropFieldFocus(field);
+    }
+
+    /**
+     * Takes the focus off the field and parks it on the page, so the window cannot hand it straight
+     * back to the first focusable view (the field itself). The typed text stays.
+     */
+    private void dropFieldFocus(@NonNull View field) {
         field.clearFocus();
+        if (!field.hasFocus() || !(page instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) page;
+        int before = group.getDescendantFocusability();
+        group.setFocusableInTouchMode(true);
+        // The page holds focus only to keep it off the field: it draws no focus highlight.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) group.setDefaultFocusHighlightEnabled(false);
+        group.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        group.requestFocus();
+        group.setDescendantFocusability(before);
+    }
+
+    @Nullable Screen screenForTest() {
+        return screen;
+    }
+
+    boolean watchesKeyboard() {
+        return fieldFocused && !dictating;
+    }
+
+    /**
+     * The page was laid out or its keyboard ride moved: the launcher's keyboard going down on a path
+     * that never asked the page (its own key, another Back consumer) ends the typing, the focus
+     * drops and Idle shows again. Never before the keyboard was seen up with the field focused, so
+     * a layout between the focus and the keyboard's rise leaves the field alone.
+     */
+    void keyboardMayHaveChanged() {
+        if (!fieldFocused || dictating) return;
+        if (host.keyboardUp()) {
+            keyboardSeenUp = true;
+            return;
+        }
+        if (!keyboardSeenUp) return;
+        keyboardSeenUp = false;
+        dropFieldFocus(chatView.composer().field());
     }
 
     @Override
     public void onCancelDictation() {
+        dictating = false;
+        updateFace();
         dictation.cancel();
     }
 
     @Override
     public void onDoneDictation() {
+        dictating = false;
+        updateFace();
         dictation.stop(true);
     }
 }

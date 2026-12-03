@@ -122,6 +122,8 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_READINGS, bar, null, R.string.edit_mode_readings));
         list.add(new Control(EditSession.Setting.BAR_DETAIL, bar, "bar.reading_detail", R.string.edit_mode_indicators));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
+            "drawer.most_used_page", R.string.edit_mode_frequent_apps));
         list.add(new Control(EditSession.Setting.BAR_REFLECTION, bar, "dock.reflection", R.string.edit_mode_reflection));
         // Workspace: the Window tab, then the Text tab.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.RIM), win,

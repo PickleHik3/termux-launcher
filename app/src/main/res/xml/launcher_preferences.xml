@@ -22,12 +22,21 @@
             app:key="app_launcher_drawer_layout"
             app:title="@string/settings_app_drawer_view_type_title"
             app:fragment="com.termux.app.fragments.settings.termux.AppDrawerPreferencesFragment" />
+        <EditTextPreference
+            app:key="app_launcher_input_char"
+            app:title="@string/settings_app_search_prefix_title"
+            app:summary="@string/settings_app_search_prefix_summary"
+            android:defaultValue="%"
+            android:inputType="text" />
+        <SwitchPreferenceCompat
+            app:key="app_launcher_drawer_open_only_match"
+            app:title="@string/settings_open_only_match_title"
+            app:summary="@string/settings_open_only_match_summary"
+            android:defaultValue="false" />
         <Preference
-            app:key="app_launcher_sub_search"
-            app:persistent="false"
-            app:title="@string/settings_apps_sub_search_title"
-            app:summary="@string/settings_apps_sub_search_summary"
-            app:fragment="com.termux.app.fragments.settings.termux.LauncherSearchPreferencesFragment" />
+            app:key="app_launcher_reset_usage_ranking"
+            app:title="@string/settings_reset_usage_ranking_title"
+            app:summary="@string/settings_reset_usage_ranking_summary" />
         <!-- Hidden in a build made without the X server (LauncherPreferencesFragment). -->
         <SwitchPreferenceCompat
             app:key="x11_drawer_apps"

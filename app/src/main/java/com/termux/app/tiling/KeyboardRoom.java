@@ -88,6 +88,14 @@ public final class KeyboardRoom {
     private KeyboardRoom() {}
 
     /**
+     * Whether the keyboard takes room from the windows: a docked in-app keyboard or the system IME
+     * does; a floating in-app keyboard lies over the windows and takes none.
+     */
+    public static boolean takesRoom(boolean inAppShown, boolean inAppFloating, boolean imeVisible) {
+        return (inAppShown && !inAppFloating) || imeVisible;
+    }
+
+    /**
      * The windows of {@code windows} as they stand with the keyboard up, the room ending at
      * {@code visibleBottom}; the view shows x from {@code viewLeft} to {@code viewRight}. Windows
      * off the view are left as they are. Null when the keyboard leaves every window whole (it is

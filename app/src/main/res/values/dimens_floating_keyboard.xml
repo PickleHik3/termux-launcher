@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The floating keyboard's card corner: the fallback card and the glass dressed over it clip alike. -->
+    <dimen name="floating_keyboard_card_radius">24dp</dimen>
+</resources>

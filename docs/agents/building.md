@@ -1,19 +1,23 @@
 # Building, installing and CI
 
-Run everything from the repository root with the checked-in wrapper. Builds need an Android SDK
+Run everything from the repository root with the checked-in wrapper, through `gradle-slot` (from
+claude-setup): it holds one of the machine's few Gradle build slots while the build runs, so
+parallel worktrees stop starving each other; `gradle-slot --status` lists the holders, and a build
+that seems slow is queued, never killed. Queued time counts toward a 10-minute tool limit, so run
+long builds in the background. Without `gradle-slot` (CI, the phone) use `./gradlew`. Builds need an Android SDK
 and a JDK compatible with AGP 8.13.2; the code targets Java 11.
 
 ## Gradle tasks
 
-- `./gradlew :app:assembleStaging`: what goes on a phone and into nightlies. It has the release
+- `gradle-slot :app:assembleStaging`: what goes on a phone and into nightlies. It has the release
   build's R8 shrinking and keep rules, but it is debuggable (`run-as` works) and signed with the
   published test key. Debug builds skip R8, so a hole in the keep rules only shows in a shrunk
   build; 1.0.0 shipped one.
-- `./gradlew assembleDebug` / `:app:assembleDebug`: unshrunk debug APKs, for fast local iteration.
-- `./gradlew testDebugUnitTest`: JVM unit tests across modules, matching CI.
-- `./gradlew :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
-- `./gradlew lintDebug`: Android lint.
-- `./gradlew :app:verifyReleaseHardening`: release build safety settings.
+- `gradle-slot assembleDebug` / `:app:assembleDebug`: unshrunk debug APKs, for fast local iteration.
+- `gradle-slot testDebugUnitTest`: JVM unit tests across modules, matching CI.
+- `gradle-slot :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
+- `gradle-slot lintDebug`: Android lint.
+- `gradle-slot :app:verifyReleaseHardening`: release build safety settings.
 - `-Pghostty=true` on any of these builds the Fast terminal engine (libghostty-vt, pinned tarball,
   arm64-v8a and x86_64 only) and its tests' host library; it needs Zig 0.17 and the NDK. Without it
   the APK has no library and Settings hides **Terminal engine**. CI's nightly `assembleStaging` and

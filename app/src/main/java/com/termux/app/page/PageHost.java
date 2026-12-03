@@ -3,6 +3,9 @@ package com.termux.app.page;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.window.FramePipeline;
 
 /** What a page may ask of its host; never the activity. */
 public interface PageHost {
@@ -38,6 +41,12 @@ public interface PageHost {
 
     /** Hides the phone's keyboard a page showed for {@code view}. */
     default void hidePhoneKeyboard(@NonNull View view) { }
+
+    /**
+     * This window's frame pipeline, which the Assistant's face runs its frames on; null when the
+     * host has none, and the face then never moves.
+     */
+    @Nullable default FramePipeline frames() { return null; }
 
     /** A host that does nothing. */
     /**

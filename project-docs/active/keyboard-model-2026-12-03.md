@@ -53,3 +53,11 @@ and so does a pull-up on the peek card. There is no lock: nothing keeps it away 
 - I-2: the up/down state lives only in the instance-state bundle; a cold start is up.
 - I-6/I-7/I-8: kept down goes; `KeyboardHandle.mKeptDown` and its terminal-tap check are replaced by the ownership rule.
 - I-9: the glossary's "Keyboard swipe" entry describes a door Workspaces no longer have.
+
+## Floating under Terl (decided later on 12-03)
+
+- Floating is allowed under Terl. This reverses 3332d689b ("under Terl the keyboard is Docked"): the layout wears the
+  stored form, and the edit-mode Keyboard card offers Floating again. A Floating keyboard takes no room: Workspace
+  windows keep their full height and the card floats over them.
+- The Floating card is glass like the Docked keyboard (through the glass service), with the same minimal handle in
+  its glass top.

@@ -53,6 +53,7 @@ final class SettingsReference {
             }, () -> { }));
         adapters.add(new FontSizeSettingsAdapter(store, 1f, ""));
         adapters.add(new LeaderChordSettingAdapter(store));
+        adapters.add(new SearchPrefixSettingAdapter(store));
         adapters.add(new TerminalColoursAdapter(new com.termux.app.colours.TerminalColours(
             new com.termux.app.colours.TerminalColours.Source() {
                 @Override public boolean fromWallpaper() { return true; }

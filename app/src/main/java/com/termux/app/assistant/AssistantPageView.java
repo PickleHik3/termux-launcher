@@ -54,6 +54,12 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     }
 
     public AssistantPageView(@NonNull Context context, @NonNull PageHost host) {
+        this(context, host, null);
+    }
+
+    /** {@code faceClock} replaces the host's frame pipeline as the face's clock (tests). */
+    AssistantPageView(@NonNull Context context, @NonNull PageHost host,
+                      @Nullable com.termux.app.assistant.face.FaceClock faceClock) {
         super(context);
         setClipChildren(true);
         glass = new PaneGlassBackdropView(context);
@@ -78,6 +84,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
             @Override public void useE2b(@NonNull AssistantRows.Row row) { holder[0].useE2b(row); }
             @Override public void applyCard(long messageId) { holder[0].applyCard(messageId); }
             @Override public void undoCard(long messageId) { holder[0].undoCard(messageId); }
+            @Override public void declineCard(long messageId) { holder[0].declineCard(messageId); }
             @Override public void openSettingsSearch(@NonNull String query) { holder[0].openSettingsSearch(query); }
         });
         chats = new AssistantChatsView(context, palette);
@@ -85,11 +92,32 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
             ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        controller = new AssistantPageController(context, this, host, this, chat, chats, palette);
+        controller = new AssistantPageController(context, this, host, this, chat, chats, palette,
+            new AssistantPageController.FaceViews() {
+                @Override public void bindFace(@NonNull com.termux.app.assistant.face.FaceDirector director) {
+                    chat.bindFace(director);
+                }
+                @Override public void showHeaderMark(boolean shown) { chat.showHeaderMark(shown); }
+                // The composer dresses for the page's screen; it compares first, so a repeat does nothing.
+                @Override public void setScreen(@NonNull AssistantPageController.Screen screen) {
+                    chat.composer().setScreen(composerScreen(screen));
+                }
+            }, faceClock != null ? faceClock : host.frames() == null ? null
+                : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
         holder[0] = controller;
         applyStyle(null);
         // The views were made with the theme's roles; the first dress always reaches them.
         controller.applyPalette(palette);
+    }
+
+    /** The composer's dress for each of the page's screens: one to one. */
+    @NonNull
+    static AssistantComposer.Screen composerScreen(@NonNull AssistantPageController.Screen screen) {
+        switch (screen) {
+            case COMPOSING: return AssistantComposer.Screen.COMPOSING;
+            case CONVERSATION: return AssistantComposer.Screen.CONVERSATION;
+            default: return AssistantComposer.Screen.IDLE;
+        }
     }
 
     /**
@@ -219,6 +247,24 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         int cut = Math.max(0, cutPx);
         setTravelBottomInsetPx(cut);
         chat.setFootLiftPx(cut);
+        checkKeyboard();
+    }
+
+    private final Runnable keyboardCheck = this::keyboardCheckNow;
+
+    private void keyboardCheckNow() {
+        controller.keyboardMayHaveChanged();
+    }
+
+    /** Asks, after the pass, whether the keyboard went down under a focused field; nothing is posted without one. */
+    private void checkKeyboard() {
+        if (controller != null && controller.watchesKeyboard()) post(keyboardCheck);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        checkKeyboard();
     }
 
     @Nullable private AssistantFieldKeys fieldKeys;
@@ -245,6 +291,28 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
                 com.termux.app.terminal.ClipboardText.forContext(getContext()));
         }
         return fieldKeys;
+    }
+
+    /**
+     * The face's director, for the control bar's mark: it keeps running for the bar while the page
+     * is away during a request, and is released with {@link #destroy()}.
+     */
+    @NonNull
+    public com.termux.app.assistant.face.FaceDirector faceDirector() {
+        return controller.faceDirector();
+    }
+
+    @NonNull AssistantChatView chatForTest() {
+        return chat;
+    }
+
+    @NonNull AssistantPageController controllerForTest() {
+        return controller;
+    }
+
+    /** The wall is dropping this page for good: the face lets go of its clock and listeners. */
+    public void destroy() {
+        controller.releaseFace();
     }
 
     @NonNull @Override public PageKind kind() { return PageKind.ASSISTANT; }

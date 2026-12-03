@@ -221,6 +221,38 @@ public class AssistantCardStateTest {
     }
 
     @Test
+    public void notNowWritesNothingAndTheDeclinedCardSurvivesAReopen() {
+        long chat = store.createChat(1);
+        long answer = askBigger(chat);
+        assertTrue(cards.decline(answer));
+        assertEquals("100", registry.get("text.size"));
+        assertEquals(SettingsCard.State.NOT_APPLIED, cards.get(answer).state());
+        assertFalse("A declined card cannot be applied", cards.apply(answer, registry, applier));
+        assertFalse("or declined again", cards.decline(answer));
+        assertFalse("or undone", cards.undo(answer, registry, applier));
+        assertEquals("100", registry.get("text.size"));
+        assertNull("a declined card sends no note to the model", cards.get(answer).note());
+        store.close();
+
+        AssistantChatStore reopened = new AssistantChatStore(file);
+        try {
+            AssistantCards fresh = new AssistantCards();
+            fresh.attach(reopened);
+            fresh.adopt(reopened.messages(chat));
+            assertEquals(SettingsCard.State.NOT_APPLIED, fresh.all().get(answer).state());
+            assertEquals("Text size: 100 → 105", fresh.all().get(answer).items.get(0).line());
+        } finally {
+            reopened.close();
+        }
+    }
+
+    @Test
+    public void aStoredCardFromBeforeNotNowStillReads() {
+        String old = "{\"v\":1,\"kind\":\"CHANGES\",\"state\":\"UNDONE\",\"items\":[],\"links\":[]}";
+        assertEquals(SettingsCard.State.UNDONE, SettingsCard.fromJson(old).state());
+    }
+
+    @Test
     public void aStoredChatWithoutCardDataStillLoads() {
         store.close();
         // A version 3 file: no card column.

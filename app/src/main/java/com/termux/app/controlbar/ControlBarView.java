@@ -79,6 +79,10 @@ public final class ControlBarView extends View {
         /** A tap on pinned app {@code index}. */
         void onPinnedApp(int index);
 
+        /** A tap on match {@code index} of the terminal's app search, shown in the pins' place. */
+        default void onSearchResult(int index) {
+        }
+
         /** A hold on pinned app {@code index}, whose cell is {@code cell} in the bar: its notifications and actions. */
         default void onPinnedAppHeld(int index, @NonNull Rect cell) {
         }
@@ -501,6 +505,13 @@ public final class ControlBarView extends View {
      */
     private float mReadingPlacedPx = Float.NaN;
     @Nullable private ControlBarRows mRows;
+    /** The AI page's pip: the face's mini, following the face while a request runs. */
+    @NonNull private final AiBarMark mAiMark = new AiBarMark(this::invalidate, () -> post(mUpdateAiMark()));
+    private Runnable mUpdateAiMarkRun;
+    private Runnable mUpdateAiMark() {
+        if (mUpdateAiMarkRun == null) mUpdateAiMarkRun = mAiMark::update;
+        return mUpdateAiMarkRun;
+    }
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
     /** How many of {@link #mPinned} are pins, which stand first; the rest are Most-used apps. */
     private int mPinCount;
@@ -572,6 +583,19 @@ public final class ControlBarView extends View {
     @NonNull private final DeckArtFeed mArtFeed;
     /** The app page in front, kept across every way back to Home but a home press. */
     private int mAppPage;
+    /** The apps area shows the terminal's app search matches; the pins and the pages wait here. */
+    private boolean mSearchShown;
+    @NonNull private List<PinnedApp> mBasePinned = Collections.emptyList();
+    private int mSavedAppPage;
+    private int mSavedRunPage;
+    /** The match Enter opens, lit; -1 for none. */
+    private int mSearchFocus = -1;
+    /** The rows a Workspace front really has while its tools row shows search matches instead. */
+    @Nullable private ControlBarRows mSearchBaseRows;
+    /** How many pins the apps run of the last placement fitted; 0 until one has been placed. */
+    private int mPinFit;
+    /** The matches the rail's run holds at once (a rail has no page to turn). */
+    private static final int SEARCH_RAIL_CAPACITY = 6;
     /** The page a carry's hidden Most-used page left, and the page it clamped to; -1 when none. */
     private int mCarryPageBefore = -1;
     private int mCarryClampedTo = -1;
@@ -750,7 +774,7 @@ public final class ControlBarView extends View {
         mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
         mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
         mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mPinnedCells);
-        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
+        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb, mAiMark);
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
         mFoldTabs = new FoldTabDrawer(this, mKit, mKindIcons, mTools);
@@ -836,6 +860,7 @@ public final class ControlBarView extends View {
         if (placeChanged) beginPlaceMove();
         moveThumb(mRows, rows);
         mRows = rows;
+        mAiMark.rows(rows);
         mKit.form = placedForm(mForm);
         if (placeChanged) retargetMorph(true);
         place();
@@ -1144,7 +1169,8 @@ public final class ControlBarView extends View {
         if (zone == ControlBarRows.Zone.MARKS) {
             int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
             float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP));
+            float extra = rows.home && shown > 0 ? mMarks.firstCellPx(rows, cell) - cell : 0f;
+            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP)) + extra;
         }
         int count = rows.tools.size();
         return count <= 0 ? 0f : count * tool + (count - 1) * dp(INNER_GAP_DP);
@@ -1185,6 +1211,15 @@ public final class ControlBarView extends View {
 
     /** Home's pinned apps, in order; the view keeps these icon instances. */
     public void setPinnedApps(@NonNull List<PinnedApp> apps) {
+        // Matches of the terminal's app search stand in the pins' place: the pins wait for them to go.
+        if (mSearchShown) {
+            mBasePinned = new ArrayList<>(apps);
+            return;
+        }
+        applyPinnedApps(apps);
+    }
+
+    private void applyPinnedApps(@NonNull List<PinnedApp> apps) {
         // An icon from outside over the deck starts its gap again on the new pins at its next move.
         if (mDrop.active() && mLiftSource < 0) endDrop();
         mPinned = new ArrayList<>(apps);
@@ -1197,6 +1232,85 @@ public final class ControlBarView extends View {
         mDeckDrawer.invalidateContent();
         place();
         invalidate();
+    }
+
+    /** Whether the apps area can show the terminal's app search matches: the pins' place is on this bar. */
+    boolean canShowSearchResults() {
+        return mSearchBaseRows != null || (mRows != null
+            && (mRows.tools.contains(ControlBarTool.PINNED_APPS) || terminalFront(mRows)));
+    }
+
+    /**
+     * A Workspace whose focused window is a terminal: there the typed word is a shell's, and the
+     * tools row can give way to the matches. A Linux window takes the keys itself.
+     */
+    private static boolean terminalFront(@NonNull ControlBarRows rows) {
+        return !rows.home && !rows.folded() && !rows.tools.contains(ControlBarTool.MOUSE_MODE);
+    }
+
+    /** How many matches the apps area holds at once: the deck's page, or the rail's run. */
+    int searchCapacity() {
+        if (mDeckShown) return Math.max(1, mDeck.perPage);
+        return mPinFit > 0 ? mPinFit : SEARCH_RAIL_CAPACITY;
+    }
+
+    /**
+     * Shows the terminal's app search matches in the pins' place, the first lit as {@code focus}
+     * says, or (null or empty) puts the pins back on the page the user was on. The cells are
+     * swapped, nothing more: no layout beyond the one the cells already need. Returns how many
+     * matches are drawn (the first ones), 0 when none are shown.
+     */
+    int setSearchResults(@Nullable List<PinnedApp> results, int focus) {
+        int shown = 0;
+        boolean show = results != null && !results.isEmpty() && canShowSearchResults();
+        if (show) {
+            if (!mSearchShown) {
+                if (mDrop.active()) endDrop();
+                mBasePinned = mPinned;
+                // A Workspace's tools row is replaced by the apps row: the same row, other cells.
+                if (mRows != null && !mRows.tools.contains(ControlBarTool.PINNED_APPS)) {
+                    mSearchBaseRows = mRows;
+                    mRows = mRows.withToolsOnly(ControlBarTool.PINNED_APPS);
+                    mPinFit = 0;
+                }
+                mSavedAppPage = mAppPage;
+                mSavedRunPage = mRunPage;
+                mSearchShown = true;
+                stopPageAnimation();
+                mAppPage = 0;
+                mRunPage = 0;
+            }
+            mSearchFocus = focus;
+            applyPinnedApps(results);
+            shown = results.size();
+            // More matches than the row fits: it shows what it holds, so no cell turns to "more".
+            if (!mDeckShown && mRunPages > 1 && !mPinnedCells.isEmpty()
+                    && mPinnedCells.size() < results.size()) {
+                shown = mPinnedCells.size();
+                applyPinnedApps(new ArrayList<>(results.subList(0, shown)));
+            }
+            return shown;
+        }
+        if (!mSearchShown) return 0;
+        mSearchShown = false;
+        mSearchFocus = -1;
+        List<PinnedApp> base = mBasePinned;
+        mBasePinned = Collections.emptyList();
+        if (mSearchBaseRows != null) {
+            mRows = mSearchBaseRows;
+            mSearchBaseRows = null;
+            mPinFit = 0;
+        }
+        mAppPage = mSavedAppPage;
+        mRunPage = mSavedRunPage;
+        stopPageAnimation();
+        applyPinnedApps(base);
+        return 0;
+    }
+
+    /** Whether the terminal's app search matches stand in the pins' place, for tests. */
+    boolean searchShown() {
+        return mSearchShown;
     }
 
     /** How many pins the bar holds, apps and folders; the Most-used apps are not counted. */
@@ -2367,7 +2481,8 @@ public final class ControlBarView extends View {
                     int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                     // A Workspace's window pips are round, as tall as the Home pages' track (#486).
                     float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
+                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom,
+                        rows.home ? mMarks.firstCellPx(rows, cell) : cell);
                     break;
                 case TOOLS:
                     placeTools(rows, vertical, centre, tool, gap, cursor, limit);
@@ -2461,6 +2576,7 @@ public final class ControlBarView extends View {
                     fit++;
                 }
                 // More pins than fit: the last cell turns to the next apps, so none is out of reach.
+                mPinFit = fit;
                 int perRun = RunPages.perPage(fit, mPinCount);
                 mRunPages = RunPages.pageCount(fit, mPinCount);
                 if (mRunPage >= mRunPages) mRunPage = 0;
@@ -2616,6 +2732,22 @@ public final class ControlBarView extends View {
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+        drawSearchFocus(canvas);
+    }
+
+    private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** The match Enter opens is ringed in the accent, over its icon. */
+    private void drawSearchFocus(@NonNull Canvas canvas) {
+        int local = mSearchFocus - mPinnedFirst;
+        if (!mSearchShown || local < 0 || local >= mPinnedCells.size()) return;
+        RectF cell = mPinnedCells.get(local);
+        float half = Math.min(Math.min(cell.width(), cell.height()), dp(AppDeckLayout.TARGET_DP)) / 2f;
+        mSearchFocusPaint.setStyle(Paint.Style.STROKE);
+        mSearchFocusPaint.setStrokeWidth(dp(2f));
+        mSearchFocusPaint.setColor(mKit.accent);
+        canvas.drawRoundRect(cell.centerX() - half, cell.centerY() - half, cell.centerX() + half,
+            cell.centerY() + half, half * 0.45f, half * 0.45f, mSearchFocusPaint);
     }
 
     /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
@@ -3032,7 +3164,8 @@ public final class ControlBarView extends View {
                     mListener.onFoldTab(mTouchTarget);
                 } else if (touch == TOUCH_PINNED) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onPinnedApp(mPinnedFirst + index);
+                    if (mSearchShown) mListener.onSearchResult(mPinnedFirst + index);
+                    else mListener.onPinnedApp(mPinnedFirst + index);
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onReading(mReadingGlyph);
@@ -3156,6 +3289,8 @@ public final class ControlBarView extends View {
             return;
         }
         if (mTouch != TOUCH_PINNED || mTouchIndex < 0) return;
+        // A match is not a pin: its hold has no card, and it is never lifted.
+        if (mSearchShown) return;
         int index = mTouchIndex;
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -3264,6 +3399,7 @@ public final class ControlBarView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        mAiMark.attached(true);
         mSystemWatch.start();
         readSystemAsks();
     }
@@ -3285,7 +3421,13 @@ public final class ControlBarView extends View {
         mPressIndex = -1;
         mPressScale = 1f;
         mPressTo = 1f;
+        mAiMark.attached(false);
         super.onDetachedFromWindow();
+    }
+
+    /** The AI page whose face the pill's AI pip follows; null for none. */
+    void setAiPage(@Nullable ControlBar.AiPage aiPage) {
+        mAiMark.source(aiPage);
     }
 
     /**
@@ -3380,7 +3522,7 @@ public final class ControlBarView extends View {
 
     /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
     boolean deckTakes() {
-        return mDeckShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0 && isShown();
+        return mDeckShown && !mSearchShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0 && isShown();
     }
 
     /**
@@ -4229,7 +4371,10 @@ public final class ControlBarView extends View {
         }
         if (id == RUN_MORE_NODE) nextRunPage();
         else if (id == READING_NODE) mListener.onReading(null);
-        else if (id >= APP_BASE) mListener.onPinnedApp(mPinnedFirst + id - APP_BASE);
+        else if (id >= APP_BASE) {
+            if (mSearchShown) mListener.onSearchResult(mPinnedFirst + id - APP_BASE);
+            else mListener.onPinnedApp(mPinnedFirst + id - APP_BASE);
+        }
         else if (id >= TOOL_BASE) mListener.onTool(mToolOrder.get(id - TOOL_BASE));
         else mListener.onMark(id);
         return true;

@@ -46,6 +46,12 @@ public final class KeyboardHandle {
          */
         default boolean applies() { return true; }
 
+        /**
+         * A long press on the handle in the keyboard ({@code owner}, the view it stands on): the
+         * popup of {@link KeyboardHandle#popupActions}. Not sent from the peek card.
+         */
+        default void onLongPress(@NonNull View owner) { }
+
         /** The handle came or went ({@link ControlBar#keyboardHandleShown}): the keyboard's grip follows. */
         default void shownChanged() { }
 
@@ -61,6 +67,25 @@ public final class KeyboardHandle {
 
         /** A handle nobody hears. */
         Listener NONE = swipe -> { };
+    }
+
+    /** What the handle's long-press popup offers: close puts the keyboard away, the others switch its style. */
+    public enum Action { CLOSE, FLOATING, DOCKED }
+
+    private static final Action[] WHILE_DOCKED = {Action.CLOSE, Action.FLOATING};
+    private static final Action[] WHILE_FLOATING = {Action.CLOSE, Action.DOCKED};
+    private static final Action[] CLOSE_ONLY = {Action.CLOSE};
+
+    /**
+     * The pills the popup offers: close, and the other style (one at a time, by the keyboard's
+     * state): Floating while docked, Docked while floating; only close while the drawer's sheet is
+     * set on the keyboard. Shared arrays; not to be changed.
+     */
+    @NonNull
+    public static Action[] popupActions(boolean floating, boolean sheetSet) {
+        // The drawer's sheet is on the keyboard: a form change would move it under the drawer.
+        if (sheetSet) return CLOSE_ONLY;
+        return floating ? WHILE_FLOATING : WHILE_DOCKED;
     }
 
     /** How far a swipe travels to count, in dp (as the wall's keyboard swipe). */
@@ -190,12 +215,13 @@ public final class KeyboardHandle {
     }
 
     /**
-     * Whether the launcher keyboard can stand for a handle: enabled, docked, and neither a hardware
-     * nor the phone's keyboard in its place. A keyboard turned off still does: its peek card stays
+     * Whether the launcher keyboard can stand for a handle: enabled, and neither a hardware nor
+     * the phone's keyboard in its place, docked or floating alike (a floating keyboard wears its
+     * own handle in its card; the peek card stands for it put away). A keyboard turned off still does: its peek card stays
      * so that showing it (tap or pull up) turns the keyboard back on ({@code onSwiped(UP)}).
      */
     public static boolean applies(boolean present, boolean enabled, boolean yieldsToHardware,
-                                  boolean floating, boolean imeVisible) {
-        return present && enabled && !yieldsToHardware && !floating && !imeVisible;
+                                  boolean imeVisible) {
+        return present && enabled && !yieldsToHardware && !imeVisible;
     }
 }

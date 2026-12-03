@@ -46,6 +46,8 @@ and corner tabs, and terminals and apps answer differently.
 - The dock styles, the status row and its expanded form, the extra-keys row's default place, the
   rim and corner tabs and body-swipe paging are retired; the extra-keys row remains an option for
   people typing with the phone's own keyboard.
+  Amended by ADR 0051 (2026-12-03): the extra keys are buttons in the Dock's layouts and the
+  separate row retires; a swipe up on the bar no longer opens the quick reply.
 - The bar, the keyboard and a window share the screen's height; a portrait terminal with the
   keyboard up gets what the folded bar and keys leave.
 - Notifications and the clock live in Android's status bar and Home widgets, not in the launcher's

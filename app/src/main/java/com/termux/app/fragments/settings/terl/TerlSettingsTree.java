@@ -10,6 +10,7 @@ import com.termux.R;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.settings.InputMethodAdapter;
 import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.SearchPrefixSettingAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
@@ -93,14 +94,16 @@ public final class TerlSettingsTree {
             /** A v1 page (or one of Terl's own), opened as it is. */
             LINK,
             /** Edit mode, opened on a card: a look is changed where it is (ADR 0040). */
-            CARD
+            CARD,
+            /** A one-off action that is no setting (Reset usage ranking), run from its row. */
+            ACTION
         }
 
         @NonNull public final Kind kind;
         @NonNull public final Group group;
         /** A setting's registry id; null otherwise. */
         @Nullable public final String id;
-        /** A link's page, by class name, or a card row's card ({@code EditModeController.Card}); null otherwise. */
+        /** A link's page, by class name, a card row's card ({@code EditModeController.Card}) or an action's name; null otherwise. */
         @Nullable public final String page;
         /** A heading's, a link's or a card row's title; 0 for a setting, whose declaration names it. */
         @StringRes public final int titleRes;
@@ -128,6 +131,7 @@ public final class TerlSettingsTree {
         public String key() {
             if (id != null) return id;
             if (kind == Kind.CARD) return CARD_KEY_PREFIX + page;
+            if (kind == Kind.ACTION) return ACTION_KEY_PREFIX + page;
             if (page != null) return page;
             return "terl_heading_" + titleRes;
         }
@@ -135,6 +139,12 @@ public final class TerlSettingsTree {
 
     /** A card row's key: this, then the card's name. */
     public static final String CARD_KEY_PREFIX = "terl_card_";
+
+    /** An action row's key: this, then the action's name. */
+    public static final String ACTION_KEY_PREFIX = "terl_action_";
+
+    /** The action that clears the learned app-use ranking (the drawer's A-Z and search order). */
+    public static final String ACTION_RESET_USAGE_RANKING = "RESET_USAGE_RANKING";
 
     /** The page v1 already has for a group, opened as the group's own page; null for every group now. */
     @Nullable
@@ -210,6 +220,13 @@ public final class TerlSettingsTree {
             need(Need.NOTHING)));
     }
 
+    /** A row that runs {@code action}, one of the {@code ACTION_} names. */
+    private static void action(@NonNull String action, @StringRes int titleRes,
+                               @StringRes int summaryRes) {
+        sGroup.add(new Item(Item.Kind.ACTION, sCurrent, null, action, titleRes, summaryRes, 0,
+            need(Need.NOTHING)));
+    }
+
     /** A row's own need, else its section's. */
     @NonNull
     private static Need need(@NonNull Need own) {
@@ -220,11 +237,8 @@ public final class TerlSettingsTree {
         // Home: what Home is and holds. Home pages are arranged in edit mode (the Home card);
         // the AI page stands left of Home 1 (ADR 0043).
         group(Group.HOME);
-        row(UseAsAdapter.ID, R.array.terl_settings_use_as_labels);
         heading(R.string.terl_settings_heading_home_pages);
         row(SettingDeclarations.HOME_AI_PAGE.id);
-        card("HOME", R.string.terl_settings_home_grid_title, R.string.terl_settings_home_grid_summary);
-        row(SettingDeclarations.HOME_AZ_EDGE.id, R.array.terl_settings_az_edge_labels);
         heading(R.string.terl_settings_heading_icons_labels);
         row(SettingDeclarations.HOME_LABELS.id);
         row(SettingDeclarations.HOME_LABEL_SIZE.id, R.array.terl_settings_label_size_labels);
@@ -237,8 +251,8 @@ public final class TerlSettingsTree {
         link(PAGES + "AppDrawerPreferencesFragment", R.string.terl_settings_drawer_title,
             R.string.terl_settings_drawer_summary);
         row(SettingDeclarations.DRAWER_SEARCH_ON_OPEN.id);
-        row(SettingDeclarations.MOST_USED_PAGE.id);
-        link(PAGES + "LauncherSearchPreferencesFragment", R.string.terl_settings_app_search_summary);
+        action(ACTION_RESET_USAGE_RANKING, R.string.settings_reset_usage_ranking_title,
+            R.string.settings_reset_usage_ranking_summary);
         heading(R.string.terl_settings_heading_notifications);
         row(SettingDeclarations.NOTIFICATION_DOTS.id);
         link(PAGES + "NotificationHistoryFragment", R.string.terl_settings_history_summary);
@@ -248,12 +262,7 @@ public final class TerlSettingsTree {
         // Workspace: windows and what they do, terminals, Linux apps and the display.
         group(Group.WORKSPACE);
         heading(R.string.terl_settings_heading_windows);
-        card("WINDOWS", R.string.terl_settings_window_looks_title,
-            R.string.terl_settings_window_looks_summary);
         row(SettingDeclarations.WINDOWS_KEYBOARD.id, R.array.terl_settings_keyboard_opens_labels);
-        row(SettingDeclarations.LIVE_WINDOWS.id);
-        row(com.termux.app.settings.LiveBlurSettingAdapter.ID);
-        row(SettingDeclarations.GLASS_REFRACTION.id);
         heading(R.string.terl_settings_heading_terminals);
         row(SettingDeclarations.TERMINAL_SCROLLBACK.id);
         row(SettingDeclarations.TERMINAL_BELL.id, R.array.terl_settings_bell_labels);
@@ -274,6 +283,9 @@ public final class TerlSettingsTree {
         link(PAGES + "GraphicsAccelerationFragment", R.string.terl_settings_graphics_summary);
         link(PAGES + "X11DisplayStartupPreferencesFragment", 0);
         link(PAGES + "X11DisplayTroubleshootingPreferencesFragment", 0);
+        heading(R.string.terl_settings_heading_search);
+        row(SearchPrefixSettingAdapter.ID);
+        row(SettingDeclarations.OPEN_ONLY_MATCH.id);
         heading(R.string.terl_settings_heading_cutout);
         row(SettingDeclarations.CUTOUT_MODE.id, R.array.terl_settings_cutout_labels);
         row(SettingDeclarations.CUTOUT_INSET.id);
@@ -317,9 +329,13 @@ public final class TerlSettingsTree {
 
         // System: battery, backup, permissions, diagnostics, about and updates.
         group(Group.SYSTEM);
+        row(UseAsAdapter.ID, R.array.terl_settings_use_as_labels);
         heading(R.string.terl_settings_heading_battery);
         row(SettingDeclarations.REDUCE_IDLE.id);
         row(LowMemoryPresetAdapter.ID);
+        row(SettingDeclarations.LIVE_WINDOWS.id);
+        row(com.termux.app.settings.LiveBlurSettingAdapter.ID);
+        row(SettingDeclarations.GLASS_REFRACTION.id);
         row(SettingDeclarations.ANIMATION_SPEED.id, R.array.terl_settings_animation_speed_labels);
         heading(R.string.terl_settings_heading_app);
         link(PAGES + "BackupRestorePreferencesFragment", R.string.settings_destination_backup_restore_summary);

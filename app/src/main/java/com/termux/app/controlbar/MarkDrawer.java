@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import android.graphics.Canvas;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -24,6 +25,11 @@ final class MarkDrawer {
     /** The rows the pill's labels read, set for each draw. */
     @Nullable private ControlBarRows mLabelRows;
     @NonNull private final Map<WindowKind, Drawable> mKindIcons;
+    /** The AI page's pip: the Dot face's mini, 26 x 20 dp (a dot is about 2.3 dp). */
+    static final float AI_MARK_W_DP = 26f;
+    static final float AI_MARK_H_DP = 20f;
+    @NonNull private final AiBarMark mAiMark;
+    @NonNull private final RectF mMarkRect = new RectF();
     @NonNull private final ToolDrawer mTools;
     /**
      * Home's pips as the pill labels them: the Assistant's sparkle for the AI page, else the
@@ -40,11 +46,21 @@ final class MarkDrawer {
         @Nullable @Override public Drawable icon(int pip) {
             return mKindIcons.get(WindowKind.ASSISTANT);
         }
+
+        @Override public boolean drawMark(@NonNull Canvas canvas, int pip, @NonNull RectF cell, int ink) {
+            ControlBarRows rows = mLabelRows;
+            if (rows == null || pip >= rows.marks.size() || !rows.marks.get(pip).isAssistant()) return false;
+            // Inside the thumb's fill, which stands TRACK_PAD in from the cell.
+            float room = cell.width() - 2f * mKit.dp(PageSegments.TRACK_PAD_DP);
+            mAiMark.draw(canvas, cell, Math.min(mKit.dp(AI_MARK_W_DP), room), mKit.dp(AI_MARK_H_DP), ink, mMarkRect, mKit.density);
+            return true;
+        }
     };
 
     MarkDrawer(@NonNull BarDrawKit kit, @NonNull Map<WindowKind, Drawable> kindIcons,
-               @NonNull ToolDrawer tools, @NonNull PillThumb thumb) {
+               @NonNull ToolDrawer tools, @NonNull PillThumb thumb, @NonNull AiBarMark aiMark) {
         mKit = kit;
+        mAiMark = aiMark;
         mKindIcons = kindIcons;
         mTools = tools;
         mThumb = thumb;
@@ -61,6 +77,12 @@ final class MarkDrawer {
             mLabels = grown;
         }
         return mLabels[index];
+    }
+
+    /** The first cell's width: the AI page's own where {@code rows} lead with it, else {@code cell}. */
+    float firstCellPx(@NonNull ControlBarRows rows, float cell) {
+        boolean ai = rows.home && !rows.marks.isEmpty() && rows.marks.get(0).isAssistant();
+        return ai ? PageSegments.markCellPx(mKit.dp(AI_MARK_W_DP), mKit.density) : cell;
     }
 
     /** A Home page segment's width when there are {@code pages} numbers: for the widest of them. */

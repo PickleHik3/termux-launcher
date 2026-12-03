@@ -1,6 +1,9 @@
 package com.termux.app.controlbar;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -8,6 +11,8 @@ import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.app.chrome.HandleLongPress;
 
 /**
  * A finger on the keyboard's handle or its peek card ({@link KeyboardHandle}): the press lights
@@ -36,6 +41,13 @@ public final class KeyboardHandleTouch {
     private int mPointerId = MotionEvent.INVALID_POINTER_ID;
     /** The other strip owner's handle, lit with this one ({@link #pressTogether}); null for none. */
     @Nullable private KeyboardHandleDrawable mTogether;
+    /** The long press (handle only, not the peek card), its timer and the view the touch is on. */
+    @NonNull private final HandleLongPress mLongPress = new HandleLongPress();
+    @Nullable private View mView;
+    private final long mLongPressMs;
+    /** One instance, so the timer can be removed. */
+    @NonNull private final Runnable mLongPressDue = this::longPressDue;
+    @NonNull private final Handler mHandler = new Handler(Looper.getMainLooper());
 
     public KeyboardHandleTouch(@NonNull Context context, @NonNull KeyboardHandle.Listener listener,
                                @NonNull KeyboardHandleDrawable handle, boolean peek) {
@@ -44,6 +56,21 @@ public final class KeyboardHandleTouch {
         mPeek = peek;
         mDensity = context.getResources().getDisplayMetrics().density;
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mLongPressMs = ViewConfiguration.getLongPressTimeout();
+    }
+
+    /** The platform's long-press time elapsed on the handle: its popup, unless the finger moved or let go. */
+    private void longPressDue() {
+        View view = mView;
+        // A grip detached or rebuilt under the finger has no window for a popup.
+        if (view == null || !view.isAttachedToWindow() || !mTracking || !mLongPress.fire()) return;
+        mListener.onLongPress(view);
+    }
+
+    /** Nothing is due any more: the timer goes, the press stays fired if it fired. */
+    private void cancelLongPress() {
+        mLongPress.cancel();
+        mHandler.removeCallbacks(mLongPressDue);
     }
 
     /** Whether a touch is under way. */
@@ -70,6 +97,12 @@ public final class KeyboardHandleTouch {
                 addScreenMovement(mVelocity, ev);
                 if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
                 setPressed(true);
+                mLongPress.reset();
+                mView = view;
+                if (!mPeek) {
+                    mLongPress.arm();
+                    mHandler.postDelayed(mLongPressDue, mLongPressMs);
+                }
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 if (!mTracking) return false;
@@ -77,7 +110,10 @@ public final class KeyboardHandleTouch {
                 // Only the finger that went down on the handle moves the keyboard.
                 int index = ev.findPointerIndex(mPointerId);
                 if (index < 0) return true;
+                // A press that opened the popup is no drag: the finger is the popup's now.
+                if (mLongPress.fired()) return true;
                 float dy = rawY(ev, index) - mDownY;
+                mLongPress.moved(rawX(ev, index) - mDownX, dy, mTouchSlop);
                 if (Math.abs(rawX(ev, index) - mDownX) > mTouchSlop) mAside = true;
                 if (!mDragAsked && !mAside && Math.abs(dy) > mTouchSlop) {
                     mDragAsked = true;
@@ -106,6 +142,9 @@ public final class KeyboardHandleTouch {
                 mTracking = false;
                 mPointerId = MotionEvent.INVALID_POINTER_ID;
                 setPressed(false);
+                cancelLongPress();
+                // The popup took this press: neither a tap nor a swipe.
+                if (mLongPress.fired()) return true;
                 float dy = rawY(ev, index) - mDownY;
                 float vy = 0f;
                 if (mVelocity != null) {
@@ -148,6 +187,7 @@ public final class KeyboardHandleTouch {
         mTracking = false;
         mPointerId = MotionEvent.INVALID_POINTER_ID;
         setPressed(false);
+        cancelLongPress();
         if (mDragging) {
             mDragging = false;
             mListener.onDragEnd(dyPx, 0f);
@@ -194,6 +234,7 @@ public final class KeyboardHandleTouch {
 
     /** Lets the velocity tracker go: the view left the window. */
     public void release() {
+        cancelLongPress();
         if (mVelocity != null) {
             mVelocity.recycle();
             mVelocity = null;

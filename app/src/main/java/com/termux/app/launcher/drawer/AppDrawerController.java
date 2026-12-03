@@ -2096,12 +2096,6 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerAzSide azSide = DrawerSettings.azSide(mHost.context());
         content.setAzSide(sheet ? azSide.forSheet() : azSide);
         content.setSwitchAtBottom(sheet);
-        content.setRememberPosition(DrawerSettings.rememberPosition(mHost.context()));
-        // A drawer that opens onto the keyboard has no lower half to offer: the search is up.
-        TermuxAppSharedPreferences preferences = mHost.preferences();
-        boolean keyboardOnOpen = preferences != null
-            && preferences.isAppLauncherDrawerSearchOnOpenEnabled();
-        content.setLowerStart(DrawerSettings.lowerStart(mHost.context()) && !keyboardOnOpen && !sheet);
         content.setSearchAtBottom(sheet || DrawerSettings.searchBottom(mHost.context()));
     }
 
