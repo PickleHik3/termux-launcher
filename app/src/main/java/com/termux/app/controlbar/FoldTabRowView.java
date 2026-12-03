@@ -44,9 +44,13 @@ final class FoldTabRowView extends FrameLayout {
 
         @Override
         public boolean onTouchEvent(android.view.MotionEvent event) {
-            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
                 pressed = target;
                 hasPressed = true;
+            } else if (action == android.view.MotionEvent.ACTION_CANCEL) {
+                // A cancelled touch leaves nothing to compare a later (assistive) click with.
+                hasPressed = false;
             }
             return super.onTouchEvent(event);
         }
@@ -82,6 +86,20 @@ final class FoldTabRowView extends FrameLayout {
         setWillNotDraw(false);
         setClipChildren(false);
         setVisibility(GONE);
+    }
+
+    /**
+     * The row rides with the bar (its translation changed): stored-wallpaper glass crops the
+     * wallpaper where it was cut, and a transform alone redraws nothing, so each pill's
+     * background is drawn again (not cut again).
+     */
+    @Override
+    public void setTranslationY(float translationY) {
+        boolean moved = translationY != getTranslationY();
+        super.setTranslationY(translationY);
+        if (!moved) return;
+        for (int i = 0; i < mPills.size(); i++) mPills.get(i).invalidate();
+        invalidate();
     }
 
     /** The pills' views, for the bar to dress with glass. */

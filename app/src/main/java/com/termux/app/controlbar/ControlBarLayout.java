@@ -302,28 +302,38 @@ public final class ControlBarLayout {
         syncWorkspaces(mBar.form());
     }
 
-    /** The pills' row: over the bar, as wide as the bar, the bar's gap between. */
+    /** The pills' row: as wide as the bar's room, stood above it by {@link #syncFoldRowAnchor}. */
     @NonNull
     public RelativeLayout.LayoutParams foldRowParams() {
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        int bar = mBar.view().getId();
-        params.addRule(RelativeLayout.ABOVE, bar);
-        params.addRule(RelativeLayout.ALIGN_LEFT, bar);
-        params.addRule(RelativeLayout.ALIGN_RIGHT, bar);
-        params.bottomMargin = px(FoldTabRow.GAP_DP);
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         return params;
     }
 
-    /** The pills stand on the bar's row (its room anchor), not on its bounds, which the palette grows upward. */
+    /**
+     * The pills stand one gap above the bar's rest: its settled bottom (the number the bar's own
+     * place comes from) plus its room, so they follow the keyboard and insets even while the
+     * palette holds the Workspaces' room anchor still, and the palette's growth never moves them.
+     */
     private void syncFoldRowAnchor() {
         View row = mBar.foldRowView();
         if (!(row.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) row.getLayoutParams();
-        View room = roomAnchor();
-        int above = room != null ? room.getId() : mBar.view().getId();
-        if (params.getRules()[RelativeLayout.ABOVE] == above) return;
-        params.addRule(RelativeLayout.ABOVE, above);
+        ControlBarForm form = mBar.form();
+        int side = marginPx();
+        int bottom = form.isRail() ? 0
+            : settledBottomPx(marginPx()) + thicknessPx(form) + px(FoldTabRow.GAP_DP);
+        if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side
+            && params.getRules()[RelativeLayout.ABOVE] == 0
+            && params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) return;
+        params.addRule(RelativeLayout.ABOVE, 0);
+        params.addRule(RelativeLayout.ALIGN_LEFT, 0);
+        params.addRule(RelativeLayout.ALIGN_RIGHT, 0);
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        params.bottomMargin = bottom;
+        params.leftMargin = side;
+        params.rightMargin = side;
         row.setLayoutParams(params);
     }
 

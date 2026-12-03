@@ -595,6 +595,39 @@ public class ControlBarViewTest {
         assertEquals("a steady press still activates its window", Arrays.asList("fold 3"), heard);
     }
 
+    @Test public void aCancelledTouchDoesNotRejectALaterAssistiveClick() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2, 3));
+        FoldTabRowView row = view.foldRow();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        row.rebuild();
+        View first = row.pills().get(0);
+        heard.clear();
+        long t = SystemClock.uptimeMillis();
+        first.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
+        view.setRows(foldedRows(3));
+        row.rebuild();
+        first.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, 1f, 1f, 0));
+        first.performClick();
+        assertEquals(Arrays.asList("fold 3"), heard);
+    }
+
+    @Test public void ridingTheRowDrawsItsPillsAgain() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(foldedRows(2));
+        FoldTabRowView row = view.foldRow();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        row.rebuild();
+        org.robolectric.shadows.ShadowView shadow = org.robolectric.Shadows.shadowOf(row.pills().get(0));
+        shadow.clearWasInvalidated();
+        view.setTranslationY(-30f);
+        assertTrue(shadow.wasInvalidated());
+    }
+
     @Test public void oneLayoutPassDressesEachChangedPillOnce() {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
