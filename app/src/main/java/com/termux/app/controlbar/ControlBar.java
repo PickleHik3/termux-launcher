@@ -887,7 +887,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * ({@link ControlBarPlacement#carriesAzRow}).
      */
     public boolean azRowAsked() {
-        return mAzRow != null && mAzRowWanted && homeInFront();
+        if (mAzRow == null || !mAzRowWanted || !homeInFront()) return false;
+        // A layout on its grid carries the letters only where it holds them; an empty one none.
+        DockPlacement.Case placement = mView.placement();
+        return placement == DockPlacement.Case.UNCHANGED
+            || mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ);
     }
 
     /** Whether the letters' row is a row of the card now: asked, and the bar a row, not a rail. */
@@ -1174,6 +1178,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
         mView.setTyping(typing);
+        // A layout on its grid may hold the letters in one keyboard state only.
+        syncAzRow();
         // A float taking or giving back Home's focus raises or lowers the keyboard: read it again.
         syncKeyTarget();
     }
@@ -1233,6 +1239,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (rows.equals(mView.buttonRows())) return;
         // The App buttons' icons follow what the view places (DockButtonArt).
         mView.setButtonRows(rows);
+        syncAzRow();
     }
 
     /** The tools each place holds changed (or were read): the rows are read again. */

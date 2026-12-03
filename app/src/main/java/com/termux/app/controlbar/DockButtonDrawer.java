@@ -114,7 +114,21 @@ final class DockButtonDrawer {
     }
 
     /**
-     * The button rows as placed: {@code pills} first, then each button in {@code cells} in the
+     * The rows' pills ({@link DockItem#pill()}), the capsule glass behind what they group: drawn
+     * before everything else in the card, so a pill holding a block or a tool stands behind it too.
+     */
+    void drawPills(@NonNull Canvas canvas, @NonNull List<RectF> pills) {
+        float plateHeight = dp(DockButtonLook.PLATE_DP);
+        for (int i = 0; i < pills.size(); i++) {
+            RectF pill = pills.get(i);
+            float half = Math.min(plateHeight, pill.height()) / 2f;
+            mPlate.set(pill.left, pill.centerY() - half, pill.right, pill.centerY() + half);
+            mKit.capsule.draw(canvas, mPlate, half, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+        }
+    }
+
+    /**
+     * The button rows' buttons as placed ({@link #drawPills} drew their pills): each button in {@code cells} in the
      * state {@code modifiers} gives it ({@link DockAct#MODIFIERS}' order), dimmed when it acts on
      * a window and no window would take it ({@code keyTarget} false); the button at {@code pressed}
      * (-1 for none) under the finger. App buttons draw the icon {@code appArt} holds, or their
@@ -125,11 +139,6 @@ final class DockButtonDrawer {
               @NonNull DockButtonArt appArt, int pressed) {
         if (items.isEmpty()) return;
         float plateHeight = dp(DockButtonLook.PLATE_DP);
-        for (RectF pill : pills) {
-            float half = Math.min(plateHeight, pill.height()) / 2f;
-            mPlate.set(pill.left, pill.centerY() - half, pill.right, pill.centerY() + half);
-            mKit.capsule.draw(canvas, mPlate, half, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
-        }
         int ink = mKit.ink;
         int accent = mKit.accent;
         for (int i = 0; i < items.size() && i < cells.size(); i++) {

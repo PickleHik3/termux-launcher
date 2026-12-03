@@ -275,10 +275,13 @@ public class ControlBarButtonTouchTest {
             button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0),
             button(DockButton.of(DockAct.action("pane.zoom")), 1),
             button(DockButton.of(DockAct.app(MAIL)), 2));
-        tap(0);
+        // Search is the tool's own cell (its slide up and hold too), in the cell before the zoom.
+        RectF zoom = cell(0);
+        touch(MotionEvent.ACTION_DOWN, zoom.centerX() - zoom.width(), zoom.centerY());
+        touch(MotionEvent.ACTION_UP, zoom.centerX() - zoom.width(), zoom.centerY());
         assertEquals(Collections.singletonList("search"), heard);
+        tap(0);
         tap(1);
-        tap(2);
         assertEquals(Arrays.asList("key tool:pane.zoom", "app " + MAIL), sent);
     }
 
