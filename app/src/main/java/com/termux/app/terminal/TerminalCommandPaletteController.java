@@ -1339,65 +1339,33 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * The rows for a query that is not actions-only ({@link CommandPaletteTerlSet}): Appearance or All apps, then the
-     * Terminal, Linux apps and Android apps sections under their headers, each row ending in what
-     * its tap does; then the actions, contacts and sessions, ranked against the query when there is
-     * one and grouped under their own headers in that order. The sections are kept while typing
-     * (the prototype's): an app is found by where it lives, and the ranking orders each section.
+     * The rows for a typed query that is not actions-only: one list, no headers, apps, actions,
+     * sessions and contacts ranked together ({@link CommandPaletteTerlSet#rankSearch}), the best
+     * match first so the focused first row is what Enter runs. Nothing typed shows the most-used
+     * tiles.
      */
     private void buildBarRows(@NonNull List<CommandPaletteView.Row> rows,
                               @NonNull CommandPaletteRanking.Query query) {
-        boolean searching = !query.text.isEmpty();
-        if (!searching) {
+        if (query.text.isEmpty()) {
             buildMostUsedTiles(rows);
             return;
         }
-        List<com.termux.app.launcher.model.LauncherAppEntry> apps = mAppProvider.getAllApps();
-        // Each section keeps the palette's own order: what a query was picked for comes first.
-        List<CommandPaletteTerlSet.Row> lead = CommandPaletteTerlSet.arrangeInOrder(
-            searching ? CommandPaletteTerlSet.rankApps(mUiContext, apps, query.text, mAppUsage,
-                mRowUsage, mQueryMemory.picksFor(mQuery, System.currentTimeMillis()))
-                : mAppUsageStats.rankForAz(apps), query.text, mTerlHost.desktopOn(),
-            searching ? TerminalCommandPalette.APP_ROWS_FILTERED
-                : TerminalCommandPalette.APP_ROWS_UNFILTERED);
-        CommandPaletteTerlSet.Section shown = null;
-        for (CommandPaletteTerlSet.Row row : lead) {
-            if (row.section.headed && row.section != shown) {
-                rows.add(CommandPaletteView.Row.category(
-                    upper(mUiContext.getString(CommandPaletteTerlSet.headerOf(row.section)))));
-                mRowEntries.add(null);
-            }
-            shown = row.section;
-            String hint = CommandPaletteTerlSet.hintText(mUiContext,
-                CommandPaletteTerlSet.hintOf(row, mTerlHost::windowOpen));
-            CommandPaletteFilter.Entry entry =
-                CommandPaletteTerlSet.entryFor(mUiContext, row, hint, mAppShortcuts);
-            if (row.entry != null && entry.iconKey != null) {
-                Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, row.entry);
+        Map<String, com.termux.app.launcher.model.LauncherAppEntry> appsByKey = new java.util.HashMap<>();
+        List<CommandPaletteFilter.Entry> found = CommandPaletteTerlSet.rankSearch(mUiContext,
+            mAppProvider.getAllApps(), query.text, mTerlHost.desktopOn(), restCandidates(query),
+            mAppUsage, mRowUsage, mQueryMemory.picksFor(mQuery, System.currentTimeMillis()),
+            mTerlHost::windowOpen, mAppShortcuts, TerminalCommandPalette.SEARCH_ROWS, appsByKey);
+        for (CommandPaletteFilter.Entry entry : found) {
+            com.termux.app.launcher.model.LauncherAppEntry app = appsByKey.get(entry.iconKey);
+            if (app != null) {
+                Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
                 if (artwork != null) mRowIcons.put(entry.iconKey, artwork);
             }
             addEntryRow(rows, entry);
         }
-        List<CommandPaletteFilter.Entry> rest = searching ? rankRest(query)
-            : new ArrayList<>(mEntries);
-        Map<String, List<CommandPaletteFilter.Entry>> byCategory = new LinkedHashMap<>();
-        for (CommandPaletteFilter.Entry entry : rest) {
-            List<CommandPaletteFilter.Entry> group = byCategory.get(entry.category);
-            if (group == null) {
-                group = new ArrayList<>();
-                byCategory.put(entry.category, group);
-            }
-            group.add(entry);
-        }
-        for (Map.Entry<String, List<CommandPaletteFilter.Entry>> group : byCategory.entrySet()) {
-            rows.add(CommandPaletteView.Row.category(
-                upper(TerminalCommandPalette.categoryLabel(mUiContext, group.getKey()))));
-            mRowEntries.add(null);
-            for (CommandPaletteFilter.Entry entry : group.getValue()) addEntryRow(rows, entry);
-        }
-        if (searching && !mContactsAccess && !mContactsRequested)
+        if (!mContactsAccess && !mContactsRequested)
             addEntryRow(rows, TerminalCommandPalette.buildContactsAllowEntry(mUiContext));
-        if (lead.isEmpty() && rest.isEmpty()) {
+        if (found.isEmpty()) {
             rows.add(0, CommandPaletteView.Row.notice(
                 mUiContext.getString(R.string.palette_no_match, upper(mQuery))));
             mRowEntries.add(0, null);
@@ -1425,6 +1393,14 @@ public final class TerminalCommandPaletteController
      */
     @NonNull
     private List<CommandPaletteFilter.Entry> rankRest(@NonNull CommandPaletteRanking.Query query) {
+        return CommandPaletteRanking.rank(restCandidates(query), mAppUsage, mRowUsage,
+            mQueryMemory.picksFor(mQuery, System.currentTimeMillis()));
+    }
+
+    /** The actions, sessions and (with access) contacts matching {@code query}, scored. */
+    @NonNull
+    private List<CommandPaletteRanking.Candidate> restCandidates(
+        @NonNull CommandPaletteRanking.Query query) {
         List<CommandPaletteRanking.Candidate> candidates =
             CommandPaletteRanking.actionCandidates(mEntries, query.text);
         if (!query.actionsOnly) {
@@ -1441,8 +1417,7 @@ public final class TerminalCommandPaletteController
                 if (!matches.isEmpty()) ensureCallIcon();
             }
         }
-        return CommandPaletteRanking.rank(candidates, mAppUsage, mRowUsage,
-            mQueryMemory.picksFor(mQuery, System.currentTimeMillis()));
+        return candidates;
     }
 
     private void addEntryRow(@NonNull List<CommandPaletteView.Row> rows,
