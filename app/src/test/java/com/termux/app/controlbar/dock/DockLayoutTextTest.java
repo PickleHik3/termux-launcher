@@ -1,0 +1,484 @@
+package com.termux.app.controlbar.dock;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** The line form of the Dock layouts: exact round trips, the grammar, and every problem. */
+public class DockLayoutTextTest {
+
+    /** The lines a valid layout set needs around the one a test is about. */
+    private static Map<String, String> lines(String... pairs) {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("bar.home.cells", "10");
+        map.put("bar.terminal.cells", "10");
+        map.put("bar.linux_apps", "follow");
+        for (int i = 0; i < pairs.length; i += 2) map.put(pairs[i], pairs[i + 1]);
+        return map;
+    }
+
+    private static DockLayoutText.Result parse(Map<String, String> lines) {
+        return DockLayoutText.parse(lines);
+    }
+
+    private static DockLayouts parsed(Map<String, String> lines) {
+        DockLayoutText.Result result = parse(lines);
+        assertTrue(result.problems().toString(), result.ok());
+        return result.layouts();
+    }
+
+    private static DockLayoutText.Problem only(Map<String, String> lines) {
+        DockLayoutText.Result result = parse(lines);
+        assertFalse(result.ok());
+        assertNull(result.layouts());
+        assertEquals(result.problems().toString(), 1, result.problems().size());
+        return result.problems().get(0);
+    }
+
+    private static void assertRoundTrip(DockLayouts layouts) {
+        assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
+        Map<String, String> text = DockLayoutText.format(layouts);
+        DockLayoutText.Result result = DockLayoutText.parse(text);
+        assertTrue(text + " -> " + result.problems(), result.ok());
+        assertEquals(layouts, result.layouts());
+        assertEquals(layouts.hashCode(), result.layouts().hashCode());
+        assertEquals(text, DockLayoutText.format(result.layouts()));
+    }
+
+    private static final DockLayoutText.Names NAMES = new DockLayoutText.Names() {
+        private final Set<String> mKeys = new HashSet<>(Arrays.asList("esc", "tab", "c", "f5", "up", "enter"));
+        private final Set<String> mActions = new HashSet<>(Collections.singletonList("palette.open"));
+
+        @Override
+        public boolean isKey(String name) {
+            return mKeys.contains(name);
+        }
+
+        @Override
+        public boolean isAction(String id) {
+            return mActions.contains(id);
+        }
+    };
+
+    // ---- the shipped layouts ----------------------------------------------------------------
+
+    @Test
+    public void theShippedTerminalIsTheSpecsLine() {
+        Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
+        assertEquals("chip*2 (new mouse) . . . . (navigation search)", text.get("bar.terminal.row.1"));
+        assertEquals("always, every page", text.get("bar.terminal.row.1.show"));
+        assertEquals("10", text.get("bar.terminal.cells"));
+        assertEquals("44", text.get("bar.terminal.row_height"));
+        assertEquals("follow", text.get("bar.linux_apps"));
+        assertFalse(text.containsKey("bar.terminal.row.2"));
+        assertFalse(text.containsKey("bar.linux_apps.cells"));
+    }
+
+    @Test
+    public void theShippedHomeReadsAsTodaysRows() {
+        Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
+        assertEquals("chip*2 marks*5 readings*3", text.get("bar.home.row.1"));
+        assertEquals("keyboard down", text.get("bar.home.row.1.show"));
+        assertEquals("drawer apps*7 (navigation search)", text.get("bar.home.row.2"));
+        assertEquals("always", text.get("bar.home.row.2.show"));
+        assertEquals("az*10", text.get("bar.home.row.3"));
+    }
+
+    @Test
+    public void theShippedLayoutsRoundTripForEveryFlag() {
+        for (int flags = 0; flags < 8; flags++) {
+            assertRoundTrip(DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0));
+        }
+    }
+
+    // ---- a layout with every token kind ---------------------------------------------------------
+
+    private static DockLayouts everything() {
+        DockButton gs = new DockButton(DockAct.text("git status", true),
+            DockAct.text("git stash", true), "gs", "gs");
+        DockButton quoted = new DockButton(DockAct.text("echo \"a, b\" \\ c", false), null, null, "say");
+        DockButton labelled = new DockButton(DockAct.key("ctrl+c"), DockAct.key("ctrl+d"), "stop, now", "stop");
+        DockButton palette = new DockButton(DockAct.action("palette.open"), null, "Palette", "palette");
+        DockButton browser = new DockButton(DockAct.app("org.mozilla.firefox", ".App"), DockAct.action("search"),
+            null, "web");
+        DockButton ctrl = new DockButton(DockAct.modifier("ctrl"), null, null, "ctl");
+        DockButton field = new DockButton(DockAct.textField(), null, "Type", "typing");
+        DockButton spare = new DockButton(DockAct.text("unused", false), null, null, "spare");
+        List<DockItem> first = new ArrayList<>(Arrays.asList(
+            DockItem.block(DockBlock.PLACE, 0, 2, 0),
+            DockItem.block(DockBlock.MARKS, 2, 2, 1),
+            DockItem.block(DockBlock.READINGS, 4, 2, 1),
+            DockItem.block(DockBlock.SEARCH_FIELD, 7, 3, 0)));
+        DockRow top = new DockRow(Collections.singletonList(first), DockRow.Show.ALWAYS, true);
+        List<DockItem> keys = Arrays.asList(
+            DockTestKit.key("esc", 0), DockTestKit.key("tab", 1), DockTestKit.key("ctrl+c", 2),
+            DockItem.button(DockButton.of(DockAct.modifier("alt")), 4),
+            DockItem.button(DockButton.of(DockAct.modifier("fn")), 5, 1, 1),
+            DockItem.button(DockButton.of(DockAct.action("window_menu")), 6, 1, 1),
+            DockItem.button(DockButton.of(DockAct.action("mouse_mode")), 7),
+            DockItem.button(DockButton.of(DockAct.action("keyboard")), 8, 2, 2),
+            DockItem.button(DockButton.of(DockAct.action("app.command_palette")), 11));
+        DockRow keyRow = new DockRow(Arrays.asList(keys, Arrays.asList(
+            DockTestKit.key("f1", 0), DockTestKit.key("f2", 1), DockTestKit.key("f5", 2)),
+            Collections.<DockItem>emptyList(),
+            Arrays.asList(DockTestKit.key("pgup", 9))), DockRow.Show.KEYBOARD_DOWN, false);
+        DockRow named = DockRow.of(DockRow.Show.TYPING, false, Arrays.asList(
+            DockItem.button(gs, 0, 2, 0), DockItem.button(quoted, 2), DockItem.button(labelled, 3),
+            DockItem.button(palette, 4, 1, 1), DockItem.button(browser, 5, 2, 1),
+            DockItem.button(ctrl, 7), DockItem.button(field, 8, 2, 0)));
+        DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.app("com.termux", "com.termux.app.TermuxActivity")), 0),
+            DockItem.button(DockButton.of(DockAct.textField()), 2),
+            DockItem.block(DockBlock.PINNED_APPS, 4, 6)));
+        DockLayout home = new DockLayout(12, 40, Arrays.asList(top, keyRow, named));
+        DockLayout terminal = new DockLayout(10, 56, Arrays.asList(top.withShow(DockRow.Show.KEYBOARD_DOWN), apps));
+        DockLayout linux = new DockLayout(6, 36, Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(DockTestKit.key("esc", 0), DockTestKit.key("tab", 1)))));
+        Map<String, DockButton> buttons = new LinkedHashMap<>();
+        for (DockButton button : Arrays.asList(gs, quoted, labelled, palette, browser, ctrl, field, spare)) {
+            buttons.put(button.name(), button);
+        }
+        return new DockLayouts(home, terminal, linux, buttons);
+    }
+
+    @Test
+    public void aLayoutUsingEveryTokenKindRoundTripsExactly() {
+        assertRoundTrip(everything());
+    }
+
+    @Test
+    public void aLinkedAndASplitLayoutRoundTrip() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        assertRoundTrip(shipped);
+        assertRoundTrip(shipped.split());
+        assertRoundTrip(shipped.split().with(DockLayoutKind.LINUX_APPS, DockLayout.empty().withCells(8)));
+    }
+
+    @Test
+    public void aLayoutWithNoRowsRoundTripsAndShowsNoDock() {
+        DockLayouts none = DockLayouts.linked(DockLayout.empty(), DockLayout.empty());
+        assertRoundTrip(none);
+        Map<String, String> text = DockLayoutText.format(none);
+        assertFalse(text.containsKey("bar.terminal.row.1"));
+        assertTrue(parsed(text).of(DockLayoutKind.TERMINAL).rows().isEmpty());
+    }
+
+    @Test
+    public void everyLineOfTheLayoutsFollowsItsKeysOrder() {
+        List<String> keys = new ArrayList<>(DockLayoutText.format(everything()).keySet());
+        assertTrue(keys.indexOf("bar.home.cells") < keys.indexOf("bar.home.row.1"));
+        assertTrue(keys.indexOf("bar.home.row.2.page.3") < keys.indexOf("bar.home.row.3"));
+        assertTrue(keys.indexOf("bar.home.row.3") < keys.indexOf("bar.terminal.cells"));
+        assertTrue(keys.indexOf("bar.terminal.row.2") < keys.indexOf("bar.linux_apps.cells"));
+        assertTrue(keys.indexOf("bar.linux_apps.row.1") < keys.indexOf("bar.button.gs"));
+        assertTrue(DockLayoutText.format(everything()).containsKey("bar.home.row.2.page.4"));
+    }
+
+    // ---- the grammar -------------------------------------------------------------------------
+
+    @Test
+    public void theSpecsExampleLinesParse() {
+        Map<String, String> map = lines(
+            "bar.terminal.cells", "10",
+            "bar.terminal.row.1", "chip*2 (new mouse) . . . . (navigation search)",
+            "bar.terminal.row.1.show", "always, every page",
+            "bar.terminal.row.2", "esc tab ctrl+c . left down up right . enter",
+            "bar.terminal.row.2.show", "keyboard down",
+            "bar.terminal.row.2.page.2", "f1 f2 f3 f4 f5 f6 f7 f8 f9 f10",
+            "bar.button.gs", "type \"git status\" enter, up: type \"git stash\" enter, label \"gs\"");
+        DockLayout terminal = parsed(map).of(DockLayoutKind.TERMINAL);
+        assertEquals(DockLayoutDefaults.terminal(), terminal.withRows(terminal.rows().subList(0, 1)));
+        assertEquals(2, terminal.rows().size());
+        DockRow keys = terminal.rows().get(1);
+        assertEquals(DockRow.Show.KEYBOARD_DOWN, keys.show());
+        assertFalse(keys.everyPage());
+        assertEquals(2, keys.pageCount());
+        assertEquals(8, keys.itemsOf(0).size());
+        assertEquals(10, keys.itemsOf(1).size());
+        assertEquals(DockAct.key("ctrl+c"), keys.itemsOf(0).get(2).button().tap());
+        assertEquals(4, keys.itemsOf(0).get(3).first());
+        DockButton gs = parsed(map).buttons().get("gs");
+        assertEquals(DockAct.text("git status", true), gs.tap());
+        assertEquals(DockAct.text("git stash", true), gs.up());
+        assertEquals("gs", gs.label());
+        assertEquals("gs", gs.name());
+    }
+
+    @Test
+    public void aTokenIsResolvedBlockThenDefinedNameThenModifierThenActionThenAppThenFieldThenKey() {
+        Map<String, String> map = lines(
+            "bar.terminal.row.1", "chip esc ctrl search app:org.a/.B field up mine",
+            "bar.button.mine", "key tab");
+        List<DockItem> items = parsed(map).of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        assertEquals(DockBlock.PLACE, items.get(0).block());
+        assertEquals(DockAct.key("esc"), items.get(1).button().tap());
+        assertEquals(DockAct.modifier("ctrl"), items.get(2).button().tap());
+        assertEquals(DockAct.action("search"), items.get(3).button().tap());
+        assertEquals(DockAct.app("org.a", ".B"), items.get(4).button().tap());
+        assertEquals(DockAct.textField(), items.get(5).button().tap());
+        assertEquals(DockAct.key("up"), items.get(6).button().tap());
+        assertEquals("mine", items.get(7).button().name());
+        assertEquals(DockAct.key("tab"), items.get(7).button().tap());
+    }
+
+    @Test
+    public void aDefinedNameBeatsAModifierAnActionAndAKeyButNotABlock() {
+        Map<String, String> map = lines(
+            "bar.terminal.row.1", "ctrl search esc",
+            "bar.button.ctrl", "key tab",
+            "bar.button.search", "type \"s\"",
+            "bar.button.esc", "key f5");
+        List<DockItem> items = parsed(map).of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        assertEquals(DockAct.key("tab"), items.get(0).button().tap());
+        assertEquals(DockAct.text("s", false), items.get(1).button().tap());
+        assertEquals(DockAct.key("f5"), items.get(2).button().tap());
+        DockLayoutText.Problem problem = only(lines("bar.button.chip", "key tab"));
+        assertEquals("bar.button.chip", problem.id());
+    }
+
+    @Test
+    public void theShortToolNamesAndTheLongOnesAreTheSameAction() {
+        List<DockItem> items = parsed(lines("bar.terminal.row.1", "new new_terminal mouse mouse_mode menu window_menu"))
+            .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        assertEquals(DockAct.action("new_terminal"), items.get(0).button().tap());
+        assertEquals(items.get(0).button(), items.get(1).button());
+        assertEquals(items.get(2).button(), items.get(3).button());
+        assertEquals(DockAct.action("window_menu"), items.get(4).button().tap());
+        assertEquals(items.get(4).button(), items.get(5).button());
+    }
+
+    @Test
+    public void emptyCellsWidthsAndPillsPlaceTheItems() {
+        List<DockItem> items = parsed(lines("bar.terminal.row.1", ". a*2 (b c) . (d)"))
+            .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        assertEquals(Arrays.asList(1, 3, 4, 6), Arrays.asList(items.get(0).first(), items.get(1).first(),
+            items.get(2).first(), items.get(3).first()));
+        assertEquals(2, items.get(0).width());
+        assertEquals(Arrays.asList(0, 1, 1, 2), Arrays.asList(items.get(0).pill(), items.get(1).pill(),
+            items.get(2).pill(), items.get(3).pill()));
+    }
+
+    @Test
+    public void aParenthesisNeedsNoSpaceAroundIt() {
+        List<DockItem> items = parsed(lines("bar.terminal.row.1", "(a b)(c)d"))
+            .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        assertEquals(4, items.size());
+        assertEquals(Arrays.asList(1, 1, 2, 0), Arrays.asList(items.get(0).pill(), items.get(1).pill(),
+            items.get(2).pill(), items.get(3).pill()));
+    }
+
+    @Test
+    public void showDefaultsToAlwaysAndReadsEveryValue() {
+        assertEquals(DockRow.Show.ALWAYS,
+            parsed(lines("bar.terminal.row.1", "a")).of(DockLayoutKind.TERMINAL).rows().get(0).show());
+        String[][] cases = {
+            {"always", "ALWAYS", "false"}, {"keyboard down", "KEYBOARD_DOWN", "false"},
+            {"typing", "TYPING", "false"}, {"always, every page", "ALWAYS", "true"},
+            {"Keyboard   Down , Every Page", "KEYBOARD_DOWN", "true"}, {"typing,every page", "TYPING", "true"}};
+        for (String[] test : cases) {
+            DockRow row = parsed(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.show", test[0]))
+                .of(DockLayoutKind.TERMINAL).rows().get(0);
+            assertEquals(test[0], DockRow.Show.valueOf(test[1]), row.show());
+            assertEquals(test[0], Boolean.parseBoolean(test[2]), row.everyPage());
+        }
+    }
+
+    @Test
+    public void aTextRoundTripsItsQuotesBackslashesAndCommas() {
+        DockButton button = parsed(lines("bar.terminal.row.1", "x",
+            "bar.button.x", "type \"say \\\"hi, you\\\" \\\\ now\", label \"a, b\""))
+            .buttons().get("x");
+        assertEquals(DockAct.text("say \"hi, you\" \\ now", false), button.tap());
+        assertEquals("a, b", button.label());
+    }
+
+    @Test
+    public void otherBarSettingsAreIgnored() {
+        Map<String, String> map = lines("bar.search", "x", "bar.status", "y", "terl.desktop", "true");
+        assertTrue(parse(map).ok());
+    }
+
+    @Test
+    public void aLayoutWithNoLinesComesFromTheFallback() {
+        DockLayouts fallback = DockLayoutDefaults.shipped(true, true, true);
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("bar.terminal.cells", "8");
+        DockLayoutText.Result result = DockLayoutText.parse(map, fallback, null);
+        assertTrue(result.problems().toString(), result.ok());
+        assertEquals(fallback.of(DockLayoutKind.HOME), result.layouts().of(DockLayoutKind.HOME));
+        assertEquals(8, result.layouts().of(DockLayoutKind.TERMINAL).cells());
+        assertTrue(result.layouts().isLinked());
+    }
+
+    // ---- names -------------------------------------------------------------------------------
+
+    @Test
+    public void unknownKeysAndActionsPassWithoutNamesAndAreProblemsWithThem() {
+        Map<String, String> map = lines("bar.terminal.row.1", "esc ctrl+c xyzzy zz+c palette.open");
+        DockLayoutText.Result open = parse(map);
+        assertTrue(open.problems().toString(), open.ok());
+        DockLayoutText.Result closed = DockLayoutText.parse(map, null, NAMES);
+        assertFalse(closed.ok());
+        assertEquals(2, closed.problems().size());
+        assertTrue(closed.problems().get(0).message().contains("xyzzy"));
+        assertTrue(closed.problems().get(1).message().contains("zz+c"));
+        // The names' own action is an action, not a key, and its bare word is action:<id>.
+        DockLayoutText.Result known = DockLayoutText.parse(
+            lines("bar.terminal.row.1", "palette.open ctrl+c action:palette.open"), null, NAMES);
+        assertTrue(known.problems().toString(), known.ok());
+        List<DockItem> items = known.layouts().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        assertEquals(DockAct.action("palette.open"), items.get(0).button().tap());
+        assertEquals(DockAct.key("ctrl+c"), items.get(1).button().tap());
+        assertEquals(items.get(0).button(), items.get(2).button());
+        // Without names the same word is a key; action:<id> reads the same either way.
+        assertEquals(DockAct.key("palette.open"), parsed(lines("bar.terminal.row.1", "palette.open"))
+            .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0).button().tap());
+        assertEquals(DockAct.action("palette.open"), parsed(lines("bar.terminal.row.1", "action:palette.open"))
+            .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0).button().tap());
+        assertEquals("bar.terminal.row.1", DockLayoutText.parse(
+            lines("bar.terminal.row.1", "action:nothing"), null, NAMES).problems().get(0).id());
+        assertEquals("bar.terminal.row.1", only(lines("bar.terminal.row.1", "action:")).id());
+    }
+
+    @Test
+    public void definitionsAreCheckedAgainstTheNamesToo() {
+        assertTrue(parse(lines("bar.button.a", "key nope", "bar.button.b", "action nothing")).ok());
+        DockLayoutText.Result result = DockLayoutText.parse(
+            lines("bar.button.a", "key nope", "bar.button.b", "action nothing", "bar.button.c", "key esc",
+                "bar.button.d", "action search", "bar.button.e", "action palette.open"), null, NAMES);
+        assertEquals(result.problems().toString(), 2, result.problems().size());
+        assertEquals("bar.button.a", result.problems().get(0).id());
+        assertEquals("bar.button.b", result.problems().get(1).id());
+    }
+
+    // ---- problems ----------------------------------------------------------------------------
+
+    @Test
+    public void aMissingLayoutIsAProblem() {
+        Map<String, String> map = new LinkedHashMap<>();
+        map.put("bar.terminal.cells", "10");
+        DockLayoutText.Result result = parse(map);
+        assertFalse(result.ok());
+        List<String> ids = new ArrayList<>();
+        for (DockLayoutText.Problem problem : result.problems()) ids.add(problem.id());
+        assertEquals(Arrays.asList("bar.home", "bar.linux_apps"), ids);
+    }
+
+    @Test
+    public void aLineThatIsNotOneOfOursIsAProblem() {
+        assertEquals("bar.terminal.colour", only(lines("bar.terminal.colour", "red")).id());
+        assertEquals("bar.terminal.row.1.hide", only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.hide", "x")).id());
+    }
+
+    @Test
+    public void aLineAfterAGapIsAProblemAndNotDropped() {
+        DockLayoutText.Problem row = only(lines("bar.terminal.row.1", "a", "bar.terminal.row.3", "b"));
+        assertEquals("bar.terminal.row.3", row.id());
+        assertTrue(row.message().contains("gap"));
+        assertEquals("bar.terminal.row.2.show", only(lines("bar.terminal.row.1", "a",
+            "bar.terminal.row.2.show", "typing")).id());
+        assertEquals("bar.terminal.row.1.page.3", only(lines("bar.terminal.row.1", "a",
+            "bar.terminal.row.1.page.3", "b")).id());
+        assertEquals("bar.terminal.row.1.page.1", only(lines("bar.terminal.row.1", "a",
+            "bar.terminal.row.1.page.1", "b")).id());
+    }
+
+    @Test
+    public void aNumberThatIsNotANumberIsAProblem() {
+        assertEquals("bar.terminal.cells", only(lines("bar.terminal.cells", "ten")).id());
+        assertEquals("bar.home.row_height", only(lines("bar.home.row_height", "")).id());
+    }
+
+    @Test
+    public void aBadShowIsAProblem() {
+        assertEquals("bar.terminal.row.1.show",
+            only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.show", "sometimes")).id());
+        assertEquals("bar.terminal.row.1.show",
+            only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.show", "always, loudly")).id());
+        assertEquals("bar.terminal.row.1.show",
+            only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.show", "always, every page, again")).id());
+    }
+
+    @Test
+    public void badRowTokensAreProblemsNamingTheLine() {
+        String[] bad = {"((a))", "(a", "a)", "()", "(a . b)", "a*", "*2", "a*0", "a*b", "a*2*3", "a*99999999999",
+            "bad,key", "key*2x"};
+        for (String row : bad) {
+            DockLayoutText.Result result = parse(lines("bar.terminal.row.1", row));
+            assertFalse(row, result.ok());
+            assertEquals(row, "bar.terminal.row.1", result.problems().get(0).id());
+        }
+    }
+
+    @Test
+    public void aBadPageIsAProblemNamingThePage() {
+        assertEquals("bar.terminal.row.1.page.2",
+            only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.page.2", "(a")).id());
+    }
+
+    @Test
+    public void followWithOwnLinesOrAnotherWordIsAProblem() {
+        assertEquals("bar.linux_apps", only(lines("bar.linux_apps", "follow", "bar.linux_apps.cells", "8")).id());
+        assertEquals("bar.linux_apps", only(lines("bar.linux_apps", "terminal")).id());
+        Map<String, String> own = lines("bar.linux_apps.cells", "8");
+        own.remove("bar.linux_apps");
+        assertFalse(parsed(own).isLinked());
+        assertTrue(parsed(lines("bar.linux_apps", " Follow  Terminal ")).isLinked());
+    }
+
+    @Test
+    public void badButtonDefinitionsAreProblemsNamingTheButton() {
+        String[] bad = {"", "frobnicate", "key", "key two words", "type", "type text", "type \"unclosed",
+            "type \"a\" now", "type \"a\\q\"", "type \"\"", "action", "app", "app /Main", "key a, up:",
+            "key a, up: key b, up: key c", "key a, label \"x\", label \"y\"", "key a, label x",
+            "key a, label \"x\" y", "key a, colour red", "key a,, label \"x\"", "key a, label \"unclosed"};
+        for (String definition : bad) {
+            DockLayoutText.Result result = parse(lines("bar.button.t", definition));
+            assertFalse(definition, result.ok());
+            assertEquals(definition, "bar.button.t", result.problems().get(0).id());
+        }
+        assertEquals("bar.button.Bad", only(lines("bar.button.Bad", "key a")).id());
+        assertEquals("bar.button.", only(lines("bar.button.", "key a")).id());
+    }
+
+    @Test
+    public void theLimitsComeBackAsProblemsOnTheRightLine() {
+        assertEquals("bar.terminal.cells", only(lines("bar.terminal.cells", "5")).id());
+        assertEquals("bar.home.row_height", only(lines("bar.home.row_height", "99")).id());
+        assertEquals("bar.terminal.row.1", only(lines("bar.terminal.row.1", "a*11")).id());
+        assertEquals("bar.terminal.row.1.page.2",
+            only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.page.2", "a*11")).id());
+        Map<String, String> five = lines();
+        for (int n = 1; n <= 5; n++) {
+            five.put("bar.terminal.row." + n, "a");
+            five.put("bar.terminal.row." + n + ".show", "keyboard down");
+        }
+        DockLayoutText.Problem problem = only(five);
+        assertEquals("bar.terminal.row.5", problem.id());
+        assertTrue(problem.message().contains("4"));
+    }
+
+    @Test
+    public void everyProblemSaysWhatIsWrongInWords() {
+        DockLayoutText.Result result = parse(lines("bar.terminal.row.1", "((a))", "bar.terminal.cells", "ten"));
+        assertFalse(result.ok());
+        for (DockLayoutText.Problem problem : result.problems()) {
+            assertNotNull(problem.id());
+            assertFalse(problem.message().isEmpty());
+            assertTrue(problem.toString().startsWith(problem.id()));
+        }
+    }
+}
