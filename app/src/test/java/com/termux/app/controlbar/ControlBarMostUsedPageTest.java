@@ -134,4 +134,57 @@ public class ControlBarMostUsedPageTest {
         for (int i = 0; i < 11; i++) if (view.pinnedCell(i, out)) cells++;
         assertEquals(3, cells);
     }
+
+    @Test public void searchMatchesStandInThePinsPlaceAndThePageComesBack() {
+        apps(6, 3);
+        view.setAppPage(2, false);
+        List<ControlBarView.PinnedApp> found = new ArrayList<>();
+        for (int i = 0; i < 3; i++) found.add(new ControlBarView.PinnedApp(null, "Found " + i, "found" + i));
+        view.setSearchResults(found, 0);
+        assertTrue(view.searchShown());
+        assertEquals("one page of matches", 1, view.appPageCount());
+        assertEquals(3, view.pinnedAppCount());
+        float x = deck().slotLeft(1) + deck().targetPx / 2f;
+        view.setSearchResults(null, -1);
+        assertFalse(view.searchShown());
+        assertEquals(3, view.appPageCount());
+        assertEquals("back on the page the user was on", 2, view.appPage());
+        assertEquals(6, view.pinnedAppCount());
+    }
+
+    @Test public void aPinsRefreshDuringASearchWaitsForItsEnd() {
+        apps(6, 0);
+        List<ControlBarView.PinnedApp> found = new ArrayList<>();
+        found.add(new ControlBarView.PinnedApp(null, "Found", "found"));
+        view.setSearchResults(found, 0);
+        apps(4, 0);
+        assertEquals(1, view.pinnedAppCount());
+        view.setSearchResults(null, -1);
+        assertEquals(4, view.pinnedAppCount());
+    }
+
+    @Test public void aTapOnAMatchIsASearchTapNotAPinTap() {
+        apps(6, 0);
+        final List<Integer> taps = new ArrayList<>();
+        ControlBarView searching = new ControlBarView(view.getContext(), new ControlBarView.Listener() {
+            @Override public void onMark(int index) { }
+            @Override public void onTool(@NonNull ControlBarTool tool) { }
+            @Override public void onPinnedApp(int index) { heard.add("app " + index); }
+            @Override public void onSearchResult(int index) { taps.add(index); }
+        });
+        searching.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        List<ControlBarView.PinnedApp> found = new ArrayList<>();
+        for (int i = 0; i < 3; i++) found.add(new ControlBarView.PinnedApp(null, "Found " + i, "found" + i));
+        searching.setPinnedApps(found);
+        searching.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        searching.layout(0, 0, WIDTH, HEIGHT);
+        searching.setSearchResults(found, 0);
+        AppDeckLayout.Geometry g = searching.deckGeometry();
+        float x = g.slotLeft(1) + g.targetPx / 2f;
+        searching.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, g.iconCentreY, 0));
+        searching.onTouchEvent(MotionEvent.obtain(t, t + 50L, MotionEvent.ACTION_UP, x, g.iconCentreY, 0));
+        assertEquals(java.util.Arrays.asList(1), taps);
+        assertTrue(heard.isEmpty());
+    }
 }

@@ -1251,6 +1251,48 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (pinsAwaitCatalogue) catalogue.whenLoaded(this::refreshPinnedApps);
     }
 
+    /** Reads a tap on a match of the terminal's app search; set by the activity. */
+    @Nullable private java.util.function.IntConsumer mSearchResultTap;
+
+    public void setSearchResultTap(@Nullable java.util.function.IntConsumer tap) {
+        mSearchResultTap = tap;
+    }
+
+    @Override
+    public void onSearchResult(int index) {
+        if (mSearchResultTap != null) mSearchResultTap.accept(index);
+    }
+
+    /** Whether the bar in front has an apps area to show the terminal's app search matches in. */
+    public boolean canShowSearchResults() {
+        return mView.canShowSearchResults();
+    }
+
+    /** How many matches the apps area holds at once. */
+    public int searchCapacity() {
+        return mView.searchCapacity();
+    }
+
+    /**
+     * The terminal's app search matches in the pins' place, {@code focus} lit; null or empty puts
+     * the pins back where the user was.
+     */
+    public void showSearchResults(@Nullable List<ControlBarView.PinnedApp> results, int focus) {
+        if (results == null || results.isEmpty()) {
+            mView.setSearchResults(null, -1);
+            return;
+        }
+        List<ControlBarView.PinnedApp> own = new ArrayList<>(results.size());
+        for (ControlBarView.PinnedApp app : results) {
+            Drawable icon = app.icon;
+            Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
+            own.add(new ControlBarView.PinnedApp(
+                state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
+                app.packageName, app.entry, null, false));
+        }
+        mView.setSearchResults(own, focus);
+    }
+
     /** Home's pinned apps or their icons changed. */
     public void refreshPinnedApps() {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
