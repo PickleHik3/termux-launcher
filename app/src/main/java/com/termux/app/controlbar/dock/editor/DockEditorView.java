@@ -86,7 +86,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         Resources res = context.getResources();
         int gap = DockEditorLook.dp(context, GAP_DP);
 
-        mOverlay = new DockEditorOverlay(context, controller);
+        mOverlay = new DockEditorOverlay(context, controller, apps.dockInk());
         addView(mOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         mFoot = new LinearLayout(context);
@@ -154,10 +154,12 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mPill = new LinearLayout(context);
         mPill.setOrientation(LinearLayout.HORIZONTAL);
         mPill.setGravity(Gravity.CENTER_VERTICAL);
-        com.termux.app.chrome.surface.PhysicalSurfaceViews.dress(mPill,
-            com.termux.app.chrome.surface.PhysicalSurfaceViews.spec(context,
-                com.termux.app.chrome.surface.PhysicalSurface.Level.RAISED),
-            DockEditorLook.dp(context, 18), 0);
+        // The ink's faint fill, as the strip's chips wear: a raised surface pads the view by its shadow's
+        // reach, which left the 44 dp row no room for the pill's own height.
+        android.graphics.drawable.GradientDrawable pillFill = new android.graphics.drawable.GradientDrawable();
+        pillFill.setCornerRadius(DockEditorLook.dp(context, 36) / 2f);
+        pillFill.setColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), DockEditorLook.STRIP_PILL_FILL_ALPHA));
+        mPill.setBackground(pillFill);
         mGroup = DockEditorLook.text(context, "", 13);
         mGroup.setGravity(Gravity.CENTER);
         mGroup.setPadding(DockEditorLook.dp(context, 10), 0, DockEditorLook.dp(context, 6), 0);
@@ -174,7 +176,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         mBin.setOnClickListener(v -> mController.removeSelected());
         mPill.addView(mBin, new LinearLayout.LayoutParams(DockEditorLook.dp(context, 36), DockEditorLook.dp(context, 36)));
         mContext.addView(mPill, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT));
+            DockEditorLook.dp(context, 36)));
         mSelectedViews.add(mPill);
 
         mRailLine = DockEditorLook.text(context, context.getString(R.string.dock_editor_rail), 13);
@@ -235,7 +237,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         int cells = mController.layout().cells();
         mBar.setGridWords(context.getString(R.string.widget_grid_size_tab, cells, rows),
             context.getString(R.string.dock_editor_grid_label, cells, rows));
-        mBar.setChanges(mController.changes());
+        mBar.setChanges(mController.badge(), mController.canUndo(), mController.canRevert());
         // The context row.
         Selection selection = mController.selection();
         boolean railed = mController.railed();
@@ -346,6 +348,10 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         switch (what) {
             case COPIED: words = R.string.dock_editor_copied; break;
             case NO_EMPTY_ROW: words = R.string.dock_editor_no_empty_row; break;
+            case BLOCK_FIRST_PAGE: words = R.string.dock_editor_block_first_page; break;
+            case BUTTON_GONE: words = R.string.dock_editor_button_gone; break;
+            case NOT_ALLOWED: words = R.string.dock_editor_not_allowed; break;
+            case NO_ROW_SHOWS: words = R.string.dock_editor_no_row_shows; break;
             case NO_ROW_FOR_PAGE:
             default: words = R.string.dock_editor_no_turning_row; break;
         }
@@ -389,4 +395,9 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
     }
 
     @VisibleForTesting @NonNull WidgetEditBar bar() { return mBar; }
+    @VisibleForTesting @NonNull DockEditorOverlay overlay() { return mOverlay; }
+    @VisibleForTesting @NonNull View pill() { return mPill; }
+    @VisibleForTesting @NonNull View gear() { return mGear; }
+    @VisibleForTesting @NonNull View bin() { return mBin; }
+    @VisibleForTesting @NonNull View contextRow() { return mContext; }
 }

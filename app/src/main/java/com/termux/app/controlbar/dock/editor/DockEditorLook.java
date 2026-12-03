@@ -38,6 +38,8 @@ final class DockEditorLook {
     static final int CARD_RADIUS_DP = 24;
     /** The context row's height, dp. */
     static final int CONTEXT_ROW_DP = 44;
+    /** The smallest a segment's words shrink to rather than cut, sp. */
+    static final int SEGMENT_MIN_SP = 7;
 
     private DockEditorLook() {}
 
@@ -204,7 +206,7 @@ final class DockEditorLook {
         controls.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         controls.setTag(segment);
         if (segment) {
-            head.setMaxWidth(dp(context, 120));
+            head.setMaxWidth(dp(context, 96));
             row.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout.LayoutParams share = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -249,7 +251,7 @@ final class DockEditorLook {
         chip.setMinHeight(dp(context, TOUCH_DP));
         chip.setMinWidth(0);
         boolean segment = Boolean.TRUE.equals(controls.getTag());
-        int side = segment ? 4 : 10;
+        int side = segment ? 2 : 10;
         chip.setPadding(dp(context, side), 0, dp(context, side), 0);
         chip.setContentDescription(label);
         chip.setOnClickListener(click);
@@ -261,7 +263,7 @@ final class DockEditorLook {
         if (segment) {
             chip.setEllipsize(null);
             androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(chip,
-                9, 14, 1, TypedValue.COMPLEX_UNIT_SP);
+                SEGMENT_MIN_SP, 14, 1, TypedValue.COMPLEX_UNIT_SP);
         }
         controls.addView(chip, params);
         return chip;

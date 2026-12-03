@@ -128,6 +128,10 @@
     <!-- The editor's notices. -->
     <string name="dock_editor_copied">Copied as terl.conf lines.</string>
     <string name="dock_editor_no_empty_row">Empty a row to remove it.</string>
+    <string name="dock_editor_block_first_page">Blocks go on the first page.</string>
+    <string name="dock_editor_button_gone">That button is gone.</string>
+    <string name="dock_editor_not_allowed">That change is not allowed.</string>
+    <string name="dock_editor_no_row_shows">No row shows here. Add a row first.</string>
     <string name="dock_editor_no_turning_row">Every row here stays on every page.</string>
     <string name="dock_editor_text_refused">Type one line of text.</string>
     <string name="dock_editor_not_a_key">\"%s\" is not a key.</string>
