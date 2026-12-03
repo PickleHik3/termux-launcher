@@ -608,89 +608,181 @@ public class KeyboardOwnerTest {
         assertEquals("Home's park stays Home's", Away.HOME, home.away());
     }
 
-    // ---- A wall page change ends what something else raised -----------------------------------
+    // ---- A wall page change ends what something else raised for the page left -----------------
 
     private static final Event[] PAGE_RAISERS = {Event.FIELD_FOCUSED, Event.ENTRY_OPENED, Event.DRAWER_SEARCH_OPENED};
+    private static final String HOME = "home";
+    private static final String AI = "ai";
 
-    @Test public void aPageChangeEndsWhatAFieldAnEntryOrTheDrawerSearchRaisedOnThePageLeft() {
-        for (Event raise : PAGE_RAISERS) {
-            Board b = new Board();
-            b.on(raise);
-            b.owner.markPageLeaving();
-            assertEquals(raise.name(), PageChange.END, b.owner.onPageChange(false));
-            b.hide(HideReason.WALL_PAGE);
-            assertFalse(raise.name(), b.up());
-            assertNull(raise.name(), b.owner.owner());
+    /** A board whose raises are stamped from {@link #at}: a place at rest, null while the wall moves. */
+    private static final class Wall {
+        final Board b = new Board();
+        String at = HOME;
+
+        Wall() {
+            b.owner.setPlaceSource(() -> at);
+        }
+
+        void slide() {
+            at = null;
+        }
+
+        /** The wall rests on {@code page}; from another page it commits, the rest wanting the keyboard or not. */
+        PageChange settle(String left, String page, boolean wants) {
+            at = page;
+            b.owner.onWallSettled(page);
+            if (left.equals(page)) return null;
+            PageChange change = b.owner.onPageCommitted(left, page, wants);
+            // The place's rest: one not wanting the keyboard takes it down (applyPlaceKeyboard).
+            if (change == PageChange.PLACE && !wants && b.up()) b.hide(HideReason.WALL_PAGE);
+            b.invariant("settle " + page);
+            return change;
         }
     }
 
-    @Test public void withNoSlideMarkedWhateverIsUpIsThePageLeft() {
-        Board b = new Board();
-        b.on(Event.ENTRY_OPENED);
-        assertEquals(PageChange.END, b.owner.onPageChange(false));
+    @Test public void aPageChangeEndsWhatAFieldAnEntryOrTheDrawerSearchRaisedOnThePageLeft() {
+        for (Event raise : PAGE_RAISERS) {
+            Wall w = new Wall();
+            w.b.on(raise);
+            assertEquals(raise.name(), HOME, w.b.owner.raisedOn());
+            assertTrue("not the page's to remember up", w.b.owner.heldByPageRaiser());
+            w.slide();
+            assertEquals(raise.name(), PageChange.PLACE, w.settle(HOME, AI, false));
+            assertFalse(raise.name(), w.b.up());
+            assertNull(raise.name(), w.b.owner.owner());
+            assertEquals(Memory.DOWN, w.b.owner.memory());
+        }
+    }
+
+    @Test public void aCancelledSlideThenAJumpStillEndsThePageLeftsRaiser() {
+        Wall w = new Wall();
+        w.b.on(Event.DRAWER_SEARCH_OPENED);
+        w.slide();
+        assertNull("springs back: no commit", w.settle(HOME, HOME, false));
+        assertTrue(w.b.up());
+        // The dock's Home button: a jump with no drag.
+        assertEquals(PageChange.PLACE, w.settle(HOME, AI, false));
+        assertFalse(w.b.up());
+        // Raised while a slide that then came back moved: it is the page it came back to's.
+        Wall mid = new Wall();
+        mid.slide();
+        mid.b.on(Event.FIELD_FOCUSED);
+        assertNull(mid.b.owner.raisedOn());
+        mid.settle(HOME, HOME, false);
+        assertEquals(HOME, mid.b.owner.raisedOn());
+        assertEquals(PageChange.PLACE, mid.settle(HOME, AI, false));
+        assertFalse(mid.b.up());
     }
 
     @Test public void aRaiserRaisedForTheArrivingPageMidSlideStaysUp() {
         for (Event raise : PAGE_RAISERS) {
-            Board b = new Board();
-            b.owner.markPageLeaving();
-            b.on(raise);
-            assertEquals(raise.name(), PageChange.KEEP, b.owner.onPageChange(false));
-            assertTrue(raise.name(), b.up());
-            assertEquals(raise.name(), KeyboardOwner.raiserOf(raise), b.owner.owner());
+            Wall w = new Wall();
+            w.slide();
+            w.b.on(raise);
+            assertEquals(raise.name(), PageChange.ARRIVING, w.settle(HOME, AI, false));
+            assertTrue(raise.name(), w.b.up());
+            assertEquals(raise.name(), KeyboardOwner.raiserOf(raise), w.b.owner.owner());
         }
-        // The page left's field gone and another raised in its place mid-slide.
-        Board swapped = new Board();
-        swapped.on(Event.FIELD_FOCUSED);
-        swapped.owner.markPageLeaving();
-        swapped.on(Event.FIELD_LEFT);
-        swapped.on(Event.FIELD_FOCUSED);
-        assertEquals(PageChange.KEEP, swapped.owner.onPageChange(false));
     }
 
-    @Test public void aDestinationThatWantsTheKeyboardKeepsItAsItsOwn() {
-        Board b = new Board();
-        b.on(Event.DRAWER_SEARCH_OPENED);
-        b.owner.markPageLeaving();
-        assertEquals(PageChange.HANDOVER, b.owner.onPageChange(true));
-        assertTrue(b.up());
-        assertEquals(Raiser.USER, b.owner.owner());
-        invariant(b.owner, "handover");
+    @Test public void aFieldSwappedForTheArrivingPagesFieldMidSlideStaysUp() {
+        // The page left's field lets go and the arriving page's takes focus.
+        Wall w = new Wall();
+        w.b.on(Event.FIELD_FOCUSED);
+        w.slide();
+        w.b.on(Event.FIELD_LEFT);
+        w.b.on(Event.FIELD_FOCUSED);
+        assertEquals(PageChange.ARRIVING, w.settle(HOME, AI, false));
+        assertTrue(w.b.up());
+        // The arriving page's field takes focus before the page left's lets go: up all along.
+        Wall swapped = new Wall();
+        swapped.b.on(Event.FIELD_FOCUSED);
+        swapped.slide();
+        assertEquals(Do.NOTHING, swapped.b.on(Event.FIELD_FOCUSED));
+        assertEquals(PageChange.ARRIVING, swapped.settle(HOME, AI, false));
+        assertTrue(swapped.b.up());
+        assertEquals(Raiser.FIELD, swapped.b.owner.owner());
     }
 
-    @Test public void aPageChangeLeavesYoursClaimedParkedAndOtherEndsAlone() {
-        assertEquals(PageChange.KEEP, raisedByYou().owner.onPageChange(false));
+    @Test public void aDestinationThatWantsTheKeyboardKeepsItAsItsOwnWithNoHide() {
+        Wall w = new Wall();
+        w.b.on(Event.DRAWER_SEARCH_OPENED);
+        assertEquals(Memory.DOWN, w.b.owner.memory());
+        w.slide();
+        assertEquals(PageChange.HANDOVER, w.settle(HOME, AI, true));
+        assertTrue(w.b.up());
+        assertEquals(Raiser.USER, w.b.owner.owner());
+        assertEquals("the hand-over is remembered as yours", Memory.UP, w.b.owner.memory());
+        // The search's later end no longer lowers it.
+        assertEquals(Do.NOTHING, w.b.on(Event.DRAWER_SEARCH_ENDED));
+        assertTrue(w.b.up());
+    }
+
+    @Test public void aPageChangeLeavesYoursAndOtherRaisersToThePlace() {
+        Board you = raisedByYou();
+        assertFalse(you.owner.heldByPageRaiser());
+        assertEquals(PageChange.PLACE, you.owner.onPageCommitted(HOME, AI, true));
+        assertEquals(Raiser.USER, you.owner.owner());
         Board claimed = new Board();
         claimed.on(Event.DRAWER_SEARCH_OPENED);
         claimed.on(Event.TERMINAL_TAP);
-        assertEquals(PageChange.KEEP, claimed.owner.onPageChange(false));
+        assertFalse(claimed.owner.heldByPageRaiser());
+        assertEquals(PageChange.PLACE, claimed.owner.onPageCommitted(HOME, AI, true));
         for (Event raise : new Event[] {Event.MOUSE_MODE_RAISED, Event.EDITOR_OPENED}) {
             Board b = new Board();
             b.on(raise);
-            assertEquals(raise.name(), PageChange.KEEP, b.owner.onPageChange(false));
+            assertEquals(raise.name(), PageChange.PLACE, b.owner.onPageCommitted(HOME, AI, true));
+            assertEquals(raise.name(), KeyboardOwner.raiserOf(raise), b.owner.owner());
         }
-        assertEquals("nothing up", PageChange.KEEP, new Board().owner.onPageChange(false));
-        // Parked for the drawer: keeps its park.
-        Board drawer = new Board();
-        drawer.on(Event.DRAWER_SEARCH_OPENED);
-        drawer.on(Event.DRAWER_SCROLLED);
-        assertEquals(PageChange.KEEP, drawer.owner.onPageChange(false));
-        assertEquals(Away.DRAWER, drawer.owner.away());
-        assertEquals(Do.SHOW, drawer.on(Event.DRAWER_CLOSED));
-        // Parked for a hardware keyboard: keeps its park.
-        Board hw = new Board();
-        hw.owner.showDone(Raiser.FIELD, false, Outcome.REFUSED_FOR_HARDWARE);
-        assertEquals(PageChange.KEEP, hw.owner.onPageChange(false));
-        assertEquals(Away.HARDWARE, hw.owner.away());
+        assertEquals("nothing up", PageChange.PLACE, new Board().owner.onPageCommitted(HOME, AI, true));
     }
 
-    @Test public void aHideThatDidNotRunLeavesTheRaiserAsItWas() {
-        Board b = new Board();
-        b.on(Event.ENTRY_OPENED);
-        assertEquals(PageChange.END, b.owner.onPageChange(false));
-        b.hide(HideReason.WALL_PAGE, Away.NONE, Outcome.SKIPPED);
-        assertTrue(b.up());
-        assertEquals(Raiser.ENTRY, b.owner.owner());
+    @Test public void aRestoredKeyboardIsYoursAndAPageChangeLeavesIt() {
+        // A restart restores only yours (the restore settle commits nothing); a later commit finds
+        // nothing of a page's raiser to end or hand over.
+        for (Memory memory : new Memory[] {Memory.UP, Memory.UP_AWAY_HOME}) {
+            Wall w = new Wall();
+            w.b.owner.restore(memory);
+            assertEquals(memory.name(), PageChange.PLACE, w.b.owner.onPageCommitted(HOME, AI, false));
+            assertEquals(memory.name(), Raiser.USER, w.b.owner.owner());
+            assertEquals(memory.name(), memory, w.b.owner.memory());
+        }
+    }
+
+    @Test public void parkedKeyboardsKeepTheirParkThroughAPageChange() {
+        Wall drawer = new Wall();
+        drawer.b.on(Event.DRAWER_SEARCH_OPENED);
+        drawer.b.on(Event.DRAWER_SCROLLED);
+        assertFalse(drawer.b.owner.heldByPageRaiser());
+        assertEquals(PageChange.PLACE, drawer.settle(HOME, AI, true));
+        assertEquals(Away.DRAWER, drawer.b.owner.away());
+        assertEquals(Raiser.DRAWER_SEARCH, drawer.b.owner.owner());
+        Wall hw = new Wall();
+        hw.b.owner.showDone(Raiser.FIELD, false, Outcome.REFUSED_FOR_HARDWARE);
+        assertEquals(HOME, hw.b.owner.raisedOn());
+        assertEquals(PageChange.PLACE, hw.settle(HOME, AI, true));
+        assertEquals(Away.HARDWARE, hw.b.owner.away());
+        assertEquals(Raiser.FIELD, hw.b.owner.owner());
+        Wall home = new Wall();
+        home.b.on(Event.FIELD_FOCUSED);
+        home.b.on(Event.HOME_ARRIVED);
+        assertEquals(PageChange.PLACE, home.settle(HOME, AI, true));
+        assertEquals(Away.HOME, home.b.owner.away());
+    }
+
+    @Test public void aHideThatDidNotRunLeavesTheRaiserAndTheMemoryAsTheyWere() {
+        Wall w = new Wall();
+        w.b.on(Event.ENTRY_OPENED);
+        Memory before = w.b.owner.memory();
+        assertEquals(PageChange.PLACE, w.b.owner.onPageCommitted(HOME, AI, false));
+        // The height editor holds it up: the rest's hide is skipped.
+        w.b.hide(HideReason.WALL_PAGE, Away.NONE, Outcome.SKIPPED);
+        assertTrue(w.b.up());
+        assertEquals(Raiser.ENTRY, w.b.owner.owner());
+        assertEquals(before, w.b.owner.memory());
+        w.b.hide(HideReason.WALL_PAGE, Away.NONE, Outcome.REFUSED);
+        assertTrue(w.b.up());
+        assertEquals(before, w.b.owner.memory());
     }
 
     // ---- The property: random events and outcomes, invariants after every step ---------------

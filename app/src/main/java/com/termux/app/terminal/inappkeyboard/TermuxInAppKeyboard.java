@@ -706,30 +706,28 @@ public final class TermuxInAppKeyboard {
         return answer;
     }
 
-    /** A slide off the page began ({@link KeyboardOwner#markPageLeaving}). */
-    public void markPageLeaving() {
-        if (!mDestroyed) mOwner.markPageLeaving();
+    /** Where a raise belongs ({@link KeyboardOwner.PlaceSource}); set before the first show. */
+    public void setPlaceSource(@NonNull KeyboardOwner.PlaceSource places) {
+        mOwner.setPlaceSource(places);
+    }
+
+    /** The wall came to rest on {@code place} ({@link KeyboardOwner#onWallSettled}). */
+    public void onWallSettled(@NonNull Object place) {
+        if (!mDestroyed) mOwner.onWallSettled(place);
     }
 
     /**
-     * The wall settled on another page ({@link KeyboardOwner#onPageChange}). Returns whether the
-     * place left is to remember the keyboard up: {@code leavingKeyboardUp} unless its raiser's
-     * end lowered it.
+     * The wall committed to {@code arrived} from {@code left} ({@link KeyboardOwner#onPageCommitted}).
+     * Returns true when the keyboard is the arriving page's raiser's and stays up whatever the
+     * place's rest says; otherwise the rest puts it where it wants, which ends a raiser of the page
+     * left that it does not want up.
      */
-    public boolean onWallPageChanged(boolean destinationWantsKeyboard, boolean leavingKeyboardUp) {
-        if (mDestroyed) return leavingKeyboardUp;
-        switch (mOwner.onPageChange(destinationWantsKeyboard)) {
-            case END:
-                hide(HideReason.WALL_PAGE);
-                rememberOwner();
-                // A hide the keyboard did not run leaves the memory as it was.
-                return leavingKeyboardUp && mOwner.up();
-            case HANDOVER:
-                rememberOwner();
-                return leavingKeyboardUp;
-            default:
-                return leavingKeyboardUp;
-        }
+    public boolean onWallPageCommitted(@NonNull Object left, @NonNull Object arrived,
+                                       boolean arrivingWantsKeyboard) {
+        if (mDestroyed) return false;
+        KeyboardOwner.PageChange change = mOwner.onPageCommitted(left, arrived, arrivingWantsKeyboard);
+        if (change == KeyboardOwner.PageChange.HANDOVER) rememberOwner();
+        return change == KeyboardOwner.PageChange.ARRIVING;
     }
 
     /**
