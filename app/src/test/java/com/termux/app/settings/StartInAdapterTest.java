@@ -67,6 +67,12 @@ public class StartInAdapterTest {
     }
 
     @Test
+    public void aChoiceEqualToTheShownValueIsStillWritten() {
+        assertNull(registry.set(StartInAdapter.ID, "home").refusal());
+        assertEquals(Collections.singletonList("home"), writes);
+    }
+
+    @Test
     public void refusesAWriteWhileTerlIsOff() {
         terl = false;
         SettingsRegistry.Refusal refusal = registry.set(StartInAdapter.ID, "workspace").refusal();

@@ -206,6 +206,19 @@ public class TerlUpgradeTest {
     }
 
     @Test
+    public void aChoiceThatMatchesTheShownValueWinsToo() {
+        // Nothing stored reads as Home; choosing Home through the setting is still a choice.
+        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true)
+            .remove(TERMUX_APP.KEY_LAUNCHER_START_IN).commit();
+        com.termux.app.settings.StartInAdapter adapter =
+            new com.termux.app.settings.StartInAdapter(com.termux.app.settings.StartInAdapter.over(app));
+        org.junit.Assert.assertNull(adapter.set(com.termux.app.settings.StartInAdapter.DECLARATION, "home").refusal());
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
     public void startInIsRegisteredEitherWayAndAppliesOnlyUnderTerl() {
         assertTrue(offersStartIn(false));
         assertFalse(com.termux.app.settings.StartInAdapter.over(app).applies());

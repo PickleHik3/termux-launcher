@@ -129,7 +129,9 @@ public final class StartInAdapter implements SettingAdapter {
                 ID + " is one of " + DECLARATION.allowed(), DECLARATION.allowed());
         }
         String old = get(declaration);
-        if (!old.equals(next)) mStore.write(next);
+        // Written even when it equals what was shown: the choice is then the user's own, which
+        // the store marks, and a stored Display or Assistant becomes the word it read as.
+        mStore.write(next);
         return new SettingsRegistry.Change(DECLARATION, old, next);
     }
 
