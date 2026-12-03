@@ -142,6 +142,16 @@ public final class ControlBarLayout {
             return -1;
         }
 
+        /**
+         * The launcher keyboard's bottom as drawn on this frame, in the stack's own coordinates,
+         * the cut its slide down takes counted ({@link StackDrawnTop#glassBottomPx}), or -1 when
+         * not known: the keyboard then counts as drawn down to the screen's edge. The peek card's
+         * foot draws only below it ({@link KeyboardHandle#peekFootDrawnPx}).
+         */
+        default int keyboardBottomPx() {
+            return -1;
+        }
+
         /** How far the keyboard's glass stands in from each side, in px: the peek card's sides. */
         default int keyboardSidePx() {
             return 0;
@@ -287,20 +297,22 @@ public final class ControlBarLayout {
     }
 
     /**
-     * The keyboard's peek card's layout parameters: the keyboard's top border, {@link
-     * KeyboardHandle#BAND_DP} tall across the keyboard's width, standing on Android's navigation
-     * above its home gesture ({@link KeyboardHandle#peekBottomPx}). Its top is the bar's floor
-     * ({@link #floorPx}): one owner, {@link KeyboardHandle#peekTopPx}.
+     * The keyboard's peek card's layout parameters: the keyboard's top border across the
+     * keyboard's width, from the screen's bottom edge up to the bar's floor ({@link #floorPx}):
+     * one owner, {@link KeyboardHandle#peekTopPx}. The part under Android's navigation
+     * ({@link KeyboardHandle#peekBottomPx}) is the card's foot: its glass only, so the card peeks
+     * from the edge instead of floating over the pill.
      */
     @NonNull
     public RelativeLayout.LayoutParams keyboardPeekParams() {
         RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, px(KeyboardHandle.BAND_DP));
+            ViewGroup.LayoutParams.MATCH_PARENT, keyboardPeekHeightPx());
         params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         int side = mLauncher.stack().keyboardSidePx();
         params.leftMargin = side;
         params.rightMargin = side;
-        params.bottomMargin = keyboardPeekBottomPx();
+        params.bottomMargin = 0;
+        mBar.setKeyboardPeekFoot(keyboardPeekBottomPx(), px(KeyboardHandle.BAND_DP));
         return params;
     }
 
@@ -308,17 +320,22 @@ public final class ControlBarLayout {
         return KeyboardHandle.peekBottomPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx());
     }
 
-    /** Moves the peek card to the keyboard's foot and sides where it is not; only what changed. */
+    private int keyboardPeekHeightPx() {
+        return KeyboardHandle.peekCardHeightPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
+            px(KeyboardHandle.BAND_DP));
+    }
+
+    /** Moves the peek card to the screen's edge, its height and sides where it is not; only what changed. */
     private void syncKeyboardPeek() {
         View peek = mBar.keyboardPeekView();
         if (!(peek.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) peek.getLayoutParams();
-        int bottom = keyboardPeekBottomPx();
+        mBar.setKeyboardPeekFoot(keyboardPeekBottomPx(), px(KeyboardHandle.BAND_DP));
         int side = mLauncher.stack().keyboardSidePx();
-        int height = px(KeyboardHandle.BAND_DP);
-        if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side
+        int height = keyboardPeekHeightPx();
+        if (params.bottomMargin == 0 && params.leftMargin == side && params.rightMargin == side
             && params.height == height) return;
-        params.bottomMargin = bottom;
+        params.bottomMargin = 0;
         params.leftMargin = side;
         params.rightMargin = side;
         params.height = height;
@@ -326,26 +343,38 @@ public final class ControlBarLayout {
     }
 
     /**
-     * The peek card on this frame: shown while the keyboard is down or moving, and riding on the
-     * keyboard's drawn top once that passes the card's rest (translation only).
+     * The peek card on this frame: shown while the keyboard is down or moving, and which of its
+     * rows draw ({@link KeyboardHandle#peekFootDrawnPx}, {@link KeyboardHandle#peekBandFromPx}):
+     * every row from the screen's edge to the card's top is drawn by the card or by the keyboard,
+     * never both. A clip and a translation only.
      */
     private void ridePeek(float translationPx) {
         boolean rides = KeyboardHandle.peekShown(mBar.keyboardHandleShown(),
             mLauncher.launcherKeyboardShown(), translationPx);
         float ty = 0f;
         float above = -1f;
+        float below = 0f;
         int band = px(KeyboardHandle.BAND_DP);
-        int keyboardTop = rides ? mLauncher.stack().keyboardTopPx() : -1;
+        int peekBottom = keyboardPeekBottomPx();
+        int peekTop = KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
+            band);
+        Stack stack = rides ? mLauncher.stack() : NO_STACK;
+        int keyboardTop = stack.keyboardTopPx();
         if (keyboardTop >= 0 && mStack.getVisibility() == View.VISIBLE) {
-            above = hostBottom() - (mStack.getTop() + mStack.getTranslationY() + keyboardTop);
-            ty = KeyboardHandle.peekRideTyPx(above, KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(),
-                mLauncher.gestureBottomPx(), band));
+            float stackTop = mStack.getTop() + mStack.getTranslationY();
+            above = hostBottom() - (stackTop + keyboardTop);
+            int keyboardBottom = stack.keyboardBottomPx();
+            below = keyboardBottom < 0 ? 0f : hostBottom() - (stackTop + keyboardBottom);
+            ty = KeyboardHandle.peekRideTyPx(above, peekTop);
         }
-        // One drawing owner: the card only while it is all the strip there is, and while it is,
-        // the keyboard's glass is not drawn under it (one layer of glass on every row).
+        // One drawing owner per row: the card's band only while it is all the strip there is, the
+        // keyboard's glass not drawn under it; the card's foot under the pill only below the
+        // keyboard's drawn bottom.
         boolean owns = KeyboardHandle.peekOwnsStrip(true, rides, ty);
-        mBar.ridePeek(owns, rides, ty,
-            KeyboardHandle.glassCutPx(owns, above, keyboardPeekBottomPx(), band));
+        int foot = KeyboardHandle.peekFootDrawnPx(rides, above, below, peekBottom);
+        int from = KeyboardHandle.peekBandFromPx(owns, above, below, foot, peekBottom, peekTop);
+        mBar.ridePeek(owns, rides, ty, KeyboardHandle.glassCutPx(owns, above, peekBottom, band),
+            foot, from);
     }
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */

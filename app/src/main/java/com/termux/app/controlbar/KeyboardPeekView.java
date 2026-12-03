@@ -15,19 +15,34 @@ import com.termux.R;
 
 /**
  * The keyboard's peek card (spec "The tiling wall", The keyboard): with the keyboard down on a
- * Workspace, its top border peeks from the screen's bottom, {@link KeyboardHandle#BAND_DP} tall,
- * above Android's home gesture: the keyboard's glass with the same handle in the middle. A tap
- * shows the keyboard, a pull up brings it out under the finger ({@link KeyboardHandleTouch}).
- * While the keyboard's top passes through the card's band the card is the keyboard's top border
- * and the keyboard's glass is drawn only below it ({@link KeyboardHandle#glassCutPx}); past the
- * card's top the keyboard draws its band itself, where the card stood. One layer of glass, one
- * handle, at every frame. Translation only per frame; nothing repaints at rest.
+ * Workspace, its top border peeks from the screen's bottom edge: a {@link KeyboardHandle#BAND_DP}
+ * band above Android's navigation with the same handle in the middle, and the keyboard's glass
+ * running on below it, under the gesture pill or the button bar, to the edge (its foot). A tap on
+ * the band shows the keyboard, a pull up brings it out under the finger ({@link KeyboardHandleTouch});
+ * a touch on the foot is Android's.
+ *
+ * <p>While the keyboard moves the card draws only the rows the keyboard does not: its band while it
+ * owns the strip (the keyboard's glass is cut under it, {@link KeyboardHandle#glassCutPx}), and its
+ * foot below the keyboard's drawn bottom ({@link KeyboardHandle#peekFootDrawnPx}). One layer of
+ * glass, one handle, at every frame. The glass is drawn past the card's bottom by its own height
+ * and clipped there, so the edge that touches the screen has no corners and no rim (the docked
+ * edge rule). Translation and a clip only per frame; nothing repaints at rest.
  */
 final class KeyboardPeekView extends View {
 
     @NonNull private final KeyboardHandle.Listener mListener;
     @NonNull private final KeyboardHandleDrawable mHandle;
     @NonNull private final KeyboardHandleTouch mTouch;
+    /** The keyboard's glass as the glass service wears it for this card; null for none. */
+    @Nullable private Drawable mGlass;
+    /** The foot under Android's navigation and the band above it, laid out, px. */
+    private int mFootPx;
+    private int mBandPx;
+    /** The rows drawn on this frame, px up from the card's bottom: the foot's, and the band's start. */
+    private int mFootDrawnPx;
+    private int mBandFromPx;
+    /** Whether the band (and its handle) draws: the card owns the strip. */
+    private boolean mBandDrawn = true;
 
     KeyboardPeekView(@NonNull Context context, @NonNull KeyboardHandle.Listener listener) {
         super(context);
@@ -55,32 +70,127 @@ final class KeyboardPeekView extends View {
         mTouch.pressTogether(other);
     }
 
-    /** The keyboard's glass, as the glass service wears it for this card; null for none. */
+    /**
+     * The keyboard's glass, as the glass service wears it for this card; null for none. Kept and
+     * drawn by the card, not as its background, so it can run past the card's bottom; a let-go
+     * glass stays, undrawn while the card is hidden, until a new one replaces it.
+     */
     void setGlass(@Nullable Drawable glass) {
-        if (getBackground() == glass) return;
-        setBackground(glass);
+        if (mGlass == glass) return;
+        if (mGlass != null) mGlass.setCallback(null);
+        mGlass = glass;
+        if (glass != null) {
+            glass.setCallback(this);
+            placeGlass(getWidth(), getHeight());
+        }
+        invalidate();
+    }
+
+    /** The glass worn now, or null. */
+    @Nullable
+    Drawable glass() {
+        return mGlass;
+    }
+
+    /** The foot and the band, laid out (read at a layout, compared first). */
+    void setFoot(int footPx, int bandPx) {
+        int foot = Math.max(0, footPx);
+        int band = Math.max(0, bandPx);
+        if (foot == mFootPx && band == mBandPx) return;
+        mFootPx = foot;
+        mBandPx = band;
+        placeHandle(getWidth());
+        invalidate();
+    }
+
+    /** The foot under Android's navigation, px. */
+    int footPx() {
+        return mFootPx;
+    }
+
+    /**
+     * The rows drawn on this frame ({@link KeyboardHandle#peekFootDrawnPx},
+     * {@link KeyboardHandle#peekBandFromPx}), px up from the card's bottom; {@code bandDrawn}
+     * while the card owns the strip. Compared first: a frame that changes nothing redraws nothing.
+     */
+    void setDrawnRows(int footDrawnPx, int bandFromPx, boolean bandDrawn) {
+        if (footDrawnPx == mFootDrawnPx && bandFromPx == mBandFromPx && bandDrawn == mBandDrawn) return;
+        mFootDrawnPx = footDrawnPx;
+        mBandFromPx = bandFromPx;
+        mBandDrawn = bandDrawn;
+        invalidate();
+    }
+
+    /** The foot's rows drawn now, px up from the card's bottom. */
+    int footDrawnPx() {
+        return mFootDrawnPx;
+    }
+
+    /** Where the band's rows start now, px up from the card's bottom; the card's height where the band is not drawn. */
+    int bandFromPx() {
+        return mBandDrawn ? mBandFromPx : getHeight();
     }
 
     @Override
     protected boolean verifyDrawable(@NonNull Drawable who) {
-        return who == mHandle || super.verifyDrawable(who);
+        return who == mHandle || who == mGlass || super.verifyDrawable(who);
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        mHandle.setBounds(0, 0, w, h);
+        placeHandle(w);
+        placeGlass(w, h);
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        // As a background would be told: a glass that pauses while unseen hears it.
+        if (mGlass != null && mGlass.isVisible() != isVisible) mGlass.setVisible(isVisible, false);
+    }
+
+    /** The handle in the band at the card's top. */
+    private void placeHandle(int w) {
+        mHandle.setBounds(0, 0, w, Math.min(getHeight(), mBandPx > 0 ? mBandPx : getHeight()));
+    }
+
+    /** The glass runs a card's height past the bottom, so its bottom corners and rim are off the screen. */
+    private void placeGlass(int w, int h) {
+        if (mGlass != null) mGlass.setBounds(0, 0, w, 2 * h);
     }
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        mHandle.draw(canvas);
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        int footTop = h - Math.min(h, mFootDrawnPx);
+        int bandBottom = mBandDrawn ? h - Math.min(h, mBandFromPx) : 0;
+        Drawable glass = mGlass;
+        if (glass != null && (bandBottom > 0 || footTop < h)) {
+            int save = canvas.save();
+            canvas.clipRect(0, 0, w, h);
+            // The rows between the band and the foot are the keyboard's own glass.
+            if (bandBottom < footTop) canvas.clipOutRect(0, bandBottom, w, footTop);
+            glass.draw(canvas);
+            canvas.restoreToCount(save);
+        }
+        if (mBandDrawn) mHandle.draw(canvas);
     }
 
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(@NonNull MotionEvent ev) {
+        // The foot under Android's navigation is Android's: a swipe there goes home, as it did
+        // before the card reached it.
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !onBand(ev.getY())) return false;
         return mTouch.onTouchEvent(this, ev);
+    }
+
+    /** Whether a touch at {@code yPx} down the card is on its band, above the foot. */
+    boolean onBand(float yPx) {
+        return yPx < getHeight() - mFootPx;
     }
 
     @Override

@@ -84,6 +84,29 @@ public final class StackDrawnTop {
     }
 
     /**
+     * The bottom of {@code glass} as drawn, in {@code stack}'s coordinates: {@link #glassTopPx}'s
+     * walk, with the bottom of every clip on the way counted (the stack's writer cuts a keyboard
+     * sliding down from its bottom, {@code StackScene#keyboardTravelHiddenPx}), so a keyboard that
+     * wears the band under the pill reveals it as it rises. -1 when the glass is not shown or is
+     * not inside the stack. {@code clip} is the caller's scratch rect: nothing is allocated.
+     */
+    public static int glassBottomPx(@Nullable View glass, @Nullable View stack,
+                                    @androidx.annotation.NonNull android.graphics.Rect clip) {
+        if (stack == null || !shows(glass)) return -1;
+        float bottom = glass.getHeight();
+        View view = glass;
+        while (view != null && view != stack) {
+            if (view.getVisibility() != View.VISIBLE) return -1;
+            if (view.getClipBounds(clip)) bottom = Math.min(bottom, clip.bottom);
+            bottom += view.getTop() + view.getTranslationY();
+            android.view.ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        if (view == null) return -1;
+        return Math.max(0, Math.round(bottom));
+    }
+
+    /**
      * The glass's left in {@code stack}'s parent, walked up its parents (read at a layout, never
      * per frame); {@code dressedPx}, the side gap the keyboard was last dressed in, where the glass
      * is hidden (it keeps the left and width of its last layout, stale after a gap change), has no
