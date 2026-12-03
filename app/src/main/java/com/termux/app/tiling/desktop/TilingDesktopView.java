@@ -3333,7 +3333,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int cueColour = focusRimColour();
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
             mRim.setCue(cueColour, cue);
-            mGlow.setCue(cueColour, cue);
+            if (!mInFloat) mGlow.setCue(cueColour, cue);
             mRimLaid = true;
         }
 
@@ -3658,7 +3658,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mLiveReach = Math.max(0, reachPx);
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
             int cueColour = focusRimColour();
-            mDragGlow.setCue(cueColour, cue);
+            // Over an opaque ground (Opacity 100) there is no glass to light: the preview is rim-only too.
+            mDragGlow.setCue(cueColour, mLook.glassOpacity() >= 100 ? 0f : cue);
             mDragRim.setCue(cueColour, cue);
             // Seeded from the laid-out size, so the live moves never build.
             mDragGlow.setBounds(0, 0, getWidth(), getHeight());
@@ -3758,8 +3759,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (getTranslationX() != 0f) setTranslationX(0f);
             if (getTranslationY() != 0f) setTranslationY(0f);
             mLiveReach = 0;
-            mDragGlow.setLive(false);
-            mDragRim.setLive(false);
+            mDragGlow.dismiss();
+            mDragRim.dismiss();
             if (mDragWidth < 0f) {
                 applyClip();
                 return;
@@ -4143,7 +4144,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mDownX;
         @NonNull private final Runnable mBarHold = this::onBarHold;
         @NonNull private final FocusGlowDrawable mRim = new FocusGlowDrawable(mDensity, FocusGlowDrawable.RIM);
-        @NonNull private final FocusGlowDrawable mGlow = new FocusGlowDrawable(mDensity, FocusGlowDrawable.GLOW);
         @NonNull private final FocusGlowDrawable mGhost = new FocusGlowDrawable(mDensity, FocusGlowDrawable.RIM);
         @NonNull private final Paint mGrip = new Paint(Paint.ANTI_ALIAS_FLAG);
         @Nullable private FloatGeometry.Box mBox;
@@ -4206,7 +4206,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             setClipToOutline(true);
             setBackground(mBacking);
             mRim.setCornerRadius(radius);
-            mGlow.setCornerRadius(radius);
             setForeground(mRim);
             int bar = Math.round(titleBarPx());
             boolean atBottom = titleBarAtBottom();
@@ -4266,11 +4265,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
             mRim.setBounds(0, 0, w, h);
-            mGlow.setBounds(0, 0, w, h);
             // A small Float clamps its corner: the bar's pill and name keep clear of it.
             if (mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this))) invalidate();
             mRim.setCornerRadius(floatRadiusPx());
-            mGlow.setCornerRadius(floatRadiusPx());
             mBar.prepare();
         }
 
@@ -4288,7 +4285,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Takes the look again: the Float's corners, rim, titlebar and its content's. */
         void restyle() {
             mRim.setCornerRadius(floatRadiusPx());
-            mGlow.setCornerRadius(floatRadiusPx());
             applyFloatRim();
             invalidateOutline();
             mBar.setLook(floatRadiusPx(), mLook.glassOpacity(), windowTint(this));
@@ -4301,7 +4297,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int colour = WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
             mRim.setCue(colour, cue);
-            mGlow.setCue(colour, cue);
+            // The glow lies on the content frame's glass, which that frame owns, the same as a tile's.
+            mContent.mGlow.setCue(colour, cue);
         }
 
         private boolean mCrowded;
@@ -4566,7 +4563,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void endDrag() {
             if (mDragging && mDrag == DRAG_RESIZE && getParent() instanceof ViewGroup)
                 ((ViewGroup) getParent()).getOverlay().remove(mGhost);
-            mGhost.setLive(false);
+            mGhost.dismiss();
             mDrag = DRAG_NONE;
             mDragging = false;
             mDragged = null;
@@ -4575,8 +4572,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The corner that sizes it: two short strokes, drawn over the content. */
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            // The cue's glow lies on the Float's glass, under its content.
-            mGlow.draw(canvas);
             super.dispatchDraw(canvas);
             mBar.draw(canvas);
             float w = getWidth();

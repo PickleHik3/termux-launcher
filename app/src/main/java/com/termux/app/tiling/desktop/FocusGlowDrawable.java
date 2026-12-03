@@ -69,6 +69,11 @@ final class FocusGlowDrawable extends Drawable {
         }
     }
 
+    /** Ends a live drag whose box is discarded: nothing is rebuilt for it (the next drag seeds its own). */
+    void dismiss() {
+        mLive = false;
+    }
+
     void setCornerRadius(float radius) {
         if (radius == mRadius) return;
         mRadius = radius;
