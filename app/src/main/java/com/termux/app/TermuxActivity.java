@@ -30247,7 +30247,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.layouteditor.LayoutEditorPlan keyboardFormPlan() {
         PlaceLayoutStore store = placeLayoutStore();
         return store == null ? null : com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
-            mLastWallPage, currentPlaceOrientation());
+            com.termux.app.editmode.KeyboardCardRules.formPage(isTerlDesktopOn(), mLastWallPage),
+            currentPlaceOrientation());
     }
 
     /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardFormPlan}). */

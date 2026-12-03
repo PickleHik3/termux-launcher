@@ -93,6 +93,41 @@ public class PlaceLayoutKeyboardFormTest {
         assertNotEquals(before, store.resolve(PlaceOrientation.PORTRAIT));
     }
 
+    /**
+     * Under Terl the form is the one keyboard's, held by Home's page: the Keyboard card writes it
+     * there from any page, and every layout (Home, a Workspace's Terminal, the AI page) reads it
+     * back from there.
+     */
+    @Test
+    public void underTerlEveryPageReadsTheFormTheCardWroteForHome() {
+        prefs.edit().putBoolean(com.termux.shared.termux.settings.preferences
+            .TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
+        PlaceLayoutStore store = store();
+        for (PageKind opened : new PageKind[] {PageKind.HOME, PageKind.TERMINAL, PageKind.ASSISTANT}) {
+            com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
+                com.termux.app.editmode.KeyboardCardRules.formPage(true, opened),
+                PlaceOrientation.PORTRAIT).setKeyboardForm(KeyboardForm.FLOATING);
+            for (PageKind page : new PageKind[] {PageKind.HOME, PageKind.TERMINAL}) {
+                assertEquals(opened + " -> " + page, KeyboardForm.FLOATING,
+                    store.resolve(PlaceOrientation.PORTRAIT, page).keyboardForm);
+            }
+            com.termux.app.layouteditor.LayoutEditorPlan.enter(store, PageKind.HOME,
+                PlaceOrientation.PORTRAIT).setKeyboardForm(KeyboardForm.DOCKED);
+        }
+    }
+
+    @Test
+    public void withTerlOffEachPageKeepsItsOwnForm() {
+        PlaceLayoutStore store = store();
+        com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
+            com.termux.app.editmode.KeyboardCardRules.formPage(false, PageKind.TERMINAL),
+            PlaceOrientation.PORTRAIT).setKeyboardForm(KeyboardForm.FLOATING);
+        assertEquals(KeyboardForm.FLOATING,
+            store.resolve(PlaceOrientation.PORTRAIT, PageKind.TERMINAL).keyboardForm);
+        assertEquals(KeyboardForm.DOCKED,
+            store.resolve(PlaceOrientation.PORTRAIT, PageKind.HOME).keyboardForm);
+    }
+
     /** Clearing a place's arrangement puts the type back with the rest of it. */
     @Test
     public void clearingThePlaceForgetsTheType() {

@@ -88,4 +88,12 @@ public class KeyboardCardRulesTest {
         assertEquals(0, KeyboardCardRules.splitGapPercent(-1));
         assertEquals(45, KeyboardCardRules.splitGapPercent(99));
     }
+
+    @Test
+    public void theFormIsHomesUnderTerlAndThePagesOwnWithTerlOff() {
+        for (com.termux.app.page.PageKind page : com.termux.app.page.PageKind.values()) {
+            assertEquals(com.termux.app.page.PageKind.HOME, KeyboardCardRules.formPage(true, page));
+            assertEquals(page, KeyboardCardRules.formPage(false, page));
+        }
+    }
 }

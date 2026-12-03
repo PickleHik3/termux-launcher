@@ -1060,6 +1060,16 @@ public final class PlaceLayoutStore {
         return ownKey;
     }
 
+    /**
+     * The form this layout wears: under Terl the one keyboard's, held by the page
+     * {@link com.termux.app.editmode.KeyboardCardRules#formPage} names; else this variant's own.
+     */
+    private KeyboardForm terlKeyboardForm(@NonNull PlaceOrientation orientation) {
+        if (!mPreferences.isTerlDesktopEnabled()) return keyboardForm(orientation);
+        return forVariant(variantFor(com.termux.app.editmode.KeyboardCardRules.formPage(true,
+            PageKind.TERMINAL))).keyboardForm(orientation);
+    }
+
     /** As {@link #resolve(PlaceOrientation, LayoutVariant)}, for the variant this store is on. */
     @NonNull
     public PlaceLayout resolve(@NonNull PlaceOrientation orientation) {
@@ -1084,7 +1094,7 @@ public final class PlaceLayoutStore {
         return new PlaceLayout(slots,
             keyboardMode(orientation),
             // Terl wears the stored form too, except Split, which it shows as Docked.
-            com.termux.app.editmode.KeyboardCardRules.worn(keyboardForm(orientation),
+            com.termux.app.editmode.KeyboardCardRules.worn(terlKeyboardForm(orientation),
                 mPreferences.isTerlDesktopEnabled()),
             isKeyboardShown(),
             widgetColumns(orientation),

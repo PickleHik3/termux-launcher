@@ -66,6 +66,18 @@ public final class KeyboardCardRules {
         return stored;
     }
 
+    /**
+     * The page whose layout holds the keyboard's form. There is one keyboard for every place under
+     * Terl, so the form is Home's whatever page edit mode was opened from or is in front; with Terl
+     * off each page keeps its own. The Keyboard card writes it here and the layout reads it here
+     * ({@code PlaceLayoutStore#resolve}).
+     */
+    @NonNull
+    public static com.termux.app.page.PageKind formPage(boolean terl,
+                                                        @NonNull com.termux.app.page.PageKind page) {
+        return terl ? com.termux.app.page.PageKind.HOME : page;
+    }
+
     /** Width and Floating height stand only for the Floating form. */
     public static boolean showsFloatingRows(@Nullable KeyboardForm form) {
         return form == KeyboardForm.FLOATING;
