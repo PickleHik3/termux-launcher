@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.ai.ModelAvailability;
 import com.termux.ai.TaiDownloadHub;
+import com.termux.ai.TaiFunction;
 
 /**
  * The real {@link AssistantModelStatus.Source}: a thin view over {@link ModelAvailability}, which
@@ -26,6 +27,15 @@ final class AssistantModelSource implements AssistantModelStatus.Source {
     @Override
     public String defaultModelId() {
         return availability.defaultModelId();
+    }
+
+    @Nullable
+    @Override
+    public AssistantModelStatus.RemotePick remote() {
+        ModelAvailability.FeatureModel model = availability.forFeature(TaiFunction.ASSISTANT);
+        boolean ready = model.state == ModelAvailability.State.REMOTE_READY;
+        if (!ready && model.state != ModelAvailability.State.REMOTE_NOT_SET_UP) return null;
+        return new AssistantModelStatus.RemotePick(model.modelId == null ? "" : model.modelId, ready);
     }
 
     @NonNull
