@@ -220,7 +220,13 @@ public final class KeyboardOwner {
             case DRAWER_SEARCH_OPENED:
             case MOUSE_MODE_RAISED:
             case EDITOR_OPENED:
-                // Something else asking for a keyboard already up owns nothing.
+                // Something else asking for a keyboard already up owns nothing; the same kind
+                // asking again at rest (another field taking focus) is the one it is up for now.
+                // Asked again while the wall moves, it keeps its page: nothing says which end asked.
+                if (mUp && mOwner == raiserOf(event)) {
+                    Object place = mPlaces.placeNow();
+                    if (place != null) mRaisedOn = place;
+                }
                 return mUp ? Do.NOTHING : Do.SHOW;
             case FIELD_LEFT:
                 return end(Raiser.FIELD);
@@ -257,6 +263,90 @@ public final class KeyboardOwner {
                 // Nobody lowered it: it stays as it is, whoever raised it.
                 return Do.NOTHING;
         }
+    }
+
+    // ---- Pages: what a field, an entry or the drawer's search raised is its page's ------------
+
+    /** Where a raise belongs: the place in front, or null while the wall moves. */
+    public interface PlaceSource {
+        /** The place a raise now belongs to; null while the wall moves (its settle names it). */
+        @Nullable Object placeNow();
+    }
+
+    @NonNull private PlaceSource mPlaces = () -> null;
+    /** The place the up keyboard's raiser raised it for; null until a settle names it. */
+    @Nullable private Object mRaisedOn;
+
+    /** Where raises are stamped from; set once by the keyboard. */
+    public void setPlaceSource(@NonNull PlaceSource places) {
+        mPlaces = places;
+    }
+
+    /** The place the keyboard's raiser raised it for; null when not named (yet). */
+    @Nullable
+    public Object raisedOn() {
+        return mRaisedOn;
+    }
+
+    /** What a wall page change does to the keyboard now up ({@link #onPageCommitted}). */
+    public enum PageChange {
+        /** The arriving place's rest decides, as for any keyboard: yours, down, parked, the page left's. */
+        PLACE,
+        /** Raised for the page left and the arriving place wants it up: it stays, as yours. */
+        HANDOVER,
+        /** Raised for the arriving page (a field that took focus as the wall slid): it stays up. */
+        ARRIVING
+    }
+
+    /**
+     * The wall came to rest on {@code place} (every settle, a slide that came back included): a
+     * raise made while it moved belongs to it, parked since (a hardware keyboard) or not.
+     */
+    public void onWallSettled(@NonNull Object place) {
+        if (mRaisedOn == null && isPageRaiser(mOwner)) mRaisedOn = place;
+    }
+
+    /**
+     * Whether the keyboard is up (or heading up in a move), not parked, for a field, an entry or
+     * the drawer's search: none of them yours, so the page left does not remember it up.
+     */
+    public boolean heldByPageRaiser() {
+        return mUp && mAway == Away.NONE && isPageRaiser(mOwner);
+    }
+
+    private static boolean isPageRaiser(@Nullable Raiser raiser) {
+        return raiser == Raiser.FIELD || raiser == Raiser.ENTRY || raiser == Raiser.DRAWER_SEARCH;
+    }
+
+    /**
+     * The wall committed to {@code arrived} from {@code left} ({@link #onWallSettled} first), whose
+     * rest wants the keyboard up or not. A keyboard raised for the page left ends with it: the
+     * arriving place's rest takes it down ({@link PageChange#PLACE}) or, wanting it up, keeps it as
+     * its own ({@link PageChange#HANDOVER}: no hide and show). One raised for the arriving page
+     * stays up whatever its rest says ({@link PageChange#ARRIVING}). A hand-over is committed now;
+     * the rest's hide is confirmed as any hide ({@link #hideDone}). One of those parked (a hardware
+     * keyboard, the drawer) for the page left is forgotten, so its return brings nothing back
+     * there; a user's, or one parked for the arriving page, is left as it is.
+     * <p>
+     * Known limit: while the wall moves, a field of the same kind that focuses on the arriving
+     * page while the left page's field still holds the keyboard keeps the left page's stamp, so
+     * the arriving field can lose its keyboard; telling them apart needs the field to report its
+     * own page.
+     */
+    @NonNull
+    public PageChange onPageCommitted(@NonNull Object left, @NonNull Object arrived,
+                                      boolean arrivingWantsKeyboard) {
+        if (!mUp && (mAway == Away.HARDWARE || mAway == Away.DRAWER) && isPageRaiser(mOwner)
+                && left.equals(mRaisedOn) && !arrived.equals(mRaisedOn)) {
+            forget();
+            return PageChange.PLACE;
+        }
+        if (!heldByPageRaiser()) return PageChange.PLACE;
+        if (arrived.equals(mRaisedOn)) return PageChange.ARRIVING;
+        if (!left.equals(mRaisedOn) || !arrivingWantsKeyboard) return PageChange.PLACE;
+        mOwner = Raiser.USER;
+        mRaisedOn = null;
+        return PageChange.HANDOVER;
     }
 
     /** {@code raiser}'s thing ended: what it raised goes, unless somebody else claimed it since. */
@@ -325,6 +415,7 @@ public final class KeyboardOwner {
                     if (claims || mOwner == null) mOwner = Raiser.USER;
                 } else {
                     mOwner = raiserFromDown(raiser);
+                    mRaisedOn = mPlaces.placeNow();
                 }
                 mUp = true;
                 mAway = Away.NONE;
@@ -333,6 +424,7 @@ public final class KeyboardOwner {
                 if (mUp) return;
                 // Down for the hardware keyboard, the raiser's until it goes.
                 mOwner = raiserFromDown(raiser);
+                mRaisedOn = mPlaces.placeNow();
                 mAway = Away.HARDWARE;
                 return;
             case REFUSED:
@@ -428,6 +520,7 @@ public final class KeyboardOwner {
     /** Down, nobody's, parked nowhere. */
     private void forget() {
         mOwner = null;
+        mRaisedOn = null;
         mAway = Away.NONE;
     }
 
