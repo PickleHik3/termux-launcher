@@ -372,7 +372,11 @@ Answer done event. The speaking flap runs meanwhile (`Speaking`).
   code* (`LiteRtTaiRuntime`, `conversationTranscript`): the runtime fingerprints the reply it
   produced, tag included, and the next request carries it without; if that mismatch makes the
   on-device conversation rebuild and prefill every turn, K3 reports it, and pong measures it (owed).
-  If it costs, an on-device model goes on the gate's list below.
+  If it costs, do not gate the model. The store keeps the reply's raw tag in a separate field the
+  page never reads (decided 12-03). `ContextFitter` appends it to that reply in the history it
+  sends, so the runtime sees the text it produced, and the model sees its own tags as examples. Every
+  reader the user sees (thread, copy, share, chat list, search, Overview) still reads the stripped
+  text. This is the tag string, not the bot's chemistry: the mood still starts calm after a restart.
 
 ### Paths that do not apply
 
