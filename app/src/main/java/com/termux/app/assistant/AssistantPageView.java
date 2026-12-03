@@ -54,6 +54,12 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     }
 
     public AssistantPageView(@NonNull Context context, @NonNull PageHost host) {
+        this(context, host, null);
+    }
+
+    /** {@code faceClock} replaces the host's frame pipeline as the face's clock (tests). */
+    AssistantPageView(@NonNull Context context, @NonNull PageHost host,
+                      @Nullable com.termux.app.assistant.face.FaceClock faceClock) {
         super(context);
         setClipChildren(true);
         glass = new PaneGlassBackdropView(context);
@@ -85,7 +91,13 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
             ViewGroup.LayoutParams.MATCH_PARENT));
         addView(chats, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
-        controller = new AssistantPageController(context, this, host, this, chat, chats, palette);
+        // The chat's face hooks join here once the chat view carries them (S6).
+        controller = new AssistantPageController(context, this, host, this, chat, chats, palette,
+            new AssistantPageController.FaceViews() {
+                @Override public void bindFace(@NonNull com.termux.app.assistant.face.FaceDirector director) { }
+                @Override public void showHeaderMark(boolean shown) { }
+            }, faceClock != null ? faceClock : host.frames() == null ? null
+                : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
         holder[0] = controller;
         applyStyle(null);
         // The views were made with the theme's roles; the first dress always reaches them.
@@ -245,6 +257,24 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
                 com.termux.app.terminal.ClipboardText.forContext(getContext()));
         }
         return fieldKeys;
+    }
+
+    /**
+     * The face's director, for the control bar's mark: it keeps running for the bar while the page
+     * is away during a request, and is released with {@link #destroy()}.
+     */
+    @NonNull
+    public com.termux.app.assistant.face.FaceDirector faceDirector() {
+        return controller.faceDirector();
+    }
+
+    @NonNull AssistantPageController controllerForTest() {
+        return controller;
+    }
+
+    /** The wall is dropping this page for good: the face lets go of its clock and listeners. */
+    public void destroy() {
+        controller.releaseFace();
     }
 
     @NonNull @Override public PageKind kind() { return PageKind.ASSISTANT; }

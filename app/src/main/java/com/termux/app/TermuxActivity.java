@@ -2015,6 +2015,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mInAppKeyboard != null && mInAppKeyboard.isVisible() || mLastDispatchedImeBottomPx > 0;
         }
         @Override public boolean launcherKeyboard() { return isInAppKeyboardEnabled(); }
+        @Override public com.termux.app.window.FramePipeline frames() { return mFrames; }
         @Override public void showPhoneKeyboard(@NonNull View view) {
             onSystemImeRequested();
             KeyboardUtils.showSoftKeyboard(TermuxActivity.this, view);
