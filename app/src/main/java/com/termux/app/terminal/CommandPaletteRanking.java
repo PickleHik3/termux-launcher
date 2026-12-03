@@ -160,6 +160,12 @@ public final class CommandPaletteRanking {
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
             int byScore = Integer.compare(b.candidate.score, a.candidate.score);
             if (byScore != 0) return byScore;
+            // A window jump row follows the apps and actions it ties with, however often used;
+            // among windows the host's order holds (the window in front first).
+            boolean windowA = a.candidate.source == Source.WINDOW;
+            boolean windowB = b.candidate.source == Source.WINDOW;
+            if (windowA != windowB) return windowA ? 1 : -1;
+            if (windowA) return a.index - b.index;
             int byUsage = Double.compare(b.usage, a.usage);
             if (byUsage != 0) return byUsage;
             if (a.candidate.source != b.candidate.source)

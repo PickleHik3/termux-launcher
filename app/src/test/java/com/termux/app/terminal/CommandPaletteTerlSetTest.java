@@ -3,6 +3,7 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -317,6 +318,23 @@ public class CommandPaletteTerlSetTest {
             assertTrue(subtitles.add(entry.title));
         }
         assertEquals(CommandPaletteTerlSet.MAX_WINDOW_ROWS, windows);
+    }
+
+    /** Review P2: window usage never lifts a window over an app or action it ties with. */
+    @Test
+    public void windowUsageDoesNotBeatAnEqualAppOrActionAndTheFrontWindowSurvivesTheCap() {
+        List<CommandPaletteRanking.Candidate> others = windowRows("ter", 18, null);
+        CommandPaletteFilter.Entry front = others.get(0).entry;
+        java.util.Map<String, Double> rowUsage = new java.util.HashMap<>();
+        for (int i = 1; i < others.size(); i++)
+            rowUsage.put(CommandPaletteActionStats.keyFor(others.get(i).entry), 50.0);
+        CommandPaletteFilter.Entry terminalAction = action("pane.terminal", "Terminal settings");
+        others.addAll(others("ter", terminalAction));
+        List<CommandPaletteFilter.Entry> rows = found(Collections.singletonList(terminal()), "ter",
+            false, others, NO_USAGE, rowUsage, 20);
+        assertEquals("Terminal", rows.get(0).title);
+        assertEquals("Terminal settings", rows.get(1).title);
+        assertSame("the window in front leads the windows", front, rows.get(2));
     }
 
     @Test
