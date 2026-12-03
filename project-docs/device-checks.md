@@ -18,6 +18,12 @@ unfixed findings were listed for the developer to file as issues, not kept here.
 
 ## Agent
 
+- 2026-12-03 · keyboard model (project-docs/active/keyboard-model-2026-12-03.md; merged 0ff89a9b1 + e00620097) · Staging build, pong, `terl.desktop` on, a Wayland app installed. Emulator passed: closing a workspace keeps the keyboard, Home trip, terminal tap after a pull-down, Back first, drawer search, restart up/down on a Workspace, and the handle pills (docked and floating). Passes on pong when:
+  - The developer's case: a Wayland app in workspace 2, keyboard up on both, close workspace 1: the keyboard stays up.
+  - Keyboard down, tap a text field in a Wayland window: it rises; focus another window: it goes down.
+  - Keyboard up from a terminal tap, force-stop, relaunch onto Home: no keyboard on Home; bring a Workspace in front: it is up without a tap (the emulator only landed on a Workspace).
+  - Display mouse mode raises its own keyboard and lowering mouse mode lowers it; one you raised before stays.
+
 - 2026-12-03 · AI page redesign (spec project-docs/active/assistant-page-redesign-2026-12-03, merged through 45002ae65) · With `terl.desktop` on and off, a staging build, pong, a model installed (E2B or E4B). Passes when:
   - Idle shows the large dot face (asleep with no model loaded, awake when one is ready), "What can I help with?" and up to three Recent chats; the header shows Chats, "Assistant", the model chip ("· on phone" only for an on-device model) and New chat.
   - Tapping "Ask anything" swaps the large face for the header's small one, gives the field an accent border, Dictate and a round Send, and raises the keyboard. Back, or any way of lowering the keyboard, brings Idle back with the typed text kept.
