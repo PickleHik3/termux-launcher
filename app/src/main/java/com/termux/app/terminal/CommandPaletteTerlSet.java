@@ -47,16 +47,9 @@ final class CommandPaletteTerlSet {
     /** The fuzzy-match floor the drawer's search and the palette's Apps section use. */
     static final int TOLERANCE = 70;
 
-    /** The sections, in the order they are listed. */
+    /** Where a row lives; a search lists them in one ranked list, with no headers. */
     enum Section {
-        EDIT_LOOK(false), ALL_APPS(false), TERMINAL(true), LINUX(true), ANDROID(true);
-
-        /** Whether the section is introduced by a header (the app sections are). */
-        final boolean headed;
-
-        Section(boolean headed) {
-            this.headed = headed;
-        }
+        EDIT_LOOK, ALL_APPS, TERMINAL, LINUX, ANDROID
     }
 
     /** One listed row: Appearance and All apps have no app. */
@@ -92,79 +85,53 @@ final class CommandPaletteTerlSet {
     }
 
     /**
-     * The rows for {@code query} over {@code apps}: Appearance when offered, All apps with nothing
-     * typed, then the sections in order. With nothing typed each section keeps {@code apps}' order
-     * (the caller's usage ranking); typed, the drawer's ranking decides. Terminal leads its
-     * section; the Linux and Android sections hold at most {@code limit} rows each.
+     * The one list a typed query shows: the apps matching {@code query} (the drawer's filter, each
+     * scored by {@link CommandPaletteAppMatch}) ranked together with {@code others} (the actions,
+     * sessions and contacts the caller scored) by {@link CommandPaletteRanking#rank}, so match
+     * level decides first and use only orders rows within a level. No headers: an app row says
+     * what it is in its own subtitle and how a tap opens it in its hint. At most {@code limit}
+     * ranked rows; Appearance, when {@code editLook} and the query offers it, leads outside the
+     * limit. {@code appsByKey} receives each listed app by its row's icon key, for artwork.
      */
     @NonNull
-    static List<Row> arrange(@NonNull List<LauncherAppEntry> apps, @NonNull String query,
-                             boolean editLook, int limit) {
+    static List<CommandPaletteFilter.Entry> rankSearch(
+        @NonNull Context context, @NonNull List<LauncherAppEntry> apps, @NonNull String query,
+        boolean editLook, @NonNull List<CommandPaletteRanking.Candidate> others,
+        @NonNull Map<String, Double> appUsage, @NonNull Map<String, Double> rowUsage,
+        @NonNull Map<String, CommandPaletteQueryMemory.Remembered> remembered,
+        @NonNull WindowOpen windowOpen, @NonNull Map<String, String> shortcuts, int limit,
+        @NonNull Map<String, LauncherAppEntry> appsByKey) {
         String typed = query.trim();
-        List<LauncherAppEntry> ranked = typed.isEmpty() ? apps
-            : LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE);
-        return arrangeInOrder(ranked, typed, editLook, limit);
-    }
-
-    /**
-     * As {@link #arrange}, over {@code ranked} already filtered and in the order each section
-     * keeps ({@link #rankApps}: the palette's own ranking, its learned picks included).
-     */
-    @NonNull
-    static List<Row> arrangeInOrder(@NonNull List<LauncherAppEntry> ranked, @NonNull String query,
-                                    boolean editLook, int limit) {
-        String typed = query.trim();
-        List<Row> rows = new ArrayList<>();
-        if (editLook && offersEditLook(typed)) rows.add(new Row(Section.EDIT_LOOK, null));
-        if (typed.isEmpty()) rows.add(new Row(Section.ALL_APPS, null));
-        for (LauncherAppEntry entry : ranked)
-            if (isTerminal(entry)) rows.add(new Row(Section.TERMINAL, entry));
-        for (LauncherAppEntry entry : ranked)
-            if (sectionOf(entry) == Section.TERMINAL && !isTerminal(entry))
-                rows.add(new Row(Section.TERMINAL, entry));
-        for (Section section : new Section[] {Section.LINUX, Section.ANDROID}) {
-            int count = 0;
-            for (LauncherAppEntry entry : ranked) {
-                if (count >= limit) break;
-                if (sectionOf(entry) != section) continue;
-                rows.add(new Row(section, entry));
-                count++;
+        List<CommandPaletteRanking.Candidate> candidates = new ArrayList<>(others);
+        if (!typed.isEmpty()) {
+            for (LauncherAppEntry app : LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE)) {
+                int score = CommandPaletteAppMatch.score(app, typed);
+                if (score <= 0) continue;
+                Row row = new Row(sectionOf(app), app);
+                CommandPaletteFilter.Entry entry = entryFor(context, row,
+                    hintText(context, hintOf(row, windowOpen)), shortcuts);
+                candidates.add(new CommandPaletteRanking.Candidate(entry,
+                    CommandPaletteRanking.Source.APP, score));
             }
         }
-        return rows;
-    }
-
-    /**
-     * The apps that match {@code query} (the drawer's filter), in the palette's own order
-     * ({@link CommandPaletteRanking#rank}): match, then use, and first the row this query was
-     * picked for before ({@code remembered}, query memory), so a section learns as the palette's
-     * flat list does.
-     */
-    @NonNull
-    static List<LauncherAppEntry> rankApps(@NonNull Context context,
-                                           @NonNull List<LauncherAppEntry> apps,
-                                           @NonNull String query,
-                                           @NonNull Map<String, Double> appUsage,
-                                           @NonNull Map<String, Double> rowUsage,
-                                           @NonNull Map<String, CommandPaletteQueryMemory.Remembered> remembered) {
-        String typed = query.trim();
-        if (typed.isEmpty()) return apps;
-        List<CommandPaletteRanking.Candidate> candidates = new ArrayList<>();
-        Map<String, LauncherAppEntry> byId = new java.util.HashMap<>();
-        for (LauncherAppEntry app : LauncherRankingEngine.filterAndRank(apps, typed, TOLERANCE)) {
-            int score = CommandPaletteAppMatch.score(app, typed);
-            if (score <= 0) continue;
-            CommandPaletteFilter.Entry entry =
-                TerminalCommandPalette.appEntry(context, app, Collections.<String, String>emptyMap());
-            byId.put(app.appRef.stableId(), app);
-            candidates.add(new CommandPaletteRanking.Candidate(entry,
-                CommandPaletteRanking.Source.APP, score));
+        List<CommandPaletteFilter.Entry> ranked =
+            CommandPaletteRanking.rank(candidates, appUsage, rowUsage, remembered);
+        List<CommandPaletteFilter.Entry> out = new ArrayList<>(Math.min(ranked.size(), limit) + 1);
+        if (editLook && offersEditLook(typed)) {
+            Row row = new Row(Section.EDIT_LOOK, null);
+            out.add(entryFor(context, row, hintText(context, hintOf(row, windowOpen)), shortcuts));
         }
-        List<LauncherAppEntry> out = new ArrayList<>(candidates.size());
-        for (CommandPaletteFilter.Entry entry
-            : CommandPaletteRanking.rank(candidates, appUsage, rowUsage, remembered)) {
-            LauncherAppEntry app = entry.iconKey == null ? null : byId.get(entry.iconKey);
-            if (app != null) out.add(app);
+        int lead = out.size();
+        for (CommandPaletteFilter.Entry entry : ranked) {
+            if (out.size() - lead >= limit) break;
+            out.add(entry);
+        }
+        Map<String, LauncherAppEntry> byId = new java.util.HashMap<>();
+        for (LauncherAppEntry app : apps) byId.put(app.appRef.stableId(), app);
+        for (CommandPaletteFilter.Entry entry : out) {
+            LauncherAppEntry app = entry.isAppRow() && entry.iconKey != null
+                ? byId.get(entry.iconKey) : null;
+            if (app != null) appsByKey.put(entry.iconKey, app);
         }
         return out;
     }
@@ -191,16 +158,6 @@ final class CommandPaletteTerlSet {
             case NEW_WINDOW: return context.getString(R.string.palette_terl_hint_new_window);
             case OPEN: return context.getString(R.string.palette_terl_hint_open);
             default: return "";
-        }
-    }
-
-    /** The category label a section's header reads, upper-cased by the caller. */
-    @StringRes
-    static int headerOf(@NonNull Section section) {
-        switch (section) {
-            case TERMINAL: return R.string.palette_category_terl_terminal;
-            case LINUX: return R.string.palette_category_linux_apps;
-            default: return R.string.palette_category_android_apps;
         }
     }
 
