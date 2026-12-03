@@ -19,9 +19,14 @@ public final class DockNames implements DockLayoutText.Names {
 
     private DockNames() {}
 
+    /** The old strip's Paste and Scroll, which the key sender knows; they are keys, not actions. */
+    public static final String PASTE = "paste";
+    public static final String SCROLL = "scroll";
+
     @Override
     public boolean isKey(@NonNull String name) {
         if (name.isEmpty()) return false;
+        if (PASTE.equals(name) || SCROLL.equals(name)) return true;
         if (name.codePointCount(0, name.length()) == 1) return true;
         return ExtraKeysConstants.PRIMARY_KEY_CODES_FOR_STRINGS.containsKey(name.toUpperCase(Locale.ROOT));
     }

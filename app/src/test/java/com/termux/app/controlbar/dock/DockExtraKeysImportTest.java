@@ -160,40 +160,45 @@ public class DockExtraKeysImportTest {
     }
 
     @Test
-    public void toolAndSpecialKeysBecomeActionsAndTheRestIsListed() throws Exception {
+    public void toolAndSpecialKeysBecomeActionsAndKeysAndTheRestIsListed() throws Exception {
         DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
             info("[[KEYBOARD, DRAWER, PASTE, SCROLL, 'tool:pane.split', 'tool:nothing.here',"
                 + " 'tool:pane.move_to_edge:edge=left', {key: 'tool:mouse.toggle', display: 'M'}]]"), null);
         List<DockItem> items = page(terminal(result), 1, 0);
-        assertEquals(Arrays.asList("ACTION:keyboard", "ACTION:session.browser", "ACTION:clipboard.paste",
+        assertEquals(Arrays.asList("ACTION:keyboard", "ACTION:session.browser", "KEY:paste", "KEY:scroll",
             "ACTION:pane.split", "ACTION:mouse.toggle"), acts(items));
-        // SCROLL is listed by the glyph the strip drew on it.
-        assertEquals(3, result.leftOut().size());
-        assertFalse(result.leftOut().get(0).isEmpty());
-        assertEquals(Arrays.asList("tool:nothing.here", "tool:pane.move_to_edge:edge=left"),
-            result.leftOut().subList(1, 3));
-        assertEquals(5, result.added());
-        assertEquals("M", items.get(4).button().label());
+        assertEquals(2, result.leftOut().size());
+        assertEquals(Arrays.asList("tool:nothing.here", "tool:pane.move_to_edge:edge=left"), result.leftOut());
+        assertEquals(6, result.added());
+        assertEquals("M", items.get(5).button().label());
         assertSound(result.layouts());
     }
 
     @Test
-    public void aSequenceMacroIsListedByItsDisplay() throws Exception {
+    public void aSequenceMacroIsKeptInOrder() throws Exception {
         DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
-            info("[[ESC, {macro: 'CTRL f d', display: 'tmux exit'}, {macro: 'CTRL a b'}]]"), null);
-        assertEquals(1, page(terminal(result), 1, 0).size());
-        assertEquals(Arrays.asList("tmux exit", "CTRL a b"), result.leftOut());
-        assertEquals(1, result.added());
+            info("[[ESC, {macro: 'CTRL f d', display: 'tmux exit'}, {macro: 'CTRL a ENTER b'}, {macro: 'CTRL c'}]]"), null);
+        List<DockItem> items = page(terminal(result), 1, 0);
+        assertEquals(4, items.size());
+        assertEquals(DockAct.keys(Arrays.asList("ctrl+f", "d")), items.get(1).button().tap());
+        assertEquals("tmux exit", items.get(1).button().label());
+        assertNotNull(items.get(1).button().name());
+        assertEquals(DockAct.keys(Arrays.asList("ctrl+a", "enter", "b")), items.get(2).button().tap());
+        assertEquals(DockAct.key("ctrl+c"), items.get(3).button().tap());
+        assertTrue(result.leftOut().isEmpty());
+        assertEquals(4, result.added());
+        assertSound(result.layouts());
     }
 
     @Test
-    public void aPopupThatCannotComeOverIsListedAndTheButtonKeepsItsTap() throws Exception {
+    public void aSequenceMacroAsAPopupIsTheSecondKey() throws Exception {
         DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
             info("[[{key: ESC, popup: {macro: 'CTRL f d', display: 'tmux exit'}}]]"), null);
         DockButton button = page(terminal(result), 1, 0).get(0).button();
         assertEquals(DockAct.key("esc"), button.tap());
-        assertNull(button.up());
-        assertEquals(Collections.singletonList("tmux exit"), result.leftOut());
+        assertEquals(DockAct.keys(Arrays.asList("ctrl+f", "d")), button.up());
+        assertNotNull(button.name());
+        assertTrue(result.leftOut().isEmpty());
         assertSound(result.layouts());
     }
 
@@ -282,7 +287,7 @@ public class DockExtraKeysImportTest {
             DockExtraKeysImport.apply(before, null, null),
             DockExtraKeysImport.apply(before, info("[]"), null),
             DockExtraKeysImport.apply(before, info("[[],[]]"), info("[]")),
-            DockExtraKeysImport.apply(before, info("[[SCROLL]]"), null))) {
+            DockExtraKeysImport.apply(before, info("[['tool:nothing.here']]"), null))) {
             assertFalse(result.changed());
             assertFalse(result.noRoom());
             assertEquals(before, result.layouts());
