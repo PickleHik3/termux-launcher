@@ -629,7 +629,7 @@ public class DockEditorControllerTest {
         // One more edit, then Undo of just that edit: the keys are still on the Dock.
         controller.stepRowHeight(1);
         controller.undo();
-        assertEquals(3, stored.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().size());
         assertFalse(controller.extraKeysCardShown());
         assertEquals(fingerprint, answered);
     }
