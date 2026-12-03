@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 
@@ -98,6 +99,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private long unsureRowId;
     @Nullable private Screen screen;
     private boolean fieldFocused;
+    /** The launcher's keyboard was seen up while the field held focus: its going down then ends the typing. */
+    private boolean keyboardSeenUp;
     private long reactedErrorId = -1L;
     private boolean errorSeeded;
     private boolean faceTail;
@@ -1104,6 +1107,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     @Override
     public void onFieldFocused(boolean focused) {
         fieldFocused = focused;
+        if (!focused) keyboardSeenUp = false;
         updateScreen();
         updateFace();
         typingFocusChanged(focused);
@@ -1224,7 +1228,47 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
         View field = chatView.composer().field();
         if (imm != null) imm.hideSoftInputFromWindow(field.getWindowToken(), 0);
+        dropFieldFocus(field);
+    }
+
+    /**
+     * Takes the focus off the field and parks it on the page, so the window cannot hand it straight
+     * back to the first focusable view (the field itself). The typed text stays.
+     */
+    private void dropFieldFocus(@NonNull View field) {
         field.clearFocus();
+        if (!field.hasFocus() || !(page instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) page;
+        int before = group.getDescendantFocusability();
+        group.setFocusableInTouchMode(true);
+        group.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        group.requestFocus();
+        group.setDescendantFocusability(before);
+    }
+
+    /**
+     * The page was laid out or its keyboard ride moved: the launcher's keyboard going down on a path
+     * that never asked the page (its own key, another Back consumer) ends the typing, the focus
+     * drops and Idle shows again. Never before the keyboard was seen up with the field focused, so
+     * a layout between the focus and the keyboard's rise leaves the field alone.
+     */
+    @Nullable Screen screenForTest() {
+        return screen;
+    }
+
+    boolean watchesKeyboard() {
+        return fieldFocused && !dictating;
+    }
+
+    void keyboardMayHaveChanged() {
+        if (!fieldFocused || dictating) return;
+        if (host.keyboardUp()) {
+            keyboardSeenUp = true;
+            return;
+        }
+        if (!keyboardSeenUp) return;
+        keyboardSeenUp = false;
+        dropFieldFocus(chatView.composer().field());
     }
 
     @Override
