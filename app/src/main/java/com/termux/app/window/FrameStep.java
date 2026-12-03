@@ -57,6 +57,13 @@ public enum FrameStep {
     HOME_EXIT,
 
     /**
+     * The Dot face's tick ({@code PipelineFaceClock}): the director samples and invalidates its
+     * views once a frame while the face moves, asking for the next frame itself; at rest it is
+     * never asked, so it costs nothing. Writes no view property a scene owns.
+     */
+    ASSISTANT_FACE,
+
+    /**
      * A Linux window on its own layer ({@code LinuxLayerSwap}): armed while a window is promoted
      * or being promoted, it checks before every drawn frame whether the window may stay there, so
      * the first frame of any motion sends it back to its TextureView before it draws. Never asks
