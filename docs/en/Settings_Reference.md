@@ -74,8 +74,9 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Notification dots | `notifications.dots` | false, true | false | Marks app icons that have notifications. |
 | Notification badge | `notifications.badge_style` | dot, count | dot | Whether an app icon shows a dot or the number of notifications. |
 | Quick reply swipe | `home.quick_reply_swipe` | false, true | true | Swipe up on an app icon that has a notification to reply from the dock. |
-| Keyboard when the drawer opens | `drawer.search_on_open` | false, true | false | Opens the keyboard as soon as the app drawer opens. |
-| Most-used apps page | `drawer.most_used_page` | false, true | false | Adds a drawer page ranked by how often you open each app. |
+| Auto-open keyboard | `drawer.search_on_open` | false, true | false | Automatically show the keyboard when opening the app drawer. |
+| Frequent apps in dock | `drawer.most_used_page` | false, true | false | Adds a page to the dock with the apps you open most. |
+| Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
 | Reflection | `dock.reflection` | 0 to 100 | 50 | How strongly the dock's apps reflect below them, from off to full. |
 | A–Z letters | `home.az_edge` | off, left, right, bottom | off | Where Home's A–Z letters stand: off, or along the left, right or bottom edge. |
 | Labels | `home.labels` | false, true | true | Shows the names under Home's icons and folders. |
