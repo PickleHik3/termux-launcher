@@ -21,6 +21,12 @@ import androidx.annotation.Nullable;
  */
 public final class HomePlacePolicy {
 
+    /**
+     * Stored once Terl's Start in is its own: after the Start in of the old launcher was carried
+     * over, or the first time the user chose one under Terl. From then nothing carries over it.
+     */
+    public static final String KEY_START_IN_SETTLED = "terl_start_in_carried";
+
     private HomePlacePolicy() {}
 
     /** Start in as Terl reads it: Home (the default) or Workspace. */

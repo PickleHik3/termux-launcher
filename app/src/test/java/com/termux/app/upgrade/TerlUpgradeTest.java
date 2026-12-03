@@ -195,9 +195,22 @@ public class TerlUpgradeTest {
     }
 
     @Test
-    public void startInIsOfferedOnlyUnderTerl() {
-        assertFalse(offersStartIn(false));
+    public void explicitStartInBeforeDesktopWins() {
+        // The wall says Workspace; the user picks Home in Settings before the desktop first opens.
+        wallStartsIn(com.termux.app.wall.WallRow.START_IN_TERMINAL);
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true)
+            .putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "workspace").commit();
+        com.termux.app.settings.StartInAdapter.over(app).write("home");
+        TerlUpgrade.carryStartInOnce(app, prefs);
+        assertEquals("home", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
+    public void startInIsRegisteredEitherWayAndAppliesOnlyUnderTerl() {
+        assertTrue(offersStartIn(false));
+        assertFalse(com.termux.app.settings.StartInAdapter.over(app).applies());
         assertTrue(offersStartIn(true));
+        assertTrue(com.termux.app.settings.StartInAdapter.over(app).applies());
     }
 
     private boolean offersStartIn(boolean terl) {

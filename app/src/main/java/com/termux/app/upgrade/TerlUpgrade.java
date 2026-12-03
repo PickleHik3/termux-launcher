@@ -89,8 +89,8 @@ public final class TerlUpgrade {
         return true;
     }
 
-    /** Stored once the wall's Start in has been carried into Terl's own key. */
-    static final String KEY_START_IN_CARRIED = "terl_start_in_carried";
+    /** Stored once the wall's Start in has been carried, or the user chose one under Terl. */
+    static final String KEY_START_IN_CARRIED = com.termux.app.tiling.HomePlacePolicy.KEY_START_IN_SETTLED;
 
     /**
      * Carries the wall's Start in into the key Terl reads, once per install; never throws. Until
@@ -106,7 +106,8 @@ public final class TerlUpgrade {
             SharedPreferences.Editor editor = store.edit();
             String startIn = wallStartIn(context);
             if (startIn != null) editor.putString(TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_START_IN, startIn);
-            editor.putBoolean(KEY_START_IN_CARRIED, true).commit();
+            // apply(): the value is readable at once and the write stays off the start-up path.
+            editor.putBoolean(KEY_START_IN_CARRIED, true).apply();
         } catch (Throwable t) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Start in was not carried", t);
         }
