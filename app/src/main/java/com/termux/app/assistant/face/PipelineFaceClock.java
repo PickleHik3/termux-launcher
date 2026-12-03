@@ -12,16 +12,24 @@ import com.termux.app.window.FrameStep;
 /**
  * {@link FaceClock} on the window's frame pipeline: frames run as its {@link
  * FrameStep#ASSISTANT_FACE} step (no frame hook of its own), delayed tasks on the main looper.
- * Build it on the UI thread with the activity's pipeline.
+ * Two frame slots, filled in post order: the bar's {@link FaceDirector} and the page's {@link
+ * BotDirector} share the one step, which runs every pending slot. Build it on the UI thread with
+ * the activity's pipeline.
  */
 public final class PipelineFaceClock implements FaceClock {
     private final FramePipeline pipeline;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Runnable target;
+    static final int SLOTS = 2;
+    private final Runnable[] targets = new Runnable[SLOTS];
     private final Runnable step = () -> {
-        Runnable r = target;
-        target = null;
-        if (r != null) r.run();
+        // Take both before running either: a task that posts again fills a free slot for the
+        // next frame and is not run twice in this one.
+        Runnable first = targets[0];
+        Runnable second = targets[1];
+        targets[0] = null;
+        targets[1] = null;
+        if (first != null) first.run();
+        if (second != null) second.run();
     };
 
     public PipelineFaceClock(@NonNull FramePipeline pipeline) {
@@ -36,8 +44,19 @@ public final class PipelineFaceClock implements FaceClock {
 
     @Override
     public void postFrame(Runnable r) {
-        target = r;
-        pipeline.requestFrame(FrameStep.ASSISTANT_FACE);
+        boolean held = false;
+        for (int i = 0; i < SLOTS; i++) held |= targets[i] == r;
+        if (!held) {
+            for (int i = 0; i < SLOTS; i++) {
+                if (targets[i] == null) {
+                    targets[i] = r;
+                    held = true;
+                    break;
+                }
+            }
+        }
+        // A third client has no slot (a bug in the caller): it is dropped, not queued.
+        if (held) pipeline.requestFrame(FrameStep.ASSISTANT_FACE);
     }
 
     @Override
@@ -47,7 +66,9 @@ public final class PipelineFaceClock implements FaceClock {
 
     @Override
     public void cancel(Runnable r) {
-        if (r == target) target = null;
+        for (int i = 0; i < SLOTS; i++) {
+            if (targets[i] == r) targets[i] = null;
+        }
         handler.removeCallbacks(r);
     }
 }
