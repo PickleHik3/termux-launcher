@@ -22,12 +22,19 @@ Code: `AssistantChatView` (top bar); `showHeaderMark(boolean)`.
 
 Today `MarkDrawer` / `PagePill` draw the Assistant's sparkle (`WindowKind.ASSISTANT` icon) for the AI
 page's pip. The canvas: "A nine-by-seven face stands in for it in the header and the dock." Replace
-the sparkle with the mini `READY` frame, drawn once, **static** (question 11). No timer, blink or
-redraw loop in the bar: global chrome that is always on screen.
+the sparkle with the mini face. Decided 12-03: the mark **mirrors the face while a request runs**
+(thinking, answering, the error look) and parks on the still `READY` frame when none runs, so the
+developer can see from any page that an answer is still coming and when it is done.
 
-- Draw through static `FaceMark.draw(Canvas, rect, color, accentColor)`: the parked `READY` frame of
-  the mini rendered by `FaceRaster` once into a 63-float class constant, painted as circles; no
-  `Bitmap`.
+- It follows the same director the page's face reads (`02`), not a second clock: the bar redraws
+  only when the director's frame changes, and only while a request runs. When the request ends, or
+  thinking hits its 30 s cap and holds its pose, the bar draws once more and stops. At rest nothing
+  in the bar draws (performance rule 1).
+- The director keeps ticking for the bar while the AI page is away; with no request running it
+  schedules nothing.
+
+- Draw through `FaceMark.draw(Canvas, rect, frame, color, accentColor)`: the mini frame the director
+  holds (63 floats, painted as circles; no `Bitmap`); the parked `READY` frame is a class constant.
 - Size: 26 x 20 dp (dot 2, gap 1), the same as the header mini. If the bar's slot is smaller on
   Docked or Floating at some density, the slice measures on pong and reports; a dot below 2 dp stops
   reading, so do not scale below it and do not fall back to a different mark without asking.

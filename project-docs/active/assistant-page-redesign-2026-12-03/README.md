@@ -85,34 +85,23 @@ Quick-action tiles and chips; new assistant tools; model or chat-store changes; 
 redesign; the bottom-edge fix; baked frame assets; a mood or personality setting; sound; a face on
 Home or in any other page; the answer actions row (the canvas omits it; wave-1 keeps it).
 
+## Decided 12-03 (the developer, and calls made with them)
+
+1. Surfaces: one glass pane holding top bar, thread and composer, as ADR 0022 and wave-1 01.0 have
+   it; not the canvas's separate pills.
+2.-5., 7. Where the canvas and wave-1 differ, the canvas wins: the composer per screen as the canvas
+   draws it, the canvas's type scale, "Assistant" as the title in Idle and Composing (a
+   conversation shows its chat's title), the model chip's status dot, chevron and "· on phone",
+   and recent chats as vertical 56 dp rows (three), replacing the card rail.
+6. "Runs on this phone. Nothing leaves it." shows only while the chosen model runs on the phone.
+8. "Change a setting" stays out with the other tiles.
+9. "Not now" leaves the card resolved as "Not applied", kept in the thread like an Undo.
+10. The waiting status says "Thinking" (the canvas; `assistant_status_thinking`).
+11. The control bar mark mirrors the face while a request runs and holds still otherwise (`07`).
+12. Thinking stops animating after 30 s and holds its pose; the bar mark holds with it.
+13. Start at 8x8 supersampling so the golden test matches the generator; drop to 4x4 only if pong
+    shows a per-frame cost and the two look the same side by side.
+
 ## Open questions
 
-1. Surfaces. The canvas draws the header, the composer and the dock as separate glass pills on the
-   wallpaper, with no page pane. Wave-1 01.0 and ADR 0022 have one glass pane (corner 24) holding
-   top bar, thread and composer. Which does the page build? (This spec keeps the pane.)
-2. Composer layout. Wave-1: one row, 56 growing to six lines. Canvas Idle: the field on top, a row
-   under it with Attach left and a 48 dp accent Dictate right. Composing: field, Dictate 44, Send 48
-   accent, accent 1.5 px focus border, no Attach. Conversation: Attach, field, Stop 48. Which?
-3. Type scale. Canvas: heading 26/600, header title 17/600, answer 15 at 1.55 line height, your
-   message 15 in a 78% bubble tinted from the accent at 24%. Wave-1: heading 28/34, title 18/24
-   Medium, answer 16/24, your message 16 in 84% on primaryContainer. Which?
-4. Header title. Canvas Idle and Composing say "Assistant" (Composing also drops New chat); a
-   conversation shows its chat's title. Wave-1 shows "New chat" until the first answer names it.
-5. Model chip. Canvas adds a green status dot, a chevron, and "· on phone" in Idle ("E4B ·
-   on phone"); wave-1 03 is the model name with its states. Keep the suffix and dot?
-6. Idle subline "Runs on this phone. Nothing leaves it." is true only for an on-device model. Show it
-   only then (proposed), or drop it?
-7. Recent chats. Canvas shows vertical 56 dp rows (one is drawn). Wave-1 shows the last three as
-   152 x 72 cards in a sideways rail. How many rows, and does the rail go? (This spec builds rows,
-   three of them.)
-8. The "Change a setting" tile works with today's tools (`set_setting`). It is not one of the three
-   deferred actions but is part of the tile grid. Keep it out with the rest (proposed)?
-9. What does "Not now" do to the card: remove it, or leave it resolved as "Not applied"? New
-   behaviour; wave-1 has only Apply and Undo.
-10. Waiting status text: canvas "Thinking" beside the mini (`assistant_status_thinking` exists);
-    wave-1 01.3 "Working on it". Which?
-11. Control bar mark: static ready pose only (proposed), or mirror thinking and answering? Mirroring
-    needs the bar to redraw on a timer while a request runs.
-12. Long thinking loops: stop after 30 s and hold the pose (proposed), or run until the request ends?
-13. Supersample 8x8 as in the generator, or 4x4 to halve the per-frame cost? Decide after the golden
-    test and a pong measurement.
+None.

@@ -27,7 +27,7 @@
    frame is the target's canonical sample; then the director stops scheduling.
 3. Loops (`LISTENING`, `THINKING`, `ANSWERING`) draw only while the state they mirror lasts:
    listening while dictating, thinking and answering while a request runs. They end with the
-   activity. `THINKING` stops after 30 s and holds its pose (*proposed*, README question 12).
+   activity. `THINKING` stops after 30 s and holds its pose (decided 12-03).
    `ASLEEP` is a loop in the generator; on the page it is held as one still frame (a breathing face
    at rest breaks rule 1) and only `doze` and `wake` are animated.
 4. Idle gestures only in `READY` and only while active: next blink after a uniform 3.5 to 7.5 s;
