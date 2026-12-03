@@ -161,8 +161,10 @@ public final class SettingsRegistry {
         SettingDeclaration declaration = declaration(id);
         if (declaration == null) return unknown(id);
         String word = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
-        if (word.equals(FOLLOW)) return canFollow(declaration) ? null : cannotFollow(declaration);
         SettingAdapter adapter = adapterOf(declaration);
+        if (word.equals(FOLLOW)) {
+            return canFollow(declaration) ? adapter.checkFollow(declaration) : cannotFollow(declaration);
+        }
         if (word.equals(DEFAULT) && adapter != null) return adapter.checkReset(declaration);
         String plain = word.equals(DEFAULT) ? declaration.defaultValue() : value;
         if (adapter != null) return adapter.check(declaration, plain == null ? "" : plain);
@@ -279,8 +281,9 @@ public final class SettingsRegistry {
         List<Entry> entries = new ArrayList<>(mDeclarations.size());
         for (SettingDeclaration each : mDeclarations) entries.add(new Entry(each, valueOf(each)));
         for (SettingAdapter adapter : mAdapters) {
-            for (SettingDeclaration each : adapter.declarations())
-                entries.add(new Entry(each, adapter.get(each)));
+            for (SettingDeclaration each : adapter.declarations()) {
+                if (!adapter.removed(each)) entries.add(new Entry(each, adapter.get(each)));
+            }
         }
         return entries;
     }
@@ -299,7 +302,7 @@ public final class SettingsRegistry {
         for (SettingAdapter adapter : mAdapters) {
             for (SettingDeclaration each : adapter.declarations()) {
                 if (each.exported && adapter.overrides(each))
-                    entries.add(new Entry(each, adapter.get(each)));
+                    entries.add(new Entry(each, valueForFile(adapter, each)));
             }
         }
         return entries;
@@ -318,7 +321,7 @@ public final class SettingsRegistry {
         for (SettingAdapter adapter : mAdapters) {
             for (SettingDeclaration each : adapter.declarations()) {
                 if (!each.exported) continue;
-                if (adapter.overrides(each)) entries.add(new Entry(each, adapter.get(each)));
+                if (adapter.overrides(each)) entries.add(new Entry(each, valueForFile(adapter, each)));
                 else if (adapter.canFollow(each)) entries.add(new Entry(each, FOLLOW));
             }
         }
@@ -346,6 +349,39 @@ public final class SettingsRegistry {
             }
         }
         return new Change(declaration, old, value);
+    }
+
+    /** An adapter's value as a file writes it: {@code default} for a line kept only to be taken away. */
+    @NonNull
+    private static String valueForFile(@NonNull SettingAdapter adapter, @NonNull SettingDeclaration each) {
+        return adapter.removed(each) ? DEFAULT : adapter.get(each);
+    }
+
+    /**
+     * A settings file starts on this thread: every adapter is told ({@link SettingAdapter#beginFile}),
+     * so the lines that follow may gather on its draft. Always pair it with {@link #endFile}.
+     */
+    public void beginFile() {
+        for (SettingAdapter adapter : mAdapters) adapter.beginFile();
+    }
+
+    /**
+     * Every line of the file is in: each adapter judges, and when {@code save} saves, its batch.
+     * The first refusal, or null. Adapters are asked in order, so only one may keep a batch that
+     * can fail on saving (one already saved cannot be taken back).
+     */
+    @Nullable
+    public Refusal finishFile(boolean save) {
+        for (SettingAdapter adapter : mAdapters) {
+            Refusal refusal = adapter.finishFile(save);
+            if (refusal != null) return refusal;
+        }
+        return null;
+    }
+
+    /** The file is over on this thread: what an adapter gathered and did not save is dropped. */
+    public void endFile() {
+        for (SettingAdapter adapter : mAdapters) adapter.endFile();
     }
 
     /** The refusal for an id no declaration or adapter names; every door words it the same. */
