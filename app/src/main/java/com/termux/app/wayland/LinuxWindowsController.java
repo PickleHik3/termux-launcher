@@ -2530,7 +2530,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 main.post(lowerDue);
                 break;
             case LOWER:
-                host.pageHost().lowerKeyboard();
+                host.pageHost().fieldLetKeyboardGo();
                 break;
             case LOWER_PHONE:
                 if (phoneView != null) host.pageHost().hidePhoneKeyboard(phoneView);

@@ -269,14 +269,14 @@ the keyboard, and between Home and the **Terminal**'s pages.
 _Avoid_: floating bar, key bubble
 
 **Keyboard swipe**:
-The one way to the keyboard in the **Terminal**: an up or down swipe that starts on the window's
-bottom border, or at its **grabber**, before the border drag's hold takes. Up opens the keyboard
-(turning a switched-off keyboard back on), down closes it, and the Terminal remembers which. On a
-**Home page** the same swipe is the palette gesture (configurable): it opens the command palette
-and the keyboard together, and both close on Esc, on a tap outside, or when the action is done.
-Home has no remembered keyboard state; the keyboard stays up on Home only when **always on**. The
-keyboard itself has no swipe of its own. Full behaviour in
-`project-docs/reference/launcher/gestures-and-style.md`.
+The legacy wall's way to the keyboard in the **Terminal**: an up or down swipe that starts on the
+window's bottom border, or at its **grabber**, before the border drag's hold takes. Up opens the
+keyboard (turning a switched-off keyboard back on), down closes it. On a **Home page** the same
+swipe is the palette gesture (configurable): it opens the command palette and the keyboard
+together, and both close on Esc, on a tap outside, or when the action is done. Workspaces have no
+keyboard swipe: there the **keyboard handle** and the **peek card** are the way to the keyboard,
+and who raised it lowers it (`project-docs/active/keyboard-model-2026-12-03.md`). Full legacy
+behaviour in `project-docs/reference/launcher/gestures-and-style.md`.
 _Avoid_: pull-up, keyboard gesture, hide swipe (the retired swipe on the keyboard's top edge)
 
 **Keyboard mode** (the **display window**):
@@ -805,10 +805,11 @@ card rides on its top, so the two are one surface. The control bar stands on it.
 `KeyboardPeekView`.
 _Avoid_: keyboard pill, drawer, tab
 
-**Kept down** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
-The keyboard's state after the user puts it away by the **keyboard handle** (a tap or a drag down):
-tapping a terminal no longer raises it. It ends when the handle or the **peek card** brings it
-back up, or when the launcher restarts. Only the user's own act starts it.
+**Kept down** (retired 2026-12-03):
+The old lock that stopped terminal taps raising a keyboard put away by the **keyboard handle**. The
+keyboard model replaced it (`project-docs/active/keyboard-model-2026-12-03.md`): whoever raised the
+keyboard lowers it, and a keyboard you put away is away for now, so a terminal tap brings it back.
+Code: `KeyboardOwner`.
 _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 
 **Folded tabs** (tiling desktop, #487; moved into the bar 2026-12-02, spec decision 7):

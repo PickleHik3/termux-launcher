@@ -222,6 +222,20 @@ public class TerminalSheetControllerTest {
         assertEquals(1, host.keyboardRequests);
     }
 
+    /** The keyboard model: the sheets' typing ends with the last sheet, so the keyboard it raised goes. */
+    @Test
+    public void theLastSheetClosingReleasesTheTypingKeyboard() {
+        FakeSheetHost host = new FakeSheetHost();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        sheet.show("Workspace name", new TextView(host.context()), false, new NoopSink(), null);
+        sheet.show("Delete “work”?", new TextView(host.context()));
+
+        sheet.dismiss();
+        assertEquals("a sheet still open types on", 0, host.keyboardReleases);
+        sheet.dismiss();
+        assertEquals(1, host.keyboardReleases);
+    }
+
     /** The plane covers the keyboard too, and those keys are how the sheet is typed into. */
     @Test
     public void aTapOnTheKeyboardFallsThroughWhereATapOutsideDismisses() {
@@ -502,8 +516,12 @@ public class TerminalSheetControllerTest {
             keyboardRequests++;
         }
 
+        /** Releases of the slot: each is the sheets' typing ending (the keyboard owner's ENTRY_CLOSED). */
+        int keyboardReleases;
+
         @Override public void setSheetInterceptorActive(boolean active) {
             interceptorActive = active;
+            if (!active) keyboardReleases++;
         }
 
         @Override public boolean isPointOnInAppKeyboard(float rawX, float rawY) {
