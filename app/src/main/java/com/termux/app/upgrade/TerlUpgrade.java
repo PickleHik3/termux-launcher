@@ -11,6 +11,7 @@ import com.termux.app.terminal.TerminalWorkspaceStore;
 import com.termux.app.tiling.TilingDesktopStore;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.File;
@@ -74,6 +75,8 @@ public final class TerlUpgrade {
         // Last, in one commit with the marker: a start that dies before it runs the upgrade again.
         SharedPreferences.Editor editor = store.edit();
         for (String key : plan.removed) editor.remove(key);
+        String startIn = wallStartIn(context);
+        if (startIn != null) editor.putString(TermuxPreferenceConstants.TERMUX_APP.KEY_LAUNCHER_START_IN, startIn);
         editor.putInt(TerlUpgradePlan.KEY_DONE, TerlUpgradePlan.VERSION);
         if (!editor.commit()) {
             Logger.logError(LOG_TAG, "The upgrade to Terl did not write; it runs next start");
@@ -81,6 +84,25 @@ public final class TerlUpgrade {
         }
         Logger.logInfo(LOG_TAG, "Upgraded to Terl: " + plan.removed.size() + " settings removed");
         return true;
+    }
+
+    /**
+     * Terl's Start in from the wall's, where v1 keeps the live choice once it has pages: a
+     * terminal start stays a Workspace start; Home, Display and Assistant are Home. Null (leave
+     * the stored key alone) when there is no wall store or it holds no pages.
+     */
+    @androidx.annotation.Nullable
+    private static String wallStartIn(@NonNull Context context) {
+        try {
+            com.termux.app.wall.WallPagesStore wall = com.termux.app.wall.WallPagesStore.open(context);
+            if (!wall.wasSeeded() || wall.current().pages().isEmpty()) return null;
+            return com.termux.app.wall.WallRow.START_IN_TERMINAL.equals(wall.current().startIn())
+                ? TermuxPreferenceConstants.TERMUX_APP.LAUNCHER_START_IN_TERMINAL
+                : TermuxPreferenceConstants.TERMUX_APP.LAUNCHER_START_IN_HOME;
+        } catch (Throwable t) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Start in was not read from the wall", t);
+            return null;
+        }
     }
 
     private static void delete(@NonNull File file) {

@@ -4947,6 +4947,30 @@ public class TilingDesktopTest {
         assertEquals("a recreate keeps Home", Place.home(0), recreated.stack().current());
     }
 
+    /**
+     * A HOME launch Android delivers as a new activity in a live process: the activity answers it
+     * with a return-from-app Home press right after installing the desktop. Workspace lands on
+     * Workspace 1; Home keeps the place left.
+     */
+    @Test public void aFreshHomeLaunchInALiveProcessAnswersAsAHomeFromAnApp() {
+        TilingDesktop first = startIn(HomePlacePolicy.StartIn.WORKSPACE);
+        first.run(TilingInput.Command.UP);
+        idle();
+        first.onPause();
+        restartActivity(first);
+        TilingDesktop recreated = startIn(HomePlacePolicy.StartIn.WORKSPACE);
+        assertEquals(Place.home(0), recreated.stack().current());
+        recreated.homePress(true);
+        idle();
+        assertEquals(Place.workspace(1), recreated.stack().current());
+
+        TilingDesktop home = startIn(HomePlacePolicy.StartIn.HOME);
+        Place left = home.stack().current();
+        home.homePress(true);
+        idle();
+        assertEquals("Start in = Home leaves the place", left, home.stack().current());
+    }
+
     /** Start in = Home is today's way: a cold start opens where the desktop was left. */
     @Test public void startInHomeOpensAColdStartWhereItWasLeft() {
         TilingDesktop first = startIn(HomePlacePolicy.StartIn.HOME);

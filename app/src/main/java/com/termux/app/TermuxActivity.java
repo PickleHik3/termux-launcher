@@ -1604,6 +1604,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private Intent mPendingLaunchIntent;
     private boolean mLastLaunchWasLauncherEntry;
+    /** This onCreate is a fresh HOME launch (no saved state), not a rotation or other recreate. */
+    private boolean mFreshHomeLaunch;
 
     /**
      * Whether the first shell's styling broadcast still has something to apply: only after a
@@ -2824,6 +2826,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         registerWallpaperActivityResultLaunchers();
         registerHelpScreenLauncher();
         mLastLaunchWasLauncherEntry = isLauncherHomeIntent(getIntent());
+        mFreshHomeLaunch = savedInstanceState == null && mLastLaunchWasLauncherEntry;
         setTermuxTerminalViewAndClients();
         createWidgetPaneController();
         attachHomeFloatLayer();
@@ -40091,6 +40094,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         params.addRule(android.widget.RelativeLayout.ABOVE, R.id.control_bar);
         params.alignWithParent = true;
         host.addView(mTilingDesktop.view(), host.indexOfChild(bottomStack), params);
+        // A HOME press Android delivered as a new activity in a live process answers as one from
+        // another app (Start in = Workspace lands on Workspace 1; Start in = Home does nothing).
+        if (mFreshHomeLaunch) mTilingDesktop.homePress(true);
+        mFreshHomeLaunch = false;
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
         // Keyboard up, the windows keep their places and the focused one takes the room (ADR 0048).

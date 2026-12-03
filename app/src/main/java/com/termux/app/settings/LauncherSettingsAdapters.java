@@ -61,7 +61,10 @@ public final class LauncherSettingsAdapters {
         adapters.add(new LayoutSettingsAdapter(LayoutStore.shared(app),
             LayoutSettingsAdapter.DEVICE, redress));
         adapters.add(new UseAsAdapter(UseAsAdapter.over(app)));
-        adapters.add(new StartInAdapter(StartInAdapter.over(app)));
+        // Under v1 Start in lives in the wall's pages, so this id would answer and do nothing.
+        if (preferences != null && preferences.isTerlDesktopEnabled()) {
+            adapters.add(new StartInAdapter(StartInAdapter.over(app)));
+        }
         return adapters;
     }
 

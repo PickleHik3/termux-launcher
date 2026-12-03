@@ -143,6 +143,55 @@ public class TerlUpgradeTest {
         assertEquals(once.size() + 1, before.size());
     }
 
+    @Test
+    public void startInIsCarriedFromTheWallNotTheStaleKey() throws IOException {
+        wallStartsIn("workspace");
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "home").commit();
+        assertTrue(TerlUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals(com.termux.app.tiling.HomePlacePolicy.StartIn.WORKSPACE,
+            com.termux.app.tiling.HomePlacePolicy.StartIn.read(
+                store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null)));
+    }
+
+    @Test
+    public void aHomeStartOnTheWallBeatsAStaleTerminalKey() throws IOException {
+        wallStartsIn("home");
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "workspace").commit();
+        assertTrue(TerlUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals(com.termux.app.tiling.HomePlacePolicy.StartIn.HOME,
+            com.termux.app.tiling.HomePlacePolicy.StartIn.read(
+                store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null)));
+    }
+
+    @Test
+    public void noWallLeavesTheStartInKeyAlone() throws IOException {
+        app.getSharedPreferences(com.termux.app.wall.WallPagesStore.PREFS, 0).edit().clear().commit();
+        store.edit().putString(TERMUX_APP.KEY_LAUNCHER_START_IN, "workspace").commit();
+        assertTrue(TerlUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals("workspace", store.getString(TERMUX_APP.KEY_LAUNCHER_START_IN, null));
+    }
+
+    @Test
+    public void startInIsOfferedOnlyUnderTerl() {
+        assertFalse(offersStartIn(false));
+        assertTrue(offersStartIn(true));
+    }
+
+    private boolean offersStartIn(boolean terl) {
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, terl).commit();
+        for (com.termux.app.settings.SettingAdapter adapter :
+                com.termux.app.settings.LauncherSettingsAdapters.forDevice(app, () -> {})) {
+            if (adapter.declaration(com.termux.app.settings.StartInAdapter.ID) != null) return true;
+        }
+        return false;
+    }
+
+    private void wallStartsIn(String startIn) {
+        com.termux.app.wall.WallPages pages = com.termux.app.look.WallPagesMigration.seed(startIn, 0, "home", 2);
+        new com.termux.app.wall.WallPagesStore(new com.termux.app.wall.WallPagesStore.PrefsStorage(app))
+            .replace(pages);
+    }
+
     private File write(String name) throws IOException {
         File dir = new File(new File(home.getRoot(), ".termux"), "workspaces");
         assertTrue(dir.isDirectory() || dir.mkdirs());
