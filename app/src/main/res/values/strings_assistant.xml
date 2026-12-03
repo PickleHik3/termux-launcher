@@ -4,6 +4,7 @@
     <string name="assistant_chats_button">Chats</string>
     <string name="assistant_new_chat">New chat</string>
     <string name="assistant_chat_title_new">New chat</string>
+    <string name="assistant_title">Assistant</string>
     <string name="assistant_chip_ready">Chat model: %1$s, ready</string>
     <string name="assistant_chip_loading">Chat model: %1$s, loading</string>
     <string name="assistant_chip_not_loaded">Chat model: %1$s, not loaded</string>

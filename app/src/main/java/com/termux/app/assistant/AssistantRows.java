@@ -19,7 +19,7 @@ import java.util.Objects;
  */
 public final class AssistantRows {
 
-    public enum Type { USER, ANSWER, WORKING, WAITING, ERROR, CUTOFF, CARD }
+    public enum Type { USER, ANSWER, WORKING, WAITING, ERROR, CUTOFF, CARD, UNSURE }
 
     /** Why an answer failed, as the row words it. */
     public enum ErrorKind { MODEL_STOPPED, TIMEOUT, EMPTY, OTHER, NOT_LOADED, NOT_DOWNLOADED, MEMORY }
@@ -145,6 +145,8 @@ public final class AssistantRows {
         @NonNull public List<String> sending = Collections.emptyList();
         /** Gemma E2B is on the phone and the chat model is not it: memory errors offer it. */
         public boolean offerE2b;
+        /** The message whose error still plays its UNSURE face in a status row above the error card, or 0. */
+        public long unsureRowId;
         /** The settings cards of this process's answers, by message; null for none. */
         @Nullable public java.util.Map<Long, SettingsCard> cards;
     }
@@ -196,6 +198,9 @@ public final class AssistantRows {
                 case AssistantMessage.STATE_ERROR:
                     if (!text.isEmpty() || !thinking.isEmpty()) {
                         rows.add(new Row(Type.ANSWER, m.id, text, false, false, false, false, null, false, key));
+                    }
+                    if (m.id == context.unsureRowId) {
+                        rows.add(new Row(Type.UNSURE, m.id, "", false, false, false, false, null, false, "u" + m.id));
                     }
                     ErrorKind kind = errorKind(m.errorCode);
                     rows.add(new Row(Type.ERROR, m.id, "", false, false, false, newest, kind,
