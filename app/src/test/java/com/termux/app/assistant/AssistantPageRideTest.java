@@ -71,6 +71,32 @@ public class AssistantPageRideTest {
         assertEquals(0f, composer.getTranslationY(), 0f);
     }
 
+    @Test public void aShortRoomKeepsTheComposerWholeAndTheStripsGiveWay() {
+        AssistantPageView view = page();
+        AssistantChatView chat = first(view, AssistantChatView.class);
+        assertNotNull(chat);
+        // The notice stands over the composer, as it does with no model.
+        chat.notice().setVisibility(View.VISIBLE);
+        chat.notice().setMinimumHeight(290);
+        view.measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 2000, 1800);
+        int tall = chat.composer().getHeight();
+        // Landscape with the keyboard up (emulator 12-03): the top bar and the composer fit, the notice does not.
+        int room = chat.getChildAt(0).getHeight() + tall + 100;
+        view.measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(room, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 2000, room);
+        assertEquals("the composer keeps its height", tall, chat.composer().getHeight());
+        assertEquals("the notice gave way", 0, chat.notice().getHeight());
+        // The room grows back: the notice returns.
+        view.measure(View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 2000, 1800);
+        assertEquals(tall, chat.composer().getHeight());
+        org.junit.Assert.assertTrue("the notice is back", chat.notice().getHeight() >= 290);
+    }
+
     @Test public void theChatMovesOutAsTheChatsListMovesInAndBack() {
         AssistantPageView view = page();
         AssistantChatView chat = first(view, AssistantChatView.class);
