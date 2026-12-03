@@ -53,4 +53,14 @@ public final class FocusGlow {
         if (!top) a = Math.round(a * GLOW_BOTTOM_SHARE);
         return withAlpha(accent, a);
     }
+
+    /** Where band {@code band} of the glow is centred, in px inward from the outline, for bands {@code bandPx} wide. */
+    public static float glowInsetPx(int band, float bandPx) {
+        return bandPx * (band + 0.5f);
+    }
+
+    /** Where the rim's stroke is centred, in px inward from the outline: {@code gapPx} to its edge, then half its width. */
+    public static float rimInsetPx(float gapPx, float strokePx) {
+        return gapPx + strokePx / 2f;
+    }
 }

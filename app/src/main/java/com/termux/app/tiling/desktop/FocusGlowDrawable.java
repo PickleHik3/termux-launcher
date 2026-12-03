@@ -12,38 +12,40 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 
 /**
- * A window's focus cue, laid over its glass inside its outline: a thin lit rim about 1dp in, strongest
- * along the top and fading down the sides, and a soft accent glow a few dp deep hugging the edge. It
- * is translucent and kept to the edge so the content is neither tinted nor dimmed. Static: it is
- * redrawn only when its window's focus or look changes; the shaders are built then, never per draw.
+ * One half of a window's focus cue, in its outline: the {@linkplain #GLOW glow}, a soft accent a few dp
+ * deep hugging the edge, drawn beneath the content on the window's glass (so text is never tinted); or
+ * the {@linkplain #RIM rim}, a thin lit line about 1dp in, strongest along the top and fading down the
+ * sides, drawn over the content at the very edge. Static: redrawn only when its window's focus or look
+ * changes; the shaders are built at a cue change, a layout or a drag settling, never in a draw. They
+ * are laid in the drawable's own coordinates, so the box may stand anywhere in its canvas.
  */
 final class FocusGlowDrawable extends Drawable {
+
+    /** Which half a drawable draws. */
+    static final int GLOW = 1;
+    static final int RIM = 2;
 
     static final float RIM_INSET_DP = 1f;
     static final float RIM_STROKE_DP = 1f;
     static final float BAND_DP = 2.5f;
 
     private final float mDensity;
+    private final int mParts;
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Shader[] mGlowShaders = new Shader[FocusGlow.GLOW_BAND_ALPHA.length];
     private Shader mRimShader;
     private float mRadius;
     private int mAccent;
     private float mStrength;
-    /** The content's rect in this drawable's coordinates: the glow stays out of it, on the glass. */
-    @NonNull private final Rect mContent = new Rect();
-    private boolean mHasContent;
-    /** The titlebar's band, kept clear too. */
-    @NonNull private final Rect mBand = new Rect();
-    private boolean mHasBand;
     /** The height the shaders were built for (0: none). */
     private int mBuiltHeight;
     /** A live drag or resize: the shaders built are kept (the fade is a touch off) until it settles. */
     private boolean mLive;
     private int mAlpha = 255;
 
-    FocusGlowDrawable(float density) {
+    FocusGlowDrawable(float density, int parts) {
         mDensity = density;
+        mParts = parts;
         mPaint.setStyle(Paint.Style.STROKE);
     }
 
@@ -55,22 +57,6 @@ final class FocusGlowDrawable extends Drawable {
         mBuiltHeight = 0;
         if (!getBounds().isEmpty()) build(getBounds().height());
         invalidateSelf();
-    }
-
-    /** Keeps the glow out of {@code left..right, top..bottom} (the window's content); an empty rect clears it. */
-    void setContent(int left, int top, int right, int bottom) {
-        if (left >= right || top >= bottom) {
-            mHasContent = false;
-            return;
-        }
-        mHasContent = true;
-        mContent.set(left, top, right, bottom);
-    }
-
-    /** Keeps the glow out of the titlebar's band too; an empty rect clears it. */
-    void setBand(int left, int top, int right, int bottom) {
-        mHasBand = left < right && top < bottom;
-        if (mHasBand) mBand.set(left, top, right, bottom);
     }
 
     /** During a live drag or resize the shaders are not rebuilt per height; settling rebuilds once. */
@@ -99,38 +85,48 @@ final class FocusGlowDrawable extends Drawable {
     private void build(int height) {
         if (mStrength <= 0f) return;
         float h = Math.max(1, height);
-        mRimShader = new LinearGradient(0, 0, 0, h, FocusGlow.rim(mAccent, true, mStrength),
-            FocusGlow.rim(mAccent, false, mStrength), Shader.TileMode.CLAMP);
-        for (int i = 0; i < mGlowShaders.length; i++) {
-            mGlowShaders[i] = new LinearGradient(0, 0, 0, h, FocusGlow.glow(mAccent, i, true, mStrength),
-                FocusGlow.glow(mAccent, i, false, mStrength), Shader.TileMode.CLAMP);
+        if ((mParts & RIM) != 0) {
+            mRimShader = new LinearGradient(0, 0, 0, h, FocusGlow.rim(mAccent, true, mStrength),
+                FocusGlow.rim(mAccent, false, mStrength), Shader.TileMode.CLAMP);
+        }
+        if ((mParts & GLOW) != 0) {
+            for (int i = 0; i < mGlowShaders.length; i++) {
+                mGlowShaders[i] = new LinearGradient(0, 0, 0, h, FocusGlow.glow(mAccent, i, true, mStrength),
+                    FocusGlow.glow(mAccent, i, false, mStrength), Shader.TileMode.CLAMP);
+            }
         }
         mBuiltHeight = height;
     }
 
     @Override public void draw(@NonNull Canvas canvas) {
-        if (mStrength <= 0f || mAlpha == 0 || mRimShader == null) return;
+        if (mStrength <= 0f || mAlpha == 0) return;
         Rect b = getBounds();
-        if (b.isEmpty()) return;
-        float band = Math.max(1f, BAND_DP * mDensity);
-        mPaint.setAlpha(mAlpha);
-        mPaint.setStrokeWidth(band);
+        if (b.isEmpty() || mBuiltHeight == 0) return;
+        float w = b.width();
+        float h = b.height();
+        // The shaders start at the box's own top: draw in its coordinates.
         int save = canvas.save();
-        if (mHasContent) canvas.clipOutRect(mContent);
-        if (mHasBand) canvas.clipOutRect(mBand);
-        for (int i = 0; i < mGlowShaders.length; i++) {
-            float inset = band * (i + 0.5f);
+        canvas.translate(b.left, b.top);
+        mPaint.setAlpha(mAlpha);
+        if ((mParts & GLOW) != 0) {
+            float band = Math.max(1f, BAND_DP * mDensity);
+            mPaint.setStrokeWidth(band);
+            for (int i = 0; i < mGlowShaders.length; i++) {
+                float inset = FocusGlow.glowInsetPx(i, band);
+                float r = Math.max(0f, mRadius - inset);
+                mPaint.setShader(mGlowShaders[i]);
+                canvas.drawRoundRect(inset, inset, w - inset, h - inset, r, r, mPaint);
+            }
+        }
+        if ((mParts & RIM) != 0) {
+            float stroke = Math.max(1f, RIM_STROKE_DP * mDensity);
+            float inset = FocusGlow.rimInsetPx(RIM_INSET_DP * mDensity, stroke);
             float r = Math.max(0f, mRadius - inset);
-            mPaint.setShader(mGlowShaders[i]);
-            canvas.drawRoundRect(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset, r, r, mPaint);
+            mPaint.setShader(mRimShader);
+            mPaint.setStrokeWidth(stroke);
+            canvas.drawRoundRect(inset, inset, w - inset, h - inset, r, r, mPaint);
         }
         canvas.restoreToCount(save);
-        float stroke = Math.max(1f, RIM_STROKE_DP * mDensity);
-        float inset = RIM_INSET_DP * mDensity + stroke / 2f;
-        float r = Math.max(0f, mRadius - inset);
-        mPaint.setShader(mRimShader);
-        mPaint.setStrokeWidth(stroke);
-        canvas.drawRoundRect(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset, r, r, mPaint);
     }
 
     @Override public void setAlpha(int alpha) {

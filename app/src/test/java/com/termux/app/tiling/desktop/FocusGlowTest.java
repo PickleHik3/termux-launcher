@@ -43,4 +43,10 @@ public class FocusGlowTest {
         assertTrue(FocusGlow.GLOW_BAND_ALPHA[0] <= 0x40);
         assertTrue(FocusGlow.RIM_TOP_ALPHA < 0xFF);
     }
+
+    @Test public void bandsStepInwardAndTheRimSitsAfterItsGap() {
+        assertEquals(1.25f, FocusGlow.glowInsetPx(0, 2.5f), 0f);
+        assertEquals(6.25f, FocusGlow.glowInsetPx(2, 2.5f), 0f);
+        assertEquals(1.5f, FocusGlow.rimInsetPx(1f, 1f), 0f);
+    }
 }
