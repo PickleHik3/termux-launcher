@@ -107,7 +107,6 @@ public class AppDrawerContentViewTest {
 
     @Test
     public void aHomePressCloseEmptiesTheFieldAndScrollsToTopWhileAnOrdinaryCloseKeepsTheOffset() {
-        content.setRememberPosition(true);
         content.setTextFieldSearch(true);
         grid.scrollBy(0, 4000);
         layout();
