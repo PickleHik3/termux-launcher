@@ -539,10 +539,11 @@ _Avoid_: crop, safe area, focus area
 
 **Quick reply** (tiling desktop, 2026-11-29):
 A card opened by a swipe up that starts on a pinned app icon showing a notification dot on the
-**control bar** (a swipe up from anywhere else on the bar does not open it): that app's newest notification that takes a typed reply,
-with its app icon, sender, conversation title, last few lines and the reply field, typed with the
-launcher's own keyboard. Sideways moves to the next or previous conversation, Send replies and
-closes; Back, a tap outside or a swipe down closes with no change. A sheet.
+**control bar** (a swipe up from anywhere else on the bar does not open it): that app's newest
+notification that takes a typed reply, with its app icon, sender, conversation title, last few
+lines and the reply field, typed with the launcher's own keyboard. Sideways moves to the next or
+previous conversation, Send replies and closes; Back, a tap outside or a swipe down closes with no
+change. A sheet.
 _Avoid_: reply popup, notification card (the held icon's slab)
 _Dock layouts (decided 2026-12-03, ADR 0051, not built): a swipe up anywhere on the bar no longer opens it; it opens from a swipe up on an app icon that shows a notification._
 

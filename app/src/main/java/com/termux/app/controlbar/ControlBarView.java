@@ -441,7 +441,7 @@ public final class ControlBarView extends View {
     };
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
-    /** Whether a slide up from a dotted pinned icon opens the quick reply ({@link #setQuickReplyEnabled}). */
+    /** Whether a slide up from a dotted pinned icon opens the quick reply. */
     private boolean mReplyEnabled;
     /** A slide up past the slop that may still open the quick reply once it travels far enough. */
     private boolean mReplyArmed;
