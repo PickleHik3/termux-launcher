@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -59,6 +60,8 @@ public class ControlBarAppIconsTest {
     @Nullable private Bitmap artwork;
     private final List<Runnable> waiting = new ArrayList<>();
     private int asked;
+    /** The store holds an icon for every package, not only Mail's. */
+    private boolean everyApp;
 
     @Before public void setUp() {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -69,11 +72,11 @@ public class ControlBarAppIconsTest {
             work -> new Handler(Looper.getMainLooper()).post(work));
         // The store holds what it can give: a held icon is taken at once.
         bar.setAppIcons(new ControlBar.AppIcons() {
-            @Nullable @Override public Drawable icon(@NonNull String packageName) {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
                 return ControlBarAppIconsTest.this.icon(packageName);
             }
 
-            @Nullable @Override public Drawable held(@NonNull String packageName) {
+            @Nullable @Override public Drawable held(@NonNull String packageName, @Nullable String activity) {
                 return ControlBarAppIconsTest.this.icon(packageName);
             }
         }, this::whenLoaded);
@@ -88,7 +91,7 @@ public class ControlBarAppIconsTest {
     /** The icon store: nothing until the catalogue has loaded (a cold start with no pins). */
     @Nullable
     private Drawable icon(@NonNull String packageName) {
-        if (!loaded || !MAIL.equals(packageName) || artwork == null) return null;
+        if (!loaded || (!everyApp && !MAIL.equals(packageName)) || artwork == null) return null;
         return new BitmapDrawable(activity.getResources(), artwork);
     }
 
@@ -132,13 +135,12 @@ public class ControlBarAppIconsTest {
         for (Runnable work : new ArrayList<>(waiting)) work.run();
         Drawable first = held();
         assertNotNull(first);
-        assertSame(artwork, ((BitmapDrawable) first).getBitmap());
 
         // The artwork is invalidated (an icon pack): the new artwork replaces it.
-        Bitmap next = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
-        artwork = next;
+        artwork = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
         bar.refreshButtonIcons();
-        assertSame(next, ((BitmapDrawable) held()).getBitmap());
+        assertNotNull(held());
+        assertNotSame(first, held());
     }
 
     @Test
@@ -176,7 +178,7 @@ public class ControlBarAppIconsTest {
             job -> new Handler(Looper.getMainLooper()).post(job));
         // Nothing held: every icon is a miss the store must load.
         bar.setAppIcons(new ControlBar.AppIcons() {
-            @Nullable @Override public Drawable icon(@NonNull String packageName) {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
                 loadedOn[0] = Thread.currentThread();
                 return ControlBarAppIconsTest.this.icon(packageName);
             }
@@ -215,6 +217,108 @@ public class ControlBarAppIconsTest {
         bar.view().dispatchWindowVisibilityChanged(View.VISIBLE);
         ShadowLooper.idleMainLooper();
         assertNotNull(held());
+    }
+
+    @Test
+    public void twoActivitiesOfOnePackageShowAndSayTheirOwnEntry() {
+        final Bitmap inbox = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+        final Bitmap compose = Bitmap.createBitmap(9, 9, Bitmap.Config.ARGB_8888);
+        final Bitmap app = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        final List<String> asked = new ArrayList<>();
+        bar.setAppIcons(new ControlBar.AppIcons() {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
+                if (!MAIL.equals(packageName)) return null;
+                Bitmap art = activity == null ? app : activity.endsWith("Inbox") ? inbox : compose;
+                asked.add(activity == null ? "default" : activity);
+                return new BitmapDrawable(activity().getResources(), art);
+            }
+
+            @Nullable @Override public Drawable held(@NonNull String packageName, @Nullable String activity) {
+                return icon(packageName, activity);
+            }
+
+            @Nullable @Override public CharSequence label(@NonNull String packageName, @Nullable String activity) {
+                return activity == null ? "Mail" : activity.endsWith("Inbox") ? "Inbox" : "Compose";
+            }
+        }, this::whenLoaded);
+        DockAct inboxAct = DockAct.app(MAIL, MAIL + ".Inbox");
+        DockAct composeAct = DockAct.app(MAIL, MAIL + ".Compose");
+        DockAct appAct = DockAct.app(MAIL);
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.button(DockButton.of(inboxAct), 0));
+        items.add(DockItem.button(DockButton.of(composeAct), 1));
+        items.add(DockItem.button(DockButton.of(appAct), 2));
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true, items));
+        bar.onFrontChanged();
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        lay();
+
+        DockButtonArt art = ((ControlBarView) bar.view()).buttonArt();
+        assertEquals(3, art.icons().size());
+        assertNotNull(art.icon(inboxAct));
+        assertNotNull(art.icon(composeAct));
+        assertNotSame(art.icon(inboxAct), art.icon(composeAct));
+        assertEquals(java.util.Arrays.asList(MAIL + ".Inbox", MAIL + ".Compose", "default"), asked);
+        assertEquals("Inbox", String.valueOf(art.label(inboxAct)));
+        assertEquals("Compose", String.valueOf(art.label(composeAct)));
+        assertEquals("Mail", String.valueOf(art.label(appAct)));
+    }
+
+    @Test
+    public void appButtonArtworkStaysWithinItsBudget() {
+        loaded = true;
+        everyApp = true;
+        // The store's artwork is larger than a button draws it (an adaptive icon's 108 dp layers).
+        artwork = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888);
+        DockButtonArt art = ((ControlBarView) bar.view()).buttonArt();
+        int px = DockButtonArt.iconPx(activity.getResources().getDisplayMetrics().density);
+        int one = px * px * 4;
+        // The stated budget: every cell of the most rows shown at once, each icon at its drawn size.
+        assertEquals(48, DockButtonArt.MAX_APP_BUTTONS);
+        assertEquals(DockButtonArt.MAX_APP_BUTTONS * one, art.budgetBytes());
+
+        // Three App buttons: each held as its own copy at the drawn size, not the store's pixels.
+        DockAct a = DockAct.app("org.example.a");
+        DockAct b = DockAct.app("org.example.b");
+        DockAct c = DockAct.app("org.example.c");
+        showApps(a, b, c);
+        assertEquals(3, art.icons().size());
+        assertEquals(3 * one, art.heldBytes());
+        assertNotSame(artwork, ((BitmapDrawable) art.icon(a)).getBitmap());
+
+        // Room for two: the third is not held and draws its label; what is held stays in budget.
+        art.setBudgetBytes(2 * one);
+        ShadowLooper.idleMainLooper();
+        assertEquals(2, art.icons().size());
+        assertTrue(art.heldBytes() <= art.budgetBytes());
+        assertTrue(art.unfit(c));
+        assertNull(art.icon(c));
+        // The row still draws (the label in place of the icon) without failing.
+        ((ControlBarView) bar.view()).draw(new android.graphics.Canvas(
+            Bitmap.createBitmap(388, 400, Bitmap.Config.ARGB_8888)));
+
+        // A held icon goes: the one that did not fit takes its room.
+        showApps(b, c);
+        assertEquals(2, art.icons().size());
+        assertTrue(!art.unfit(c));
+        assertNotNull(art.icon(c));
+        assertTrue(art.heldBytes() <= art.budgetBytes());
+    }
+
+    /** Home's shipped rows and one row of App buttons for {@code apps}. */
+    private void showApps(DockAct... apps) {
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockItem> items = new ArrayList<>();
+        for (int i = 0; i < apps.length; i++) items.add(DockItem.button(DockButton.of(apps[i]), i));
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true, items));
+        bar.onFrontChanged();
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        lay();
+    }
+
+    private Activity activity() {
+        return activity;
     }
 
     private static final class FakeDesktop implements ControlBar.Desktop {

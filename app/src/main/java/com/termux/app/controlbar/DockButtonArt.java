@@ -2,6 +2,9 @@ package com.termux.app.controlbar;
 
 import android.content.ComponentCallbacks2;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
@@ -9,6 +12,9 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLimits;
+import com.termux.app.launcher.icon.DrawablePixels;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,33 +24,44 @@ import java.util.concurrent.Executor;
 
 /**
  * App buttons' icons (ADR 0051): held only for the App buttons the Dock has placed now, so a row
- * not shown (the other keyboard state's, a rail's) keeps no pixels, and given back on a trim. The
- * pixels belong to the launcher's icon store ({@code LauncherIconStore}, its byte budget); what is
- * held here is an own drawable over the store's artwork (its bounds and alpha are the Dock's), and
- * dropping it leaves the store's budget the only owner.
+ * not shown (the other keyboard state's, a rail's) keeps no pixels, and given back on a trim.
  *
- * <p>An icon the store holds is taken at once; a miss loads on the worker (the pinned apps' art
- * thread) and is published on the main thread, the button drawn without its icon until then.
- * Icons that do not resolve yet (the apps' catalogue not loaded on a cold start) are read again
- * once it has loaded, asked once per set. Once given back on a trim nothing is read again, by a
- * late load, the catalogue or an artwork change, until the Dock is shown ({@link #shown}).</p>
+ * <p>Budget: like the pinned apps' deck ({@code AppDeckArtCache}), the Dock holds its own copy of
+ * each icon, drawn once at the size a button draws it ({@link DockButtonLook#APP_ICON_DP}), and
+ * keeps no reference to the icon store's artwork, so the store's budget bounds the store and this
+ * one bounds the Dock. Each copy is charged by the pixels its bitmap holds; the budget is
+ * {@link #MAX_APP_BUTTONS} such icons ({@link #budgetBytes}): at 3x density 84 x 84 x 4 = 28,224
+ * bytes an icon, 1.35 MB in all. An icon that does not fit is not held: its button draws its label
+ * ({@link #unfit}), and it is tried again once held icons go.</p>
+ *
+ * <p>An icon the store holds is taken at once; a miss loads (and is copied) on the worker (the
+ * pinned apps' art thread) and is published on the main thread, the button drawn without its icon
+ * until then. Icons that do not resolve yet (the apps' catalogue not loaded on a cold start) are
+ * read again once it has loaded, asked once per set. Once given back on a trim nothing is read
+ * again, by a late load, the catalogue or an artwork change, until the Dock is shown
+ * ({@link #shown}).</p>
  */
 final class DockButtonArt {
 
-    /** Where App buttons' icons come from: the launcher's icon store. */
+    /**
+     * Where App buttons' icons come from: the launcher's icon store. An App button names a package
+     * and, optionally, one of its activities ({@code activity} null for the package's default
+     * entry): two launcher activities of one package are two entries, each with its own icon and
+     * name.
+     */
     interface Source {
-        /** The package's launcher icon, loading it on a miss; runs on the worker. Null for none. */
-        @Nullable Drawable icon(@NonNull String packageName);
+        /** The entry's launcher icon, loading it on a miss; runs on the worker. Null for none. */
+        @Nullable Drawable icon(@NonNull String packageName, @Nullable String activity);
 
-        /** The package's icon if the store holds it now, never loading; runs on the main thread. */
+        /** The entry's icon if the store holds it now, never loading; runs on the main thread. */
         @Nullable
-        default Drawable held(@NonNull String packageName) {
+        default Drawable held(@NonNull String packageName, @Nullable String activity) {
             return null;
         }
 
         /** The app's name, as a screen reader says it; null when it is not known. */
         @Nullable
-        default CharSequence label(@NonNull String packageName) {
+        default CharSequence label(@NonNull String packageName, @Nullable String activity) {
             return null;
         }
     }
@@ -54,13 +71,39 @@ final class DockButtonArt {
         void whenLoaded(@NonNull Runnable work);
     }
 
+    /**
+     * The most App buttons a layout shows at once: every cell of the most rows that show together
+     * (rows marked Always count in both states, so the larger state's limit).
+     */
+    static final int MAX_APP_BUTTONS =
+        Math.max(DockLimits.MAX_ROWS_KEYBOARD_DOWN, DockLimits.MAX_ROWS_TYPING) * DockLayout.MAX_CELLS;
+
+    /** The side of one icon's own copy at {@code density}: the size a button draws it, px. */
+    static int iconPx(float density) {
+        return Math.max(1, (int) Math.ceil(DockButtonLook.APP_ICON_DP * (density > 0f ? density : 1f)));
+    }
+
+    /** The budget for icons of side {@code iconPx}: {@link #MAX_APP_BUTTONS} ARGB_8888 copies. */
+    static int budgetBytes(int iconPx) {
+        long bytes = (long) MAX_APP_BUTTONS * iconPx * iconPx * 4L;
+        return bytes > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) bytes;
+    }
+
     @NonNull private final Resources mResources;
+    /** The side of each icon's own copy, px. */
+    private final int mIconPx;
+    /** What the icons held may cost together, bytes. */
+    private int mBudgetBytes;
+    /** What the icons held cost now, bytes ({@code DrawablePixels.heldBytes} of each). */
+    private int mHeldBytes;
+    /** Entries wanted whose icon did not fit the budget: their buttons draw their label. */
+    @NonNull private final List<String> mUnfit = new ArrayList<>();
     @NonNull private final Runnable mChanged;
     @NonNull private Executor mWorker;
     @NonNull private Executor mMain;
     @Nullable private Source mSource;
     @Nullable private Catalogue mCatalogue;
-    /** The packages of the App buttons placed now, in order, no repeats. */
+    /** The App buttons placed now by what they open ({@link #keyOf}), in order, no repeats. */
     @NonNull private final List<String> mWanted = new ArrayList<>();
     /** Scratch for {@link #want}, kept so placing allocates no list. */
     @NonNull private final List<String> mScratch = new ArrayList<>();
@@ -69,7 +112,7 @@ final class DockButtonArt {
     @NonNull private final List<String> mLoading = new ArrayList<>();
     /** The icons were given back on a trim; nothing is read until the Dock is shown. */
     private boolean mReleased;
-    /** The catalogue was asked to tell its load for the packages wanted now. */
+    /** The catalogue was asked to tell its load for the entries wanted now. */
     private boolean mCatalogueAsked;
     /** Bumped by every new set, source, refresh or release: a load for an older one is dropped. */
     private int mGeneration;
@@ -81,6 +124,8 @@ final class DockButtonArt {
     DockButtonArt(@NonNull Resources resources, @NonNull Executor worker, @NonNull Executor main,
                   @NonNull Runnable changed) {
         mResources = resources;
+        mIconPx = iconPx(resources.getDisplayMetrics().density);
+        mBudgetBytes = budgetBytes(mIconPx);
         mWorker = worker;
         mMain = main;
         mChanged = changed;
@@ -92,6 +137,12 @@ final class DockButtonArt {
         mMain = main;
     }
 
+    /** Tests: a smaller budget, to see what does not fit. Icons are read again. */
+    void setBudgetBytes(int bytes) {
+        mBudgetBytes = Math.max(0, bytes);
+        refresh();
+    }
+
     /** Where the icons come from and the catalogue they resolve against; the icons are read again. */
     void setSource(@Nullable Source source, @Nullable Catalogue catalogue) {
         mSource = source;
@@ -100,7 +151,7 @@ final class DockButtonArt {
     }
 
     /**
-     * The App buttons placed now: whether the packages they want differ from those held (or were
+     * The App buttons placed now: whether the entries they want differ from those held (or were
      * given back), so the caller reads them ({@link #resolve}) once it is out of its layout pass.
      */
     boolean want(@NonNull List<DockItem> placed) {
@@ -108,8 +159,8 @@ final class DockButtonArt {
         for (int i = 0; i < placed.size(); i++) {
             DockItem item = placed.get(i);
             if (item.isBlock() || item.button().tap().kind() != DockAct.Kind.APP) continue;
-            String pkg = item.button().tap().packageName();
-            if (!mScratch.contains(pkg)) mScratch.add(pkg);
+            String key = keyOf(item.button().tap());
+            if (!mScratch.contains(key)) mScratch.add(key);
         }
         if (mScratch.equals(mWanted) && !mReleased) return false;
         mWanted.clear();
@@ -125,7 +176,7 @@ final class DockButtonArt {
     }
 
     /**
-     * Reads the icons of the packages wanted: keeps those held, drops those no longer placed,
+     * Reads the icons of the entries wanted: keeps those held, drops those no longer placed,
      * takes those the store holds and loads the rest on the worker. Does nothing while given back.
      */
     void resolve() {
@@ -133,53 +184,67 @@ final class DockButtonArt {
         boolean changed = false;
         java.util.Iterator<Map.Entry<String, Drawable>> held = mIcons.entrySet().iterator();
         while (held.hasNext()) {
-            if (!mWanted.contains(held.next().getKey())) {
+            Map.Entry<String, Drawable> entry = held.next();
+            if (!mWanted.contains(entry.getKey())) {
+                mHeldBytes -= DrawablePixels.heldBytes(entry.getValue());
                 held.remove();
                 changed = true;
             }
         }
+        // Entries that did not fit are tried again once an icon's room is free.
+        for (int i = mUnfit.size() - 1; i >= 0; i--) {
+            if (!mWanted.contains(mUnfit.get(i))) mUnfit.remove(i);
+        }
+        if (!mUnfit.isEmpty() && fits(mLoading.size())) {
+            mUnfit.clear();
+            changed = true;
+        }
         final Source source = mSource;
         List<String> load = null;
-        for (String pkg : mWanted) {
-            if (mIcons.containsKey(pkg) || mLoading.contains(pkg)) continue;
-            Drawable icon = source == null ? null : ownOf(safeHeld(source, pkg));
-            if (icon != null) {
-                mIcons.put(pkg, icon);
+        for (String key : mWanted) {
+            if (mIcons.containsKey(key) || mLoading.contains(key) || mUnfit.contains(key)) continue;
+            int pending = mLoading.size() + (load == null ? 0 : load.size());
+            if (!fits(pending)) {
+                mUnfit.add(key);
                 changed = true;
+                continue;
+            }
+            Drawable icon = source == null ? null : copyOf(safeIcon(source, key, true));
+            if (icon != null) {
+                changed |= hold(key, icon);
             } else if (source != null) {
                 if (load == null) load = new ArrayList<>();
-                load.add(pkg);
+                load.add(key);
             }
         }
         if (load != null) {
             mLoading.addAll(load);
-            final List<String> packages = load;
+            final List<String> keys = load;
             final int generation = mGeneration;
             mWorker.execute(() -> {
-                final Drawable[] icons = new Drawable[packages.size()];
-                for (int i = 0; i < icons.length; i++) icons[i] = safeIcon(source, packages.get(i));
-                mMain.execute(() -> loaded(generation, packages, icons));
+                final Drawable[] icons = new Drawable[keys.size()];
+                for (int i = 0; i < icons.length; i++) icons[i] = copyOf(safeIcon(source, keys.get(i), false));
+                mMain.execute(() -> loaded(generation, keys, icons));
             });
         }
         if (changed) mChanged.run();
     }
 
     /** A load landed on the main thread: kept unless the set, source or release moved on since. */
-    private void loaded(int generation, @NonNull List<String> packages, @NonNull Drawable[] icons) {
+    private void loaded(int generation, @NonNull List<String> keys, @NonNull Drawable[] icons) {
         if (generation != mGeneration || mReleased) return;
         boolean changed = false;
         boolean missing = false;
         for (int i = 0; i < icons.length; i++) {
-            String pkg = packages.get(i);
-            mLoading.remove(pkg);
-            if (!mWanted.contains(pkg) || mIcons.containsKey(pkg)) continue;
-            Drawable icon = ownOf(icons[i]);
+            String key = keys.get(i);
+            mLoading.remove(key);
+            if (!mWanted.contains(key) || mIcons.containsKey(key)) continue;
+            Drawable icon = icons[i];
             if (icon == null) {
                 missing = true;
                 continue;
             }
-            mIcons.put(pkg, icon);
-            changed = true;
+            changed |= hold(key, icon);
         }
         Catalogue catalogue = mCatalogue;
         if (missing && catalogue != null && !mCatalogueAsked) {
@@ -189,10 +254,37 @@ final class DockButtonArt {
         if (changed) mChanged.run();
     }
 
+    /**
+     * Holds {@code icon} for {@code key} when its pixels fit the budget; otherwise the entry is
+     * marked unfit (its button draws its label). Either way what is drawn changed.
+     */
+    private boolean hold(@NonNull String key, @NonNull Drawable icon) {
+        int cost = DrawablePixels.heldBytes(icon);
+        if ((long) mHeldBytes + cost > mBudgetBytes) {
+            if (!mUnfit.contains(key)) mUnfit.add(key);
+            return true;
+        }
+        mIcons.put(key, icon);
+        mHeldBytes += cost;
+        return true;
+    }
+
+    /** Whether one more icon fits beside those held and {@code pending} loading. */
+    private boolean fits(int pending) {
+        long one = (long) mIconPx * mIconPx * 4L;
+        return mHeldBytes + (pending + 1) * one <= mBudgetBytes;
+    }
+
+    private void clearHeld() {
+        mIcons.clear();
+        mUnfit.clear();
+        mHeldBytes = 0;
+    }
+
     /** The artwork changed (an icon pack, an app updated): every icon is read again, unless given back. */
     void refresh() {
-        boolean had = !mIcons.isEmpty();
-        mIcons.clear();
+        boolean had = !mIcons.isEmpty() || !mUnfit.isEmpty();
+        clearHeld();
         mCatalogueAsked = false;
         newGeneration();
         if (had) mChanged.run();
@@ -215,8 +307,8 @@ final class DockButtonArt {
 
     /** Gives every icon back; nothing is read again until {@link #shown}. */
     void release() {
-        boolean had = !mIcons.isEmpty();
-        mIcons.clear();
+        boolean had = !mIcons.isEmpty() || !mUnfit.isEmpty();
+        clearHeld();
         mReleased = true;
         mCatalogueAsked = false;
         newGeneration();
@@ -231,54 +323,98 @@ final class DockButtonArt {
         return true;
     }
 
-    /** The icon held for {@code packageName}; null for none. A map read, for drawing. */
-    @Nullable
-    Drawable icon(@NonNull String packageName) {
-        return mIcons.get(packageName);
+    /**
+     * What an App act opens, as the icons are keyed: its spec, the package or
+     * {@code package/activity}, so two activities of one package hold two icons.
+     */
+    @NonNull
+    static String keyOf(@NonNull DockAct app) {
+        return app.value();
     }
 
-    /** The app's name for {@code packageName} from the source; null when unknown. */
+    /** The icon held for the App act {@code app}; null for none. A map read, for drawing. */
     @Nullable
-    CharSequence label(@NonNull String packageName) {
+    Drawable icon(@NonNull DockAct app) {
+        return mIcons.get(keyOf(app));
+    }
+
+    /** The icon held for {@code key} ({@link #keyOf}); null for none. */
+    @Nullable
+    Drawable icon(@NonNull String key) {
+        return mIcons.get(key);
+    }
+
+    /** The app's name for the App act {@code app} from the source; null when unknown. */
+    @Nullable
+    CharSequence label(@NonNull DockAct app) {
         Source source = mSource;
         if (source == null) return null;
         try {
-            return source.label(packageName);
+            return source.label(app.packageName(), app.activity());
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    /** The icons held now, by package. */
+    /**
+     * Whether the App act {@code app}'s icon did not fit the budget: its button draws its label.
+     * A list read, for drawing.
+     */
+    boolean unfit(@NonNull DockAct app) {
+        return !mUnfit.isEmpty() && mUnfit.contains(keyOf(app));
+    }
+
+    /** What the icons held cost now, bytes. */
+    int heldBytes() {
+        return mHeldBytes;
+    }
+
+    /** What they may cost together, bytes. */
+    int budgetBytes() {
+        return mBudgetBytes;
+    }
+
+    /** The icons held now, by {@link #keyOf}. */
     @NonNull
     Map<String, Drawable> icons() {
         return mIcons;
     }
 
+    /**
+     * The icon for {@code key} ({@link #keyOf}): the one the store holds when {@code heldOnly}
+     * (main thread, no load), else loaded on a miss (the worker).
+     */
     @Nullable
-    private static Drawable safeIcon(@NonNull Source source, @NonNull String pkg) {
+    private static Drawable safeIcon(@NonNull Source source, @NonNull String key, boolean heldOnly) {
         try {
-            return source.icon(pkg);
+            DockAct app = DockAct.app(key);
+            return heldOnly ? source.held(app.packageName(), app.activity())
+                : source.icon(app.packageName(), app.activity());
         } catch (RuntimeException e) {
             // An icon that cannot be read is no icon; the Dock stands.
             return null;
         }
     }
 
+    /**
+     * The Dock's own copy of {@code art}: drawn once into a bitmap of {@link #mIconPx} through a
+     * drawable of its own (the store's bounds are never touched, whatever thread this runs on).
+     * Null for no art, or when it cannot be drawn.
+     */
     @Nullable
-    private static Drawable safeHeld(@NonNull Source source, @NonNull String pkg) {
+    private Drawable copyOf(@Nullable Drawable art) {
+        if (art == null) return null;
         try {
-            return source.held(pkg);
-        } catch (RuntimeException e) {
+            Drawable.ConstantState state = art.getConstantState();
+            if (state == null) return null;
+            Drawable own = state.newDrawable(mResources).mutate();
+            Bitmap bitmap = Bitmap.createBitmap(mIconPx, mIconPx, Bitmap.Config.ARGB_8888);
+            own.setBounds(0, 0, mIconPx, mIconPx);
+            own.draw(new Canvas(bitmap));
+            return new BitmapDrawable(mResources, bitmap);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            // No copy is no icon: the button draws without it.
             return null;
         }
-    }
-
-    /** An own drawable over the store's artwork: its bounds and alpha are the Dock's alone. */
-    @Nullable
-    private Drawable ownOf(@Nullable Drawable icon) {
-        if (icon == null) return null;
-        Drawable.ConstantState state = icon.getConstantState();
-        return state != null ? state.newDrawable(mResources).mutate() : icon;
     }
 }

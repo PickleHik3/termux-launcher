@@ -77,7 +77,9 @@ final class DockButtonDrawer {
             RectF cell = cells.get(i);
             int width = Math.max(1, Math.round(cell.width()));
             Layout legend = null;
-            if (DockButtonLook.face(button) == DockButtonLook.Face.LEGEND) {
+            DockButtonLook.Face face = DockButtonLook.face(button);
+            // An App button's label is laid out too: it stands in for an icon over the budget.
+            if (face == DockButtonLook.Face.LEGEND || face == DockButtonLook.Face.APP_ICON) {
                 String text = DockButtonLook.legend(button);
                 TextPaint paint = paintFor(DockButtonLook.size(button, text));
                 if (!text.isEmpty()) legend = line(text, paint, width, Layout.Alignment.ALIGN_CENTER);
@@ -115,11 +117,12 @@ final class DockButtonDrawer {
      * The button rows as placed: {@code pills} first, then each button in {@code cells} in the
      * state {@code modifiers} gives it ({@link DockAct#MODIFIERS}' order), dimmed when it acts on
      * a window and no window would take it ({@code keyTarget} false); the button at {@code pressed}
-     * (-1 for none) under the finger.
+     * (-1 for none) under the finger. App buttons draw the icon {@code appArt} holds, or their
+     * label when it did not fit its budget.
      */
     void draw(@NonNull Canvas canvas, @NonNull List<DockItem> items, @NonNull List<RectF> cells,
               @NonNull List<RectF> pills, @NonNull DockButtonLook.State[] modifiers, boolean keyTarget,
-              @NonNull Map<String, Drawable> appIcons, int pressed) {
+              @NonNull DockButtonArt appArt, int pressed) {
         if (items.isEmpty()) return;
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         for (RectF pill : pills) {
@@ -149,8 +152,14 @@ final class DockButtonDrawer {
                     break;
                 }
                 case APP_ICON: {
-                    Drawable icon = appIcons.get(button.tap().packageName());
-                    if (icon != null) drawApp(canvas, icon, cell, dimmed);
+                    Drawable icon = appArt.icon(button.tap());
+                    if (icon != null) {
+                        drawApp(canvas, icon, cell, dimmed);
+                    } else if (appArt.unfit(button.tap())) {
+                        // Over the icons' budget: the button reads as its label instead.
+                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left,
+                            cell.centerY(), legendInk, true);
+                    }
                     break;
                 }
                 default:
