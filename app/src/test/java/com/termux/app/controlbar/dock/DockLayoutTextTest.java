@@ -555,6 +555,26 @@ public class DockLayoutTextTest {
     }
 
     @Test
+    public void explicitKeyBypassesDefinedButton() {
+        Map<String, String> lines = lines("bar.button.esc", "type \"exit\" enter, label \"quit\"",
+            "bar.home.row.1", "esc key:esc");
+        for (DockLayoutText.Names names : new DockLayoutText.Names[] {null, NAMES}) {
+            DockLayoutText.Result result = DockLayoutText.parse(lines, null, names);
+            assertTrue(result.problems().toString(), result.ok());
+            List<DockItem> items = result.layouts().of(DockLayoutKind.HOME).itemsOf(0, 0);
+            assertEquals("esc", items.get(0).button().name());
+            assertEquals(DockAct.text("exit", true), items.get(0).button().tap());
+            assertNull(items.get(1).button().name());
+            assertEquals(DockAct.key("esc"), items.get(1).button().tap());
+            Map<String, String> text = DockLayoutText.format(result.layouts(), names);
+            assertEquals("esc key:esc", text.get("bar.home.row.1"));
+            DockLayoutText.Result again = DockLayoutText.parse(text, null, names);
+            assertTrue(again.problems().toString(), again.ok());
+            assertEquals(result.layouts(), again.layouts());
+        }
+    }
+
+    @Test
     public void rejectsTrailingEmptyCellsPastGridWidth() {
         parsed(lines("bar.home.row.1", "a . . . . . . . . ."));
         parsed(lines("bar.home.row.1", ". . . . . . . . . ."));

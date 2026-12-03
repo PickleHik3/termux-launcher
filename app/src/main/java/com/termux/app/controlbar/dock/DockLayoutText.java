@@ -286,7 +286,8 @@ public final class DockLayoutText {
             case KEY:
                 token = act.value();
                 if (!DockAct.isWord(token) || EMPTY_CELL.equals(token) || resolvesBeforeKey(token)) return null;
-                if (names != null && names.isAction(token)) token = KEY_PREFIX + token;
+                // A key whose word is also an action or a defined button is written key:<name>.
+                if ((names != null && names.isAction(token)) || definedNames.contains(token)) token = KEY_PREFIX + token;
                 break;
             case MODIFIER:
                 token = act.value();
