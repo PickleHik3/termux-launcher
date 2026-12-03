@@ -21,4 +21,14 @@ public final class ExtraKeysMoved {
     public static boolean noticeDue(boolean terlDesktopOn, boolean stripWasOn, boolean settled) {
         return terlDesktopOn && stripWasOn && !settled;
     }
+
+    /**
+     * Whether the notice may show now: it is due, on a Home page, after the setup wizard and its
+     * cards, and never beside the Appearance reset card. It is asked on resume, when Home comes
+     * to the front and when the reset card is settled, so a session that begins elsewhere still shows it.
+     */
+    public static boolean mayShowNow(boolean due, boolean onHome, boolean appearanceCardDue,
+                                     boolean setupFirst, boolean cardSheetShowing) {
+        return due && onHome && !appearanceCardDue && !setupFirst && !cardSheetShowing;
+    }
 }

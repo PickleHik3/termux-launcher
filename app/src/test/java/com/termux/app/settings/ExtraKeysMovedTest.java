@@ -38,4 +38,18 @@ public class ExtraKeysMovedTest {
         assertEquals(TermuxActivity.class.getName(), intent.getComponent().getClassName());
         assertTrue(intent.getBooleanExtra(TermuxActivity.EXTRA_EDIT_EXTRA_KEYS, false));
     }
+
+    /** The notice is asked again when Home comes to the front and when the reset card settles. */
+    @Test public void retriesWhenHomeBecomesEligible() {
+        // Resumed on a Workspace: not shown there, shown once Home is in front.
+        assertFalse(ExtraKeysMoved.mayShowNow(true, false, false, false, false));
+        assertTrue(ExtraKeysMoved.mayShowNow(true, true, false, false, false));
+        // Resumed on Home with the Appearance reset card due: waits, then shows once it settles.
+        assertFalse(ExtraKeysMoved.mayShowNow(true, true, true, false, false));
+        assertTrue(ExtraKeysMoved.mayShowNow(true, true, false, false, false));
+        // Never over the wizard or its cards, and never again once settled.
+        assertFalse(ExtraKeysMoved.mayShowNow(true, true, false, true, false));
+        assertFalse(ExtraKeysMoved.mayShowNow(true, true, false, false, true));
+        assertFalse(ExtraKeysMoved.mayShowNow(false, true, false, false, false));
+    }
 }

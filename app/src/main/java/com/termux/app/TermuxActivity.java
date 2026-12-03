@@ -3680,7 +3680,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
         if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
         com.termux.app.setup.AppearanceResetCard.showIfDue(this, mPreferences,
-            this::openAppearanceSurface);
+            this::openAppearanceSurface, this::retryExtraKeysMovedNotice);
+    }
+
+    /** Asks again for the extra-keys notice, after the current event: Home came to the front, or the reset card was settled. */
+    private void retryExtraKeysMovedNotice() {
+        View content = findViewById(android.R.id.content);
+        if (content != null && mPreferences != null
+                && com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences)) {
+            content.post(this::showExtraKeysMovedNoticeIfDue);
+        }
     }
 
     /**
@@ -3689,11 +3698,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void showExtraKeysMovedNoticeIfDue() {
         if (isFinishing() || isDestroyed() || mPreferences == null) return;
-        if (!com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences)) return;
-        if (com.termux.app.setup.AppearanceResetCard.isDue(mPreferences)) return;
-        if (setupWizardComesFirst()) return;
-        if (mSetupWizard != null && mSetupWizard.isCardSheetShowing()) return;
-        if (currentWallPage() != com.termux.app.page.PageKind.HOME) return;
+        if (!com.termux.app.settings.ExtraKeysMoved.mayShowNow(
+                com.termux.app.setup.ExtraKeysMovedCard.isDue(mPreferences),
+                currentWallPage() == com.termux.app.page.PageKind.HOME,
+                com.termux.app.setup.AppearanceResetCard.isDue(mPreferences),
+                setupWizardComesFirst(),
+                mSetupWizard != null && mSetupWizard.isCardSheetShowing())) return;
         com.termux.app.setup.ExtraKeysMovedCard.showIfDue(this, mPreferences, this::openDockEditor);
     }
 
@@ -31677,6 +31687,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         mSettledWallPage = page;
         settlePlaceChrome(page);
+        if (page == com.termux.app.page.PageKind.HOME) retryExtraKeysMovedNotice();
         restoreInAppKeyboardTypingClaim();
         com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight flight = flights == null
             ? com.termux.app.terminal.extrakeys.HomePillFlightPlan.Flight.NONE
