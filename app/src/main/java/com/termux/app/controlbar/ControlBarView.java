@@ -1098,9 +1098,21 @@ public final class ControlBarView extends View {
         if (weatherMoved && !mReadingFit.weather && !Float.isNaN(mReadingPlacedPx)) place();
         // Placed again once when the pill's length moved: the temperature's text, or a reading
         // switched off or back on (Calm's line holds only the readings that are on).
-        if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) place();
+        // The set of readings on changing is room to decide again whatever the width says: the old fit
+        // mask or the pill's minimum can hide the change (RAM off lets the battery in).
+        int shape = (glyphs.cpuOn() ? 1 : 0) | (glyphs.ramOn() ? 2 : 0) | (glyphs.batteryOn() ? 4 : 0);
+        boolean shapeMoved = shape != mReadingShape;
+        mReadingShape = shape;
+        if (shapeMoved && !Float.isNaN(mReadingPlacedPx)) {
+            place();
+        } else if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) {
+            place();
+        }
         invalidate();
     }
+
+    /** Which readings were on when the grid was last placed: bits of cpu, ram, battery; -1 before any. */
+    private int mReadingShape = -1;
 
     /**
      * Whether the indicators want their values beside them (#493). A wish: the bar places again and

@@ -107,6 +107,28 @@ public class ControlBarReadingFitTest {
         assertFalse(heard.toString(), heard.contains(ReadingKind.WEATHER.name()));
     }
 
+    /** Memory switched off leaves room: the battery a narrow span had dropped is a target again. */
+    @Test public void disablingRamRestoresBattery() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(42, 60, 80, false, "");
+        glyphs.setShape(true, true, true, false);
+        show(0, 4, glyphs);
+        RectF pill = view.zoneBounds(ControlBarRows.Zone.READING);
+        heard.clear();
+        tap(pill.right - 1f, pill.centerY());
+        String before = heard.toString();
+
+        glyphs.setShape(true, false, true, false);
+        view.setReadingGlyphs(glyphs);
+        lay();
+        pill = view.zoneBounds(ControlBarRows.Zone.READING);
+        assertTrue("the pill stays in its span", pill.right <= cellFrom(4) + 0.5f);
+        heard.clear();
+        tap(pill.right - 1f, pill.centerY());
+        assertTrue("the battery is a target with memory off (was " + before + "): " + heard,
+            heard.contains(ReadingKind.BATTERY.name()));
+    }
+
     /** The first temperature after the grid was placed refits it: the weather shows where it fits. */
     @Test public void weatherArrivesAfterPlacement() {
         ReadingGlyphs glyphs = new ReadingGlyphs();
