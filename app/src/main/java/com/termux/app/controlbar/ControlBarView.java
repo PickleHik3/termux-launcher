@@ -1305,8 +1305,8 @@ public final class ControlBarView extends View {
     /**
      * Places a changed layout on its grid (ADR 0051, {@link DockPlacement.Case#CHANGED}): every row
      * shown, top to bottom from the card's padding, each at the height {@link DockButtonRows}
-     * gives it; buttons at their cells as button rows place them, and the blocks this slice
-     * carries at their span (Home's place chip, the readings). The rows' band is where buttons
+     * gives it; buttons at their cells as button rows place them (a tool's button as the tool's
+     * own cell), and the blocks this slice carries at their span (Home's place chip, the readings). The rows' band is where buttons
      * take a press; a press beside them falls through to the blocks.
      */
     private void placeGrid(@NonNull ControlBarRows rows, int width) {
@@ -1324,7 +1324,20 @@ public final class ControlBarView extends View {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
             float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
             // Page 1 only, as the button rows: a layout's other pages are not shown yet.
+            int placed = mButtonItems.size();
             mButtonRows.place(row, 0, left, right, y, bottom, gap, mButtonItems, mButtonCells, mButtonPills);
+            // A tool's button is the tool itself, with every gesture it has (Search's slide up to
+            // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
+            for (int k = placed; k < mButtonItems.size(); ) {
+                ControlBarTool tool = DockButtonLook.toolOf(mButtonItems.get(k).button().tap());
+                if (tool == null) {
+                    k++;
+                    continue;
+                }
+                mToolCells.add(mButtonCells.remove(k));
+                mToolOrder.add(tool);
+                mButtonItems.remove(k);
+            }
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);

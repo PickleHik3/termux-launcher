@@ -121,9 +121,10 @@ public class ControlBarGridPlacementTest {
         float density = activity.getResources().getDisplayMetrics().density;
         // Status (44), keys (44), apps (68) inside the padding: the room is the grid's.
         assertEquals(8 + 44 + 44 + 68, bar.layoutDp(false), 0f);
-        // Esc and Tab, then the apps row's Navigation and Search (buttons on the grid in this slice).
-        assertEquals(4, view.mButtonItems.size());
+        // Esc and Tab are buttons; the apps row's Navigation and Search are the tools' own cells.
+        assertEquals(2, view.mButtonItems.size());
         assertEquals("esc", view.mButtonItems.get(0).button().tap().value());
+        assertTrue(view.zoneBounds(ControlBarRows.Zone.SEARCH).top >= (4 + 44 + 44) * density - 1f);
         RectF esc = view.mButtonCells.get(0);
         // The key row is the second row: under the status row's 44 dp, after the 4 dp padding.
         assertEquals((4 + 44) * density, esc.top, 1f);
@@ -131,6 +132,24 @@ public class ControlBarGridPlacementTest {
         touch(MotionEvent.ACTION_DOWN, esc.centerX(), esc.centerY());
         touch(MotionEvent.ACTION_UP, esc.centerX(), esc.centerY());
         assertEquals(Collections.singletonList("key ESC"), sent);
+    }
+
+    @Test
+    public void searchMovedIntoAKeyRowIsTheSearchTool() {
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
+        items.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 1));
+        show(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true, items)));
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        assertEquals(1, view.mButtonItems.size());
+        RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
+        assertFalse(search.isEmpty());
+        // Beside Esc, in the same row: the second cell.
+        assertEquals(view.mButtonCells.get(0).right, search.left, 1f);
+        touch(MotionEvent.ACTION_DOWN, search.centerX(), search.centerY());
+        touch(MotionEvent.ACTION_UP, search.centerX(), search.centerY());
+        assertEquals(Collections.singletonList("search"), heard);
+        assertTrue(sent.isEmpty());
     }
 
     @Test
