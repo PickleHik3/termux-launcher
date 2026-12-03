@@ -1664,8 +1664,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         int before = currentLevel();
         boolean closed = false;
-        for (long id : result.gone) closed |= mStack.close(id);
-        if (closed && currentLevel() != before) placeChanged();
+        TilingWorkspace frontBefore = isWorkspaceInFront() ? mStack.workspace(before) : null;
+        for (long id : result.gone) closed |= mStack.close(id, landingOnClose(id));
+        boolean otherFront = frontBefore != null && mStack.workspace(currentLevel()) != frontBefore;
+        if (closed && (currentLevel() != before || otherFront)) placeChanged();
         else focusChanged();
         Logger.logInfo(LOG_TAG, "Linux windows back: " + result.returned.size() + " returned, "
             + result.gone.size() + " gone, " + result.unclaimed.size() + " new");
@@ -3284,6 +3286,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         int liveCentre = liveCentre();
         // The view slides between the Workspaces with windows: the empty one waiting at the end is out of reach.
         mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount());
+        TilingWorkspace one = mStack.workspace(1);
+        mView.setWorkspaceOneEmpty(one != null && one.isEmpty());
         // Live window residency: the places that hold views are the centre's ring with its band
         // and dwell, worked out here, at a render, never per frame.
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));

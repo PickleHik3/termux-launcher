@@ -1580,6 +1580,100 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(1), desktop.stack().current());
     }
 
+    /** The add-terminal button is on Workspace 1's page, visible, or not. */
+    private boolean newTerminalShown(@NonNull TilingDesktop desktop) {
+        String label = activity.getString(com.termux.R.string.tiling_new_terminal);
+        java.util.ArrayDeque<View> queue = new java.util.ArrayDeque<>();
+        queue.add(desktop.view());
+        while (!queue.isEmpty()) {
+            View v = queue.poll();
+            if (v instanceof android.widget.TextView && label.contentEquals(((android.widget.TextView) v).getText())
+                && v.getVisibility() == View.VISIBLE) return true;
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) queue.add(g.getChildAt(i));
+            }
+        }
+        return false;
+    }
+
+    @Test public void aWorkspaceOneHoldingOnlyAFloatOrOnlyAMinimisedWindowShowsNoAddButton() throws Exception {
+        TilingStack floats = TilingStack.empty(1);
+        floats.openIn(Place.workspace(1), WindowSpec.shell(null), true);
+        floats.openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        floats.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(floats, new HashMap<>()));
+        TilingDesktop desktop = start();
+        idle();
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertFalse("a Float is a window", newTerminalShown(desktop));
+        desktop.onPause();
+        restartActivity(desktop);
+
+        TilingStack minimised = TilingStack.empty(1);
+        long hidden = minimised.openIn(Place.workspace(1), WindowSpec.shell(null), false);
+        minimised.openIn(Place.workspace(2), WindowSpec.shell(null), false);
+        minimised.setMinimised(hidden, true);
+        minimised.goTo(Place.workspace(1));
+        store.save(TilingDesktopStore.encode(minimised, new HashMap<>()));
+        TilingDesktop second = start();
+        idle();
+        assertEquals(Place.workspace(1), second.stack().current());
+        assertFalse("a minimised window is a window", newTerminalShown(second));
+    }
+
+    /** A saved Linux window that never comes back closes by the same landing as any close: the bay last visited. */
+    @Test public void aLinuxWindowThatNeverComesBackLandsOnTheBayVisitedLast() {
+        TilingDesktop first = start();
+        first.run(TilingInput.Command.DOWN);
+        assertTrue(first.setAutoTile(1, false));
+        long a = first.stack().focusedWindowId();
+        first.linuxWindowOpened(70, "firefox", null, false);
+        long linux = first.windowOfLinux(70);
+        first.run(TilingInput.Command.NEW_TERMINAL);
+        long c = first.stack().focusedWindowId();
+        first.onPause();
+        restartActivity(first);
+
+        TilingDesktop second = start();
+        second.focusWindow(c);
+        second.focusWindow(a);
+        second.focusWindow(linux);
+        idle();
+        second.linuxReplayEnded();
+        idle();
+
+        assertNull(second.stack().window(linux));
+        assertEquals("the bay visited last, not the stack's neighbour", a, second.stack().focusedWindowId());
+    }
+
+    /** The front Workspace goes and another takes its number: the place change is told, as for a close. */
+    @Test public void aReplayCleanupThatChangesTheFrontWorkspaceAtTheSameNumberTellsThePlaceChange() {
+        TilingDesktop first = start();
+        first.run(TilingInput.Command.DOWN);
+        first.linuxWindowOpened(70, "firefox", null, false);
+        first.run(TilingInput.Command.NEW_TERMINAL);
+        assertTrue(first.onTool("window.send.2"));
+        first.closeShellWindowNow(first.stack().workspace(1).windows().get(0).id());
+        assertTrue(first.goTo(Place.workspace(1)));
+        long linux = first.windowOfLinux(70);
+        assertEquals(1, first.stack().workspace(1).windows().size());
+        first.onPause();
+        restartActivity(first);
+
+        TilingDesktop second = start();
+        idle();
+        second.setCommitListener(host.commits::add);
+        int commits = host.commits.size();
+        second.linuxReplayEnded();
+        idle();
+
+        assertNull(second.stack().window(linux));
+        assertEquals(Place.workspace(1), second.stack().current());
+        assertEquals(1, second.stack().workspace(1).windows().size());
+        assertTrue("the front changed though its number did not", host.commits.size() > commits);
+    }
+
     /** A parked window's shell that ends closes its window, as a shown one's does. */
     @Test public void aParkedShellThatEndsClosesItsWindow() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, null);

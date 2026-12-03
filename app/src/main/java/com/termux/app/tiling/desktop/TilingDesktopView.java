@@ -2067,6 +2067,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mLastLevel = Math.max(first, last);
     }
 
+    private boolean mWorkspaceOneEmpty;
+
+    /** Whether Workspace 1 holds no window of any kind (tiles, Floats, minimised): only then its page offers the add button. */
+    void setWorkspaceOneEmpty(boolean empty) {
+        mWorkspaceOneEmpty = empty;
+    }
+
     /**
      * The lowest level the view slides to: the last Workspace with windows, and for a carried
      * window the empty one waiting below it, where a drop starts a new Workspace.
@@ -3072,7 +3079,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     post(TilingDesktopView.this::notifyRest);
                 }
             }
-            showNewTerminal(TilingLivePolicy.showsNewTerminal(mLevel, layout.placements.isEmpty()));
+            showNewTerminal(TilingLivePolicy.showsNewTerminal(mLevel,
+                mWorkspaceOneEmpty && layout.placements.isEmpty()));
             return dropped;
         }
 
