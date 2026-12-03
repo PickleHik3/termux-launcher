@@ -18,9 +18,7 @@ public enum DockBlock {
     /** The window marks (a dot per Home page on Home). */
     MARKS("marks", 2),
     /** The readings. */
-    READINGS("readings", 2),
-    /** The search field. */
-    SEARCH_FIELD("search_field", 3);
+    READINGS("readings", 2);
 
     private final String mId;
     private final int mMinCells;

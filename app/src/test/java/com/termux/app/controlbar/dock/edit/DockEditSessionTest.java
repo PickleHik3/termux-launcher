@@ -28,13 +28,21 @@ public class DockEditSessionTest {
     private final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
     private final List<DockLayouts> saved = new ArrayList<>();
     private boolean refuse;
+    private DockLayouts live = shipped;
 
     private final DockEditSession.Sink sink = new DockEditSession.Sink() {
         @Override
         public boolean save(@NonNull DockLayouts layouts) {
             if (refuse) return false;
             saved.add(layouts);
+            live = layouts;
             return true;
+        }
+
+        @NonNull
+        @Override
+        public DockLayouts live() {
+            return live;
         }
     };
 
@@ -167,5 +175,41 @@ public class DockEditSessionTest {
         assertEquals(2, session.changes());
         assertNull(session.undo());
         assertTrue(session.dirty());
+    }
+
+    @Test
+    public void aStoreChangedElsewhereIsTakenNotOverwritten() {
+        DockEditSession session = session();
+        assertNull(session.apply(addKey(session, "esc")));
+        int writes = saved.size();
+        // The shipped Home changes (a setting moved) while the editor is open.
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
+        DockLayouts changed = live;
+        String message = session.undo();
+        assertEquals("The Dock was changed elsewhere. The editor now shows it.", message);
+        assertEquals(changed, session.current());
+        assertEquals(writes, saved.size());
+        assertEquals(0, session.changes());
+        assertFalse(session.canUndo());
+        assertFalse(session.dirty());
+        assertEquals(changed, session.start());
+        // An ordinary edit after that works and keeps the live Home.
+        assertNull(session.apply(addKey(session, "tab")));
+        assertEquals(1, session.changes());
+        assertEquals(changed.of(DockLayoutKind.HOME), saved.get(saved.size() - 1).of(DockLayoutKind.HOME));
+    }
+
+    @Test
+    public void applyAndRevertAlsoNoticeAChangedStore() {
+        DockEditSession session = session();
+        session.apply(addKey(session, "esc"));
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
+        int writes = saved.size();
+        assertNotNull(session.apply(addKey(session, "tab")));
+        assertEquals(writes, saved.size());
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(51));
+        assertNotNull(session.revert());
+        assertEquals(writes, saved.size());
+        assertEquals(live, session.current());
     }
 }

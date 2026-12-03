@@ -201,9 +201,31 @@ public class DockEditTest {
     }
 
     @Test
-    public void removingTheLastItemOfAPageRemovesThePageOfAManyPageRow() {
+    public void removingTheLastItemOfAPageKeepsTheEmptyPage() {
         DockLayouts next = ok(DockEdit.remove(base(), T, spot(1, 1, 0)));
-        assertEquals(1, term(next).rows().get(1).pages().size());
+        assertEquals(2, term(next).rows().get(1).pages().size());
+        assertTrue(items(next, 1, 1).isEmpty());
+    }
+
+    @Test
+    public void removingLastItemKeepsLaterPagesAligned() {
+        DockRow a = new DockRow(Arrays.asList(Arrays.asList(key("esc", 0)), Arrays.asList(key("tab", 0)),
+            Arrays.asList(key("up", 0))), DockRow.Show.ALWAYS, false);
+        DockRow b = new DockRow(Arrays.asList(Arrays.asList(key("left", 0)), Arrays.asList(key("right", 0)),
+            Arrays.asList(key("down", 0))), DockRow.Show.ALWAYS, false);
+        DockLayouts layouts = DockLayouts.linked(layout(DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)))), layout(a, b));
+        DockLayouts next = ok(DockEdit.remove(layouts, T, spot(0, 1, 0)));
+        assertEquals(3, term(next).rows().get(0).pages().size());
+        assertTrue(items(next, 0, 1).isEmpty());
+        assertEquals(items(layouts, 0, 2), items(next, 0, 2));
+        assertEquals(term(layouts).rows().get(1), term(next).rows().get(1));
+    }
+
+    @Test
+    public void rejectsNonRoundTrippableAppSpec() {
+        refused(DockEdit.add(base(), T, 0, 0, DockButton.of(DockAct.app("org.example.app\u0000"))));
+        refused(DockEdit.add(base(), T, 0, 0, DockButton.of(DockAct.key("a\u0000"))));
     }
 
     @Test
@@ -633,7 +655,7 @@ public class DockEditTest {
         layouts = ok(DockEdit.addRow(layouts, DockLayoutKind.HOME, 0, DockRow.Show.TYPING));
         layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 0, DockButton.of(DockAct.key("esc"))));
         layouts = ok(DockEdit.addPage(layouts, DockLayoutKind.HOME, 1));
-        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 1, DockBlock.SEARCH_FIELD));
+        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 1, DockButton.of(DockAct.key("tab"))));
         layouts = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, spot(1, 1, 0), 0, 6));
         layouts = ok(DockEdit.moveRow(layouts, DockLayoutKind.HOME, 1, 0));
         assertEquals(4, layouts.of(DockLayoutKind.HOME).rows().size());

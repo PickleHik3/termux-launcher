@@ -187,12 +187,6 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         List<DockItem> next = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         next.remove(at);
-        DockRow row = layout.rows().get(spot.row);
-        if (next.isEmpty() && row.pages().size() > 1) {
-            List<List<DockItem>> pages = new ArrayList<>(row.pages());
-            pages.remove(spot.page);
-            return finish(layouts, kind, setRow(layout, spot.row, new DockRow(pages, row.show(), row.everyPage())), null);
-        }
         return finish(layouts, kind, setPage(layout, spot.row, spot.page, next), null);
     }
 
@@ -547,7 +541,7 @@ public final class DockEdit {
             case PLACE: return "place chip";
             case MARKS: return "marks";
             case READINGS: return "readings";
-            default: return "search field";
+            default: return "block";
         }
     }
 

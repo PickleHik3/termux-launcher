@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.terminal.io.ExtraKeyEligibility;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -29,6 +30,12 @@ public final class DockNames implements DockLayoutText.Names {
         if (PASTE.equals(name) || SCROLL.equals(name)) return true;
         if (name.codePointCount(0, name.length()) == 1) return true;
         return ExtraKeysConstants.PRIMARY_KEY_CODES_FOR_STRINGS.containsKey(name.toUpperCase(Locale.ROOT));
+    }
+
+    /** The ids of every launcher action {@link #isAction} accepts, in a stable (sorted) order. */
+    @NonNull
+    public List<String> actionIds() {
+        return ExtraKeyEligibility.toolNames();
     }
 
     @Override

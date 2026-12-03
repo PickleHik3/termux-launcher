@@ -118,4 +118,27 @@ public class DockPlacementCaseTest {
         assertEquals(0f, ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS,
             ControlBarPlacement.Place.HOME, true, true, 0f, empty.layoutDp(false)), 0f);
     }
+
+    @Test
+    public void hiddenInterleavedRowKeepsTheFixedPlacement() {
+        DockLayout home = DockLayoutDefaults.home(true, false, true);
+        // A typing row between the apps row and the A–Z strip.
+        DockLayout between = with(home, 2, keys(DockRow.Show.TYPING, "f1"));
+        assertEquals(DockPlacement.Case.UNCHANGED, DockPlacement.caseOf(between, home, false));
+        assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(between, home, true));
+        DockButtonRows rows = DockButtonRows.of(between, home);
+        assertTrue(rows.above(false).isEmpty());
+        assertTrue(rows.below(false).isEmpty());
+        assertTrue(Float.isNaN(rows.layoutDp(false)));
+
+        // A typing row between the status row (keyboard down only) and the apps: above the apps
+        // while typing, hidden with the keyboard down.
+        DockRow typingKeys = keys(DockRow.Show.TYPING, "esc");
+        DockLayout overApps = with(home, 1, typingKeys);
+        assertEquals(DockPlacement.Case.UNCHANGED, DockPlacement.caseOf(overApps, home, false));
+        assertEquals(DockPlacement.Case.UNCHANGED, DockPlacement.caseOf(overApps, home, true));
+        DockButtonRows over = DockButtonRows.of(overApps, home);
+        assertEquals(Collections.singletonList(typingKeys), over.above(true));
+        assertTrue(over.below(true).isEmpty());
+    }
 }

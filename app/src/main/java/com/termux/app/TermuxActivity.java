@@ -19598,10 +19598,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * rail the letters stay a row of the stack.
      */
     private boolean terlAzJoinsBar() {
-        // The joined row exists only with the bar (installAzJoinedRow).
+        // The joined row exists only with the bar (installAzJoinedRow). A Home Dock layout on its
+        // grid places the letters itself (ADR 0051), whatever home.az_edge says; the bar shows
+        // them exactly where the layout shows its A–Z row.
         return mPreferences != null && mAzJoinedRowView != null
-            && com.termux.app.place.TerlHomeAz.edgeOf(mPreferences.getTerlHomeAzEdge())
-                == PlaceLayout.Edge.BOTTOM
+            && ((mControlBar != null && mControlBar.azFollowsGrid())
+                || com.termux.app.place.TerlHomeAz.edgeOf(mPreferences.getTerlHomeAzEdge())
+                    == PlaceLayout.Edge.BOTTOM)
             // The bar is a rail in landscape (ControlBarForm.of); read from the orientation, which
             // the arrangement is resolved for, not from the bar's form, which a rotation sets later.
             && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
@@ -19629,6 +19632,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.addView(row, host.indexOfChild(bottomStack), params);
         mAzJoinedRowView = row;
         mControlBar.setAzRow(row);
+        // Home's letters move between the A–Z setting and the Dock layout's grid: the arrangement,
+        // which reads terlAzJoinsBar, is resolved again.
+        mControlBar.setAzOwnerListener(() -> {
+            mHomeArrangement = null;
+            syncPlaceLayout();
+            if (mChrome != null) mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
+        });
         // The arrangement was read before the row existed; Home's is read again with it.
         mHomeArrangement = null;
     }

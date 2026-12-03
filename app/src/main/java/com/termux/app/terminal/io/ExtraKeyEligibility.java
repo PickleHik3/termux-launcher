@@ -96,6 +96,7 @@ public final class ExtraKeyEligibility {
 
     private static final Map<String, Band> ROW_KEYS;
     private static final Map<String, Band> TOOLS;
+    private static final List<String> TOOL_NAMES;
 
     static {
         Map<String, Band> rowKeys = new HashMap<>();
@@ -280,6 +281,9 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_DEVICE_RESTART_BOOTLOADER, Band.LAUNCHER);
 
         TOOLS = Collections.unmodifiableMap(tools);
+        List<String> names = new java.util.ArrayList<>(tools.keySet());
+        Collections.sort(names);
+        TOOL_NAMES = Collections.unmodifiableList(names);
     }
 
     /**
@@ -389,6 +393,12 @@ public final class ExtraKeyEligibility {
             }
         }
         return null;
+    }
+
+    /** The names of every tool the classification answers for, sorted, for lists that offer them. */
+    @NonNull
+    public static List<String> toolNames() {
+        return TOOL_NAMES;
     }
 
     /** Whether the classification has an explicit answer for a tool, for the coverage test. */

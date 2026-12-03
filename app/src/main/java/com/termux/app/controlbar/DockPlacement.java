@@ -52,15 +52,17 @@ final class DockPlacement {
         }
         if (!shows) return Case.EMPTY;
         if (shipped == null) return Case.UNCHANGED;
-        // The derived rows, empty ones aside (they draw nothing either way).
+        // The derived rows shown in this state, empty ones aside (they draw nothing either way). A
+        // row hidden in this state takes no place, so it neither changes the rows compared nor
+        // parts them.
         List<DockRow> derived = new ArrayList<>();
-        for (DockRow row : shipped.rows()) if (hasItems(row)) derived.add(row);
+        for (DockRow row : shipped.rows()) if (row.shows(typing) && hasItems(row)) derived.add(row);
         List<DockRow> fixed = new ArrayList<>();
         int first = -1;
         int last = -1;
         int index = 0;
         for (DockRow row : layout.rows()) {
-            if (!hasItems(row)) continue;
+            if (!row.shows(typing) || !hasItems(row)) continue;
             if (!DockButtonRows.isButtonRow(row, shipped)) {
                 fixed.add(row);
                 if (first < 0) first = index;

@@ -24,6 +24,9 @@ public class DockLayoutSinkTest {
     private final Map<String, String> file = new LinkedHashMap<>();
     private final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
 
+    private DockLayouts shippedNow = shipped;
+    private DockLayoutStore store;
+
     private DockLayoutSink sink() {
         DockLayoutStore.Storage storage = new DockLayoutStore.Storage() {
             @Override public Map<String, String> read() { return new LinkedHashMap<>(file); }
@@ -32,7 +35,8 @@ public class DockLayoutSinkTest {
                 file.putAll(lines);
             }
         };
-        return new DockLayoutSink(new DockLayoutStore(storage, () -> shipped, Runnable::run));
+        store = new DockLayoutStore(storage, () -> shippedNow, Runnable::run);
+        return new DockLayoutSink(store);
     }
 
     @Test
@@ -53,5 +57,21 @@ public class DockLayoutSinkTest {
         assertNotNull(sink.lastRefusal());
         assertEquals("The cells across must be from 6 to 12.", sink.lastRefusal());
         assertTrue(file.isEmpty());
+    }
+
+    @Test
+    public void liveFollowsAShippedLayoutThatChangesAfterAnEdit() {
+        DockLayoutSink sink = sink();
+        DockEditSession session = new DockEditSession(sink.live(), shipped, sink);
+        assertNull(session.apply(DockEdit.setRowHeight(session.current(), DockLayoutKind.TERMINAL, 50)));
+        int lines = file.size();
+        shippedNow = shipped.with(DockLayoutKind.HOME, shipped.of(DockLayoutKind.HOME).withRowHeightDp(52));
+        store.refresh();
+        assertEquals(shippedNow.of(DockLayoutKind.HOME), sink.live().of(DockLayoutKind.HOME));
+        assertNotNull(session.undo());
+        assertEquals(0, session.changes());
+        assertEquals(shippedNow.of(DockLayoutKind.HOME), sink.live().of(DockLayoutKind.HOME));
+        assertEquals(50, sink.live().of(DockLayoutKind.TERMINAL).rowHeightDp());
+        assertEquals(lines, file.size());
     }
 }

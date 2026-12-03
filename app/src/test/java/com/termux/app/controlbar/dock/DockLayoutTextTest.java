@@ -121,8 +121,7 @@ public class DockLayoutTextTest {
         List<DockItem> first = new ArrayList<>(Arrays.asList(
             DockItem.block(DockBlock.PLACE, 0, 2, 0),
             DockItem.block(DockBlock.MARKS, 2, 2, 1),
-            DockItem.block(DockBlock.READINGS, 4, 2, 1),
-            DockItem.block(DockBlock.SEARCH_FIELD, 7, 3, 0)));
+            DockItem.block(DockBlock.READINGS, 4, 2, 1)));
         DockRow top = new DockRow(Collections.singletonList(first), DockRow.Show.ALWAYS, true);
         List<DockItem> keys = Arrays.asList(
             DockTestKit.key("esc", 0), DockTestKit.key("tab", 1), DockTestKit.key("ctrl+c", 2),

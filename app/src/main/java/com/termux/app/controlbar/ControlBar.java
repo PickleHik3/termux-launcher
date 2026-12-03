@@ -799,6 +799,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The place as last told: a change of place is a change of thickness, which the layout hears. */
     private ControlBarPlacement.Place mPlaceSeen = ControlBarPlacement.Place.HOME;
     @Nullable private Runnable mAzRowListener;
+    /** {@link #azFollowsGrid} as last told, and who hears it change. */
+    private boolean mAzFollowsGridSeen;
+    @Nullable private Runnable mAzOwnerListener;
 
     /**
      * The view the letters are drawn and scrubbed in while they are a row of the bar's card: the
@@ -887,11 +890,25 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * ({@link ControlBarPlacement#carriesAzRow}).
      */
     public boolean azRowAsked() {
-        if (mAzRow == null || !mAzRowWanted || !homeInFront()) return false;
-        // A layout on its grid carries the letters only where it holds them; an empty one none.
-        DockPlacement.Case placement = mView.placement();
-        return placement == DockPlacement.Case.UNCHANGED
-            || mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ);
+        if (mAzRow == null || !homeInFront()) return false;
+        // The A–Z setting asks for the fixed rows' letters only; a layout on its grid carries them
+        // exactly where it shows its A–Z row, whatever the setting says; an empty one none.
+        if (!azFollowsGrid()) return mAzRowWanted;
+        return mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ);
+    }
+
+    /**
+     * Whether Home's letters follow the Dock layout's grid rather than the A–Z setting: Home is in
+     * front and its layout is not placed on the fixed rows. The activity then joins the letters to
+     * the bar and stands the setting's own bars aside ({@link #setAzOwnerListener}).
+     */
+    public boolean azFollowsGrid() {
+        return homeInFront() && mView.placement() != DockPlacement.Case.UNCHANGED;
+    }
+
+    /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */
+    public void setAzOwnerListener(@Nullable Runnable listener) {
+        mAzOwnerListener = listener;
     }
 
     /** Whether the letters' row is a row of the card now: asked, and the bar a row, not a rail. */
@@ -912,6 +929,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (row.getVisibility() != visibility) row.setVisibility(visibility);
             float ty = mView.getTranslationY();
             if (row.getTranslationY() != ty) row.setTranslationY(ty);
+        }
+        boolean follows = azFollowsGrid();
+        if (follows != mAzFollowsGridSeen) {
+            mAzFollowsGridSeen = follows;
+            Runnable owner = mAzOwnerListener;
+            // After this pass: the activity resolves Home's arrangement again.
+            if (owner != null) mView.post(owner);
         }
         boolean asked = azRowAsked();
         // Before the first front is read there is no place to be thick for.
@@ -1071,6 +1095,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Another terminal may hold the focus now: a press under way never types into it.
         mView.cancelButtonPress();
         syncKeyTarget();
+    }
+
+    @Override
+    public void onDockPage(int page) {
+        sDockPages[mDockKind.ordinal()] = page;
     }
 
     @Override
@@ -1236,10 +1265,64 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             layout = null;
         }
         DockButtonRows rows = DockButtonRows.of(layout, shipped);
-        if (rows.equals(mView.buttonRows())) return;
-        // The App buttons' icons follow what the view places (DockButtonArt).
-        mView.setButtonRows(rows);
-        syncAzRow();
+        // The kind's kept page, unless the layout no longer has it (then its first, kept so).
+        int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
+        sDockPages[mDockKind.ordinal()] = page;
+        if (!rows.equals(mView.buttonRows())) {
+            // The App buttons' icons follow what the view places (DockButtonArt).
+            mView.setButtonRows(rows);
+            syncAzRow();
+        }
+        mView.setDockPage(page);
+    }
+
+    // ---- the Dock's pages (ADR 0051) -------------------------------------------------------------
+
+    /**
+     * The page in front of each layout kind's turning rows (0-based), kept while the process lives:
+     * the Dock comes back on the page it was left on, unless that page is gone.
+     */
+    private static final int[] sDockPages = new int[DockLayoutKind.values().length];
+
+    /** Forgets every kept page, for tests. */
+    static void resetDockPages() {
+        java.util.Arrays.fill(sDockPages, 0);
+    }
+
+    /** The page in front of {@code kind}'s turning rows (0-based). */
+    public int dockPage(@NonNull DockLayoutKind kind) {
+        return DockPages.pageOf(sDockPages[kind.ordinal()], dockPageCount(kind));
+    }
+
+    /** How many pages {@code kind}'s layout turns through; 1 with no layout. */
+    public int dockPageCount(@NonNull DockLayoutKind kind) {
+        return DockPages.pageCount(dockLayout(kind));
+    }
+
+    /** How many pages row {@code row} of {@code kind}'s layout has ({@link DockRow#pageCount}); 0 for no such row. */
+    public int dockRowPageCount(@NonNull DockLayoutKind kind, int row) {
+        DockLayout layout = dockLayout(kind);
+        if (layout == null || row < 0 || row >= layout.rows().size()) return 0;
+        return layout.rows().get(row).pageCount();
+    }
+
+    /**
+     * Brings page {@code page} (0-based) of {@code kind}'s turning rows in front: at once when that
+     * layout is in front, else when it next is. A page the layout does not have is its first.
+     */
+    public void setDockPage(@NonNull DockLayoutKind kind, int page) {
+        sDockPages[kind.ordinal()] = DockPages.pageOf(page, dockPageCount(kind));
+        if (kind == mDockKind) mView.setDockPage(sDockPages[kind.ordinal()]);
+    }
+
+    @Nullable
+    private DockLayout dockLayout(@NonNull DockLayoutKind kind) {
+        DockLayouts layouts = mDockLayouts;
+        try {
+            return layouts == null ? null : layouts.of(kind);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The tools each place holds changed (or were read): the rows are read again. */
