@@ -84,6 +84,26 @@ public final class StackDrawnTop {
     }
 
     /**
+     * The glass's left in {@code stack}'s parent, walked up its parents (read at a layout, never
+     * per frame); {@code dressedPx}, the side gap the keyboard was last dressed in, where the glass
+     * is hidden (it keeps the left and width of its last layout, stale after a gap change), has no
+     * size yet, or is not inside the stack.
+     */
+    public static int glassLeftPx(@Nullable View glass, @Nullable View stack, int dressedPx) {
+        if (stack == null || glass == null || glass.getVisibility() != View.VISIBLE
+            || glass.getWidth() <= 0) return dressedPx;
+        int left = 0;
+        View view = glass;
+        while (view != null && view != stack) {
+            left += view.getLeft();
+            android.view.ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        if (view == null) return dressedPx;
+        return Math.max(0, stack.getLeft() + left);
+    }
+
+    /**
      * A row host's drawn top inside the rows, or NaN: shown, on the stack across its width, and, for
      * a host of rows, holding one that is shown.
      */

@@ -40456,17 +40456,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The keyboard's glass's left in the stack's parent, walked up its parents (read at a
             // layout, never per frame); the side gap it was dressed in until it has a place.
             if (mStack == null) emptyTopPx(false, false);
-            View glass = findViewById(R.id.inapp_keyboard_view_host);
-            if (mStack == null || glass == null || glass.getWidth() <= 0) return mDressedKeyboardSidePx;
-            int left = 0;
-            View view = glass;
-            while (view != null && view != mStack) {
-                left += view.getLeft();
-                android.view.ViewParent parent = view.getParent();
-                view = parent instanceof View ? (View) parent : null;
-            }
-            if (view == null) return mDressedKeyboardSidePx;
-            return Math.max(0, mStack.getLeft() + left);
+            return com.termux.app.controlbar.StackDrawnTop.glassLeftPx(
+                findViewById(R.id.inapp_keyboard_view_host), mStack, mDressedKeyboardSidePx);
         }
 
         @Override public float heldTranslationPx(float restPx) {
@@ -41492,8 +41483,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * card has its own grab), and neither a hardware nor the phone's keyboard in its place.
      */
     private boolean keyboardHandleAppliesNow() {
-        return mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isTurnedOff()
-            && !mInAppKeyboard.yieldsToHardwareKeyboard() && !isKeyboardFloating() && !isImeVisible();
+        return com.termux.app.controlbar.KeyboardHandle.applies(mInAppKeyboard != null,
+            isInAppKeyboardEnabled(), mInAppKeyboard != null && mInAppKeyboard.yieldsToHardwareKeyboard(),
+            isKeyboardFloating(), isImeVisible());
     }
 
     /**

@@ -88,10 +88,13 @@ public final class KeyboardHandleTouch {
                     mListener.onDragEnd(dy, vy);
                     return true;
                 }
-                KeyboardHandle.Swipe swipe = mDragAsked ? KeyboardHandle.release(dy, vy, mDensity)
+                // A release beyond the slop is a swipe the way it went (or nothing), never a tap,
+                // whether or not a move came before it.
+                boolean moved = mDragAsked || Math.abs(dy) > mTouchSlop;
+                KeyboardHandle.Swipe swipe = moved ? KeyboardHandle.release(dy, vy, mDensity)
                     : KeyboardHandle.tap(mPeek);
                 if (swipe != KeyboardHandle.Swipe.NONE) {
-                    if (!mDragAsked) view.playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    if (!moved) view.playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     mListener.onSwiped(swipe);
                 }
                 return true;

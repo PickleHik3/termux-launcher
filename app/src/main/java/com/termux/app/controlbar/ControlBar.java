@@ -654,6 +654,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setForm(@NonNull ControlBarForm form) {
         mView.setForm(form);
         syncAzRow();
+        // Whether the keyboard's handle stands follows the form (a rail does not ride it).
+        showForState();
     }
 
     @NonNull

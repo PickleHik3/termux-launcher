@@ -151,6 +151,16 @@ public final class KeyboardHandle {
         return handleShown && (!keyboardUp || stackTranslationPx > 0.5f);
     }
 
+    /**
+     * Whether the launcher keyboard can stand for a handle: enabled, docked, and neither a hardware
+     * nor the phone's keyboard in its place. A keyboard turned off still does: its peek card stays
+     * so that showing it (tap or pull up) turns the keyboard back on ({@code onSwiped(UP)}).
+     */
+    public static boolean applies(boolean present, boolean enabled, boolean yieldsToHardware,
+                                  boolean floating, boolean imeVisible) {
+        return present && enabled && !yieldsToHardware && !floating && !imeVisible;
+    }
+
     /** The person swiped or tapped the handle: down keeps the keyboard down, up frees it. */
     public void swiped(@NonNull Swipe swipe) {
         if (swipe == Swipe.DOWN) mKeptDown = true;

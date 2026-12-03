@@ -61,6 +61,15 @@ public class KeyboardHandleTest {
         assertFalse(new KeyboardHandle().keptDown());
     }
     @Test
+    public void aTurnedOffKeyboardStillGetsItsPeekCard() {
+        assertTrue(KeyboardHandle.applies(true, true, false, false, false));
+        assertFalse(KeyboardHandle.applies(true, true, false, true, false));
+        assertFalse(KeyboardHandle.applies(true, true, true, false, false));
+        assertFalse(KeyboardHandle.applies(true, true, false, false, true));
+        assertFalse(KeyboardHandle.applies(false, true, false, false, false));
+    }
+
+    @Test
     public void aTapOnThePeekCardShowsAndOnTheHandleHides() {
         assertEquals(KeyboardHandle.Swipe.UP, KeyboardHandle.tap(true));
         assertEquals(KeyboardHandle.Swipe.DOWN, KeyboardHandle.tap(false));

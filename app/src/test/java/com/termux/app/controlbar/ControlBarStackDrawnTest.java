@@ -190,6 +190,18 @@ public class ControlBarStackDrawnTest {
         return stack.getTop() + stack.getTranslationY() + rows.getTop() + rows.getTranslationY();
     }
 
+    @Test public void theKeyboardHandleFollowsTheFormBothWays() {
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
+        bar.setForm(ControlBarForm.RAIL);
+        assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
+        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
+    }
+
     @Test public void withTheKeyboardUpOverHomesCoveredRowsTheBarStandsOnTheKeyboard() {
         restAt(true);
 

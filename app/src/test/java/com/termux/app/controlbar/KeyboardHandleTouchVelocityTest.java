@@ -3,6 +3,10 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertEquals;
 
 import android.app.Application;
+import android.content.Context;
+import android.view.View;
+import androidx.annotation.NonNull;
+import androidx.test.core.app.ApplicationProvider;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -41,5 +45,33 @@ public class KeyboardHandleTouchVelocityTest {
     public void theSameScreenGestureFlingsTheSameWithAMovingOrStationaryView() {
         assertEquals(velocity(false), velocity(true), 1f);
         assertEquals(-2000f, velocity(true), 100f);
+    }
+
+    @Test
+    public void aReleaseFarFromTheDownWithoutAMoveIsASwipeNeverATap() {
+        Context context = ApplicationProvider.getApplicationContext();
+        final KeyboardHandle.Swipe[] got = {null};
+        KeyboardHandleTouch touch = new KeyboardHandleTouch(context, new KeyboardHandle.Listener() {
+            @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { got[0] = swipe; }
+        }, new KeyboardHandleDrawable(context), true);
+        View view = new View(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        MotionEvent down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 100f, 500f, 0);
+        touch.onTouchEvent(view, down);
+        MotionEvent up = MotionEvent.obtain(0L, 40L, MotionEvent.ACTION_UP, 100f, 500f - 60f * density, 0);
+        touch.onTouchEvent(view, up);
+        assertEquals(KeyboardHandle.Swipe.UP, got[0]);
+
+        // A short release past the slop that does not commit: nothing, not a tap.
+        got[0] = null;
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 100L, MotionEvent.ACTION_DOWN, 100f, 500f, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 3000L, MotionEvent.ACTION_UP, 100f,
+            500f + 20f * density, 0));
+        assertEquals(null, got[0]);
+
+        // A real tap still taps.
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 4000L, MotionEvent.ACTION_DOWN, 100f, 500f, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 4040L, MotionEvent.ACTION_UP, 100f, 500f, 0));
+        assertEquals(KeyboardHandle.Swipe.UP, got[0]);
     }
 }
