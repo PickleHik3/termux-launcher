@@ -30,37 +30,6 @@ public class KeyboardHandleTest {
     }
 
     @Test
-    public void draggingItDownKeepsItDownAndTapsNoLongerRaiseIt() {
-        KeyboardHandle handle = new KeyboardHandle();
-        assertTrue(handle.tapRaises());
-        handle.swiped(KeyboardHandle.Swipe.DOWN);
-        assertTrue(handle.keptDown());
-        assertFalse(handle.tapRaises());
-    }
-
-    @Test
-    public void aSwipeUpEndsKeptDown() {
-        KeyboardHandle handle = new KeyboardHandle();
-        handle.swiped(KeyboardHandle.Swipe.DOWN);
-        handle.swiped(KeyboardHandle.Swipe.UP);
-        assertFalse(handle.keptDown());
-        assertTrue(handle.tapRaises());
-    }
-
-    @Test
-    public void aSwipeThatCountsForNothingChangesNothing() {
-        KeyboardHandle handle = new KeyboardHandle();
-        handle.swiped(KeyboardHandle.Swipe.DOWN);
-        handle.swiped(KeyboardHandle.Swipe.NONE);
-        assertTrue(handle.keptDown());
-    }
-
-    @Test
-    public void aRestartStartsWithTheKeyboardFree() {
-        // Kept down is held in memory only: a new launcher starts without it.
-        assertFalse(new KeyboardHandle().keptDown());
-    }
-    @Test
     public void aTurnedOffKeyboardStillGetsItsPeekCard() {
         assertTrue(KeyboardHandle.applies(true, true, false, false, false));
         assertFalse(KeyboardHandle.applies(true, true, false, true, false));

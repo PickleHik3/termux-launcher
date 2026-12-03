@@ -7,10 +7,11 @@ package com.termux.app.controlbar;
  *
  * <ul>
  *   <li>The drawer scrolled it away: the drawer only slides it out of sight, so its state stayed
- *   up, the bar kept riding where it stood and the drawer kept the room above it; a close brought
- *   it back. Under the bar it goes down for real.</li>
+ *   up, the bar kept riding where it stood and the drawer kept the room above it. Under the bar it
+ *   goes down for real, and the drawer's close brings back a keyboard you raised.</li>
  *   <li>Home is committed in front: Home arrives without the keyboard, unless Home asks for it (the
- *   Home keyboard always on, or the page in front left with it up: v1's Home keyboard memory).</li>
+ *   Home keyboard always on, or the page in front left with it up: v1's Home keyboard memory). A
+ *   keyboard you raised is only away for Home: the Workspace coming back brings it back.</li>
  * </ul>
  */
 public final class TerlKeyboardRest {
@@ -20,6 +21,15 @@ public final class TerlKeyboardRest {
     /** Whether the keyboard the drawer scrolled away goes down for real: under the bar, while up. */
     public static boolean downOnDrawerScroll(boolean underBar, boolean keyboardUp) {
         return underBar && keyboardUp;
+    }
+
+    /**
+     * Whether a Workspace committed in front of Home ({@code wasHome} true, {@code home} false)
+     * asks for a keyboard Home's arrival put away: it comes back as you left it (the keyboard
+     * model, 2026-12-03). The keyboard's owner decides whether there is one to bring back.
+     */
+    public static boolean backOnHomeLeft(boolean wasHome, boolean home) {
+        return wasHome && !home;
     }
 
     /**

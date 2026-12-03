@@ -8,7 +8,8 @@ import androidx.annotation.NonNull;
  * ({@link TermuxInAppKeyboard#setMover}) only for a {@link Way#MOVE}.
  *
  * <p>Every person's or screen's ask moves: a tap on a terminal, the keyboard key and the pill, a
- * tool or chord, a field taking focus, a field that needs typing, the drawer's search. What stays
+ * tool or chord, a field taking focus, a field that needs typing, the drawer's search, a keyboard
+ * coming back with its place. What stays
  * at once: the first enable and the height editor (they lay the keyboard out, nothing to watch),
  * a page change (the crossing carries the keyboard on its own seam), the setting switched off,
  * the keyboard torn down, a hardware keyboard arriving. Reduced motion shows and hides at once
@@ -35,6 +36,7 @@ public final class KeyboardMoveRoute {
             case FOCUS:
             case TEXT_ENTRY:
             case DRAWER_SEARCH:
+            case RETURN:
                 return Way.MOVE;
             default:
                 return Way.INSTANT;

@@ -13,11 +13,10 @@ import androidx.annotation.Nullable;
  * screen's bottom as a card, above Android's home gesture. A tap on the handle hides the keyboard,
  * a tap on the card shows it; a drag on either moves the keyboard with the finger (#490).
  *
- * <p>A hide by the person (a tap, or a swipe down) is the person putting the keyboard away on
- * purpose: it is then <b>kept down</b>, and taps on a terminal no longer raise it, across every
- * window, bay and Workspace, until a show from the handle or the card, or the launcher restarts
- * (the state is held in memory only). The keyboard going down for any other reason (the drawer
- * scrolling, Home coming to the front) never starts it: only {@link #swiped} does.
+ * <p>A hide by the person (a tap, or a swipe down) puts the keyboard away for now: a tap on a
+ * terminal or a field taking focus brings it back. Who raised the keyboard, and so who lowers it,
+ * is {@code terminal/inappkeyboard/KeyboardOwner} (the keyboard model, 2026-12-03); nothing keeps
+ * it down.
  */
 public final class KeyboardHandle {
 
@@ -26,7 +25,7 @@ public final class KeyboardHandle {
 
     /** Who hears the handle: its taps and swipes, and a drag the keyboard follows (#490). */
     public interface Listener {
-        /** A released swipe or tap: up shows the launcher's keyboard, down puts it away and keeps it down. */
+        /** A released swipe or tap: up shows the launcher's keyboard, down puts it away for now. */
         void onSwiped(@NonNull Swipe swipe);
 
         /**
@@ -79,8 +78,6 @@ public final class KeyboardHandle {
      * the peek card's height, so the card is the keyboard's top border to the pixel.
      */
     public static final float BAND_DP = 16f;
-
-    private boolean mKeptDown;
 
     /**
      * The swipe a release asks for, {@code dy} px travelled (positive down) at {@code vy} px per
@@ -200,20 +197,5 @@ public final class KeyboardHandle {
     public static boolean applies(boolean present, boolean enabled, boolean yieldsToHardware,
                                   boolean floating, boolean imeVisible) {
         return present && enabled && !yieldsToHardware && !floating && !imeVisible;
-    }
-
-    /** The person swiped or tapped the handle: down keeps the keyboard down, up frees it. */
-    public void swiped(@NonNull Swipe swipe) {
-        if (swipe == Swipe.DOWN) mKeptDown = true;
-        else if (swipe == Swipe.UP) mKeptDown = false;
-    }
-
-    public boolean keptDown() {
-        return mKeptDown;
-    }
-
-    /** Whether a tap on a terminal raises the keyboard. */
-    public boolean tapRaises() {
-        return !mKeptDown;
     }
 }

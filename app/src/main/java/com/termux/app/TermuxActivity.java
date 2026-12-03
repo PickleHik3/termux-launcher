@@ -2011,6 +2011,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
             return true;
         }
+        @Override public boolean fieldLetKeyboardGo() {
+            // Whoever raised the keyboard lowers it: a field's end lowers only what a field
+            // raised and nobody claimed since (a terminal tap, the handle, the keyboard key).
+            return mInAppKeyboard != null && mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_LEFT,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.FOCUS,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT) == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.HIDE;
+        }
         @Override public boolean keyboardUp() {
             return mInAppKeyboard != null && mInAppKeyboard.isVisible() || mLastDispatchedImeBottomPx > 0;
         }
@@ -12378,10 +12385,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // left, keyboard included. The place is the one the chrome is committed to, which a slide
         // cut short by the stop has not changed yet.
         if (returnHoldBegun) {
-            mResumeRest.recordStop(() -> rememberPlaceKeyboard(mLastWallPage), this::frontRest,
+            mResumeRest.recordStop(this::rememberFrontPlaceKeyboard, this::frontRest,
                 mStopRoomKey);
         } else {
-            rememberPlaceKeyboard(mLastWallPage);
+            rememberFrontPlaceKeyboard();
         }
         if (mDock.dockPlankController() != null) {
             mDock.dockPlankController().reset();
@@ -16361,6 +16368,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || !mPreferences.isInAppKeyboardEnabled())
             return;
         mInAppKeyboard = new TermuxInAppKeyboard(new InAppKeyboardActivityHost(), mPreferences);
+        // Up or down, and whose, outlives a restart (the keyboard model, 2026-12-03).
+        mInAppKeyboard.setOwnerStore(new com.termux.app.terminal.inappkeyboard.KeyboardOwnerPrefs(this));
         // Every show and hide a person or the screen asks for runs as the keyboard's one move (#490).
         mInAppKeyboard.setMover(new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.Mover() {
             @Override public boolean move(boolean show, @NonNull Enum<?> reason) {
@@ -23547,6 +23556,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The drawer's close has landed and its views are hidden: the cursor counts again.
             syncTrackpadSheet();
             mSheets.lowerDrawerSearchKeyboard();
+            // A keyboard you raised that the list scrolled away comes back with the drawer closed.
+            if (mInAppKeyboard != null) {
+                mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_CLOSED,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+            }
             if (!mSystemImeHiddenForDrawer) return;
             mSystemImeHiddenForDrawer = false;
             if (getWindow() == null || isSystemImeSuppressedByInAppKeyboard()) return;
@@ -23570,10 +23585,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void keyboardScrolledAway() {
             // Under the control bar the keyboard the drawer scrolled away goes down for real: the
             // bar folds back to its rest and the drawer reaches down to it (pong, 11-28).
+            // A keyboard you raised is only away for the drawer: its close brings it back.
             if (com.termux.app.controlbar.TerlKeyboardRest.downOnDrawerScroll(mControlBar != null,
                     mInAppKeyboard != null && mInAppKeyboard.isVisible())) {
-                mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                    .HideReason.USER_EVENT);
+                if (mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_SCROLLED,
+                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT) == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.NOTHING) {
+                    mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+                }
                 // The drawer froze the stack's geometry with the keyboard up: one pass lays it out
                 // for the keyboard down, so the bar's rest (and the sheet ending at its top) is the
                 // keyboard-down one, as the pass for a keyboard its search raised does the other way.
@@ -29918,6 +29937,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
+    /**
+     * The place in front's keyboard into its memory at a stop. A Workspace in front is not Home
+     * (mLastWallPage is HOME for every Workspace): its keyboard is the owner's to remember.
+     */
+    private void rememberFrontPlaceKeyboard() {
+        if (mTilingDesktop != null && mTilingDesktop.isWorkspaceInFront()) return;
+        rememberPlaceKeyboard(mLastWallPage);
+    }
+
     /** Records how a place is being left, so it has something to come back to. */
     private void rememberPlaceKeyboard(@NonNull com.termux.app.page.PageKind place) {
         rememberPlaceKeyboard(place, committedKeyboardVisible());
@@ -30744,7 +30772,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The finger let go of the handle: the move settles up or down by the wall's keyboard swipe's
-     * rule, and a move that changed the keyboard is the handle's swipe (kept down, or freed).
+     * rule, and lands as the handle's own show or hide: up is yours, down is away for now.
      */
     private void endKeyboardHandleDrag(float dyPx, float vyPxPerSec) {
         if (!mKeyboardMoving || !mKeyboardMoveDragging) return;
@@ -30760,11 +30788,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardMoveReason = open
             ? com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION
             : com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION;
-        if (open != fromOpen && mInAppKeyboard != null) {
-            mKeyboardHandle.swiped(open ? com.termux.app.controlbar.KeyboardHandle.Swipe.UP
-                : com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN);
-            mInAppKeyboard.setKeptDown(mKeyboardHandle.keptDown());
-        }
         if (MotionLog.enabled) {
             MotionLog.log("kbd-drag-end", "src=handle reveal=" + reveal + " vy=" + vyPxPerSec
                 + " open=" + open + " from=" + fromOpen);
@@ -32502,8 +32525,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * com.termux.app.chrome.TerlBackPolicy#keyboardTakesBack}).
      */
     private boolean closeKeyboardForBack() {
-        boolean onHome = mTilingDesktop != null ? !mTilingDesktop.isWorkspaceInFront()
-            : mPages.isCommitted(com.termux.app.page.PageKind.HOME);
+        boolean onHome = homeInFrontNow();
         // A keyboard the drawer is already sliding out is going: the next press is the drawer's.
         com.termux.app.launcher.drawer.AppDrawerController drawer = drawerHoldingKeyboard();
         boolean keyboardUp = committedKeyboardVisible() && (drawer == null || !drawer.isKeyboardGoingDown());
@@ -32512,6 +32534,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         hideKeyboardByHand();
         if (onHome) rememberPlaceKeyboard(com.termux.app.page.PageKind.HOME, false);
         return true;
+    }
+
+    /**
+     * Whether Home is the place in front: under Terl Home with no Workspace over it (the wall is
+     * Home's pages alone, so {@code mLastWallPage} is HOME for every Workspace), else the wall's
+     * Home committed.
+     */
+    private boolean homeInFrontNow() {
+        return mTilingDesktop != null ? !mTilingDesktop.isWorkspaceInFront()
+            : mPages.isCommitted(com.termux.app.page.PageKind.HOME);
     }
 
     /**
@@ -41460,16 +41492,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new com.termux.app.controlbar.KeyboardHandle.Listener() {
         @Override public void onSwiped(@NonNull com.termux.app.controlbar.KeyboardHandle.Swipe swipe) {
             if (mInAppKeyboard == null) return;
-            mKeyboardHandle.swiped(swipe);
-            mInAppKeyboard.setKeptDown(mKeyboardHandle.keptDown());
             if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.UP) {
                 if (mInAppKeyboard.isTurnedOff()) mInAppKeyboard.setTurnedOff(false);
-                // One move where the keyboard can travel (#490); else at once, as before.
-                if (!mInAppKeyboard.isHeadingUp()) mInAppKeyboard.show(
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
-            } else if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN && mInAppKeyboard.isHeadingUp()) {
-                mInAppKeyboard.hide(
+                // Yours now, raised or claimed: one move where the keyboard can travel (#490).
+                mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.PULL_UP,
+                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            } else if (swipe == com.termux.app.controlbar.KeyboardHandle.Swipe.DOWN) {
+                putKeyboardAwayByUser();
             }
         }
 
@@ -41632,9 +41662,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** The keyboard handle's kept-down state: in memory only, so a restart frees the keyboard. */
-    @NonNull private final com.termux.app.controlbar.KeyboardHandle mKeyboardHandle =
-        new com.termux.app.controlbar.KeyboardHandle();
+    /**
+     * You put the launcher's keyboard away (the handle's swipe or tap, its popup's close): down
+     * for now, as one move; a terminal tap or a field taking focus brings it back.
+     */
+    void putKeyboardAwayByUser() {
+        if (mInAppKeyboard == null) return;
+        mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.PUT_AWAY,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+    }
 
     /** The keyboard's handle inside its own glass; built with the control bar. */
     @Nullable private com.termux.app.controlbar.KeyboardGrip mKeyboardGrip;
@@ -41705,14 +41742,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home arrives without the keyboard unless Home asks for it (always on, or the page in
         // front left with it up: v1's Home keyboard memory), put down once Home is committed,
         // so a drag toward Home that is let go back leaves the Workspace's keyboard (pong, 11-28).
+        // It slides down as the one move and is only away for Home: the Workspace coming back
+        // in front brings it back as you left it (the keyboard model, 2026-12-03).
         boolean was = mFrontCommittedHome;
         boolean home = front.isHome();
         mFrontCommittedHome = home;
-        boolean up = mInAppKeyboard != null && mInAppKeyboard.isVisible();
+        if (mInAppKeyboard == null) return;
+        boolean up = mInAppKeyboard.isVisible();
         if (com.termux.app.controlbar.TerlKeyboardRest.downOnHomeCommitted(was, home, up,
                 up && !was && home && restWantsKeyboard(com.termux.app.page.PageKind.HOME))) {
-            mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .HideReason.WALL_PAGE);
+            mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+        } else if (com.termux.app.controlbar.TerlKeyboardRest.backOnHomeLeft(was, home)) {
+            mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_LEFT,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+                com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
         }
     }
 
@@ -42078,11 +42123,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTerminalWidgets.onShellEnded(widgetId);
         }
 
+        @Override public void onHomeFloatFocusClosed() {
+            // The focused window closed or its shell exited: nobody lowered the keyboard, so it
+            // stays as it is, whatever takes the focus next (the keyboard model, 2026-12-03).
+            refreshExtraKeySet(true);
+        }
+
         @Override public void onHomeFloatFocusReleased() {
             refreshExtraKeySet(true);
-            // A tap on Home beside the floats, or the focused float minimised or closed: the
-            // keyboard it raised goes with it, unless Home keeps one always on.
-            if (mLastWallPage == com.termux.app.page.PageKind.HOME && mInAppKeyboard != null
+            // A tap on Home beside the floats, or the focused float minimised: the keyboard it
+            // raised goes with it, unless Home keeps one always on. Home's rule only: with a
+            // Workspace in front Home is not there (mLastWallPage is HOME for every Workspace).
+            if (homeInFrontNow() && mInAppKeyboard != null
                 && mInAppKeyboard.isVisible()
                 && !homeHoldsKeyboardUp()) {
                 mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
@@ -42112,7 +42164,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.onTapBesideHomeFloats();
             // Only Back or a tap outside the terminal puts Home's keyboard away (the crossing
             // rule's Q1): the page in front is left with it down.
-            if (mLastWallPage != com.termux.app.page.PageKind.HOME || homeHoldsKeyboardUp()) return;
+            if (!homeInFrontNow() || homeHoldsKeyboardUp()) return;
             if (mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
                 mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                     .HideReason.USER_EVENT);

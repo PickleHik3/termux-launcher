@@ -14,6 +14,13 @@ public interface PageHost {
     default boolean lowerKeyboard() { return false; }
 
     /**
+     * A field that raised the launcher's keyboard ended (lost focus, its window lost focus or
+     * went): the host lowers it only if a field raised it and nobody claimed it since (whoever
+     * raised it lowers it). False when it stayed.
+     */
+    default boolean fieldLetKeyboardGo() { return lowerKeyboard(); }
+
+    /**
      * Whether the user's keyboard is up: the launcher's, or the phone's. A page asks before
      * raising it, to know whether it did.
      */

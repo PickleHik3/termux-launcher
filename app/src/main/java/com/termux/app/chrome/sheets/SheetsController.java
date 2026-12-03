@@ -446,7 +446,10 @@ public final class SheetsController {
         } else if (keyboard != null) {
             mDrawerKeyboardChanging = true;
             try {
-                keyboard.hide(TermuxInAppKeyboard.HideReason.DRAWER_SEARCH);
+                // Whoever raised it lowers it: only what the search raised and nobody claimed.
+                keyboard.onOwnerEvent(
+                    com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_SEARCH_ENDED,
+                    TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH, TermuxInAppKeyboard.HideReason.DRAWER_SEARCH);
             } finally {
                 mDrawerKeyboardChanging = false;
             }
@@ -988,9 +991,10 @@ public final class SheetsController {
     /** The in-app keyboard the palette raised goes down with it. */
     public void lowerPaletteKeyboard() {
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
-        if (keyboard == null || !keyboard.isVisible()) return;
-        keyboard.hide(
-            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+        if (keyboard == null) return;
+        // Whoever raised it lowers it: a tap on a terminal or the handle meanwhile made it yours.
+        keyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_CLOSED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
     }
 
 
