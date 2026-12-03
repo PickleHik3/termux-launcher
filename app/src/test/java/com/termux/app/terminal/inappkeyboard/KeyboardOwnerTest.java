@@ -30,7 +30,10 @@ public class KeyboardOwnerTest {
         Do on(Event event) {
             Do answer = owner.on(event, up);
             if (answer == Do.SHOW) show(ShowReason.RETURN);
-            else if (answer == Do.HIDE) hide(HideReason.USER_EVENT);
+            else if (answer == Do.HIDE) {
+                boolean parks = event == Event.HOME_ARRIVED || event == Event.DRAWER_SCROLLED;
+                hide(parks ? HideReason.PARKED : HideReason.USER_EVENT);
+            }
             invariant(event.name());
             return answer;
         }
@@ -42,7 +45,7 @@ public class KeyboardOwnerTest {
         }
 
         void hide(HideReason reason) {
-            owner.hidden(reason, up);
+            owner.hidden(reason);
             up = false;
             invariant(reason.name());
         }
@@ -273,24 +276,64 @@ public class KeyboardOwnerTest {
         }
     }
 
-    @Test public void aShowThatNamesNobodyIsYoursAndEveryHideButAParkClearsTheOwner() {
+    @Test public void aShowThatNamesNobodyIsYours() {
         for (ShowReason reason : new ShowReason[] {ShowReason.FIRST_ENABLE, ShowReason.HEIGHT_ADJUSTMENT}) {
             Board b = new Board();
             b.show(reason);
             assertEquals(reason.name(), Raiser.USER, b.owner.owner());
-        }
-        for (HideReason reason : HideReason.values()) {
-            Board b = raisedByYou();
-            b.hide(reason);
-            assertNull(reason.name(), b.owner.owner());
-            b.show(ShowReason.FIRST_ENABLE);
-            assertEquals(reason.name() + ": undone, it is yours", Raiser.USER, b.owner.owner());
         }
         Board field = new Board();
         field.on(Event.FIELD_FOCUSED);
         field.hide(HideReason.WALL_PAGE);
         field.show(ShowReason.RETURN);
         assertEquals("a return with nobody parked is yours", Raiser.USER, field.owner.owner());
+    }
+
+    @Test public void everyHideButAParkClearsTheOwner() {
+        for (HideReason reason : new HideReason[] {HideReason.KEYBOARD_ACTION, HideReason.USER_EVENT,
+                HideReason.TOOL, HideReason.FOCUS, HideReason.DRAWER_SEARCH, HideReason.WALL_PAGE,
+                HideReason.DESTROYED}) {
+            Board b = raisedByYou();
+            b.hide(reason);
+            assertNull(reason.name(), b.owner.owner());
+            b.show(ShowReason.FIRST_ENABLE);
+            assertEquals(reason.name() + ": undone, it is yours", Raiser.USER, b.owner.owner());
+        }
+    }
+
+    @Test public void aHardwareKeyboardOrTheSettingOffParksAndTheReturnKeepsTheRaiser() {
+        HideReason[] reasons = {HideReason.HARDWARE_KEYBOARD, HideReason.PREFERENCE_DISABLED};
+        Away[] aways = {Away.HARDWARE, Away.OFF};
+        for (int i = 0; i < reasons.length; i++) {
+            Board b = new Board();
+            b.on(Event.FIELD_FOCUSED);
+            b.hide(reasons[i]);
+            assertEquals(Raiser.FIELD, b.owner.owner());
+            assertEquals(aways[i], b.owner.away());
+            b.show(ShowReason.FIRST_ENABLE);
+            assertEquals("a field's keyboard stays a field's", Raiser.FIELD, b.owner.owner());
+            assertEquals(Away.NONE, b.owner.away());
+            assertEquals(Do.HIDE, b.on(Event.FIELD_LEFT));
+        }
+        Board yours = raisedByYou();
+        yours.hide(HideReason.HARDWARE_KEYBOARD);
+        assertEquals("never written down for a hardware keyboard", Memory.UP, yours.owner.memory(yours.up));
+    }
+
+    @Test public void aPersonsHideOfAParkedKeyboardEndsTheParkToo() {
+        for (HideReason reason : new HideReason[] {HideReason.KEYBOARD_ACTION, HideReason.USER_EVENT, HideReason.TOOL}) {
+            Board b = raisedByYou();
+            b.on(Event.HOME_ARRIVED);
+            b.hide(reason);
+            assertNull(reason.name(), b.owner.owner());
+            assertEquals(Away.NONE, b.owner.away());
+            assertEquals("nothing comes back", Do.NOTHING, b.on(Event.HOME_LEFT));
+            assertFalse(b.up);
+        }
+        Board landing = raisedByYou();
+        landing.on(Event.DRAWER_SCROLLED);
+        landing.hide(HideReason.PARKED);
+        assertEquals("the place's own landing hide keeps the park", Do.SHOW, landing.on(Event.DRAWER_CLOSED));
     }
 
     @Test public void restoreKeepsOnlyAKeyboardYouRaised() {
@@ -305,6 +348,8 @@ public class KeyboardOwnerTest {
         assertTrue(o.restoreState(Raiser.USER, Away.NONE));
         assertTrue("the drawer is gone", o.restoreState(Raiser.USER, Away.DRAWER));
         assertEquals(Away.NONE, o.away());
+        assertTrue("a hardware keyboard is looked at again", o.restoreState(Raiser.USER, Away.HARDWARE));
+        assertTrue(o.restoreState(Raiser.USER, Away.OFF));
         assertFalse(o.restoreState(Raiser.USER, Away.HOME));
         assertEquals(Away.HOME, o.away());
         assertFalse(o.restoreState(null, Away.NONE));

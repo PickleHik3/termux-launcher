@@ -54,6 +54,7 @@ public final class KeyboardMoveRoute {
             case TOOL:
             case FOCUS:
             case DRAWER_SEARCH:
+            case PARKED:
                 return Way.MOVE;
             default:
                 return Way.INSTANT;

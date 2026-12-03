@@ -100,7 +100,9 @@ public final class TermuxInAppKeyboard {
         /** A hardware keyboard was attached and the setting asks the on-screen one to step aside. */
         HARDWARE_KEYBOARD,
         /** The app drawer closed and puts down the keyboard its search raised. */
-        DRAWER_SEARCH
+        DRAWER_SEARCH,
+        /** A place put the keyboard away for now (Home, the drawer's list): its owner stays. */
+        PARKED
     }
 
     public enum ToggleReason {
@@ -407,8 +409,8 @@ public final class TermuxInAppKeyboard {
                         enumNamed(KeyboardOwner.Away.values(), state.getString(STATE_AWAY),
                             KeyboardOwner.Away.NONE));
                 } else {
-                    mVisible = !state.containsKey(STATE_VISIBLE) || state.getBoolean(STATE_VISIBLE);
-                    if (mVisible) mOwner.shown(ShowReason.FIRST_ENABLE, false);
+                    // Up with nobody to own it (mid-hide, an older bundle): down.
+                    mVisible = false;
                 }
             }
         } else if (mEnabled) {
@@ -437,8 +439,11 @@ public final class TermuxInAppKeyboard {
         // Down, the keyboard is still laid out: put the container there now, not at the first hide.
         if (mEnabled && !mVisible)
             setContainerVisible(false);
-        // Down (a hardware keyboard, switched off) with nothing parked: nobody owns it.
-        if (mEnabled && !mVisible) mOwner.hidden(HideReason.WALL_PAGE, false);
+        // Down for a hardware keyboard or the setting off it is parked, else nobody owns it.
+        if (mEnabled && !mVisible) {
+            mOwner.downAtStart(mHiddenForHardwareKeyboard ? KeyboardOwner.Away.HARDWARE
+                : mPreferences.isKeyboardTurnedOff() ? KeyboardOwner.Away.OFF : KeyboardOwner.Away.NONE);
+        }
         rememberOwner();
     }
 
@@ -520,7 +525,7 @@ public final class TermuxInAppKeyboard {
     public void onSaveInstanceState(Bundle out) {
         if (out == null)
             return;
-        out.putBoolean(STATE_VISIBLE, mVisible);
+        out.putBoolean(STATE_VISIBLE, isHeadingUp());
         if (mOwner.owner() != null) out.putString(STATE_OWNER, mOwner.owner().name());
         out.putString(STATE_AWAY, mOwner.away().name());
         out.putString(STATE_SELECTED_LAYOUT, mSelectedLayoutId);
@@ -614,11 +619,15 @@ public final class TermuxInAppKeyboard {
             // ends on rather than the one this instance was created with.
             reloadLayoutRing(false);
             mSelectedLayoutId = mActiveTextLayoutId;
+            // What the setting off parked comes back as it was, up or down for what remains.
+            mOwner.enabledAgain(mVisible, mHiddenForHardwareKeyboard ? KeyboardOwner.Away.HARDWARE
+                : mPreferences.isKeyboardTurnedOff() ? KeyboardOwner.Away.OFF : KeyboardOwner.Away.NONE);
             suppressSystemIme();
             if (mVisible)
                 showInternal();
             else
                 setContainerVisible(false);
+            rememberOwner();
         } else if (enabled) {
             hideForHardwareKeyboardIfNeeded();
             restoreAfterHardwareKeyboardIfNeeded();
@@ -682,7 +691,11 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed) return KeyboardOwner.Do.NOTHING;
         KeyboardOwner.Do answer = mOwner.on(event, isHeadingUp());
         if (answer == KeyboardOwner.Do.SHOW) show(showReason);
-        else if (answer == KeyboardOwner.Do.HIDE) hide(hideReason);
+        else if (answer == KeyboardOwner.Do.HIDE) {
+            boolean parks = event == KeyboardOwner.Event.HOME_ARRIVED
+                || event == KeyboardOwner.Event.DRAWER_SCROLLED;
+            hide(parks ? HideReason.PARKED : hideReason);
+        }
         rememberOwner();
         return answer;
     }
@@ -799,7 +812,7 @@ public final class TermuxInAppKeyboard {
             return;
         if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED)
             return;
-        mOwner.hidden(reason, isHeadingUp());
+        mOwner.hidden(reason);
         if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {
             rememberOwner();
             return;
