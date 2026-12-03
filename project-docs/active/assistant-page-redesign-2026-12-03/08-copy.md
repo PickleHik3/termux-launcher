@@ -25,6 +25,14 @@ descriptions, one per state, plain nouns:
 
 `pleased` and `unsure` are brief reactions and are not announced.
 
+**Amended 12-03 (the bot, `10`):** no new strings. The bot is an image whose content description is
+`assistant_face_ready`, `assistant_face_thinking` (a request runs) or `assistant_face_asleep` (no
+model), set only when that state changes. Its mood is not announced and has no label on the page:
+no emotion names, no chemical bars (the developer prefers less). `assistant_face_listening` and
+`assistant_face_answering` stay for the bar mark if it uses them; a slice that finds them unused
+deletes them. Kindalive's credit goes in `docs/en/On_Device_AI.md` and the licence screen, not in
+a string.
+
 Also new, from the canvas:
 
 | Key | Text | Note |

@@ -17,6 +17,12 @@ thinks while a request runs, and goes still at rest. A 9x7 mini of it goes in th
 composing, beside the "Thinking" status in a conversation, and in the control bar in place of the
 sparkle. The rest is the wave-1 page, re-dressed around the face where the canvas says so.
 
+**Amended 12-03, the bot (`10-bot.md`):** on the page, the face is now a **bot** in a fixed band
+at the top, looking down at the chat: Kindalive's 36x30 LED face, driven by Kindalive's
+neurochemical mood model. The 17x13 hero, the header mini and the mini beside "Thinking" leave the
+page. The control bar's 9x7 mark and its behaviour stay as built (`07`). Where a sheet below and
+`10` differ, `10` wins.
+
 | Part | File | Relation to wave 1 |
 |---|---|---|
 | Face model and Java port | `01-face-model.md` | new |
@@ -28,6 +34,7 @@ sparkle. The rest is the wave-1 page, re-dressed around the face where the canva
 | Header and bar mini-mark | `07-header-and-bar-mark.md` | changes 01.0 top bar, control bar sparkle |
 | Copy | `08-copy.md` | new strings |
 | Build order and tests | `09-build-order.md` | |
+| The bot: mood model, face, band, interpreter | `10-bot.md` | new 12-03; replaces the page's Dot face |
 
 ## Decisions (settled, not reopened here)
 
@@ -84,6 +91,8 @@ sparkle. The rest is the wave-1 page, re-dressed around the face where the canva
 Quick-action tiles and chips; new assistant tools; model or chat-store changes; Chats list
 redesign; the bottom-edge fix; baked frame assets; a mood or personality setting; sound; a face on
 Home or in any other page; the answer actions row (the canvas omits it; wave-1 keeps it).
+Amended 12-03: the mood model is in scope (`10`), still with no mood or personality setting; the
+remote send gate (`09`, K0) is the one model-status change, a bug fix.
 
 ## Decided 12-03 (the developer, and calls made with them)
 
@@ -102,6 +111,47 @@ Home or in any other page; the answer actions row (the canvas omits it; wave-1 k
 13. Start at 8x8 supersampling so the golden test matches the generator; drop to 4x4 only if pong
     shows a per-frame cost and the two look the same side by side.
 
+## Decided 12-03, the bot (the developer; `10`)
+
+The developer saw the Dot faces beside the Thinking indicator and wanted instead a bot above the
+chat, near the top, looking down, like Kindalive in the top half of the screen, with predefined
+emotions for on-device AI, Kindalive adopted and credited if its licence allows (it does: MIT).
+
+14. **Placement**: a fixed top band, about 40% of the page (header plus band), in every state,
+    the bot looking down at the chat; the thread scrolls below it. Replaces sheet 05's mini beside
+    Thinking and sheet 03's Idle hero.
+15. **Keyboard up** (Composing, or typing a follow-up): the bot stays in its band at about half
+    size, watching the field; it does not go into the header.
+16. **Look**: Kindalive's face ported: 12 FACS-named muscles drawn as eye, brow and mouth shapes on
+    a 36x30 LED dot grid. The 17x13 hero and the header mini leave the page; the control bar keeps
+    its 9x7 mark and its behaviour.
+17. **Emotions**: built as a full feature, Kindalive's route: a model reads each message into
+    chemical impulses, the engine integrates them, emotions and muscles are projections of the
+    chemistry. It runs through the app's remote backend (OpenAI-compatible; the developer's
+    NanoGPT key fits the Custom preset). The mood now comes from the Assistant's own reply, with a
+    tag at the end (18); on-device models are no longer gated off.
+
+18. **12-03: Dot colour is the app accent.** Lit dots take the scheme's accent and unlit dots a
+    faint ink, as the bar mark does; no per-emotion tint.
+19. **12-03: Mood source is the same reply, with a tag at the end.** One request per message, as
+    Kindalive does; the answer's last line is a short hidden mood tag
+    (`[[mood: happiness 0.6, calm 0.3]]`, one or two of Kindalive's eight words with a strength)
+    that the app strips before showing or storing the text and expands to chemical impulses. It
+    works for external and on-device models alike (a model known to break with it is skipped by id).
+    A missing tag leaves only the impulses from app events; the word list is dropped. Replaces the
+    separate mood request and its gate (`10`, "The mood tag").
+20. **12-03: Talking, while text arrives.** The mouth flaps gently while the answer streams and
+    stops the moment it ends (`10`, "Speaking").
+21. **12-03: Mood memory only while it runs.** In memory, fades to calm over minutes, starts calm
+    after a restart, nothing persisted. The fixed top band of about 40% and keeping it with the
+    keyboard up stand; header plus band leaves about 55% of the pane for reading, a watch on pong.
+
+Supersedes for the page: 13 (the bot samples 4 x 4 per dot, `10`; 8 x 8 stays for the bar mark's
+model) and the page half of 11 and 12 (the bar keeps both; the bot's waiting glances also stop at
+30 s). `02`'s idle blinks and glances on a timer no longer run anywhere: the bot blinks only on
+events, and the director has no page view to be active for.
+
 ## Open questions
 
-None.
+The bot's, with recommendations, are in `10`, "Open": the size cap, the step between band sizes at
+keyboard up and down, landscape.

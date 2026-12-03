@@ -35,14 +35,15 @@ applied" (onSurfaceVariant, 13 sp). It never writes a setting.
 ## Face
 
 The canvas ties mood to events: "A setting that applies lifts the mood; a request it can't do lowers
-it." Played on the status row's mini (`05`); with none on screen, no face (the bar mark mirrors only a running request):
+it." Amended 12-03 (`10`): these are impulses into the bot's chemistry, shown by the bot in its
+band, not clips on a status-row mini (the bar mark mirrors only a running request):
 
-| Event | Face |
+| Event | Bot (`10`, app events) |
 |---|---|
-| Apply succeeds | `PLEASED` (^ ^ arcs, 1.67 s) then back |
+| Apply succeeds | dopamine +0.25, endorphins +0.15: ^ ^ eyes, fading over about a minute |
 | Undo, Not now | none |
-| "No matching setting" card appears | `UNSURE` (1.85 s) |
-| Apply fails, or the setting moved | `UNSURE` |
+| "No matching setting" card appears | cortisol +0.10, dopamine -0.05 |
+| Apply fails, or the setting moved | cortisol +0.10, dopamine -0.05 |
 
 ## Hit every surface
 
@@ -60,5 +61,5 @@ its strings.
 ## Tests
 
 `AssistantCardStateTest`: Not now never writes a setting, stores the card as declined, and survives a
-restart. `AssistantCardFactsTest` stays green. `FaceStateMapperTest`: apply success, failure, no
-match.
+restart. `AssistantCardFactsTest` stays green. `AppMoodEventsTest` (`10`): apply success,
+failure, no match give the impulses above.
