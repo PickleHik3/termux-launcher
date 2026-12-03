@@ -119,9 +119,18 @@ public final class DockButtonRows {
         return DockLayoutKind.of(false, kind == WindowKind.LINUX_APP || kind == WindowKind.DISPLAY);
     }
 
-    /** Whether a window is in front for a key to go to: a Workspace with a window in it. */
-    public static boolean windowInFront(@NonNull ControlBarFront front) {
-        return !front.home && !front.windows.isEmpty();
+    /**
+     * Whether a key has a window to go to, kept apart from which layout shows ({@link #kindOf}):
+     * on Home a floating terminal holding the focus there ({@code homeFloatFocused}); in a Workspace
+     * its focused window, unless that is minimised. Keys dim exactly when this is false, and a key
+     * sent goes to the same window.
+     */
+    public static boolean keysHaveTarget(@NonNull ControlBarFront front, boolean homeFloatFocused) {
+        if (front.home) return homeFloatFocused;
+        for (ControlBarFront.Window window : front.windows) {
+            if (window.id == front.focusedId) return !window.minimised;
+        }
+        return false;
     }
 
     /** The button rows shown above the shipped rows, top to bottom. */

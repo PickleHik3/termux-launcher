@@ -148,13 +148,40 @@ public class DockButtonRowsTest {
     @Test
     public void theWindowInFrontPicksTheLayout() {
         assertEquals(DockLayoutKind.HOME, DockButtonRows.kindOf(ControlBarFront.home(2, 0)));
-        assertFalse(DockButtonRows.windowInFront(ControlBarFront.home(2, 0)));
         List<ControlBarFront.Window> windows = Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.LINUX_APP));
         assertEquals(DockLayoutKind.TERMINAL,
             DockButtonRows.kindOf(ControlBarFront.workspace(1, WindowKind.SHELL, windows, 1)));
         assertEquals(DockLayoutKind.LINUX_APPS,
             DockButtonRows.kindOf(ControlBarFront.workspace(1, WindowKind.SHELL, windows, 2)));
-        assertTrue(DockButtonRows.windowInFront(ControlBarFront.workspace(1, WindowKind.SHELL, windows, 1)));
+    }
+
+    /**
+     * Review P2: keys dim exactly when no window would take a key, apart from which layout shows.
+     * Home with a focused floating terminal takes keys (its layout is still Home's); Home without
+     * one, an empty Workspace and one whose windows are all minimised do not.
+     */
+    @Test
+    public void keysFollowAvailableInputTarget() {
+        ControlBarFront home = ControlBarFront.home(2, 0);
+        assertFalse(DockButtonRows.keysHaveTarget(home, false));
+        assertTrue(DockButtonRows.keysHaveTarget(home, true));
+        assertEquals(DockLayoutKind.HOME, DockButtonRows.kindOf(home));
+
+        List<ControlBarFront.Window> shown = Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.LINUX_APP));
+        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, shown, 1), false));
+        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, shown, 2), false));
+
+        ControlBarFront empty = ControlBarFront.workspace(2, null, Collections.<ControlBarFront.Window>emptyList(), -1);
+        assertFalse(DockButtonRows.keysHaveTarget(empty, false));
+        // A Home float's focus does not reach a Workspace.
+        assertFalse(DockButtonRows.keysHaveTarget(empty, true));
+
+        List<ControlBarFront.Window> minimised = Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL, null, true),
+            new ControlBarFront.Window(2, WindowKind.SHELL, null, true));
+        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, minimised, 1), false));
+        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, minimised, -1), false));
     }
 }

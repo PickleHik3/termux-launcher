@@ -40422,6 +40422,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
             return entry == null ? null : provider.icons().artwork(entry);
         }, apps::warmAsync);
+        // A Dock key on Home goes to the floating terminal holding the focus there.
+        mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
         mControlBar.setDockLayouts(dockLayouts.current());
         mControlBar.setModifiers(mExtraKeyModifiers);
         // The reading slot builds on v1's sources and keeps the one sampler running only while it

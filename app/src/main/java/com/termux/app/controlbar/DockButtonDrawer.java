@@ -114,10 +114,10 @@ final class DockButtonDrawer {
     /**
      * The button rows as placed: {@code pills} first, then each button in {@code cells} in the
      * state {@code modifiers} gives it ({@link DockAct#MODIFIERS}' order), dimmed when it acts on
-     * a window and none is in front.
+     * a window and no window would take it ({@code keyTarget} false).
      */
     void draw(@NonNull Canvas canvas, @NonNull List<DockItem> items, @NonNull List<RectF> cells,
-              @NonNull List<RectF> pills, @NonNull DockButtonLook.State[] modifiers, boolean windowInFront,
+              @NonNull List<RectF> pills, @NonNull DockButtonLook.State[] modifiers, boolean keyTarget,
               @NonNull Map<String, Drawable> appIcons) {
         if (items.isEmpty()) return;
         float plateHeight = dp(DockButtonLook.PLATE_DP);
@@ -134,7 +134,7 @@ final class DockButtonDrawer {
             int mod = DockButtonLook.modifierIndex(button);
             DockButtonLook.State state = DockButtonLook.state(button,
                 mod >= 0 && mod < modifiers.length ? modifiers[mod] : null);
-            boolean dimmed = DockButtonLook.dimmed(button, windowInFront);
+            boolean dimmed = DockButtonLook.dimmed(button, keyTarget);
             float half = Math.min(plateHeight, cell.height()) / 2f;
             mPlate.set(cell.left, cell.centerY() - half, cell.right, cell.centerY() + half);
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);

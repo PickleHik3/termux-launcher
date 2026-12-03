@@ -996,6 +996,46 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.trimButtonArt(level);
     }
 
+    /**
+     * Where a Dock key goes on Home (ADR 0051): whether a floating terminal holds the focus there.
+     * A Workspace's target is its focused window, which the desktop already tells.
+     */
+    public interface HomeKeyTarget {
+        boolean floatFocused();
+    }
+
+    @Nullable private HomeKeyTarget mHomeKeyTarget;
+    /** The place in front as last read, for the key target; null before the first read. */
+    @Nullable private ControlBarFront mKeyFront;
+
+    /** Where a Dock key goes on Home; null: nowhere (keys there are dimmed). */
+    public void setHomeKeyTarget(@Nullable HomeKeyTarget target) {
+        mHomeKeyTarget = target;
+        syncKeyTarget();
+    }
+
+    /**
+     * Whether a Dock key has somewhere to go now ({@link DockButtonRows#keysHaveTarget}): the one
+     * answer the keys' dimming reads, and the one a key sent must read.
+     */
+    public boolean keysHaveTarget() {
+        ControlBarFront front = mKeyFront;
+        return front != null && DockButtonRows.keysHaveTarget(front, homeFloatFocused());
+    }
+
+    private boolean homeFloatFocused() {
+        HomeKeyTarget target = mHomeKeyTarget;
+        try {
+            return target != null && target.floatFocused();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void syncKeyTarget() {
+        mView.setKeyTarget(keysHaveTarget());
+    }
+
     /** The Dock layouts as last fed; null until the store is read (the shipped Dock stands). */
     @Nullable private DockLayouts mDockLayouts;
     /** Which layout the window in front takes. */
@@ -1016,6 +1056,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
         mView.setTyping(typing);
+        // A float taking or giving back Home's focus raises or lowers the keyboard: read it again.
+        syncKeyTarget();
     }
 
     /** Whether the bar was last told a keyboard is up. */
@@ -1334,7 +1376,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
         mDockKind = DockButtonRows.kindOf(front);
-        mView.setWindowInFront(DockButtonRows.windowInFront(front));
+        mKeyFront = front;
+        syncKeyTarget();
         if (rows.equals(mRows)) {
             // Focus moved between a terminal and a Linux app: the layout in front may change.
             syncButtonRows();

@@ -1121,8 +1121,8 @@ public final class ControlBarView extends View {
     @NonNull private DockButtonRows mButtonRows = DockButtonRows.NONE;
     /** Whether a keyboard is up (the launcher's or the phone's own): which rows show. */
     private boolean mTyping;
-    /** Whether a window is in front for a key to act on; without one keys show dimmed. */
-    private boolean mWindowInFront;
+    /** Whether a key has somewhere to go ({@link DockButtonRows#keysHaveTarget}); else keys dim. */
+    private boolean mKeyTarget;
     /** Ctrl, Alt, Shift and Fn as they stand, in {@code DockAct.MODIFIERS}' order; null at rest. */
     @NonNull private final DockButtonLook.State[] mModifierLooks =
         new DockButtonLook.State[com.termux.app.controlbar.dock.DockAct.MODIFIERS.size()];
@@ -1182,11 +1182,15 @@ public final class ControlBarView extends View {
         return mButtonRows.heightDp(typing);
     }
 
-    /** A window came in front, or none is: keys are dimmed without one. Redraws only. */
-    void setWindowInFront(boolean inFront) {
-        if (inFront == mWindowInFront) return;
-        mWindowInFront = inFront;
+    /** A key has somewhere to go now, or none has: keys are dimmed without one. Redraws only. */
+    void setKeyTarget(boolean target) {
+        if (target == mKeyTarget) return;
+        mKeyTarget = target;
         if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    boolean keyTarget() {
+        return mKeyTarget;
     }
 
     /** A modifier's state changed ({@code index} in {@code DockAct.MODIFIERS}). Redraws only. */
@@ -2921,7 +2925,7 @@ public final class ControlBarView extends View {
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
-            mWindowInFront, mButtonArt.icons());
+            mKeyTarget, mButtonArt.icons());
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

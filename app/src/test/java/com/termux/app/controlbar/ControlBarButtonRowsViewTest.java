@@ -251,7 +251,7 @@ public class ControlBarButtonRowsViewTest {
         ControlBarView view = bar(withKeys(), false);
         view.setModifierLook(0, DockButtonLook.State.ARMED);
         view.setModifierLook(1, DockButtonLook.State.LOCKED);
-        view.setWindowInFront(false);
+        view.setKeyTarget(false);
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(WIDTH, 96,
             android.graphics.Bitmap.Config.ARGB_8888);
         view.draw(new android.graphics.Canvas(bitmap));

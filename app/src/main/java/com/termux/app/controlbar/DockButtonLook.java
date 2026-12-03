@@ -243,9 +243,12 @@ final class DockButtonLook {
         return state == State.LOCKED;
     }
 
-    /** Whether {@code button} is dimmed: it acts on a window and none is in front. */
-    static boolean dimmed(@NonNull DockButton button, boolean windowInFront) {
-        return button.needsTerminal() && !windowInFront;
+    /**
+     * Whether {@code button} is dimmed: it acts on a window and no window would take it
+     * ({@link DockButtonRows#keysHaveTarget}).
+     */
+    static boolean dimmed(@NonNull DockButton button, boolean keyTarget) {
+        return button.needsTerminal() && !keyTarget;
     }
 
     /** The index of a modifier's name in {@link DockAct#MODIFIERS}, or -1. */
