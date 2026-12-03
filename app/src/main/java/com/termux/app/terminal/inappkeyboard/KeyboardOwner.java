@@ -21,25 +21,35 @@ import androidx.annotation.Nullable;
  *   Nothing locks it down.</li>
  * </ul>
  *
- * <p>Some places put a keyboard you raised out of sight for a while and give it back
- * ({@link Away}): Home arriving in front of a Workspace, and the drawer's list scrolling. The
- * owner stays while it is away, so the place's return brings it back as you left it.</p>
+ * <p>Some places put the keyboard out of sight for a while and give it back by themselves
+ * ({@link Away}, a park): Home arriving in front of a Workspace, the drawer's list scrolling, a
+ * hardware keyboard attached. The owner stays while it is parked, so the place's return brings it
+ * back as its raiser left it; that raiser ending meanwhile drops the park.</p>
  *
- * <p>Two invariants hold everywhere, so no case table is needed:</p>
+ * <p><b>The one record.</b> This owner is the only record of up or down, parked where, and whose;
+ * the keyboard keeps none of its own. It works in two phases: the keyboard asks what an
+ * {@link Event} means ({@link #on}), applies the answer through its gates, and confirms what
+ * actually happened ({@link #showDone}, {@link #hideDone}, with an {@link Outcome}). State is
+ * committed only on a confirmation, so a show a gate refused or a hide the height editor skipped
+ * changes nothing here, and the owner can never say parked while the keyboard is up. An answer
+ * that needs no keyboard change ({@link Do#NOTHING}) is committed as it is given: a claim of a
+ * keyboard already up, a park forgotten.</p>
+ *
+ * <p>Three invariants hold after every step (the property test drives random sequences):</p>
  * <ul>
- *   <li><b>A.</b> The owner is set exactly while the keyboard is up or parked ({@link Away}). A
- *   show that names no raiser is yours (a parked keyboard coming back keeps its raiser); every
- *   hide but a park clears the owner. A hardware keyboard, the setting off and the places above
- *   are parks (they come back by themselves); the wall's page change, a person's hide and the
- *   teardown are ends (what comes next is a show of its own).</li>
+ *   <li><b>A.</b> The owner is set exactly while the keyboard is up or parked; a parked keyboard
+ *   is down. A show that names no raiser is yours (a parked keyboard coming back keeps its
+ *   raiser); every hide but a park clears the owner. Home, the drawer's list and a hardware
+ *   keyboard are parks (they give it back by themselves); the wall's page change, a person's
+ *   hide, switching the keyboard off or disabling it in settings, and the teardown are ends (only
+ *   a person, or a show of its own, raises it again). A hide of a keyboard already down changes
+ *   nothing, except a person's hide (the handle, Back, the hide key, the popup's close) of a
+ *   parked one, which ends the park.</li>
  *   <li><b>B.</b> Only a keyboard you raised outlives the activity ({@link #restoreState},
  *   {@link #restore}): a field, an entry or the drawer's search died with it, and its own focus
  *   event raises the keyboard again.</li>
+ *   <li><b>C.</b> {@link #memory()} is {@link Memory#DOWN} unless the owner is you.</li>
  * </ul>
- *
- * <p>The keyboard tells this owner of every show and hide it runs ({@link #shown},
- * {@link #hidden}), so raises nobody routes here (a tool, a rename's field) still have an owner;
- * the activity asks {@link #on} at the moments the model names and applies the answer.</p>
  */
 public final class KeyboardOwner {
 
@@ -55,13 +65,11 @@ public final class KeyboardOwner {
         DRAWER_SEARCH
     }
 
-    /** Where a keyboard you left up is out of sight for now, to come back when the place does. */
+    /** Where a parked keyboard is out of sight for now, to come back when the place gives it back. */
     public enum Away {
         NONE, HOME, DRAWER,
-        /** Down for an attached hardware keyboard; back when it goes. */
-        HARDWARE,
-        /** Down because the keyboard is switched off; back when it is on. */
-        OFF
+        /** Down for an attached hardware keyboard (the setting asks this one to step aside); back when it goes. */
+        HARDWARE
     }
 
     /** What happened, as the model names it. */
@@ -92,6 +100,8 @@ public final class KeyboardOwner {
         HOME_ARRIVED,
         /** A Workspace came back in front of Home. */
         HOME_LEFT,
+        /** The hardware keyboard went (or the setting stopped asking this one to step aside). */
+        HARDWARE_KEYBOARD_GONE,
         /** A window closed, whatever comes next. */
         WINDOW_CLOSED,
         /** The focused terminal's shell exited. */
@@ -104,8 +114,28 @@ public final class KeyboardOwner {
         RETURNED
     }
 
-    /** What the activity does for an {@link Event}. */
+    /** What the keyboard does for an {@link Event}. */
     public enum Do { NOTHING, SHOW, HIDE }
+
+    /** What became of a show or hide the keyboard ran; the second phase of every change. */
+    public enum Outcome {
+        /** It happened at once. */
+        APPLIED,
+        /**
+         * The mover took it as the keyboard's one move: the keyboard heads that way now, and the
+         * move's landing is confirmed again as its own show or hide.
+         */
+        DEFERRED,
+        /** A gate kept it out: the keyboard is switched off. */
+        REFUSED,
+        /**
+         * The hardware keyboard setting kept an automatic show out: with the keyboard down this is
+         * a {@link Away#HARDWARE} park for the show's raiser, back when the hardware keyboard goes.
+         */
+        REFUSED_FOR_HARDWARE,
+        /** Not run: the height editor holds the keyboard up. */
+        SKIPPED
+    }
 
     /** What a restart brings back. */
     public enum Memory {
@@ -125,8 +155,10 @@ public final class KeyboardOwner {
 
     @Nullable private Raiser mOwner;
     @NonNull private Away mAway = Away.NONE;
+    /** Up, or heading up in a move; the keyboard confirms every change of it. */
+    private boolean mUp;
 
-    /** Who raised the keyboard up now (or away for now); null when it is down by you or nobody. */
+    /** Who raised the keyboard up now (or parked); null when it is down by you or nobody. */
     @Nullable
     public Raiser owner() {
         return mOwner;
@@ -137,47 +169,59 @@ public final class KeyboardOwner {
         return mAway;
     }
 
+    /** Whether the keyboard is up (or heading up in a move), as last confirmed. */
+    public boolean up() {
+        return mUp;
+    }
+
     /** Whether {@code raiser} raised the keyboard and nobody claimed it since. */
     public boolean owns(@NonNull Raiser raiser) {
         return mOwner == raiser;
     }
 
+    // ---- Phase one: what an event means -------------------------------------------------------
+
     /**
-     * What to do for {@code event}, the keyboard up ({@code up}: up, or heading up) or not; the
-     * owner changes with it.
+     * What to do for {@code event}. A {@link Do#SHOW} or {@link Do#HIDE} commits nothing yet: the
+     * keyboard confirms it ({@link #showDone}, {@link #hideDone}) with the raiser
+     * {@link #raiserOf} names and the place {@link #parksAt} names. {@link Do#NOTHING} is
+     * committed now.
      */
     @NonNull
-    public Do on(@NonNull Event event, boolean up) {
+    public Do on(@NonNull Event event) {
         switch (event) {
             case TERMINAL_TAP:
             case PULL_UP:
+                if (!mUp) return Do.SHOW;
+                // Up already: you claim it, so its raiser's end no longer lowers it.
                 mOwner = Raiser.USER;
-                mAway = Away.NONE;
-                return up ? Do.NOTHING : Do.SHOW;
+                return Do.NOTHING;
             case PUT_AWAY:
-                mOwner = null;
-                mAway = Away.NONE;
-                return up ? Do.HIDE : Do.NOTHING;
+                if (mUp) return Do.HIDE;
+                // Down already: a person's hide of a parked keyboard ends the park.
+                forget();
+                return Do.NOTHING;
             case FIELD_FOCUSED:
-                return raise(Raiser.FIELD, up);
             case ENTRY_OPENED:
-                return raise(Raiser.ENTRY, up);
             case DRAWER_SEARCH_OPENED:
-                return raise(Raiser.DRAWER_SEARCH, up);
+                // Something else asking for a keyboard already up owns nothing.
+                return mUp ? Do.NOTHING : Do.SHOW;
             case FIELD_LEFT:
-                return end(Raiser.FIELD, up);
+                return end(Raiser.FIELD);
             case ENTRY_CLOSED:
-                return end(Raiser.ENTRY, up);
+                return end(Raiser.ENTRY);
             case DRAWER_SEARCH_ENDED:
-                return end(Raiser.DRAWER_SEARCH, up);
+                return end(Raiser.DRAWER_SEARCH);
             case HOME_ARRIVED:
-                return park(Away.HOME, up);
-            case HOME_LEFT:
-                return unpark(Away.HOME, up);
             case DRAWER_SCROLLED:
-                return park(Away.DRAWER, up);
+                // A place parks whoever's keyboard is up; one down has nothing to park.
+                return mUp ? Do.HIDE : Do.NOTHING;
+            case HOME_LEFT:
+                return unpark(Away.HOME);
             case DRAWER_CLOSED:
-                return unpark(Away.DRAWER, up);
+                return unpark(Away.DRAWER);
+            case HARDWARE_KEYBOARD_GONE:
+                return unpark(Away.HARDWARE);
             case WINDOW_CLOSED:
             case SHELL_EXITED:
             case FOCUS_MOVED:
@@ -189,115 +233,112 @@ public final class KeyboardOwner {
         }
     }
 
-    /** {@code raiser} asks for the keyboard: it raises a keyboard that is down, and owns it. */
-    @NonNull
-    private Do raise(@NonNull Raiser raiser, boolean up) {
-        if (up) return Do.NOTHING;
-        mOwner = raiser;
-        mAway = Away.NONE;
-        return Do.SHOW;
-    }
-
     /** {@code raiser}'s thing ended: what it raised goes, unless somebody else claimed it since. */
     @NonNull
-    private Do end(@NonNull Raiser raiser, boolean up) {
+    private Do end(@NonNull Raiser raiser) {
         if (mOwner != raiser) return Do.NOTHING;
-        mOwner = null;
-        // Away already: forgotten, so the place's return brings nothing back.
-        mAway = Away.NONE;
-        return up ? Do.HIDE : Do.NOTHING;
-    }
-
-    /**
-     * A place puts the keyboard out of sight for now: whoever's it is, the owner stays, so the
-     * place's return brings it back unless its raiser ends meanwhile ({@link #end} forgets it).
-     */
-    @NonNull
-    private Do park(@NonNull Away place, boolean up) {
-        if (!up) return Do.NOTHING;
-        // An up keyboard always has an owner (see the class's invariant); a stray one is yours.
-        if (mOwner == null) mOwner = Raiser.USER;
-        mAway = place;
-        return Do.HIDE;
+        if (mUp) return Do.HIDE;
+        // Parked: forgotten, so the place's return brings nothing back.
+        forget();
+        return Do.NOTHING;
     }
 
     @NonNull
-    private Do unpark(@NonNull Away place, boolean up) {
-        if (mAway != place) return Do.NOTHING;
-        mAway = Away.NONE;
-        return up || mOwner == null ? Do.NOTHING : Do.SHOW;
+    private Do unpark(@NonNull Away place) {
+        // Parked means down and owned (invariant A): it comes back as its raiser's.
+        return mAway == place ? Do.SHOW : Do.NOTHING;
     }
 
-    /**
-     * The keyboard ran a show for {@code reason}, up already ({@code wasUp}) or not. A show of a
-     * keyboard down takes the raiser the reason names; a tap or the keyboard key on one already up
-     * is you claiming it, so its raiser's end no longer lowers it.
-     */
-    public void shown(@NonNull TermuxInAppKeyboard.ShowReason reason, boolean wasUp) {
-        if (wasUp) {
-            if (claims(reason)) mOwner = Raiser.USER;
-            if (mOwner == null) mOwner = Raiser.USER;
-            mAway = Away.NONE;
-            return;
-        }
-        Raiser raiser = raiserFor(reason);
-        // A show that names nobody (a first enable, a return from a hide, the height editor) is
-        // yours; only a parked keyboard coming back keeps its raiser.
-        boolean comesBack = mOwner != null && (mAway != Away.NONE || reason == TermuxInAppKeyboard.ShowReason.RETURN);
-        mOwner = raiser != null ? raiser : comesBack ? mOwner : Raiser.USER;
-        mAway = Away.NONE;
-    }
-
-    /**
-     * The keyboard ran a hide for {@code reason}. The hide a place ordered
-     * ({@link TermuxInAppKeyboard.HideReason#PARKED}) keeps the owner; a hardware keyboard or the
-     * setting off park it for when they go; every other hide, a person's included, clears it
-     * and whatever it was parked for.
-     */
-    public void hidden(@NonNull TermuxInAppKeyboard.HideReason reason) {
-        switch (reason) {
-            case PARKED:
-                return;
-            case HARDWARE_KEYBOARD:
-                parkUntilBack(Away.HARDWARE);
-                return;
-            case PREFERENCE_DISABLED:
-                parkUntilBack(Away.OFF);
-                return;
+    /** The raiser a show answering {@code event} names; null for a parked keyboard's own return. */
+    @Nullable
+    public static Raiser raiserOf(@NonNull Event event) {
+        switch (event) {
+            case TERMINAL_TAP:
+            case PULL_UP:
+                return Raiser.USER;
+            case FIELD_FOCUSED:
+                return Raiser.FIELD;
+            case ENTRY_OPENED:
+                return Raiser.ENTRY;
+            case DRAWER_SEARCH_OPENED:
+                return Raiser.DRAWER_SEARCH;
             default:
-                mOwner = null;
-                mAway = Away.NONE;
+                return null;
         }
     }
 
-    /** Down for {@code place}, which gives it back by itself: the owner stays, as a park. */
-    private void parkUntilBack(@NonNull Away place) {
-        if (mOwner == null) mAway = Away.NONE;
-        else if (mAway == Away.NONE) mAway = place;
+    /** Where a hide answering {@code event} parks the keyboard; {@link Away#NONE} for an end. */
+    @NonNull
+    public static Away parksAt(@NonNull Event event) {
+        switch (event) {
+            case HOME_ARRIVED:
+                return Away.HOME;
+            case DRAWER_SCROLLED:
+                return Away.DRAWER;
+            default:
+                return Away.NONE;
+        }
+    }
+
+    // ---- Phase two: what actually happened ----------------------------------------------------
+
+    /**
+     * The keyboard ran a show naming {@code raiser} (null: a parked keyboard's own return, else
+     * yours), which {@code claims} a keyboard already up for you or not, and it came out as
+     * {@code outcome}.
+     */
+    public void showDone(@Nullable Raiser raiser, boolean claims, @NonNull Outcome outcome) {
+        switch (outcome) {
+            case APPLIED:
+            case DEFERRED:
+                if (mUp) {
+                    if (claims || mOwner == null) mOwner = Raiser.USER;
+                } else {
+                    mOwner = raiser != null ? raiser : mOwner != null ? mOwner : Raiser.USER;
+                }
+                mUp = true;
+                mAway = Away.NONE;
+                return;
+            case REFUSED_FOR_HARDWARE:
+                if (mUp) return;
+                // Down for the hardware keyboard, the raiser's until it goes.
+                mOwner = raiser != null ? raiser : mOwner != null ? mOwner : Raiser.USER;
+                mAway = Away.HARDWARE;
+                return;
+            case REFUSED:
+            case SKIPPED:
+            default:
+                // Nothing changed on screen, so nothing changes here.
+        }
     }
 
     /**
-     * The keyboard is down as an instance starts or its setting comes back: for {@code place}
-     * ({@link Away#HARDWARE}, {@link Away#OFF}) it is parked, else nobody owns it.
+     * The keyboard ran a hide for {@code reason}, parking it at {@code parkTo} ({@link Away#NONE}:
+     * an end), and it came out as {@code outcome}.
      */
-    public void downAtStart(@NonNull Away place) {
-        if (mAway != Away.NONE) return;
-        if (mOwner == null || place == Away.NONE) {
-            mOwner = null;
+    public void hideDone(@NonNull TermuxInAppKeyboard.HideReason reason, @NonNull Away parkTo,
+                         @NonNull Outcome outcome) {
+        if (outcome != Outcome.APPLIED && outcome != Outcome.DEFERRED) return;
+        if (!mUp) {
+            // Down already: nothing changes, unless a person puts a parked keyboard away.
+            if (isPersons(reason)) forget();
             return;
         }
-        mAway = place;
+        mUp = false;
+        if (parkTo == Away.NONE) {
+            forget();
+            return;
+        }
+        // An up keyboard always has an owner (invariant A); a stray one is yours.
+        if (mOwner == null) mOwner = Raiser.USER;
+        mAway = parkTo;
     }
 
-    /** The keyboard's setting came back on, up or down for {@code downFor}: what was parked is given back. */
-    public void enabledAgain(boolean up, @NonNull Away downFor) {
-        if (up) {
-            if (mOwner == null) mOwner = Raiser.USER;
-            mAway = Away.NONE;
-            return;
-        }
-        mAway = Away.NONE;
-        downAtStart(downFor);
+    /** Whether a hide for {@code reason} is a person putting the keyboard away. */
+    static boolean isPersons(@NonNull TermuxInAppKeyboard.HideReason reason) {
+        return reason == TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION
+            || reason == TermuxInAppKeyboard.HideReason.USER_EVENT
+            || reason == TermuxInAppKeyboard.HideReason.TOOL;
     }
 
     /** Whether a show for {@code reason} on a keyboard already up is you claiming it. */
@@ -325,37 +366,72 @@ public final class KeyboardOwner {
         }
     }
 
-    /**
-     * What a restart should bring back, the keyboard up now ({@code up}) or not: a keyboard you
-     * raised (up, or away for Home); one something else raised (a field, the palette or another
-     * entry, the drawer's search) has ended by the time of a restart, so down.
-     */
-    @NonNull
-    public Memory memory(boolean up) {
-        if (mOwner != Raiser.USER) return Memory.DOWN;
-        if (mAway == Away.HOME) return Memory.UP_AWAY_HOME;
-        // The drawer is gone after a restart, and a hardware keyboard or the setting is
-        // looked at again: what they put away is up, and is put away again if they still say so.
-        if (mAway != Away.NONE) return Memory.UP;
-        return up ? Memory.UP : Memory.DOWN;
+    /** Down, nobody's, parked nowhere. */
+    private void forget() {
+        mOwner = null;
+        mAway = Away.NONE;
     }
 
-    /** Takes {@code memory} back after a restart; true when the keyboard starts up. */
-    public boolean restore(@NonNull Memory memory) {
+    // ---- Starts: an instance, a restart, the feature on again ---------------------------------
+
+    /**
+     * The keyboard is starting as {@link #restore}/{@link #restoreState} left it: switched off
+     * ({@code turnedOff}) it starts down and nobody's (an end); up with a hardware keyboard the
+     * setting yields to ({@code hardware}) it is parked for it. Returns whether it starts up.
+     */
+    public boolean started(boolean turnedOff, boolean hardware) {
+        if (turnedOff) {
+            mUp = false;
+            forget();
+        } else if (mUp && hardware) {
+            mUp = false;
+            mAway = Away.HARDWARE;
+        }
+        return mUp;
+    }
+
+    /**
+     * The keyboard was switched on in settings again (disabling it ended an up keyboard and kept a
+     * parked one): a park for Home or the drawer stays; otherwise it comes up as its owner's, or
+     * yours, since whoever switched it on is about to type ({@link #started} then decides off and
+     * hardware). Returns whether it starts up.
+     */
+    public boolean enabledAgain(boolean turnedOff, boolean hardware) {
+        if (!turnedOff && (mAway == Away.HOME || mAway == Away.DRAWER)) return false;
+        if (mOwner == null) mOwner = Raiser.USER;
+        mAway = Away.NONE;
+        mUp = true;
+        return started(turnedOff, hardware);
+    }
+
+    /**
+     * What a restart should bring back: a keyboard you raised (up, or away for Home); one
+     * something else raised (a field, the palette or another entry, the drawer's search) has ended
+     * by the time of a restart, so down.
+     */
+    @NonNull
+    public Memory memory() {
+        if (mOwner != Raiser.USER) return Memory.DOWN;
+        if (mAway == Away.HOME) return Memory.UP_AWAY_HOME;
+        // The drawer is gone after a restart, and a hardware keyboard is looked at again: what
+        // they put away is up, and is put away again if they still say so.
+        return Memory.UP;
+    }
+
+    /**
+     * Takes {@code memory} back after a restart (null: nothing was ever written, and the keyboard
+     * starts up as it always did); true when the keyboard starts up.
+     */
+    public boolean restore(@Nullable Memory memory) {
+        if (memory == null) memory = Memory.UP;
         switch (memory) {
             case UP:
-                mOwner = Raiser.USER;
-                mAway = Away.NONE;
-                return true;
+                return restoreState(Raiser.USER, Away.NONE);
             case UP_AWAY_HOME:
-                mOwner = Raiser.USER;
-                mAway = Away.HOME;
-                return false;
+                return restoreState(Raiser.USER, Away.HOME);
             case DOWN:
             default:
-                mOwner = null;
-                mAway = Away.NONE;
-                return false;
+                return restoreState(null, Away.NONE);
         }
     }
 
@@ -364,19 +440,17 @@ public final class KeyboardOwner {
      * recreate or a restart: only a keyboard you raised outlives it (a field, an entry or the
      * drawer's search died with the activity: its own focus event raises it again). Returns
      * whether the keyboard starts up; yours away for Home starts down, away; every other place
-     * (the drawer, a hardware keyboard, the setting) is looked at again, so it is up.
+     * (the drawer, a hardware keyboard) is looked at again, so it is up.
      */
     public boolean restoreState(@Nullable Raiser owner, @NonNull Away away) {
-        mAway = Away.NONE;
         if (owner != Raiser.USER) {
-            mOwner = null;
+            mUp = false;
+            forget();
             return false;
         }
         mOwner = Raiser.USER;
-        if (away == Away.HOME) {
-            mAway = Away.HOME;
-            return false;
-        }
-        return true;
+        mAway = away == Away.HOME ? Away.HOME : Away.NONE;
+        mUp = mAway == Away.NONE;
+        return mUp;
     }
 }

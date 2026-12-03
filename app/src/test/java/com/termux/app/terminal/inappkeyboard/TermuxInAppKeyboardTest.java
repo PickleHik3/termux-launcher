@@ -347,7 +347,7 @@ public class TermuxInAppKeyboardTest {
     @Test
     public void aBundleFromMidHideOrWithUnknownNamesRestoresSafely() throws Exception {
         MemoryStore store = new MemoryStore();
-        // Mid-hide: the owner is cleared, the visible flag is the heading state, still up.
+        // Mid-hide: the owner is cleared already; an older bundle's visible flag is not read.
         Bundle mid = savedAfter(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
         mid.remove("in_app_keyboard_owner");
         mid.putBoolean("com.termux.app.terminal.inappkeyboard.VISIBLE", true);
@@ -466,6 +466,144 @@ public class TermuxInAppKeyboardTest {
         mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT,
             TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT);
         assertTrue(mController.isVisible());
+    }
+
+    // ---- Round 6: the keyboard confirms what happened, the owner keeps the one record ---------
+
+    private static final TermuxInAppKeyboard.ShowReason RETURN = TermuxInAppKeyboard.ShowReason.RETURN;
+    private static final TermuxInAppKeyboard.HideReason USER_EVENT = TermuxInAppKeyboard.HideReason.USER_EVENT;
+
+    private MemoryStore createdWithStore() {
+        mPreferences.setInAppKeyboardEnabled(true);
+        MemoryStore store = new MemoryStore();
+        mController.setOwnerStore(store);
+        mController.onCreate(null);
+        return store;
+    }
+
+    /** Review 5d222a84b #1: a hide of a keyboard already down is not a person's, so the park stays. */
+    @Test
+    public void aFocusHideOfAKeyboardParkedForHomeKeepsThePark() {
+        MemoryStore store = createdWithStore();
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        assertFalse(mController.isVisible());
+        mController.hide(TermuxInAppKeyboard.HideReason.FOCUS);
+        mController.hide(TermuxInAppKeyboard.HideReason.WALL_PAGE);
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        assertEquals(KeyboardOwner.Memory.UP_AWAY_HOME, store.held);
+        assertEquals(KeyboardOwner.Do.SHOW,
+            mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT, RETURN, USER_EVENT));
+        assertTrue(mController.isVisible());
+    }
+
+    /** Review 5d222a84b #2: the hardware keyboard going brings back only a park that still has a raiser. */
+    @Test
+    public void aHardwareParkWhoseFieldEndedBringsNothingBackWhenTheKeyboardGoes() {
+        mPreferences.setSoftKeyboardEnabledOnlyIfNoHardware(true);
+        boolean[] attached = {false};
+        mController.setHardwareKeyboardDetector(() -> attached[0]);
+        createdWithStore();
+        mController.hide(USER_EVENT);
+        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS);
+        attached[0] = true;
+        mController.onConfigurationChanged(new Configuration());
+        assertEquals(KeyboardOwner.Away.HARDWARE, mController.owner().away());
+        assertEquals(KeyboardOwner.Do.NOTHING, mController.onOwnerEvent(KeyboardOwner.Event.FIELD_LEFT,
+            TermuxInAppKeyboard.ShowReason.FOCUS, USER_EVENT));
+
+        attached[0] = false;
+        mController.onConfigurationChanged(new Configuration());
+        assertFalse("nobody asked for it any more", mController.isVisible());
+        assertNull(mController.owner().owner());
+    }
+
+    /** Review 5d222a84b #3: a field's show the hardware gate keeps out is parked as the field's. */
+    @Test
+    public void aFieldKeptOutByAHardwareKeyboardComesBackAsTheFieldsWhenItGoes() {
+        mPreferences.setSoftKeyboardEnabledOnlyIfNoHardware(true);
+        boolean[] attached = {false};
+        mController.setHardwareKeyboardDetector(() -> attached[0]);
+        createdWithStore();
+        mController.hide(USER_EVENT);
+        attached[0] = true;
+        assertEquals(KeyboardOwner.Do.SHOW, mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
+            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS));
+        assertFalse(mController.isVisible());
+        assertEquals(KeyboardOwner.Raiser.FIELD, mController.owner().owner());
+        assertEquals(KeyboardOwner.Away.HARDWARE, mController.owner().away());
+
+        attached[0] = false;
+        mController.onConfigurationChanged(new Configuration());
+        assertTrue(mController.isVisible());
+        assertEquals("the field's, not yours", KeyboardOwner.Raiser.FIELD, mController.owner().owner());
+        assertEquals(KeyboardOwner.Do.HIDE, mController.onOwnerEvent(KeyboardOwner.Event.FIELD_LEFT,
+            TermuxInAppKeyboard.ShowReason.FOCUS, USER_EVENT));
+        assertFalse(mController.isVisible());
+    }
+
+    /** Review 5d222a84b #4: a park the height editor skips leaves the owner saying up. */
+    @Test
+    public void aParkWhileTheHeightEditorHoldsTheKeyboardUpChangesNothing() {
+        MemoryStore store = createdWithStore();
+        mController.beginHeightAdjustment();
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        assertTrue(mController.isVisible());
+        assertTrue(mController.owner().up());
+        assertEquals(KeyboardOwner.Away.NONE, mController.owner().away());
+        assertEquals(KeyboardOwner.Memory.UP, store.held);
+        mController.cancelHeightAdjustment();
+    }
+
+    /** Review 5d222a84b #5: switching the keyboard off is an end, a park included. */
+    @Test
+    public void switchingTheKeyboardOffEndsAPark() {
+        MemoryStore store = createdWithStore();
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        mController.setTurnedOff(true);
+        assertNull(mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+        assertEquals(KeyboardOwner.Do.NOTHING,
+            mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT, RETURN, USER_EVENT));
+        assertFalse(mController.isVisible());
+        mController.setTurnedOff(false);
+        assertTrue(mController.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
+    }
+
+    /** Review 5d222a84b #5: the setting off ends an up keyboard and keeps a park for Home. */
+    @Test
+    public void theSettingOffEndsAnUpKeyboardAndOnAgainKeepsAParkForHome() {
+        MemoryStore store = createdWithStore();
+        mController.onOwnerEvent(KeyboardOwner.Event.HOME_ARRIVED, RETURN, USER_EVENT);
+        mPreferences.setInAppKeyboardEnabled(false);
+        mController.onPreferencesReloaded();
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onPreferencesReloaded();
+        assertFalse("still away for Home", mController.isVisible());
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        assertEquals(KeyboardOwner.Do.SHOW,
+            mController.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT, RETURN, USER_EVENT));
+        assertTrue(mController.isVisible());
+
+        mPreferences.setInAppKeyboardEnabled(false);
+        mController.onPreferencesReloaded();
+        assertNull("an end", mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
+        mPreferences.setInAppKeyboardEnabled(true);
+        mController.onPreferencesReloaded();
+        assertTrue("whoever switched it on is about to type", mController.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
+    }
+
+    /** Review 5d222a84b #6: up or down follows from the owner; no visible flag rides the bundle. */
+    @Test
+    public void theInstanceStateCarriesOnlyTheOwnerAndWhereItIsAway() {
+        Bundle state = savedAfter(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        assertFalse(state.containsKey("com.termux.app.terminal.inappkeyboard.VISIBLE"));
+        assertEquals("USER", state.getString("in_app_keyboard_owner"));
+        assertEquals("NONE", state.getString("in_app_keyboard_away"));
     }
 
     /**

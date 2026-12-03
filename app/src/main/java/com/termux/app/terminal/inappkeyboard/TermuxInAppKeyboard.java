@@ -50,8 +50,6 @@ public final class TermuxInAppKeyboard {
 
     private static final String STATE_OWNER = "in_app_keyboard_owner";
     private static final String STATE_AWAY = "in_app_keyboard_away";
-    private static final String STATE_VISIBLE =
-        "com.termux.app.terminal.inappkeyboard.VISIBLE";
     private static final String STATE_SELECTED_LAYOUT =
         "com.termux.app.terminal.inappkeyboard.SELECTED_LAYOUT";
     static final String LAYOUT_MAIN = LauncherKeyboardLayouts.LAYOUT_MAIN;
@@ -189,8 +187,6 @@ public final class TermuxInAppKeyboard {
 
     /** Whether a hardware keyboard is attached; read fresh each time, injectable for tests. */
     private BooleanSupplier mHardwareKeyboardConnected;
-    /** The keyboard is down only because the hardware keyboard setting kept an automatic show out. */
-    private boolean mHiddenForHardwareKeyboard;
     private boolean mEnabled;
     private boolean mVisible;
     private boolean mDestroyed;
@@ -351,17 +347,18 @@ public final class TermuxInAppKeyboard {
     private void hideForHardwareKeyboardIfNeeded() {
         if (!mVisible || !shouldHideForHardwareKeyboard() || !isAutomaticShow(mLastShowReason))
             return;
+        // A park (KeyboardOwner.Away.HARDWARE): back as its raiser's when the keyboard goes.
         hide(HideReason.HARDWARE_KEYBOARD);
-        if (!mVisible)
-            mHiddenForHardwareKeyboard = true;
     }
 
-    /** Brings back what the hardware keyboard put down, once it or the setting is gone. */
+    /** Brings back what the hardware keyboard parked, once it or the setting is gone. */
     private void restoreAfterHardwareKeyboardIfNeeded() {
-        if (!mHiddenForHardwareKeyboard || shouldHideForHardwareKeyboard())
+        if (mOwner.away() != KeyboardOwner.Away.HARDWARE || shouldHideForHardwareKeyboard())
             return;
-        mHiddenForHardwareKeyboard = false;
-        show(ShowReason.FIRST_ENABLE);
+        // At once, as the first enable: nothing to watch, the keyboard was never on screen here.
+        if (mOwner.on(KeyboardOwner.Event.HARDWARE_KEYBOARD_GONE) == KeyboardOwner.Do.SHOW)
+            show(ShowReason.FIRST_ENABLE, null);
+        rememberOwner();
     }
 
     public boolean isVisible() {
@@ -402,33 +399,23 @@ public final class TermuxInAppKeyboard {
                     mActiveTextLayoutId);
             if (mEnabled) {
                 // Who raised it, and where it is away, ride the instance state by name; only a
-                // keyboard you raised comes back (the store is for a restart of the process).
-                if (state.containsKey(STATE_OWNER)) {
-                    mVisible = mOwner.restoreState(
-                        enumNamed(KeyboardOwner.Raiser.values(), state.getString(STATE_OWNER), null),
-                        enumNamed(KeyboardOwner.Away.values(), state.getString(STATE_AWAY),
-                            KeyboardOwner.Away.NONE));
-                } else {
-                    // Up with nobody to own it (mid-hide, an older bundle): down.
-                    mVisible = false;
-                }
+                // keyboard you raised comes back (the store is for a restart of the process). No
+                // owner (mid-hide, an older bundle) is down.
+                mOwner.restoreState(
+                    enumNamed(KeyboardOwner.Raiser.values(), state.getString(STATE_OWNER), null),
+                    enumNamed(KeyboardOwner.Away.values(), state.getString(STATE_AWAY),
+                        KeyboardOwner.Away.NONE));
             }
         } else if (mEnabled) {
             // A cold start brings back what the last run left (the keyboard model: a restart
             // remembers up or down); one that never wrote anything starts up, as it always did.
-            KeyboardOwner.Memory memory = mOwnerStore == null ? null : mOwnerStore.read();
-            mVisible = memory == null || mOwner.restore(memory);
-            if (memory == null) mOwner.shown(ShowReason.FIRST_ENABLE, false);
+            mOwner.restore(mOwnerStore == null ? null : mOwnerStore.read());
             mLastShowReason = ShowReason.FIRST_ENABLE;
         }
-        if (mEnabled && mVisible && shouldHideForHardwareKeyboard()) {
-            mVisible = false;
-            mHiddenForHardwareKeyboard = true;
-        }
-
-        // Switched off, the keyboard starts down whatever the last instance left it as.
-        if (mPreferences.isKeyboardTurnedOff())
-            mVisible = false;
+        // Switched off, the keyboard starts down whatever the last instance left it as; up with a
+        // hardware keyboard the setting yields to, it starts parked for it.
+        if (mEnabled)
+            mVisible = mOwner.started(mPreferences.isKeyboardTurnedOff(), shouldHideForHardwareKeyboard());
         if (mEnabled) {
             suppressSystemIme();
             if (mVisible)
@@ -439,12 +426,8 @@ public final class TermuxInAppKeyboard {
         // Down, the keyboard is still laid out: put the container there now, not at the first hide.
         if (mEnabled && !mVisible)
             setContainerVisible(false);
-        // Down for a hardware keyboard or the setting off it is parked, else nobody owns it.
-        if (mEnabled && !mVisible) {
-            mOwner.downAtStart(mHiddenForHardwareKeyboard ? KeyboardOwner.Away.HARDWARE
-                : mPreferences.isKeyboardTurnedOff() ? KeyboardOwner.Away.OFF : KeyboardOwner.Away.NONE);
-        }
-        rememberOwner();
+        if (mEnabled)
+            rememberOwner();
     }
 
     /** The constant of {@code all} called {@code name}, or {@code fallback} for none. */
@@ -525,7 +508,7 @@ public final class TermuxInAppKeyboard {
     public void onSaveInstanceState(Bundle out) {
         if (out == null)
             return;
-        out.putBoolean(STATE_VISIBLE, isHeadingUp());
+        // Up or down follows from these two (KeyboardOwner, invariant A).
         if (mOwner.owner() != null) out.putString(STATE_OWNER, mOwner.owner().name());
         out.putString(STATE_AWAY, mOwner.away().name());
         out.putString(STATE_SELECTED_LAYOUT, mSelectedLayoutId);
@@ -608,20 +591,15 @@ public final class TermuxInAppKeyboard {
             mKeyCornerRadiusDp = storedKeyCornerRadiusDp();
             mKeyOpacity = mPreferences.getInAppKeyboardKeyOpacity();
             mEnabled = true;
-            mVisible = !mPreferences.isKeyboardTurnedOff();
             mLastShowReason = ShowReason.FIRST_ENABLE;
-            mHiddenForHardwareKeyboard = false;
-            if (mVisible && shouldHideForHardwareKeyboard()) {
-                mVisible = false;
-                mHiddenForHardwareKeyboard = true;
-            }
+            // Disabling ended a keyboard up and kept a parked one: a park for Home or the drawer
+            // stays; otherwise it comes up, down if switched off or parked for a hardware keyboard.
+            mVisible = mOwner.enabledAgain(mPreferences.isKeyboardTurnedOff(),
+                shouldHideForHardwareKeyboard());
             // The ring may have been edited while the keyboard was off; render the layout it
             // ends on rather than the one this instance was created with.
             reloadLayoutRing(false);
             mSelectedLayoutId = mActiveTextLayoutId;
-            // What the setting off parked comes back as it was, up or down for what remains.
-            mOwner.enabledAgain(mVisible, mHiddenForHardwareKeyboard ? KeyboardOwner.Away.HARDWARE
-                : mPreferences.isKeyboardTurnedOff() ? KeyboardOwner.Away.OFF : KeyboardOwner.Away.NONE);
             suppressSystemIme();
             if (mVisible)
                 showInternal();
@@ -682,48 +660,84 @@ public final class TermuxInAppKeyboard {
     }
 
     /**
-     * {@code event} happened ({@link KeyboardOwner#on}): the keyboard goes up or down as its owner
-     * answers, as the one move ({@code showReason}, {@code hideReason}). Returns what it did.
+     * {@code event} happened: the owner answers ({@link KeyboardOwner#on}) and the keyboard goes up
+     * or down as it says, as the one move ({@code showReason}, {@code hideReason}); the show or
+     * hide confirms what actually happened. Returns the answer.
      */
     @NonNull
     public KeyboardOwner.Do onOwnerEvent(@NonNull KeyboardOwner.Event event,
                                          @NonNull ShowReason showReason, @NonNull HideReason hideReason) {
         if (!mEnabled || mDestroyed) return KeyboardOwner.Do.NOTHING;
-        KeyboardOwner.Do answer = mOwner.on(event, isHeadingUp());
-        if (answer == KeyboardOwner.Do.SHOW) show(showReason);
-        else if (answer == KeyboardOwner.Do.HIDE) {
-            boolean parks = event == KeyboardOwner.Event.HOME_ARRIVED
-                || event == KeyboardOwner.Event.DRAWER_SCROLLED;
-            hide(parks ? HideReason.PARKED : hideReason);
+        KeyboardOwner.Do answer = mOwner.on(event);
+        if (answer == KeyboardOwner.Do.SHOW) {
+            show(showReason, KeyboardOwner.raiserOf(event));
+        } else if (answer == KeyboardOwner.Do.HIDE) {
+            KeyboardOwner.Away place = KeyboardOwner.parksAt(event);
+            if (place != KeyboardOwner.Away.NONE) {
+                mParkingTo = place;
+                hide(HideReason.PARKED);
+            } else {
+                hide(hideReason);
+            }
         }
         rememberOwner();
         return answer;
     }
 
+    /**
+     * Where a {@link HideReason#PARKED} hide parks the keyboard: the place whose event last asked
+     * for one. A move's landing repeats that hide later, by when the owner has it parked already.
+     */
+    @NonNull private KeyboardOwner.Away mParkingTo = KeyboardOwner.Away.NONE;
+
     /** Writes what a restart brings back, when it changed. */
     private void rememberOwner() {
         KeyboardOwner.Store store = mOwnerStore;
         if (store == null || mDestroyed) return;
-        // The heading state: a move taken has not set mVisible yet.
-        KeyboardOwner.Memory memory = mOwner.memory(isHeadingUp());
+        KeyboardOwner.Memory memory = mOwner.memory();
         if (memory == mOwnerWritten) return;
         mOwnerWritten = memory;
         store.write(memory);
     }
 
+    /** Tells the owner how a show naming {@code raiser} for {@code reason} came out. */
+    private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, @Nullable ShowReason reason,
+                             @NonNull KeyboardOwner.Outcome outcome) {
+        mOwner.showDone(raiser, reason != null && KeyboardOwner.claims(reason), outcome);
+        rememberOwner();
+    }
+
+    /** Tells the owner how a hide for {@code reason} came out. */
+    private void confirmHide(@NonNull HideReason reason, @NonNull KeyboardOwner.Outcome outcome) {
+        KeyboardOwner.Away parkTo = reason == HideReason.PARKED ? mParkingTo
+            : reason == HideReason.HARDWARE_KEYBOARD ? KeyboardOwner.Away.HARDWARE
+            : KeyboardOwner.Away.NONE;
+        mOwner.hideDone(reason, parkTo, outcome);
+        rememberOwner();
+    }
+
     public void show(ShowReason reason) {
+        show(reason, reason == null ? null : KeyboardOwner.raiserFor(reason));
+    }
+
+    /** {@link #show}, naming {@code raiser} to the owner (null: a parked keyboard's own return). */
+    private void show(ShowReason reason, @Nullable KeyboardOwner.Raiser raiser) {
         if (!mEnabled || mDestroyed)
             return;
+        Objects.requireNonNull(reason, "reason");
         // Switched off, nothing raises it — not a tap, not a focus signal, not a key that meant
         // to. Whoever turns it back on goes through setTurnedOff first. The height editor is the
         // one exception: it has to show the rows it is resizing.
-        if (mPreferences.isKeyboardTurnedOff() && reason != ShowReason.HEIGHT_ADJUSTMENT)
+        if (mPreferences.isKeyboardTurnedOff() && reason != ShowReason.HEIGHT_ADJUSTMENT) {
+            confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED);
             return;
-        if (!gateForHardwareKeyboard(reason))
+        }
+        if (!mayShowBesideHardwareKeyboard(reason)) {
+            confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE);
             return;
-        mOwner.shown(reason, isHeadingUp());
+        }
         if (mMover != null && (!isVisible() || mMover.moving()) && mMover.move(true, reason)) {
-            rememberOwner();
+            confirmShow(raiser, reason, KeyboardOwner.Outcome.DEFERRED);
             return;
         }
         Trace.beginSection("Keyboard.show");
@@ -733,7 +747,7 @@ public final class TermuxInAppKeyboard {
             boolean repeatsTravelShow = showRepeatsTravelShow(wasVisible, mShownForTravel,
                 container != null && container.getVisibility() == View.VISIBLE,
                 mExternalTextInputActive);
-            mLastShowReason = Objects.requireNonNull(reason, "reason");
+            mLastShowReason = reason;
             mVisible = true;
             mShownForTravel = false;
             // Shown, this keyboard is the one typing: the place gives the IME back — unless the
@@ -745,8 +759,9 @@ public final class TermuxInAppKeyboard {
             // The travel show already put the keys up, laid out and watched; the landing only
             // takes over typing, so it does not run the show's view and geometry work again.
             if (!repeatsTravelShow) showInternal();
+            // Confirmed before anyone hears of it, so a listener asking the owner reads it up.
+            confirmShow(raiser, reason, KeyboardOwner.Outcome.APPLIED);
             if (!wasVisible && reason != ShowReason.FOCUS) notifyVisibilityChanged(true);
-            rememberOwner();
         } finally {
             Trace.endSection();
         }
@@ -771,18 +786,24 @@ public final class TermuxInAppKeyboard {
     public void showForTravel(ShowReason reason) {
         if (!mEnabled || mDestroyed)
             return;
-        if (mPreferences.isKeyboardTurnedOff())
+        Objects.requireNonNull(reason, "reason");
+        KeyboardOwner.Raiser raiser = KeyboardOwner.raiserFor(reason);
+        if (mPreferences.isKeyboardTurnedOff()) {
+            confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED);
             return;
-        if (!gateForHardwareKeyboard(reason))
+        }
+        if (!mayShowBesideHardwareKeyboard(reason)) {
+            confirmShow(raiser, reason, KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE);
             return;
-        mOwner.shown(reason, isHeadingUp());
+        }
         Trace.beginSection("Keyboard.showForTravel");
         try {
             boolean wasVisible = mVisible;
-            mLastShowReason = Objects.requireNonNull(reason, "reason");
+            mLastShowReason = reason;
             mVisible = true;
             if (!wasVisible) mShownForTravel = true;
             showInternal();
+            confirmShow(raiser, reason, KeyboardOwner.Outcome.APPLIED);
             if (!wasVisible && reason != ShowReason.FOCUS) notifyVisibilityChanged(true);
         } finally {
             Trace.endSection();
@@ -791,36 +812,30 @@ public final class TermuxInAppKeyboard {
 
     /**
      * Whether a show may go ahead. With the hardware keyboard setting on and one attached, the
-     * automatic reasons are kept out and remembered; a person asking clears that and goes through.
+     * automatic reasons are kept out (the owner parks them for the hardware keyboard); a person
+     * asking goes through.
      */
-    private boolean gateForHardwareKeyboard(ShowReason reason) {
-        Objects.requireNonNull(reason, "reason");
-        if (!isAutomaticShow(reason)) {
-            mHiddenForHardwareKeyboard = false;
-            return true;
-        }
-        if (shouldHideForHardwareKeyboard()) {
-            if (!mVisible)
-                mHiddenForHardwareKeyboard = true;
-            return false;
-        }
-        return true;
+    private boolean mayShowBesideHardwareKeyboard(@NonNull ShowReason reason) {
+        return !isAutomaticShow(reason) || !shouldHideForHardwareKeyboard();
     }
 
     public void hide(HideReason reason) {
         if (!mEnabled || mDestroyed)
             return;
-        if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED)
+        Objects.requireNonNull(reason, "reason");
+        // The height editor holds the keyboard up; only the feature switched off takes it down.
+        if (mHeightAdjusting && reason != HideReason.PREFERENCE_DISABLED) {
+            confirmHide(reason, KeyboardOwner.Outcome.SKIPPED);
             return;
-        mOwner.hidden(reason);
+        }
         if (mMover != null && (isVisible() || mMover.moving()) && mMover.move(false, reason)) {
-            rememberOwner();
+            confirmHide(reason, KeyboardOwner.Outcome.DEFERRED);
             return;
         }
         Trace.beginSection("Keyboard.hide");
         try {
             boolean wasVisible = mVisible;
-            mLastHideReason = Objects.requireNonNull(reason, "reason");
+            mLastHideReason = reason;
             mVisible = false;
             mShownForTravel = false;
             resetInputPipeline();
@@ -830,8 +845,9 @@ public final class TermuxInAppKeyboard {
             mHost.requestAccessoryGeometrySync();
             // Down on a place that has its own fields, the IME goes back to the place.
             syncPlaceSystemIme();
+            // Confirmed before anyone hears of it, so a listener asking the owner reads it down.
+            confirmHide(reason, KeyboardOwner.Outcome.APPLIED);
             if (wasVisible && reason != HideReason.FOCUS) notifyVisibilityChanged(false);
-            rememberOwner();
         } finally {
             Trace.endSection();
         }
