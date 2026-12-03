@@ -55,7 +55,7 @@ public class ControlBarStackDrawnTest {
     private static final int KEYBOARD = 300;
     private static final int MARGIN = 8;
     /** The keyboard pill's band under a Workspace's bar with nothing taller drawn there (mdpi, so dp is px). */
-    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PILL_BAND_DP;
+    private static final int BAND = (int) ControlBarLayout.KEYBOARD_PEEK_DP;
 
     private RelativeLayout host;
     private LinearLayout stack;
@@ -143,6 +143,7 @@ public class ControlBarStackDrawnTest {
             @Override public void barRode() { barRides++; }
         });
         host.addView(bar.view(), host.indexOfChild(stack), layout.firstParams());
+        bar.onFrontChanged();
         settle();
     }
 
@@ -188,6 +189,18 @@ public class ControlBarStackDrawnTest {
 
     private float rowsDrawnTop() {
         return stack.getTop() + stack.getTranslationY() + rows.getTop() + rows.getTranslationY();
+    }
+
+    @Test public void theKeyboardHandleFollowsTheFormBothWays() {
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
+        bar.setForm(ControlBarForm.RAIL);
+        assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
+        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
     }
 
     @Test public void withTheKeyboardUpOverHomesCoveredRowsTheBarStandsOnTheKeyboard() {
