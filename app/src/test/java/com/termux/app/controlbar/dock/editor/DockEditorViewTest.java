@@ -340,7 +340,29 @@ public class DockEditorViewTest {
         layout();
         // 10 px into the next 40 px cell: inside the first item's 48 dp handle reach (24 px each way).
         assertTrue(touch(70f, 130f));
+        assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 1)), controller.selection());
+    }
+
+    @Test
+    public void aLongPressOnAnotherItemAddsItAndTheGroupGroupsThem() {
+        List<DockEditorStage.Row> rows = new ArrayList<>();
+        rows.add(DockEditorGesturesTest.row(0, 110, 160, DockEditorGesturesTest.item(0, 0, 1, 110, 160),
+            DockEditorGesturesTest.item(0, 1, 1, 110, 160)));
+        geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 100, 440, 190), rows);
+        open();
+        activity.setContentView(view);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        layout();
+        long now = SystemClock.uptimeMillis();
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 90f, 130f, 0)));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(now, now + 700, MotionEvent.ACTION_UP, 90f, 130f, 0)));
+        assertEquals(2, controller.selection().items.size());
+        assertTrue(controller.selection().contains(DockEdit.Spot.of(0, 0, 0)));
         assertTrue(controller.selection().contains(DockEdit.Spot.of(0, 0, 1)));
+        controller.groupOrUngroup();
+        assertTrue(controller.selectionIsOnePill());
     }
 
     @Test
@@ -359,26 +381,61 @@ public class DockEditorViewTest {
     }
 
     @Test
-    public void theSearchFieldIsATextInputEditTextSoItsHintLeavesWithTheText() {
+    public void theSearchHintShowsWhenEmptyAndNeverFloatsOverTheText() {
         open();
         controller.openSheet();
         layout();
-        List<View> fields = new ArrayList<>();
-        collect(view, android.widget.EditText.class, fields);
-        assertTrue(fields.get(0) instanceof com.google.android.material.textfield.TextInputEditText);
+        List<View> layouts = new ArrayList<>();
+        collect(view, com.google.android.material.textfield.TextInputLayout.class, layouts);
+        com.google.android.material.textfield.TextInputLayout search =
+            (com.google.android.material.textfield.TextInputLayout) layouts.get(0);
+        android.widget.EditText field = search.getEditText();
+        assertTrue(!search.isHintEnabled());
+        CharSequence hint = field.getHint();
+        assertTrue(hint != null && hint.length() > 0);
+        field.setText("es");
+        // The field's own hint is drawn only while empty; the layout draws no label of its own.
+        assertEquals(hint.toString(), String.valueOf(field.getHint()));
+        assertTrue(field.length() > 0 && !search.isHintEnabled());
+        field.setText("");
+        assertEquals(hint.toString(), String.valueOf(field.getHint()));
+        assertEquals(0, field.length());
+    }
+
+    private void dispatchIme(boolean visible, int bottomPx) {
+        android.view.WindowInsets insets = new android.view.WindowInsets.Builder()
+            .setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, visible ? bottomPx : 0))
+            .setVisible(android.view.WindowInsets.Type.ime(), visible).build();
+        view.dispatchApplyWindowInsets(insets);
+        layout();
+    }
+
+    private int cardBottom() {
+        View card = view.sheet().card();
+        return Math.round(view.sheet().getTop() + card.getBottom() + card.getTranslationY());
     }
 
     @Test
-    public void theSheetStandsAboveTheKeyboard() {
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void theSheetCardStandsAboveTheKeyboardAndComesBack() {
         assertEquals(0, DockEditorSheet.imeOverlapPx(false, 900, 2400, 2400));
         assertEquals(900, DockEditorSheet.imeOverlapPx(true, 900, 2400, 2400));
         // A window already resized for the keyboard: nothing to lift.
         assertEquals(0, DockEditorSheet.imeOverlapPx(true, 900, 2400, 1500));
         open();
-        view.sheet().setImeOverlap(900);
-        assertEquals(900, view.sheet().imeOverlap());
-        view.sheet().setImeOverlap(0);
+        controller.openSheet();
+        layout();
+        int restBottom = cardBottom();
+        assertEquals(H, restBottom);
+        int imePx = 300;
+        dispatchIme(true, imePx);
+        assertEquals(imePx, view.sheet().imeOverlap());
+        assertEquals("card bottom is the keyboard's top", H - imePx, cardBottom());
+        View card = view.sheet().card();
+        assertTrue("results keep room: card " + card.getHeight(), card.getHeight() >= 300);
+        dispatchIme(false, imePx);
         assertEquals(0, view.sheet().imeOverlap());
+        assertEquals(restBottom, cardBottom());
     }
 
     @Test

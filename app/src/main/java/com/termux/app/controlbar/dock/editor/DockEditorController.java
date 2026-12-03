@@ -438,6 +438,11 @@ public final class DockEditorController {
         select(DockEditorGestures.tap(mSelection, target));
     }
 
+    /** A long press on the Dock at {@code target}: with items selected, that item joins them. */
+    public void longPress(@NonNull DockEditorGestures.Target target) {
+        select(DockEditorGestures.addTo(mSelection, target));
+    }
+
     // ------------------------------------------------------------------------------ steps
 
     /** Moves the item at {@code spot} to {@code drop}; a refusal springs back with the model's words. */

@@ -79,15 +79,31 @@ public class DockEditorGesturesTest {
         Target wide = gestures.hit(g, Selection.NONE, 185, 130);
         Selection one = DockEditorGestures.tap(Selection.NONE, esc);
         assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 0)), one);
-        Selection two = DockEditorGestures.tap(one, wide);
+        // A tap on another item moves the selection to it alone.
+        assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 3)), DockEditorGestures.tap(one, wide));
+        Selection two = DockEditorGestures.addTo(one, wide);
         assertEquals(2, two.items.size());
-        assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 3)), DockEditorGestures.tap(two, esc));
+        assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 3)), DockEditorGestures.tap(two, wide));
         assertTrue(DockEditorGestures.tap(one, esc).isEmpty());
         assertTrue(DockEditorGestures.tap(one, gestures.hit(g, one, 300, 190)).isEmpty());
         Selection row = DockEditorGestures.tap(one, gestures.hit(g, one, 8, 190));
         assertEquals(Selection.row(2), row);
         assertTrue(DockEditorGestures.tap(row, gestures.hit(g, row, 8, 190)).isEmpty());
         assertEquals(one, DockEditorGestures.tap(one, gestures.hit(g, one, 200, 50)));
+    }
+
+    @Test
+    public void aLongPressAddsAnItemOnlyWhileItemsAreSelected() {
+        Geometry g = geometry();
+        Target esc = gestures.hit(g, Selection.NONE, 45, 130);
+        Target wide = gestures.hit(g, Selection.NONE, 185, 130);
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 0));
+        assertEquals(Arrays.asList(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, 3)),
+            DockEditorGestures.addTo(one, wide).items);
+        assertEquals(one, DockEditorGestures.addTo(one, esc));
+        assertEquals(Selection.NONE, DockEditorGestures.addTo(Selection.NONE, wide));
+        assertEquals(Selection.row(2), DockEditorGestures.addTo(Selection.row(2), wide));
+        assertEquals(one, DockEditorGestures.addTo(one, gestures.hit(g, one, 300, 190)));
     }
 
     @Test

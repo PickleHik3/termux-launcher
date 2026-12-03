@@ -242,10 +242,9 @@ public final class DockEditorGestures {
             case HANDLE_RIGHT: {
                 if (target.item == null) return Selection.NONE;
                 DockEdit.Spot spot = target.item.spot;
-                List<DockEdit.Spot> next = new ArrayList<>(selection.items);
-                if (next.contains(spot)) next.remove(spot);
-                else next.add(spot);
-                return Selection.items(next);
+                // The item alone, as in widget editing; the one already alone goes off.
+                if (selection.items.size() == 1 && selection.items.get(0).equals(spot)) return Selection.NONE;
+                return Selection.item(spot);
             }
             case ROW_HANDLE:
                 return selection.row == target.row ? Selection.NONE : Selection.row(target.row);
@@ -254,6 +253,23 @@ public final class DockEditorGestures {
             default:
                 return Selection.NONE;
         }
+    }
+
+    /**
+     * A long press on {@code target} while items are selected: that item joins the selection, for
+     * grouping. Anything else leaves it as it is.
+     */
+    @NonNull
+    public static Selection addTo(@NonNull Selection selection, @NonNull Target target) {
+        if (selection.items.isEmpty() || target.item == null) return selection;
+        if (target.kind != Kind.ITEM && target.kind != Kind.HANDLE_LEFT && target.kind != Kind.HANDLE_RIGHT) {
+            return selection;
+        }
+        DockEdit.Spot spot = target.item.spot;
+        if (selection.contains(spot)) return selection;
+        List<DockEdit.Spot> next = new ArrayList<>(selection.items);
+        next.add(spot);
+        return Selection.items(next);
     }
 
     /** What a drag that starts on {@code target} does. */
