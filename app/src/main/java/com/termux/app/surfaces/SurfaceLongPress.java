@@ -105,8 +105,8 @@ public final class SurfaceLongPress {
         /** The chrome is arranged again from the store, as after an editor write. */
         void applyArrangement();
 
-        /** The in-app keyboard goes down, after its switch has been turned off. */
-        void hideKeyboard();
+        /** The in-app keyboard as the popup meets it; null where there is none. */
+        @Nullable Keyboard keyboard();
 
         /** Whether the status bar can be folded and unfolded where it stands now. */
         boolean statusBarFoldable();
@@ -118,42 +118,34 @@ public final class SurfaceLongPress {
         void setStatusBarCompact(boolean compact);
 
         /**
-         * The type of the layout the keyboard on screen wears, which the Docked and Floating
-         * segment shows: by default the page on screen's, through the editor's path.
-         */
-        @NonNull
-        default PlaceLayout.KeyboardForm keyboardForm() {
-            PlaceLayoutStore places = places();
-            return places == null ? PlaceLayout.KeyboardForm.DOCKED
-                : LayoutEditorPlan.enter(places, page(), orientation()).keyboardForm();
-        }
-
-        /**
-         * Writes the segment's type into the layout the keyboard on screen wears and arranges the
-         * chrome again; by default the page on screen's, through the editor's path.
-         */
-        default void setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
-            PlaceLayoutStore places = places();
-            if (places == null) return;
-            LayoutEditorPlan.enter(places, page(), orientation()).setKeyboardForm(form);
-            applyArrangement();
-        }
-
-        /**
          * How far below the stack container's top its rows start: the lane slack, laid out for the
          * other side's taller rows and empty on this one. A hold there is on the page, not the dock.
          */
         default int dockFrameTopSlackPx() {
             return 0;
         }
+    }
+
+    /**
+     * The in-app keyboard, as the popup's Hide, its Docked and Floating segment and the route
+     * meet it: one place for what the keyboard on screen wears and where its handles stand.
+     */
+    public interface Keyboard {
+        /** The keyboard goes down, after its switch has been turned off. */
+        void hide();
+
+        /** The type of the layout the keyboard on screen wears, which the segment shows. */
+        @NonNull PlaceLayout.KeyboardForm form();
+
+        /** Writes {@code form} into the layout the keyboard on screen wears; the chrome follows. */
+        void setForm(@NonNull PlaceLayout.KeyboardForm form);
 
         /**
          * Adds to {@code out} the screen boxes of the keyboard's grab handles shown now (the
          * docked grip's touch area, {@link SurfaceLongPressRoute#gripBox}; the Floating card's
          * handle row): a press there is the handle's, and its long press opens the handle's popup.
          */
-        default void keyboardHandleBoxes(@NonNull List<Box> out) {
-        }
+        void handleBoxes(@NonNull List<Box> out);
     }
 
     /** The surfaces each target is made of, in the route's priority order. */
@@ -249,7 +241,8 @@ public final class SurfaceLongPress {
         List<Box> owners = new ArrayList<>(2);
         // A press on the keyboard's handle is the handle's: its own long press opens its popup.
         List<Box> handles = new ArrayList<>(2);
-        mHost.keyboardHandleBoxes(handles);
+        Keyboard keyboard = mHost.keyboard();
+        if (keyboard != null) keyboard.handleBoxes(handles);
         // Only the zone under the finger is walked for children that keep a long-press.
         Answer probe = SurfaceLongPressRoute.route(x, y, zones, Collections.emptyList(), handles);
         if (probe.zone == null) return;
@@ -560,7 +553,8 @@ public final class SurfaceLongPress {
         Element element = SurfaceLongPressRoute.hides(target, bar);
         if (element == null) {
             plan.setKeyboardShown(false);
-            mHost.hideKeyboard();
+            Keyboard keyboard = mHost.keyboard();
+            if (keyboard != null) keyboard.hide();
         } else {
             plan.drop(MiniatureDragPolicy.Bar.of(element), null);
         }
@@ -569,12 +563,14 @@ public final class SurfaceLongPress {
 
     @NonNull
     private PlaceLayout.KeyboardForm keyboardForm() {
-        return mHost.keyboardForm();
+        Keyboard keyboard = mHost.keyboard();
+        return keyboard == null ? PlaceLayout.KeyboardForm.DOCKED : keyboard.form();
     }
 
     private void setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
-        if (mHost.keyboardForm() == form) return;
-        mHost.setKeyboardForm(form);
+        Keyboard keyboard = mHost.keyboard();
+        if (keyboard == null || keyboard.form() == form) return;
+        keyboard.setForm(form);
     }
 
     /** A one-write plan on the page on screen: the editor's own path into the store. */

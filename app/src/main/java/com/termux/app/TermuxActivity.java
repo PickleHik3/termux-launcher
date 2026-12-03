@@ -17843,6 +17843,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The activity's half of the long-press popup's seam: its views, its doors, its place. */
     private final class SurfaceLongPressHost
             implements com.termux.app.surfaces.SurfaceLongPress.Host {
+        /** The keyboard as the popup meets it: its handles and the type it wears. */
+        private final com.termux.app.surfaces.SurfaceLongPress.Keyboard mSurfaceKeyboard =
+            new SurfaceKeyboard();
+
         @NonNull @Override public Context context() {
             return TermuxActivity.this;
         }
@@ -17891,56 +17895,62 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return currentPlaceOrientation();
         }
 
-        @Override public void keyboardHandleBoxes(
-                @NonNull java.util.List<com.termux.app.surfaces.SurfaceLongPressRoute.Box> out) {
-            com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
-            if (grip != null && grip.shown()) {
-                com.termux.app.surfaces.SurfaceLongPressRoute.Box host =
-                    screenBoxOf(findViewById(R.id.inapp_keyboard_view_host));
-                if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(host,
-                    grip.bandPx(), dpToPx(com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP)));
+        private final class SurfaceKeyboard implements com.termux.app.surfaces.SurfaceLongPress.Keyboard {
+            @Override public void handleBoxes(
+                    @NonNull java.util.List<com.termux.app.surfaces.SurfaceLongPressRoute.Box> out) {
+                com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
+                if (grip != null && grip.shown()) {
+                    com.termux.app.surfaces.SurfaceLongPressRoute.Box host =
+                        screenBoxOf(findViewById(R.id.inapp_keyboard_view_host));
+                    if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(host,
+                        grip.bandPx(), dpToPx(com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP)));
+                }
+                // The Floating card's handle row; the keyboard's container stands in its content host.
+                View container = findViewById(R.id.inapp_keyboard_container);
+                android.view.ViewParent contentHost = container == null ? null : container.getParent();
+                android.view.ViewParent card = contentHost == null ? null : contentHost.getParent();
+                if (card instanceof com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) {
+                    com.termux.app.surfaces.SurfaceLongPressRoute.Box handle = screenBoxOf(
+                        ((com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) card).grabHandle());
+                    if (handle != null) out.add(handle);
+                }
             }
-            // The Floating card's handle row; the keyboard's container stands in its content host.
-            View container = findViewById(R.id.inapp_keyboard_container);
-            android.view.ViewParent contentHost = container == null ? null : container.getParent();
-            android.view.ViewParent card = contentHost == null ? null : contentHost.getParent();
-            if (card instanceof com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) {
-                com.termux.app.surfaces.SurfaceLongPressRoute.Box handle = screenBoxOf(
-                    ((com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame) card).grabHandle());
-                if (handle != null) out.add(handle);
+
+            /** {@code view}'s box on the screen, or null while it is not shown. */
+            @Nullable
+            private com.termux.app.surfaces.SurfaceLongPressRoute.Box screenBoxOf(@Nullable View view) {
+                if (view == null || !view.isShown() || view.getWidth() <= 0 || view.getHeight() <= 0)
+                    return null;
+                view.getLocationOnScreen(mHandleBoxAt);
+                return new com.termux.app.surfaces.SurfaceLongPressRoute.Box(mHandleBoxAt[0],
+                    mHandleBoxAt[1], mHandleBoxAt[0] + view.getWidth(), mHandleBoxAt[1] + view.getHeight());
+            }
+
+            private final int[] mHandleBoxAt = new int[2];
+
+            // The segment reads and writes the layout the keyboard wears, as the handle's pills do.
+            @NonNull @Override public PlaceLayout.KeyboardForm form() {
+                return keyboardFormForCurrentPlace();
+            }
+
+            @Override public void setForm(@NonNull PlaceLayout.KeyboardForm form) {
+                setKeyboardFormForCurrentPlace(form);
+            }
+
+            @Override public void hide() {
+                if (mInAppKeyboard != null)
+                    mInAppKeyboard.hide(
+                        com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
             }
         }
 
-        /** {@code view}'s box on the screen, or null while it is not shown. */
-        @Nullable
-        private com.termux.app.surfaces.SurfaceLongPressRoute.Box screenBoxOf(@Nullable View view) {
-            if (view == null || !view.isShown() || view.getWidth() <= 0 || view.getHeight() <= 0)
-                return null;
-            view.getLocationOnScreen(mHandleBoxAt);
-            return new com.termux.app.surfaces.SurfaceLongPressRoute.Box(mHandleBoxAt[0],
-                mHandleBoxAt[1], mHandleBoxAt[0] + view.getWidth(), mHandleBoxAt[1] + view.getHeight());
-        }
-
-        private final int[] mHandleBoxAt = new int[2];
-
-        // The segment reads and writes the layout the keyboard wears, as the handle's pills do.
-        @NonNull @Override public PlaceLayout.KeyboardForm keyboardForm() {
-            return keyboardFormForCurrentPlace();
-        }
-
-        @Override public void setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
-            setKeyboardFormForCurrentPlace(form);
+        @Nullable @Override public com.termux.app.surfaces.SurfaceLongPress.Keyboard keyboard() {
+            return mSurfaceKeyboard;
         }
 
         @Override public void applyArrangement() {
             syncPlaceLayout();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        }
-
-        @Override public void hideKeyboard() {
-            if (mInAppKeyboard != null)
-                mInAppKeyboard.hide(
-                    com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
         }
 
         @Override public boolean statusBarFoldable() {
