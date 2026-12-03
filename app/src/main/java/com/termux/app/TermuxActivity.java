@@ -16691,28 +16691,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Opens the Dock editor over the live Dock, on the layout of the window in front in its
-     * keyboard state. The stage is {@code TemporaryEmptyDockStage} until the control bar
-     * implements {@code DockEditorStage}: then pass the bar's stage here.
+     * keyboard state. The Dock itself is the stage ({@code ControlBar.editorStage()}): it stands
+     * in the layout being arranged and the editor draws over it.
      */
     void openDockEditor() {
         if (mDockEditor != null && mDockEditor.isOpen()) return;
+        // The editor arranges the live Dock: with no bar there is nothing to arrange.
+        com.termux.app.controlbar.ControlBar bar = mControlBar;
+        if (bar == null) return;
         mDockEditor = new com.termux.app.controlbar.dock.editor.DockEditorController(
             new com.termux.app.controlbar.dock.editor.LauncherDockEditorHost(this,
-                new com.termux.app.controlbar.dock.editor.TemporaryEmptyDockStage(),
-                () -> {
-                    com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-                    if (desktop == null || desktop.front().isHome())
-                        return com.termux.app.controlbar.dock.DockLayoutKind.HOME;
-                    long focused = desktop.frontFocusedWindowId();
-                    com.termux.app.tiling.WindowKind kind = null;
-                    for (com.termux.app.tiling.TilingWindow window : desktop.frontWindows()) {
-                        if (window.id() == focused) kind = window.kind();
-                    }
-                    if (kind == null && !desktop.frontWindows().isEmpty()) kind = desktop.frontWindows().get(0).kind();
-                    return com.termux.app.controlbar.dock.DockLayoutKind.of(false,
-                        kind == com.termux.app.tiling.WindowKind.LINUX_APP
-                            || kind == com.termux.app.tiling.WindowKind.DISPLAY);
-                },
+                bar.editorStage(),
+                () -> mControlBar != null ? mControlBar.frontLayoutKind()
+                    : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
                 () -> mControlBar != null && mControlBar.typing(),
                 this::onSystemImeRequested));
         mDockEditor.open();
