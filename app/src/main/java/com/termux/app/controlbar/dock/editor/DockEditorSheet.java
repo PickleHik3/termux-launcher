@@ -399,7 +399,7 @@ final class DockEditorSheet extends CoordinatorLayout {
             if (glyph == null) {
                 entryChip(actions, entry);
             } else {
-                chipImpl(actions, DockEditorCards.entryName(context, entry), glyph, true,
+                chipImpl(actions, DockEditorCards.entryName(context, entry), glyph, true, true,
                     v -> mController.picked(entry), entry.button, entry.block);
             }
         }
@@ -444,23 +444,23 @@ final class DockEditorSheet extends CoordinatorLayout {
     }
 
     private void entryChip(@NonNull ChipGroup group, @NonNull DockPickerCatalogue.Entry entry) {
-        chip(group, DockEditorCards.entryName(getContext(), entry), null, v -> mController.picked(entry),
-            entry.button, entry.block);
+        chipImpl(group, DockEditorCards.entryName(getContext(), entry), null, false, true,
+            v -> mController.picked(entry), entry.button, entry.block);
     }
 
     private void chip(@NonNull ChipGroup group, @NonNull CharSequence label,
                       @Nullable android.graphics.drawable.Drawable icon, @NonNull View.OnClickListener click,
                       @Nullable DockButton button, @Nullable DockBlock block) {
-        chipImpl(group, label, icon, false, click, button, block);
+        chipImpl(group, label, icon, false, false, click, button, block);
     }
 
-    /** A chip; with {@code glyphOnly} it shows {@code icon} alone and {@code label} is its spoken name. */
+    /** A chip ({@code prefiltered}: the search has kept it already); with {@code glyphOnly} it shows {@code icon} alone and {@code label} is its spoken name. */
     private void chipImpl(@NonNull ChipGroup group, @NonNull CharSequence label,
                           @Nullable android.graphics.drawable.Drawable icon, boolean glyphOnly,
-                          @NonNull View.OnClickListener click,
+                          boolean prefiltered, @NonNull View.OnClickListener click,
                           @Nullable DockButton button, @Nullable DockBlock block) {
-        // Entries were filtered by legend and id; the others (own text, apps, forms) by their label.
-        if (!DockEditorSearch.matches(mQuery, label)) return;
+        // Entries were filtered by legend and id already; the others (own text, apps, forms) by their label.
+        if (!prefiltered && !DockEditorSearch.matches(mQuery, label)) return;
         Chip chip = new Chip(getContext());
         chip.setText(glyphOnly ? "" : label);
         chip.setContentDescription(label);

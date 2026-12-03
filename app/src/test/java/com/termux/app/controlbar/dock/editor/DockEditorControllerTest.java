@@ -697,6 +697,123 @@ public class DockEditorControllerTest {
         assertFalse(controller.beginHold(DockButton.of(DockAct.key("tab")), null));
     }
 
+    // ------------------------------------------------------------------------------ emulator-look fixes
+
+    private static DockItem key(String name, int first) {
+        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+    }
+
+    private static DockRow row(DockRow.Show show, boolean every, DockItem... items) {
+        return DockRow.of(show, every, Arrays.asList(items));
+    }
+
+    private void storeTerminal(DockRow... rows) {
+        DockLayouts shipped = DockLayoutDefaults.shipped(false, false, false);
+        stored = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(rows)));
+    }
+
+    @Test
+    public void doneCountsOnlyWhatDiffersAfterRevertAndUndoTakesItBack() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.picked(entry("key:left"));
+        assertEquals(2, controller.badge());
+        assertTrue(controller.canRevert());
+        controller.revert();
+        assertEquals(0, controller.badge());
+        assertFalse(controller.canRevert());
+        assertTrue(controller.canUndo());
+        controller.undo();
+        assertEquals(2, controller.badge());
+        assertTrue(controller.canRevert());
+    }
+
+    @Test
+    public void tapAddNeverWritesToAnotherPage() {
+        DockRow wide = row(DockRow.Show.ALWAYS, false, key("esc", 0)).withPage(1, Collections.singletonList(key("tab", 0)));
+        storeTerminal(wide, row(DockRow.Show.ALWAYS, false, key("up", 0)));
+        controller.open();
+        controller.turnTo(1);
+        controller.select(Selection.row(1));
+        controller.picked(entry("key:left"));
+        DockLayout layout = stored.of(DockLayoutKind.TERMINAL);
+        // The short row got the page in front made, and the item is on it, nowhere else.
+        assertEquals(2, layout.rows().get(1).pageCount());
+        assertEquals(1, layout.rows().get(1).pages().get(0).size());
+        assertEquals(1, layout.rows().get(1).pages().get(1).size());
+        assertEquals(1, layout.rows().get(0).pages().get(0).size());
+        assertEquals(1, controller.changes());
+    }
+
+    @Test
+    public void pageControlsExcludeHiddenAndBlockRows() {
+        DockRow hidden = row(DockRow.Show.TYPING, false, key("esc", 0))
+            .withPage(1, Collections.singletonList(key("tab", 0))).withPage(2, Collections.singletonList(key("up", 0)));
+        DockRow block = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2)))
+            .withPage(1, Collections.<DockItem>emptyList());
+        DockRow plain = row(DockRow.Show.ALWAYS, false, key("left", 0));
+        storeTerminal(hidden, block, plain);
+        controller.open();
+        assertEquals(1, controller.pageCount());
+        assertEquals(2, controller.turningRow());
+        controller.toggleTyping();
+        assertEquals(3, controller.pageCount());
+        assertEquals(0, controller.turningRow());
+    }
+
+    @Test
+    public void replacementFormCannotRetargetAfterSelectionChanges() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        controller.select(Selection.item(a));
+        controller.openCard(Card.BUTTON);
+        controller.pickFor(Slot.TAP);
+        controller.openCard(Card.TEXT);
+        DockLayouts before = stored;
+        controller.select(Selection.item(b));
+        // The form is gone with the pick: nothing it could still submit reaches button b.
+        assertNull(controller.card());
+        assertNull(controller.picking());
+        assertEquals(before, stored);
+        assertEquals(DockAct.key("tab"), controller.layout().itemsOf(0, 0).get(1).button().tap());
+    }
+
+    @Test
+    public void addNeverTargetsAHiddenRow() {
+        // No row shows while typing: the add is refused with words.
+        typing = true;
+        storeTerminal(row(DockRow.Show.KEYBOARD_DOWN, false, key("esc", 0)));
+        DockLayouts before = stored;
+        controller.open();
+        controller.picked(entry("key:tab"));
+        assertEquals(Collections.singletonList(Say.NO_ROW_SHOWS), screen.said);
+        assertEquals(before, stored);
+        controller.close();
+        // The selected row shows only in the other state: the add lands in the row that shows here.
+        typing = false;
+        storeTerminal(row(DockRow.Show.KEYBOARD_DOWN, false, key("esc", 0)), row(DockRow.Show.TYPING, false));
+        controller.open();
+        controller.select(Selection.row(1));
+        controller.picked(entry("key:tab"));
+        DockLayout layout = stored.of(DockLayoutKind.TERMINAL);
+        assertEquals(2, layout.itemsOf(0, 0).size());
+        assertEquals(0, layout.itemsOf(1, 0).size());
+    }
+
+    @Test
+    public void aLabelStillBeingTypedIsCommittedWhenTheEditorCloses() {
+        controller.open();
+        DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
+        controller.select(Selection.item(a));
+        controller.openCard(Card.BUTTON);
+        screen.onCloseCard = () -> controller.setLabel(a, "typed");
+        controller.close();
+        assertEquals("typed", stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().label());
+    }
+
     private DockPickerCatalogue.Entry entry(@NonNull String id) {
         for (DockPickerCatalogue.Entry entry : controller.entries()) if (entry.id.equals(id)) return entry;
         throw new AssertionError("no entry " + id);

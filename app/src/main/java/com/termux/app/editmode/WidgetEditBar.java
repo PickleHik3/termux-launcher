@@ -122,14 +122,23 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
      * and counts them, as edit mode's own bar does.
      */
     public void setChanges(int changes) {
-        if (changes == mChanges) return;
-        mChanges = changes;
+        setChanges(changes, changes > 0, changes > 0);
+    }
+
+    /**
+     * As {@link #setChanges(int)} for a session whose Undo and Revert do not follow Done's count:
+     * {@code changes} is what Done would keep, {@code canUndo} and {@code canRevert} say which glyphs are live.
+     */
+    public void setChanges(int changes, boolean canUndo, boolean canRevert) {
+        int key = changes * 4 + (canUndo ? 2 : 0) + (canRevert ? 1 : 0);
+        if (key == mChanges) return;
+        mChanges = key;
         android.content.res.Resources res = getResources();
         boolean any = changes > 0;
-        mUndo.dim(any);
-        mUndo.say(res.getString(any ? R.string.edit_mode_undo_label : R.string.edit_mode_undo_label_none));
-        mRevert.dim(any);
-        mRevert.say(any ? res.getQuantityString(R.plurals.edit_mode_revert_label, changes, changes)
+        mUndo.dim(canUndo);
+        mUndo.say(res.getString(canUndo ? R.string.edit_mode_undo_label : R.string.edit_mode_undo_label_none));
+        mRevert.dim(canRevert);
+        mRevert.say(canRevert ? res.getQuantityString(R.plurals.edit_mode_revert_label, changes, changes)
             : res.getString(R.string.edit_mode_revert_label_none));
         if (any) mDone.fill(); else mDone.ring(false);
         mDone.badge(changes);

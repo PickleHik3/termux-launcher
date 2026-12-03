@@ -115,14 +115,14 @@ final class DockEditorOverlay extends View {
     private int mDownPageDot = -1;
     private boolean mDownAddPage;
 
-    DockEditorOverlay(@NonNull Context context, @NonNull DockEditorController controller) {
+    DockEditorOverlay(@NonNull Context context, @NonNull DockEditorController controller, int dockInk) {
         super(context);
         mController = controller;
         mDensity = context.getResources().getDisplayMetrics().density;
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mGestures = new DockEditorGestures(WidgetEditChrome.HANDLE_HIT_DP * mDensity, ROW_HANDLE_DP * mDensity);
         int primary = M3.primary(context);
-        int onSurface = M3.onSurface(context);
+        int onSurface = dockInk;
         android.graphics.DashPathEffect dash = new android.graphics.DashPathEffect(
             new float[] {4f * mDensity, 3f * mDensity}, 0f);
         mRowPaint.setStyle(Paint.Style.STROKE);
@@ -149,7 +149,7 @@ final class DockEditorOverlay extends View {
         float textSize = 12f * context.getResources().getDisplayMetrics().scaledDensity;
         mTextPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
         mTextPaint.setTextSize(textSize);
-        mAccentText.setColor(primary);
+        mAccentText.setColor(onSurface);
         mAccentText.setTextSize(textSize);
         mAccentText.setTextAlign(Paint.Align.RIGHT);
         mPageDotPaint.setColor(onSurface);
@@ -202,7 +202,7 @@ final class DockEditorOverlay extends View {
         Geometry geometry = mController.geometry();
         Selection selection = mController.selection();
         boolean pageLine = !geometry.isEmpty() && mController.turningRow() >= 0;
-        int pages = mController.layout().pageCount();
+        int pages = mController.pageCount();
         int page = mController.page();
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
             && pages == mPageCount && page == mPageInFront) {
@@ -247,6 +247,7 @@ final class DockEditorOverlay extends View {
                 if (selection.contains(item.spot)) {
                     RectF selected = rect(item.bounds);
                     selected.inset(-ring, -ring);
+                    keepInCard(selected, geometry);
                     mRings.add(selected);
                     if (item.spot.equals(selection.single())) {
                         mSingle.set(selected);
@@ -263,20 +264,33 @@ final class DockEditorOverlay extends View {
             float top = last == null ? geometry.card.top : last.bounds.bottom;
             float line = PAGE_LINE_DP * mDensity;
             mPageLineY = Math.min(geometry.card.bottom - line / 2f, top + line / 2f);
-            mPageText = getContext().getString(R.string.dock_editor_page, page + 1, pages);
+            // One page has nothing to count or turn to: only "+ Add page" shows.
+            mPageText = pages < 2 ? "" : getContext().getString(R.string.dock_editor_page, page + 1, pages);
             float right = geometry.card.right - ROW_HANDLE_DP * mDensity;
             float width = mAccentText.measureText(mAddPageText);
             mAddPage.set(right - width - 8 * mDensity, mPageLineY - line / 2f, right + 8 * mDensity, mPageLineY + line / 2f);
-            mPageDotX = new float[pages];
+            int dotCount = pages < 2 ? 0 : pages;
+            mPageDotX = new float[dotCount];
             float gap = PAGE_DOT_GAP_DP * mDensity;
-            float start = geometry.card.centerX() - (pages - 1) * gap / 2f;
-            for (int i = 0; i < pages; i++) mPageDotX[i] = start + i * gap;
+            float start = geometry.card.centerX() - (dotCount - 1) * gap / 2f;
+            for (int i = 0; i < dotCount; i++) mPageDotX[i] = start + i * gap;
         } else {
             mPageDotX = new float[0];
         }
-        setContentDescription(pageLine ? mPageText : null);
+        setContentDescription(pageLine && !mPageText.isEmpty() ? mPageText : null);
         invalidate();
     }
+
+    /** The ring and the bar handles stay inside the Dock's card where the item touches its side. */
+    private void keepInCard(@NonNull RectF ring, @NonNull Geometry geometry) {
+        float room = Math.max(mRingPaint.getStrokeWidth(), WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity) / 2f;
+        ring.left = Math.max(ring.left, geometry.card.left + room);
+        ring.right = Math.min(ring.right, geometry.card.right - room);
+    }
+
+    /** The selection's rings as drawn (one per selected item, or the row's). */
+    @androidx.annotation.VisibleForTesting
+    @NonNull List<RectF> rings() { return mRings; }
 
     @NonNull
     private static RectF rect(@NonNull Box box) {
@@ -311,7 +325,9 @@ final class DockEditorOverlay extends View {
         }
         if (mPageLine) {
             float baseline = mPageLineY - (mTextPaint.descent() + mTextPaint.ascent()) / 2f;
-            canvas.drawText(mPageText, mGeometry.card.left + ROW_HANDLE_DP * mDensity, baseline, mTextPaint);
+            if (!mPageText.isEmpty()) {
+                canvas.drawText(mPageText, mGeometry.card.left + ROW_HANDLE_DP * mDensity, baseline, mTextPaint);
+            }
             float dot = PAGE_DOT_DP * mDensity / 2f;
             for (int i = 0; i < mPageDotX.length; i++) {
                 mPageDotPaint.setAlpha(i == mPageInFront ? 0xFF : 0x66);
@@ -359,9 +375,10 @@ final class DockEditorOverlay extends View {
                     }
                 }
                 Target target = mGestures.hit(mGeometry, mSelection, x, y);
-                if (target.kind == DockEditorGestures.Kind.OUTSIDE) return false;
+                // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
                 mDown = target;
-                mDrag = DockEditorGestures.dragOf(mSelection, target);
+                mDrag = target.kind == DockEditorGestures.Kind.OUTSIDE
+                    ? Drag.NONE : DockEditorGestures.dragOf(mSelection, target);
                 mDownX = x;
                 mDownY = y;
                 getParent().requestDisallowInterceptTouchEvent(true);
@@ -390,7 +407,10 @@ final class DockEditorOverlay extends View {
                 boolean dragged = mDragging;
                 if (down != null && dragged) finishDrag(down);
                 resetTouch();
-                if (down != null && !dragged) mController.tap(down);
+                if (down != null && !dragged) {
+                    mController.tap(down.kind == DockEditorGestures.Kind.OUTSIDE
+                        ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : down);
+                }
                 invalidate();
                 return true;
             }

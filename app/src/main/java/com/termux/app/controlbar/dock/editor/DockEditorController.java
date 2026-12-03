@@ -93,7 +93,7 @@ public final class DockEditorController {
     public enum Card { BUTTON, ROW, GRID, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
 
     /** The editor's own sentences (the model's are passed as they are). */
-    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE }
+    public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS }
 
     /** Which of a button's acts the sheet picks for. */
     public enum Slot { TAP, UP }
@@ -112,6 +112,8 @@ public final class DockEditorController {
     @Nullable private Card mCard;
     private boolean mSheet;
     @Nullable private Slot mPick;
+    /** The button a pick under way changes: remembered when the pick opens, so a form cannot retarget. */
+    @Nullable private DockEdit.Spot mPickSpot;
     /** The user's extra keys read when the editor opened, their fingerprint, and whether the card is answered. */
     @Nullable private DockExtraKeysSource.Pages mExtraKeys;
     @Nullable private String mExtraFingerprint;
@@ -184,6 +186,8 @@ public final class DockEditorController {
         mStage.setListener(null);
         mStage.clear();
         if (!isOpen()) return;
+        // A label still being typed is committed on the way out, while the session can take it.
+        closeCardQuietly();
         mSession = null;
         Screen screen = mScreen;
         mScreen = null;
@@ -217,6 +221,11 @@ public final class DockEditorController {
     @NonNull public DockLayoutKind kind() { return mKind; }
     public boolean typing() { return mTyping; }
     public int page() { return mPage; }
+
+    /** The pages the page controls count: the bar's own policy (turning rows showing in this keyboard state). */
+    public int pageCount() {
+        return com.termux.app.controlbar.DockPages.pageCount(layout(), mTyping);
+    }
     @NonNull public Selection selection() { return mSelection; }
     @Nullable public Card card() { return mCard; }
     public boolean sheetOpen() { return mSheet; }
@@ -240,6 +249,16 @@ public final class DockEditorController {
 
     public int changes() {
         return mSession == null ? 0 : mSession.changes();
+    }
+
+    /** What Done would keep: the steps held, or 0 while the layouts equal the opening ones. */
+    public int badge() {
+        return mSession != null && mSession.dirty() ? mSession.changes() : 0;
+    }
+
+    /** Whether Revert has anything to put back. */
+    public boolean canRevert() {
+        return mSession != null && mSession.dirty();
     }
 
     public boolean canUndo() {
@@ -342,7 +361,7 @@ public final class DockEditorController {
     /** Turns to page {@code page} (0-based) of the rows that turn. */
     public void turnTo(int page) {
         if (!isOpen()) return;
-        int clamped = Math.max(0, Math.min(layout().pageCount() - 1, page));
+        int clamped = Math.max(0, Math.min(pageCount() - 1, page));
         if (clamped == mPage) return;
         closeSelectionCard();
         mPage = clamped;
@@ -365,11 +384,13 @@ public final class DockEditorController {
     /** The row a new page goes to, or -1 when every row in front stays on every page. */
     public int turningRow() {
         DockRow selected = selectedRow();
-        if (selected != null && !selected.everyPage()) return mSelection.row;
+        if (selected != null && selected.shows(mTyping) && com.termux.app.controlbar.DockPages.turns(selected)) {
+            return mSelection.row;
+        }
         List<DockRow> rows = layout().rows();
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
-            if (row.shows(mTyping) && !row.everyPage()) return i;
+            if (row.shows(mTyping) && com.termux.app.controlbar.DockPages.turns(row)) return i;
         }
         return -1;
     }
@@ -381,6 +402,7 @@ public final class DockEditorController {
         if (!isOpen() || railed() || selection.equals(mSelection)) return;
         // The card closes first: a label typed for the old selection is committed on the way out.
         closeSelectionCard();
+        cancelPick();
         mSelection = selection;
         refresh();
     }
@@ -650,6 +672,7 @@ public final class DockEditorController {
     public void pickFor(@NonNull Slot slot) {
         if (!isOpen() || selectedButton() == null) return;
         mPick = slot;
+        mPickSpot = mSelection.single();
         mSheet = true;
         if (mScreen != null) mScreen.showSheet();
         refresh();
@@ -676,7 +699,7 @@ public final class DockEditorController {
         if (entry.block != null) {
             if (mPick != null) return;
             DockBlock block = entry.block;
-            place(target -> DockEdit.add(layouts(), mKind, target[0], target[1], block));
+            place((base, row, page) -> DockEdit.add(base, mKind, row, page, block));
             return;
         }
         if (entry.button != null) placeButton(entry.button);
@@ -692,9 +715,13 @@ public final class DockEditorController {
         if (!isOpen()) return false;
         Slot pick = mPick;
         if (pick != null) {
-            DockButton current = selectedButton();
-            DockEdit.Spot spot = mSelection.single();
-            if (current == null || spot == null) return false;
+            DockEdit.Spot spot = mPickSpot;
+            DockItem at = itemAt(spot);
+            DockButton current = at == null || at.isBlock() ? null : at.button();
+            if (current == null || spot == null) {
+                notice("That button is gone.");
+                return false;
+            }
             DockButton next = pick == Slot.TAP
                 ? new DockButton(button.tap(), current.up(), current.label(), null)
                 : current.withUp(button.tap());
@@ -711,43 +738,59 @@ public final class DockEditorController {
             }
             return done;
         }
-        boolean done = place(target -> DockEdit.add(layouts(), mKind, target[0], target[1], button));
+        boolean done = place((base, row, page) -> DockEdit.add(base, mKind, row, page, button));
         if (done) closeCardQuietly();
         return done;
     }
 
-    /** One try at adding into a row and page. */
+    /** One try at adding into a row and page of {@code base}. */
     private interface Adding {
-        @NonNull DockEdit.Result into(@NonNull int[] rowAndPage);
+        @NonNull DockEdit.Result into(@NonNull DockLayouts base, int row, int page);
     }
 
     /**
-     * Adds into the selected row (or the row of the selected item), else into the first row in
-     * front with room; when none has room the last refusal is said. The new item is selected.
+     * Adds into the selected row (or the row of the selected item), else into the first row showing
+     * here with room; always on the page in front (a shorter turning row gets that page made, as part
+     * of the same step), never on another page. When no row shows here, or none has room, it is said.
+     * The new item is selected.
      */
     private boolean place(@NonNull Adding adding) {
-        List<Integer> rows = new ArrayList<>();
+        List<DockRow> all = layout().rows();
         int preferred = mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
-        if (preferred >= 0) rows.add(preferred);
-        List<DockRow> all = layout().rows();
+        List<Integer> rows = new ArrayList<>();
+        if (preferred >= 0 && preferred < all.size() && all.get(preferred).shows(mTyping)) rows.add(preferred);
         for (int i = 0; i < all.size(); i++) if (all.get(i).shows(mTyping) && i != preferred) rows.add(i);
+        if (rows.isEmpty()) {
+            say(Say.NO_ROW_SHOWS);
+            return false;
+        }
         DockEdit.Result last = null;
         for (int row : rows) {
-            DockEdit.Result result = adding.into(new int[] {row, pageOf(row)});
+            int page = pageOf(row);
+            DockLayouts base = layouts();
+            DockEdit.Result grown = null;
+            while (base.of(mKind).rows().get(row).pageCount() <= page) {
+                grown = DockEdit.addPage(base, mKind, row);
+                if (!grown.isOk()) break;
+                base = grown.layouts();
+            }
+            if (grown != null && !grown.isOk()) {
+                last = grown;
+                continue;
+            }
+            DockEdit.Result result = adding.into(base, row, page);
             if (result.isOk()) return step(result, result.spot());
             last = result;
         }
-        if (last == null) last = adding.into(new int[] {0, 0});
         return step(last, null);
     }
 
-    /** The page in front for row {@code row}. */
+    /** The page {@code row} shows while the page in front is shown: the bar's policy (a row that stays shows its first). */
     int pageOf(int row) {
         List<DockRow> rows = layout().rows();
         if (row < 0 || row >= rows.size()) return 0;
-        DockRow r = rows.get(row);
-        return r.everyPage() ? 0 : Math.min(mPage, r.pageCount() - 1);
+        return com.termux.app.controlbar.DockPages.rowPage(rows.get(row), mPage);
     }
 
     // ------------------------------------------------------------------------------ the cards
@@ -782,6 +825,19 @@ public final class DockEditorController {
     /** Closes the Button or Row card, which belong to the selection about to change. */
     private void closeSelectionCard() {
         if (mCard == Card.BUTTON || mCard == Card.ROW) closeCardQuietly();
+    }
+
+    /** A pick under way (a sheet or a form filling a button's act) ends when the selection moves off its button. */
+    private void cancelPick() {
+        if (mPick == null) return;
+        mPick = null;
+        mPickSpot = null;
+        if (mCard == Card.TEXT || mCard == Card.COMBINATION || mCard == Card.APP) closeCardQuietly();
+        if (mSheet) {
+            mSheet = false;
+            holdCancel();
+            if (mScreen != null) mScreen.closeSheet();
+        }
     }
 
     private void closeCardQuietly() {
@@ -962,7 +1018,7 @@ public final class DockEditorController {
     }
 
     private void clampPage() {
-        int last = layout().pageCount() - 1;
+        int last = pageCount() - 1;
         if (mPage > last) {
             mPage = Math.max(0, last);
             mStage.show(mKind, mTyping, mPage);

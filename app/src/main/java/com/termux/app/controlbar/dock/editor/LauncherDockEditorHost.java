@@ -53,6 +53,7 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull private final Runnable mSystemIme;
     @NonNull private final BooleanSupplier mRail;
     @NonNull private final BooleanSupplier mOldStrip;
+    @NonNull private final java.util.function.IntSupplier mDockInk;
     /** Runs a job off the main thread; false when it cannot. */
     @NonNull private final Predicate<Runnable> mBackground;
     @NonNull private final DockLayoutStore mStore;
@@ -62,7 +63,9 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     public LauncherDockEditorHost(@NonNull Activity activity, @NonNull DockEditorStage stage,
                                   @NonNull Supplier<DockLayoutKind> frontKind, @NonNull BooleanSupplier typing,
                                   @NonNull Runnable systemIme, @NonNull BooleanSupplier rail,
-                                  @NonNull BooleanSupplier oldStrip, @NonNull Predicate<Runnable> background) {
+                                  @NonNull BooleanSupplier oldStrip, @NonNull Predicate<Runnable> background,
+                                  @NonNull java.util.function.IntSupplier dockInk) {
+        mDockInk = dockInk;
         mRail = rail;
         mOldStrip = oldStrip;
         mBackground = background;
@@ -81,6 +84,7 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull @Override public List<String> launcherActions() { return DockNames.INSTANCE.actionIds(); }
     @NonNull @Override public DockLayoutKind frontKind() { return mFrontKind.get(); }
     @Override public boolean typing() { return mTyping.getAsBoolean(); }
+    @Override public int dockInk() { return mDockInk.getAsInt(); }
 
     @Override
     public void copyText(@NonNull String text) {

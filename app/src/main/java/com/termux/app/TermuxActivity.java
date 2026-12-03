@@ -16708,7 +16708,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 this::onSystemImeRequested,
                 () -> mControlBar != null && mControlBar.form().isRail(),
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
-                this::runPackageQuery));
+                this::runPackageQuery,
+                () -> new ControlBarHost().ink()));
         mDockEditor.open();
     }
 

@@ -41,4 +41,7 @@ public interface DockEditorApps {
      * system-ime Hold first ({@code TermuxActivity.onSystemImeRequested()}).
      */
     void onSystemImeRequested();
+
+    /** The Dock's own ink: what the editor draws on the Dock's card takes it. */
+    int dockInk();
 }
