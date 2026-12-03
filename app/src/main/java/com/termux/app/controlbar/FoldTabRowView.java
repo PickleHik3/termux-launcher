@@ -39,6 +39,7 @@ final class FoldTabRowView extends FrameLayout {
     private float mHeightPx;
     private float mGapPx;
     private int mPlacedWidth = -1;
+    private boolean mDressAsked;
     private final float mDensity;
     @NonNull private final Runnable mRebuild = this::rebuild;
 
@@ -87,7 +88,8 @@ final class FoldTabRowView extends FrameLayout {
         if (w != mPlacedWidth && !mTabs.isEmpty()) post(mRebuild);
     }
 
-    private void rebuild() {
+    /** Makes the pills for the tabs at the width now (after a size change, off the layout pass). */
+    void rebuild() {
         int width = getWidth();
         if (width <= 0 || mTabs.isEmpty() || width == mPlacedWidth) return;
         mPlacedWidth = width;
@@ -102,7 +104,7 @@ final class FoldTabRowView extends FrameLayout {
             pill.setClickable(true);
             pill.setBackground(plain());
             pill.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                if (r - l != or - ol || b - t != ob - ot) post(mPillsMoved);
+                if (r - l != or - ol || b - t != ob - ot) askDress();
             });
             addView(pill, new LayoutParams(0, 0));
             mPills.add(pill);
@@ -148,8 +150,40 @@ final class FoldTabRowView extends FrameLayout {
         if (!mTabs.isEmpty()) mDrawer.draw(canvas);
     }
 
-    /** The pill dressed in {@code glass}, or kept as it is when null. */
-    static void dress(@NonNull View pill, @Nullable Drawable glass) {
-        if (glass != null) pill.setBackground(glass);
+    /** One ask per layout pass, however many pills took a new size. */
+    private void askDress() {
+        if (mDressAsked) return;
+        mDressAsked = true;
+        post(() -> {
+            mDressAsked = false;
+            mPillsMoved.run();
+        });
+    }
+
+    /** Cuts glass for a pill of a given radius and anchor. */
+    interface Glass {
+        @Nullable Drawable cut(float radiusPx, @NonNull View pill);
+    }
+
+    /**
+     * Dresses the pills in {@code glass}: those whose size changed since they were dressed (all of
+     * them with {@code all}); returns how many it dressed.
+     */
+    int dressPills(@NonNull Glass glass, boolean all) {
+        int dressed = 0;
+        for (View pill : mPills) {
+            int w = pill.getWidth();
+            int h = pill.getHeight();
+            if (w <= 0 || h <= 0) continue;
+            Object last = pill.getTag(com.termux.R.id.fold_pill_size);
+            int size = w * 31 + h;
+            if (!all && last instanceof Integer && (Integer) last == size) continue;
+            Drawable cut = glass.cut(h / 2f, pill);
+            if (cut == null) continue;
+            pill.setBackground(cut);
+            pill.setTag(com.termux.R.id.fold_pill_size, size);
+            dressed++;
+        }
+        return dressed;
     }
 }

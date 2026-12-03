@@ -32,6 +32,14 @@ public final class FoldTabRow {
         return Math.max(0f, pillHeightPx) + Math.max(0f, gapPx);
     }
 
+    /**
+     * How much further the palette's glass reaches above the bar's row while it is open, so its
+     * content stands above the pills and not under them: their room, none when it is shut.
+     */
+    public static int paletteClearPx(boolean paletteOpen, int foldRowPx) {
+        return paletteOpen ? Math.max(0, foldRowPx) : 0;
+    }
+
     /** The row's pills: which tabs, where (x from the row's left), how wide. */
     public static final class Layout {
         public final int first;
@@ -62,24 +70,29 @@ public final class FoldTabRow {
     @NonNull
     public static Layout layout(@NonNull float[] natural, int count, int anchor, float rowPx, float gapPx,
                                 float minPx, float maxPx) {
-        FoldTabs.Window window = FoldTabs.window(count, anchor, rowPx, gapPx, minPx);
+        int fits = (int) Math.floor((rowPx + gapPx) / Math.max(1f, minPx + gapPx));
+        // Every slot must fit: a row too narrow for a tab and "+n" holds "+n" alone, which still
+        // reaches every window through the Workspace list.
+        FoldTabs.Window window = count > 0 && count > fits && fits < 2
+            ? new FoldTabs.Window(0, 0, count) : FoldTabs.window(count, anchor, rowPx, gapPx, minPx);
+        float least = Math.min(minPx, Math.max(0f, rowPx));
         int slots = window.slots();
         float[] widths = new float[slots];
         float[] lefts = new float[slots];
         float sum = 0f;
         for (int i = 0; i < slots; i++) {
             boolean more = i >= window.shown;
-            widths[i] = more ? minPx : Math.max(minPx, Math.min(maxPx, natural[window.first + i]));
+            widths[i] = more ? least : Math.max(least, Math.min(maxPx, natural[window.first + i]));
             sum += widths[i];
         }
         float total = sum + gapPx * Math.max(0, slots - 1);
         if (total > rowPx && slots > 0) {
             float spare = 0f;
-            for (int i = 0; i < slots; i++) spare += widths[i] - minPx;
+            for (int i = 0; i < slots; i++) spare += widths[i] - least;
             float cut = Math.min(1f, spare <= 0f ? 0f : (total - rowPx) / spare);
             sum = 0f;
             for (int i = 0; i < slots; i++) {
-                widths[i] -= (widths[i] - minPx) * cut;
+                widths[i] -= (widths[i] - least) * cut;
                 sum += widths[i];
             }
             total = sum + gapPx * (slots - 1);

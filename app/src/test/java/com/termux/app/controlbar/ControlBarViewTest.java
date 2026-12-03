@@ -505,6 +505,46 @@ public class ControlBarViewTest {
         assertEquals("a rail keeps them in the bar", 0, view.foldRowPx());
     }
 
+    @Test public void theOpenPaletteStandsAboveTheFoldedTabsPills() {
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE))));
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(folded);
+        assertTrue(view.foldRowPx() > 0);
+        assertEquals("shut: nothing to clear", 0, view.paletteClearPx());
+        view.setPaletteHeightPx(200f);
+        assertEquals("open: the pills' room", view.foldRowPx(), view.paletteClearPx());
+    }
+
+    @Test public void oneLayoutPassDressesEachChangedPillOnce() {
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
+            new ControlBarFront.Window(3, WindowKind.SHELL)), 1).withFoldTabs(Arrays.asList(
+                new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE))));
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setRows(folded);
+        FoldTabRowView row = view.foldRow();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        row.rebuild();
+        row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, 388, 28);
+        assertEquals(2, row.pills().size());
+        final int[] cuts = {0};
+        FoldTabRowView.Glass glass = (radius, pill) -> {
+            cuts[0]++;
+            return new android.graphics.drawable.ColorDrawable(0x33FFFFFF);
+        };
+        assertEquals(2, row.dressPills(glass, false));
+        assertEquals("unchanged pills are not cut again", 0, row.dressPills(glass, false));
+        assertEquals(2, cuts[0]);
+    }
+
     @Test public void aWorkspacesOneRowHoldsTheCapsuleWithItsPipsTheToolsNavigationAndSearch() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),

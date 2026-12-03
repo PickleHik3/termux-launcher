@@ -51,6 +51,7 @@
     <item name="launcher_icon_request" type="id" />
     <!-- The Terl control bar (#424), joined to the pages host at start-up. -->
     <item name="control_bar" type="id" />
+    <item name="fold_pill_size" type="id" />
 
     <!-- The wallpaper framing step (WallpaperFramingScreen). -->
     <item name="wallpaper_framing_view" type="id" />

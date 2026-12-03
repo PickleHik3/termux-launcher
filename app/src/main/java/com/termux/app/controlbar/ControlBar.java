@@ -570,7 +570,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (r - l != or - ol || b - t != ob - ot) mHandler.post(this::restyle);
         });
         // The folded tabs' pills wear the bar's glass, cut for each once it has a size.
-        mView.setFoldPillsListener(() -> mHandler.post(this::restyle));
+        mView.setFoldPillsListener(() -> mHandler.post(this::restylePills));
         // A touch on the raised bar keeps it up another idle time; the bar still takes it.
         mView.setOnTouchListener((v, event) -> {
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
@@ -727,7 +727,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The bar's row (its room, without the palette's part) in the view, px from its top. */
     public float rowTopPx() {
-        return mView.contentTopPx();
+        // The palette stands above the folded tabs' pills, which stand on the row.
+        return mView.contentTopPx() - mView.paletteClearPx();
     }
 
     /**
@@ -1152,6 +1153,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setTint(tint);
     }
 
+    /** The pills took a new size: only those are dressed again. */
+    private void restylePills() {
+        mView.foldRow().dressPills(mHost::glass, false);
+    }
+
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */
     public void restyle() {
         float radius = mHost.cornerRadiusPx();
@@ -1165,11 +1171,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mView.setBackground(glass != null && mFlush
                 ? new FlushGlass(glass, Math.round(radius) + 1) : glass);
         }
-        for (View tab : mView.foldRow().pills()) {
-            if (tab.getWidth() > 0 && tab.getHeight() > 0) {
-                FoldTabRowView.dress(tab, mHost.glass(tab.getHeight() / 2f, tab));
-            }
-        }
+        mView.foldRow().dressPills(mHost::glass, true);
         View pill = mHandle.pill();
         if (pill.getWidth() > 0 && pill.getHeight() > 0) {
             mHandle.setPillGlass(mHost.glass(pill.getHeight() / 2f, pill));

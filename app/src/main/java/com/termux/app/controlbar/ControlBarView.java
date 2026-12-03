@@ -893,6 +893,11 @@ public final class ControlBarView extends View {
         return mFoldRowPx;
     }
 
+    /** How far the open palette stands above the row so it clears the folded tabs' pills, px. */
+    int paletteClearPx() {
+        return FoldTabRow.paletteClearPx(mPalettePx > 0f, mFoldRowPx);
+    }
+
     /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
     void setFoldRowListener(@Nullable Runnable listener) {
         mFoldRowListener = listener;
@@ -926,6 +931,7 @@ public final class ControlBarView extends View {
         int room = on ? Math.round(FoldTabRow.roomPx(height, gap)) : 0;
         if (room == mFoldRowPx) return;
         mFoldRowPx = room;
+        if (mPalettePx > 0f) retargetMorph(true);
         if (mFoldRowListener != null) mFoldRowListener.run();
     }
 
@@ -1396,7 +1402,8 @@ public final class ControlBarView extends View {
         mMorphState = state;
         mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock) * mKit.density);
         // The palette's px stand above the room as they are: the palette's own number.
-        int target = mRoomPx + (state.holdsPalette() ? Math.round(mPalettePx) : 0);
+        int target = mRoomPx + (state.holdsPalette() && mPalettePx > 0f
+            ? Math.round(mPalettePx) + paletteClearPx() : 0);
         if (target == mTargetPx && mMorph != null) {
             if (before != state) notifyMorphBounds();
             return;
@@ -1527,7 +1534,7 @@ public final class ControlBarView extends View {
     /** The palette's part of the outline drawn now, above the row, px: what the palette fills. */
     public float paletteDrawnPx() {
         if (mMorph == null) return 0f;
-        return Math.max(0f, outlineHeightPx() - mRoomPx);
+        return Math.max(0f, outlineHeightPx() - mRoomPx - paletteClearPx());
     }
 
     /** Whether a morph is running. */

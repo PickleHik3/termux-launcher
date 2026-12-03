@@ -315,6 +315,18 @@ public final class ControlBarLayout {
         return params;
     }
 
+    /** The pills stand on the bar's row (its room anchor), not on its bounds, which the palette grows upward. */
+    private void syncFoldRowAnchor() {
+        View row = mBar.foldRowView();
+        if (!(row.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) row.getLayoutParams();
+        View room = roomAnchor();
+        int above = room != null ? room.getId() : mBar.view().getId();
+        if (params.getRules()[RelativeLayout.ABOVE] == above) return;
+        params.addRule(RelativeLayout.ABOVE, above);
+        row.setLayoutParams(params);
+    }
+
     /** Asks for {@link #sync} after this frame, once. */
     public void post() {
         if (mSyncPosted) return;
@@ -349,6 +361,7 @@ public final class ControlBarLayout {
         boolean moved = apply(params, form);
         if (moved) bar.setLayoutParams(params);
         syncRoomAnchor(form);
+        syncFoldRowAnchor();
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
         syncWorkspaces(form);
         syncHandle();
