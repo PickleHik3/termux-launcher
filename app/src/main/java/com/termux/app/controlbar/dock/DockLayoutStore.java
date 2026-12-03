@@ -29,7 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the shipped ones, and a layout set back to the shipped arrangement is no longer stored.
  *
  * <p>{@link #current()} is a field read: the layouts are rebuilt only when the lines change or
- * {@link #refresh} says the shipped inputs did. Lines that no longer parse (a hand-edited file,
+ * the shipped inputs did (the source watches them, {@link DockShippedLayouts.Source#watch}). Lines that no longer parse (a hand-edited file,
  * an action that went away) never blank the Dock: the shipped layouts stand and {@link #problems}
  * says what was wrong. Listeners are told once per change, on the main thread.
  */
@@ -127,6 +127,11 @@ public final class DockLayoutStore {
         mLines = lines;
         mCurrent = DockLayoutDefaults.shipped(true, false, false);
         rebuild();
+        try {
+            shipped.watch(this::refresh);
+        } catch (RuntimeException e) {
+            warn("the settings the shipped layouts follow cannot be watched: " + e);
+        }
     }
 
     /** The app's one store, shared by every reader in the process so none holds a different copy. */
@@ -200,25 +205,34 @@ public final class DockLayoutStore {
         return save(next, shipped);
     }
 
-    /** Drops {@code kind}'s own lines, so it reads shipped again (and follows the settings). */
-    public synchronized void reset(@NonNull DockLayoutKind kind) {
+    /**
+     * Drops {@code kind}'s own lines, so it reads shipped again (and follows the settings). Null
+     * when done; else the plain reason it could not be, with nothing changed.
+     */
+    @Nullable
+    public synchronized String reset(@NonNull DockLayoutKind kind) {
         String prefix = "bar." + kind.id();
         Map<String, String> next = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : mLines.entrySet()) {
             String id = entry.getKey();
             if (!id.equals(prefix) && !id.startsWith(prefix + ".")) next.put(id, entry.getValue());
         }
-        save(next, shippedLayouts());
-    }
-
-    /** Drops every stored line: all three layouts read shipped, and the named buttons go. */
-    public synchronized void resetAll() {
-        save(new LinkedHashMap<String, String>(), shippedLayouts());
+        return save(next, shippedLayouts());
     }
 
     /**
-     * Rebuilds what is not stored from today's settings: call when the status place, the Drawer
-     * tool, the A-Z edge or a stored tool order changed. Listeners are told only if the layouts did.
+     * Drops every stored line: all three layouts read shipped, and the named buttons go. Null when
+     * done; else the plain reason it could not be, with nothing changed.
+     */
+    @Nullable
+    public synchronized String resetAll() {
+        return save(new LinkedHashMap<String, String>(), shippedLayouts());
+    }
+
+    /**
+     * Rebuilds what is not stored from today's settings. The source runs it when the status place,
+     * the Drawer tool, the A-Z edge or a stored tool order changes; calling it again is harmless.
+     * Listeners are told only if the layouts changed.
      */
     public synchronized void refresh() {
         DockLayouts before = mCurrent;
