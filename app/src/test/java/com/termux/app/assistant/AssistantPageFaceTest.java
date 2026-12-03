@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import com.termux.app.assistant.AssistantModelStatus.Kind;
+import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.assistant.face.FaceDirector;
 import com.termux.app.assistant.face.FaceState;
@@ -26,7 +27,10 @@ import org.robolectric.annotation.GraphicsMode;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The page's face: active only while the page is shown, quiet away from a request, state follows what the assistant does. */
+/**
+ * The page's bot and the bar's mark: the bot draws nothing while inactive or at rest, the bar's director
+ * follows what the assistant does and is never active.
+ */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -73,16 +77,33 @@ public class AssistantPageFaceTest {
         assertNotNull(view.faceDirector());
     }
 
-    @Test public void shownThenHiddenCancelsEverythingAndRestsParked() {
+    @Test public void theBotDrawsNothingWhileInactiveAndCancelsEverythingOnGoingInactive() {
         AssistantPageView view = page();
-        view.controllerForTest().applyFace(Kind.READY, false, RequestPhase.NONE);
-        drain(clock);
-        view.setVisibility(View.GONE);
+        BotDirector bot = view.controllerForTest().botForTest();
+        assertTrue("created inactive: nothing pending", clock.frames.isEmpty() && clock.delayed.isEmpty());
+        bot.setActive(true);
+        bot.onSend();
+        view.controllerForTest().botText(0);
+        assertTrue("active and waiting schedules", !clock.frames.isEmpty() || !clock.delayed.isEmpty());
+        bot.setActive(false);
         assertTrue(clock.frames.isEmpty());
         assertTrue(clock.delayed.isEmpty());
-        view.setVisibility(View.VISIBLE);
+    }
+
+    @Test public void theBotRestsWithNoFrameOnceItsFirstDrawIsDone() {
+        AssistantPageView view = page();
+        BotDirector bot = view.controllerForTest().botForTest();
+        bot.setActive(true);
         drain(clock);
-        assertTrue("parked at rest on the ready face", clock.frames.isEmpty());
+        assertTrue("parked at rest: no frame pending", clock.frames.isEmpty());
+    }
+
+    @Test public void theBarsDirectorFollowsTheModelAndIsNeverMadeActive() {
+        AssistantPageView view = page();
+        AssistantPageController c = view.controllerForTest();
+        c.applyFace(Kind.READY, false, RequestPhase.NONE);
+        assertEquals(FaceState.READY, view.faceDirector().state());
+        assertTrue("the bar's director was never made active", clock.frames.isEmpty());
     }
 
     @Test public void theStateFollowsWhatTheAssistantDoes() {
