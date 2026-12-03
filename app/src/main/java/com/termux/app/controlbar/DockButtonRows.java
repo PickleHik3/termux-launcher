@@ -50,6 +50,14 @@ public final class DockButtonRows {
     @NonNull private final List<DockRow> mBelowTyping;
     private final float mRowDp;
     private final int mCells;
+    /** How the layout is placed with the keyboard down and while typing ({@link DockPlacement}). */
+    @NonNull private final DockPlacement.Case mCaseDown;
+    @NonNull private final DockPlacement.Case mCaseTyping;
+    /** A changed layout's rows shown with items, top to bottom, and each one's height, dp. */
+    @NonNull private final List<DockRow> mGridDown = new ArrayList<>();
+    @NonNull private final List<DockRow> mGridTyping = new ArrayList<>();
+    @NonNull private final List<Float> mGridDownDp = new ArrayList<>();
+    @NonNull private final List<Float> mGridTypingDp = new ArrayList<>();
 
     private DockButtonRows(@Nullable DockLayout layout, @Nullable DockLayout shipped) {
         mAboveDown = new ArrayList<>();
@@ -58,7 +66,13 @@ public final class DockButtonRows {
         mBelowTyping = new ArrayList<>();
         mRowDp = layout == null ? DockLayout.DEFAULT_ROW_HEIGHT_DP : layout.rowHeightDp();
         mCells = layout == null ? DockLayout.DEFAULT_CELLS : layout.cells();
+        mCaseDown = DockPlacement.caseOf(layout, shipped, false);
+        mCaseTyping = DockPlacement.caseOf(layout, shipped, true);
         if (layout == null) return;
+        if (mCaseDown == DockPlacement.Case.CHANGED) gridRows(layout, false, mGridDown, mGridDownDp);
+        if (mCaseTyping == DockPlacement.Case.CHANGED) gridRows(layout, true, mGridTyping, mGridTypingDp);
+        boolean fixedDown = mCaseDown == DockPlacement.Case.UNCHANGED;
+        boolean fixedTyping = mCaseTyping == DockPlacement.Case.UNCHANGED;
         List<DockRow> rows = layout.rows();
         int firstShipped = -1;
         for (int i = 0; i < rows.size(); i++) {
@@ -71,9 +85,56 @@ public final class DockButtonRows {
             DockRow row = rows.get(i);
             if (!isButtonRow(row, shipped)) continue;
             boolean above = firstShipped >= 0 && i < firstShipped;
-            if (row.shows(false)) (above ? mAboveDown : mBelowDown).add(row);
-            if (row.shows(true)) (above ? mAboveTyping : mBelowTyping).add(row);
+            // Bands beside the fixed rows exist only where the fixed rows keep their placement.
+            if (fixedDown && row.shows(false)) (above ? mAboveDown : mBelowDown).add(row);
+            if (fixedTyping && row.shows(true)) (above ? mAboveTyping : mBelowTyping).add(row);
         }
+    }
+
+    private static void gridRows(@NonNull DockLayout layout, boolean typing, @NonNull List<DockRow> rows,
+                                 @NonNull List<Float> heights) {
+        for (DockRow row : layout.rows()) {
+            if (!row.shows(typing) || !DockPlacement.hasItems(row)) continue;
+            rows.add(row);
+            heights.add(DockPlacement.rowDp(row, layout));
+        }
+    }
+
+    /** How the layout in front is placed while {@code typing} or with the keyboard down. */
+    @NonNull
+    public DockPlacement.Case placement(boolean typing) {
+        return typing ? mCaseTyping : mCaseDown;
+    }
+
+    /**
+     * The Dock's whole thickness while {@code typing} when the layout does not keep the fixed rows,
+     * dp ({@link DockPlacement#gridDp}; 0 for an empty Dock); NaN when it keeps them (the fixed
+     * rows' own heights and {@link #heightDp} apply). Read by {@link ControlBarPlacement#thicknessDp}.
+     */
+    public float layoutDp(boolean typing) {
+        switch (placement(typing)) {
+            case EMPTY:
+                return 0f;
+            case CHANGED: {
+                List<Float> heights = typing ? mGridTypingDp : mGridDownDp;
+                float rows = 0f;
+                for (int i = 0; i < heights.size(); i++) rows += heights.get(i);
+                return 2 * ControlBarPlacement.PAD_DP + rows;
+            }
+            default:
+                return Float.NaN;
+        }
+    }
+
+    /** A changed layout's rows shown while {@code typing}, top to bottom; empty otherwise. */
+    @NonNull
+    public List<DockRow> gridRows(boolean typing) {
+        return Collections.unmodifiableList(typing ? mGridTyping : mGridDown);
+    }
+
+    /** The height of {@link #gridRows}' row {@code index}, dp. */
+    public float gridRowDp(boolean typing, int index) {
+        return (typing ? mGridTypingDp : mGridDownDp).get(index);
     }
 
     /**
@@ -94,7 +155,8 @@ public final class DockButtonRows {
         if (layout == null) return NONE;
         DockButtonRows rows = new DockButtonRows(layout, shipped);
         if (rows.mAboveDown.isEmpty() && rows.mBelowDown.isEmpty() && rows.mAboveTyping.isEmpty()
-            && rows.mBelowTyping.isEmpty()) {
+            && rows.mBelowTyping.isEmpty() && rows.mCaseDown == DockPlacement.Case.UNCHANGED
+            && rows.mCaseTyping == DockPlacement.Case.UNCHANGED) {
             return NONE;
         }
         return rows;
@@ -221,11 +283,15 @@ public final class DockButtonRows {
         DockButtonRows that = (DockButtonRows) other;
         return mRowDp == that.mRowDp && mCells == that.mCells && mAboveDown.equals(that.mAboveDown)
             && mBelowDown.equals(that.mBelowDown) && mAboveTyping.equals(that.mAboveTyping)
-            && mBelowTyping.equals(that.mBelowTyping);
+            && mBelowTyping.equals(that.mBelowTyping) && mCaseDown == that.mCaseDown
+            && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
+            && mGridTyping.equals(that.mGridTyping) && mGridDownDp.equals(that.mGridDownDp)
+            && mGridTypingDp.equals(that.mGridTypingDp);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mAboveDown, mBelowDown, mAboveTyping, mBelowTyping, mRowDp, mCells);
+        return Objects.hash(mAboveDown, mBelowDown, mAboveTyping, mBelowTyping, mRowDp, mCells,
+            mCaseDown, mCaseTyping, mGridDown, mGridTyping);
     }
 }

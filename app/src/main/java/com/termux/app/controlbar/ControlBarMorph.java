@@ -97,6 +97,13 @@ public final class ControlBarMorph {
         return ControlBarPlacement.thicknessDp(state.form(), place, azRow, statusInDock, buttonRowsDp);
     }
 
+    /** {@link #roomDp(State, ControlBarPlacement.Place, boolean, boolean, float)} for a layout on its grid or empty ({@code layoutDp}, NaN for the fixed rows). */
+    public static float roomDp(@NonNull State state, @NonNull ControlBarPlacement.Place place,
+                               boolean azRow, boolean statusInDock, float buttonRowsDp, float layoutDp) {
+        return ControlBarPlacement.thicknessDp(state.form(), place, azRow, statusInDock, buttonRowsDp,
+            layoutDp);
+    }
+
     /**
      * The outline's height at rest in {@code state}, dp: its room, and in {@link State#PALETTE_OPEN}
      * the palette's wanted height ({@code paletteDp}) above the row.
