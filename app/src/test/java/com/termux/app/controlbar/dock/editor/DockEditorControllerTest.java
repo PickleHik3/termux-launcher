@@ -268,6 +268,30 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void groupIsOfferedOnlyWhereItWorksAndAfterwardsTheSelectionIsThePill() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        controller.picked(entry("key:left"));
+        assertTrue(controller.layout().itemsOf(0, 0).size() >= 3);
+        DockEdit.Spot first = DockEdit.Spot.of(0, 0, 0);
+        DockEdit.Spot second = DockEdit.Spot.of(0, 0, 1);
+        DockEdit.Spot third = DockEdit.Spot.of(0, 0, 2);
+        controller.select(Selection.items(java.util.Arrays.asList(first, third)));
+        assertFalse("not next to each other", controller.canGroupSelection());
+        controller.select(Selection.items(java.util.Arrays.asList(first, second)));
+        assertTrue(controller.canGroupSelection());
+        controller.groupOrUngroup();
+        assertTrue(controller.selectionIsOnePill());
+        assertFalse(controller.canGroupSelection());
+        // Joining a pill whole: the selection grows to the whole new pill.
+        controller.select(Selection.items(java.util.Arrays.asList(second, third)));
+        assertTrue(controller.canGroupSelection());
+        controller.groupOrUngroup();
+        assertEquals(3, controller.selection().items.size());
+        assertTrue(controller.selectionIsOnePill());
+    }
+
+    @Test
     public void movesAndResizesThroughTheModel() {
         controller.open();
         DockEdit.Spot esc = DockEdit.Spot.of(0, 0, 0);

@@ -47,6 +47,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
     @NonNull private final WidgetEditBar mBar;
     @NonNull private final LinearLayout mContext;
     @NonNull private final DockEditorSheet mSheet;
+    /** How far the system keyboard reaches into this layer's foot, px. */
+    private int mImeOverlap;
 
     // The context row with nothing selected.
     @NonNull private final TextView mHome;
@@ -197,18 +199,41 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             mInsetBottom = bars.bottom;
             mInsetLeft = bars.left;
             mInsetRight = bars.right;
-            applyIme(insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()),
-                insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom);
+            applyIme(insets);
             refresh();
             return insets;
         });
     }
 
     /** The system keyboard's reach into the sheet: its card stands above the keyboard, the results between. */
-    private void applyIme(boolean visible, int imeBottomPx) {
+    private void applyIme(@Nullable androidx.core.view.WindowInsetsCompat insets) {
+        if (insets == null) return;
         getLocationInWindow(mAt);
-        mSheet.setImeOverlap(DockEditorSheet.imeOverlapPx(visible, imeBottomPx, getRootView().getHeight(),
-            mAt[1] + getHeight()));
+        int overlap = DockEditorSheet.imeOverlapPx(
+            insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()),
+            insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom,
+            getRootView().getHeight(), mAt[1] + getHeight());
+        // The sheet's area and the foot are the one mechanism: both stand above the keyboard.
+        if (overlap == mImeOverlap) return;
+        mImeOverlap = overlap;
+        mSheet.setImeOverlap(overlap);
+        placeFoot();
+    }
+
+    /** Insets are not always dispatched to this layer when the keyboard comes: read the window's own. */
+    private final android.view.ViewTreeObserver.OnGlobalLayoutListener mImeWatch = () ->
+        applyIme(androidx.core.view.ViewCompat.getRootWindowInsets(this));
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getViewTreeObserver().addOnGlobalLayoutListener(mImeWatch);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        getViewTreeObserver().removeOnGlobalLayoutListener(mImeWatch);
+        super.onDetachedFromWindow();
     }
 
     @NonNull
@@ -293,7 +318,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             setText(mSize, context.getResources().getQuantityString(R.plurals.dock_editor_selected, count, count));
             setText(mGroup, context.getString(mController.selectionIsOnePill()
                 ? R.string.dock_editor_ungroup : R.string.dock_editor_group));
-            show(mGroup, true);
+            // Group is offered only while it can work; Ungroup while the selection is one pill.
+            show(mGroup, mController.selectionIsOnePill() || mController.canGroupSelection());
             show(mGear, false);
         }
         // An open card follows what it shows.
@@ -321,6 +347,8 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
         int gap = DockEditorLook.dp(getContext(), GAP_DP);
         int bottom = geometry.isEmpty() || getHeight() == 0
             ? mInsetBottom + gap : Math.max(gap, getHeight() - geometry.card.top + gap);
+        // A card holding a focused field stands above the system keyboard.
+        if (mImeOverlap > 0) bottom = Math.max(bottom, mImeOverlap + gap);
         LayoutParams params = (LayoutParams) mFoot.getLayoutParams();
         int left = mInsetLeft + gap;
         int right = mInsetRight + gap;

@@ -49,7 +49,7 @@ final class DockEditorCards {
             case BUTTON:
             case ROW:
             case GRID:
-                return Arrays.asList(card, controller.layouts(), controller.kind(), controller.selection(),
+                return Arrays.asList(card, controller.cardLayouts(), controller.kind(), controller.selection(),
                     controller.typing());
             default:
                 // A form keeps what is being typed into it: built once per opening.
@@ -125,7 +125,18 @@ final class DockEditorCards {
         EditText field = DockEditorLook.field(context, button.label(), buttonName(context, button));
         // Committed to the button this card was built for, whatever is selected by then.
         DockEdit.Spot spot = controller.selection().single();
-        if (spot != null) commitOnDone(field, apps, () -> controller.setLabel(spot, field.getText().toString()));
+        // One editing session: the label shows on the Dock as it is typed, and Undo takes it back whole.
+        Object session = new Object();
+        if (spot != null) {
+            commitOnDone(field, apps, () -> controller.setLabel(spot, field.getText().toString(), session));
+            field.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+                @Override public void afterTextChanged(android.text.Editable value) {
+                    controller.setLabel(spot, value.toString(), session);
+                }
+            });
+        }
         label.addView(field);
         column.addView(labelHelp(context));
     }

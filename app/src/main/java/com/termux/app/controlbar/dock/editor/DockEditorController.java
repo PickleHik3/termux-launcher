@@ -109,6 +109,14 @@ public final class DockEditorController {
     private boolean mTyping;
     private int mPage;
     @NonNull private Selection mSelection = Selection.NONE;
+    /** The label session being typed ({@link #setLabel(DockEdit.Spot, String, Object)}), what the layouts were before it, and after its last step. */
+    @Nullable private Object mLabelSession;
+    @Nullable private DockLayouts mLabelBase;
+    @Nullable private DockLayouts mLabelResult;
+    /** Set while one step is applied: it joins the editing session of this key for Undo. */
+    @Nullable private Object mJoinKey;
+    /** A label session another step has ended: its field's late commit (on losing focus) is dropped. */
+    @Nullable private Object mEndedLabelSession;
     @Nullable private Card mCard;
     private boolean mSheet;
     @Nullable private Slot mPick;
@@ -501,17 +509,37 @@ public final class DockEditorController {
     public void groupOrUngroup() {
         if (mSelection.items.isEmpty()) return;
         if (selectionIsOnePill()) step(DockEdit.ungroup(layouts(), mKind, mSelection.items.get(0)), null);
-        else step(DockEdit.group(layouts(), mKind, mSelection.items), null);
+        else if (step(DockEdit.group(layouts(), mKind, mSelection.items), null)) selectPillOf(mSelection.items.get(0));
+    }
+
+    /** Whether the selection can go under one pill now (next to each other, one row and page): the context row offers Group. */
+    public boolean canGroupSelection() {
+        if (mSelection.items.size() < 2 || railed() || selectionIsOnePill()) return false;
+        return DockEdit.group(layouts(), mKind, mSelection.items).layouts() != null;
+    }
+
+    /** After a group the selection is the new pill whole, so the context row offers Ungroup. */
+    private void selectPillOf(@NonNull DockEdit.Spot any) {
+        DockItem lead = itemAt(any);
+        if (lead == null || lead.pill() <= 0) return;
+        List<DockEdit.Spot> members = new ArrayList<>();
+        for (DockItem item : layout().itemsOf(any.row, any.page)) {
+            if (item.pill() == lead.pill()) members.add(DockEdit.Spot.of(any.row, any.page, item.first()));
+        }
+        mSelection = Selection.items(members);
+        refresh();
     }
 
     public void undo() {
         if (mSession == null || railed()) return;
+        mEndedLabelSession = mLabelSession;
         String message = mSession.undo();
         afterSessionStep(message);
     }
 
     public void revert() {
         if (mSession == null || railed()) return;
+        mEndedLabelSession = mLabelSession;
         String message = mSession.revert();
         afterSessionStep(message);
     }
@@ -912,13 +940,43 @@ public final class DockEditorController {
      * nothing happens when that is no longer the one thing selected.
      */
     public void setLabel(@NonNull DockEdit.Spot spot, @Nullable String label) {
+        setLabel(spot, label, null);
+    }
+
+    /**
+     * A label committed as it is typed: every call with the same {@code session} is one step for
+     * Undo, and the open Button card is not built again for them (it holds the field being typed in).
+     */
+    public void setLabel(@NonNull DockEdit.Spot spot, @Nullable String label, @Nullable Object session) {
         if (!isOpen() || !spot.equals(mSelection.single())) return;
+        if (session != null && session == mEndedLabelSession) return;
         DockButton current = selectedButton();
         if (current == null) return;
         String trimmed = label == null ? "" : label.trim();
         String next = trimmed.isEmpty() ? null : trimmed;
         if (next == null ? current.label() == null : next.equals(current.label())) return;
-        step(DockEdit.setButton(layouts(), mKind, spot, current.withLabel(next)), spot);
+        DockLayouts base = layouts();
+        if (session != null && session != mLabelSession) {
+            mLabelSession = session;
+            mLabelBase = base;
+        }
+        DockEdit.Result result = DockEdit.setButton(layouts(), mKind, spot, current.withLabel(next));
+        // Known before the step refreshes the screen, so the card under the field is not built again.
+        mLabelResult = session != null ? result.layouts() : null;
+        mJoinKey = session;
+        boolean saved = step(result, spot);
+        mJoinKey = null;
+        if (!saved) mLabelResult = null;
+    }
+
+    /**
+     * What the open card was built from: the layouts, except that a label being typed does not
+     * count as a change of them.
+     */
+    @NonNull
+    DockLayouts cardLayouts() {
+        DockLayouts now = layouts();
+        return mLabelResult != null && now.equals(mLabelResult) && mLabelBase != null ? mLabelBase : now;
     }
 
     /** The Button card's swipe-up "clear". */
@@ -1018,8 +1076,9 @@ public final class DockEditorController {
                          @NonNull IntUnaryOperator rowMap) {
         // Nothing is arranged on a rail, whichever gesture asked.
         if (mSession == null || railed()) return false;
+        if (mJoinKey == null) mEndedLabelSession = mLabelSession;
         DockLayouts before = mSession.current();
-        String message = mSession.apply(result);
+        String message = mJoinKey != null ? mSession.applyJoining(result, mJoinKey) : mSession.apply(result);
         // The pick outlives no change of the layouts but its own write, and not a refused one either.
         if (!(mReplacing && message == null) && (message != null || mSession.current() != before)) cancelPick();
         if (message != null) {

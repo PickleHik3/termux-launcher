@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -432,10 +433,77 @@ public class DockEditorViewTest {
         assertEquals(imePx, view.sheet().imeOverlap());
         assertEquals("card bottom is the keyboard's top", H - imePx, cardBottom());
         View card = view.sheet().card();
-        assertTrue("results keep room: card " + card.getHeight(), card.getHeight() >= 300);
+        int restHeight = card.getHeight();
+        // The keyboard comes up on the search field: the card takes the room above it, rows showing.
+        android.widget.EditText search = view.sheet().search();
+        search.setFocusableInTouchMode(true);
+        assertTrue(search.requestFocus());
+        layout();
+        float dp = activity.getResources().getDisplayMetrics().density;
+        assertEquals("card fills the room above the keyboard", H - imePx, card.getHeight());
+        View results = ((android.view.ViewGroup) card).getChildAt(((android.view.ViewGroup) card).getChildCount() - 1);
+        assertTrue("room for 3 result rows: " + results.getHeight(), results.getHeight() >= 3 * 48 * dp);
+        search.clearFocus();
+        layout();
+        assertEquals("no focus, resting height", restHeight, card.getHeight());
+        search.requestFocus();
+        layout();
         dispatchIme(false, imePx);
         assertEquals(0, view.sheet().imeOverlap());
         assertEquals(restBottom, cardBottom());
+        assertEquals("keyboard gone, resting height", restHeight, card.getHeight());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void theButtonCardWithTheLabelFieldStandsAboveTheKeyboardToo() {
+        open();
+        activity.setContentView(view);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(DockEditorController.Card.BUTTON);
+        layout();
+        View holder = (View) view.pill().getParent().getParent();
+        View foot = holder;
+        while (foot.getParent() != view) foot = (View) foot.getParent();
+        int restBottom = foot.getBottom();
+        int imePx = 300;
+        dispatchIme(true, imePx);
+        assertTrue("card bottom " + foot.getBottom() + " is above the keyboard top " + (H - imePx),
+            foot.getBottom() <= H - imePx);
+        dispatchIme(false, imePx);
+        assertEquals(restBottom, foot.getBottom());
+    }
+
+    @Test
+    public void aLabelShowsOnTheDockAsItIsTypedAndIsOneStepForUndo() {
+        open();
+        activity.setContentView(view);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.openCard(DockEditorController.Card.BUTTON);
+        layout();
+        List<View> fields = new ArrayList<>();
+        collect(view, android.widget.EditText.class, fields);
+        android.widget.EditText field = null;
+        for (View candidate : fields) {
+            boolean inSheet = false;
+            for (android.view.ViewParent up = candidate.getParent(); up != null; up = up.getParent()) {
+                if (up instanceof DockEditorSheet) inSheet = true;
+            }
+            if (!inSheet) field = (android.widget.EditText) candidate;
+        }
+        assertTrue("label field", field != null);
+        field.setFocusableInTouchMode(true);
+        field.requestFocus();
+        field.setText("a");
+        assertEquals("a", stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().label());
+        field.setText("a\uF120");
+        layout();
+        assertEquals("a\uF120", stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().label());
+        // The card was not built again under the field, which still holds focus.
+        assertTrue(field.isAttachedToWindow() && field.hasFocus());
+        assertEquals(1, controller.changes());
+        controller.undo();
+        assertNull(stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().label());
     }
 
     @Test

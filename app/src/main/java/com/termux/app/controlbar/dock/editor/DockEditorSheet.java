@@ -65,6 +65,8 @@ final class DockEditorSheet extends CoordinatorLayout {
     @NonNull private BottomSheetBehavior<LinearLayout> mBehavior;
     @NonNull private final TextView mNothing;
     private boolean mOpen;
+    /** The keyboard is up with the search field focused: the card fills the room above the keyboard. */
+    private boolean mFillRoom;
     /** The finger the card follows ({@link DockEditorHoldTouch#followed}): a hold follows that finger alone. */
     private int mPointerId;
     /** A chip is held over the Dock: the card is out of sight and this view owns the touch until it lifts. */
@@ -100,6 +102,11 @@ final class DockEditorSheet extends CoordinatorLayout {
                 int most = Math.round(getResources().getDisplayMetrics().heightPixels * MAX_SHARE);
                 int room = MeasureSpec.getSize(heightMeasureSpec);
                 if (room > 0) most = Math.min(most, room);
+                // The keyboard is up on the search field: the card takes all the room above it.
+                if (mFillRoom && room > 0) {
+                    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(room, MeasureSpec.EXACTLY));
+                    return;
+                }
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST));
             }
         };
@@ -153,6 +160,7 @@ final class DockEditorSheet extends CoordinatorLayout {
                 context.getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.showSoftInput(mSearch, 0);
         });
+        mSearch.setOnFocusChangeListener((v, focused) -> updateFill());
         mSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
@@ -242,10 +250,23 @@ final class DockEditorSheet extends CoordinatorLayout {
         ViewGroup.LayoutParams raw = getLayoutParams();
         if (!(raw instanceof ViewGroup.MarginLayoutParams)) return;
         ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) raw;
-        if (params.bottomMargin == bottom) return;
-        params.bottomMargin = bottom;
-        setLayoutParams(params);
+        if (params.bottomMargin != bottom) {
+            params.bottomMargin = bottom;
+            setLayoutParams(params);
+        }
+        updateFill();
     }
+
+    /** The card fills the room only while the keyboard is up on the search field. */
+    private void updateFill() {
+        boolean fill = imeOverlap() > 0 && mSearch.hasFocus();
+        if (fill == mFillRoom) return;
+        mFillRoom = fill;
+        mSheet.requestLayout();
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull EditText search() { return mSearch; }
 
     @androidx.annotation.VisibleForTesting
     @NonNull View card() { return mSheet; }

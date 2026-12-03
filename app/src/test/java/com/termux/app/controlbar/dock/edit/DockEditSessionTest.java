@@ -212,4 +212,18 @@ public class DockEditSessionTest {
         assertEquals(writes, saved.size());
         assertEquals(live, session.current());
     }
+
+    @Test
+    public void stepsOfOneEditingSessionAreOneStepForUndo() {
+        DockEditSession session = session();
+        Object typing = new Object();
+        assertNull(session.applyJoining(addKey(session, "b"), typing));
+        assertNull(session.applyJoining(addKey(session, "c"), typing));
+        assertEquals(1, session.changes());
+        assertEquals(2, saved.size());
+        // Another step in between, or another session, starts a step of its own.
+        assertNull(session.apply(addKey(session, "d")));
+        assertNull(session.applyJoining(addKey(session, "e"), typing));
+        assertEquals(3, session.changes());
+    }
 }
