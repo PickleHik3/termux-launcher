@@ -3329,11 +3329,24 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mLook.unfocusedDimPercent() > 0) invalidate();
         }
 
+        /**
+         * The glow's cue, drawn by hand (no drawable callback), so the frame is redrawn when it changes.
+         * Over an opaque ground (Opacity 100) there is no glass to light: rim only, at rest and in a drag.
+         */
+        void setGlowCue(int colour, float cue) {
+            mGlow.setCue(colour, glowStrength(cue));
+            invalidate();
+        }
+
+        private float glowStrength(float cue) {
+            return mLook.glassOpacity() >= 100 ? 0f : cue;
+        }
+
         private void applyRim() {
             int cueColour = focusRimColour();
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
             mRim.setCue(cueColour, cue);
-            if (!mInFloat) mGlow.setCue(cueColour, cue);
+            if (!mInFloat) setGlowCue(cueColour, cue);
             mRimLaid = true;
         }
 
@@ -3659,7 +3672,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
             int cueColour = focusRimColour();
             // Over an opaque ground (Opacity 100) there is no glass to light: the preview is rim-only too.
-            mDragGlow.setCue(cueColour, mLook.glassOpacity() >= 100 ? 0f : cue);
+            mDragGlow.setCue(cueColour, glowStrength(cue));
             mDragRim.setCue(cueColour, cue);
             // Seeded from the laid-out size, so the live moves never build.
             mDragGlow.setBounds(0, 0, getWidth(), getHeight());
@@ -4298,7 +4311,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
             mRim.setCue(colour, cue);
             // The glow lies on the content frame's glass, which that frame owns, the same as a tile's.
-            mContent.mGlow.setCue(colour, cue);
+            mContent.setGlowCue(colour, cue);
         }
 
         private boolean mCrowded;
