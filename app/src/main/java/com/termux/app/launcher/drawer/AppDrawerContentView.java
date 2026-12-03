@@ -294,6 +294,14 @@ public final class AppDrawerContentView extends FrameLayout
                 AppDrawerContentView.this.enterEdit(AppDrawerEditModel.Entry.CORNER_BUTTON);
             }
 
+            @Override public boolean hasCustomCategoryOrder() {
+                return !mCategoryOrderStore.read().isEmpty();
+            }
+
+            @Override public void resetCategoryOrder() {
+                AppDrawerContentView.this.resetCategoryOrder();
+            }
+
             @Override public void leaveEdit() {
                 AppDrawerContentView.this.leaveEdit(AppDrawerEditModel.Leave.TICK);
             }
@@ -3257,6 +3265,18 @@ public final class AppDrawerContentView extends FrameLayout
             .moved(what, before));
         setCategoryBuckets(mCategoryBuckets);
         if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        mCornerTab.refreshButtons();
+    }
+
+    /** Reset order on the corner tab: the stored order goes, the tiles rebind and edit ends. */
+    private void resetCategoryOrder() {
+        mCategoryOrderStore.clear();
+        setCategoryBuckets(mCategoryBuckets);
+        if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        leaveEdit(AppDrawerEditModel.Leave.TICK);
+        com.termux.app.notice.AppNotice.show(getContext(),
+            getResources().getString(com.termux.R.string.settings_app_drawer_category_order_reset_done),
+            false);
     }
 
     /**

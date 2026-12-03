@@ -59,11 +59,6 @@
         app:title="@string/settings_app_drawer_category_refresh_title" />
 
     <Preference
-        app:key="app_launcher_category_order_reset"
-        app:title="@string/settings_app_drawer_category_order_reset_title"
-        app:summary="@string/settings_app_drawer_category_order_reset_summary" />
-
-    <Preference
         app:key="app_launcher_hidden_apps"
         app:title="@string/settings_app_drawer_hidden_apps_title"
         app:summary="@string/settings_app_drawer_hidden_apps_summary" />

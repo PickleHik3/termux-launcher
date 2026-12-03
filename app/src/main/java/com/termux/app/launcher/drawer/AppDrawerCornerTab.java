@@ -49,6 +49,12 @@ final class AppDrawerCornerTab {
         /** The Edit button ran: enter edit mode. */
         void enterEdit();
 
+        /** Whether the category tiles have a stored order Reset order could clear. */
+        boolean hasCustomCategoryOrder();
+
+        /** Reset order ran: clear the stored order, refresh the tiles and leave edit mode. */
+        void resetCategoryOrder();
+
         /** The tick ran: leave edit mode. */
         void leaveEdit();
 
@@ -216,7 +222,8 @@ final class AppDrawerCornerTab {
     /** The buttons the edit model asks for, each id turned into its drawn action. */
     private void applyButtons(@NonNull PaneControlsView tab) {
         int[] ids = AppDrawerCornerTabButtons.ids(mHost.editModel(), mHost.viewType(),
-            mHost.section(), AppDrawerCornerTabButtons.EDIT_BUTTON_SHIPPED);
+            mHost.section(), AppDrawerCornerTabButtons.EDIT_BUTTON_SHIPPED,
+            mHost.hasCustomCategoryOrder());
         java.util.ArrayList<PaneControlsView.Action> actions = new java.util.ArrayList<>(ids.length);
         android.content.Context context = tab.getContext();
         for (int id : ids) {
@@ -236,6 +243,11 @@ final class AppDrawerCornerTab {
                 case AppDrawerCornerTabButtons.GRID_SIZE:
                     actions.add(PaneControlsView.Action.label(id, mHost.gridSizeText(),
                         context.getString(R.string.app_drawer_corner_grid_size)));
+                    break;
+                case AppDrawerCornerTabButtons.RESET_ORDER:
+                    actions.add(PaneControlsView.Action.label(id,
+                        context.getString(R.string.app_drawer_corner_reset_order),
+                        context.getString(R.string.app_drawer_corner_reset_order)));
                     break;
                 case AppDrawerCornerTabButtons.TICK:
                     actions.add(PaneControlsView.Action.drawn(id,
@@ -312,6 +324,9 @@ final class AppDrawerCornerTab {
                 mHost.openGridSize(bounds);
                 break;
             }
+            case AppDrawerCornerTabButtons.RESET_ORDER:
+                mHost.resetCategoryOrder();
+                break;
             case AppDrawerCornerTabButtons.TICK:
                 mHost.leaveEdit();
                 break;

@@ -17175,7 +17175,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             .current().sizes()).key;
                     case MONOCHROME: return mPreferences.isAppLauncherBwIconsEnabled()
                         ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
-                    case MOST_USED_PAGE: return mPreferences.isAppLauncherMostUsedPageEnabled()
+                    // The bar reads the plain key, so the switch does too.
+                    case MOST_USED_PAGE: return mPreferences.getSharedPreferences().getBoolean(
+                        TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE,
+                        TermuxPreferenceConstants.TERMUX_APP.DEFAULT_APP_LAUNCHER_MOST_USED_PAGE)
                         ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
                     case LABELS_SHOWN:
                         return com.termux.app.launcher.home.HomeSettings.getBoolean(TermuxActivity.this,
@@ -40269,6 +40272,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
                 || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
                 mArrangementAutosaveHandler.post(() -> {

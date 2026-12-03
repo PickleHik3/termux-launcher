@@ -87,7 +87,6 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_drawer_search_position, "app_launcher_drawer_search_bottom");
         key(R.drawable.ic_ms_category, "app_launcher_category_sort");
         key(R.drawable.ic_ms_refresh, "app_launcher_category_refresh");
-        key(R.drawable.ic_ms_restart_alt, "app_launcher_category_order_reset");
         key(R.drawable.ic_ms_visibility_off, "app_launcher_hidden_apps");
 
         // Backup
