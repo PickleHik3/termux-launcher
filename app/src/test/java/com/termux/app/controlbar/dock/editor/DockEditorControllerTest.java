@@ -477,6 +477,40 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void resettingAnotherLayoutLeavesTheExtraKeysAnswered() {
+        extra = keys("[[ESC,TAB]]", null);
+        controller.open();
+        controller.addExtraKeys();
+        assertFalse(controller.extraKeysCardShown());
+        assertNotNull(answered);
+        // The keys went into the Terminal layout: Home going back to the shipped layout leaves
+        // them on the Dock, so the card stays answered and cannot add them twice.
+        controller.chooseKind(DockLayoutKind.HOME);
+        controller.askReset();
+        controller.confirmReset();
+        assertNotNull(answered);
+        assertFalse(controller.extraKeysCardShown());
+    }
+
+    @Test
+    public void onARailNoGestureChangesTheDock() {
+        controller.open();
+        controller.openCard(Card.GRID);
+        controller.confirmReset();
+        int changes = controller.changes();
+        com.termux.app.controlbar.dock.DockLayouts held = controller.layouts();
+        rail = true;
+        stage.listener.onGeometryChanged();
+        controller.select(Selection.row(0));
+        assertTrue(controller.selection().isEmpty());
+        controller.undo();
+        controller.revert();
+        controller.confirmReset();
+        assertEquals(changes, controller.changes());
+        assertEquals(held, controller.layouts());
+    }
+
+    @Test
     public void onARailTheEditorArrangesNothingAndTurningBackFindsItAsItWas() {
         extra = keys("[[ESC,TAB]]", null);
         controller.open();

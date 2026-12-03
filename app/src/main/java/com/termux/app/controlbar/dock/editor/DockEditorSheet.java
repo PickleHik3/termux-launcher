@@ -64,9 +64,9 @@ final class DockEditorSheet extends CoordinatorLayout {
     @NonNull private BottomSheetBehavior<LinearLayout> mBehavior;
     @NonNull private final TextView mNothing;
     private boolean mOpen;
-    /** A chip is held over the Dock: the card is out of sight and this view owns the touch until it lifts. */
-    /** The pointer that went down: the hold follows that finger alone. */
+    /** The finger the card follows ({@link DockEditorHoldTouch#followed}): a hold follows that finger alone. */
     private int mPointerId;
+    /** A chip is held over the Dock: the card is out of sight and this view owns the touch until it lifts. */
     private boolean mHolding;
     private boolean mCancelChild;
     @NonNull private CharSequence mHeldLabel = "";
@@ -312,9 +312,13 @@ final class DockEditorSheet extends CoordinatorLayout {
     public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (!mHolding) {
-            if (action == MotionEvent.ACTION_DOWN) mPointerId = event.getPointerId(0);
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                // The finger that went down is the one that may pick a chip up.
+            int acting = event.getActionIndex();
+            int other = event.getPointerCount() > 1 ? event.getPointerId(acting == 0 ? 1 : 0)
+                : event.getPointerId(acting);
+            mPointerId = DockEditorHoldTouch.followed(action, mPointerId, event.getPointerId(acting), other);
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE
+                || action == MotionEvent.ACTION_POINTER_UP) {
+                // Where the followed finger is: a chip picked up starts from there.
                 int index = event.findPointerIndex(mPointerId);
                 if (index >= 0) {
                     mTouchX = event.getX(index);

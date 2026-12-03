@@ -378,7 +378,7 @@ public final class DockEditorController {
 
     /** Sets the selection (from a tap on the Dock); a card for the old one closes. */
     public void select(@NonNull Selection selection) {
-        if (!isOpen() || selection.equals(mSelection)) return;
+        if (!isOpen() || railed() || selection.equals(mSelection)) return;
         // The card closes first: a label typed for the old selection is committed on the way out.
         closeSelectionCard();
         mSelection = selection;
@@ -452,13 +452,13 @@ public final class DockEditorController {
     }
 
     public void undo() {
-        if (mSession == null) return;
+        if (mSession == null || railed()) return;
         String message = mSession.undo();
         afterSessionStep(message);
     }
 
     public void revert() {
-        if (mSession == null) return;
+        if (mSession == null || railed()) return;
         String message = mSession.revert();
         afterSessionStep(message);
     }
@@ -863,9 +863,12 @@ public final class DockEditorController {
 
     public void confirmReset() {
         closeCardQuietly();
-        if (mSession != null && step(DockEdit.reset(layouts(), mKind, mSession.shipped()), null, row -> -1)) {
-            // The layout went back to the shipped one: keys that came over are off the Dock again,
-            // so the card offers them again.
+        boolean saved = mSession != null
+            && step(DockEdit.reset(layouts(), mKind, mSession.shipped()), null, row -> -1);
+        // The keys come over into the Terminal layout: when that one went back to the shipped
+        // layout they are off the Dock again, so the card offers them again. A reset of another
+        // layout leaves them where they are.
+        if (saved && mKind == DockLayoutKind.TERMINAL) {
             mImportStep = -1;
             mBeforeImport = null;
             mExtraAnswered = mExtraKeys == null;
@@ -896,7 +899,8 @@ public final class DockEditorController {
      */
     private boolean step(@Nullable DockEdit.Result result, @Nullable DockEdit.Spot select,
                          @NonNull IntUnaryOperator rowMap) {
-        if (mSession == null) return false;
+        // Nothing is arranged on a rail, whichever gesture asked.
+        if (mSession == null || railed()) return false;
         DockLayouts before = mSession.current();
         String message = mSession.apply(result);
         if (message != null) {

@@ -14,6 +14,21 @@ final class DockEditorHoldTouch {
     private DockEditorHoldTouch() {}
 
     /**
+     * The finger the card follows before a chip is picked up: the one that went down, and when it
+     * lifts while another is still down, that other one (the only finger left to pick a chip up).
+     *
+     * @param action     {@link MotionEvent#getActionMasked()}
+     * @param followedId the pointer id followed so far
+     * @param actionId   the pointer id of {@link MotionEvent#getActionIndex()}
+     * @param otherId    a pointer id in the event other than {@code actionId} ({@code actionId} when alone)
+     */
+    static int followed(int action, int followedId, int actionId, int otherId) {
+        if (action == MotionEvent.ACTION_DOWN) return actionId;
+        if (action == MotionEvent.ACTION_POINTER_UP && actionId == followedId) return otherId;
+        return followedId;
+    }
+
+    /**
      * @param action        {@link MotionEvent#getActionMasked()}
      * @param heldId        the pointer id remembered at DOWN
      * @param actionId      the pointer id of {@link MotionEvent#getActionIndex()}

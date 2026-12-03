@@ -34,6 +34,17 @@ public class DockEditorHoldTouchTest {
     }
 
     @Test
+    public void beforeAHoldTheCardFollowsTheFingerStillDown() {
+        assertEquals(HELD, DockEditorHoldTouch.followed(MotionEvent.ACTION_DOWN, OTHER, HELD, HELD));
+        // A second finger going down changes nothing; nor does its lifting.
+        assertEquals(HELD, DockEditorHoldTouch.followed(MotionEvent.ACTION_POINTER_DOWN, HELD, OTHER, HELD));
+        assertEquals(HELD, DockEditorHoldTouch.followed(MotionEvent.ACTION_POINTER_UP, HELD, OTHER, HELD));
+        // The first finger lifts: the one left is the one that can pick a chip up.
+        assertEquals(OTHER, DockEditorHoldTouch.followed(MotionEvent.ACTION_POINTER_UP, HELD, HELD, OTHER));
+        assertEquals(OTHER, DockEditorHoldTouch.followed(MotionEvent.ACTION_MOVE, OTHER, OTHER, OTHER));
+    }
+
+    @Test
     public void aCancelEndsTheHold() {
         assertEquals(Verdict.CANCEL, DockEditorHoldTouch.of(MotionEvent.ACTION_CANCEL, HELD, 0, 0));
     }
