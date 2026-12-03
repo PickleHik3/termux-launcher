@@ -72,4 +72,91 @@ public class RowSwipePolicyTest {
         assertEquals(0, RowSwipePolicy.release(-100f, 600f, COMMIT, FLING));
         assertEquals(0, RowSwipePolicy.release(100f, -600f, COMMIT, FLING));
     }
+
+    @Test
+    public void theRowFollowsTheFingerOneToOneInsideTheEnds() {
+        assertEquals(300f, RowSwipePolicy.follow(400f, 100f, 1000f), 0.001f);
+        assertEquals(450f, RowSwipePolicy.follow(400f, -50f, 1000f), 0.001f);
+    }
+
+    @Test
+    public void pastTheEndsTheRowGivesAThirdOfTheTravel() {
+        assertEquals(-10f, RowSwipePolicy.follow(0f, 30f, 1000f), 0.001f);
+        assertEquals(1010f, RowSwipePolicy.follow(1000f, -30f, 1000f), 0.001f);
+        assertEquals(-10f, RowSwipePolicy.follow(20f, 50f, 1000f), 0.001f);
+        assertEquals(0f, RowSwipePolicy.follow(0f, 0f, 0f), 0.001f);
+    }
+
+    @Test
+    public void theSettleRunsAtTheFocusScrollsSpeed() {
+        assertEquals(250L, RowSwipePolicy.settleMs(500f, 1000f, 500L));
+        assertEquals(500L, RowSwipePolicy.settleMs(1500f, 1000f, 500L));
+        assertEquals(16L, RowSwipePolicy.settleMs(0f, 1000f, 500L));
+        assertEquals(500L, RowSwipePolicy.settleMs(10f, 0f, 500L));
+    }
+
+    @Test
+    public void aStillFingerUnderAMovingFrameDoesNotClaim() {
+        // Screen deltas: the finger has not moved, whatever the frame under it did.
+        assertEquals(RowSwipePolicy.Start.WAIT, RowSwipePolicy.start(0f, 0f, 50L, 1, SLOP, LONG_PRESS));
+    }
+
+    @Test
+    public void aRealHorizontalDragOnTheScreenStillClaims() {
+        assertEquals(RowSwipePolicy.Start.CLAIM, RowSwipePolicy.start(-SLOP * 3f, 2f, 50L, 1, SLOP, LONG_PRESS));
+    }
+
+    @Test
+    public void theDragStopsAtTheNeighbouringBaysAndGivesAThirdPastThem() {
+        // At rest 500, the bays either side at 200 and 900.
+        assertEquals(700f, RowSwipePolicy.follow(500f, -200f, 200f, 900f), 0.001f);
+        assertEquals(900f, RowSwipePolicy.follow(500f, -400f, 200f, 900f), 0.001f);
+        assertEquals(1000f, RowSwipePolicy.follow(500f, -700f, 200f, 900f), 0.001f);
+        assertEquals(200f - 100f / 3f, RowSwipePolicy.follow(500f, 400f, 200f, 900f), 0.001f);
+    }
+
+    @Test
+    public void aBoundTheRowAlreadyStandsBeyondMovesOutToIt() {
+        // Started at 950 beyond the high bound 900: no jump at the claim.
+        assertEquals(950f, RowSwipePolicy.follow(950f, 0f, 200f, 900f), 0.001f);
+        assertEquals(940f, RowSwipePolicy.follow(950f, 10f, 200f, 900f), 0.001f);
+    }
+
+    @Test
+    public void theDragEndpointsComeFromTheBayEdgesAlone() {
+        float[] bays = {0f, 500f, 1000f};
+        assertEquals(0f, RowSwipePolicy.lowBound(500f, bays, 1000f), 0.001f);
+        assertEquals(1000f, RowSwipePolicy.highBound(500f, bays, 1000f), 0.001f);
+        // Between bays: the neighbours either side, nothing of a tile's own edge in it.
+        assertEquals(500f, RowSwipePolicy.lowBound(700f, bays, 1000f), 0.001f);
+        assertEquals(1000f, RowSwipePolicy.highBound(700f, bays, 1000f), 0.001f);
+        // The last bay: nothing to the right; the left clamps to the most the row scrolls.
+        assertEquals(1000f, RowSwipePolicy.highBound(1000f, bays, 1000f), 0.001f);
+        assertEquals(500f, RowSwipePolicy.lowBound(1000f, bays, 1000f), 0.001f);
+        assertEquals(800f, RowSwipePolicy.highBound(500f, bays, 800f), 0.001f);
+    }
+
+    @Test
+    public void aFoldedRowGivesOnlyAFifthOfTheTravelAndStaysMostlyOnScreen() {
+        assertEquals(480f, RowSwipePolicy.followFolded(500f, 100f, 60f), 0.001f);
+        assertEquals(520f, RowSwipePolicy.followFolded(500f, -100f, 60f), 0.001f);
+        assertEquals(440f, RowSwipePolicy.followFolded(500f, 5000f, 60f), 0.001f);
+    }
+
+    @Test
+    public void theDragNeverGoesMoreThanTheOverscrollPastTheNeighbouringStop() {
+        assertEquals(900f + 32f, RowSwipePolicy.follow(500f, -5000f, 200f, 900f, 32f), 0.001f);
+        assertEquals(200f - 32f, RowSwipePolicy.follow(500f, 5000f, 200f, 900f, 32f), 0.001f);
+        // Inside the cap the resistance alone rules.
+        assertEquals(900f + 10f, RowSwipePolicy.follow(500f, -430f, 200f, 900f, 32f), 0.001f);
+        // Beyond where the row already stood, the cap holds from there.
+        assertEquals(950f + 32f, RowSwipePolicy.follow(950f, -5000f, 200f, 900f, 32f), 0.001f);
+    }
+
+    @Test
+    public void aFoldedClaimDuringASettleGoesOnFromWhereTheRowStands() {
+        assertEquals(530f, RowSwipePolicy.followFolded(500f, 0f, 60f, 30f), 0.001f);
+        assertEquals(520f, RowSwipePolicy.followFolded(500f, 50f, 60f, 30f), 0.001f);
+        assertEquals(560f, RowSwipePolicy.followFolded(500f, -500f, 60f, 30f), 0.001f);
+    }
 }

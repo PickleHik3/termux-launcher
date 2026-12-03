@@ -124,7 +124,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** A row swipe on tile {@code windowId} lifted: the row steps one bay {@code step} (-1 left, 1 right). */
-        default void onTerminalSwipe(long windowId, int step) {}
+        default boolean onTerminalSwipe(long windowId, int step) { return false; }
+
+        /**
+         * A held row swipe moved {@code layout}'s windows across the viewport's edge, or settled:
+         * which of them show at {@code scroll} (a viewport {@code width} wide) changed, so the
+         * panes are told without a relayout. Only on a crossing, never per move.
+         */
+        default void onRowSwipeVisibility(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll, float width) {}
 
         /** The empty Workspace's New terminal was tapped. */
         void onNewTerminalPressed();
@@ -303,6 +310,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     private boolean mHasHome;
     private float mPosition;
     @Nullable private ValueAnimator mMotion;
+    /** The frame whose claimed row swipe is held: a second finger anywhere cancels it. */
+    @Nullable private WindowFrame mHeldSwipe;
+    /** A second finger cancelled a held row swipe: the desktop takes the rest of that gesture. */
+    private boolean mSwallowGesture;
     /** What a move looks like now: the slide, or the quick fade under Remove animations (#434). */
     @NonNull private StackMotion.Kind mMotionKind = StackMotion.Kind.SLIDE;
     /** Android's bars over the view's top and bottom: the edge bands stand inside them. */
@@ -892,8 +903,43 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * to the pointer touch the cursor hands through it ({@link #pointerTouch}) alone; that one,
      * dispatched from inside the finger's, passes straight through.
      */
+    /**
+     * Ends a held row swipe without a step: the row settles to its rest, the children get one
+     * cancel, and the desktop takes the rest of the gesture. {@code like} shapes the cancel; null
+     * makes one.
+     */
+    private void cancelHeldSwipe(@Nullable MotionEvent like) {
+        WindowFrame held = mHeldSwipe;
+        if (held == null) return;
+        held.abortSwipe();
+        MotionEvent cancel = like != null ? MotionEvent.obtain(like)
+            : MotionEvent.obtain(android.os.SystemClock.uptimeMillis(), android.os.SystemClock.uptimeMillis(),
+                MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
+        cancel.setAction(MotionEvent.ACTION_CANCEL);
+        super.dispatchTouchEvent(cancel);
+        cancel.recycle();
+        mSwallowGesture = true;
+    }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        // Another finger anywhere (a revealed neighbour takes it, never the holding frame): the row swipe is over.
+        WindowFrame held = mHeldSwipe;
+        int heldAction = ev.getActionMasked();
+        if (held != null && heldAction == MotionEvent.ACTION_POINTER_DOWN) {
+            cancelHeldSwipe(ev);
+            return true;
+        }
+        if (mSwallowGesture) {
+            if (heldAction == MotionEvent.ACTION_DOWN) {
+                mSwallowGesture = false;
+            } else {
+                if (heldAction == MotionEvent.ACTION_UP || heldAction == MotionEvent.ACTION_CANCEL) {
+                    mSwallowGesture = false;
+                }
+                return true;
+            }
+        }
         WorkspaceTrackpad trackpad = mTrackpad;
         if (mPointerDispatching || trackpad == null) return super.dispatchTouchEvent(ev);
         int action = ev.getActionMasked();
@@ -2889,6 +2935,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 Integer bay = bayOf.get(e.getKey());
                 e.getValue().setBayBox(bay == null || bay >= boxes.size() ? null : boxes.get(bay));
             }
+            if (mBayLefts.length != boxes.size()) mBayLefts = new float[boxes.size()];
+            for (int i = 0; i < mBayLefts.length; i++) mBayLefts[i] = boxes.get(i).left;
             mEdges = edges;
             mStrip.invalidate();
         }
@@ -2957,6 +3005,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private List<WindowFrame> placeWindows(@NonNull ScrollingLayoutPolicy.Layout layout, float scroll,
                                                long focusedId, @NonNull Set<Long> live, boolean animate) {
             mLayout = layout;
+            mPlaced++;
+            mStripRest = -scroll;
             Map<Long, WindowFrame> keep = new HashMap<>();
             for (ScrollingLayoutPolicy.Placement placement : layout.placements) {
                 if (!live.contains(placement.windowId)) continue;
@@ -2985,9 +3035,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 strip.height = stripHeight;
                 mStrip.setLayoutParams(strip);
             }
-            // A focus that scrolls slides the strip there: only its translation moves.
-            stopStrip();
-            if (mStrip.getTranslationX() != -scroll) {
+            // A focus that scrolls slides the strip there: only its translation moves. A held swipe
+            // owns the offset: it learns the new rest and the settle goes there.
+            if (!mSwipeActive) stopStrip();
+            // A held swipe leaves the strip under the finger: what shows is what that offset shows.
+            else mVisibleSig = visibleSig(-mStrip.getTranslationX());
+            if (!mSwipeActive && mStrip.getTranslationX() != -scroll) {
                 if (animate && isShown() && mMotionKind == StackMotion.Kind.FADE) {
                     mStrip.setTranslationX(-scroll);
                     mStrip.setAlpha(StackMotion.FADE_FROM);
@@ -3011,12 +3064,148 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return dropped;
         }
 
+        /** The row's offset when a claimed swipe began and the most it scrolls: the drag's frame of reference. */
+        private float mSwipeStartScroll;
+        /** A claimed swipe holds the strip: a relayout leaves its translation to the finger. */
+        private boolean mSwipeActive;
+        /** The bays' left edges as last laid out (the boxes settling uses): the drag's endpoints. */
+        @NonNull private float[] mBayLefts = new float[0];
+        /** The keyboard is up with the other bays folded away: a swipe has nothing to show beside the front one. */
+        private boolean mRowFolded;
+        /** The layout mode last set (bayed, folded, maximised, full screen): a change under a held swipe ends it. */
+        private int mRowMode;
+        private float mDragFoldShift;
+        private int mVisibleSig;
+
+        void setRowMode(int mode) {
+            // The mode changed under a held finger: the swipe is over, settling to the new rest.
+            if (mode != mRowMode && mSwipeActive) cancelHeldSwipe(null);
+            mRowMode = mode;
+            mRowFolded = mode != 0;
+        }
+        /** Counts {@link #placeWindows}: a step that relaid out the page has set where the strip goes. */
+        int mPlaced;
+        /** Where the strip rests for the focused bay as last laid out: the number a focus scroll animates to. */
+        private float mStripRest = Float.NaN;
+        private int mSwipePlaced;
+
+        /** A row swipe is claimed: the strip stops where it is and the finger owns its offset. */
+        void swipeBegin() {
+            stopStrip();
+            mSwipePlaced = mPlaced;
+            mSwipeActive = true;
+            // A focus fade the stop cuts short leaves its alpha mid-value, and nothing fades it back.
+            if (mStrip.getAlpha() != 1f) mStrip.setAlpha(1f);
+            mSwipeStartScroll = -mStrip.getTranslationX();
+            float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
+            mDragFoldShift = mSwipeStartScroll - rest;
+            // A settle this claim cut short may have published nothing for where the strip stands.
+            trackVisibility(mSwipeStartScroll, true);
+        }
+
+        /** The strip's offset while a swipe holds it, else NaN: what a render's visibility must follow. */
+        float heldSwipeScroll() {
+            return mSwipeActive ? -mStrip.getTranslationX() : Float.NaN;
+        }
+
+        /** Publishes the visibility of the offset the finger left the strip at, as a settle's crossings do. */
+        private final ValueAnimator.AnimatorUpdateListener mSettleTrack =
+            new ValueAnimator.AnimatorUpdateListener() {
+                @Override public void onAnimationUpdate(@NonNull ValueAnimator a) {
+                    trackVisibility(-mStrip.getTranslationX(), false);
+                }
+            };
+
+        /** Which windows show at {@code scroll}, as one number: it changes when a window crosses the viewport's edge. */
+        private int visibleSig(float scroll) {
+            ScrollingLayoutPolicy.Layout layout = mLayout;
+            if (layout == null) return 0;
+            float width = roomOf(this).width();
+            int sig = 0;
+            java.util.List<ScrollingLayoutPolicy.Placement> placements = layout.placements;
+            for (int i = 0, n = placements.size(); i < n; i++) {
+                ScrollingLayoutPolicy.Placement p = placements.get(i);
+                if (TilingLivePolicy.screensAway(p.left, p.right, scroll, width) <= 0f) sig += (i + 1) * 31 + 7;
+            }
+            return sig;
+        }
+
+        /** Tells the desktop which windows show at {@code scroll} when that changed since the last time. */
+        private void trackVisibility(float scroll, boolean force) {
+            ScrollingLayoutPolicy.Layout layout = mLayout;
+            if (layout == null) return;
+            int sig = visibleSig(scroll);
+            if (!force && sig == mVisibleSig) return;
+            mVisibleSig = sig;
+            mListener.onRowSwipeVisibility(layout, scroll, roomOf(this).width());
+        }
+
+        /** The finger has travelled {@code dx} px: the strip's translation, the one number a focus scroll animates, follows. */
+        void swipeTo(float dx) {
+            // The row may show the focused bay's neighbours, which are the bays that hold views.
+            float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
+            float width = roomOf(this).width();
+            if (mRowFolded) {
+                // Keyboard up with Fold: the other bays are hidden, so the row only gives a little.
+                float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity,
+                    mDragFoldShift);
+                if (mStrip.getTranslationX() != -shifted) mStrip.setTranslationX(-shifted);
+                trackVisibility(shifted, false);
+                return;
+            }
+            float most = mLayout == null ? 0f : Math.max(0f, mLayout.stripWidth - width);
+            float low = RowSwipePolicy.lowBound(rest, mBayLefts, most);
+            float high = RowSwipePolicy.highBound(rest, mBayLefts, most);
+            float x = -RowSwipePolicy.follow(mSwipeStartScroll, dx, low, high, RowSwipePolicy.OVERSCROLL_DP * mDensity);
+            if (mStrip.getTranslationX() != x) mStrip.setTranslationX(x);
+            trackVisibility(-x, false);
+        }
+
+        /** The swipe stepped nothing, or its step found no bay: the strip goes back to where the swipe found it. */
+        /** Whether the page was laid out since the swipe began, so the strip is on its way to its bay. */
+        boolean swipeRelaidOut() {
+            return mPlaced != mSwipePlaced;
+        }
+
+        /** The swipe is over: relayouts own the strip again, and only those after this count as the step's. */
+        void swipeEnd() {
+            mSwipeActive = false;
+            mSwipePlaced = mPlaced;
+        }
+
+        /** How many times a swipe sent the strip back: one per cancelled or unstepped swipe. */
+        int mSettles;
+
+        void swipeSettleBack() {
+            mSettles++;
+            // Where the focused bay rests now: a focus slide the swipe cut short, or a room that changed meanwhile, are in it.
+            float target = Float.isNaN(mStripRest) ? -mSwipeStartScroll : mStripRest;
+            float from = mStrip.getTranslationX();
+            if (from == target) {
+                trackVisibility(-target, false);
+                return;
+            }
+            stopStrip();
+            if (!isShown() || mMotionKind == StackMotion.Kind.FADE) {
+                mStrip.setTranslationX(target);
+                trackVisibility(-target, false);
+                return;
+            }
+            // Panes hear the change as the strip crosses the viewport's edges, not before it moves.
+            long ms = RowSwipePolicy.settleMs(from - target, Math.max(1f, roomOf(this).width()), StackMotion.MOVE_MS);
+            mStrip.animate().translationX(target).setDuration(ms).setUpdateListener(mSettleTrack)
+                .withEndAction(() -> {
+                    trackVisibility(-target, false);
+                    notifyRest();
+                }).start();
+        }
+
         /** The strip's slide after a navigation pan, on the wall's page spring; null at rest. */
         @Nullable private ValueAnimator mStripSpring;
 
         /** Stops the strip's slide where it is drawn: the eased one and the spring alike. */
         void stopStrip() {
-            mStrip.animate().cancel();
+            mStrip.animate().setUpdateListener(null).cancel();
             ValueAnimator spring = mStripSpring;
             mStripSpring = null;
             if (spring != null) spring.cancel();
@@ -3388,6 +3577,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar != null) mTabBar.release();
             mTabTouch = false;
             mSwipe = SWIPE_IDLE;
+            if (mHeldSwipe == this) mHeldSwipe = null;
+            if (mSwipePage != null) {
+                mSwipePage.swipeEnd();
+                mSwipePage = null;
+            }
             if (mSwipeVelocity != null) {
                 mSwipeVelocity.recycle();
                 mSwipeVelocity = null;
@@ -3821,11 +4015,61 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Claimed, then a second finger: nothing steps, the frame keeps the gesture to its end. */
         private static final int SWIPE_SPENT = 3;
         private int mSwipe = SWIPE_IDLE;
-        private float mSwipeDownX;
-        private float mSwipeDownY;
+        /** Where the finger landed on the screen: the frame moves with the row, so the drag is measured here. */
+        private float mSwipeDownRawX;
+        private float mSwipeDownRawY;
         private long mSwipeDownTime;
         /** Made on the first watched touch and kept: one per frame, cleared per gesture. */
         @Nullable private VelocityTracker mSwipeVelocity;
+        /** The page whose row the claimed swipe moves; null when the frame is in no page. */
+        @Nullable private Page mSwipePage;
+
+        @Nullable
+        private Page swipePage() {
+            for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) {
+                if (p instanceof Page) return (Page) p;
+            }
+            return null;
+        }
+
+        /**
+         * Feeds the velocity tracker the event in screen coordinates (the frame moves with the row,
+         * so its own x would read the finger as still): the event is shifted and put back, nothing made.
+         */
+        private void addScreenMovement(@NonNull MotionEvent ev) {
+            if (mSwipeVelocity == null) return;
+            float dx = ev.getRawX() - ev.getX();
+            float dy = ev.getRawY() - ev.getY();
+            ev.offsetLocation(dx, dy);
+            mSwipeVelocity.addMovement(ev);
+            ev.offsetLocation(-dx, -dy);
+        }
+
+        /** A second finger came down elsewhere: nothing steps, the row goes back, the frame keeps the gesture to its end. */
+        void abortSwipe() {
+            if (mSwipe != SWIPE_CLAIMED) return;
+            mSwipe = SWIPE_SPENT;
+            if (mHeldSwipe == this) mHeldSwipe = null;
+            // The settle is this one's; the cancel that follows must not start another.
+            Page page = mSwipePage;
+            mSwipePage = null;
+            if (page != null) {
+                page.swipeEnd();
+                page.swipeSettleBack();
+            }
+        }
+
+        /** The row's own motion ends with the gesture, one way or the other. */
+        private void endSwipe(int step) {
+            Page page = mSwipePage;
+            mSwipePage = null;
+            mSwipe = SWIPE_IDLE;
+            if (mHeldSwipe == this) mHeldSwipe = null;
+            if (page != null) page.swipeEnd();
+            boolean stepped = step != 0 && mListener.onTerminalSwipe(mWindowId, step);
+            // A step that never relaid the page out would leave the row where the finger let go.
+            if (page != null && (!stepped || !page.swipeRelaidOut())) page.swipeSettleBack();
+        }
 
         /**
          * Watches a touch on the body until {@link RowSwipePolicy#start} decides; true once it
@@ -3842,20 +4086,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 case MotionEvent.ACTION_DOWN:
                     mSwipe = mListener.terminalGivesSwipe(mWindowId) ? SWIPE_WATCHING : SWIPE_IDLE;
                     if (mSwipe == SWIPE_WATCHING) {
-                        mSwipeDownX = ev.getX();
-                        mSwipeDownY = ev.getY();
+                        mSwipeDownRawX = ev.getRawX();
+                        mSwipeDownRawY = ev.getRawY();
                         mSwipeDownTime = ev.getEventTime();
                         if (mSwipeVelocity == null) mSwipeVelocity = VelocityTracker.obtain();
                         mSwipeVelocity.clear();
-                        mSwipeVelocity.addMovement(ev);
+                        addScreenMovement(ev);
                     }
                     return false;
                 case MotionEvent.ACTION_MOVE:
                 case MotionEvent.ACTION_POINTER_DOWN: {
                     if (mSwipe != SWIPE_WATCHING) return false;
-                    if (mSwipeVelocity != null) mSwipeVelocity.addMovement(ev);
-                    RowSwipePolicy.Start start = RowSwipePolicy.start(ev.getX() - mSwipeDownX,
-                        ev.getY() - mSwipeDownY, ev.getEventTime() - mSwipeDownTime, ev.getPointerCount(),
+                    addScreenMovement(ev);
+                    RowSwipePolicy.Start start = RowSwipePolicy.start(ev.getRawX() - mSwipeDownRawX,
+                        ev.getRawY() - mSwipeDownRawY, ev.getEventTime() - mSwipeDownTime, ev.getPointerCount(),
                         mTouchSlop, ViewConfiguration.getLongPressTimeout());
                     if (start == RowSwipePolicy.Start.WAIT) return false;
                     // Asked again at the claim: a selection or mouse tracking may have begun meanwhile.
@@ -3864,6 +4108,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                         return false;
                     }
                     mSwipe = SWIPE_CLAIMED;
+                    mSwipePage = swipePage();
+                    mHeldSwipe = this;
+                    if (mSwipePage != null) {
+                        mSwipePage.swipeBegin();
+                        // The claiming move is not redelivered here: the row takes it now.
+                        mSwipePage.swipeTo(ev.getRawX() - mSwipeDownRawX);
+                    }
                     return true;
                 }
                 default:
@@ -3877,7 +4128,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mSwipe != SWIPE_CLAIMED && mSwipe != SWIPE_SPENT) return false;
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_MOVE:
-                    if (mSwipeVelocity != null) mSwipeVelocity.addMovement(ev);
+                    addScreenMovement(ev);
+                    if (mSwipe == SWIPE_CLAIMED && mSwipePage != null) mSwipePage.swipeTo(ev.getRawX() - mSwipeDownRawX);
                     break;
                 case MotionEvent.ACTION_POINTER_DOWN:
                     mSwipe = SWIPE_SPENT;
@@ -3885,17 +4137,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 case MotionEvent.ACTION_UP: {
                     int step = 0;
                     if (mSwipe == SWIPE_CLAIMED && mSwipeVelocity != null) {
-                        mSwipeVelocity.addMovement(ev);
+                        addScreenMovement(ev);
                         mSwipeVelocity.computeCurrentVelocity(1000);
-                        step = RowSwipePolicy.release(ev.getX() - mSwipeDownX, mSwipeVelocity.getXVelocity(),
+                        step = RowSwipePolicy.release(ev.getRawX() - mSwipeDownRawX, mSwipeVelocity.getXVelocity(),
                             RowSwipePolicy.COMMIT_DP * mDensity, RowSwipePolicy.FLING_DP_PER_S * mDensity);
                     }
-                    mSwipe = SWIPE_IDLE;
-                    if (step != 0) mListener.onTerminalSwipe(mWindowId, step);
+                    endSwipe(step);
                     break;
                 }
                 case MotionEvent.ACTION_CANCEL:
-                    mSwipe = SWIPE_IDLE;
+                    endSwipe(0);
                     break;
                 default:
                     break;
