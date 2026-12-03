@@ -564,6 +564,48 @@ public class TilingDesktopTest {
         };
     }
 
+    /** The focus cue: one tile wears it, focus moves it, and Opacity 100 leaves only the rim. */
+    @Test public void focusCueMovesWithFocusAndLeavesOnlyTheRimOnASolidWindow() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
+        assertEquals(2, frames.size());
+        int lit = 0;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        assertEquals("one window wears the cue", 1, lit);
+        TilingDesktopView.WindowFrame was = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
+
+        desktop.run(TilingInput.Command.LEFT);
+        desktop.run(TilingInput.Command.RIGHT);
+        idle();
+        lit = 0;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        assertEquals("focus moving never leaves two cues", 1, lit);
+
+        TilingDesktopView.WindowFrame focused = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
+        assertTrue(focused.glowCueNow() > 0f || WindowLook.DEFAULT.glassOpacity() >= 100);
+        view.setLook(new WindowLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                    int tintPercent, long windowId, boolean floating) { return null; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        });
+        idle();
+        assertEquals("a solid window keeps the rim", 1f, focused.rimCueNow(), 0f);
+        assertEquals("and has no glass to light", 0f, focused.glowCueNow(), 0f);
+    }
+
     // ---- review fix-up: the drag through the real touch path ------------------------------------------
 
     /** Where {@code view} stands in the root, {left, top}. */
@@ -684,6 +726,189 @@ public class TilingDesktopTest {
         page.setHandlesShown(false);
         page.mStrip.draw(new android.graphics.Canvas(bitmap));
         assertEquals("hidden while an edge is dragged", 0, android.graphics.Color.alpha(bitmap.getPixel(x, y)));
+    }
+
+    @Test public void aHeldRowSwipeMovesTheStripAtOnceAndASettleGoesToTheLatestRest() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        float rest = page.mStrip.getTranslationX();
+
+        page.swipeBegin();
+        page.swipeTo(-90f);
+        assertTrue("the claiming move moved the strip", page.mStrip.getTranslationX() != rest);
+
+        // A relayout under the finger (the keyboard moving) leaves the strip to the finger.
+        float held = page.mStrip.getTranslationX();
+        page.setWindows(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        assertEquals("the relayout did not move the held strip", held, page.mStrip.getTranslationX(), 0.001f);
+
+        // A cancel settles to the rest that relayout set.
+        page.swipeEnd();
+        page.swipeSettleBack();
+        idle();
+        assertEquals("the settle went to the latest rest", -50f, page.mStrip.getTranslationX(), 0.5f);
+    }
+
+    @Test public void aRelayoutUnderAHeldSwipeReportsTheVisibilityOfTheStripsOffset() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView.Page page = pageOf(frame(desktop, 2));
+        assertNotNull(page);
+        page.swipeBegin();
+        page.swipeTo(-90f);
+        float held = -page.mStrip.getTranslationX();
+        assertEquals("the page reports the offset under the finger", held, page.heldSwipeScroll(), 0.001f);
+        page.setWindows(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
+        assertEquals("a relayout still reports the held offset", held, page.heldSwipeScroll(), 0.001f);
+        page.swipeEnd();
+        assertTrue("no offset is held after the swipe", Float.isNaN(page.heldSwipeScroll()));
+    }
+
+    @Test public void aSidewaysSwipeOnATerminalMovesTheRowAtOnceAndStepsOnReleaseThoughTheFrameMoved() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        desktop.focusWindow(1);
+        idle();
+        TilingDesktopView.WindowFrame body = frame(desktop, 1);
+        TilingDesktopView.Page page = pageOf(body);
+        assertNotNull(page);
+        float rest = page.mStrip.getTranslationX();
+        int[] at = inRoot(body);
+        float[] moved = new float[1];
+
+        drag(at[0] + body.getWidth() / 2f, at[1] + body.getHeight() / 2f, -300f, 0f, 6,
+            () -> moved[0] = page.mStrip.getTranslationX());
+
+        assertTrue("the row followed the finger before the lift", moved[0] < rest);
+        assertEquals("the release stepped to the next bay", 2L, desktop.frontFocusedWindowId());
+    }
+
+    @Test public void aSecondFingerAnywhereCancelsAHeldRowSwipeAndTheLiftStepsNothing() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        desktop.focusWindow(1);
+        idle();
+        TilingDesktopView.WindowFrame body = frame(desktop, 1);
+        TilingDesktopView.Page page = pageOf(body);
+        float rest = page.mStrip.getTranslationX();
+        int[] at = inRoot(body);
+        float x = at[0] + body.getWidth() / 2f;
+        float y = at[1] + body.getHeight() / 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent.PointerProperties[] props = new android.view.MotionEvent.PointerProperties[2];
+        android.view.MotionEvent.PointerCoords[] coords = new android.view.MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            props[i] = new android.view.MotionEvent.PointerProperties();
+            props[i].id = i;
+            coords[i] = new android.view.MotionEvent.PointerCoords();
+        }
+
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        root.dispatchTouchEvent(down);
+        down.recycle();
+        for (int i = 1; i <= 4; i++) {
+            android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + 16L * i,
+                android.view.MotionEvent.ACTION_MOVE, x - 60f * i, y, 0);
+            root.dispatchTouchEvent(move);
+            move.recycle();
+        }
+        assertTrue("the row is held by the finger", page.mStrip.getTranslationX() < rest);
+
+        coords[0].x = x - 240f;
+        coords[0].y = y;
+        // The second finger lands on the neighbour the drag exposed.
+        TilingDesktopView.WindowFrame neighbour = frame(desktop, 2);
+        int[] neighbourAt = inRoot(neighbour);
+        coords[1].x = Math.max(1f, Math.min(999f, neighbourAt[0] + neighbour.getWidth() / 2f));
+        coords[1].y = neighbourAt[1] + neighbour.getHeight() / 2f;
+        android.view.MotionEvent second = android.view.MotionEvent.obtain(now, now + 80L,
+            android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+        root.dispatchTouchEvent(second);
+        second.recycle();
+        idle();
+        assertEquals("the row went back at once", rest, page.mStrip.getTranslationX(), 1f);
+
+        assertEquals("the second finger focused nothing", 1L, desktop.frontFocusedWindowId());
+        android.view.MotionEvent secondUp = android.view.MotionEvent.obtain(now, now + 90L,
+            android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            2, props, coords, 0, 0, 1f, 1f, 0, 0, 0, 0);
+        root.dispatchTouchEvent(secondUp);
+        secondUp.recycle();
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 96L,
+            android.view.MotionEvent.ACTION_UP, x - 240f, y, 0);
+        root.dispatchTouchEvent(up);
+        up.recycle();
+        idle();
+        assertEquals("the lifts stepped nothing", 1L, desktop.frontFocusedWindowId());
+        assertEquals("the row stands where it began", rest, page.mStrip.getTranslationX(), 1f);
+        assertEquals("one settle, the abort's", 1, page.mSettles);
+    }
+
+    @Test public void theRowFoldingUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        desktop.focusWindow(1);
+        idle();
+        TilingDesktopView.WindowFrame body = frame(desktop, 1);
+        TilingDesktopView.Page page = pageOf(body);
+        float rest = page.mStrip.getTranslationX();
+        int[] at = inRoot(body);
+        float x = at[0] + body.getWidth() / 2f;
+        float y = at[1] + body.getHeight() / 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        root.dispatchTouchEvent(down);
+        down.recycle();
+        for (int i = 1; i <= 4; i++) {
+            android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + 16L * i,
+                android.view.MotionEvent.ACTION_MOVE, x - 60f * i, y, 0);
+            root.dispatchTouchEvent(move);
+            move.recycle();
+        }
+        assertTrue("the row is held by the finger", page.mStrip.getTranslationX() < rest);
+
+        page.setRowMode(1);
+        idle();
+        assertEquals("the row went back to its rest", rest, page.mStrip.getTranslationX(), 1f);
+        android.view.MotionEvent more = android.view.MotionEvent.obtain(now, now + 90L,
+            android.view.MotionEvent.ACTION_MOVE, x - 400f, y, 0);
+        root.dispatchTouchEvent(more);
+        more.recycle();
+        assertEquals("the finger moves nothing more", rest, page.mStrip.getTranslationX(), 1f);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 100L,
+            android.view.MotionEvent.ACTION_UP, x - 400f, y, 0);
+        root.dispatchTouchEvent(up);
+        up.recycle();
+        idle();
+        assertEquals("the lift stepped nothing", 1L, desktop.frontFocusedWindowId());
+
+        // A new swipe, then a switch from folded to full screen: any mode change ends it.
+        down = android.view.MotionEvent.obtain(now + 200L, now + 200L, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        root.dispatchTouchEvent(down);
+        down.recycle();
+        for (int i = 1; i <= 4; i++) {
+            android.view.MotionEvent move = android.view.MotionEvent.obtain(now + 200L, now + 200L + 16L * i,
+                android.view.MotionEvent.ACTION_MOVE, x - 60f * i, y, 0);
+            root.dispatchTouchEvent(move);
+            move.recycle();
+        }
+        int settles = page.mSettles;
+        page.setRowMode(3);
+        assertEquals("the switch of mode cancelled it", settles + 1, page.mSettles);
+        android.view.MotionEvent end = android.view.MotionEvent.obtain(now + 200L, now + 300L,
+            android.view.MotionEvent.ACTION_UP, x - 240f, y, 0);
+        root.dispatchTouchEvent(end);
+        end.recycle();
+        idle();
+        page.setRowMode(0);
     }
 
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------

@@ -17550,15 +17550,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyHomeSettings();
             }
 
-            // Terl's own home.page_dots: off by default, whatever v1's page indicator holds.
-            @Override public boolean pageDots() {
-                return mPreferences != null && mPreferences.isTerlHomePageDotsShown();
+            @NonNull @Override public String numerals() {
+                return mPreferences == null ? NUMERALS_SANS
+                    : mPreferences.getAppLauncherBuiltinWidgetStyle();
             }
 
-            @Override public void setPageDots(boolean on) {
+            @Override public void setNumerals(@NonNull String face) {
                 if (mPreferences == null) return;
-                mPreferences.setTerlHomePageDotsShown(on);
-                applyHomeSettings();
+                mPreferences.setAppLauncherBuiltinWidgetStyle(face);
+                // The restyle Settings' row runs: the built-in widgets and clock redress.
+                if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
             }
 
             // Terl's own edge (home.az_edge): off by default, whatever v1's layout stores.
@@ -32869,10 +32870,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.home.HomeSettings.pageTransition(this),
             com.termux.app.AnimationSpeed.multiplier(this));
         mWidgetPaneController.setIconStyle(com.termux.app.launcher.home.HomeSettings.iconStyle(this));
-        // Under Terl the glyph row is Terl's own home.page_dots (off by default), not v1's choice.
+        // Under Terl Home's glyph row is always off: the control bar shows the pages.
         mWidgetPaneController.setPageIndicator(com.termux.app.wall.TerlWall.indicator(
-            com.termux.app.launcher.home.HomeSettings.pageIndicator(this), mTilingDesktop != null,
-            mPreferences != null && mPreferences.isTerlHomePageDotsShown()));
+            com.termux.app.launcher.home.HomeSettings.pageIndicator(this), mTilingDesktop != null));
         syncHomeBandLook();
         mWidgetPaneController.setLayoutLocked(
             com.termux.app.launcher.home.HomeSettings.isLayoutLocked(this));
@@ -40033,6 +40033,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // reach over its room.
         host.addView(mControlBar.handleView(), host.indexOfChild(bottomStack),
             mControlBarLayout.handleParams());
+        // The folded tabs' pills (a row-form bar's): floating glass above the bar, riding with it.
+        host.addView(mControlBar.foldRowView(), host.indexOfChild(bottomStack),
+            mControlBarLayout.foldRowParams());
         // The keyboard's peek card (ADR 0048 §6): its top border with the keyboard down, over the
         // stack so it rides on the keyboard's top as the keyboard rises past it.
         host.addView(mControlBar.keyboardPeekView(), host.indexOfChild(bottomStack) + 1,

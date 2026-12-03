@@ -75,4 +75,109 @@ public final class RowSwipePolicy {
         if (Math.abs(vx) >= flingPx) return (vx < 0f) == (dx < 0f) ? step : 0;
         return Math.abs(dx) >= commitPx ? step : 0;
     }
+
+    /** Past the first or last bay the row follows this share of the finger's travel. */
+    public static final float EDGE_RESISTANCE = 1f / 3f;
+
+    /**
+     * The row's scroll offset while a claimed finger has travelled {@code dx} px across, the row
+     * having stood at {@code startScroll} when it was claimed and scrolling over {@code 0..maxScroll}.
+     * The row follows the finger 1:1 (a finger going left scrolls further right); beyond either end
+     * it gives only {@link #EDGE_RESISTANCE} of the travel.
+     */
+    public static float follow(float startScroll, float dx, float maxScroll) {
+        return follow(startScroll, dx, 0f, maxScroll);
+    }
+
+    /**
+     * {@link #follow(float, float, float)} bounded to {@code lowScroll..highScroll}, the bays that
+     * hold views (the neighbour each side of the one in front): past either end the row gives
+     * {@link #EDGE_RESISTANCE} of the travel. A bound the row already stands beyond moves out to it.
+     */
+    public static float follow(float startScroll, float dx, float lowScroll, float highScroll) {
+        return follow(startScroll, dx, lowScroll, highScroll, Float.MAX_VALUE);
+    }
+
+    /** The most, in dp, the row shows beyond the neighbouring bay's stop, whatever the finger does. */
+    public static final float OVERSCROLL_DP = 32f;
+
+    /**
+     * {@link #follow(float, float, float, float)} with a hard cap: the offset never goes more than
+     * {@code overscrollPx} beyond {@code lowScroll} or {@code highScroll} (nor beyond where the row
+     * already stood past them).
+     */
+    public static float follow(float startScroll, float dx, float lowScroll, float highScroll,
+                               float overscrollPx) {
+        float low = Math.min(lowScroll, startScroll);
+        float high = Math.max(Math.max(highScroll, low), startScroll);
+        float s = startScroll - dx;
+        if (s < low) return Math.max(low - (low - s) * EDGE_RESISTANCE, low - overscrollPx);
+        if (s > high) return Math.min(high + (s - high) * EDGE_RESISTANCE, high + overscrollPx);
+        return s;
+    }
+
+    /**
+     * How long the row's remaining {@code remainingPx} takes to settle, on the focus scroll's
+     * {@code fullMs} over {@code fullPx} (one bay's travel): the same speed, never under a frame
+     * (16 ms) nor over the full time.
+     */
+    public static long settleMs(float remainingPx, float fullPx, long fullMs) {
+        if (fullPx <= 0f) return fullMs;
+        float share = Math.min(1f, Math.abs(remainingPx) / fullPx);
+        return Math.max(16L, Math.min(fullMs, Math.round(fullMs * share)));
+    }
+
+    /** How far a folded row (keyboard up, tabs) follows the finger: the visible terminal only gives. */
+    public static final float FOLDED_RESISTANCE = 0.2f;
+
+    /** The most, in dp, a folded row leaves its place: it stays mostly on screen. */
+    public static final float FOLDED_MAX_DP = 48f;
+
+    /**
+     * The row's offset while a folded row (the other bays hidden behind the one in front) follows
+     * a finger that has travelled {@code dx} px: {@link #FOLDED_RESISTANCE} of it, at most
+     * {@code maxShiftPx} either way from {@code restScroll}. Never into hidden content.
+     */
+    public static float followFolded(float restScroll, float dx, float maxShiftPx) {
+        return followFolded(restScroll, dx, maxShiftPx, 0f);
+    }
+
+    /**
+     * {@link #followFolded(float, float, float)} for a claim that found the row {@code startShiftPx}
+     * from its rest (a settle still running): it goes on from there, the cap kept.
+     */
+    public static float followFolded(float restScroll, float dx, float maxShiftPx, float startShiftPx) {
+        float shift = Math.max(-maxShiftPx, Math.min(maxShiftPx, startShiftPx - dx * FOLDED_RESISTANCE));
+        return restScroll + shift;
+    }
+
+    /**
+     * The least scroll the drag shows: the scroll of the nearest bay left of {@code restScroll}
+     * ({@code bayLefts}, the bays' left edges in strip coordinates, ascending, from the bay boxes
+     * settling uses, never a tile's own edge), clamped to {@code 0..maxScroll}; the rest itself when none.
+     */
+    public static float lowBound(float restScroll, @NonNull float[] bayLefts, float maxScroll) {
+        float best = restScroll;
+        boolean found = false;
+        for (float left : bayLefts) {
+            if (left < restScroll - 1f && (!found || left > best)) {
+                best = left;
+                found = true;
+            }
+        }
+        return found ? Math.max(0f, Math.min(Math.max(0f, maxScroll), best)) : restScroll;
+    }
+
+    /** The most scroll the drag shows: the nearest bay right of {@code restScroll}, as {@link #lowBound}. */
+    public static float highBound(float restScroll, @NonNull float[] bayLefts, float maxScroll) {
+        float best = restScroll;
+        boolean found = false;
+        for (float left : bayLefts) {
+            if (left > restScroll + 1f && (!found || left < best)) {
+                best = left;
+                found = true;
+            }
+        }
+        return found ? Math.max(0f, Math.min(Math.max(0f, maxScroll), best)) : restScroll;
+    }
 }

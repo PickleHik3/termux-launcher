@@ -246,7 +246,7 @@ public class WorkspaceCapsuleTest {
     // ---- folded tabs take the row
 
     @Test
-    public void foldedTabsTakeTheWorkspacesRowWhole() {
+    public void foldedTabsTakeTheRailWholeAndFloatAboveARow() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(3, -1, WindowStateMark.NONE), 1).withFoldTabs(Arrays.asList(
                 new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", WindowStateMark.NONE),
@@ -254,8 +254,12 @@ public class WorkspaceCapsuleTest {
         assertTrue(rows.folded());
         List<List<ControlBarRows.Zone>> expected = Collections.singletonList(
             Collections.singletonList(ControlBarRows.Zone.FOLD_TABS));
+        // Down the rail they take it whole; a row keeps its content and the tabs float above it.
+        assertEquals(expected, ControlBarRows.lines(rows, ControlBarForm.RAIL, false, true));
         for (ControlBarForm form : ControlBarForm.values()) {
-            assertEquals(expected, ControlBarRows.lines(rows, form, false, true));
+            if (form.isRail()) continue;
+            assertEquals(ControlBarRows.lines(form, false, rows.home, true),
+                ControlBarRows.lines(rows, form, false, true));
         }
     }
 

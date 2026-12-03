@@ -171,6 +171,8 @@ public final class ControlBarLayout {
     private float mRideTyPx;
     /** How far edit mode lifts the bar above its strip, px; 0 at rest. */
     private int mEditLiftPx;
+    /** What the folded tabs' pills take above the row-form bar ({@link FoldTabRow}); the windows end above it. */
+    private int mFoldRowPx;
 
     /**
      * @param host the pages host (a RelativeLayout) the bar, the stack and the Workspaces stand in
@@ -184,6 +186,7 @@ public final class ControlBarLayout {
         mStack = stack;
         mWorkspaces = workspaces;
         mLauncher = launcher;
+        mBar.setFoldRowListener(() -> setFoldRow(mBar.foldRowPx()));
         // The ride is measured from where the bar, the stack and the host are laid out: a layout
         // that moves any of them (the bar laid out for a new rest, after its ride already carried
         // it there) rides again from the new place, so the stack's translation is counted once.
@@ -341,6 +344,52 @@ public final class ControlBarLayout {
         handle.setLayoutParams(params);
     }
 
+    /**
+     * The folded tabs' pills above the bar took {@code px} (0 for none): the Workspaces end above
+     * them, so a window's last line is not under a pill. Laid out only when it changed.
+     */
+    public void setFoldRow(int px) {
+        int room = Math.max(0, px);
+        if (room == mFoldRowPx) return;
+        mFoldRowPx = room;
+        syncWorkspaces(mBar.form());
+    }
+
+    /** The pills' row: as wide as the bar's room, stood above it by {@link #syncFoldRowAnchor}. */
+    @NonNull
+    public RelativeLayout.LayoutParams foldRowParams() {
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        return params;
+    }
+
+    /**
+     * The pills stand one gap above the bar's rest: its settled bottom (the number the bar's own
+     * place comes from) plus its room, so they follow the keyboard and insets even while the
+     * palette holds the Workspaces' room anchor still, and the palette's growth never moves them.
+     */
+    private void syncFoldRowAnchor() {
+        View row = mBar.foldRowView();
+        if (!(row.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) row.getLayoutParams();
+        ControlBarForm form = mBar.form();
+        int side = marginPx();
+        int bottom = form.isRail() ? 0
+            : settledBottomPx(marginPx()) + thicknessPx(form) + px(FoldTabRow.GAP_DP);
+        if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side
+            && params.getRules()[RelativeLayout.ABOVE] == 0
+            && params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0) return;
+        params.addRule(RelativeLayout.ABOVE, 0);
+        params.addRule(RelativeLayout.ALIGN_LEFT, 0);
+        params.addRule(RelativeLayout.ALIGN_RIGHT, 0);
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        params.bottomMargin = bottom;
+        params.leftMargin = side;
+        params.rightMargin = side;
+        row.setLayoutParams(params);
+    }
+
     /** Asks for {@link #sync} after this frame, once. */
     public void post() {
         if (mSyncPosted) return;
@@ -375,6 +424,7 @@ public final class ControlBarLayout {
         boolean moved = apply(params, form);
         if (moved) bar.setLayoutParams(params);
         syncRoomAnchor(form);
+        syncFoldRowAnchor();
         mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
         syncWorkspaces(form);
         syncHandle();
@@ -658,7 +708,7 @@ public final class ControlBarLayout {
         int leftOf = rail && !onLeft && !over ? bar : 0;
         int rightOf = onLeft && !over ? bar : 0;
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
-            standOnStack ? stoodOnPx() : 0, mEditLiftPx);
+            standOnStack ? stoodOnPx() : 0, mEditLiftPx + (rail ? 0 : mFoldRowPx));
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ABOVE] == above && rules[RelativeLayout.LEFT_OF] == leftOf
             && rules[RelativeLayout.RIGHT_OF] == rightOf

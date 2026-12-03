@@ -102,12 +102,13 @@ public final class ControlBarRows {
 
     /**
      * {@link #lines(ControlBarForm, boolean, boolean, boolean)} for {@code rows}: a Workspace whose
-     * windows are folded into tabs (#487) holds the tabs alone, in a row or down the rail.
+     * windows are folded into tabs (#487) holds the tabs alone down the rail; a row keeps its
+     * content and the tabs float above it ({@link FoldTabRow}).
      */
     @NonNull
     public static List<List<Zone>> lines(@NonNull ControlBarRows rows, @NonNull ControlBarForm form, boolean reading,
                                          boolean statusInDock) {
-        if (rows.folded()) return FOLD_LINES;
+        if (rows.folded() && form.isRail()) return FOLD_LINES;
         return lines(form, reading, rows.home, statusInDock);
     }
 

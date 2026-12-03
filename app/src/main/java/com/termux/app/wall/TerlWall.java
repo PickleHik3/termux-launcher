@@ -10,9 +10,8 @@ import com.termux.app.page.PageKind;
  * AI page left of Home 1 while it is on (ADR 0043), ordered when the wall is laid out and never
  * written into the wall's pages. Terminals and the Display are windows of the
  * **Workspace** stack below Home, so the wall lays out no Terminal or Display page; the wall's
- * Assistant page is the AI page, laid out only while it is on. Home's page glyph row is Terl's own
- * {@code home.page_dots} (off by default; the control bar shows a dot per Home page), naming Home's
- * pages only when on. With the switch off every answer is v1's.
+ * Assistant page is the AI page, laid out only while it is on. Home's page glyph row is always off
+ * (the control bar shows a dot per Home page). With the switch off every answer is v1's.
  *
  * <p>Pure: the switch goes in, the answers come out.
  */
@@ -21,16 +20,14 @@ public final class TerlWall {
     private TerlWall() {}
 
     /**
-     * Settings › Home › Page indicator as the Home grid wears it: under Terl Terl's own
-     * {@code home.page_dots} ({@code terlDots}, off by default), never v1's choice.
+     * Settings › Home › Page indicator as the Home grid wears it: under Terl always off,
+     * never v1's choice.
      */
     @androidx.annotation.NonNull
     public static com.termux.app.launcher.home.HomePageIndicator indicator(
             @androidx.annotation.NonNull com.termux.app.launcher.home.HomePageIndicator chosen,
-            boolean terl, boolean terlDots) {
-        if (!terl) return chosen;
-        return terlDots ? com.termux.app.launcher.home.HomePageIndicator.GLYPHS
-            : com.termux.app.launcher.home.HomePageIndicator.OFF;
+            boolean terl) {
+        return terl ? com.termux.app.launcher.home.HomePageIndicator.OFF : chosen;
     }
 
     /** Whether the wall lays out a page of {@code kind}: under Terl only Home's (the AI page off). */

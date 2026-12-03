@@ -224,7 +224,6 @@ public final class TerlSettingsTree {
         heading(R.string.terl_settings_heading_home_pages);
         row(SettingDeclarations.HOME_AI_PAGE.id);
         card("HOME", R.string.terl_settings_home_grid_title, R.string.terl_settings_home_grid_summary);
-        row(SettingDeclarations.HOME_PAGE_DOTS.id);
         row(SettingDeclarations.HOME_AZ_EDGE.id, R.array.terl_settings_az_edge_labels);
         heading(R.string.terl_settings_heading_icons_labels);
         row(SettingDeclarations.HOME_LABELS.id);
@@ -232,7 +231,6 @@ public final class TerlSettingsTree {
         row(SettingDeclarations.HOME_LABEL_TWO_LINES.id);
         row(SettingDeclarations.HOME_LABEL_SHADOW.id);
         row(SettingDeclarations.HOME_FOLDERS.id, R.array.terl_settings_folders_labels);
-        row(SettingDeclarations.HOME_NUMERALS.id, R.array.terl_settings_numerals_labels);
         row(SettingDeclarations.HOME_MONOCHROME_ICONS.id);
         card("GLOBAL", R.string.terl_settings_icon_pack_title, R.string.terl_settings_icon_pack_summary);
         heading(R.string.terl_settings_heading_drawer);

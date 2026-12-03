@@ -94,7 +94,9 @@
     <string name="edit_mode_icon_size_l">L</string>
     <string name="edit_mode_icon_size_xl">XL</string>
     <string name="edit_mode_monochrome">Monochrome icons</string>
-    <string name="edit_mode_page_dots">Page dots</string>
+    <string name="edit_mode_numerals">Widget numerals</string>
+    <string name="edit_mode_numerals_sans">Sans</string>
+    <string name="edit_mode_numerals_mono">Mono</string>
     <string name="edit_mode_az">A–Z letters</string>
     <string name="edit_mode_az_off">Off</string>
     <string name="edit_mode_az_left">Left</string>
