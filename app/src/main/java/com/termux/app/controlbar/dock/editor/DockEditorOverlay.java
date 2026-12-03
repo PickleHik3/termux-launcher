@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
@@ -114,6 +115,19 @@ final class DockEditorOverlay extends View {
     private int mRowTarget = -1;
     private int mDownPageDot = -1;
     private boolean mDownAddPage;
+    /** An unselected item pressed while others are selected: a hold that long adds it. */
+    @Nullable private Target mLongPressTarget;
+    private boolean mLongPressed;
+    private final Runnable mLongPress = this::onLongPress;
+
+    private void onLongPress() {
+        Target target = mLongPressTarget;
+        mLongPressTarget = null;
+        if (target == null || mDragging) return;
+        mLongPressed = true;
+        mController.longPress(target);
+    }
+
 
     DockEditorOverlay(@NonNull Context context, @NonNull DockEditorController controller, int dockInk) {
         super(context);
@@ -201,7 +215,9 @@ final class DockEditorOverlay extends View {
     void update() {
         Geometry geometry = mController.geometry();
         Selection selection = mController.selection();
-        boolean pageLine = !geometry.isEmpty() && mController.turningRow() >= 0;
+        // Always under the rows: with no row that turns (every shipped row stays), "+ Add page" still shows and
+        // the controller says why nothing was added.
+        boolean pageLine = !geometry.isEmpty();
         int pages = mController.pageCount();
         int page = mController.page();
         if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
@@ -381,11 +397,26 @@ final class DockEditorOverlay extends View {
                     ? Drag.NONE : DockEditorGestures.dragOf(mSelection, target);
                 mDownX = x;
                 mDownY = y;
+                if (!mSelection.items.isEmpty()) {
+                    // A bar handle reaches into the next item: the press is on what is under the finger.
+                    Target pressed = target.kind == DockEditorGestures.Kind.HANDLE_LEFT
+                        || target.kind == DockEditorGestures.Kind.HANDLE_RIGHT
+                        ? mGestures.hit(mGeometry, Selection.NONE, x, y) : target;
+                    if (pressed.kind == DockEditorGestures.Kind.ITEM && pressed.item != null
+                        && !mSelection.contains(pressed.item.spot)) {
+                        mLongPressTarget = pressed;
+                        postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
+                    }
+                }
                 getParent().requestDisallowInterceptTouchEvent(true);
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
                 if (mDown == null) return true;
+                if (mLongPressTarget != null && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
+                    removeCallbacks(mLongPress);
+                    mLongPressTarget = null;
+                }
                 if (mDrag == Drag.NONE) {
                     // A swipe that began outside the Dock is a drag that does nothing, not a tap.
                     if (mDown.kind == DockEditorGestures.Kind.OUTSIDE
@@ -411,9 +442,16 @@ final class DockEditorOverlay extends View {
                 }
                 Target down = mDown;
                 boolean dragged = mDragging;
+                boolean pressed = mLongPressed;
+                float downX = mDownX;
+                float downY = mDownY;
                 if (down != null && dragged && mDrag != Drag.NONE) finishDrag(down);
                 resetTouch();
-                if (down != null && !dragged) {
+                if (down != null && !dragged && !pressed) {
+                    // A bar handle reaches into the next item: a tap there is a tap on what is under the finger.
+                    if (down.kind == DockEditorGestures.Kind.HANDLE_LEFT || down.kind == DockEditorGestures.Kind.HANDLE_RIGHT) {
+                        down = mGestures.hit(mGeometry, Selection.NONE, downX, downY);
+                    }
                     mController.tap(down.kind == DockEditorGestures.Kind.OUTSIDE
                         ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : down);
                 }
@@ -428,6 +466,12 @@ final class DockEditorOverlay extends View {
                 return true;
         }
     }
+
+    @VisibleForTesting boolean pageLineShown() { return mPageLine; }
+
+    @VisibleForTesting @NonNull RectF addPageRect() { return mAddPage; }
+
+    @VisibleForTesting @NonNull String addPageText() { return mAddPageText; }
 
     private int pageDotAt(float x) {
         float reach = PAGE_DOT_GAP_DP * mDensity / 2f;
@@ -519,5 +563,14 @@ final class DockEditorOverlay extends View {
         mRowTarget = -1;
         mDownPageDot = -1;
         mDownAddPage = false;
+        removeCallbacks(mLongPress);
+        mLongPressTarget = null;
+        mLongPressed = false;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(mLongPress);
+        super.onDetachedFromWindow();
     }
 }

@@ -68,6 +68,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
     /** Stands in {@link #mCardShows} while the "Your extra keys" card is up. */
     private static final Object EXTRA_KEYS_CARD = new Object();
 
+    private final int[] mAt = new int[2];
     private int mInsetBottom;
     private int mInsetLeft;
     private int mInsetRight;
@@ -196,9 +197,18 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
             mInsetBottom = bars.bottom;
             mInsetLeft = bars.left;
             mInsetRight = bars.right;
+            applyIme(insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()),
+                insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom);
             refresh();
             return insets;
         });
+    }
+
+    /** The system keyboard's reach into the sheet: its card stands above the keyboard, the results between. */
+    private void applyIme(boolean visible, int imeBottomPx) {
+        getLocationInWindow(mAt);
+        mSheet.setImeOverlap(DockEditorSheet.imeOverlapPx(visible, imeBottomPx, getRootView().getHeight(),
+            mAt[1] + getHeight()));
     }
 
     @NonNull
@@ -395,6 +405,7 @@ final class DockEditorView extends FrameLayout implements DockEditorController.S
 
     @VisibleForTesting @NonNull WidgetEditBar bar() { return mBar; }
     @VisibleForTesting @NonNull DockEditorOverlay overlay() { return mOverlay; }
+    @VisibleForTesting @NonNull DockEditorSheet sheet() { return mSheet; }
     @VisibleForTesting @NonNull View pill() { return mPill; }
     @VisibleForTesting @NonNull View gear() { return mGear; }
     @VisibleForTesting @NonNull View bin() { return mBin; }

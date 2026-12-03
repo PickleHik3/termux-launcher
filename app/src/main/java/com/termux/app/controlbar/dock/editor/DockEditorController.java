@@ -44,7 +44,7 @@ public final class DockEditorController {
         @NonNull DockLayouts shipped();
         /** Where each step is saved. */
         @NonNull DockEditSession.Sink sink();
-        /** The launcher's action ids the picker may offer ({@code DockNames.actionIds()}). */
+        /** The launcher's action ids the picker may offer ({@code DockNames.actionIds()} that have a name or an icon). */
         @NonNull List<String> launcherActions();
         /** The layout of the window in front when the editor opens. */
         @NonNull DockLayoutKind frontKind();
@@ -436,6 +436,11 @@ public final class DockEditorController {
     /** A tap on the Dock at {@code target}. */
     public void tap(@NonNull DockEditorGestures.Target target) {
         select(DockEditorGestures.tap(mSelection, target));
+    }
+
+    /** A long press on the Dock at {@code target}: with items selected, that item joins them. */
+    public void longPress(@NonNull DockEditorGestures.Target target) {
+        select(DockEditorGestures.addTo(mSelection, target));
     }
 
     // ------------------------------------------------------------------------------ steps

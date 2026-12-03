@@ -6,6 +6,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.ViewGroup;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -97,6 +98,8 @@ final class DockEditorSheet extends CoordinatorLayout {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 int most = Math.round(getResources().getDisplayMetrics().heightPixels * MAX_SHARE);
+                int room = MeasureSpec.getSize(heightMeasureSpec);
+                if (room > 0) most = Math.min(most, room);
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST));
             }
         };
@@ -132,7 +135,9 @@ final class DockEditorSheet extends CoordinatorLayout {
 
         TextInputLayout searchLayout = new TextInputLayout(context, null,
             com.google.android.material.R.attr.textInputFilledStyle);
-        mSearch = new EditText(context);
+        // A plain hint: shown while empty, gone while there is text, back when cleared. No floating label.
+        searchLayout.setHintEnabled(false);
+        mSearch = new com.google.android.material.textfield.TextInputEditText(searchLayout.getContext());
         mSearch.setSingleLine(true);
         mSearch.setHint(R.string.dock_editor_search);
         mSearch.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
@@ -216,6 +221,39 @@ final class DockEditorSheet extends CoordinatorLayout {
 
     boolean isOpen() {
         return mOpen;
+    }
+
+    /**
+     * How much of this area's foot the system keyboard covers: its reach up from the window's bottom
+     * less the band of the window below the area's own bottom (0 when the window was already
+     * resized for it, or it is not up).
+     */
+    static int imeOverlapPx(boolean imeVisible, int imeBottomPx, int windowHeightPx, int areaBottomInWindowPx) {
+        if (!imeVisible || imeBottomPx <= 0) return 0;
+        return Math.max(0, imeBottomPx - Math.max(0, windowHeightPx - areaBottomInWindowPx));
+    }
+
+    /**
+     * The sheet stands above the keyboard: this view's foot is raised by {@code overlapPx}, so the
+     * results stay between the search field and the keyboard.
+     */
+    void setImeOverlap(int overlapPx) {
+        int bottom = Math.max(0, overlapPx);
+        ViewGroup.LayoutParams raw = getLayoutParams();
+        if (!(raw instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) raw;
+        if (params.bottomMargin == bottom) return;
+        params.bottomMargin = bottom;
+        setLayoutParams(params);
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull View card() { return mSheet; }
+
+    @androidx.annotation.VisibleForTesting
+    int imeOverlap() {
+        ViewGroup.LayoutParams raw = getLayoutParams();
+        return raw instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) raw).bottomMargin : 0;
     }
 
     void open() {

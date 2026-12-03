@@ -9,6 +9,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.launcherctl.LauncherToolRegistry;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -78,7 +79,8 @@ public final class DockPickerCatalogue {
 
     /**
      * As {@link #entries(DockLayout)}, and every id in {@code launcherActions} (the action ids the
-     * launcher knows) that is not already offered as a Dock tool is an Actions entry too.
+     * launcher knows) that is not already offered as a Dock tool is an Actions entry too. The root
+     * restarts are never offered; a button can still be bound to one by hand in the config.
      */
     @NonNull
     public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions) {
@@ -98,6 +100,7 @@ public final class DockPickerCatalogue {
         if (launcherActions != null) {
             for (String action : launcherActions) {
                 if (action == null || DockAct.isToolAction(action) || !DockAct.isWord(action)) continue;
+                if (LauncherToolRegistry.isPaletteOnly(action)) continue;
                 String id = "action:" + action;
                 boolean seen = false;
                 for (Entry e : out) if (e.id.equals(id)) { seen = true; break; }

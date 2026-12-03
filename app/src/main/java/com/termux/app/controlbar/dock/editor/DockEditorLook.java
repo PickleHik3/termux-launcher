@@ -275,7 +275,16 @@ final class DockEditorLook {
         EditText field = new EditText(context);
         field.setSingleLine(true);
         field.setText(value);
-        field.setHint(hint);
+        // Nerd Font icons pasted into a label draw from the bundled symbols face, in the text and the hint.
+        field.setHint(hint == null ? null : com.termux.shared.termux.font.NerdFontSpans.span(context, hint));
+        com.termux.shared.termux.font.NerdFontSpans.applyTo(context, field.getText());
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable editable) {
+                com.termux.shared.termux.font.NerdFontSpans.applyTo(context, editable);
+            }
+        });
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         field.setTextColor(ink(context));
         field.setHintTextColor(withAlpha(ink(context), 0x80));

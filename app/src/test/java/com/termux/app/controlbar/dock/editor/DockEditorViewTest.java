@@ -295,4 +295,160 @@ public class DockEditorViewTest {
         assertEquals(2, controller.pageCount());
         assertTrue(String.valueOf(view.overlay().getContentDescription()).contains("2"));
     }
+
+    private void everyPageRows(int rows) {
+        List<DockRow> list = new ArrayList<>();
+        for (int r = 0; r < rows; r++) {
+            List<DockItem> items = new ArrayList<>();
+            items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
+            list.add(DockRow.of(DockRow.Show.ALWAYS, true, items));
+        }
+        stored = DockLayouts.linked(DockLayoutDefaults.shipped(false, false, false).of(DockLayoutKind.HOME),
+            DockLayout.of(list));
+        List<DockEditorStage.Row> shown = new ArrayList<>();
+        for (int r = 0; r < rows; r++) {
+            shown.add(DockEditorGesturesTest.row(r, 110 + r * 55, 160 + r * 55,
+                DockEditorGesturesTest.item(r, 0, 1, 110 + r * 55, 160 + r * 55)));
+        }
+        geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 100, 440, 110 + rows * 55 + 28), shown);
+    }
+
+    @Test
+    public void theAddPageLineShowsWithOnePageWhateverTheRows() {
+        for (int rows = 1; rows <= 2; rows++) {
+            everyPageRows(rows);
+            open();
+            layout();
+            assertEquals(1, controller.pageCount());
+            assertTrue("rows " + rows, view.overlay().pageLineShown());
+            assertEquals("+ Add page", view.overlay().addPageText());
+            RectF at = view.overlay().addPageRect();
+            assertTrue("rect " + at, at.width() > 0 && at.height() > 0);
+            assertTrue("rect " + at, at.bottom <= geometry.card.bottom && at.right <= geometry.card.right);
+            assertTrue("rect " + at, at.top >= geometry.rows.get(rows - 1).bounds.bottom - 1);
+        }
+    }
+
+    @Test
+    public void aTapOnAnotherItemSelectsItWhereTheFirstOnesHandleReaches() {
+        List<DockEditorStage.Row> rows = new ArrayList<>();
+        rows.add(DockEditorGesturesTest.row(0, 110, 160, DockEditorGesturesTest.item(0, 0, 1, 110, 160),
+            DockEditorGesturesTest.item(0, 1, 1, 110, 160)));
+        geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 100, 440, 190), rows);
+        open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        layout();
+        // 10 px into the next 40 px cell: inside the first item's 48 dp handle reach (24 px each way).
+        assertTrue(touch(70f, 130f));
+        assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 1)), controller.selection());
+    }
+
+    @Test
+    public void aLongPressOnAnotherItemAddsItAndTheGroupGroupsThem() {
+        List<DockEditorStage.Row> rows = new ArrayList<>();
+        rows.add(DockEditorGesturesTest.row(0, 110, 160, DockEditorGesturesTest.item(0, 0, 1, 110, 160),
+            DockEditorGesturesTest.item(0, 1, 1, 110, 160)));
+        geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 100, 440, 190), rows);
+        open();
+        activity.setContentView(view);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        layout();
+        long now = SystemClock.uptimeMillis();
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 90f, 130f, 0)));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue(view.dispatchTouchEvent(MotionEvent.obtain(now, now + 700, MotionEvent.ACTION_UP, 90f, 130f, 0)));
+        assertEquals(2, controller.selection().items.size());
+        assertTrue(controller.selection().contains(DockEdit.Spot.of(0, 0, 0)));
+        assertTrue(controller.selection().contains(DockEdit.Spot.of(0, 0, 1)));
+        controller.groupOrUngroup();
+        assertTrue(controller.selectionIsOnePill());
+    }
+
+    @Test
+    public void everyActionTheSheetOffersHasANameOrAnIconAndNoRestartIsAmongThem() {
+        List<String> offered = LauncherDockEditorHost.withFace(activity,
+            com.termux.app.controlbar.dock.DockNames.INSTANCE.actionIds());
+        assertTrue(!offered.isEmpty());
+        for (String id : offered) {
+            assertTrue(id, com.termux.app.controlbar.ControlBar.actionName(activity, id) != null
+                || com.termux.app.controlbar.ControlBar.toolGlyph(activity, DockAct.action(id)) != null);
+        }
+        for (com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry entry
+            : com.termux.app.controlbar.dock.edit.DockPickerCatalogue.entries(null, offered)) {
+            assertTrue(entry.id, !entry.id.startsWith("action:device."));
+        }
+    }
+
+    @Test
+    public void theSearchHintShowsWhenEmptyAndNeverFloatsOverTheText() {
+        open();
+        controller.openSheet();
+        layout();
+        List<View> layouts = new ArrayList<>();
+        collect(view, com.google.android.material.textfield.TextInputLayout.class, layouts);
+        com.google.android.material.textfield.TextInputLayout search =
+            (com.google.android.material.textfield.TextInputLayout) layouts.get(0);
+        android.widget.EditText field = search.getEditText();
+        assertTrue(!search.isHintEnabled());
+        CharSequence hint = field.getHint();
+        assertTrue(hint != null && hint.length() > 0);
+        field.setText("es");
+        // The field's own hint is drawn only while empty; the layout draws no label of its own.
+        assertEquals(hint.toString(), String.valueOf(field.getHint()));
+        assertTrue(field.length() > 0 && !search.isHintEnabled());
+        field.setText("");
+        assertEquals(hint.toString(), String.valueOf(field.getHint()));
+        assertEquals(0, field.length());
+    }
+
+    private void dispatchIme(boolean visible, int bottomPx) {
+        android.view.WindowInsets insets = new android.view.WindowInsets.Builder()
+            .setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, visible ? bottomPx : 0))
+            .setVisible(android.view.WindowInsets.Type.ime(), visible).build();
+        view.dispatchApplyWindowInsets(insets);
+        layout();
+    }
+
+    private int cardBottom() {
+        View card = view.sheet().card();
+        return Math.round(view.sheet().getTop() + card.getBottom() + card.getTranslationY());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void theSheetCardStandsAboveTheKeyboardAndComesBack() {
+        assertEquals(0, DockEditorSheet.imeOverlapPx(false, 900, 2400, 2400));
+        assertEquals(900, DockEditorSheet.imeOverlapPx(true, 900, 2400, 2400));
+        // A window already resized for the keyboard: nothing to lift.
+        assertEquals(0, DockEditorSheet.imeOverlapPx(true, 900, 2400, 1500));
+        open();
+        controller.openSheet();
+        layout();
+        int restBottom = cardBottom();
+        assertEquals(H, restBottom);
+        int imePx = 300;
+        dispatchIme(true, imePx);
+        assertEquals(imePx, view.sheet().imeOverlap());
+        assertEquals("card bottom is the keyboard's top", H - imePx, cardBottom());
+        View card = view.sheet().card();
+        assertTrue("results keep room: card " + card.getHeight(), card.getHeight() >= 300);
+        dispatchIme(false, imePx);
+        assertEquals(0, view.sheet().imeOverlap());
+        assertEquals(restBottom, cardBottom());
+    }
+
+    @Test
+    public void aLabelCarriesTheSymbolsFaceAndItsHelpLinksToTheCheatSheet() {
+        android.widget.EditText field = DockEditorLook.field(activity, "\uF120", null);
+        android.text.Editable text = field.getText();
+        assertEquals(1, text.getSpans(0, text.length(), android.text.style.MetricAffectingSpan.class).length);
+        field.setText("a\uF120");
+        assertEquals(1, field.getText().getSpans(0, field.length(), android.text.style.MetricAffectingSpan.class).length);
+        android.widget.TextView help = DockEditorCards.labelHelp(activity);
+        android.text.style.URLSpan[] links = ((android.text.Spanned) help.getText())
+            .getSpans(0, help.length(), android.text.style.URLSpan.class);
+        assertEquals(1, links.length);
+        assertEquals("https://www.nerdfonts.com/cheat-sheet", links[0].getURL());
+    }
 }

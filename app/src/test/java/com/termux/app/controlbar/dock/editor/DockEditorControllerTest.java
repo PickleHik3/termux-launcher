@@ -252,6 +252,22 @@ public class DockEditorControllerTest {
     }
 
     @Test
+    public void aSelectionBuiltByATapAndALongPressGroups() {
+        controller.open();
+        controller.picked(entry("key:tab"));
+        DockEditorStage.Item tab = new DockEditorStage.Item(DockEdit.Spot.of(0, 0, 1),
+            new DockEditorStage.Box(60, 0, 100, 40), 1);
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.longPress(new DockEditorGestures.Target(DockEditorGestures.Kind.ITEM, 0, 1, tab));
+        assertEquals(2, controller.selection().items.size());
+        controller.groupOrUngroup();
+        assertTrue(controller.selectionIsOnePill());
+        // A tap on one of them then moves the selection to it alone.
+        controller.tap(new DockEditorGestures.Target(DockEditorGestures.Kind.ITEM, 0, 1, tab));
+        assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 1)), controller.selection());
+    }
+
+    @Test
     public void movesAndResizesThroughTheModel() {
         controller.open();
         DockEdit.Spot esc = DockEdit.Spot.of(0, 0, 0);
