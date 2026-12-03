@@ -1,0 +1,639 @@
+package com.termux.app.controlbar.dock.edit;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayoutText;
+import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockLimits;
+import com.termux.app.controlbar.dock.DockNames;
+import com.termux.app.controlbar.dock.DockRow;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/** The Dock editor's operations: each works, each refusal says why, and nothing returns a layout the limits refuse. */
+public class DockEditTest {
+
+    private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
+
+    private static DockItem key(String name, int first) {
+        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+    }
+
+    private static DockItem key(String name, int first, int width) {
+        return DockItem.button(DockButton.of(DockAct.key(name)), first, width, DockItem.NO_PILL);
+    }
+
+    private static DockLayout layout(DockRow... rows) {
+        return DockLayout.of(Arrays.asList(rows));
+    }
+
+    /**
+     * Terminal: row 0 (always) esc, tab, up*2 at cells 2-3, down at 7; row 1 (keyboard down) on two
+     * pages, left and right. Home: one row of the Pinned apps block, 8 cells wide. Linux apps linked.
+     */
+    private static DockLayouts base() {
+        DockRow keys = DockRow.of(DockRow.Show.ALWAYS, false,
+            Arrays.asList(key("esc", 0), key("tab", 1), key("up", 2, 2), key("down", 7)));
+        DockRow pages = new DockRow(Arrays.asList(Arrays.asList(key("left", 0)), Arrays.asList(key("right", 0))),
+            DockRow.Show.KEYBOARD_DOWN, false);
+        DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));
+        return DockLayouts.linked(layout(apps), layout(keys, pages));
+    }
+
+    private static DockLayouts ok(DockEdit.Result result) {
+        assertTrue("refused: " + result.message(), result.isOk());
+        assertNull(result.message());
+        assertFalse(String.valueOf(DockLimits.all(result.layouts())), DockLimits.check(result.layouts()).isProblem());
+        return result.layouts();
+    }
+
+    private static String refused(DockEdit.Result result) {
+        assertFalse("should have been refused", result.isOk());
+        assertNull(result.layouts());
+        String message = result.message();
+        assertNotNull(message);
+        assertFalse(message.isEmpty());
+        // Plain words: no reason codes or class names.
+        assertFalse(message, message.matches(".*[A-Z]{3,}_[A-Z_]+.*"));
+        return message;
+    }
+
+    private static DockLayout term(DockLayouts layouts) {
+        return layouts.of(T);
+    }
+
+    private static List<DockItem> items(DockLayouts layouts, int row, int page) {
+        return term(layouts).rows().get(row).pages().get(page);
+    }
+
+    private static DockEdit.Spot spot(int row, int page, int first) {
+        return DockEdit.Spot.of(row, page, first);
+    }
+
+    // ---- add ----
+
+    @Test
+    public void addButtonLandsInTheFirstFreeRun() {
+        DockEdit.Result result = DockEdit.add(base(), T, 0, 0, DockButton.of(DockAct.key("home")));
+        DockLayouts next = ok(result);
+        assertEquals(spot(0, 0, 4), result.spot());
+        assertEquals(5, items(next, 0, 0).size());
+        assertEquals(1, items(next, 0, 0).get(3).width());
+    }
+
+    @Test
+    public void addBlockTakesItsSmallestWidth() {
+        DockEdit.Result result = DockEdit.add(base(), T, 0, 0, DockBlock.MARKS);
+        DockLayouts next = ok(result);
+        DockItem added = items(next, 0, 0).get(3);
+        assertEquals(DockBlock.MARKS, added.block());
+        assertEquals(DockEdit.MIN_BLOCK_WIDTH, added.width());
+    }
+
+    @Test
+    public void addIntoAFullRowIsRefusedSayingThereIsNoRoom() {
+        DockLayouts layouts = base();
+        for (int i = 0; i < 20; i++) {
+            DockEdit.Result result = DockEdit.add(layouts, T, 0, 0, DockButton.of(DockAct.key("home")));
+            if (!result.isOk()) {
+                assertTrue(refused(result).contains("no room"));
+                return;
+            }
+            layouts = ok(result);
+        }
+        throw new AssertionError("the row never filled");
+    }
+
+    @Test
+    public void addToAMissingRowOrPageIsRefused() {
+        refused(DockEdit.add(base(), T, 5, 0, DockButton.of(DockAct.key("home"))));
+        refused(DockEdit.add(base(), T, -1, 0, DockButton.of(DockAct.key("home"))));
+        refused(DockEdit.add(base(), T, 0, 3, DockButton.of(DockAct.key("home"))));
+    }
+
+    @Test
+    public void addABlockTheModelRefusesPassesTheModelsWords() {
+        // The A-Z strip is a row of its own.
+        String message = refused(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
+        assertTrue(message, message.contains("A-Z"));
+        // The Pinned apps block twice at once.
+        DockLayouts withApps = ok(DockEdit.add(base(), T, 0, 0, DockBlock.PINNED_APPS));
+        assertTrue(refused(DockEdit.add(withApps, T, 1, 0, DockBlock.PINNED_APPS)).contains("Pinned apps"));
+    }
+
+    @Test
+    public void addATextButtonCreatesANameThatRoundTrips() {
+        DockButton text = DockButton.of(DockAct.text("ls -la", true));
+        DockEdit.Result result = DockEdit.add(base(), T, 0, 0, text);
+        DockLayouts next = ok(result);
+        DockButton placed = items(next, 0, 0).get(3).button();
+        assertNotNull(placed.name());
+        assertEquals(placed, next.buttons().get(placed.name()));
+        assertRoundTrips(next);
+        // The same text again reuses the name.
+        DockLayouts twice = ok(DockEdit.add(next, T, 0, 0, text));
+        assertEquals(1, twice.buttons().size());
+    }
+
+    @Test
+    public void addTolerantOfNulls() {
+        refused(DockEdit.add(null, T, 0, 0, DockButton.of(DockAct.key("home"))));
+        refused(DockEdit.add(base(), null, 0, 0, DockButton.of(DockAct.key("home"))));
+        refused(DockEdit.add(base(), T, 0, 0, (DockButton) null));
+        refused(DockEdit.add(base(), T, 0, 0, (DockBlock) null));
+    }
+
+    @Test
+    public void shippedLayoutsSurviveAddThenRemoveForEveryFlagSet() {
+        int added = 0;
+        for (int flags = 0; flags < 8; flags++) {
+            DockLayouts shipped = DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+            for (DockLayoutKind kind : new DockLayoutKind[]{DockLayoutKind.HOME, T}) {
+                DockLayout layout = shipped.of(kind);
+                for (int r = 0; r < layout.rows().size(); r++) {
+                    for (int p = 0; p < layout.rows().get(r).pages().size(); p++) {
+                        DockEdit.Result add = DockEdit.add(shipped, kind, r, p, DockButton.of(DockAct.key("home")));
+                        if (!add.isOk()) {
+                            refused(add);
+                            continue;
+                        }
+                        added++;
+                        DockLayouts after = ok(add);
+                        assertEquals("flags " + flags + " " + kind + " row " + r, shipped,
+                            ok(DockEdit.remove(after, kind, add.spot())));
+                    }
+                }
+            }
+        }
+        assertTrue("some shipped row had room", added > 0);
+    }
+
+    // ---- remove ----
+
+    @Test
+    public void removeTakesTheItemOut() {
+        DockLayouts next = ok(DockEdit.remove(base(), T, spot(0, 0, 1)));
+        assertEquals(3, items(next, 0, 0).size());
+    }
+
+    @Test
+    public void removeFindsAWideItemByAnyOfItsCells() {
+        DockLayouts next = ok(DockEdit.remove(base(), T, spot(0, 0, 3)));
+        assertEquals(3, items(next, 0, 0).size());
+    }
+
+    @Test
+    public void removingTheLastItemOfAPageRemovesThePageOfAManyPageRow() {
+        DockLayouts next = ok(DockEdit.remove(base(), T, spot(1, 1, 0)));
+        assertEquals(1, term(next).rows().get(1).pages().size());
+    }
+
+    @Test
+    public void removingTheLastItemOfAOnePageRowKeepsTheRow() {
+        DockLayouts one = ok(DockEdit.remove(base(), T, spot(1, 1, 0)));
+        DockLayouts next = ok(DockEdit.remove(one, T, spot(1, 0, 0)));
+        assertEquals(2, term(next).rows().size());
+        assertTrue(items(next, 1, 0).isEmpty());
+    }
+
+    @Test
+    public void removeWhatIsNotThereIsRefused() {
+        refused(DockEdit.remove(base(), T, spot(0, 0, 5)));
+        refused(DockEdit.remove(base(), T, spot(9, 0, 0)));
+        refused(DockEdit.remove(base(), T, null));
+    }
+
+    @Test
+    public void removingPinnedAppsFromUnderTheAzStripIsRefused() {
+        DockLayout home = DockLayoutDefaults.home(false, false, true);
+        DockLayouts layouts = DockLayouts.linked(home, term(base()));
+        // Row 0 is the apps row, row 1 the strip.
+        DockEdit.Spot apps = spot(0, 0, 0);
+        assertTrue(refused(DockEdit.remove(layouts, DockLayoutKind.HOME, apps)).contains("A-Z"));
+    }
+
+    // ---- rows and pages ----
+
+    @Test
+    public void addRowInsertsAnEmptyRowAndItRoundTrips() {
+        DockEdit.Result result = DockEdit.addRow(base(), T, 0, DockRow.Show.TYPING);
+        DockLayouts next = ok(result);
+        assertEquals(3, term(next).rows().size());
+        assertEquals(DockRow.Show.TYPING, term(next).rows().get(1).show());
+        assertTrue(items(next, 1, 0).isEmpty());
+        assertEquals(spot(1, 0, 0), result.spot());
+        assertRoundTrips(next);
+        DockLayouts top = ok(DockEdit.addRow(base(), T, -1, DockRow.Show.ALWAYS));
+        assertTrue(items(top, 0, 0).isEmpty());
+    }
+
+    @Test
+    public void addRowPastTheRowLimitIsRefused() {
+        DockLayouts layouts = base();
+        // Two counted rows show with the keyboard down already.
+        layouts = ok(DockEdit.addRow(layouts, T, 1, DockRow.Show.ALWAYS));
+        layouts = ok(DockEdit.addRow(layouts, T, 1, DockRow.Show.ALWAYS));
+        String message = refused(DockEdit.addRow(layouts, T, 1, DockRow.Show.ALWAYS));
+        assertTrue(message, message.startsWith("At most"));
+        refused(DockEdit.addRow(base(), T, 7, DockRow.Show.ALWAYS));
+        refused(DockEdit.addRow(base(), T, 0, null));
+    }
+
+    @Test
+    public void removeRowAndMoveRow() {
+        DockLayouts next = ok(DockEdit.removeRow(base(), T, 0));
+        assertEquals(1, term(next).rows().size());
+        DockLayouts moved = ok(DockEdit.moveRow(base(), T, 0, 1));
+        assertEquals(term(base()).rows().get(0), term(moved).rows().get(1));
+        assertEquals(term(base()).rows().get(1), term(moved).rows().get(0));
+        refused(DockEdit.removeRow(base(), T, 2));
+        refused(DockEdit.moveRow(base(), T, 0, 2));
+        refused(DockEdit.moveRow(base(), T, -1, 0));
+    }
+
+    @Test
+    public void setShowAndEveryPage() {
+        DockLayouts next = ok(DockEdit.setShow(base(), T, 0, DockRow.Show.TYPING));
+        assertEquals(DockRow.Show.TYPING, term(next).rows().get(0).show());
+        DockLayouts every = ok(DockEdit.setEveryPage(base(), T, 1, true));
+        assertTrue(term(every).rows().get(1).everyPage());
+        refused(DockEdit.setShow(base(), T, 4, DockRow.Show.ALWAYS));
+        refused(DockEdit.setShow(base(), T, 0, null));
+        refused(DockEdit.setEveryPage(base(), T, 4, true));
+    }
+
+    @Test
+    public void addPageAndRemovePage() {
+        DockEdit.Result result = DockEdit.addPage(base(), T, 0);
+        DockLayouts next = ok(result);
+        assertEquals(2, term(next).rows().get(0).pages().size());
+        assertEquals(spot(0, 1, 0), result.spot());
+        DockLayouts back = ok(DockEdit.removePage(next, T, 0, 1));
+        assertEquals(base(), back);
+        DockLayouts fewer = ok(DockEdit.removePage(base(), T, 1, 0));
+        assertEquals(1, term(fewer).rows().get(1).pages().size());
+        assertEquals("right", items(fewer, 1, 0).get(0).button().tap().value());
+    }
+
+    @Test
+    public void aRowKeepsAtLeastOnePage() {
+        assertTrue(refused(DockEdit.removePage(base(), T, 0, 0)).contains("at least one page"));
+        refused(DockEdit.removePage(base(), T, 1, 5));
+        refused(DockEdit.removePage(base(), T, 7, 0));
+        refused(DockEdit.addPage(base(), T, 7));
+    }
+
+    // ---- move ----
+
+    @Test
+    public void moveToFreeCells() {
+        DockEdit.Result result = DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, 5);
+        DockLayouts next = ok(result);
+        assertEquals(spot(0, 0, 5), result.spot());
+        assertEquals("esc", items(next, 0, 0).get(2).button().tap().value());
+    }
+
+    @Test
+    public void moveCountsItsOwnCellsAsFree() {
+        // up spans 2-3; shifting it one cell onto 3-4 overlaps only itself and a free cell.
+        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, 3));
+        assertEquals(3, items(next, 0, 0).get(2).first());
+        assertEquals(2, items(next, 0, 0).get(2).width());
+    }
+
+    @Test
+    public void moveOntoAnItemOfTheSameWidthSwaps() {
+        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, 1));
+        assertEquals("tab", items(next, 0, 0).get(0).button().tap().value());
+        assertEquals("esc", items(next, 0, 0).get(1).button().tap().value());
+    }
+
+    @Test
+    public void swapReachesAnotherRowAndPage() {
+        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 1, 1, 0));
+        assertEquals("right", items(next, 0, 0).get(0).button().tap().value());
+        assertEquals("esc", items(next, 1, 1).get(0).button().tap().value());
+    }
+
+    @Test
+    public void moveOntoAnItemOfAnotherWidthIsRefused() {
+        assertTrue(refused(DockEdit.move(base(), T, spot(0, 0, 0), 0, 0, 2)).contains("room"));
+        refused(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, 1));
+    }
+
+    @Test
+    public void moveAtTheGridsEdges() {
+        // The wide item cannot start on the last cell, nor before the first.
+        refused(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, 9));
+        refused(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, -1));
+        // It can end exactly on the last cell.
+        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 2), 0, 0, 8));
+        assertEquals(10, items(next, 0, 0).get(3).end());
+        // A button can sit on the very first and very last cell.
+        ok(DockEdit.move(base(), T, spot(0, 0, 7), 0, 0, 9));
+        refused(DockEdit.move(base(), T, spot(0, 0, 7), 0, 0, 10));
+    }
+
+    @Test
+    public void moveToAnotherRowAndPage() {
+        DockLayouts next = ok(DockEdit.move(base(), T, spot(0, 0, 0), 1, 0, 4));
+        assertEquals(3, items(next, 0, 0).size());
+        assertEquals(2, items(next, 1, 0).size());
+        refused(DockEdit.move(base(), T, spot(0, 0, 0), 1, 9, 4));
+        refused(DockEdit.move(base(), T, spot(0, 0, 0), 9, 0, 4));
+    }
+
+    @Test
+    public void aBlockMovedToAnotherRowObeysTheBlockRules() {
+        // The place chip shows with the keyboard down in row 0 and while typing in row 1.
+        DockLayouts layouts = ok(DockEdit.setShow(base(), T, 0, DockRow.Show.KEYBOARD_DOWN));
+        layouts = ok(DockEdit.add(layouts, T, 0, 0, DockBlock.PLACE));
+        layouts = ok(DockEdit.setShow(layouts, T, 1, DockRow.Show.TYPING));
+        layouts = ok(DockEdit.add(layouts, T, 1, 0, DockBlock.PLACE));
+        layouts = ok(DockEdit.addRow(layouts, T, 1, DockRow.Show.ALWAYS));
+        DockEdit.Spot chip = spot(1, 0, 1);
+        // Into a row shown in both states it would show twice at once with row 0.
+        assertTrue(refused(DockEdit.move(layouts, T, chip, 2, 0, 0)).contains("place chip"));
+        // Into a row shown at the same time as no other chip, it moves.
+        DockLayouts typing = ok(DockEdit.setShow(layouts, T, 2, DockRow.Show.TYPING));
+        DockLayouts moved = ok(DockEdit.move(typing, T, chip, 2, 0, 0));
+        assertEquals(DockBlock.PLACE, items(moved, 2, 0).get(0).block());
+    }
+
+    @Test
+    public void moveNothingIsRefused() {
+        refused(DockEdit.move(base(), T, spot(0, 0, 6), 0, 0, 5));
+        refused(DockEdit.move(base(), T, null, 0, 0, 5));
+    }
+
+    // ---- resize ----
+
+    @Test
+    public void resizeWithinFreeCells() {
+        DockEdit.Result result = DockEdit.resize(base(), T, spot(0, 0, 7), 7, 3);
+        DockLayouts next = ok(result);
+        assertEquals(10, items(next, 0, 0).get(3).end());
+        DockLayouts leftward = ok(DockEdit.resize(base(), T, spot(0, 0, 7), 4, 4));
+        assertEquals(4, items(leftward, 0, 0).get(3).first());
+        assertEquals(spot(0, 0, 4), DockEdit.resize(base(), T, spot(0, 0, 7), 4, 4).spot());
+    }
+
+    @Test
+    public void resizeRefusalsAtTheEdges() {
+        assertTrue(refused(DockEdit.resize(base(), T, spot(0, 0, 7), 7, 4)).contains("10 cells"));
+        refused(DockEdit.resize(base(), T, spot(0, 0, 7), -1, 2));
+        refused(DockEdit.resize(base(), T, spot(0, 0, 0), 0, 2));
+        refused(DockEdit.resize(base(), T, spot(0, 0, 7), 7, 0));
+        refused(DockEdit.resize(base(), T, spot(0, 0, 6), 6, 2));
+        refused(DockEdit.resize(base(), T, null, 0, 2));
+    }
+
+    @Test
+    public void aBlockResizesFromItsMinimumToTheRow() {
+        DockLayouts layouts = base();
+        DockEdit.Spot apps = spot(0, 0, 0);
+        DockLayouts narrow = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, DockEdit.MIN_BLOCK_WIDTH));
+        assertEquals(DockEdit.MIN_BLOCK_WIDTH, narrow.of(DockLayoutKind.HOME).rows().get(0).pages().get(0).get(0).width());
+        ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 10));
+        assertTrue(refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 0)).contains("block"));
+    }
+
+    // ---- pills ----
+
+    @Test
+    public void groupNeighboursAndUngroupTheWholePill() {
+        DockEdit.Result result = DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1), spot(0, 0, 2)));
+        DockLayouts grouped = ok(result);
+        List<DockItem> row = items(grouped, 0, 0);
+        assertEquals(1, row.get(0).pill());
+        assertEquals(1, row.get(1).pill());
+        assertEquals(1, row.get(2).pill());
+        assertEquals(DockItem.NO_PILL, row.get(3).pill());
+        DockLayouts apart = ok(DockEdit.ungroup(grouped, T, spot(0, 0, 1)));
+        assertEquals(base(), apart);
+    }
+
+    @Test
+    public void groupingJoinsAnExistingPillWhole() {
+        DockLayouts pill = ok(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1))));
+        DockLayouts wider = ok(DockEdit.group(pill, T, Arrays.asList(spot(0, 0, 1), spot(0, 0, 2))));
+        List<DockItem> row = items(wider, 0, 0);
+        assertEquals(row.get(0).pill(), row.get(2).pill());
+        assertTrue(row.get(0).pill() != DockItem.NO_PILL);
+    }
+
+    @Test
+    public void groupingNonNeighboursIsRefused() {
+        assertTrue(refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 2)))).contains("next to each other"));
+        // A gap of free cells between them.
+        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 2), spot(0, 0, 7))));
+        // Another row or page.
+        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(1, 0, 0))));
+        refused(DockEdit.group(base(), T, Arrays.asList(spot(1, 0, 0), spot(1, 1, 0))));
+        // Too few, or nothing there.
+        refused(DockEdit.group(base(), T, Collections.singletonList(spot(0, 0, 0))));
+        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 5))));
+        refused(DockEdit.group(base(), T, null));
+        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), null)));
+        // The same item twice is one item.
+        refused(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 2), spot(0, 0, 3))));
+    }
+
+    @Test
+    public void ungroupWhatIsNotGroupedIsRefused() {
+        assertTrue(refused(DockEdit.ungroup(base(), T, spot(0, 0, 0))).contains("pill"));
+        refused(DockEdit.ungroup(base(), T, spot(0, 0, 6)));
+    }
+
+    @Test
+    public void movingAnItemOutOfThePillMiddleDissolvesWhatCannotStayTogether() {
+        DockLayouts pill = ok(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1), spot(0, 0, 2))));
+        DockLayouts next = ok(DockEdit.move(pill, T, spot(0, 0, 1), 1, 0, 4));
+        for (DockItem item : items(next, 0, 0)) assertEquals(DockItem.NO_PILL, item.pill());
+    }
+
+    // ---- setButton ----
+
+    @Test
+    public void setButtonKeepsPlaceWidthAndPill() {
+        DockLayouts pill = ok(DockEdit.group(base(), T, Arrays.asList(spot(0, 0, 0), spot(0, 0, 1))));
+        DockLayouts next = ok(DockEdit.setButton(pill, T, spot(0, 0, 1), DockButton.of(DockAct.key("end"))));
+        DockItem item = items(next, 0, 0).get(1);
+        assertEquals("end", item.button().tap().value());
+        assertEquals(1, item.first());
+        assertEquals(1, item.pill());
+        assertTrue(next.buttons().isEmpty());
+    }
+
+    @Test
+    public void setButtonCreatesAndReusesANameAndRoundTrips() {
+        DockButton text = new DockButton(DockAct.text("git status", true), null, "Status", null);
+        DockLayouts first = ok(DockEdit.setButton(base(), T, spot(0, 0, 0), text));
+        DockButton placed = items(first, 0, 0).get(0).button();
+        assertEquals("status", placed.name());
+        assertRoundTrips(first);
+        DockLayouts second = ok(DockEdit.setButton(first, T, spot(0, 0, 1), text));
+        assertEquals(placed, items(second, 0, 0).get(1).button());
+        assertEquals(1, second.buttons().size());
+        // A different button with the same label gets its own name.
+        DockButton other = new DockButton(DockAct.text("git log", true), null, "Status", null);
+        DockLayouts third = ok(DockEdit.setButton(second, T, spot(0, 0, 3), other));
+        assertEquals(2, third.buttons().size());
+        assertRoundTrips(third);
+    }
+
+    @Test
+    public void aSecondKeyAndALabelNeedNames() {
+        DockButton withUp = new DockButton(DockAct.key("tab"), DockAct.key("esc"), null, null);
+        DockLayouts next = ok(DockEdit.setButton(base(), T, spot(0, 0, 0), withUp));
+        assertNotNull(items(next, 0, 0).get(0).button().name());
+        assertRoundTrips(next);
+        DockButton labelled = new DockButton(DockAct.key("tab"), null, "Tabby", null);
+        DockLayouts labelledNext = ok(DockEdit.setButton(base(), T, spot(0, 0, 0), labelled));
+        assertNotNull(items(labelledNext, 0, 0).get(0).button().name());
+        assertRoundTrips(labelledNext);
+    }
+
+    @Test
+    public void aKeySequenceAndAnAppRoundTrip() {
+        DockButton sequence = DockButton.of(DockAct.keys(Arrays.asList("ctrl+b", "d")));
+        DockLayouts next = ok(DockEdit.setButton(base(), T, spot(0, 0, 0), sequence));
+        assertRoundTrips(next);
+        DockButton app = DockButton.of(DockAct.app("org.mozilla.firefox", null));
+        assertRoundTrips(ok(DockEdit.add(next, T, 0, 0, app)));
+    }
+
+    @Test
+    public void setButtonRefusals() {
+        refused(DockEdit.setButton(base(), T, spot(0, 0, 6), DockButton.of(DockAct.key("end"))));
+        refused(DockEdit.setButton(base(), T, spot(0, 0, 0), null));
+        refused(DockEdit.setButton(base(), T, null, DockButton.of(DockAct.key("end"))));
+        refused(DockEdit.setButton(base(), DockLayoutKind.HOME, spot(0, 0, 0), DockButton.of(DockAct.key("end"))));
+        // A key that cannot be stored.
+        refused(DockEdit.setButton(base(), T, spot(0, 0, 0), DockButton.of(DockAct.key("two words"))));
+    }
+
+    // ---- the layout ----
+
+    @Test
+    public void setCellsRefusedNamingTheRowThatWouldNotFit() {
+        String message = refused(DockEdit.setCells(base(), T, 7));
+        assertTrue(message, message.contains("Row 1"));
+        refused(DockEdit.setCells(base(), T, 3));
+        refused(DockEdit.setCells(base(), T, 13));
+        assertEquals(12, term(ok(DockEdit.setCells(base(), T, 12))).cells());
+        assertEquals(8, term(ok(DockEdit.setCells(base(), T, 8))).cells());
+    }
+
+    @Test
+    public void setCellsNamesALaterRowAndPage() {
+        DockLayouts layouts = ok(DockEdit.move(base(), T, spot(1, 1, 0), 1, 1, 9));
+        String message = refused(DockEdit.setCells(layouts, T, 8));
+        assertTrue(message, message.contains("Row 1") || message.contains("Row 2"));
+        DockLayouts tight = ok(DockEdit.remove(base(), T, spot(0, 0, 7)));
+        assertEquals(6, term(ok(DockEdit.setCells(tight, T, 6))).cells());
+    }
+
+    @Test
+    public void setRowHeightWithinRange() {
+        assertEquals(50, term(ok(DockEdit.setRowHeight(base(), T, 50))).rowHeightDp());
+        refused(DockEdit.setRowHeight(base(), T, 20));
+        refused(DockEdit.setRowHeight(base(), T, 80));
+    }
+
+    // ---- link ----
+
+    @Test
+    public void editingLinuxAppsWhileLinkedTellsTheCallerToUnlink() {
+        String message = refused(DockEdit.add(base(), DockLayoutKind.LINUX_APPS, 0, 0, DockButton.of(DockAct.key("home"))));
+        assertTrue(message, message.contains("Unlink"));
+        refused(DockEdit.remove(base(), DockLayoutKind.LINUX_APPS, spot(0, 0, 0)));
+        refused(DockEdit.setCells(base(), DockLayoutKind.LINUX_APPS, 8));
+        refused(DockEdit.addRow(base(), DockLayoutKind.LINUX_APPS, 0, DockRow.Show.ALWAYS));
+    }
+
+    @Test
+    public void unlinkThenEditLinuxAppsAloneThenLinkDropsIt() {
+        DockLayouts split = ok(DockEdit.unlink(base()));
+        assertFalse(split.isLinked());
+        assertEquals(term(base()), split.of(DockLayoutKind.LINUX_APPS));
+        DockLayouts edited = ok(DockEdit.add(split, DockLayoutKind.LINUX_APPS, 0, 0, DockButton.of(DockAct.key("home"))));
+        assertEquals(term(base()), edited.of(T));
+        assertEquals(5, edited.of(DockLayoutKind.LINUX_APPS).rows().get(0).pages().get(0).size());
+        DockLayouts joined = ok(DockEdit.link(edited));
+        assertTrue(joined.isLinked());
+        assertEquals(term(base()), joined.of(DockLayoutKind.LINUX_APPS));
+        refused(DockEdit.link(joined));
+        refused(DockEdit.unlink(split));
+    }
+
+    @Test
+    public void editingTerminalWhileLinkedChangesBoth() {
+        DockLayouts next = ok(DockEdit.add(base(), T, 0, 0, DockButton.of(DockAct.key("home"))));
+        assertEquals(term(next), next.of(DockLayoutKind.LINUX_APPS));
+    }
+
+    // ---- reset ----
+
+    @Test
+    public void resetPutsOneKindBackToShipped() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        DockLayouts edited = ok(DockEdit.add(shipped, T, 0, 0, DockButton.of(DockAct.key("home"))));
+        edited = ok(DockEdit.addRow(edited, DockLayoutKind.HOME, 0, DockRow.Show.TYPING));
+        edited = ok(DockEdit.add(edited, DockLayoutKind.HOME, 1, 0, DockButton.of(DockAct.key("tab"))));
+        DockLayouts back = ok(DockEdit.reset(edited, T, shipped));
+        assertEquals(shipped.of(T), back.of(T));
+        assertEquals(edited.of(DockLayoutKind.HOME), back.of(DockLayoutKind.HOME));
+        DockLayouts home = ok(DockEdit.reset(edited, DockLayoutKind.HOME, shipped));
+        assertEquals(shipped.of(DockLayoutKind.HOME), home.of(DockLayoutKind.HOME));
+    }
+
+    @Test
+    public void resettingLinuxAppsRelinksItWhenShippedIsLinked() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        DockLayouts split = ok(DockEdit.unlink(shipped));
+        DockLayouts back = ok(DockEdit.reset(split, DockLayoutKind.LINUX_APPS, shipped));
+        assertTrue(back.isLinked());
+        refused(DockEdit.reset(null, T, shipped));
+        refused(DockEdit.reset(split, T, null));
+    }
+
+    // ---- helpers ----
+
+    private static void assertRoundTrips(DockLayouts layouts) {
+        Map<String, String> lines = DockLayoutText.format(layouts, DockNames.INSTANCE);
+        DockLayoutText.Result parsed = DockLayoutText.parse(lines);
+        assertTrue(String.valueOf(parsed.problems()), parsed.problems().isEmpty());
+        assertEquals(layouts, parsed.layouts());
+    }
+
+    @Test
+    public void everyOperationOnTheShippedLayoutsStaysInsideTheLimits() {
+        // A walk through many operations; each result is checked by ok().
+        DockLayouts layouts = DockLayoutDefaults.shipped(true, true, true);
+        layouts = ok(DockEdit.addRow(layouts, DockLayoutKind.HOME, 0, DockRow.Show.TYPING));
+        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 0, DockButton.of(DockAct.key("esc"))));
+        layouts = ok(DockEdit.addPage(layouts, DockLayoutKind.HOME, 1));
+        layouts = ok(DockEdit.add(layouts, DockLayoutKind.HOME, 1, 1, DockBlock.SEARCH_FIELD));
+        layouts = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, spot(1, 1, 0), 0, 6));
+        layouts = ok(DockEdit.moveRow(layouts, DockLayoutKind.HOME, 1, 0));
+        assertEquals(4, layouts.of(DockLayoutKind.HOME).rows().size());
+    }
+}
