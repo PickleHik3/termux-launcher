@@ -203,7 +203,8 @@ public class DockLimitsTest {
         assertEquals(DockLimits.Reason.NAME_MISMATCH, problem.reason());
         assertEquals("gs", problem.name());
         DockButton other = new DockButton(DockAct.text("git stash", true), null, null, "gs");
-        assertEquals(DockLimits.Reason.NAME_MISMATCH, DockLimits.check(undefined.withButton(other)).reason());
+        // Redefining a name updates its placed copies, so the redefinition leaves no mismatch.
+        assertFalse(DockLimits.check(undefined.withButton(other)).isProblem());
         assertFalse(DockLimits.check(undefined.withButton(gs)).isProblem());
     }
 

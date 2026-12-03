@@ -373,7 +373,8 @@ public final class DockLayoutText {
             } else if (hasLinesUnder(linuxKey + ".")) {
                 linux = readLayout(DockLayoutKind.LINUX_APPS);
             } else if (mFallback != null) {
-                linux = mFallback.ownLinuxApps();
+                DockLayout own = mFallback.ownLinuxApps();
+                linux = own == null ? null : DockLayouts.refresh(own, mDefined);
             } else {
                 problem(linuxKey, "Missing: write \"follow\" to share Terminal's arrangement, or its own lines.");
             }
@@ -438,7 +439,7 @@ public final class DockLayoutText {
         private DockLayout readLayout(@NonNull DockLayoutKind kind) {
             String prefix = PREFIX + kind.id();
             if (!hasLinesUnder(prefix + ".")) {
-                if (mFallback != null) return mFallback.of(kind);
+                if (mFallback != null) return DockLayouts.refresh(mFallback.of(kind), mDefined);
                 problem(prefix, "Missing: there are no lines for this layout.");
                 return null;
             }

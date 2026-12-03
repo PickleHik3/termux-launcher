@@ -3,8 +3,10 @@ package com.termux.app.controlbar.dock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -103,7 +105,40 @@ public final class DockLayouts {
         if (name == null) return this;
         Map<String, DockButton> buttons = new LinkedHashMap<>(mButtons);
         buttons.put(name, button);
-        return new DockLayouts(mHome, mTerminal, mLinuxApps, buttons);
+        Map<String, DockButton> one = Collections.singletonMap(name, button);
+        return new DockLayouts(refresh(mHome, one), refresh(mTerminal, one),
+            mLinuxApps == null ? null : refresh(mLinuxApps, one), buttons);
+    }
+
+    /**
+     * {@code layout} with every placed copy of a button named in {@code defined} replaced by that
+     * definition, each staying where it is. Returns {@code layout} itself when nothing changes.
+     */
+    @NonNull
+    static DockLayout refresh(@NonNull DockLayout layout, @NonNull Map<String, DockButton> defined) {
+        List<DockRow> rows = new ArrayList<>();
+        boolean changed = false;
+        for (DockRow row : layout.rows()) {
+            DockRow next = row;
+            for (int p = 0; p < row.pages().size(); p++) {
+                List<DockItem> items = new ArrayList<>();
+                boolean pageChanged = false;
+                for (DockItem item : row.pages().get(p)) {
+                    DockButton placed = item.button();
+                    DockButton current = placed == null || placed.name() == null ? null : defined.get(placed.name());
+                    if (current != null && !current.equals(placed)) {
+                        items.add(DockItem.button(current, item.first(), item.width(), item.pill()));
+                        pageChanged = true;
+                    } else {
+                        items.add(item);
+                    }
+                }
+                if (pageChanged) next = next.withPage(p, items);
+            }
+            if (next != row) changed = true;
+            rows.add(next);
+        }
+        return changed ? layout.withRows(rows) : layout;
     }
 
     @Override
