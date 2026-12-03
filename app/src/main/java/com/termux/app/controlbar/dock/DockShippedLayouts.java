@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -9,13 +10,16 @@ import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.StatusPlacement;
 import com.termux.app.place.TerlHomeAz;
+import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The layouts that ship, as today's settings say them (spec "Shipped layouts equal today's Dock"):
@@ -34,7 +38,20 @@ public final class DockShippedLayouts {
     public interface Source {
         @NonNull
         DockLayouts layouts();
+
+        /**
+         * Runs {@code changed} (on the main thread) whenever a setting the layouts derive from
+         * changes, for as long as this source lives. The default watches nothing.
+         */
+        default void watch(@NonNull Runnable changed) {}
     }
+
+    /** The settings the shipped layouts derive from: a change of any of them derives them again. */
+    private static final Set<String> INPUTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.KEY_TERL_BAR_READING,
+        TERMUX_APP.KEY_TERL_DRAWER_TOOL, TERMUX_APP.KEY_TERL_HOME_AZ_EDGE,
+        TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME, TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL,
+        TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX)));
 
     /** The tools the shipped Terminal and Linux apps rows carry, in order. */
     private static final List<ControlBarTool> SHIPPED_TOOLS = Collections.unmodifiableList(
@@ -62,12 +79,30 @@ public final class DockShippedLayouts {
             Collections.<String, DockButton>emptyMap());
     }
 
-    /** The shipped layouts as this device's settings say them, read afresh on every call. */
+    /**
+     * The shipped layouts as this device's settings say them, read afresh on every call; it
+     * watches those settings, so the store derives them again when one changes.
+     */
     @NonNull
     public static Source device(@NonNull Context context) {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
-        return () -> {
-            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
+        return new DeviceSource(app);
+    }
+
+    /** {@link #device}: the app's settings, and a listener on them held as long as the source. */
+    private static final class DeviceSource implements Source {
+        @NonNull private final Context mApp;
+        /** Held here: SharedPreferences keeps its listeners only weakly. */
+        @Nullable private SharedPreferences.OnSharedPreferenceChangeListener mListener;
+
+        DeviceSource(@NonNull Context app) {
+            mApp = app;
+        }
+
+        @NonNull
+        @Override
+        public DockLayouts layouts() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return DockLayoutDefaults.shipped(true, false, false);
             return derive(
                 StatusPlacement.inDock(preferences.getTerlBarStatusPlace()),
@@ -76,7 +111,17 @@ public final class DockShippedLayouts {
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL),
                 preferences.getTerlBarTools(TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX));
-        };
+        }
+
+        @Override
+        public synchronized void watch(@NonNull Runnable changed) {
+            if (mListener != null) return;
+            mListener = (preferences, key) -> {
+                if (key == null || INPUTS.contains(key)) changed.run();
+            };
+            mApp.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
+                Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(mListener);
+        }
     }
 
     private static boolean isStored(@Nullable String order) {

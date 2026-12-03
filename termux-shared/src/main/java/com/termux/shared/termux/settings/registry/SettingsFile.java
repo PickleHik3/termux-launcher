@@ -80,6 +80,19 @@ public final class SettingsFile {
         List<Assignment> assignments = new ArrayList<>();
         List<String> errors = new ArrayList<>();
         String[] lines = text.split("\n", -1);
+        registry.beginFile();
+        try {
+            readLines(lines, registry, assignments, errors);
+            SettingsRegistry.Refusal whole = registry.finishFile(false);
+            if (whole != null) errors.add(where(whole, assignments));
+        } finally {
+            registry.endFile();
+        }
+        return new Result(assignments, errors);
+    }
+
+    private static void readLines(@NonNull String[] lines, @NonNull SettingsRegistry registry,
+                                  @NonNull List<Assignment> assignments, @NonNull List<String> errors) {
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i].trim();
             if (line.isEmpty() || line.startsWith("#")) continue;
@@ -103,7 +116,23 @@ public final class SettingsFile {
             }
             assignments.add(new Assignment(id, value, i + 1));
         }
-        return new Result(assignments, errors);
+    }
+
+    /**
+     * A refusal of the file as a whole as an error: at the last line naming the id its reason
+     * begins with ({@code bar.terminal.row.2: ...}), else without a line.
+     */
+    @NonNull
+    private static String where(@NonNull SettingsRegistry.Refusal refusal, @NonNull List<Assignment> assignments) {
+        String reason = refusal.reason;
+        for (int i = assignments.size() - 1; i >= 0; i--) {
+            Assignment each = assignments.get(i);
+            if (reason.length() > each.id.length() && reason.startsWith(each.id)) {
+                char after = reason.charAt(each.id.length());
+                if (after == ':' || after == ' ') return "line " + each.line + ": " + reason;
+            }
+        }
+        return reason;
     }
 
     /** What an {@link #apply} did. */
@@ -145,6 +174,20 @@ public final class SettingsFile {
         if (!result.errors.isEmpty()) {
             return new Applied(false, true, new ArrayList<>(), new ArrayList<>(result.errors));
         }
+        registry.beginFile();
+        try {
+            return save(result, registry);
+        } finally {
+            registry.endFile();
+        }
+    }
+
+    /**
+     * Saves the lines in order inside a file ({@link SettingsRegistry#beginFile}), then lets the
+     * adapters save their batches; on any refusal puts back every line already saved.
+     */
+    @NonNull
+    private static Applied save(@NonNull Result result, @NonNull SettingsRegistry registry) {
         List<SettingsRegistry.Change> done = new ArrayList<>();
         List<Boolean> followed = new ArrayList<>();
         List<Boolean> inheritanceMoved = new ArrayList<>();
@@ -165,24 +208,45 @@ public final class SettingsFile {
                 inheritanceMoved.add(wasFollowing != registry.follows(each.id));
                 continue;
             }
-            List<String> errors = new ArrayList<>();
-            errors.add("line " + each.line + ": " + refusal.reason);
-            for (int i = done.size() - 1; i >= 0; i--) {
-                SettingsRegistry.Change change = done.get(i);
-                if (!change.changed() && !inheritanceMoved.get(i)) continue;
-                // A field that held nothing goes back by reset (removed), never by writing "".
-                boolean wasAbsent = change.declaration.kind == SettingDeclaration.Kind.TEXT
-                    && change.oldValue.isEmpty();
-                SettingsRegistry.Outcome back = followed.get(i)
-                    ? registry.set(change.id, SettingsRegistry.FOLLOW)
-                    : registry.set(change.id, wasAbsent ? SettingsRegistry.DEFAULT
-                        : change.oldValue);
-                if (back.refusal() != null) {
-                    errors.add(change.id + " could not be put back: " + back.refusal().reason);
-                }
-            }
-            return new Applied(false, false, new ArrayList<>(), errors);
+            return rolledBack("line " + each.line + ": " + refusal.reason, done, followed,
+                inheritanceMoved, registry);
+        }
+        SettingsRegistry.Refusal whole;
+        try {
+            whole = registry.finishFile(true);
+        } catch (RuntimeException e) {
+            whole = new SettingsRegistry.Refusal("the file could not be saved", null);
+        }
+        if (whole != null) {
+            return rolledBack(where(whole, result.assignments), done, followed, inheritanceMoved, registry);
         }
         return new Applied(true, false, done, new ArrayList<>());
+    }
+
+    /**
+     * Puts every saved line back as it was (a follower follows again), newest first, while the
+     * file is still open, so an adapter's batch is dropped rather than written back line by line.
+     */
+    @NonNull
+    private static Applied rolledBack(@NonNull String error, @NonNull List<SettingsRegistry.Change> done,
+                                      @NonNull List<Boolean> followed, @NonNull List<Boolean> inheritanceMoved,
+                                      @NonNull SettingsRegistry registry) {
+        List<String> errors = new ArrayList<>();
+        errors.add(error);
+        for (int i = done.size() - 1; i >= 0; i--) {
+            SettingsRegistry.Change change = done.get(i);
+            if (!change.changed() && !inheritanceMoved.get(i)) continue;
+            // A field that held nothing goes back by reset (removed), never by writing "".
+            boolean wasAbsent = change.declaration.kind == SettingDeclaration.Kind.TEXT
+                && change.oldValue.isEmpty();
+            SettingsRegistry.Outcome back = followed.get(i)
+                ? registry.set(change.id, SettingsRegistry.FOLLOW)
+                : registry.set(change.id, wasAbsent ? SettingsRegistry.DEFAULT
+                    : change.oldValue);
+            if (back.refusal() != null) {
+                errors.add(change.id + " could not be put back: " + back.refusal().reason);
+            }
+        }
+        return new Applied(false, false, new ArrayList<>(), errors);
     }
 }
