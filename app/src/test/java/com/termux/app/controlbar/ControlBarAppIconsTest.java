@@ -306,6 +306,46 @@ public class ControlBarAppIconsTest {
         assertTrue(art.heldBytes() <= art.budgetBytes());
     }
 
+    @Test
+    public void everyPageOfATurningRowHasItsIconsWantedBeforeAnySwipe() {
+        loaded = true;
+        everyApp = true;
+        final List<String> asked = new ArrayList<>();
+        bar.setAppIcons(new ControlBar.AppIcons() {
+            @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
+                asked.add(packageName);
+                return ControlBarAppIconsTest.this.icon(packageName);
+            }
+
+            @Nullable @Override public Drawable held(@NonNull String packageName, @Nullable String activity) {
+                asked.add(packageName);
+                return ControlBarAppIconsTest.this.icon(packageName);
+            }
+        }, this::whenLoaded);
+        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
+            DockItem.button(DockButton.of(DockAct.app("org.example.a")), 0)))
+            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.app("org.example.b")), 0)));
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        rows.add(row);
+        bar.onFrontChanged();
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        lay();
+        DockButtonArt art = ((ControlBarView) bar.view()).buttonArt();
+        assertTrue("page two's icon was asked for: " + asked, asked.contains("org.example.b"));
+        assertNotNull(art.icon(DockAct.app("org.example.b")));
+        assertNotNull(art.icon(DockAct.app("org.example.a")));
+    }
+
+    @Test
+    public void anAppButtonWithNoIconYetDrawsItsLegend() {
+        showAppRow(DockRow.Show.ALWAYS);
+        ControlBarView view = (ControlBarView) bar.view();
+        assertNull(held());
+        view.mButtonDrawer.prepare(view.mButtonItems, view.mButtonCells);
+        assertEquals("mail", String.valueOf(view.mButtonDrawer.legendText(0)));
+        view.draw(new android.graphics.Canvas(Bitmap.createBitmap(388, 400, Bitmap.Config.ARGB_8888)));
+    }
+
     /** Home's shipped rows and one row of App buttons for {@code apps}. */
     private void showApps(DockAct... apps) {
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());

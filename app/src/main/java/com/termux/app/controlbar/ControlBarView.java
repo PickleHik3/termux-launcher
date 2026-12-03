@@ -406,7 +406,7 @@ public final class ControlBarView extends View {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     /** The Dock layout's button rows (ADR 0051), drawn beside the shipped rows. */
-    @NonNull private final DockButtonDrawer mButtonDrawer;
+    @NonNull final DockButtonDrawer mButtonDrawer;
     @NonNull private final MarkDrawer mMarks;
     /** A Workspace's window pips (#486). */
     @NonNull private final WindowPipDrawer mPips;
@@ -1603,6 +1603,16 @@ public final class ControlBarView extends View {
             mTurnRight = right;
             mTurnDotsY = Math.max(mTurnDotsY, bottom);
         }
+        if (turns) {
+            // Every page's App buttons are wanted up front, so turning never waits on an icon.
+            for (int page = 0; page < mDockPages; page++) {
+                if (page == DockPages.rowPage(row, mDockPage)) continue;
+                java.util.List<com.termux.app.controlbar.dock.DockItem> items = row.itemsOf(page);
+                for (int i = 0; i < items.size(); i++) {
+                    if (!items.get(i).isBlock()) mArtBesideItems.add(items.get(i));
+                }
+            }
+        }
         if (turns && mTurning) {
             int last = DockPages.lastPlaced(mDockPage, mDockPages);
             for (int page = DockPages.firstPlaced(mDockPage); page <= last; page++) {
@@ -1637,6 +1647,8 @@ public final class ControlBarView extends View {
     private float mTurnStartX;
     private long mRowsDownTime;
     @NonNull private final List<com.termux.app.controlbar.dock.DockItem> mTurnItems = new ArrayList<>();
+    /** The buttons on the other pages of the turning rows, placed or not: only their App icons are wanted. */
+    @NonNull private final List<com.termux.app.controlbar.dock.DockItem> mArtBesideItems = new ArrayList<>();
     @NonNull private final List<RectF> mTurnCells = new ArrayList<>();
     @NonNull private final List<RectF> mTurnPills = new ArrayList<>();
     /** The turning pages' legends, made once as a swipe starts. */
@@ -2783,6 +2795,7 @@ public final class ControlBarView extends View {
         mReadingLineRoomPx = 0f;
         mTools.setLitInset(0f);
         mButtonItems.clear();
+        mArtBesideItems.clear();
         mButtonCells.clear();
         mButtonPills.clear();
         mTurnItems.clear();
@@ -4354,7 +4367,7 @@ public final class ControlBarView extends View {
      * a layout pass). A rail, or no rows shown, wants none: what was held goes.
      */
     private void wantButtonArt() {
-        if (!mButtonArt.want(mButtonItems)) return;
+        if (!mButtonArt.want(mButtonItems, mArtBesideItems)) return;
         mMainHandler.removeCallbacks(mResolveButtonArt);
         mMainHandler.post(mResolveButtonArt);
     }

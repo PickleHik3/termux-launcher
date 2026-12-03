@@ -82,6 +82,31 @@ public class DockLayoutSettingsAdapterTest {
     }
 
     @Test
+    public void aFullLayoutStillListsTheAzRowsNumberAsRemoved() {
+        java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < com.termux.app.controlbar.dock.DockLimits.MAX_ROWS_KEYBOARD_DOWN; i++) {
+            rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN,
+                false, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
+                    DockButton.of(DockAct.key("esc")), 0))));
+        }
+        for (int i = 0; i < com.termux.app.controlbar.dock.DockLimits.MAX_ROWS_TYPING; i++) {
+            rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
+                false, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
+                    DockButton.of(DockAct.key("esc")), 0))));
+        }
+        DockLayouts now = store.current();
+        assertNull(store.update(now.with(DockLayoutKind.TERMINAL,
+            now.of(DockLayoutKind.TERMINAL).withRows(rows))));
+        SettingDeclaration eighth = null;
+        for (SettingDeclaration d : adapter.declarations()) {
+            assertFalse(d.id, d.id.equals("bar.terminal.row.9"));
+            if (d.id.equals("bar.terminal.row.8")) eighth = d;
+        }
+        assertNotNull(eighth);
+        assertTrue(adapter.removed(eighth));
+    }
+
+    @Test
     public void aRowThatCannotBeReadRefusesTheWholeFileAndNamesTheLine() {
         TerlConf.Outcome out = sync(BUTTON + "bar.terminal.cells = 12\nbar.terminal.row.2 = esc*20\n");
         assertEquals(TerlConf.Kind.FAILED, out.kind);
