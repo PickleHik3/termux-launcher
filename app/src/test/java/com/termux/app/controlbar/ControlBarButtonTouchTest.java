@@ -137,6 +137,22 @@ public class ControlBarButtonTouchTest {
     }
 
     @Test
+    public void aKeySequenceSendsItsKeysInTurnOnTapAndOnSwipeUp() {
+        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.keys(Arrays.asList("ctrl+b", "d")))
+            .withUp(DockAct.keys(Arrays.asList("ctrl+b", "c"))), 0));
+        tap(0);
+        assertEquals(Arrays.asList("key CTRL b", "key d"), sent);
+        sent.clear();
+        RectF c = cell(0);
+        float fire = 24f * activity.getResources().getDisplayMetrics().density;
+        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
+        touch(MotionEvent.ACTION_MOVE, c.centerX(), c.centerY() - fire / 2f);
+        touch(MotionEvent.ACTION_MOVE, c.centerX(), c.centerY() - fire - 2f);
+        touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY() - fire - 2f);
+        assertEquals(Arrays.asList("key CTRL b", "key c"), sent);
+    }
+
+    @Test
     public void swipeUpSendsTheSecondKeyAndAShortSlideTheTap() {
         showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")).withUp(DockAct.key("tab")), 0));
         RectF c = cell(0);
