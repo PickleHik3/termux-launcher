@@ -1088,10 +1088,14 @@ public final class ControlBarView extends View {
         if (mReadingShown) glyphs.setValues(mValuesShown || mReadingDrawer.calm());
         if (first && mValuesWanted) place();
         String weather = glyphs.weather();
-        if (!weather.equals(mWeatherMeasured)) {
+        boolean weatherMoved = !weather.equals(mWeatherMeasured);
+        if (weatherMoved) {
             mWeatherMeasured = weather;
             mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
         }
+        // The fit has the weather out (it had no width when the grid was placed): a text arriving
+        // is room to decide again, which the pill's length measured through that fit cannot see.
+        if (weatherMoved && !mReadingFit.weather && !Float.isNaN(mReadingPlacedPx)) place();
         // Placed again once when the pill's length moved: the temperature's text, or a reading
         // switched off or back on (Calm's line holds only the readings that are on).
         if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) place();
