@@ -304,4 +304,38 @@ public class DockLimitsTest {
         assertFalse(DockLimits.check(DockTestKit.linked(DockLayout.empty(),
             layout(always(DockItem.button(named, 0)))).withButton(named)).isProblem());
     }
+
+    @Test
+    public void aBlockShowsOnceAtATime() {
+        DockItem chip = block(DockBlock.PLACE, 0, 2);
+        DockLimits.Problem twice = check(layout(always(chip), always(key("a", 0), block(DockBlock.PLACE, 2, 2))));
+        assertEquals(DockLimits.Reason.BLOCK_TWICE, twice.reason());
+        assertEquals(1, twice.row());
+        assertEquals(0, twice.otherRow());
+        assertTrue(twice.message(), twice.message().contains("place chip")
+            && twice.message().contains("row 1") && twice.message().contains("row 2"));
+        assertEquals(DockLimits.Reason.BLOCK_TWICE,
+            check(layout(always(chip, block(DockBlock.PLACE, 4, 2)))).reason());
+        // Never on screen together: keyboard down and typing.
+        assertFalse(check(layout(row(DockRow.Show.KEYBOARD_DOWN, false, chip),
+            row(DockRow.Show.TYPING, false, chip))).isProblem());
+        // A row marked always shows while typing too.
+        assertEquals(DockLimits.Reason.BLOCK_TWICE,
+            check(layout(always(chip), row(DockRow.Show.TYPING, false, chip))).reason());
+        // Two pages of rows that turn together.
+        DockRow first = always(chip).withPage(1, Collections.singletonList(key("a", 0)));
+        DockRow second = always(key("b", 0)).withPage(1, Collections.singletonList(chip));
+        assertFalse(check(layout(first, second)).isProblem());
+        // A row that stays shows its block on every page.
+        assertEquals(DockLimits.Reason.BLOCK_TWICE,
+            check(layout(row(DockRow.Show.ALWAYS, true, chip), second)).reason());
+    }
+
+    @Test
+    public void everyShippedLayoutShowsEachBlockOnce() {
+        for (int flags = 0; flags < 8; flags++) {
+            DockLayouts shipped = DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+            assertFalse(DockLimits.all(shipped).toString(), DockLimits.check(shipped).isProblem());
+        }
+    }
 }

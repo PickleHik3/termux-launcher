@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +53,8 @@ public final class DockLimits {
         AZ_NOT_ALONE,
         /** The A-Z strip shows where no row of Pinned apps shows with it: in a keyboard state, or on a page. */
         AZ_NEEDS_APPS,
+        /** A block shows twice at once: in one keyboard state, on one page. The Dock has one of each. */
+        BLOCK_TWICE,
         /** A button name that a line cannot carry. */
         BAD_NAME,
         /** A named button that is not the definition of its name. */
@@ -69,9 +73,16 @@ public final class DockLimits {
         private final int mPage;
         private final int mItem;
         @Nullable private final String mName;
+        private final int mOtherRow;
 
         Problem(@Nullable DockLayoutKind layout, @NonNull Reason reason, int row, int page, int item,
                 @Nullable String name) {
+            this(layout, reason, row, page, item, name, NONE);
+        }
+
+        Problem(@Nullable DockLayoutKind layout, @NonNull Reason reason, int row, int page, int item,
+                @Nullable String name, int otherRow) {
+            mOtherRow = otherRow;
             mLayout = layout;
             mReason = reason;
             mRow = row;
@@ -116,10 +127,15 @@ public final class DockLimits {
             return mItem;
         }
 
-        /** The button name concerned, or null. */
+        /** The button name concerned, or for {@link Reason#BLOCK_TWICE} the block's id; else null. */
         @Nullable
         public String name() {
             return mName;
+        }
+
+        /** For {@link Reason#BLOCK_TWICE}, the row index the block first shows in (may be {@link #row()}); else -1. */
+        public int otherRow() {
+            return mOtherRow;
         }
 
         /** What is wrong in plain words, with no place. */
@@ -147,6 +163,12 @@ public final class DockLimits {
                     return "What it does cannot be stored: a key is one word, and typed text and a label are one line, and a named action is not a short name.";
                 case AZ_NEEDS_APPS:
                     return "The A-Z strip needs the Pinned apps row to show whenever it does, on every page it stays on.";
+                case BLOCK_TWICE: {
+                    String rows = mOtherRow == mRow ? "twice in row " + (mRow + 1)
+                        : "in row " + (mOtherRow + 1) + " and row " + (mRow + 1);
+                    return "The " + blockTitle(mName) + " would show " + rows + " at once, and the Dock has"
+                        + " one: keep it in one row, or show those rows at different times or on different pages.";
+                }
                 case AZ_NOT_ALONE:
                     return "The A-Z strip is a row of its own, on one page.";
                 case BAD_NAME:
@@ -165,12 +187,13 @@ public final class DockLimits {
             if (!(other instanceof Problem)) return false;
             Problem that = (Problem) other;
             return mLayout == that.mLayout && mReason == that.mReason && mRow == that.mRow
-                && mPage == that.mPage && mItem == that.mItem && Objects.equals(mName, that.mName);
+                && mPage == that.mPage && mItem == that.mItem && Objects.equals(mName, that.mName)
+                && mOtherRow == that.mOtherRow;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(mLayout, mReason, mRow, mPage, mItem, mName);
+            return Objects.hash(mLayout, mReason, mRow, mPage, mItem, mName, mOtherRow);
         }
 
         @Override
@@ -303,6 +326,55 @@ public final class DockLimits {
             for (int p = 0; p < row.pages().size(); p++) {
                 collectPage(layout.cells(), row.pages().get(p), kind, r, p, out);
             }
+        }
+        collectBlocksTwice(layout, kind, out);
+    }
+
+    /**
+     * A block on screen twice at once: among the rows that show in one keyboard state, on one page
+     * of the Dock (a row that stays gives its page 1 on every page), each block once. Reported once
+     * per block, at the later row.
+     */
+    private static void collectBlocksTwice(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
+                                           @NonNull List<Problem> out) {
+        Set<DockBlock> reported = EnumSet.noneOf(DockBlock.class);
+        Map<DockBlock, Integer> first = new EnumMap<>(DockBlock.class);
+        for (int s = 0; s < 2; s++) {
+            boolean typing = s == 1;
+            int pages = 1;
+            for (DockRow row : layout.rows()) if (row.shows(typing)) pages = Math.max(pages, row.pageCount());
+            for (int page = 0; page < pages; page++) {
+                first.clear();
+                for (int r = 0; r < layout.rows().size(); r++) {
+                    DockRow row = layout.rows().get(r);
+                    if (!row.shows(typing)) continue;
+                    for (DockItem item : row.itemsOf(page)) {
+                        DockBlock block = item.block();
+                        if (block == null) continue;
+                        Integer earlier = first.get(block);
+                        if (earlier == null) {
+                            first.put(block, r);
+                        } else if (reported.add(block)) {
+                            out.add(new Problem(kind, Reason.BLOCK_TWICE, r, NONE, NONE, block.id(), earlier));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A block as the Dock editor names it, in a sentence. */
+    @NonNull
+    private static String blockTitle(@Nullable String id) {
+        DockBlock block = DockBlock.ofId(id);
+        if (block == null) return "block";
+        switch (block) {
+            case PINNED_APPS: return "Pinned apps";
+            case AZ: return "A-Z strip";
+            case PLACE: return "place chip";
+            case MARKS: return "marks";
+            case READINGS: return "readings";
+            default: return "search field";
         }
     }
 
