@@ -41077,6 +41077,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 findViewById(R.id.inapp_keyboard_view_host), mStack);
         }
 
+        /** The scratch clip {@link #keyboardBottomPx} reads into, read on every ride frame. */
+        private final android.graphics.Rect mKeyboardClip = new android.graphics.Rect();
+
+        @Override public int keyboardBottomPx() {
+            if (mStack == null) emptyTopPx(false, false);
+            return com.termux.app.controlbar.StackDrawnTop.glassBottomPx(
+                findViewById(R.id.inapp_keyboard_view_host), mStack, mKeyboardClip);
+        }
+
         @Override public int keyboardSidePx() {
             // The keyboard's glass's left in the stack's parent, walked up its parents (read at a
             // layout, never per frame); the side gap it was dressed in until it has a place.
@@ -42056,9 +42065,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public Drawable glass(@NonNull View anchor) {
             // The keyboard's own glass through the glass service, at the keyboard card's radius
-            // held to the card's height.
+            // held to the card's band: the card runs on under the navigation to the screen's
+            // edge, where it has no corners (KeyboardPeekView draws them past it).
+            float band = com.termux.app.controlbar.KeyboardHandle.BAND_DP
+                * getResources().getDisplayMetrics().density;
             float radius = isInAppKeyboardCapsule()
-                ? Math.min(mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), anchor.getHeight())
+                ? com.termux.app.controlbar.KeyboardHandle.peekTopRadiusPx(
+                    mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), anchor.getHeight(), band)
                 : 0f;
             return terlGlass(com.termux.app.look.TerlSurface.KEYBOARD, radius, anchor);
         }

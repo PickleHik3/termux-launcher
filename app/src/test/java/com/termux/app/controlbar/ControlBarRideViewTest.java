@@ -176,10 +176,12 @@ public class ControlBarRideViewTest {
             settle();
             drawStack(0f);
             RelativeLayout.LayoutParams peek = layout.keyboardPeekParams();
-            assertEquals(inset + ": the card's foot above the gesture", inset, peek.bottomMargin);
-            assertEquals(inset + ": the card is the band tall", BAND, peek.height);
-            assertEquals(inset + ": the bar its margin over the card's top",
-                H - peek.bottomMargin - peek.height - MARGIN, barDrawnBottom(), 0.5f);
+            // Developer 12-04: the card runs on under the navigation to the screen's edge; its
+            // band, and so the bar's floor, stays above the home gesture.
+            assertEquals(inset + ": the card stands on the screen's edge", 0, peek.bottomMargin);
+            assertEquals(inset + ": the card from the edge to the band's top", inset + BAND, peek.height);
+            assertEquals(inset + ": the bar its margin over the card's top, where it stood",
+                H - inset - BAND - MARGIN, barDrawnBottom(), 0.5f);
         }
     }
 
@@ -319,23 +321,115 @@ public class ControlBarRideViewTest {
      * and where the keyboard's glass reaches the card's foot it meets it with no gap.
      */
     private void assertOneLayerOfGlass(String at) {
-        View card = bar.keyboardPeekView();
-        float glassTopDrawn = keyboardDrawnTop() + glassTop + glassCut();
-        float uncut = keyboardDrawnTop() + glassTop;
-        if (card.getVisibility() != View.VISIBLE) {
-            assertEquals(at + ": no card, the keyboard's glass whole", uncut, glassTopDrawn, 0.01f);
-            return;
+        assertOneLayerOfGlass(at, false);
+    }
+
+    /**
+     * Counts the glass on every row from the screen's edge to the card's top and the keyboard's:
+     * the card's rows (its foot from the edge, its band while it owns the strip) and the keyboard's
+     * (its glass top as cut, down to the screen's edge in this stack). None carries two; with
+     * {@code noneBare}, none under the card's top carries none.
+     */
+    private void assertOneLayerOfGlass(String at, boolean noneBare) {
+        KeyboardPeekView card = (KeyboardPeekView) bar.keyboardPeekView();
+        boolean shown = card.getVisibility() == View.VISIBLE;
+        float cardTy = card.getTranslationY();
+        int cardH = card.getHeight();
+        float keyboardTop = keyboardDrawnTop() + glassTop + glassCut();
+        float keyboardBottom = keyboardDrawnTop() + KEYBOARD;
+        int top = Math.max(cardH, (int) Math.ceil(H - Math.min(H, keyboardTop)));
+        for (int row = 0; row < top; row++) {
+            float y = H - row - 0.5f;
+            boolean inCard = false;
+            if (shown) {
+                float rowInCard = (card.getBottom() + cardTy) - y;
+                inCard = rowInCard >= 0f && rowInCard < cardH
+                    && (rowInCard < card.footDrawnPx() || rowInCard >= card.bandFromPx());
+            }
+            boolean inKeyboard = glassTop >= 0 && y >= keyboardTop && y < keyboardBottom;
+            int layers = (inCard ? 1 : 0) + (inKeyboard ? 1 : 0);
+            assertTrue(at + ": row " + row + " carries " + layers + " layers of glass", layers <= 1);
+            if (noneBare && row < cardH) {
+                assertEquals(at + ": row " + row + " under the card's top is bare", 1, layers);
+            }
         }
-        float cardTop = card.getTop() + card.getTranslationY();
-        float cardBottom = card.getBottom() + card.getTranslationY();
-        assertEquals(at + ": the card is the band tall", BAND, cardBottom - cardTop, 0.01f);
-        if (uncut >= H) return;
-        assertTrue(at + ": the keyboard's glass is not drawn under the card (" + glassTopDrawn
-            + " < " + cardBottom + ")", glassTopDrawn >= cardBottom - 0.5f);
-        if (uncut < cardBottom) {
-            assertEquals(at + ": the keyboard's glass meets the card's foot", cardBottom,
-                glassTopDrawn, 0.5f);
+    }
+
+    /**
+     * Developer 12-04: the card ran over the pill as a long pill. It now runs on under the
+     * navigation to the screen's edge, and a pull-up hands its rows to the keyboard one by one:
+     * one layer of glass on every row, none bare, at every frame, under the gesture pill and with
+     * none.
+     */
+    @Test public void aPullUpThroughACardUnderThePillDrawsOneLayerOnEveryRow() {
+        for (int inset : new int[] {0, 24}) {
+            gesture = inset;
+            glassTop = 0;
+            keyboardUp = true;
+            layout.sync();
+            settle();
+            int footBefore = -1;
+            for (int px = KEYBOARD; px >= KEYBOARD - inset - BAND - 8; px--) {
+                rideTo(px);
+                settle();
+                KeyboardPeekView card = (KeyboardPeekView) bar.keyboardPeekView();
+                assertEquals(inset + ": the card's foot", inset, card.footPx());
+                assertEquals(inset + ": the card on the screen's edge", H, card.getBottom()
+                    + card.getTranslationY(), 0.5f);
+                assertOneLayerOfGlass(inset + " at " + px, true);
+                footBefore = card.footDrawnPx();
+            }
+            assertTrue(footBefore >= 0);
+            // Raised at rest: the card draws nothing, the keyboard its glass whole.
+            drawStack(1f);
+            assertTrue(bar.keyboardPeekView().getVisibility() != View.VISIBLE);
+            assertEquals(0, glassCut());
         }
+    }
+
+    /** The foot under the navigation is Android's: a touch there is not the card's. */
+    @Test public void aTouchOnTheFootIsLeftToAndroid() {
+        gesture = 24;
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        KeyboardPeekView card = (KeyboardPeekView) bar.keyboardPeekView();
+        assertEquals(24 + BAND, card.getHeight());
+        assertTrue("the band is the card's", card.onBand(BAND / 2f));
+        assertFalse("the foot is Android's", card.onBand(BAND + 12f));
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(0L, 0L,
+            android.view.MotionEvent.ACTION_DOWN, 100f, BAND + 12f, 0);
+        assertFalse(card.dispatchTouchEvent(down));
+    }
+
+    /** Review P1: once the keyboard owns the strip, the card left drawing its foot takes no input. */
+    @Test public void footOnlyPeekDoesNotHandleInput() {
+        gesture = 24;
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        KeyboardPeekView card = (KeyboardPeekView) bar.keyboardPeekView();
+        card.setDrawnRows(24, BAND + 24, false);
+        assertFalse("the band is the keyboard's", card.onBand(BAND / 2f));
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(0L, 0L,
+            android.view.MotionEvent.ACTION_DOWN, 100f, BAND / 2f, 0);
+        assertFalse(card.dispatchTouchEvent(down));
+        android.view.accessibility.AccessibilityNodeInfo info =
+            android.view.accessibility.AccessibilityNodeInfo.obtain();
+        card.onInitializeAccessibilityNodeInfo(info);
+        for (android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction a : info.getActionList()) {
+            assertFalse("no keyboard action on a foot-only card",
+                a.getId() == com.termux.R.id.keyboard_pill_action_show
+                    || a.getId() == com.termux.R.id.keyboard_pill_action_hide);
+        }
+        assertFalse(card.performAccessibilityAction(com.termux.R.id.keyboard_pill_action_show, null));
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, card.getImportantForAccessibility());
+
+        card.setDrawnRows(24, BAND + 24, true);
+        assertTrue("the band is the card's again", card.onBand(BAND / 2f));
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, card.getImportantForAccessibility());
     }
 
     /** Review P2: the bar reserves the card's band only where the card can show. */
@@ -394,10 +488,10 @@ public class ControlBarRideViewTest {
 
         View card = bar.keyboardPeekView();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(0L, 0L,
-            android.view.MotionEvent.ACTION_DOWN, 100f, H - 8f, 0);
+            android.view.MotionEvent.ACTION_DOWN, 100f, BAND / 2f, 0);
         card.dispatchTouchEvent(down);
         card.dispatchTouchEvent(android.view.MotionEvent.obtain(0L, 40L,
-            android.view.MotionEvent.ACTION_UP, 100f, H - 8f, 0));
+            android.view.MotionEvent.ACTION_UP, 100f, BAND / 2f, 0));
         assertEquals("a tap brings it back", Arrays.asList(KeyboardHandle.Swipe.UP), swipes);
 
         // Up in its own card: nothing of the bar's stands for it.
