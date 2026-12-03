@@ -55,13 +55,15 @@ for arg in "$@"; do
     esac
 done
 
+gw() { if command -v gradle-slot >/dev/null; then gradle-slot -- "$@"; else ./gradlew "$@"; fi; }  # one Gradle slot (claude-setup)
+
 app_args=()
 for t in "${APP_CONTRACTS[@]}" "${patterns[@]}"; do app_args+=(--tests "$t"); done
 shared_args=()
 for t in "${SHARED_CONTRACTS[@]}"; do shared_args+=(--tests "$t"); done
 
 if [ "$regenerate" = 1 ]; then
-    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 ./gradlew -q :app:testDebugUnitTest \
+    REGENERATE_SETTINGS_CORPUS=1 REGENERATE_SETTINGS_REFERENCE=1 gw -q :app:testDebugUnitTest \
         --tests com.termux.app.settings.SettingsCorpusTest \
         --tests com.termux.app.settings.SettingsReferenceTest > /dev/null 2>&1
     echo "regenerated the settings corpus and reference (commit them)"
@@ -72,7 +74,7 @@ tasks=(:termux-shared:testDebugUnitTest "${shared_args[@]}" :app:testDebugUnitTe
 
 LOG=$ROOT/build/contract-tests.log
 mkdir -p "$ROOT/build"
-./gradlew --continue "${tasks[@]}" > "$LOG" 2>&1
+gw --continue "${tasks[@]}" > "$LOG" 2>&1
 code=$?
 
 python3 -I - "$ROOT" <<'PY'
