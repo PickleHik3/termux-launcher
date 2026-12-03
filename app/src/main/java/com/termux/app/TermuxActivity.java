@@ -41686,8 +41686,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.tiling.TilingWorkspace workspace = stack.workspace(number);
                 if (workspace == null) continue;
                 for (com.termux.app.tiling.TilingWindow window : workspace.windows())
-                    out.add(new Window(window.id(), paletteWindowTitle(window), number,
+                    out.add(new Window(window.id(), paletteWindowTitle(window, number), number,
                         window.id() == focused));
+            }
+            // The window in front leads, so a capped search lists it first.
+            for (int i = 1; i < out.size(); i++) {
+                if (out.get(i).focused) {
+                    out.add(0, out.remove(i));
+                    break;
+                }
             }
             return out;
         }
@@ -41742,19 +41749,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.terminal.CommandPaletteDoor.Front.OTHER;
     }
 
-    /** A window's name in the palette's jump rows: its own, a shell's title, else its kind's. */
+    /**
+     * A window's name in the palette's jump rows: its own; else its shell's title or its kind's,
+     * with its Workspace so that unnamed windows differ.
+     */
     @NonNull
-    private String paletteWindowTitle(@NonNull com.termux.app.tiling.TilingWindow window) {
+    private String paletteWindowTitle(@NonNull com.termux.app.tiling.TilingWindow window,
+                                      int workspace) {
         String name = window.name();
-        if ((name == null || name.isEmpty()) && window.kind() == com.termux.app.tiling.WindowKind.SHELL
-            && mTilingDesktop != null) name = mTilingDesktop.shellTitle(window.id());
         if (name != null && !name.isEmpty()) return name;
-        switch (window.kind()) {
-            case SHELL: return getString(R.string.palette_window_shell);
-            case DISPLAY: return getString(R.string.palette_window_display);
-            case LINUX_APP: return getString(R.string.palette_window_linux_app);
-            default: return getString(R.string.palette_window_assistant);
+        String title = window.kind() == com.termux.app.tiling.WindowKind.SHELL && mTilingDesktop != null
+            ? mTilingDesktop.shellTitle(window.id()) : null;
+        if (title == null || title.isEmpty()) {
+            switch (window.kind()) {
+                case SHELL: title = getString(R.string.palette_window_shell); break;
+                case DISPLAY: title = getString(R.string.palette_window_display); break;
+                case LINUX_APP: title = getString(R.string.palette_window_linux_app); break;
+                default: title = getString(R.string.palette_window_assistant);
+            }
         }
+        return getString(R.string.palette_window_in_workspace, title, workspace);
     }
 
     /**

@@ -280,6 +280,7 @@ public final class TerminalCommandPaletteController
     private final Map<String, Drawable> mRowIcons = new HashMap<>();
     /** The phone inside a contact row's call chip; white, so it reads on the glass. */
     @Nullable private Drawable mCallIcon;
+    @Nullable private Drawable mWindowIcon;
     /**
      * Stable id to the chord bound to that app. Built once per show() and again when a cold app
      * cache lands or a capture writes a new binding — never per keystroke, since resolving it walks
@@ -1404,6 +1405,7 @@ public final class TerminalCommandPaletteController
         List<CommandPaletteRanking.Candidate> candidates =
             CommandPaletteRanking.actionCandidates(mEntries, query.text);
         if (!query.actionsOnly) {
+            CommandPaletteRanking.markWindows(candidates);
             if (mContactsAccess) {
                 List<CommandPaletteContacts.Match> matches =
                     CommandPaletteContacts.filter(mContacts, query.text);
@@ -1434,7 +1436,9 @@ public final class TerminalCommandPaletteController
         }
         rows.add(CommandPaletteView.Row.entry(entry.title, description,
             entry.shortcutLabel(), entry.enabled,
-            entry.iconKey == null ? null : mRowIcons.get(entry.iconKey),
+            entry.iconKey != null ? mRowIcons.get(entry.iconKey)
+                : CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(entry.category)
+                    ? windowIcon() : null,
             // A contact row carries its call button; no other row has one, the allow row included.
             contact ? new CommandPaletteView.Row.Action(mCallIcon) : null));
         mRowEntries.add(entry);
@@ -1820,6 +1824,14 @@ public final class TerminalCommandPaletteController
     }
 
     /** The phone inside a contact row's call chip; white, so it reads on the glass. */
+    /** The glyph a window jump row wears, so it is not a blank tile. */
+    @Nullable
+    private Drawable windowIcon() {
+        if (mWindowIcon == null)
+            mWindowIcon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_ms_terminal);
+        return mWindowIcon;
+    }
+
     private void ensureCallIcon() {
         if (mCallIcon != null) return;
         mCallIcon = ContextCompat.getDrawable(mUiContext, R.drawable.ic_palette_dial);
