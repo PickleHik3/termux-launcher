@@ -48,6 +48,8 @@ import juloo.keyboard2.LayoutModifier;
 /** Activity-scoped controller for the embedded terminal keyboard. */
 public final class TermuxInAppKeyboard {
 
+    private static final String STATE_OWNER = "in_app_keyboard_owner";
+    private static final String STATE_AWAY = "in_app_keyboard_away";
     private static final String STATE_VISIBLE =
         "com.termux.app.terminal.inappkeyboard.VISIBLE";
     private static final String STATE_SELECTED_LAYOUT =
@@ -400,16 +402,24 @@ public final class TermuxInAppKeyboard {
                 mVisible = state.getBoolean(STATE_VISIBLE);
             else if (mEnabled)
                 mVisible = true;
-            // Who raised it outlives the instance too: the store holds it, and the bundle's
-            // visible state has the last word on up or down.
-            KeyboardOwner.Memory memory = mOwnerStore == null ? null : mOwnerStore.read();
-            boolean restoredUp = memory != null && mOwner.restore(memory);
-            if (mVisible && !restoredUp) {
-                // Up with nobody remembered (a field raised it, or nothing was written): the
-                // bundle's keyboard is a field's when the store says down, else yours.
-                mOwner.shown(memory == KeyboardOwner.Memory.DOWN ? ShowReason.FOCUS : ShowReason.FIRST_ENABLE, false);
-            } else if (!mVisible && restoredUp) {
-                mOwner.restore(KeyboardOwner.Memory.DOWN);
+            // Who raised it, and where it is away, ride the instance state as they were; the
+            // store is for a restart of the process only.
+            if (mEnabled && state.containsKey(STATE_OWNER)) {
+                int owner = state.getInt(STATE_OWNER, -1);
+                int away = state.getInt(STATE_AWAY, 0);
+                KeyboardOwner.Raiser[] raisers = KeyboardOwner.Raiser.values();
+                KeyboardOwner.Away[] aways = KeyboardOwner.Away.values();
+                KeyboardOwner.Away restoredAway = away >= 0 && away < aways.length
+                    ? aways[away] : KeyboardOwner.Away.NONE;
+                mOwner.restoreState(owner >= 0 && owner < raisers.length ? raisers[owner] : null,
+                    restoredAway);
+                // The drawer does not outlive a recreate: what its scroll put away is up again.
+                if (mOwner.away() == KeyboardOwner.Away.DRAWER) {
+                    mOwner.restoreState(mOwner.owner(), KeyboardOwner.Away.NONE);
+                    mVisible = true;
+                }
+            } else if (mEnabled && mVisible) {
+                mOwner.shown(ShowReason.FIRST_ENABLE, false);
             }
         } else if (mEnabled) {
             // A cold start brings back what the last run left (the keyboard model: a restart
@@ -509,6 +519,8 @@ public final class TermuxInAppKeyboard {
         if (out == null)
             return;
         out.putBoolean(STATE_VISIBLE, mVisible);
+        out.putInt(STATE_OWNER, mOwner.owner() == null ? -1 : mOwner.owner().ordinal());
+        out.putInt(STATE_AWAY, mOwner.away().ordinal());
         out.putString(STATE_SELECTED_LAYOUT, mSelectedLayoutId);
     }
 

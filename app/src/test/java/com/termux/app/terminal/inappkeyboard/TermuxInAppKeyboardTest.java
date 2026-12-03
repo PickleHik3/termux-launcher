@@ -265,46 +265,56 @@ public class TermuxInAppKeyboardTest {
     }
 
     @Test
-    public void aRecreateWithAFieldRaisedKeyboardUpKeepsItTheFieldsToLower() throws Exception {
+    public void aRecreateKeepsWhoRaisedTheKeyboardSoItsEndStillLowersIt() throws Exception {
         mPreferences.setInAppKeyboardEnabled(true);
         MemoryStore store = new MemoryStore();
         mController.setOwnerStore(store);
         mController.onCreate(null);
         mController.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
-        mController.onOwnerEvent(KeyboardOwner.Event.FIELD_FOCUSED,
-            TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.FOCUS);
+        mController.onOwnerEvent(KeyboardOwner.Event.ENTRY_OPENED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.FOCUS);
         assertTrue(mController.isVisible());
-        assertEquals(KeyboardOwner.Memory.DOWN, store.held);
         Bundle state = new Bundle();
         mController.onSaveInstanceState(state);
 
         TermuxInAppKeyboard again = recreated(store, state);
 
         assertTrue(again.isVisible());
-        assertEquals(KeyboardOwner.Raiser.FIELD, again.owner().owner());
-        assertEquals(KeyboardOwner.Do.HIDE, again.onOwnerEvent(KeyboardOwner.Event.FIELD_LEFT,
+        assertEquals(KeyboardOwner.Raiser.ENTRY, again.owner().owner());
+        assertEquals(KeyboardOwner.Do.HIDE, again.onOwnerEvent(KeyboardOwner.Event.ENTRY_CLOSED,
             TermuxInAppKeyboard.ShowReason.FOCUS, TermuxInAppKeyboard.HideReason.USER_EVENT));
         assertFalse(again.isVisible());
     }
 
     @Test
-    public void aRecreateWithTheKeyboardUpAndHomeRememberedAwayIsYoursAndUp() throws Exception {
+    public void aRecreateWithTheDrawerHavingScrolledYourKeyboardAwayBringsItBackUp() throws Exception {
         mPreferences.setInAppKeyboardEnabled(true);
+        MemoryStore store = new MemoryStore();
+        mController.setOwnerStore(store);
         mController.onCreate(null);
-        assertTrue(mController.isVisible());
+        mController.onOwnerEvent(KeyboardOwner.Event.TERMINAL_TAP,
+            TermuxInAppKeyboard.ShowReason.TERMINAL_TAP, TermuxInAppKeyboard.HideReason.USER_EVENT);
+        mController.onOwnerEvent(KeyboardOwner.Event.DRAWER_SCROLLED,
+            TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT);
+        assertFalse(mController.isVisible());
         Bundle state = new Bundle();
         mController.onSaveInstanceState(state);
-        MemoryStore store = new MemoryStore();
-        store.held = KeyboardOwner.Memory.UP_AWAY_HOME;
 
         TermuxInAppKeyboard again = recreated(store, state);
 
-        assertTrue(again.isVisible());
+        assertTrue("the drawer does not outlive the recreate", again.isVisible());
         assertEquals(KeyboardOwner.Raiser.USER, again.owner().owner());
         assertEquals(KeyboardOwner.Away.NONE, again.owner().away());
-        assertEquals("no stale away: Home's return has nothing to bring back", KeyboardOwner.Do.NOTHING,
-            again.onOwnerEvent(KeyboardOwner.Event.HOME_LEFT,
-                TermuxInAppKeyboard.ShowReason.RETURN, TermuxInAppKeyboard.HideReason.USER_EVENT));
+    }
+
+    @Test
+    public void aColdStartBringsBackOnlyAKeyboardYouRaised() throws Exception {
+        mPreferences.setInAppKeyboardEnabled(true);
+        MemoryStore store = new MemoryStore();
+        store.held = KeyboardOwner.Memory.DOWN;
+        assertFalse(recreated(store, null).isVisible());
+        store.held = KeyboardOwner.Memory.UP;
+        assertTrue(recreated(store, null).isVisible());
     }
 
     @Test

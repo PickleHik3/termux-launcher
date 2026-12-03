@@ -190,16 +190,13 @@ public final class KeyboardOwner {
         return up ? Do.HIDE : Do.NOTHING;
     }
 
+    /**
+     * A place puts the keyboard out of sight for now: whoever's it is, the owner stays, so the
+     * place's return brings it back unless its raiser ends meanwhile ({@link #end} forgets it).
+     */
     @NonNull
     private Do park(@NonNull Away place, boolean up) {
-        if (!up) return Do.NOTHING;
-        if (mOwner != Raiser.USER) {
-            // Raised by something else: it goes when that thing ends, so nothing is kept to give
-            // back; the keyboard just goes down.
-            mOwner = null;
-            mAway = Away.NONE;
-            return Do.HIDE;
-        }
+        if (!up || mOwner == null) return Do.NOTHING;
         mAway = place;
         return Do.HIDE;
     }
@@ -305,5 +302,14 @@ public final class KeyboardOwner {
                 mAway = Away.NONE;
                 return false;
         }
+    }
+
+    /**
+     * Takes back exactly what {@link #owner()} and {@link #away()} were before a recreate of the
+     * same process (the instance state), null for none.
+     */
+    public void restoreState(@Nullable Raiser owner, @NonNull Away away) {
+        mOwner = owner;
+        mAway = owner == null ? Away.NONE : away;
     }
 }

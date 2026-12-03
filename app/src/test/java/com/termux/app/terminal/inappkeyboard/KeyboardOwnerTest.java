@@ -250,22 +250,35 @@ public class KeyboardOwnerTest {
 
     // ---- Review round 2 -----------------------------------------------------------------------
 
-    @Test public void theDrawerParksOnlyAKeyboardYouRaised() {
+    @Test public void aPlaceParksAnyKeyboardAndItsRaiserEndingWhileParkedDropsIt() {
         for (Event raise : new Event[] {Event.FIELD_FOCUSED, Event.ENTRY_OPENED, Event.DRAWER_SEARCH_OPENED}) {
             Board b = new Board();
             b.on(raise);
             assertEquals(raise.name(), Do.HIDE, b.on(Event.DRAWER_SCROLLED));
             assertFalse(raise.name(), b.up);
-            assertNull(raise.name(), b.owner.owner());
-            assertEquals(raise.name(), Away.NONE, b.owner.away());
-            assertEquals(raise.name() + ": nothing comes back", Do.NOTHING, b.on(Event.DRAWER_CLOSED));
-            assertFalse(raise.name(), b.up);
+            assertEquals(raise.name() + ": still its owner", Away.DRAWER, b.owner.away());
+            assertEquals(raise.name() + ": back with the drawer", Do.SHOW, b.on(Event.DRAWER_CLOSED));
+            assertTrue(raise.name(), b.up);
         }
-        Board home = new Board();
-        home.on(Event.FIELD_FOCUSED);
-        assertEquals(Do.HIDE, home.on(Event.HOME_ARRIVED));
-        assertEquals("a field's keyboard is not kept for Home", Do.NOTHING, home.on(Event.HOME_LEFT));
-        assertFalse(home.up);
+        Event[][] ends = {
+            {Event.FIELD_FOCUSED, Event.FIELD_LEFT}, {Event.ENTRY_OPENED, Event.ENTRY_CLOSED},
+            {Event.DRAWER_SEARCH_OPENED, Event.DRAWER_SEARCH_ENDED}};
+        for (Event[] row : ends) {
+            Board home = new Board();
+            home.on(row[0]);
+            assertEquals(Do.HIDE, home.on(Event.HOME_ARRIVED));
+            assertEquals(Do.NOTHING, home.on(row[1]));
+            assertEquals(row[1].name() + " while parked: nothing returns", Do.NOTHING, home.on(Event.HOME_LEFT));
+            assertFalse(row[1].name(), home.up);
+        }
+    }
+
+    @Test public void aVisibleKeyboardWithNobodyOwningItIsNotParked() {
+        Board b = new Board();
+        b.up = true;
+        assertEquals(Do.NOTHING, b.on(Event.HOME_ARRIVED));
+        assertEquals(Do.NOTHING, b.on(Event.DRAWER_SCROLLED));
+        assertTrue(b.up);
     }
 
     @Test public void aKeyboardAnEntryRaisedIsDownAfterARestart() {
