@@ -1,5 +1,9 @@
 # 02 Face view and its motion rules
 
+**Amended 12-03 (the bot, `10`):** on the page, `FaceView` (hero, header mini, status-row mini) is
+replaced by the bot. The `FaceDirector` stays for the control bar mark only and is never active,
+so rule 4's idle blinks and glances no longer run. The bot's own rest and motion rules are in `10`.
+
 ## Classes (package `com.termux.app.assistant.face`)
 
 - `FaceView extends View`. Draws the two channel arrays as round dots, dot to gap 10:3. Off colour:
