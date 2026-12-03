@@ -288,10 +288,8 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
         mApplying = true;
         screen.setReady(false);
         Context app = getApplicationContext();
-        WallFraming framing = new WallFraming();
-        framing.reset(mFraming.photoWidth(), mFraming.photoHeight(), request.screenWidth,
-            request.screenHeight, request.reachLeft, request.reachRight);
-        framing.set(mFraming.homeLeft(), mFraming.homeTop(), mFraming.unit());
+        WallFraming framing = mFraming.snapshot(request.screenWidth, request.screenHeight,
+            request.reachLeft, request.reachRight, request.openOnCover);
         WORKER.execute(() -> {
             File copy = WallpaperFramingPictures.sourceCopy(app);
             boolean ok = request.keepWhole

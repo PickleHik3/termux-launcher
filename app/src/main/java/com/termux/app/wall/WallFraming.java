@@ -97,6 +97,21 @@ public final class WallFraming {
     }
 
     /**
+     * A copy of this framing for Apply to store, opened the way the preview opened
+     * ({@code openOnCover}: a video holds no reserved reach) so the stored home view is exactly the
+     * one the preview showed.
+     */
+    @NonNull
+    public WallFraming snapshot(int screenWidth, int screenHeight, float standardLeftScreens,
+                                float standardRightScreens, boolean openOnCover) {
+        WallFraming copy = new WallFraming();
+        copy.reset(mPhotoWidth, mPhotoHeight, screenWidth, screenHeight, standardLeftScreens,
+            standardRightScreens, openOnCover);
+        copy.set(mHomeLeft, mHomeTop, mUnit);
+        return copy;
+    }
+
+    /**
      * True while the framing is the centre cover a video opened on and has not been moved or
      * zoomed: it gives no reach, and Apply has nothing to store (the video keeps its fit).
      */

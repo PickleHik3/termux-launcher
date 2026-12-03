@@ -322,4 +322,22 @@ public class WallFramingTest {
         assertTrue(!f.reachHeld());
         assertEquals(SW / 2, f.reachPx(WallCanvas.RIGHT));
     }
+
+    @Test
+    public void applyPreservesPreviewCrop() {
+        // A video's preview opens on the centre cover and holds no reserved reach; Apply stores
+        // that crop exactly, after a sideways pan at the least zoom.
+        WallFraming preview = new WallFraming();
+        preview.reset(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, true);
+        preview.set(preview.homeLeft() + 400f, preview.homeTop(), preview.unit());
+        WallFraming stored = preview.snapshot(SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT, true);
+        assertEquals(preview.homeLeft(), stored.homeLeft(), EPS);
+        assertEquals(preview.homeTop(), stored.homeTop(), EPS);
+        assertEquals(preview.unit(), stored.unit(), EPS);
+        // The plain photo snapshot reserves the reach below and moves the crop: the old Apply.
+        WallFraming plain = new WallFraming();
+        plain.reset(3600, 2400, SW, SH, 0f, WallCanvas.STANDARD_REACH_RIGHT);
+        plain.set(preview.homeLeft(), preview.homeTop(), preview.unit());
+        assertTrue(Math.abs(plain.unit() - preview.unit()) > EPS);
+    }
 }
