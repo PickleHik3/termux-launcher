@@ -29,7 +29,7 @@ small gap.
    the bar's right inner edge. The focus colour on the focused window, dim on the others.
 5. **Drag the pill: the window comes up at once.** No hold; past the touch slop it is carried. On a
    tab group the pill carries the whole group.
-6. **Tap the pill: four buttons.** The pill grows into four glass buttons, 26 dp, floating just
+6. **Tap the pill: four buttons.** The pill grows into four glass buttons, 30 dp, floating just
    under the bar, right-aligned under the pill: minimise, maximise, float, close. Maximise is
    today's Maximised (the window fills the Workspace; the bar and dock stay). Nothing else: the
    chevron and the window card are gone from the pill. The buttons close on a tap anywhere else,

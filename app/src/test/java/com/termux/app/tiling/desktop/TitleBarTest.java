@@ -83,7 +83,7 @@ public class TitleBarTest {
         assertEquals(pill.right, buttons.right, 0f);
         assertEquals(bar.bottom + TitleBar.FLOAT_GAP_DP * D, buttons.top, 0f);
         assertEquals(TitleBar.BUTTON_DP * D, buttons.height(), 0f);
-        assertEquals(4 * 26f * D + 3 * TitleBar.BUTTON_GAP_DP * D, buttons.width(), 0.001f);
+        assertEquals(4 * 30f * D + 3 * TitleBar.BUTTON_GAP_DP * D, buttons.width(), 0.001f);
     }
 
     @Test public void atTheBottomTheButtonsFloatAboveTheBar() {
