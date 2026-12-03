@@ -146,6 +146,14 @@ public final class SurfaceLongPress {
         default int dockFrameTopSlackPx() {
             return 0;
         }
+
+        /**
+         * Adds to {@code out} the screen boxes of the keyboard's grab handles shown now (the
+         * docked grip's touch area, {@link SurfaceLongPressRoute#gripBox}; the Floating card's
+         * handle row): a press there is the handle's, and its long press opens the handle's popup.
+         */
+        default void keyboardHandleBoxes(@NonNull List<Box> out) {
+        }
     }
 
     /** The surfaces each target is made of, in the route's priority order. */
@@ -239,11 +247,14 @@ public final class SurfaceLongPress {
         List<Zone> zones = zones();
         if (zones.isEmpty()) return;
         List<Box> owners = new ArrayList<>(2);
+        // A press on the keyboard's handle is the handle's: its own long press opens its popup.
+        List<Box> handles = new ArrayList<>(2);
+        mHost.keyboardHandleBoxes(handles);
         // Only the zone under the finger is walked for children that keep a long-press.
-        Answer probe = SurfaceLongPressRoute.route(x, y, zones, Collections.emptyList());
+        Answer probe = SurfaceLongPressRoute.route(x, y, zones, Collections.emptyList(), handles);
         if (probe.zone == null) return;
         collectOwners(viewOf(probe.zone), x, y, owners);
-        Answer answer = SurfaceLongPressRoute.route(x, y, zones, owners);
+        Answer answer = SurfaceLongPressRoute.route(x, y, zones, owners, handles);
         if (!answer.opensPopup()) return;
         mArmed = answer.zone;
         mDownX = x;
