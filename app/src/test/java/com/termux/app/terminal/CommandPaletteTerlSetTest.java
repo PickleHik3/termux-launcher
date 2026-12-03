@@ -3,7 +3,6 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -27,7 +26,9 @@ import org.robolectric.annotation.Config;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The rows the palette leads with from the Terl control bar's search (#435, Terl decisions
@@ -60,99 +61,122 @@ public class CommandPaletteTerlSetTest {
         return new LauncherAppEntry(LauncherEntries.assistant(), "Assistant", null);
     }
 
-    private static List<String> labels(List<CommandPaletteTerlSet.Row> rows) {
+    private static final Map<String, Double> NO_USAGE = Collections.emptyMap();
+    private static final Map<String, CommandPaletteQueryMemory.Remembered> NO_MEMORY =
+        Collections.emptyMap();
+    private static final CommandPaletteTerlSet.WindowOpen NONE_OPEN = (target, entry) -> false;
+
+    private static CommandPaletteFilter.Entry action(String tool, String title) {
+        return new CommandPaletteFilter.Entry(tool, title, "", "pane",
+            Collections.<String>emptyList(), true, null, false, LauncherToolRegistry.ToolRisk.LOW);
+    }
+
+    private static CommandPaletteFilter.Entry contact(String name) {
+        return new CommandPaletteFilter.Entry(LauncherToolRegistry.TOOL_CONTACT_OPEN, name, "",
+            TerminalCommandPalette.CATEGORY_CONTACTS, Collections.<String>emptyList(), true, null,
+            false, LauncherToolRegistry.ToolRisk.LOW, null);
+    }
+
+    private static List<CommandPaletteRanking.Candidate> others(String query,
+                                                                CommandPaletteFilter.Entry... entries) {
+        List<CommandPaletteRanking.Candidate> out = new ArrayList<>();
+        for (CommandPaletteFilter.Entry entry : entries) {
+            out.add(new CommandPaletteRanking.Candidate(entry,
+                TerminalCommandPalette.CATEGORY_CONTACTS.equals(entry.category)
+                    ? CommandPaletteRanking.Source.CONTACT : CommandPaletteRanking.Source.ACTION,
+                CommandPaletteFilter.score(entry, query)));
+        }
+        return out;
+    }
+
+    private static List<CommandPaletteFilter.Entry> found(List<LauncherAppEntry> apps, String query,
+                                                          boolean editLook,
+                                                          List<CommandPaletteRanking.Candidate> others,
+                                                          Map<String, Double> appUsage,
+                                                          Map<String, Double> rowUsage, int limit) {
+        return CommandPaletteTerlSet.rankSearch(RuntimeEnvironment.getApplication(), apps, query,
+            editLook, others, appUsage, rowUsage, NO_MEMORY, NONE_OPEN,
+            Collections.<String, String>emptyMap(), limit, new HashMap<String, LauncherAppEntry>());
+    }
+
+    private static List<String> search(List<LauncherAppEntry> apps, String query, boolean editLook,
+                                       List<CommandPaletteRanking.Candidate> others,
+                                       Map<String, Double> appUsage, Map<String, Double> rowUsage,
+                                       int limit) {
         List<String> out = new ArrayList<>();
-        for (CommandPaletteTerlSet.Row row : rows)
-            out.add(row.section == CommandPaletteTerlSet.Section.EDIT_LOOK ? "<edit>"
-                : row.entry == null ? "<all>" : row.entry.label);
+        for (CommandPaletteFilter.Entry entry
+            : found(apps, query, editLook, others, appUsage, rowUsage, limit)) out.add(entry.title);
         return out;
     }
 
     @Test
-    public void nothingTypedListsAllAppsThenTerminalAndAssistantThenLinuxThenAndroid() {
-        List<LauncherAppEntry> catalogue = Arrays.asList(android("Maps"), linux("Gimp"), assistant(),
-            display(), terminal(), android("Clock"), linux("Firefox"));
-        List<CommandPaletteTerlSet.Row> rows = CommandPaletteTerlSet.arrange(catalogue, "", true, NO_LIMIT);
-        assertEquals(Arrays.asList("<all>", "Terminal", "Assistant", "Gimp", "Display", "Firefox",
-            "Maps", "Clock"), labels(rows));
-        assertEquals(CommandPaletteTerlSet.Section.ALL_APPS, rows.get(0).section);
-        assertEquals(CommandPaletteTerlSet.Section.TERMINAL, rows.get(2).section);
-        assertEquals(CommandPaletteTerlSet.Section.LINUX, rows.get(3).section);
-        assertEquals(CommandPaletteTerlSet.Section.ANDROID, rows.get(6).section);
-        assertFalse("All apps carries no header", CommandPaletteTerlSet.Section.ALL_APPS.headed);
-        assertTrue(CommandPaletteTerlSet.Section.TERMINAL.headed);
-    }
-
-    @Test
-    public void typingFiltersAllThreeAndDropsAllApps() {
-        List<LauncherAppEntry> catalogue = Arrays.asList(android("Terminus"), linux("Terminator"),
-            terminal(), android("Maps"), linux("Gimp"));
-        List<String> labels = labels(CommandPaletteTerlSet.arrange(catalogue, "term", true, NO_LIMIT));
-        assertEquals("Terminal", labels.get(0));
-        assertTrue(labels.contains("Terminator"));
-        assertTrue(labels.contains("Terminus"));
-        assertFalse(labels.contains("Maps"));
-        assertFalse(labels.contains("<all>"));
-        assertTrue("Linux apps before Android apps",
-            labels.indexOf("Terminator") < labels.indexOf("Terminus"));
-    }
-
-    @Test
-    public void aSectionHoldsAtMostTheLimitAndTerminalAlwaysShows() {
-        List<LauncherAppEntry> catalogue = Arrays.asList(terminal(), android("A1"), android("A2"),
-            android("A3"), linux("L1"), linux("L2"), linux("L3"));
-        assertEquals(Arrays.asList("<all>", "Terminal", "L1", "L2", "A1", "A2"),
-            labels(CommandPaletteTerlSet.arrange(catalogue, "", false, 2)));
-    }
-
-    @Test
-    public void aSectionWithNoMatchIsAbsent() {
-        List<LauncherAppEntry> catalogue = Arrays.asList(android("Maps"), terminal(), linux("Gimp"));
-        List<CommandPaletteTerlSet.Row> rows = CommandPaletteTerlSet.arrange(catalogue, "maps", true, NO_LIMIT);
-        assertEquals(Collections.singletonList("Maps"), labels(rows));
-        assertEquals(CommandPaletteTerlSet.Section.ANDROID, rows.get(0).section);
-    }
-
-    @Test
-    public void editAndAppearanceOfferEditLookFirst() {
-        List<LauncherAppEntry> catalogue = Arrays.asList(android("Editor"), terminal());
-        for (String typed : new String[] {"edit", "Edit ", "appearance", "appear", "ed"}) {
-            List<CommandPaletteTerlSet.Row> rows = CommandPaletteTerlSet.arrange(catalogue, typed, true, NO_LIMIT);
-            assertEquals(typed, CommandPaletteTerlSet.Section.EDIT_LOOK, rows.get(0).section);
-            assertNull(rows.get(0).entry);
+    public void aTypedQueryIsOneListOfAppsActionsAndContactsWithNoHeaders() {
+        List<LauncherAppEntry> catalogue = Arrays.asList(android("Maps"), linux("Mapper"), terminal());
+        List<CommandPaletteFilter.Entry> rows = found(catalogue, "map", false,
+            others("map", action("pane.map", "Map pane"), contact("Mapleton")),
+            NO_USAGE, NO_USAGE, NO_LIMIT);
+        List<String> titles = new ArrayList<>();
+        for (CommandPaletteFilter.Entry entry : rows) {
+            assertNotNull("a row, never a header", entry.toolName);
+            titles.add(entry.title);
         }
-        assertEquals(Collections.singletonList("Editor"),
-            labels(CommandPaletteTerlSet.arrange(catalogue, "edit", false, NO_LIMIT)));
+        assertTrue(titles.containsAll(Arrays.asList("Maps", "Mapper", "Map pane", "Mapleton")));
+        assertFalse("only matches are listed", titles.contains("Terminal"));
+    }
+
+    @Test
+    public void matchLevelThenUsageAndAMoreUsedWeakerMatchNeverJumpsAStrongerOne() {
+        LauncherAppEntry maps = android("Maps");
+        LauncherAppEntry atlasMapper = android("Atlas Mapper");
+        LauncherAppEntry geoMaps = android("Geo Maps");
+        List<LauncherAppEntry> catalogue = Arrays.asList(atlasMapper, geoMaps, maps);
+        assertEquals("Maps", search(catalogue, "maps", false, new ArrayList<>(), NO_USAGE, NO_USAGE,
+            NO_LIMIT).get(0));
+        // Heavy use of the weaker matches does not lift them above the exact one.
+        Map<String, Double> appUsage = new HashMap<>();
+        appUsage.put(geoMaps.appRef.stableId(), 50.0);
+        appUsage.put(atlasMapper.appRef.stableId(), 90.0);
+        assertEquals("Maps", search(catalogue, "maps", false, new ArrayList<>(), appUsage, NO_USAGE,
+            NO_LIMIT).get(0));
+        // Within one level the more used app leads.
+        LauncherAppEntry mapsOne = android("Maps One");
+        LauncherAppEntry mapsTwo = android("Maps Two");
+        Map<String, Double> used = Collections.singletonMap(mapsTwo.appRef.stableId(), 4.0);
+        assertEquals("Maps Two", search(Arrays.asList(mapsOne, mapsTwo), "maps", false,
+            new ArrayList<>(), used, NO_USAGE, NO_LIMIT).get(0));
+        // An action's palette runs count the same way against an equal match; row 0 is what
+        // Enter runs.
+        CommandPaletteFilter.Entry pane = action("pane.maps", "Maps pane");
+        List<CommandPaletteFilter.Entry> mixed = found(Collections.singletonList(android("Maps Go")),
+            "maps", false, others("maps", pane), NO_USAGE,
+            Collections.singletonMap(CommandPaletteActionStats.keyFor(pane), 3.0), NO_LIMIT);
+        assertEquals("Maps pane", mixed.get(0).title);
+    }
+
+    @Test
+    public void theTotalCapHoldsAcrossKindsAndAppearanceLeadsWithinIt() {
+        List<LauncherAppEntry> catalogue = Arrays.asList(android("Edit1"), android("Edit2"),
+            linux("Edit3"), android("Edit4"));
+        assertEquals(3, search(catalogue, "edit", false,
+            others("edit", action("a.edit", "Edit action")), NO_USAGE, NO_USAGE, 3).size());
+        List<CommandPaletteFilter.Entry> withLook = found(catalogue, "edit", true,
+            new ArrayList<>(), NO_USAGE, NO_USAGE, 3);
+        assertEquals(3, withLook.size());
+        assertEquals(CommandPaletteTerlSet.TOOL_EDIT_LOOK, withLook.get(0).toolName);
+    }
+
+    @Test
+    public void nothingMatchingListsNothingAndAppearanceIsOfferedOnlyWhenAsked() {
+        List<LauncherAppEntry> catalogue = Arrays.asList(android("Maps"), terminal());
+        assertTrue(search(catalogue, "zzzz", true, new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT)
+            .isEmpty());
+        assertEquals(2, search(Collections.singletonList(android("Editor")), "edit", true,
+            new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT).size());
+        assertEquals(1, search(Collections.singletonList(android("Editor")), "edit", false,
+            new ArrayList<>(), NO_USAGE, NO_USAGE, NO_LIMIT).size());
         assertFalse(CommandPaletteTerlSet.offersEditLook("e"));
         assertFalse(CommandPaletteTerlSet.offersEditLook("editor"));
         assertFalse(CommandPaletteTerlSet.offersEditLook("maps"));
-    }
-
-    /** Review P2: a section keeps the palette's learned order; a query's past pick comes first. */
-    @Test
-    public void aSectionPutsWhatAQueryWasPickedForFirst() {
-        Context context = RuntimeEnvironment.getApplication();
-        LauncherAppEntry maps = android("Maps");
-        LauncherAppEntry mapsGo = android("Maps Go");
-        List<LauncherAppEntry> catalogue = Arrays.asList(terminal(), maps, mapsGo, android("Clock"));
-        java.util.Map<String, Double> none = Collections.emptyMap();
-
-        List<LauncherAppEntry> fresh = CommandPaletteTerlSet.rankApps(context, catalogue, "map",
-            none, none, Collections.<String, CommandPaletteQueryMemory.Remembered>emptyMap());
-        assertEquals("the shorter name first while nothing is learned", maps, fresh.get(0));
-
-        String pickedKey = CommandPaletteActionStats.keyFor(CommandPaletteTerlSet.entryFor(context,
-            row(CommandPaletteTerlSet.Section.ANDROID, mapsGo), "", Collections.emptyMap()));
-        List<LauncherAppEntry> learned = CommandPaletteTerlSet.rankApps(context, catalogue, "map",
-            none, none, Collections.singletonMap(pickedKey,
-                new CommandPaletteQueryMemory.Remembered(3.0, 1000L)));
-        assertEquals(mapsGo, learned.get(0));
-        List<CommandPaletteTerlSet.Row> rows =
-            CommandPaletteTerlSet.arrangeInOrder(learned, "map", true, NO_LIMIT);
-        assertEquals(Arrays.asList("Maps Go", "Maps"), labels(rows));
-        assertEquals("nothing typed keeps the caller's order", catalogue,
-            CommandPaletteTerlSet.rankApps(context, catalogue, " ", none, none,
-                Collections.<String, CommandPaletteQueryMemory.Remembered>emptyMap()));
     }
 
     /** The right-side words: Open the drawer, New window, Open; a plain launch says nothing. */
