@@ -517,6 +517,8 @@ public final class ControlBarView extends View {
     private float mValueTextPx;
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
+    /** What the grid's readings span has room for ({@link ReadingFit}); everything on the fixed rows. */
+    private final ReadingFit mReadingFit = new ReadingFit();
     @NonNull private String mWeatherMeasured = "";
     /**
      * The reading pill's row length its cell was last placed with, px; NaN until placed. The one
@@ -1579,7 +1581,16 @@ public final class ControlBarView extends View {
                 break;
             case READINGS: {
                 mReadingLineRoomPx = room;
-                mValuesShown = valuesFitIn(room);
+                // The span is the readings' whole room: what does not fit it whole gives way (ReadingFit).
+                boolean wantValues = valuesWantedIn();
+                if (wantValues) mValueTextPx = valueTextWidth();
+                float density = dp(1f);
+                mReadingFit.decide(room, density, ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx),
+                    wantValues ? ReadingDetail.valuePx(true, density, mValueTextPx) : 0f,
+                    dp(ReadingPill.END_PAD_DP), mGlyphs == null || mGlyphs.cpuOn(),
+                    mGlyphs == null || mGlyphs.ramOn(), mGlyphs == null || mGlyphs.batteryOn());
+                mReadingDrawer.setFit(mReadingFit.cpu, mReadingFit.ram, mReadingFit.battery);
+                mValuesShown = wantValues && mReadingFit.values;
                 mReadingDrawer.setValuePx(valuePx());
                 if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
                 mReadingPlacedPx = readingRowLength(mReadingValue);
@@ -2111,18 +2122,9 @@ public final class ControlBarView extends View {
         return ReadingDetail.valuePx(mValuesShown, dp(1f), mValueTextPx);
     }
 
-    /** {@link #valuesFit} for a reading alone in {@code roomPx} along a row (a grid's span). */
-    private boolean valuesFitIn(float roomPx) {
-        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()
-            || mReadingDrawer.calm()) return false;
-        mValueTextPx = valueTextWidth();
-        float density = dp(1f);
-        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
-        float pill = ReadingSpread.pillWidthPx(design, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), 1f, dp(ReadingPill.END_PAD_DP),
-            ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
-        return ReadingDetail.showValues(true, false, pill,
-            ReadingDetail.roomPx(roomPx, 0f, 0f, 1, dp(INNER_GAP_DP)));
+    /** Whether values are wanted and could stand along a grid span's row (the span's room decides in {@link ReadingFit}). */
+    private boolean valuesWantedIn() {
+        return mValuesWanted && !mKit.form.isRail() && mReadingShown && glyphsShown() && !mReadingDrawer.calm();
     }
 
     /**
@@ -3051,6 +3053,8 @@ public final class ControlBarView extends View {
             }
         }
         updateCapsuleRadii();
+        mReadingFit.reset();
+        mReadingDrawer.setFit(true, true, true);
         // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
         mValuesShown = valuesFit(rows, lines, mReadingLineRoomPx > 0f ? mReadingLineRoomPx
             : width - 2f * side);
@@ -3412,8 +3416,15 @@ public final class ControlBarView extends View {
     private float readingPillWidthPx(float designPx, float t) {
         float density = dp(1f);
         return ReadingSpread.pillWidthPx(designPx, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
-            valuePx(), mGlyphs);
+            ReadingGlyphLayout.weatherWidthPx(density, fitWeatherPx()), t, dp(ReadingPill.END_PAD_DP),
+            valuePx(), mGlyphs == null || (mGlyphs.cpuOn() && mReadingFit.cpu),
+            mGlyphs == null || (mGlyphs.ramOn() && mReadingFit.ram),
+            mGlyphs == null || (mGlyphs.batteryOn() && mReadingFit.battery));
+    }
+
+    /** The weather text's width as the placed span shows it: 0 when the span has no room for it. */
+    private float fitWeatherPx() {
+        return mReadingFit.weather ? mWeatherTextPx : 0f;
     }
 
     /**
@@ -3852,7 +3863,7 @@ public final class ControlBarView extends View {
             mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
                 mPillChrome, mPillLitInk);
         }
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, fitWeatherPx(), mReading,
             readingRestT());
     }
 

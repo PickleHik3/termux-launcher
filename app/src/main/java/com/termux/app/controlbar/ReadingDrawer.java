@@ -140,6 +140,20 @@ final class ReadingDrawer {
         mCalmValues = values;
     }
 
+    /**
+     * Which readings a grid span has room for ({@link ReadingFit}); all of them on the fixed rows.
+     * Not applied to the Calm line.
+     */
+    void setFit(boolean cpu, boolean ram, boolean battery) {
+        mFitCpu = cpu;
+        mFitRam = ram;
+        mFitBattery = battery;
+    }
+
+    private boolean mFitCpu = true;
+    private boolean mFitRam = true;
+    private boolean mFitBattery = true;
+
     boolean calm() {
         return mCalm;
     }
@@ -283,9 +297,9 @@ final class ReadingDrawer {
         boolean rail = mKit.form.isRail();
         float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
         float valuePx = rail ? 0f : mValuePx;
-        boolean cpuOn = glyphs.cpuOn();
-        boolean ramOn = glyphs.ramOn();
-        boolean batteryOn = glyphs.batteryOn();
+        boolean cpuOn = glyphs.cpuOn() && mFitCpu;
+        boolean ramOn = glyphs.ramOn() && mFitRam;
+        boolean batteryOn = glyphs.batteryOn() && mFitBattery;
         // Along a row a reading switched off takes no room; down the rail its place stays empty.
         ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT, valuePx, cpuOn, ramOn, batteryOn);
         float lineWidth = rail ? glyphsWidth : mSpread[ReadingSpread.LINE_WIDTH];
