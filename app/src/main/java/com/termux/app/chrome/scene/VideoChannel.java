@@ -63,6 +63,8 @@ final class VideoChannel implements SceneChannel {
      */
     @Nullable private float[] mHome;
     private volatile float mPan;
+    /** Terl's stack pan down, in screen heights ({@link #setPanDown}). */
+    private volatile float mPanDown;
     @NonNull private final float[] mWindow = new float[4];
     /** The container's rotation in degrees (video only), and the frame's own size as decoded. */
     private int mRotation;
@@ -334,11 +336,16 @@ final class VideoChannel implements SceneChannel {
         mPan = screens;
     }
 
+    /** The stack's pan down, in screen heights from Home's view; takes effect at the next draw. */
+    void setPanDown(float screens) {
+        mPanDown = screens;
+    }
+
     @Override
     public boolean transform(@NonNull float[] out16, int targetW, int targetH) {
         float[] home = mHome;
         if (home != null && mWidth > 0 && mHeight > 0) {
-            WallVideo.windowInto(home, mPan, mWindow);
+            WallVideo.windowInto(home, mPan, mPanDown, mWindow);
             // A landscape layer keeps the centre cover of the whole frame: no parallax there.
             if (WallVideo.fitsTarget(mWindow, mWidth, mHeight, targetW, targetH)) {
                 WallVideo.coverWithin(mWindow, mWidth, mHeight, targetW, targetH);

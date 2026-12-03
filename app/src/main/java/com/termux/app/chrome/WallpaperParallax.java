@@ -13,20 +13,38 @@ package com.termux.app.chrome;
  * surface at screen x samples the frame at x + offset. Zero while nothing pans — a still wallpaper,
  * landscape, reduce motion, the switch off — which leaves every surface drawing exactly as it did
  * before the wallpaper could move.</p>
+ *
+ * <p>Under Terl the stack moves the picture down as well ({@code WallCanvas#stackPanPx}): the
+ * offset's y is how far below the home view the screen's top edge lies, and a surface at screen y
+ * samples the frame at y + that. Every reader takes both, so the glass on a Workspace stays on
+ * the picture behind it as the stack slides.</p>
  */
 public final class WallpaperParallax {
 
     private float mOffsetPx;
+    private float mOffsetYPx;
 
     /** How far into the frame the screen's left edge lies, in px. */
     public float offsetPx() {
         return mOffsetPx;
     }
 
+    /** How far below the home view the screen's top edge lies, in px: Terl's stack pan. */
+    public float offsetYPx() {
+        return mOffsetYPx;
+    }
+
     /** Sets the offset; true when it actually moved, which is when the readers need a redraw. */
     public boolean setOffsetPx(float offsetPx) {
         if (mOffsetPx == offsetPx) return false;
         mOffsetPx = offsetPx;
+        return true;
+    }
+
+    /** Sets the offset's y; true when it actually moved, which is when the readers need a redraw. */
+    public boolean setOffsetYPx(float offsetYPx) {
+        if (mOffsetYPx == offsetYPx) return false;
+        mOffsetYPx = offsetYPx;
         return true;
     }
 }

@@ -168,6 +168,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     @NonNull private final SlabAim mSlabAim = new SlabAim(this);
     /** The parallax the matrix was last aimed for, in px. */
     private float mLastParallax;
+    private float mLastParallaxY;
     /** The shader the aim was last written for; a rebind of the paint needs its own matrix. */
     @Nullable private BitmapShader mLastAimShader;
     /** Fancier Glass, or null for the plain draw. */
@@ -1182,7 +1183,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     /** The frame through the frost and even-out filter, aimed as the plain draw aims it. */
     private void drawFramePlain(@NonNull Canvas canvas, int width, int height,
                                 @Nullable Bitmap frame, @Nullable Rect frameRect,
-                                float parallaxPx) {
+                                float parallaxPx, float parallaxYPx) {
         if (frame == null) return;
         // A HARDWARE frame is drawn from its small software copy, scaled back up to the frame.
         Bitmap readable = com.termux.app.chrome.HardwareFrame.readable(frame);
@@ -1192,7 +1193,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             mSoftShaderFrame = readable;
         }
         GlassAnchor.place(this, mPlacement);
-        mAim.set(mPlacement.toScreen, frameRect, frame.getWidth(), frame.getHeight(), parallaxPx);
+        mAim.set(mPlacement.toScreen, frameRect, frame.getWidth(), frame.getHeight(), parallaxPx,
+            parallaxYPx);
         mAim.shaderMatrix(mSoftMatrix);
         if (readable != frame) {
             mSoftMatrix.preScale(frame.getWidth() / (float) readable.getWidth(),
@@ -1332,10 +1334,11 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         // live frame, else the stored frame.
         GlassSource source = mSource;
         float storedParallax = mParallax == null ? 0f : mParallax.offsetPx();
+        float storedParallaxY = mParallax == null ? 0f : mParallax.offsetYPx();
         boolean liveShown = mCornerMaskRadiusPx <= 0f && showsLive()
             && canvas instanceof android.graphics.RecordingCanvas;
         int kind = source.select(liveShown, liveFrame, mFrame, mFrameShader, mFrameRect,
-            storedParallax);
+            storedParallax, storedParallaxY);
         // The live frame is a hardware bitmap, which a software canvas refuses outright.
         if (kind == GlassSource.SCENE && skipsFrame(true, canvas.isHardwareAccelerated())) {
             // Only the frame sits out: the tint, veil, grain and rim still go over the ground the
@@ -1344,7 +1347,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             if (mFrame != null && !mFrame.isRecycled() && mFrameShader != null
                     && drawsSceneFramePlain(true, false, mCornerMaskRadiusPx > 0f,
                         com.termux.app.chrome.HardwareFrame.readable(liveFrame.bitmap) != null)) {
-                drawFramePlain(canvas, width, height, liveFrame.bitmap, LiveSceneFrame.rect(), 0f);
+                drawFramePlain(canvas, width, height, liveFrame.bitmap, LiveSceneFrame.rect(), 0f, 0f);
             }
             drawDressing(canvas, width, height, false);
             canvas.restoreToCount(save);
@@ -1357,7 +1360,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         if (kind == GlassSource.LIVE && !live) {
             // The phone refused the live effect: the frame this slab holds instead. A second
             // select, with liveShown false, overwrites the first one's kind and fields.
-            kind = source.select(false, liveFrame, mFrame, mFrameShader, mFrameRect, storedParallax);
+            kind = source.select(false, liveFrame, mFrame, mFrameShader, mFrameRect, storedParallax,
+                storedParallaxY);
         }
         if (com.termux.app.chrome.MotionLog.enabled) diagRoute(live, canvas); // DIAG(slab-route)
         if (!live) retireLiveNode(canvas);
@@ -1367,8 +1371,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
                 && drawsPlainOnSoftware(mProgram != null, canvas.isHardwareAccelerated(),
                     hardwareFrame)) {
-            drawFramePlain(canvas, width, height, mFrame, mFrameRect,
-                mParallax == null ? 0f : mParallax.offsetPx());
+            drawFramePlain(canvas, width, height, mFrame, mFrameRect, storedParallax,
+                storedParallaxY);
         }
         if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
                 && drawsOnPaint(mProgram != null, canvas.isHardwareAccelerated(), hardwareFrame)) {
@@ -1398,6 +1402,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 applyFrameFilter(kept);
             }
             float parallax = source.parallaxPx();
+            float parallaxY = source.parallaxYPx();
             GlassRefraction.Program program = mProgram;
             if (program != null && movesWithPose()) {
                 // The page's pose, never its speed: a turn or a scale changes the glass as it
@@ -1411,15 +1416,17 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 if (mPreviousProgram != null) mPreviousProgram.setPose(mPose);
             }
             if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
-                || width != mLastWidth || height != mLastHeight || parallax != mLastParallax) {
+                || width != mLastWidth || height != mLastHeight || parallax != mLastParallax
+                || parallaxY != mLastParallaxY) {
                 mAimStale = false;
                 mLastToScreen.set(mPlacement.toScreen);
                 mLastWidth = width;
                 mLastHeight = height;
                 mLastParallax = parallax;
+                mLastParallaxY = parallaxY;
                 mLastAimShader = aimShader;
                 mAim.set(mPlacement.toScreen, aimRect, aimFrame.getWidth(), aimFrame.getHeight(),
-                    parallax);
+                    parallax, parallaxY);
                 float[] aim = mAim.scaleOffset;
                 if (program != null) {
                     // The same aim, as uniforms: the program samples the frame by its own pixels,

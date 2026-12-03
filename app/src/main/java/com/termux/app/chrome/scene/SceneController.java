@@ -96,6 +96,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private float mPageOffset;
     /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
     private float mWallPanScreens;
+    /** The stack's pan down in screen heights; see {@link #setWallPanDownPx}. */
+    private float mWallPanDownScreens;
     private boolean mAttached;
     @Nullable private SceneInvalTrace mInvalTrace;
     /** The persisted choice as of the last attach or {@link #refresh}; read here, never per touch. */
@@ -464,6 +466,20 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (front != null) front.setPanPx(panPx);
     }
 
+    /**
+     * Terl's stack pan down in px from Home's view ({@code WallCanvas#stackPanPx}, the same
+     * number a photo's glass samples at): a shader's {@code tlViewOffset.y} and a framed video's
+     * drop. Kept for a layer installed later.
+     */
+    public void setWallPanDownPx(float panPx) {
+        int heightPx = mActivity.getResources().getDisplayMetrics().heightPixels;
+        mWallPanDownScreens = heightPx > 0 ? panPx / heightPx : 0f;
+        SceneLayerView layer = mLayer;
+        if (layer != null) layer.setWallPanDown(mWallPanDownScreens);
+        ShaderFrontView front = mFront;
+        if (front != null) front.setPanDownPx(panPx);
+    }
+
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
             reason -> onLayerReverted(spec, reason));
@@ -478,6 +494,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
         layer.setWallPan(mWallPanScreens);
+        layer.setWallPanDown(mWallPanDownScreens);
         host.addView(layer, index, lp);
         if (spec.layeredId != null) {
             // A shader on a Layered photo: its clock and subject go over the output, above the layer.

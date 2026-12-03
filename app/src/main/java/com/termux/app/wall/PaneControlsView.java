@@ -994,7 +994,8 @@ public final class PaneControlsView extends View {
     private void aimFrost(@NonNull Bitmap frame) {
         GlassAnchor.place(this, mPlacement);
         mAim.set(mPlacement.toScreen, mFrostRect, frame.getWidth(), frame.getHeight(),
-            mParallax == null ? 0f : mParallax.offsetPx());
+            mParallax == null ? 0f : mParallax.offsetPx(),
+            mParallax == null ? 0f : mParallax.offsetYPx());
         // And past the sink's dim on the page's layer, as the slab does.
         int kept = mPlacement.keptBrightness;
         if (kept != mFilterKeptBrightness) {

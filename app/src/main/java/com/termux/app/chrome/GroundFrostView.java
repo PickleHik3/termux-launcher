@@ -35,6 +35,7 @@ public final class GroundFrostView extends View implements LiveSceneFrame.Surfac
     @NonNull private final Paint mTintPaint = new Paint();
     private boolean mScene;
     private float mParallaxPx;
+    private float mParallaxYPx;
 
     public GroundFrostView(@NonNull Context context) {
         this(context, null);
@@ -53,21 +54,23 @@ public final class GroundFrostView extends View implements LiveSceneFrame.Surfac
         mScene = true;
         mFrame = null;
         mParallaxPx = 0f;
+        mParallaxYPx = 0f;
         mFrameRect.setEmpty();
         show(frost, tint);
     }
 
     /**
      * Shows the stored frame {@code frame}, standing for {@code frameRect} on screen and sampled
-     * {@code parallaxPx} along, through {@code frost} and under {@code tint}: as the panes' glass
-     * aims and dresses it.
+     * {@code parallaxPx} along and {@code parallaxYPx} down, through {@code frost} and under
+     * {@code tint}: as the panes' glass aims and dresses it.
      */
     public void showFrame(@NonNull Bitmap frame, @NonNull Rect frameRect, float parallaxPx,
-                          @NonNull ColorFilter frost, int tint) {
+                          float parallaxYPx, @NonNull ColorFilter frost, int tint) {
         mScene = false;
         mFrame = frame;
         mFrameRect.set(frameRect);
         mParallaxPx = parallaxPx;
+        mParallaxYPx = parallaxYPx;
         show(frost, tint);
     }
 
@@ -123,7 +126,7 @@ public final class GroundFrostView extends View implements LiveSceneFrame.Surfac
         if (bitmap == null || bitmap.isRecycled() || rect.isEmpty()) return;
         getLocationOnScreen(mAt);
         float left = rect.left - mAt[0] - mParallaxPx;
-        float top = rect.top - mAt[1];
+        float top = rect.top - mAt[1] - mParallaxYPx;
         mDest.set(left, top, left + rect.width(), top + rect.height());
         canvas.drawBitmap(bitmap, null, mDest, mPaint);
         // The glass's face: its tint over the frost, at the Terminal's Opacity (the alpha).

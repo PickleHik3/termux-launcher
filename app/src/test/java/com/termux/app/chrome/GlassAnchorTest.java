@@ -125,7 +125,7 @@ public class GlassAnchorTest {
      */
     private static float[] framePxAtScreen(GlassAnchor.Placement placement, float sx, float sy) {
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(placement.toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(placement.toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
         Matrix shader = new Matrix();
         aim.shaderMatrix(shader);
         Matrix frameToScreen = new Matrix(shader);
@@ -165,7 +165,7 @@ public class GlassAnchorTest {
         int[] origin = new int[2];
         float slide = GlassAnchor.layoutOriginOnScreen(mGlass, origin, new int[2]);
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
 
         float shiftX = PARALLAX_PX + slide;
         float[] old = {
@@ -189,7 +189,7 @@ public class GlassAnchorTest {
     @Test
     public void theRefractionsMappingIsTheOldScaleAndOffsetAtRest() {
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
         float[] local = new float[9];
         aim.local.getValues(local);
         float[] s = aim.scaleOffset;
@@ -207,7 +207,7 @@ public class GlassAnchorTest {
     public void theRefractionSamplesWhatThePlainDrawDoesOnATippedPage() {
         sinkAndTipThePage();
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
         assertFalse(aim.local.isAffine());
         float[] local = new float[9];
         aim.local.getValues(local);
@@ -228,7 +228,7 @@ public class GlassAnchorTest {
     public void aSlideAloneIsStillThePlainAimWithoutRounding() {
         mPage.setTranslationX(-324.25f);
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, 0f);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, 0f, 0f);
         assertTrue(aim.local.isIdentity());
         int[] origin = new int[2];
         GlassAnchor.layoutOriginOnScreen(mGlass, origin, new int[2]);

@@ -279,6 +279,11 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
+
+        /** {@link WallpaperParallax#offsetYPx()} now: Terl's stack pan. */
+        default float parallaxOffsetYPx() {
+            return 0f;
+        }
     }
 
     @Nullable private GroundSource mGroundSource;
@@ -305,6 +310,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     private float parallaxPx() {
         return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetPx();
+    }
+
+    private float parallaxYPx() {
+        return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetYPx();
     }
 
     /**
@@ -2048,8 +2057,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 mGroundRect.set(mFrameRect);
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
                 picture.groundStored(frame, mGroundRect);
-                // The parallax carries the wallpaper left under the surface.
-                mAim.preTranslate(-parallaxPx(), 0f);
+                // The parallax carries the wallpaper left under the surface, the stack's pan up.
+                mAim.preTranslate(-parallaxPx(), -parallaxYPx());
             }
             mAim.postTranslate(margin, margin + reach);
             picture.aimGround(mAim);

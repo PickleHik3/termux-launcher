@@ -209,6 +209,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     private volatile float mPageOffset, mKeyboard;
     /** A framed video's pan, in screens from Home page 1's view ({@link #setWallPan}); and its change count. */
     private volatile float mWallPan;
+    /** Terl's stack pan down, in screen heights from Home's view ({@link #setWallPanDown}). */
+    private volatile float mWallPanDown;
     /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
     private volatile boolean mWantsPan;
     private volatile int mWallPanGen;
@@ -317,6 +319,19 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     public void setWallPan(float screens) {
         if (screens == mWallPan) return;
         mWallPan = screens;
+        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) return;
+        mWallPanGen++;
+        kick();
+    }
+
+    /**
+     * The stack's pan down under Terl, in screen heights ({@code WallCanvas#stackPanPx} over the
+     * screen's height): {@code tlViewOffset.y} of a shader and the window's drop for a framed video.
+     * Per frame of a move through the stack: as {@link #setWallPan}, one number and one draw.
+     */
+    public void setWallPanDown(float screens) {
+        if (screens == mWallPanDown) return;
+        mWallPanDown = screens;
         if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) return;
         mWallPanGen++;
         kick();
@@ -586,7 +601,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             if (mWallPanGen != mSeenPanGen) {
                 // A framed video's pan moved: draw the frame again at the new window.
                 mSeenPanGen = mWallPanGen;
-                if (video != null) video.setPan(mWallPan);
+                if (video != null) {
+                    video.setPan(mWallPan);
+                    video.setPanDown(mWallPanDown);
+                }
                 mSurfaceBlank = true;
             }
             if (mLookGen != mSeenLookGen) {
@@ -719,7 +737,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             mIn.offset[0] = mPageOffset;
             mIn.offset[1] = 0f;
             mIn.viewOffset[0] = mWallPan;
-            mIn.viewOffset[1] = 0f;
+            mIn.viewOffset[1] = mWallPanDown;
             SceneChannel photo = mGl == null ? null : mGl.channels[0];
             mIn.settlePhotoHome(mSpec.photoHome, photo == null ? 0 : photo.width(),
                 photo == null ? 0 : photo.height(), mSurfaceW, mSurfaceH);
@@ -905,6 +923,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 VideoChannel channel = new VideoChannel(file);
                 channel.setHome(mSpec.videoHome);
                 channel.setPan(mWallPan);
+                channel.setPanDown(mWallPanDown);
                 mVideo = channel;
                 gl.setChannel(0, channel);
                 Log.i(TAG, "video layer on " + file.getName());

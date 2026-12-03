@@ -40,18 +40,24 @@ public final class WallVideo {
 
     /**
      * The window the video shows when the pages have panned {@code panScreens} (negative to the
-     * left of Home page 1): the home view moved sideways by that many of its own widths, held inside
-     * the frame. Zero pan is the home view exactly.
+     * left of Home page 1) and Terl's stack {@code panDownScreens} (in screen heights): the home
+     * view moved sideways by that many of its own widths and down by that many of its own heights,
+     * held inside the frame. Zero pan is the home view exactly.
      */
-    public static void windowInto(@NonNull float[] home, float panScreens, @NonNull float[] out) {
+    public static void windowInto(@NonNull float[] home, float panScreens, float panDownScreens,
+                                  @NonNull float[] out) {
         float width = home[WallCanvas.RIGHT] - home[WallCanvas.LEFT];
+        float height = home[WallCanvas.BOTTOM] - home[WallCanvas.TOP];
         float left = Float.isNaN(panScreens) ? home[WallCanvas.LEFT]
             : home[WallCanvas.LEFT] + panScreens * width;
         left = Math.max(0f, Math.min(1f - width, left));
+        float top = Float.isNaN(panDownScreens) ? home[WallCanvas.TOP]
+            : home[WallCanvas.TOP] + panDownScreens * height;
+        top = Math.max(0f, Math.min(1f - height, top));
         out[WallCanvas.LEFT] = left;
-        out[WallCanvas.TOP] = home[WallCanvas.TOP];
+        out[WallCanvas.TOP] = top;
         out[WallCanvas.RIGHT] = left + width;
-        out[WallCanvas.BOTTOM] = home[WallCanvas.BOTTOM];
+        out[WallCanvas.BOTTOM] = top + height;
     }
 
     /**

@@ -207,10 +207,11 @@ public final class GlassAnchor {
         /**
          * Aim for a view {@code toScreen} places, with the frame captured over {@code frameRect}
          * on screen at {@code frameWidth} by {@code frameHeight} px, and the wallpaper panned
-         * {@code parallaxPx} to the left under it.
+         * {@code parallaxPx} to the left and {@code parallaxYPx} up under it
+         * ({@link WallpaperParallax}).
          */
         public void set(@NonNull Matrix toScreen, @NonNull Rect frameRect, int frameWidth,
-                        int frameHeight, float parallaxPx) {
+                        int frameHeight, float parallaxPx, float parallaxYPx) {
             mOrigin[0] = 0f;
             mOrigin[1] = 0f;
             toScreen.mapPoints(mOrigin);
@@ -219,7 +220,7 @@ public final class GlassAnchor {
             scaleOffset[0] = frameRect.width() / (float) Math.max(1, frameWidth);
             scaleOffset[1] = frameRect.height() / (float) Math.max(1, frameHeight);
             scaleOffset[2] = frameRect.left - mOrigin[0] - parallaxPx;
-            scaleOffset[3] = frameRect.top - mOrigin[1];
+            scaleOffset[3] = frameRect.top - mOrigin[1] - parallaxYPx;
         }
 
         /**

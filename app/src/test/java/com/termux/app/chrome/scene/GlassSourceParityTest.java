@@ -48,13 +48,13 @@ public class GlassSourceParityTest {
         LiveSceneFrame.Frame scene = new LiveSceneFrame.Frame(sceneBitmap, shaderOf(sceneBitmap), 1);
 
         GlassSource source = new GlassSource();
-        assertEquals(GlassSource.STORED, source.select(false, null, stored, shaderOf(stored), rect, 0f));
+        assertEquals(GlassSource.STORED, source.select(false, null, stored, shaderOf(stored), rect, 0f, 0f));
         float[] storedAim = new float[4];
         source.aim(storedAim, 48, 1700);
         int storedW = source.bitmap().getWidth();
         int storedH = source.bitmap().getHeight();
 
-        assertEquals(GlassSource.SCENE, source.select(false, scene, stored, shaderOf(stored), rect, 0f));
+        assertEquals(GlassSource.SCENE, source.select(false, scene, stored, shaderOf(stored), rect, 0f, 0f));
         float[] sceneAim = new float[4];
         source.aim(sceneAim, 48, 1700);
 
@@ -80,8 +80,8 @@ public class GlassSourceParityTest {
         GlassSource source = new GlassSource();
         LiveSceneFrame.Frame scene = new LiveSceneFrame.Frame(sceneBitmap, sceneShader, 4);
 
-        source.select(false, scene, stored, storedShader, rect, 0f);
-        source.select(false, scene, stored, storedShader, rect, 0f);
+        source.select(false, scene, stored, storedShader, rect, 0f, 0f);
+        source.select(false, scene, stored, storedShader, rect, 0f, 0f);
         assertTrue(source.takeRebind());
         assertFalse(source.takeRebind());
     }
@@ -97,7 +97,7 @@ public class GlassSourceParityTest {
         GlassSource source = new GlassSource();
 
         source.select(false, new LiveSceneFrame.Frame(sceneBitmap, sceneShader, 4), stored,
-            storedShader, rect, 0f);
+            storedShader, rect, 0f, 0f);
         assertSame(sceneShader, source.shader());
         assertFalse(source.crossfades());
         assertTrue(source.takeRebind());
@@ -105,18 +105,18 @@ public class GlassSourceParityTest {
 
         // The next publish is bound again.
         source.select(false, new LiveSceneFrame.Frame(sceneBitmap, sceneShader, 5), stored,
-            storedShader, rect, 0f);
+            storedShader, rect, 0f, 0f);
         assertTrue(source.takeRebind());
 
         // The scene goes off: the stored frame goes back on, once.
-        source.select(false, null, stored, storedShader, rect, 9f);
+        source.select(false, null, stored, storedShader, rect, 9f, 0f);
         assertTrue(source.takeRebind());
         assertFalse(source.takeRebind());
         assertEquals(9f, source.parallaxPx(), 0f);
 
         // A surface that re-bound its stored frame itself (a frame or look change) holds it.
         source.select(false, new LiveSceneFrame.Frame(sceneBitmap, sceneShader, 5), stored,
-            storedShader, rect, 0f);
+            storedShader, rect, 0f, 0f);
         assertTrue(source.takeRebind());
         source.storedBound();
         assertTrue(source.takeRebind());

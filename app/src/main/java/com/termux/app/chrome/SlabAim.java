@@ -31,6 +31,7 @@ public final class SlabAim implements GlassEntry.Frame {
     @NonNull private final Matrix mLast = new Matrix();
     private int mLastKept = -1;
     private float mLastParallax = Float.NaN;
+    private float mLastParallaxY = Float.NaN;
     @Nullable private WallpaperParallax mParallax;
     @Nullable private GlassService mGlass;
     @Nullable private String mElement;
@@ -104,13 +105,15 @@ public final class SlabAim implements GlassEntry.Frame {
     boolean moved() {
         GlassAnchor.place(mView, mPlacement);
         float parallax = mParallax == null ? 0f : mParallax.offsetPx();
+        float parallaxY = mParallax == null ? 0f : mParallax.offsetYPx();
         if (mPlacement.keptBrightness == mLastKept && parallax == mLastParallax
-            && mPlacement.toScreen.equals(mLast)) {
+            && parallaxY == mLastParallaxY && mPlacement.toScreen.equals(mLast)) {
             return false;
         }
         mLast.set(mPlacement.toScreen);
         mLastKept = mPlacement.keptBrightness;
         mLastParallax = parallax;
+        mLastParallaxY = parallaxY;
         return true;
     }
 }

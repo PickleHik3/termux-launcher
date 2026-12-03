@@ -178,6 +178,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
          */
         default void moveHome(float travel) {}
 
+        /**
+         * The stack stands at {@code position} (a level: 0 Home, n Workspace n) between its top,
+         * {@code firstLevel} (Home, or Workspace 1 without Home), and its last Workspace with
+         * windows, {@code lastLevel}: the wallpaper drifts down with it
+         * ({@code WallCanvas#stackPanPx}). Called as the stack slides or settles, and when either
+         * end changes; only numbers are written.
+         */
+        default void moveStack(float position, int firstLevel, int lastLevel) {}
+
         /** The Linux side of saved Workspaces (#431); null where Linux apps have no windows here. */
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
@@ -2589,6 +2598,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @Override
     public void onHomeMoved(float travel) {
         if (!mDestroyed) mHost.moveHome(travel);
+    }
+
+    @Override
+    public void onStackMoved(float position, int firstLevel, int lastLevel) {
+        if (!mDestroyed) mHost.moveStack(position, firstLevel, lastLevel);
     }
 
     @Override

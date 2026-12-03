@@ -30,7 +30,7 @@ public class SharedFrameDrawableTest {
     private static float[] sample(Rect frameRect, int frameWidth, int frameHeight, int originX,
                                   int originY, float offsetPx, float localX, float localY) {
         Matrix matrix = new Matrix();
-        SharedFrameDrawable.aim(matrix, frameRect, frameWidth, frameHeight, originX, originY, offsetPx);
+        SharedFrameDrawable.aim(matrix, frameRect, frameWidth, frameHeight, originX, originY, offsetPx, 0f);
         Matrix inverse = new Matrix();
         assertTrue(matrix.invert(inverse));
         float[] point = {localX, localY};
@@ -50,14 +50,14 @@ public class SharedFrameDrawableTest {
         // A window sunk to 0.94, its corner on screen at (100, 300): its own px (500, 1000) is
         // drawn at screen (100 + 470, 300 + 940), and must show that frame pixel.
         float[] aim = new float[4];
-        SharedFrameDrawable.aim(aim, FRAME_RECT, 1620, 2412, 100, 300, 0f);
+        SharedFrameDrawable.aim(aim, FRAME_RECT, 1620, 2412, 100, 300, 0f, 0f);
         SharedFrameDrawable.unscale(aim, 0.94f);
         float frameX = (500f - aim[2]) / aim[0];
         float frameY = (1000f - aim[3]) / aim[1];
         assertEquals(570f, frameX, 0.01f);
         assertEquals(1240f, frameY, 0.01f);
         float[] still = new float[4];
-        SharedFrameDrawable.aim(still, FRAME_RECT, 1620, 2412, 100, 300, 0f);
+        SharedFrameDrawable.aim(still, FRAME_RECT, 1620, 2412, 100, 300, 0f, 0f);
         float[] same = still.clone();
         SharedFrameDrawable.unscale(same, 1f);
         SharedFrameDrawable.unscale(same, 0f);
