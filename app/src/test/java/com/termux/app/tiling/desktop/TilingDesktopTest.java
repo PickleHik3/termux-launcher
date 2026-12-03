@@ -701,16 +701,6 @@ public class TilingDesktopTest {
         page.setWindows(page.mLayout, 50f, 2L, new java.util.HashSet<>(page.mFrames.keySet()), true);
         assertEquals("the relayout did not move the held strip", held, page.mStrip.getTranslationX(), 0.001f);
 
-        // The row folding mid-swipe carries on from where it stands.
-        page.swipeTo(-90f);
-        float before = page.mStrip.getTranslationX();
-        page.setRowFolded(true);
-        page.swipeTo(-90f);
-        assertEquals("no jump when the row folds", before, page.mStrip.getTranslationX(), 0.001f);
-        page.swipeTo(-190f);
-        assertTrue("it then gives only a little", Math.abs(page.mStrip.getTranslationX() - before) <= 30f);
-        page.setRowFolded(false);
-
         // A cancel settles to the rest that relayout set.
         page.swipeEnd();
         page.swipeSettleBack();
@@ -800,6 +790,50 @@ public class TilingDesktopTest {
         idle();
         assertEquals("the lifts stepped nothing", 1L, desktop.frontFocusedWindowId());
         assertEquals("the row stands where it began", rest, page.mStrip.getTranslationX(), 1f);
+        assertEquals("one settle, the abort's", 1, page.mSettles);
+    }
+
+    @Test public void theRowFoldingUnderAHeldFingerCancelsTheSwipeWithoutAStep() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL_BAY);
+        idle();
+        desktop.focusWindow(1);
+        idle();
+        TilingDesktopView.WindowFrame body = frame(desktop, 1);
+        TilingDesktopView.Page page = pageOf(body);
+        float rest = page.mStrip.getTranslationX();
+        int[] at = inRoot(body);
+        float x = at[0] + body.getWidth() / 2f;
+        float y = at[1] + body.getHeight() / 2f;
+        long now = android.os.SystemClock.uptimeMillis();
+
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        root.dispatchTouchEvent(down);
+        down.recycle();
+        for (int i = 1; i <= 4; i++) {
+            android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + 16L * i,
+                android.view.MotionEvent.ACTION_MOVE, x - 60f * i, y, 0);
+            root.dispatchTouchEvent(move);
+            move.recycle();
+        }
+        assertTrue("the row is held by the finger", page.mStrip.getTranslationX() < rest);
+
+        page.setRowFolded(true);
+        idle();
+        assertEquals("the row went back to its rest", rest, page.mStrip.getTranslationX(), 1f);
+        android.view.MotionEvent more = android.view.MotionEvent.obtain(now, now + 90L,
+            android.view.MotionEvent.ACTION_MOVE, x - 400f, y, 0);
+        root.dispatchTouchEvent(more);
+        more.recycle();
+        assertEquals("the finger moves nothing more", rest, page.mStrip.getTranslationX(), 1f);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 100L,
+            android.view.MotionEvent.ACTION_UP, x - 400f, y, 0);
+        root.dispatchTouchEvent(up);
+        up.recycle();
+        idle();
+        assertEquals("the lift stepped nothing", 1L, desktop.frontFocusedWindowId());
+        page.setRowFolded(false);
     }
 
     // ---- round 3's chord table (K1-K10) -------------------------------------------------------------

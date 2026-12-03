@@ -144,9 +144,12 @@ public class RowSwipePolicyTest {
     }
 
     @Test
-    public void aFoldedRowCarriesOnFromWhereItStood() {
-        assertEquals(530f, RowSwipePolicy.followFolded(500f, 0f, 60f, 30f), 0.001f);
-        assertEquals(520f, RowSwipePolicy.followFolded(500f, 50f, 60f, 30f), 0.001f);
-        assertEquals(560f, RowSwipePolicy.followFolded(500f, -500f, 60f, 30f), 0.001f);
+    public void theDragNeverGoesMoreThanTheOverscrollPastTheNeighbouringStop() {
+        assertEquals(900f + 32f, RowSwipePolicy.follow(500f, -5000f, 200f, 900f, 32f), 0.001f);
+        assertEquals(200f - 32f, RowSwipePolicy.follow(500f, 5000f, 200f, 900f, 32f), 0.001f);
+        // Inside the cap the resistance alone rules.
+        assertEquals(900f + 10f, RowSwipePolicy.follow(500f, -430f, 200f, 900f, 32f), 0.001f);
+        // Beyond where the row already stood, the cap holds from there.
+        assertEquals(950f + 32f, RowSwipePolicy.follow(950f, -5000f, 200f, 900f, 32f), 0.001f);
     }
 }

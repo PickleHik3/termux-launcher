@@ -95,11 +95,24 @@ public final class RowSwipePolicy {
      * {@link #EDGE_RESISTANCE} of the travel. A bound the row already stands beyond moves out to it.
      */
     public static float follow(float startScroll, float dx, float lowScroll, float highScroll) {
+        return follow(startScroll, dx, lowScroll, highScroll, Float.MAX_VALUE);
+    }
+
+    /** The most, in dp, the row shows beyond the neighbouring bay's stop, whatever the finger does. */
+    public static final float OVERSCROLL_DP = 32f;
+
+    /**
+     * {@link #follow(float, float, float, float)} with a hard cap: the offset never goes more than
+     * {@code overscrollPx} beyond {@code lowScroll} or {@code highScroll} (nor beyond where the row
+     * already stood past them).
+     */
+    public static float follow(float startScroll, float dx, float lowScroll, float highScroll,
+                               float overscrollPx) {
         float low = Math.min(lowScroll, startScroll);
         float high = Math.max(Math.max(highScroll, low), startScroll);
         float s = startScroll - dx;
-        if (s < low) return low - (low - s) * EDGE_RESISTANCE;
-        if (s > high) return high + (s - high) * EDGE_RESISTANCE;
+        if (s < low) return Math.max(low - (low - s) * EDGE_RESISTANCE, low - overscrollPx);
+        if (s > high) return Math.min(high + (s - high) * EDGE_RESISTANCE, high + overscrollPx);
         return s;
     }
 
@@ -126,12 +139,7 @@ public final class RowSwipePolicy {
      * {@code maxShiftPx} either way from {@code restScroll}. Never into hidden content.
      */
     public static float followFolded(float restScroll, float dx, float maxShiftPx) {
-        return followFolded(restScroll, dx, maxShiftPx, 0f);
-    }
-
-    /** {@link #followFolded(float, float, float)} for a row that already stands {@code startShiftPx} from its rest. */
-    public static float followFolded(float restScroll, float dx, float maxShiftPx, float startShiftPx) {
-        float shift = Math.max(-maxShiftPx, Math.min(maxShiftPx, startShiftPx - dx * FOLDED_RESISTANCE));
+        float shift = Math.max(-maxShiftPx, Math.min(maxShiftPx, -dx * FOLDED_RESISTANCE));
         return restScroll + shift;
     }
 
