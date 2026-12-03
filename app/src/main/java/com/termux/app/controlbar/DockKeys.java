@@ -23,11 +23,9 @@ import java.util.Locale;
  */
 final class DockKeys {
 
-    /**
-     * The strip's prefix for a key that runs a launcher tool by its registry name
-     * ({@code TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX}, which a contract test holds equal).
-     */
-    static final String TOOL_KEY_PREFIX = "tool:";
+    /** The strip's prefix for a key that runs a launcher tool by its registry name: the strip's own. */
+    static final String TOOL_KEY_PREFIX =
+        com.termux.app.terminal.io.TermuxTerminalExtraKeys.LAUNCHER_TOOL_KEY_PREFIX;
 
     private DockKeys() {}
 
