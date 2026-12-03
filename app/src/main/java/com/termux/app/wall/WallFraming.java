@@ -19,6 +19,12 @@ import androidx.annotation.NonNull;
  * {@link WallCanvas#STANDARD_REACH_LEFT}; a Video asks for none and opens on the centre cover; a
  * Layered photo adds its layers' margin. The reach a framing gives is what the photo offers beyond
  * the home view up to that standard, so it shortens as the photo runs out.</p>
+ *
+ * <p>Above and below, every framing has {@link WallCanvas#STANDARD_REACH_VERTICAL}, the room the
+ * picture drifts through as Terl's stack moves. A photo framing holds it: the least zoom and the
+ * drag leave that much of the photo above and below the home view, so a framing never stores less
+ * than a load would re-fit it to ({@link WallCanvas#refitVerticalReachInto}). A video's centre
+ * cover does not hold it (it opens on the fit it always had) and gives what a move leaves.</p>
  */
 public final class WallFraming {
 
@@ -31,6 +37,8 @@ public final class WallFraming {
     private int mScreenHeight = 1;
     private float mStandardLeft;
     private float mStandardRight;
+    /** Whether the drag and the least zoom keep the standard vertical reach in the photo. */
+    private boolean mHoldsVertical = true;
     private float mHomeLeft;
     private float mHomeTop;
     private float mUnit = 1f;
@@ -52,6 +60,7 @@ public final class WallFraming {
         mScreenHeight = Math.max(1, screenHeight);
         mStandardLeft = Math.max(0f, standardLeftScreens);
         mStandardRight = Math.max(0f, standardRightScreens);
+        mHoldsVertical = true;
         WallCanvas.defaultFraming(mPhotoWidth, mPhotoHeight, mScreenWidth, mScreenHeight,
             mStandardLeft, mStandardRight, null, mCanvas, mHome);
         float unit = (float) (mHome[WallCanvas.BOTTOM] - mHome[WallCanvas.TOP]) / mScreenHeight;
@@ -79,8 +88,9 @@ public final class WallFraming {
         mScreenHeight = Math.max(1, screenHeight);
         mStandardLeft = Math.max(0f, standardLeftScreens);
         mStandardRight = Math.max(0f, standardRightScreens);
+        mHoldsVertical = false;
         WallCanvas.defaultFraming(mPhotoWidth, mPhotoHeight, mScreenWidth, mScreenHeight, 0f, 0f,
-            null, mCanvas, mHome);
+            0f, null, mCanvas, mHome);
         float unit = (float) (mHome[WallCanvas.BOTTOM] - mHome[WallCanvas.TOP]) / mScreenHeight;
         setClamped(mHome[WallCanvas.LEFT], mHome[WallCanvas.TOP], unit);
         mReachHeld = true;
@@ -137,9 +147,18 @@ public final class WallFraming {
         return mScreenHeight;
     }
 
-    /** The least zoom: the home view as large as the photo allows. */
+    /**
+     * The least zoom: the home view as large as the photo allows, with the vertical reach held
+     * above and below it for a photo framing.
+     */
     public float maxUnit() {
-        return Math.min((float) mPhotoWidth / mScreenWidth, (float) mPhotoHeight / mScreenHeight);
+        return Math.min((float) mPhotoWidth / mScreenWidth,
+            mPhotoHeight / (mScreenHeight * (1f + 2f * heldVertical())));
+    }
+
+    /** The vertical reach the drag and zoom keep in the photo, in screens. */
+    private float heldVertical() {
+        return mHoldsVertical ? WallCanvas.STANDARD_REACH_VERTICAL : 0f;
     }
 
     /** The most zoom: {@link #MAX_ZOOM} times the least. */
@@ -175,16 +194,18 @@ public final class WallFraming {
     private void clampHome() {
         float width = mScreenWidth * mUnit;
         float height = mScreenHeight * mUnit;
+        float room = heldVertical() * height;
         mHomeLeft = clamp(mHomeLeft, 0f, Math.max(0f, mPhotoWidth - width));
-        mHomeTop = clamp(mHomeTop, 0f, Math.max(0f, mPhotoHeight - height));
+        mHomeTop = clamp(mHomeTop, Math.min(room, Math.max(0f, mPhotoHeight - height) / 2f),
+            Math.max(0f, Math.max(0f, mPhotoHeight - height) - room));
     }
 
     // ---- Reach --------------------------------------------------------------------------------
 
     /**
      * The reach this framing gives on {@code side}, in whole screen pixels: what the photo offers
-     * beyond the home view, up to the standard. Above and below there is none (no wallpaper pays
-     * for it until something moves that way).
+     * beyond the home view, up to the standard ({@link WallCanvas#STANDARD_REACH_VERTICAL} above
+     * and below).
      */
     public int reachPx(int side) {
         if (mReachHeld) return 0;
@@ -197,7 +218,10 @@ public final class WallFraming {
             room = (mPhotoWidth - mHomeLeft) / mUnit - mScreenWidth;
             standard = mStandardRight;
         } else {
-            return 0;
+            room = side == WallCanvas.TOP ? mHomeTop / mUnit
+                : (mPhotoHeight - mHomeTop) / mUnit - mScreenHeight;
+            int standardPx = Math.round(WallCanvas.STANDARD_REACH_VERTICAL * mScreenHeight);
+            return Math.max(0, Math.min(standardPx, Math.round(room)));
         }
         int standardPx = Math.round(standard * mScreenWidth);
         return Math.max(0, Math.min(standardPx, Math.round(room)));
@@ -218,8 +242,8 @@ public final class WallFraming {
     /**
      * The overlay for a view {@code viewWidth x viewHeight} with {@code insetPx} kept clear at each
      * edge. Framing ({@code preview} false): the cell is scaled so the whole standard reach fits
-     * beside it and sits where that span is centred. Preview: the cell alone, as large as the view
-     * allows, centred, so the home view is seen full size.
+     * beside, above and below it, and sits where that span is centred. Preview: the cell alone, as
+     * large as the view allows, centred, so the home view is seen full size.
      */
     public void overlayInto(int viewWidth, int viewHeight, int insetPx, boolean preview,
                             @NonNull Overlay out) {
@@ -227,8 +251,9 @@ public final class WallFraming {
         float h = Math.max(1, viewHeight - 2 * (preview ? 0 : insetPx));
         float left = preview ? 0f : mStandardLeft;
         float right = preview ? 0f : mStandardRight;
+        float vertical = preview ? 0f : WallCanvas.STANDARD_REACH_VERTICAL;
         float span = (left + 1f + right) * mScreenWidth;
-        float scale = Math.min(w / span, h / mScreenHeight);
+        float scale = Math.min(w / span, h / ((1f + 2f * vertical) * mScreenHeight));
         float spanLeft = (viewWidth - span * scale) / 2f;
         out.scale = scale;
         out.cell[WallCanvas.LEFT] = spanLeft + left * mScreenWidth * scale;
@@ -237,10 +262,12 @@ public final class WallFraming {
         out.cell[WallCanvas.BOTTOM] = out.cell[WallCanvas.TOP] + mScreenHeight * scale;
         int reachLeft = preview ? 0 : reachPx(WallCanvas.LEFT);
         int reachRight = preview ? 0 : reachPx(WallCanvas.RIGHT);
+        int reachTop = preview ? 0 : reachPx(WallCanvas.TOP);
+        int reachBottom = preview ? 0 : reachPx(WallCanvas.BOTTOM);
         out.kept[WallCanvas.LEFT] = out.cell[WallCanvas.LEFT] - reachLeft * scale;
-        out.kept[WallCanvas.TOP] = out.cell[WallCanvas.TOP];
+        out.kept[WallCanvas.TOP] = out.cell[WallCanvas.TOP] - reachTop * scale;
         out.kept[WallCanvas.RIGHT] = out.cell[WallCanvas.RIGHT] + reachRight * scale;
-        out.kept[WallCanvas.BOTTOM] = out.cell[WallCanvas.BOTTOM];
+        out.kept[WallCanvas.BOTTOM] = out.cell[WallCanvas.BOTTOM] + reachBottom * scale;
     }
 
     /**
@@ -258,29 +285,29 @@ public final class WallFraming {
 
     /**
      * The stored picture's size, {@code {width, height}}: the home view and its reach at the
-     * screen's own scale, so it is never more than the screen's height tall and the standard span
-     * wide.
+     * screen's own scale, so it is never more than the standard span wide and tall.
      */
     public void storedSizeInto(@NonNull int[] out) {
         out[0] = reachPx(WallCanvas.LEFT) + mScreenWidth + reachPx(WallCanvas.RIGHT);
-        out[1] = mScreenHeight;
+        out[1] = reachPx(WallCanvas.TOP) + mScreenHeight + reachPx(WallCanvas.BOTTOM);
     }
 
     /** The home view inside the stored picture, in its pixels. */
     public void storedHomeInto(@NonNull int[] out) {
         int left = reachPx(WallCanvas.LEFT);
+        int top = reachPx(WallCanvas.TOP);
         out[WallCanvas.LEFT] = left;
-        out[WallCanvas.TOP] = 0;
+        out[WallCanvas.TOP] = top;
         out[WallCanvas.RIGHT] = left + mScreenWidth;
-        out[WallCanvas.BOTTOM] = mScreenHeight;
+        out[WallCanvas.BOTTOM] = top + mScreenHeight;
     }
 
     /** The part of the photo the stored picture is cut from, in the photo's pixels. */
     public void sourceInto(@NonNull float[] out) {
         out[WallCanvas.LEFT] = mHomeLeft - reachPx(WallCanvas.LEFT) * mUnit;
-        out[WallCanvas.TOP] = mHomeTop;
+        out[WallCanvas.TOP] = mHomeTop - reachPx(WallCanvas.TOP) * mUnit;
         out[WallCanvas.RIGHT] = mHomeLeft + (mScreenWidth + reachPx(WallCanvas.RIGHT)) * mUnit;
-        out[WallCanvas.BOTTOM] = mHomeTop + mScreenHeight * mUnit;
+        out[WallCanvas.BOTTOM] = mHomeTop + (mScreenHeight + reachPx(WallCanvas.BOTTOM)) * mUnit;
     }
 
     /**
