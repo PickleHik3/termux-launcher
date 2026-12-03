@@ -110,10 +110,6 @@
         <item>Default</item>
         <item>Comfortable</item>
     </string-array>
-    <string-array name="terl_settings_numerals_labels">
-        <item>Plain</item>
-        <item>Even</item>
-    </string-array>
     <string-array name="terl_settings_keyboard_opens_labels">
         <item>Stay in place</item>
         <item>Fold into tabs</item>

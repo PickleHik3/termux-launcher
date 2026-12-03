@@ -231,7 +231,6 @@ public final class TerlSettingsTree {
         row(SettingDeclarations.HOME_LABEL_TWO_LINES.id);
         row(SettingDeclarations.HOME_LABEL_SHADOW.id);
         row(SettingDeclarations.HOME_FOLDERS.id, R.array.terl_settings_folders_labels);
-        row(SettingDeclarations.HOME_NUMERALS.id, R.array.terl_settings_numerals_labels);
         row(SettingDeclarations.HOME_MONOCHROME_ICONS.id);
         card("GLOBAL", R.string.terl_settings_icon_pack_title, R.string.terl_settings_icon_pack_summary);
         heading(R.string.terl_settings_heading_drawer);
