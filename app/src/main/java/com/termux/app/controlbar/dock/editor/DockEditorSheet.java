@@ -208,7 +208,7 @@ final class DockEditorSheet extends FrameLayout {
         }
         ChipGroup apps = group(R.string.dock_editor_group_apps);
         for (DockEditorApps.App app : mApps.pinnedApps()) {
-            chip(apps, app.label, app.icon, v -> mController.placeButton(
+            chip(apps, app.label, mApps.iconOf(app), v -> mController.placeButton(
                 DockButton.of(DockAct.app(app.packageName, app.activity))));
         }
         for (DockPickerCatalogue.Entry entry : entries) {

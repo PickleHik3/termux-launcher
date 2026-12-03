@@ -219,6 +219,22 @@ final class DockEditorLook {
         return controls;
     }
 
+    /** Shows {@code chip} chosen or not, in place. */
+    static void dressChip(@NonNull TextView chip, boolean chosen) {
+        Context context = chip.getContext();
+        chip.setSelected(chosen);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setCornerRadius(dp(context, TOUCH_DP) / 2f);
+        int accent = accent(context);
+        if (chosen) {
+            ring.setColor(withAlpha(accent, 0x33));
+            ring.setStroke(dp(context, 2), accent);
+        } else {
+            ring.setStroke(dp(context, 1), withAlpha(ink(context), 0x40));
+        }
+        chip.setBackground(ring);
+    }
+
     /** A card chip (edit mode's addChip + showChip): ringed, the accent while chosen. */
     @NonNull
     static TextView chip(@NonNull Context context, @NonNull LinearLayout controls, @NonNull CharSequence label,
@@ -237,17 +253,7 @@ final class DockEditorLook {
         chip.setPadding(dp(context, side), 0, dp(context, side), 0);
         chip.setContentDescription(label);
         chip.setOnClickListener(click);
-        chip.setSelected(chosen);
-        GradientDrawable ring = new GradientDrawable();
-        ring.setCornerRadius(dp(context, TOUCH_DP) / 2f);
-        int accent = accent(context);
-        if (chosen) {
-            ring.setColor(withAlpha(accent, 0x33));
-            ring.setStroke(dp(context, 2), accent);
-        } else {
-            ring.setStroke(dp(context, 1), withAlpha(ink(context), 0x40));
-        }
-        chip.setBackground(ring);
+        dressChip(chip, chosen);
         LinearLayout.LayoutParams params = segment
             ? new LinearLayout.LayoutParams(0, dp(context, TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, TOUCH_DP));
