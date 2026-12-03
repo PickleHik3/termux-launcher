@@ -44,8 +44,6 @@ public class TerminalPreferencesFragment extends MaterialPreferenceFragment {
         if (events != null) events.setVisible(com.termux.app.terminal.PaneRetroEffect.available());
         androidx.preference.Preference composite = findPreference("terminal_retro_composite");
         if (composite != null) composite.setVisible(com.termux.app.terminal.PaneRetroEffect.available());
-        androidx.preference.Preference engine = findPreference("terminal_engine");
-        if (engine != null) engine.setVisible(com.termux.terminal.TerminalEngine.isAvailable());
         androidx.preference.Preference clipboardReset = findPreference("terminal_clipboard_read_reset");
         if (clipboardReset != null) {
             clipboardReset.setVisible(com.termux.terminal.TerminalEngine.isAvailable());

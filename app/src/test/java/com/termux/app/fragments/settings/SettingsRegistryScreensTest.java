@@ -53,7 +53,6 @@ public class SettingsRegistryScreensTest {
         "home_preferences.xml",
         "launcher_lock_preferences.xml",
         "launcher_preferences.xml",
-        "launcher_search_preferences.xml",
         "read_aloud_preferences.xml",
         "root_preferences.xml",
         "services_permissions_preferences.xml",

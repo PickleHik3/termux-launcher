@@ -44,9 +44,9 @@ import java.util.concurrent.Executors;
 @Keep
 public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragment {
 
+    private static final String KEY_CATEGORY_ORDER_RESET = "app_launcher_category_order_reset";
     private static final String KEY_CATEGORY_SORT = "app_launcher_category_sort";
     private static final String KEY_CATEGORY_REFRESH = "app_launcher_category_refresh";
-    private static final String KEY_CATEGORY_ORDER_RESET = "app_launcher_category_order_reset";
     private static final String KEY_HIDDEN_APPS = "app_launcher_hidden_apps";
     private static final String KEY_VIEW_TYPE = "app_launcher_drawer_view_type";
     /** The only drawer layout that renders categories, so the only one the two rows apply to. */
