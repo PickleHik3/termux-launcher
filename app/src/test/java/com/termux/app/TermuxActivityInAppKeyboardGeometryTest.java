@@ -586,6 +586,45 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         return desktop;
     }
 
+    private void frontCommitted(@androidx.annotation.NonNull com.termux.app.tiling.Place place) {
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class, place));
+    }
+
+    private boolean keyboardFloating() {
+        return ReflectionHelpers.callInstanceMethod(mActivity, "isKeyboardFloating");
+    }
+
+    /**
+     * Terl, a Workspace in front (the wall stays on Home under it), the keyboard made Floating
+     * through the surface popup's segment: the handle's Docked pill docks it again (emulator
+     * check of 0ff89a9b1: the pill wrote the Terminal's layout while the keyboard wore Home's).
+     */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void terlDockedPillDocksAKeyboardTheSurfacePopupFloated() {
+        terlColdStartOnHome(KeyboardOwner.Memory.DOWN);
+        frontCommitted(com.termux.app.tiling.Place.workspace(1));
+        assertFalse(keyboardFloating());
+
+        Object surfaceLongPress = ReflectionHelpers.getField(mActivity, "mSurfaceLongPress");
+        ReflectionHelpers.callInstanceMethod(surfaceLongPress, "setKeyboardForm",
+            ReflectionHelpers.ClassParameter.from(PlaceLayout.KeyboardForm.class,
+                PlaceLayout.KeyboardForm.FLOATING));
+        assertTrue("the segment floats it", keyboardFloating());
+
+        Object menu = ReflectionHelpers.callInstanceMethod(mActivity, "keyboardHandleMenu");
+        com.termux.app.controlbar.KeyboardHandleMenu.Host menuHost =
+            ReflectionHelpers.getField(menu, "mHost");
+        assertTrue("the pill offers Docked to a floating keyboard", menuHost.floating());
+        menuHost.onAction(com.termux.app.controlbar.KeyboardHandle.Action.DOCKED);
+
+        assertFalse("the Docked pill docks it", keyboardFloating());
+        assertEquals(PlaceLayout.KeyboardForm.DOCKED,
+            mActivity.arrangement().layout().keyboardForm);
+        assertFalse(menuHost.floating());
+    }
+
     /**
      * Terl, a keyboard you raised, a restart onto Home: it is down on Home but still yours,
      * remembered up, and the Workspace coming in front brings it back (the keyboard model).

@@ -118,6 +118,28 @@ public final class SurfaceLongPress {
         void setStatusBarCompact(boolean compact);
 
         /**
+         * The type of the layout the keyboard on screen wears, which the Docked and Floating
+         * segment shows: by default the page on screen's, through the editor's path.
+         */
+        @NonNull
+        default PlaceLayout.KeyboardForm keyboardForm() {
+            PlaceLayoutStore places = places();
+            return places == null ? PlaceLayout.KeyboardForm.DOCKED
+                : LayoutEditorPlan.enter(places, page(), orientation()).keyboardForm();
+        }
+
+        /**
+         * Writes the segment's type into the layout the keyboard on screen wears and arranges the
+         * chrome again; by default the page on screen's, through the editor's path.
+         */
+        default void setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
+            PlaceLayoutStore places = places();
+            if (places == null) return;
+            LayoutEditorPlan.enter(places, page(), orientation()).setKeyboardForm(form);
+            applyArrangement();
+        }
+
+        /**
          * How far below the stack container's top its rows start: the lane slack, laid out for the
          * other side's taller rows and empty on this one. A hold there is on the page, not the dock.
          */
@@ -536,15 +558,12 @@ public final class SurfaceLongPress {
 
     @NonNull
     private PlaceLayout.KeyboardForm keyboardForm() {
-        LayoutEditorPlan plan = plan();
-        return plan == null ? PlaceLayout.KeyboardForm.DOCKED : plan.keyboardForm();
+        return mHost.keyboardForm();
     }
 
     private void setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
-        LayoutEditorPlan plan = plan();
-        if (plan == null || plan.keyboardForm() == form) return;
-        plan.setKeyboardForm(form);
-        mHost.applyArrangement();
+        if (mHost.keyboardForm() == form) return;
+        mHost.setKeyboardForm(form);
     }
 
     /** A one-write plan on the page on screen: the editor's own path into the store. */

@@ -17398,11 +17398,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case KEY_SPACING:
                         return com.termux.app.settings.KeySpacingAdapter.tenths(
                             mPreferences.getInAppKeyboardKeyMarginScale());
-                    case KEYBOARD_FORM: {
-                        PlaceLayoutStore places = placeLayoutStore();
-                        return places == null ? null
-                            : places.keyboardForm(currentPlaceOrientation()).storageValue();
-                    }
+                    case KEYBOARD_FORM:
+                        return placeLayoutStore() == null ? null
+                            : keyboardFormForCurrentPlace().storageValue();
                     case KEYBOARD_BOTTOM_PADDING: return mPreferences.getInAppKeyboardBottomPadding();
                     case KEYBOARD_WIDTH:
                         return Math.round(mPreferences.getInAppKeyboardFloatingWidthScale() * 100f);
@@ -17891,6 +17889,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @NonNull @Override public PlaceOrientation orientation() {
             return currentPlaceOrientation();
+        }
+
+        // The segment reads and writes the layout the keyboard wears, as the handle's pills do.
+        @NonNull @Override public PlaceLayout.KeyboardForm keyboardForm() {
+            return keyboardFormForCurrentPlace();
+        }
+
+        @Override public void setKeyboardForm(@NonNull PlaceLayout.KeyboardForm form) {
+            setKeyboardFormForCurrentPlace(form);
         }
 
         @Override public void applyArrangement() {
@@ -30187,15 +30194,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Writes a keyboard type for the orientation on screen and re-runs the arrangement, which is
-     * what tells the keyboard the type moved. The type is every place's, like the rest of the
-     * layout. False before there are preferences to write it to.
+     * The layout the keyboard on screen wears, to read and write its type: the committed page's,
+     * the one {@link #arrangement()} resolves (under Terl that is Home's while a Workspace is in
+     * front, since the wall stays on Home under the Workspaces), through the editor's own path
+     * into the store. The handle's pills, the surface popup's segment and edit mode's card all go
+     * through it, so what they offer, write and show is the type the keyboard wears. Null before
+     * there are preferences.
+     */
+    @Nullable
+    private com.termux.app.layouteditor.LayoutEditorPlan keyboardFormPlan() {
+        PlaceLayoutStore store = placeLayoutStore();
+        return store == null ? null : com.termux.app.layouteditor.LayoutEditorPlan.enter(store,
+            mLastWallPage, currentPlaceOrientation());
+    }
+
+    /** The keyboard type of the layout the keyboard on screen wears ({@link #keyboardFormPlan}). */
+    @NonNull
+    private PlaceLayout.KeyboardForm keyboardFormForCurrentPlace() {
+        com.termux.app.layouteditor.LayoutEditorPlan plan = keyboardFormPlan();
+        return plan == null ? PlaceLayout.KeyboardForm.DOCKED : plan.keyboardForm();
+    }
+
+    /**
+     * Writes a keyboard type into the layout the keyboard on screen wears
+     * ({@link #keyboardFormPlan}) and re-runs the arrangement, which is what tells the keyboard the
+     * type moved. False before there are preferences to write it to.
      */
     private boolean setKeyboardFormForCurrentPlace(@NonNull PlaceLayout.KeyboardForm form) {
-        PlaceLayoutStore store = placeLayoutStore();
-        if (store == null) return false;
-        store.setKeyboardForm(currentPlaceOrientation(), form);
+        com.termux.app.layouteditor.LayoutEditorPlan plan = keyboardFormPlan();
+        if (plan == null) return false;
+        plan.setKeyboardForm(form);
         syncPlaceLayout();
+        mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         return true;
     }
 
