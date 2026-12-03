@@ -151,7 +151,7 @@ final class TilingTabStrip {
     /** The ground the hairline's alpha is measured against. */
     static final int EDGE_GROUND_ALPHA = 0xD9;
     /** How much more tint the bar wears than its window's ground, an alpha step (0..255). */
-    static final int BAR_TINT_STEP = 0x26;
+    static final int BAR_TINT_STEP = 0x40;
     /** Another tab's label, as an alpha of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;
     /** The resting pill's glass: an alpha of the accent on the focused window, of the ink on the others. */
