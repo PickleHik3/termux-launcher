@@ -218,8 +218,14 @@ public final class WallpaperBlurCache implements CompositionSink {
      * (2026-11-05). When the radii in use alone exceed the budget the cache holds them anyway and
      * logs the figure once per source; the budget does not grow, so the frames nobody asks for are
      * still the first to go. The most recent frame always stays, and the radius count cap holds.
+     *
+     * <p>Under Terl every frame also holds the reach below the home view the stack pans into
+     * ({@link com.termux.app.wall.WallCanvas#STANDARD_REACH_VERTICAL}, an eighth of a screen), so
+     * it is that share taller: the 72 MB the set was sized for grows by the same share, to 81 MB
+     * (2026-12-04).</p>
      */
-    public static final long DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES = 72L * 1024 * 1024;
+    public static final long DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES = (long) (72L * 1024 * 1024
+        * (1 + com.termux.app.wall.WallCanvas.STANDARD_REACH_VERTICAL));
 
     private static final String LOG_TAG = "WallpaperBlurCache";
 
