@@ -24,8 +24,7 @@ public final class KeyboardSheetLook {
                                     boolean floating) {
         // Floating before its card is built: nothing wears it (the keys' host inside the card
         // paints no glass of its own, so dressing it would double the card's).
-        if (floating) return floatingFrame;
-        return keysHost;
+        return KeyboardMaterialHost.owner(keysHost, floatingFrame, floating);
     }
 
     /**

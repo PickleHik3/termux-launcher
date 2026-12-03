@@ -9466,7 +9466,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (f <= 0f && !mKeyboardSheet.engaged() && mKeyboardSheet.sheet() == null) return;
         boolean wasEngaged = mKeyboardSheet.engaged();
         if (f > 0f && mKeyboardSheet.sheet() == null) {
-            float top = keyboardTopRadiusPx();
+            float top = sheetTopRadiusPx(host);
             mKeyboardSheet.setSheet(buildKeyboardSheetGlass(host, top), (int) Math.ceil(top));
             mKeyboardSheetView = host;
         }
@@ -9488,6 +9488,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * slice of the frame. Read off the clip the host's outline was given, so it is the shape
      * already on screen.
      */
+    /**
+     * The sheet's top corner radius on {@code host}: the Floating card's own when the frame wears
+     * it (the stack's clip is not what is on screen there), else {@link #keyboardTopRadiusPx}.
+     */
+    private float sheetTopRadiusPx(@Nullable View host) {
+        com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
+        View frame = mFloatingKeyboardFrame;
+        return com.termux.app.chrome.KeyboardMaterialHost.sheetTopRadiusPx(
+            frame != null && host == frame,
+            frame == null ? 0f : frame.getResources().getDimension(R.dimen.floating_keyboard_card_radius),
+            clip == null ? 0f : clip.topLeft, clip == null ? 0f : clip.topRight);
+    }
+
     private float keyboardTopRadiusPx() {
         com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
         return clip == null ? 0f : Math.max(0f, Math.max(clip.topLeft, clip.topRight));
@@ -9664,6 +9677,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Sets the host's background; one that is not the held glass lets the held glass go. */
     private void setKeyboardHostBackground(@NonNull View surfaceHost, @Nullable Drawable background) {
+        // One Drawable, one view: while the keyboard floats the keys' host is bare whatever the
+        // caller meant (a hidden-state pass, the look blend, a pass that took the material off,
+        // which would otherwise hand it the frame's sheet); the frame wears the material and
+        // keeps what it holds (KeyboardMaterialHost).
+        if (surfaceHost == findViewById(R.id.inapp_keyboard_view_host)
+            && com.termux.app.chrome.KeyboardMaterialHost.keysHostBare(isKeyboardFloating())) {
+            if (surfaceHost.getBackground() != null) surfaceHost.setBackground(null);
+            return;
+        }
         // DIAG(kb-host): the keyboard host's material as it changes, with its caller; revert before merge.
         if (MotionLog.enabled && surfaceHost.getBackground() != background) {
             StackTraceElement[] st = new Throwable().getStackTrace();
@@ -16158,6 +16180,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!mKeyboardLookBlendArrives) {
             // Toward a rest with no keyboard: the material the keyboard wears goes with the
             // crossing's share, so the landing that drops it finds it already gone.
+            // A Floating card's frame alone owns its material, so there is no blend to run.
+            if (!com.termux.app.chrome.KeyboardMaterialHost.blendOnKeysHost(isKeyboardFloating()))
+                return;
             Drawable here = surfaceHost.getBackground();
             if (here == null) return;
             mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(here,
@@ -16169,15 +16194,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 arrangementOf(com.termux.app.wall.PageRef.TERMINAL).floating())) {
             // Floating: the arriving end is the keyboard's own card as the arriving rest dresses
             // it, through the one dress ladder (its Style, corners and material), built once here.
-            Drawable here = surfaceHost.getBackground();
+            // The card's frame wears that material alone, through the crossing and on a cancel; no
+            // blend is put on the keys' host (KeyboardMaterialHost), so no second view draws it.
             if (!dressArrivingKeyboardHost(there)) releaseKeyboardFrost();
-            Drawable arrival = mKeyboardHostInner;
-            if (arrival == null) return;
-            mKeyboardLookBlendDressed = true;
-            mKeyboardLookBlend = new com.termux.app.chrome.CrossfadeDrawable(
-                here != null ? here : new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT),
-                arrival, 0f);
-            setKeyboardHostBackground(surfaceHost, mKeyboardLookBlend);
             return;
         }
         Drawable thereMaterial;

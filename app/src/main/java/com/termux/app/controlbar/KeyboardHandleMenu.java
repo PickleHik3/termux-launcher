@@ -122,6 +122,28 @@ public final class KeyboardHandleMenu {
                 pill / 2f, terlLook.tintRgb);
         PopupGlass glass = new PopupGlass(context, owner, look,
             PopupGlassPolicy.asksLive(terl, layered, look.blurDp));
+        // The slab stays inside the host that places it: the layer host (window coordinates) for a
+        // layer popup, else the window on the screen (a plain popup places in screen coordinates).
+        ViewGroup host = layered
+            ? WindowLayers.host(owner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
+        int viewportLeft;
+        int viewportTop;
+        int viewportWidth;
+        if (host != null) {
+            owner.getLocationInWindow(mAt);
+            host.getLocationInWindow(mBounds);
+            viewportWidth = host.getWidth();
+        } else {
+            owner.getLocationOnScreen(mAt);
+            owner.getRootView().getLocationOnScreen(mBounds);
+            viewportWidth = owner.getRootView().getWidth();
+        }
+        viewportLeft = mBounds[0];
+        viewportTop = mBounds[1];
+        if (viewportWidth <= 0) {
+            viewportLeft = 0;
+            viewportWidth = context.getResources().getDisplayMetrics().widthPixels;
+        }
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         int pad = Math.round((PILL_DP - GLYPH_DP) * density / 2f);
@@ -160,9 +182,20 @@ public final class KeyboardHandleMenu {
             if (i > 0) params.leftMargin = gap;
             row.addView(button, params);
         }
-        row.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-            View.MeasureSpec.makeMeasureSpec(pill, View.MeasureSpec.EXACTLY));
-        int width = row.getMeasuredWidth();
+        int heightSpec = View.MeasureSpec.makeMeasureSpec(pill, View.MeasureSpec.EXACTLY);
+        row.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), heightSpec);
+        if (row.getMeasuredWidth() > viewportWidth) {
+            // Too wide for the window (a narrow window at a large font scale): the labels get an
+            // equal share of what is left and ellipsize, so every action stays on screen.
+            int budget = labelBudget(viewportWidth, actions.length, gap,
+                pad * 3 + Math.round(GLYPH_DP * density) + gap * 2);
+            for (int i = 0; i < row.getChildCount(); i++) {
+                ((TextView) ((LinearLayout) row.getChildAt(i)).getChildAt(1)).setMaxWidth(budget);
+            }
+            row.measure(View.MeasureSpec.makeMeasureSpec(viewportWidth, View.MeasureSpec.AT_MOST),
+                heightSpec);
+        }
+        int width = Math.min(row.getMeasuredWidth(), viewportWidth);
         FrameLayout slab = glass.root();
         slab.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
@@ -176,31 +209,18 @@ public final class KeyboardHandleMenu {
             if (mPopup == popup) mPopup = null;
         });
         mPopup = popup;
-        // The slab stays inside the host that places it: the layer host (window coordinates) for a
-        // layer popup, else the window on the screen (a plain popup places in screen coordinates).
-        ViewGroup host = layered
-            ? WindowLayers.host(owner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
-        int viewportLeft;
-        int viewportTop;
-        int viewportWidth;
-        if (host != null) {
-            owner.getLocationInWindow(mAt);
-            host.getLocationInWindow(mBounds);
-            viewportWidth = host.getWidth();
-        } else {
-            owner.getLocationOnScreen(mAt);
-            owner.getRootView().getLocationOnScreen(mBounds);
-            viewportWidth = owner.getRootView().getWidth();
-        }
-        viewportLeft = mBounds[0];
-        viewportTop = mBounds[1];
-        if (viewportWidth <= 0) {
-            viewportLeft = 0;
-            viewportWidth = context.getResources().getDisplayMetrics().widthPixels;
-        }
         int x = fitLeft(mAt[0] + owner.getWidth() / 2 - width / 2, width, viewportLeft, viewportWidth);
         int y = yAbove(mAt[1], bandPx, pill, gap, viewportTop);
         popup.showAtLocation(owner, POPUP_GRAVITY, x, y);
+    }
+
+    /**
+     * The widest a label may be so {@code count} pills (each {@code fixedPx} wide besides its
+     * label) and the gaps between them fit {@code viewportPx}; never negative.
+     */
+    static int labelBudget(int viewportPx, int count, int gapPx, int fixedPx) {
+        if (count <= 0) return 0;
+        return Math.max(0, (viewportPx - gapPx * (count - 1)) / count - fixedPx);
     }
 
     /** The capsule's left, moved inside the viewport (its left wins when the capsule is too wide). */
