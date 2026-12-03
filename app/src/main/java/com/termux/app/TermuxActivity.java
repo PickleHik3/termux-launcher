@@ -3077,8 +3077,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void settleHomePress(@NonNull HomeExitPolicy.Step step) {
         restoreInAppKeyboardTypingClaim();
         // The tiling desktop's home press goes where Start in names home (HomePlacePolicy).
-        if (mTilingDesktop != null && (step == HomeExitPolicy.Step.GO_HOME || step == HomeExitPolicy.Step.RETURN))
-            mTilingDesktop.homePress(step == HomeExitPolicy.Step.RETURN);
+        boolean fromApp = step == HomeExitPolicy.Step.RETURN;
+        if (mTilingDesktop != null && (fromApp || step == HomeExitPolicy.Step.GO_HOME)) {
+            mTilingDesktop.homePress(fromApp);
+        }
         // A home press while the launcher is in front and nothing was open lands on the page Start
         // in names as Home, from a window or from another Home page; with something open it stays
         // on the page underneath; a return from another app finds the page it left.
