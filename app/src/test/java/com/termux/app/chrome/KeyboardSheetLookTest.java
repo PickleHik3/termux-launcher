@@ -1,6 +1,7 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -82,6 +83,22 @@ public class KeyboardSheetLookTest {
         Object frame = "frame";
         assertEquals(frame, KeyboardSheetLook.dressTarget(keys, frame, true));
         assertEquals(keys, KeyboardSheetLook.dressTarget(keys, frame, false));
-        assertEquals("no frame yet, the keys", keys, KeyboardSheetLook.dressTarget(keys, null, true));
+        assertEquals("no frame yet, nothing wears it", null,
+            KeyboardSheetLook.dressTarget(keys, null, true));
+    }
+
+    @Test
+    public void aTargetChangeWhileEngagedMovesTheDress() {
+        KeyboardSheetLook.Wearer<Object> wearer = new KeyboardSheetLook.Wearer<>();
+        Object keys = "keys";
+        Object frame = "frame";
+        assertFalse("nothing worn, nothing to move", wearer.moves(keys));
+        wearer.set(keys);
+        assertFalse("same target", wearer.moves(keys));
+        assertTrue("Docked to Floating", wearer.moves(frame));
+        assertTrue("card gone", wearer.moves(null));
+        assertEquals(keys, wearer.worn());
+        wearer.set(null);
+        assertFalse(wearer.moves(frame));
     }
 }

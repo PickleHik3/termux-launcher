@@ -9389,12 +9389,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * (its top rounded at its own top) while it wears the sheet: {@link
      * com.termux.app.chrome.KeyboardSheetLook#outline}.
      */
+    private final com.termux.app.chrome.KeyboardSheetLook.Wearer<View> mKeyboardSheetWearer =
+        new com.termux.app.chrome.KeyboardSheetLook.Wearer<>();
+
     private void onKeyboardSheetFraction(float drawerFraction, float progress) {
         View keysHost = findViewById(R.id.inapp_keyboard_view_host);
         // A Floating keyboard's glass is on its card frame; the sheet dresses that, and the keys'
         // host inside it stays bare.
         View host = com.termux.app.chrome.KeyboardSheetLook.dressTarget(keysHost,
             mFloatingKeyboardFrame, isKeyboardFloating());
+        if (mKeyboardSheetWearer.moves(host)) {
+            // The form changed under an open drawer: the sheet's glass was built for the other
+            // view. Undress that one and let the new target take fresh glass below.
+            View old = mKeyboardSheetWearer.worn();
+            mKeyboardSheet.setSheet(null, 0);
+            mKeyboardSheet.setFraction(0f);
+            mKeyboardSheetWearer.set(null);
+            if (old != null && old == keysHost)
+                old.setBackground(host == null ? mKeyboardHostInner : null);
+        }
         float f = host == null ? 0f : com.termux.app.chrome.KeyboardSheetLook.glassFraction(
             isInAppKeyboardShown(), drawerFraction);
         if (f <= 0f && !mKeyboardSheet.engaged() && mKeyboardSheet.sheet() == null) return;
@@ -9407,6 +9420,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mKeyboardSheet.setDim(com.termux.app.chrome.KeyboardSheetLook.dimAlpha(f, progress));
         if (mKeyboardSheet.engaged() != wasEngaged && host != null) {
             host.setBackground(mKeyboardSheet.dress(mKeyboardHostInner));
+            mKeyboardSheetWearer.set(mKeyboardSheet.engaged() ? host : null);
             if (host != keysHost && keysHost != null && keysHost.getBackground() != null)
                 keysHost.setBackground(null);
             // The card's top moves to the keyboard's own while it wears the sheet, and back.
@@ -18599,6 +18613,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onFloatingFrameDestroyed() {
+            // The sheet's glass and the held background were built for the card: let them go.
+            if (mKeyboardSheetWearer.worn() == mFloatingKeyboardFrame) {
+                mKeyboardSheet.setSheet(null, 0);
+                mKeyboardSheet.setFraction(0f);
+                mKeyboardSheetWearer.set(null);
+            }
+            mKeyboardHostBackground.release();
+            mKeyboardHostInner = null;
             mFloatingKeyboardFrame = null;
             mFloatingHandleArt = null;
             mFloatingGlassDressed = false;

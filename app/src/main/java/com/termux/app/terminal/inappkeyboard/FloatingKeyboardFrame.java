@@ -240,6 +240,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
             public void onInitializeAccessibilityNodeInfo(@NonNull View host,
                     @NonNull android.view.accessibility.AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClickable(true);
                 info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
                     .ACTION_CLICK);
             }

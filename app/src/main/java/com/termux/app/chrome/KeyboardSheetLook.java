@@ -22,7 +22,29 @@ public final class KeyboardSheetLook {
     public static <V> V dressTarget(@androidx.annotation.Nullable V keysHost,
                                     @androidx.annotation.Nullable V floatingFrame,
                                     boolean floating) {
-        return floating && floatingFrame != null ? floatingFrame : keysHost;
+        // Floating before its card is built: nothing wears it (the keys' host inside the card
+        // paints no glass of its own, so dressing it would double the card's).
+        if (floating) return floatingFrame;
+        return keysHost;
+    }
+
+    /** Which view wears the sheet now, so a change of target can undress the old one. */
+    public static final class Wearer<V> {
+        @androidx.annotation.Nullable private V mWorn;
+
+        @androidx.annotation.Nullable
+        public V worn() {
+            return mWorn;
+        }
+
+        /** Whether a view wears it that is not {@code target}: its dress has to move. */
+        public boolean moves(@androidx.annotation.Nullable V target) {
+            return mWorn != null && mWorn != target;
+        }
+
+        public void set(@androidx.annotation.Nullable V view) {
+            mWorn = view;
+        }
     }
 
     /**
