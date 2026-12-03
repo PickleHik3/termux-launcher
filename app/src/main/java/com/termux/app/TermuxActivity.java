@@ -12511,6 +12511,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mDrawerToolStore != null && mDrawerToolListener != null) {
             mDrawerToolStore.unregisterOnSharedPreferenceChangeListener(mDrawerToolListener);
         }
+        if (mDockLayoutsListener != null) {
+            com.termux.app.controlbar.dock.DockLayoutStore.shared(this).removeListener(mDockLayoutsListener);
+            mDockLayoutsListener = null;
+        }
+        if (mControlBar != null) mControlBar.setModifiers(null);
         if (mControlBarPinnedListener != null) {
             com.termux.app.launcher.data.LauncherConfigRepository.getInstance(this)
                 .removeListener(mControlBarPinnedListener);
@@ -40093,6 +40098,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.launcher.data.LauncherConfigRepository.Listener mControlBarPinnedListener;
     @Nullable private com.termux.app.launcher.data.LauncherAppDataProvider.IconArtworkListener
         mControlBarArtworkListener;
+    /** Feeds the Dock layouts to the bar as the store changes them (ADR 0051). */
+    @Nullable private com.termux.app.controlbar.dock.DockLayoutStore.Listener mDockLayoutsListener;
     /** The stable ids on the Most-used apps page as the bar last listed them. */
     @NonNull private final List<String> mControlBarMostUsedShown = new ArrayList<>();
     /** The stable ids of the pins and a folder's members, kept between launches; null once the pins change. */
@@ -40212,6 +40219,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(this);
         mControlBar.refreshPinnedAppsWhenLoaded(pinsAwaitCatalogue(apps), apps::warmAsync);
         mControlBar.setStoredTools(controlBarStoredTools());
+        // The Dock layouts (ADR 0051): their button rows, now and whenever the store changes them;
+        // the modifiers' shared state, which armed and locked modifier buttons show.
+        com.termux.app.controlbar.dock.DockLayoutStore dockLayouts =
+            com.termux.app.controlbar.dock.DockLayoutStore.shared(this);
+        mDockLayoutsListener = layouts -> {
+            if (mControlBar != null) mControlBar.setDockLayouts(layouts);
+        };
+        dockLayouts.addListener(mDockLayoutsListener);
+        mControlBar.setDockLayouts(dockLayouts.current());
+        mControlBar.setModifiers(mExtraKeyModifiers);
         // The reading slot builds on v1's sources and keeps the one sampler running only while it
         // needs it (#428).
         mStatusBar.setStatsKeepAlive(() -> mControlBar != null && mControlBar.readingWantsSampler());
@@ -40242,6 +40259,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // A write to the Drawer item's setting changes Home's row at once.
         mDrawerToolListener = (store, key) -> {
+            // The shipped Dock layouts are derived from these: the store reads them again.
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_AZ_EDGE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX.equals(key)) {
+                mArrangementAutosaveHandler.post(() ->
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this).refresh());
+            }
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .KEY_TERL_DRAWER_TOOL.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> {
@@ -40445,7 +40472,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             Math.round(com.termux.app.controlbar.ControlBarPlacement.thicknessDp(form,
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
                     : mControlBar.place(), false,
-                com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace())) * density));
+                com.termux.app.controlbar.StatusPlacement.inDock(barStatusPlace()),
+                mControlBar == null ? 0f : mControlBar.buttonRowsDp(keyboardUp)) * density));
     }
 
     /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */
@@ -41497,6 +41525,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
+        @Nullable @Override public android.graphics.drawable.Drawable dockAppIcon(@NonNull String packageName) {
+            com.termux.app.launcher.data.LauncherAppDataProvider provider =
+                com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
+            com.termux.app.launcher.model.LauncherAppEntry entry = provider.findDefaultByPackage(packageName);
+            return entry == null ? null : provider.icons().artwork(entry);
+        }
+
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
             return mKeyboardHandleListener;
         }
