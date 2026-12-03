@@ -55,6 +55,19 @@ public class DockPagesTest {
         assertTrue(DockPages.swipes(Arrays.asList(stays, turning(1)), 3));
     }
 
+    @Test public void onlyRowsThatShowInTheStateAddPages() {
+        DockRow down = turning(3).withShow(DockRow.Show.KEYBOARD_DOWN);
+        DockRow typing = turning(1).withShow(DockRow.Show.TYPING);
+        DockLayout layout = DockLayout.of(Arrays.asList(down, typing));
+        assertEquals(3, DockPages.pageCount(layout, false));
+        assertEquals(1, DockPages.pageCount(layout, true));
+        assertEquals(1, DockPages.pageCount(null, true));
+        // A row shown always counts in both.
+        DockLayout both = DockLayout.of(Arrays.asList(down, turning(2)));
+        assertEquals(3, DockPages.pageCount(both, false));
+        assertEquals(2, DockPages.pageCount(both, true));
+    }
+
     @Test public void aPageThatNoLongerExistsGoesBackToTheFirst() {
         assertEquals(1, DockPages.pageOf(1, 2));
         assertEquals(0, DockPages.pageOf(2, 2));
