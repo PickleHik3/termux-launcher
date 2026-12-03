@@ -636,6 +636,15 @@ public final class TilingStack {
         return true;
     }
 
+    /**
+     * The Home button under Start in {@code startIn}: to what {@link HomePlacePolicy} names as
+     * home, the Home page or Workspace 1. False when that is already in front.
+     */
+    public boolean homePress(@Nullable HomePlacePolicy.StartIn startIn) {
+        Place target = HomePlacePolicy.homePress(startIn, !homeFloats.isEmpty(), homePage);
+        return !target.equals(current()) && goTo(target);
+    }
+
     /** One step left: the window before in the Workspace, or the Home page before. */
     public boolean focusLeft() {
         return sideways(-1);

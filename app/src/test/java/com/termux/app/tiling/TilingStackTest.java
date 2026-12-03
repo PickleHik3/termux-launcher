@@ -1313,4 +1313,34 @@ public class TilingStackTest {
         assertTrue(stack.focusEnd(true));
         assertEquals(three, stack.focusedWindowId());
     }
+
+    @Test
+    public void theHomePressUnderStartInWorkspaceGoesToWorkspaceOneAndStays() {
+        TilingStack stack = TilingStack.firstStart(2, "/home");
+        assertEquals(Place.home(0), stack.current());
+
+        assertTrue(stack.homePress(HomePlacePolicy.StartIn.WORKSPACE));
+        assertEquals(Place.workspace(1), stack.current());
+        assertFalse("pressed there it stays", stack.homePress(HomePlacePolicy.StartIn.WORKSPACE));
+
+        stack.goTo(Place.workspace(2));
+        assertTrue(stack.homePress(HomePlacePolicy.StartIn.WORKSPACE));
+        assertEquals(Place.workspace(1), stack.current());
+    }
+
+    @Test
+    public void theHomePressUnderStartInHomeIsTheHomePress() {
+        TilingStack stack = TilingStack.firstStart(3, "/home");
+        stack.goTo(Place.home(1));
+        stack.goTo(Place.workspace(1));
+
+        assertTrue(stack.homePress(HomePlacePolicy.StartIn.HOME));
+        assertEquals(Place.home(1), stack.current());
+        assertFalse(stack.homePress(HomePlacePolicy.StartIn.HOME));
+
+        TilingStack terminal = TilingStack.firstStart(0, "/home");
+        terminal.goTo(Place.workspace(2));
+        assertTrue("without Home it is Workspace 1", terminal.homePress(HomePlacePolicy.StartIn.HOME));
+        assertEquals(Place.workspace(1), terminal.current());
+    }
 }
