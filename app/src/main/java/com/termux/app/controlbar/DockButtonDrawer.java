@@ -91,12 +91,15 @@ final class DockButtonDrawer {
             RectF cell = cells.get(i);
             DockButtonLook.Face face = DockButtonLook.face(button);
             int width = Math.max(1, Math.round(cell.width() - 2f * capInsetPx(face)));
+            // An app's label is capped when it shows, so it is laid out inside the cap too.
+            int legendWidth = face == DockButtonLook.Face.APP_ICON
+                ? Math.max(1, Math.round(cell.width() - dp(ControlBarView.INNER_GAP_DP))) : width;
             Layout legend = null;
             // An App button's label is laid out too: it stands in for an icon over the budget.
             if (face == DockButtonLook.Face.LEGEND || face == DockButtonLook.Face.APP_ICON) {
                 String text = DockButtonLook.legend(mContext, button);
                 TextPaint paint = paintFor(DockButtonLook.size(button, text));
-                if (!text.isEmpty()) legend = line(text, paint, width, Layout.Alignment.ALIGN_CENTER);
+                if (!text.isEmpty()) legend = line(text, paint, legendWidth, Layout.Alignment.ALIGN_CENTER);
             }
             mLegends.add(legend);
             boolean iconFace = face == DockButtonLook.Face.TOOL_GLYPH || face == DockButtonLook.Face.ACTION_ICON;
@@ -128,6 +131,11 @@ final class DockButtonDrawer {
         float half = Math.min(plateHeightPx, cell.height()) / 2f;
         float in = Math.min(insetPx, cell.width() / 2f);
         out.set(cell.left + in, cell.centerY() - half, cell.right - in, cell.centerY() + half);
+    }
+
+    /** Where the swipe-up marks start: {@code upTopPx} below the cap's top, or the cell's when there is no cap. */
+    static float markTopPx(@NonNull RectF cell, @NonNull RectF cap, boolean capped, float upTopPx) {
+        return (capped ? cap.top : cell.top) + upTopPx;
     }
 
     /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
@@ -214,9 +222,17 @@ final class DockButtonDrawer {
             if (i == pressed && state == DockButtonLook.State.REST) state = DockButtonLook.State.PRESSED;
             boolean dimmed = DockButtonLook.dimmed(button, keyTarget);
             DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
+            // An app's label stands in for a missing or over-budget icon: it sits on a cap like any legend.
+            // While the icon loads, or once it shows, the app button stays bare.
+            Drawable appIcon = face == DockButtonLook.Face.APP_ICON ? appArt.icon(button.tap()) : null;
+            boolean cap = capped(face) || (face == DockButtonLook.Face.APP_ICON && appIcon == null
+                && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
+            float gapHalf = dp(ControlBarView.INNER_GAP_DP) / 2f;
             float inset = capInsetPx(face);
-            capRect(cell, plateHeight, inset, mPlate);
-            if (capped(face)) {
+            capRect(cell, plateHeight, cap ? gapHalf : 0f, mPlate);
+            // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
+            float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
+            if (cap) {
                 mPlatePaint.setStyle(Paint.Style.FILL);
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
                 float corner = Math.min(dp(DockButtonLook.PLATE_CORNER_DP), mPlate.height() / 2f);
@@ -231,14 +247,13 @@ final class DockButtonDrawer {
                         dp(ToolDrawer.TOOL_ICON_DP), legendInk);
                     break;
                 case APP_ICON: {
-                    Drawable icon = appArt.icon(button.tap());
-                    if (icon != null) {
-                        drawApp(canvas, icon, cell, dimmed);
-                    } else if (appArt.unfit(button.tap()) || appArt.absent(button.tap())) {
+                    if (appIcon != null) {
+                        drawApp(canvas, appIcon, cell, dimmed);
+                    } else if (cap) {
                         // Over the icons' budget, or the app has no icon: the button reads as its
                         // label. While an icon is still loading the plate stays bare, so no label
                         // flashes before it.
-                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + inset,
+                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + gapHalf,
                             cell.centerY(), legendInk, true);
                     }
                     break;
@@ -252,7 +267,7 @@ final class DockButtonDrawer {
             if (up != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
-                drawLine(canvas, up, cell.left + inset, cell.top + dp(DockButtonLook.UP_TOP_DP), upInk, false);
+                drawLine(canvas, up, cell.left + inset, markTop, upInk, false);
             }
             Drawable upIcon = i < mUpIcons.size() ? mUpIcons.get(i) : null;
             if (upIcon != null) {
@@ -260,7 +275,7 @@ final class DockButtonDrawer {
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
                 float size = dp(DockButtonLook.UP_GLYPH_DP);
                 float cx = Math.max(cell.left + inset + size / 2f, cell.right - inset - dp(DockButtonLook.UP_END_DP) - size / 2f);
-                float cy = cell.top + dp(DockButtonLook.UP_TOP_DP) + size / 2f;
+                float cy = markTop + size / 2f;
                 mUpGlyphCell.set(cx, cy, cx, cy);
                 mTools.drawIcon(canvas, upIcon, mUpGlyphCell, size, upInk);
             }

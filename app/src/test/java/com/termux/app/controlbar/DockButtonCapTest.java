@@ -107,4 +107,97 @@ public class DockButtonCapTest {
         assertEquals(expected instanceof Spanned, drawn instanceof Spanned);
         assertEquals("", drawn.toString());
     }
+
+    private static final String MAIL = "org.example.mail";
+
+    /** The round rects and translations a draw of one app button makes, with the art as given. */
+    private static List<RectF> drawApp(Context context, boolean absent, boolean unfit, boolean icon,
+                                       List<Float> translateY) throws Exception {
+        DockButtonDrawer drawer = drawer(context);
+        DockButtonArt art = new DockButtonArt(context.getResources(), Runnable::run, Runnable::run, () -> { });
+        if (absent) field(art, "mAbsent", new ArrayList<>(Collections.singletonList(MAIL)));
+        if (unfit) field(art, "mUnfit", new ArrayList<>(Collections.singletonList(MAIL)));
+        if (icon) {
+            java.util.Map<String, android.graphics.drawable.Drawable> icons = new java.util.HashMap<>();
+            icons.put(MAIL, new android.graphics.drawable.ColorDrawable(0xFF336699));
+            field(art, "mIcons", icons);
+        }
+        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.app(MAIL)), 0, 2, 0));
+        List<RectF> cells = Collections.singletonList(new RectF(0f, 0f, 200f, 88f));
+        drawer.prepare(items, cells);
+        List<RectF> rects = new ArrayList<>();
+        Canvas recorder = new Canvas(Bitmap.createBitmap(200, 88, Bitmap.Config.ARGB_8888)) {
+            @Override
+            public void drawRoundRect(RectF rect, float rx, float ry, android.graphics.Paint paint) {
+                rects.add(new RectF(rect));
+            }
+
+            @Override
+            public void translate(float dx, float dy) {
+                translateY.add(dy);
+            }
+        };
+        drawer.draw(recorder, items, cells, Collections.emptyList(),
+            new DockButtonLook.State[DockAct.MODIFIERS.size()], true, art, -1);
+        return rects;
+    }
+
+    private static void field(Object target, String name, Object value) throws Exception {
+        java.lang.reflect.Field f = target.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        f.set(target, value);
+    }
+
+    @Test
+    public void anAppButtonDrawingItsLabelIsCappedAndOneWithAnIconOrALoadingIconIsNot() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        assertEquals("no icon to wait for", 1, drawApp(context, true, false, false, new ArrayList<>()).size());
+        assertEquals("over the budget", 1, drawApp(context, false, true, false, new ArrayList<>()).size());
+        assertEquals("still loading", 0, drawApp(context, false, false, false, new ArrayList<>()).size());
+        assertEquals("the icon shows", 0, drawApp(context, false, false, true, new ArrayList<>()).size());
+    }
+
+    @Test
+    public void theSwipeUpMarksHangFromTheCapsTopAtAnyRowHeight() {
+        float up = DENSITY * DockButtonLook.UP_TOP_DP;
+        float plate = DENSITY * DockButtonLook.PLATE_DP;
+        float inset = DENSITY * ControlBarView.INNER_GAP_DP / 2f;
+        for (float rowDp : new float[] {56f, com.termux.app.controlbar.dock.DockLayout.DEFAULT_ROW_HEIGHT_DP}) {
+            RectF cell = new RectF(0f, 100f, 160f, 100f + rowDp * DENSITY);
+            RectF cap = new RectF();
+            DockButtonDrawer.capRect(cell, plate, inset, cap);
+            assertEquals(cap.top + up, DockButtonDrawer.markTopPx(cell, cap, true, up), 0.001f);
+            assertEquals(cell.top + up, DockButtonDrawer.markTopPx(cell, cap, false, up), 0.001f);
+        }
+    }
+
+    @Test
+    public void theUpLegendIsDrawnFromTheCapsTop() {
+        Context context = ApplicationProvider.getApplicationContext();
+        DockButtonDrawer drawer = drawer(context);
+        List<DockItem> items = Collections.singletonList(DockItem.button(
+            DockButton.of(DockAct.key("esc")).withUp(DockAct.key("tab")), 0, 1, 0));
+        RectF cell = new RectF(0f, 50f, 120f, 50f + 56f * DENSITY);
+        List<RectF> cells = Collections.singletonList(cell);
+        drawer.prepare(items, cells);
+        List<RectF> rects = new ArrayList<>();
+        List<Float> ys = new ArrayList<>();
+        Canvas recorder = new Canvas(Bitmap.createBitmap(200, 400, Bitmap.Config.ARGB_8888)) {
+            @Override
+            public void drawRoundRect(RectF rect, float rx, float ry, android.graphics.Paint paint) {
+                rects.add(new RectF(rect));
+            }
+
+            @Override
+            public void translate(float dx, float dy) {
+                ys.add(dy);
+            }
+        };
+        drawer.draw(recorder, items, cells, Collections.emptyList(),
+            new DockButtonLook.State[DockAct.MODIFIERS.size()], true,
+            new DockButtonArt(context.getResources(), Runnable::run, Runnable::run, () -> { }), -1);
+        assertEquals(1, rects.size());
+        assertTrue("the cap starts below the cell top", rects.get(0).top > cell.top + 1f);
+        assertEquals(rects.get(0).top + DENSITY * DockButtonLook.UP_TOP_DP, ys.get(ys.size() - 1), 0.001f);
+    }
 }
