@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Dock's buttons (ADR 0051): what a screen reader says on them. -->
+<resources>
+    <!-- A screen reader's name for the Text field button, which types one line with the phone's keyboard. -->
+    <string name="dock_button_text_field">Text field</string>
+    <!-- A screen reader's action on a Dock button that sends a second key on a swipe up; %1$s names it. -->
+    <string name="dock_button_second_key">Send %1$s</string>
+    <!-- A screen reader's long-press action on Ctrl, Alt, Shift or Fn on the Dock: it stays on. -->
+    <string name="dock_button_lock">Lock</string>
+</resources>

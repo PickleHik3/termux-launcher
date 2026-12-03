@@ -145,6 +145,27 @@ public final class ControlBarPlacement {
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
                                     boolean azRow, boolean statusInDock) {
+        return thicknessDp(form, place, azRow, statusInDock, 0f);
+    }
+
+    /**
+     * {@link #thicknessDp(ControlBarForm, Place, boolean, boolean)} with the Dock layout's button
+     * rows shown ({@code buttonRowsDp}, {@link DockButtonRows#heightDp}): a row's form grows by
+     * them; a rail shows none yet and keeps its width. The one owner of the Dock's height: the
+     * morph, the layout and the pages' room all read it here.
+     */
+    public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
+                                    boolean azRow, boolean statusInDock, float buttonRowsDp) {
+        return rowsDp(form, place, azRow, statusInDock) + buttonRowsDp(form, buttonRowsDp);
+    }
+
+    /** What button rows {@code buttonRowsDp} tall add to {@code form}: nothing on a rail. */
+    public static float buttonRowsDp(@NonNull ControlBarForm form, float buttonRowsDp) {
+        return form.isRail() ? 0f : Math.max(0f, buttonRowsDp);
+    }
+
+    private static float rowsDp(@NonNull ControlBarForm form, @NonNull Place place,
+                                boolean azRow, boolean statusInDock) {
         float rows;
         if (form == ControlBarForm.TWO_ROWS && place == Place.HOME) {
             rows = StatusPlacement.homeDockThicknessDp(statusInDock);
