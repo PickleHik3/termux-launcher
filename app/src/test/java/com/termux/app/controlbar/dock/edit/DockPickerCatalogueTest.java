@@ -133,6 +133,17 @@ public class DockPickerCatalogueTest {
     }
 
     @Test
+    public void noRootRestartIsOffered() {
+        List<String> ids = java.util.Arrays.asList("device.restart", "device.restart_recovery",
+            "device.restart_bootloader", "wall.go", "wall.widgets");
+        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.entries(null, ids);
+        for (DockPickerCatalogue.Entry entry : all) {
+            assertFalse(entry.id, entry.id.startsWith("action:device."));
+        }
+        assertTrue(has(all, "action:wall.go"));
+    }
+
+    @Test
     public void offersTextFieldAndNonBarActions() {
         List<DockPickerCatalogue.Entry> plain = DockPickerCatalogue.entries(null);
         assertTrue(has(plain, "field"));
