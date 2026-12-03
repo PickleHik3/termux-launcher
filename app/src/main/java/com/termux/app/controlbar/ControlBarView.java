@@ -441,7 +441,7 @@ public final class ControlBarView extends View {
     };
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
-    /** Whether a slide up on the bar opens the quick reply ({@link #setQuickReplyEnabled}). */
+    /** Whether a slide up from a dotted pinned icon opens the quick reply ({@link #setQuickReplyEnabled}). */
     private boolean mReplyEnabled;
     /** A slide up past the slop that may still open the quick reply once it travels far enough. */
     private boolean mReplyArmed;
@@ -1200,7 +1200,7 @@ public final class ControlBarView extends View {
     }
 
     /** Whether a slide up from the Search tool raises the A–Z rail (#437). */
-    /** Lets a slide up on the bar (not from Search or the four-arrow button) open the quick reply. */
+    /** Lets a slide up from a pinned icon showing a notification dot open the quick reply. */
     public void setQuickReplyEnabled(boolean enabled) {
         mReplyEnabled = enabled;
     }
@@ -3023,13 +3023,14 @@ public final class ControlBarView extends View {
                     mListener.onAzTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
-                // A slide up anywhere else on the bar (the four-arrow button kept its finger
-                // above) is the quick reply's: armed past the slop, it opens once it has travelled
-                // far enough up. Search's slide is the A-Z rail's alone, even when the rail cannot rise.
+                // A slide up that began on a pinned icon showing a notification dot is the quick
+                // reply's: armed past the slop, it opens once it has travelled far enough up. From
+                // anywhere else on the bar it is not claimed. Search's slide is the A-Z rail's alone.
                 // Down the rail a slide up the window pips is their own slide, never the quick reply's.
                 boolean railStrip = mStripRail && (mTouch == TOUCH_MARKS || mTouch == TOUCH_MARK_ROW);
                 if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
-                        && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip && replyClaims()) {
+                        && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip
+                        && QuickReplyGesture.startsOn(mDownPackage, dockDots()) && replyClaims()) {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;
