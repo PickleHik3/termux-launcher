@@ -65,6 +65,8 @@ final class DockEditorSheet extends CoordinatorLayout {
     @NonNull private final TextView mNothing;
     private boolean mOpen;
     /** A chip is held over the Dock: the card is out of sight and this view owns the touch until it lifts. */
+    /** The pointer that went down: the hold follows that finger alone. */
+    private int mPointerId;
     private boolean mHolding;
     private boolean mCancelChild;
     @NonNull private CharSequence mHeldLabel = "";
@@ -310,9 +312,14 @@ final class DockEditorSheet extends CoordinatorLayout {
     public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (!mHolding) {
+            if (action == MotionEvent.ACTION_DOWN) mPointerId = event.getPointerId(0);
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                mTouchX = event.getX();
-                mTouchY = event.getY();
+                // The finger that went down is the one that may pick a chip up.
+                int index = event.findPointerIndex(mPointerId);
+                if (index >= 0) {
+                    mTouchX = event.getX(index);
+                    mTouchY = event.getY(index);
+                }
             }
             // A touch that lands on the card while it slides stops the slide, so a drag starts from rest.
             if (action == MotionEvent.ACTION_DOWN && mSlide.isRunning()) mSlide.end();
@@ -326,15 +333,23 @@ final class DockEditorSheet extends CoordinatorLayout {
             super.dispatchTouchEvent(cancel);
             cancel.recycle();
         }
-        float x = event.getX();
-        float y = event.getY();
-        if (action == MotionEvent.ACTION_MOVE) {
-            mOverlay.setHold(mHeldLabel, x, y, mController.holdAt(x, y));
-        } else if (action == MotionEvent.ACTION_UP) {
-            if (!mController.holdRelease(x, y) && mHolding) endHold();
-        } else if (action == MotionEvent.ACTION_CANCEL) {
-            mController.holdCancel();
-            endHold();
+        int index = event.findPointerIndex(mPointerId);
+        switch (DockEditorHoldTouch.of(action, mPointerId, event.getPointerId(event.getActionIndex()), index)) {
+            case MOVE: {
+                float x = event.getX(index);
+                float y = event.getY(index);
+                mOverlay.setHold(mHeldLabel, x, y, mController.holdAt(x, y));
+                break;
+            }
+            case RELEASE:
+                if (!mController.holdRelease(event.getX(index), event.getY(index)) && mHolding) endHold();
+                break;
+            case CANCEL:
+                mController.holdCancel();
+                endHold();
+                break;
+            default:
+                break;
         }
         return true;
     }
@@ -373,7 +388,16 @@ final class DockEditorSheet extends CoordinatorLayout {
         chip(text, context.getString(R.string.dock_editor_combination), null, v -> mController.openCombination(), null, null);
         ChipGroup actions = group(R.string.dock_editor_group_actions);
         for (DockPickerCatalogue.Entry entry : entries) {
-            if (entry.group == DockPickerCatalogue.Group.ACTIONS) entryChip(actions, entry);
+            if (entry.group != DockPickerCatalogue.Group.ACTIONS) continue;
+            // An action that runs one of the bar's tools shows the glyph the Dock draws for it.
+            android.graphics.drawable.Drawable glyph = entry.button == null ? null
+                : com.termux.app.controlbar.ControlBar.toolGlyph(context, entry.button.tap());
+            if (glyph == null) {
+                entryChip(actions, entry);
+            } else {
+                chipImpl(actions, DockEditorCards.entryName(context, entry), glyph, true,
+                    v -> mController.picked(entry), entry.button, entry.block);
+            }
         }
         ChipGroup apps = group(R.string.dock_editor_group_apps);
         for (DockEditorApps.App app : mApps.pinnedApps()) {
@@ -423,11 +447,24 @@ final class DockEditorSheet extends CoordinatorLayout {
     private void chip(@NonNull ChipGroup group, @NonNull CharSequence label,
                       @Nullable android.graphics.drawable.Drawable icon, @NonNull View.OnClickListener click,
                       @Nullable DockButton button, @Nullable DockBlock block) {
+        chipImpl(group, label, icon, false, click, button, block);
+    }
+
+    /** A chip; with {@code glyphOnly} it shows {@code icon} alone and {@code label} is its spoken name. */
+    private void chipImpl(@NonNull ChipGroup group, @NonNull CharSequence label,
+                          @Nullable android.graphics.drawable.Drawable icon, boolean glyphOnly,
+                          @NonNull View.OnClickListener click,
+                          @Nullable DockButton button, @Nullable DockBlock block) {
         // Entries were filtered by legend and id; the others (own text, apps, forms) by their label.
         if (!DockEditorSearch.matches(mQuery, label)) return;
         Chip chip = new Chip(getContext());
-        chip.setText(label);
+        chip.setText(glyphOnly ? "" : label);
         chip.setContentDescription(label);
+        if (glyphOnly) {
+            chip.setTextStartPadding(0f);
+            chip.setTextEndPadding(0f);
+            chip.setChipIconTint(android.content.res.ColorStateList.valueOf(DockEditorLook.ink(getContext())));
+        }
         chip.setSingleLine(true);
         chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
         chip.setMaxWidth(DockEditorLook.dp(getContext(), 200));
