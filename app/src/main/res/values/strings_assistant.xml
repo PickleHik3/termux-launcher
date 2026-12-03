@@ -99,7 +99,7 @@
     <string name="assistant_speech_get">Get speech model</string>
     <string name="assistant_notice_no_model_title">Answers need a model on this phone.</string>
     <string name="assistant_notice_no_model_body">Gemma E2B is the quicker one. Wi-Fi recommended.</string>
-    <string name="assistant_notice_remote_title">The online model isn't set up.</string>
+    <string name="assistant_notice_remote_title">The online model isn\'t set up.</string>
     <string name="assistant_notice_remote_body">Add its address and key, or choose a model on this phone.</string>
     <string name="assistant_notice_downloading_title">Downloading %1$s</string>
     <string name="assistant_notice_percent">%1$d%%</string>
