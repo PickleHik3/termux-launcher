@@ -39,6 +39,8 @@ final class DockButtonLook {
     static final float DIM_INK = 0.45f;
     /** The plate's fill pressed (the ink) and armed (the accent). */
     static final float PRESSED_PLATE = 0.10f;
+    /** A key cap's fill, in the Dock's ink: the faint ink fill the Bare look already uses for a plate. */
+    static final float CAP_FILL = PRESSED_PLATE;
     static final float ARMED_PLATE = 0.20f;
     /** The armed plate's outline in the accent: its width and alpha. */
     static final float ARMED_OUTLINE_DP = CapsuleLook.BORDER_DP;

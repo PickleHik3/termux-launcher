@@ -89,9 +89,9 @@ final class DockButtonDrawer {
         for (int i = 0; i < items.size(); i++) {
             DockButton button = items.get(i).button();
             RectF cell = cells.get(i);
-            int width = Math.max(1, Math.round(cell.width()));
-            Layout legend = null;
             DockButtonLook.Face face = DockButtonLook.face(button);
+            int width = Math.max(1, Math.round(cell.width() - 2f * capInsetPx(face)));
+            Layout legend = null;
             // An App button's label is laid out too: it stands in for an icon over the budget.
             if (face == DockButtonLook.Face.LEGEND || face == DockButtonLook.Face.APP_ICON) {
                 String text = DockButtonLook.legend(mContext, button);
@@ -108,6 +108,26 @@ final class DockButtonDrawer {
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
         }
+    }
+
+    /** Whether a button with {@code face} sits on a faint cap: every face but an app's icon. */
+    static boolean capped(@NonNull DockButtonLook.Face face) {
+        return face != DockButtonLook.Face.APP_ICON;
+    }
+
+    /** How far a cap stands in from each side of its cells: half the gap between the bar's chips. */
+    private float capInsetPx(@NonNull DockButtonLook.Face face) {
+        return capped(face) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f;
+    }
+
+    /**
+     * The cap of a button over {@code cell} (its whole span): the plate's height centred in the cell,
+     * {@code insetPx} in from each side, into {@code out}.
+     */
+    static void capRect(@NonNull RectF cell, float plateHeightPx, float insetPx, @NonNull RectF out) {
+        float half = Math.min(plateHeightPx, cell.height()) / 2f;
+        float in = Math.min(insetPx, cell.width() / 2f);
+        out.set(cell.left + in, cell.centerY() - half, cell.right - in, cell.centerY() + half);
     }
 
     /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
@@ -193,11 +213,18 @@ final class DockButtonDrawer {
                 mod >= 0 && mod < modifiers.length ? modifiers[mod] : null);
             if (i == pressed && state == DockButtonLook.State.REST) state = DockButtonLook.State.PRESSED;
             boolean dimmed = DockButtonLook.dimmed(button, keyTarget);
-            float half = Math.min(plateHeight, cell.height()) / 2f;
-            mPlate.set(cell.left, cell.centerY() - half, cell.right, cell.centerY() + half);
+            DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
+            float inset = capInsetPx(face);
+            capRect(cell, plateHeight, inset, mPlate);
+            if (capped(face)) {
+                mPlatePaint.setStyle(Paint.Style.FILL);
+                mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
+                float corner = Math.min(dp(DockButtonLook.PLATE_CORNER_DP), mPlate.height() / 2f);
+                canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
+            }
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
             int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
-            switch (i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND) {
+            switch (face) {
                 case TOOL_GLYPH:
                 case ACTION_ICON:
                     mTools.drawIcon(canvas, i < mFaceIcons.size() ? mFaceIcons.get(i) : null, cell,
@@ -211,13 +238,13 @@ final class DockButtonDrawer {
                         // Over the icons' budget, or the app has no icon: the button reads as its
                         // label. While an icon is still loading the plate stays bare, so no label
                         // flashes before it.
-                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left,
+                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + inset,
                             cell.centerY(), legendInk, true);
                     }
                     break;
                 }
                 default:
-                    drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left,
+                    drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + inset,
                         cell.centerY(), legendInk, true);
                     break;
             }
@@ -225,14 +252,14 @@ final class DockButtonDrawer {
             if (up != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
-                drawLine(canvas, up, cell.left, cell.top + dp(DockButtonLook.UP_TOP_DP), upInk, false);
+                drawLine(canvas, up, cell.left + inset, cell.top + dp(DockButtonLook.UP_TOP_DP), upInk, false);
             }
             Drawable upIcon = i < mUpIcons.size() ? mUpIcons.get(i) : null;
             if (upIcon != null) {
                 int upInk = ColorUtils.setAlphaComponent(legendInk,
                     Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
                 float size = dp(DockButtonLook.UP_GLYPH_DP);
-                float cx = Math.max(cell.left + size / 2f, cell.right - dp(DockButtonLook.UP_END_DP) - size / 2f);
+                float cx = Math.max(cell.left + inset + size / 2f, cell.right - inset - dp(DockButtonLook.UP_END_DP) - size / 2f);
                 float cy = cell.top + dp(DockButtonLook.UP_TOP_DP) + size / 2f;
                 mUpGlyphCell.set(cx, cy, cx, cy);
                 mTools.drawIcon(canvas, upIcon, mUpGlyphCell, size, upInk);
