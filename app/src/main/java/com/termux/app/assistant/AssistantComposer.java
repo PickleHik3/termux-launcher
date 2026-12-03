@@ -24,9 +24,11 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 
 /**
- * The composer (sheet 02): attach (wave 2, kept out of the layout until then), the field, the mic
- * and Send, or Stop while an answer streams. It grows to six lines (three in landscape) and then
- * scrolls inside. While dictating, the Listening row takes its place at the same height.
+ * The composer, laid out as the canvas draws it for each {@link Screen}: Idle has the field on top
+ * and an accent Dictate under it; Composing has the field (two rows), a quiet Dictate and a round
+ * accent Send in one row inside an accent border; Conversation has the field and one 48 button
+ * (Send, or a quiet Stop while an answer streams). It grows to six lines (three in landscape) and
+ * then scrolls inside. While dictating, the Listening row takes its place at the same height.
  */
 final class AssistantComposer extends FrameLayout {
 
@@ -45,12 +47,15 @@ final class AssistantComposer extends FrameLayout {
         void onFieldFocused(boolean focused);
     }
 
+    /** Which screen's composer is drawn; set by the page, Idle until then. */
+    public enum Screen { IDLE, COMPOSING, CONVERSATION }
+
     private static final int MAX_LINES = 6;
     private static final int MAX_LINES_LANDSCAPE = 3;
 
     private final LinearLayout idleRow;
+    private final LinearLayout actions;
     private final LinearLayout listeningRow;
-    private final ImageButton attach;
     private final EditText field;
     private final ImageButton mic;
     private final ImageButton send;
@@ -60,6 +65,7 @@ final class AssistantComposer extends FrameLayout {
     private final TextView done;
     private final GradientDrawable shape = new GradientDrawable();
     private AssistantUi.Palette palette;
+    private Screen screen = Screen.IDLE;
     private boolean generating;
     private boolean listening;
     @Nullable private Listener listener;
@@ -74,14 +80,10 @@ final class AssistantComposer extends FrameLayout {
         setPadding(pad, pad, pad, pad);
 
         idleRow = new LinearLayout(context);
-        idleRow.setOrientation(LinearLayout.HORIZONTAL);
-        idleRow.setGravity(Gravity.BOTTOM);
+        actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         int size = AssistantUi.dp(context, 48);
-
-        // Wave 2 puts the attach button first; until then it is not in the way.
-        attach = AssistantUi.iconButton(context, R.drawable.ic_assistant_attach, R.string.assistant_attach, 0, 24f);
-        attach.setVisibility(GONE);
-        idleRow.addView(attach, new LinearLayout.LayoutParams(size, size));
 
         field = new EditText(context);
         field.setBackground(null);
@@ -91,22 +93,14 @@ final class AssistantComposer extends FrameLayout {
         // The launcher's own keyboard types into the field (AssistantFieldKeys); the phone's
         // never opens for it. The caret, selection handles and long-press stay the field's own.
         field.setShowSoftInputOnFocus(false);
-        field.setMinHeight(size);
         field.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         field.setVerticalScrollBarEnabled(true);
         field.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         field.setHorizontallyScrolling(false);
-        int fieldH = AssistantUi.dp(context, 12);
-        int fieldV = AssistantUi.dp(context, 12);
-        field.setPadding(fieldH + AssistantUi.dp(context, 4), fieldV, fieldH, fieldV);
-        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        idleRow.addView(field, fp);
 
         mic = AssistantUi.iconButton(context, R.drawable.ic_assistant_mic, R.string.assistant_dictate, 0, 24f);
-        idleRow.addView(mic, new LinearLayout.LayoutParams(size, size));
-        send = AssistantUi.iconButton(context, R.drawable.ic_assistant_send, R.string.assistant_send, 0, 20f);
+        send = AssistantUi.iconButton(context, R.drawable.ic_assistant_send, R.string.assistant_send, 0, 24f);
         send.setBackground(null);
-        idleRow.addView(send, new LinearLayout.LayoutParams(size, size));
         addView(idleRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -169,8 +163,63 @@ final class AssistantComposer extends FrameLayout {
         done.setOnClickListener(v -> {
             if (listener != null) listener.onDoneDictation();
         });
+        layoutScreen();
         applyPalette(palette);
         applyLineCap(context.getResources().getConfiguration());
+    }
+
+    /** The screen whose composer is drawn. A screen already shown changes nothing and lays nothing out. */
+    public void setScreen(@NonNull Screen screen) {
+        if (this.screen == screen) return;
+        this.screen = screen;
+        layoutScreen();
+        applyPalette(palette);
+    }
+
+    @NonNull
+    Screen screen() {
+        return screen;
+    }
+
+    /** Places the field and buttons for the current screen (sizes from the canvas); not on a measure pass. */
+    private void layoutScreen() {
+        Context c = getContext();
+        boolean idle = screen == Screen.IDLE;
+        boolean composing = screen == Screen.COMPOSING;
+        idleRow.removeAllViews();
+        actions.removeAllViews();
+        idleRow.setOrientation(idle ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        idleRow.setGravity(composing ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
+        // Padding in dp as the canvas gives it (left, top, right, bottom).
+        setPadding(AssistantUi.dp(c, idle || composing ? 16 : 8), AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6),
+            AssistantUi.dp(c, idle ? 12 : composing ? 8 : 6), AssistantUi.dp(c, idle ? 10 : composing ? 8 : 6));
+        int v = AssistantUi.dp(c, 6);
+        int h = idle || composing ? 0 : AssistantUi.dp(c, 4);
+        field.setPadding(h, v, h, v);
+        field.setMinLines(composing ? 2 : 1);
+        field.setLineSpacing(0f, composing ? 1.4f : 24f / 16f);
+        int gap = AssistantUi.dp(c, composing ? 6 : 4);
+        if (idle) {
+            idleRow.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            ap.topMargin = AssistantUi.dp(c, 6);
+            actions.addView(mic, new LinearLayout.LayoutParams(AssistantUi.dp(c, 48), AssistantUi.dp(c, 48)));
+            idleRow.addView(actions, ap);
+            send.setVisibility(GONE);
+        } else {
+            idleRow.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            int micSize = AssistantUi.dp(c, 44);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(micSize, micSize);
+            mp.setMarginStart(gap);
+            idleRow.addView(mic, mp);
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(AssistantUi.dp(c, 48), AssistantUi.dp(c, 48));
+            sp.setMarginStart(gap);
+            idleRow.addView(send, sp);
+            send.setVisibility(VISIBLE);
+        }
+        requestLayout();
     }
 
     /** Sends the field's text when it is not blank and no answer streams: what Send does, and Enter. */
@@ -194,8 +243,7 @@ final class AssistantComposer extends FrameLayout {
         AssistantUi.body(field, p.onSurface);
         field.setHintTextColor(p.onSurfaceVariant);
         field.setHighlightColor(androidx.core.graphics.ColorUtils.setAlphaComponent(p.primary, 90));
-        AssistantUi.tint(attach, p.onSurfaceVariant);
-        AssistantUi.tint(mic, p.onSurfaceVariant);
+        refreshMic();
         AssistantUi.tint(cancel, p.onSurface);
         AssistantUi.body(listeningText, p.onSurfaceVariant);
         AssistantUi.labelSmall(done, p.onSecondaryContainer);
@@ -216,24 +264,44 @@ final class AssistantComposer extends FrameLayout {
             ? MAX_LINES_LANDSCAPE : MAX_LINES);
     }
 
-    /** Corner 28; the focus ring is drawn inside the 56 so nothing shifts. */
+    /**
+     * Corner 28. The accent border (1.5) shows while Composing has the focus; otherwise a hairline in
+     * the page's outline. The border is the shape's own stroke, so nothing shifts.
+     */
     private void refreshShape(boolean focused) {
         shape.setColor(palette.surfaceHigh);
         shape.setCornerRadius(AssistantUi.dp(this, 28));
-        shape.setStroke(focused ? AssistantUi.dp(this, 2) : 0, palette.primary);
+        if (screen == Screen.COMPOSING && focused) {
+            shape.setStroke(AssistantUi.dp(this, 1.5f), palette.primary);
+        } else {
+            shape.setStroke(AssistantUi.dp(this, 1), palette.outlineVariant);
+        }
+    }
+
+    /** Idle's Dictate is a 48 accent disc; elsewhere it is a quiet 44 target, gone while Stop shows. */
+    private void refreshMic() {
+        boolean idle = screen == Screen.IDLE;
+        int touch = AssistantUi.dp(this, idle ? 48 : 44);
+        int pad = (touch - AssistantUi.dp(this, idle ? 22 : 24)) / 2;
+        mic.setPadding(pad, pad, pad, pad);
+        if (idle) {
+            mic.setBackground(AssistantUi.disc(palette.primary));
+            AssistantUi.tint(mic, palette.onPrimary);
+        } else {
+            mic.setBackground(AssistantUi.rippleBackground(getContext()));
+            AssistantUi.tint(mic, palette.onSurface);
+        }
+        mic.setVisibility(generating && screen == Screen.CONVERSATION ? GONE : VISIBLE);
     }
 
     private void refreshSend() {
         boolean active = generating || !text().trim().isEmpty();
         send.setEnabled(active);
-        int fill = active ? palette.primary : AssistantUi.disabledFill(palette);
-        int ink = active ? palette.onPrimary : AssistantUi.disabledInk(palette);
-        int disc = AssistantUi.dp(this, 40);
-        android.graphics.drawable.GradientDrawable d = AssistantUi.disc(fill);
-        d.setSize(disc, disc);
-        android.graphics.drawable.InsetDrawable inset = new android.graphics.drawable.InsetDrawable(d,
-            AssistantUi.dp(this, 4));
-        send.setBackground(inset);
+        // Stop is the quiet 16% disc the canvas draws; Send is the accent disc with its up arrow.
+        int fill = generating ? androidx.core.graphics.ColorUtils.setAlphaComponent(palette.onSurface, 41)
+            : active ? palette.primary : AssistantUi.disabledFill(palette);
+        int ink = generating ? palette.onSurface : active ? palette.onPrimary : AssistantUi.disabledInk(palette);
+        send.setBackground(AssistantUi.disc(fill));
         AssistantUi.tint(send, ink);
         send.setImageResource(generating ? R.drawable.ic_assistant_stop : R.drawable.ic_assistant_send);
         send.setContentDescription(getContext().getString(generating ? R.string.assistant_stop
@@ -245,6 +313,7 @@ final class AssistantComposer extends FrameLayout {
         if (this.generating == generating) return;
         this.generating = generating;
         refreshSend();
+        refreshMic();
     }
 
     @NonNull
