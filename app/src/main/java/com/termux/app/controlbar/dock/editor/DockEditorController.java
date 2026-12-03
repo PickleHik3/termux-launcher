@@ -122,7 +122,7 @@ public final class DockEditorController {
     private boolean mExtraAnswered = true;
     /** Counts openings: an answer for an earlier opening is dropped. */
     private int mOpenings;
-    /** What the Dock held before the keys were added and how many steps Undo held after: Undo past it brings the card back. */
+    /** What the Dock held before the keys were added and where the session stood after (its position, which survives the history's bound): Undo past it brings the card back. */
     @Nullable private DockLayouts mBeforeImport;
     private int mImportStep = -1;
     /** The button or block held over the Dock from the sheet, and the last place worked out for it. */
@@ -499,7 +499,7 @@ public final class DockEditorController {
         cancelPick();
         if (message != null) notice(message);
         if (mImportStep >= 0 && mSession != null
-            && (mSession.changes() < mImportStep || mSession.current().equals(mBeforeImport)
+            && (mSession.position() < mImportStep || mSession.current().equals(mBeforeImport)
                 || mSession.current().equals(mSession.start()))) {
             // The keys are off the Dock again: the card offers them again.
             mImportStep = -1;
@@ -556,7 +556,7 @@ public final class DockEditorController {
             return;
         }
         mBeforeImport = before;
-        mImportStep = mSession.changes();
+        mImportStep = mSession.position();
         answerExtraKeys();
         closeCardQuietly();
         mKind = DockLayoutKind.TERMINAL;
