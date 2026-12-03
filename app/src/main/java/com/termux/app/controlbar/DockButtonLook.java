@@ -249,6 +249,19 @@ final class DockButtonLook {
     }
 
     /**
+     * The second key's legend as drawn: {@link #upLegend(DockButton)}, and for an action with a
+     * title and no icon its title (null when it has neither).
+     */
+    @Nullable
+    static String upLegend(@NonNull Context context, @NonNull DockButton button) {
+        DockAct up = button.up();
+        if (up != null && up.kind() == DockAct.Kind.ACTION && DockActionFace.icon(up) == 0) {
+            return DockActionFace.name(context, up.value());
+        }
+        return upLegend(button);
+    }
+
+    /**
      * The second key's legend, or null when the button has no swipe-up act, or its act is an action
      * (drawn as {@link #upIcon}, or nothing).
      */

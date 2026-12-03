@@ -64,6 +64,20 @@ public class DockActionFaceTest {
     }
 
     @Test
+    public void iconlessSecondActionShowsItsTitle() {
+        for (LauncherToolRegistry.ToolMetadata tool : LauncherToolRegistry.getInstance().getTools()) {
+            if (tool.titleRes == 0 || !DockAct.isWord(tool.name)) continue;
+            DockAct act = DockAct.action(tool.name);
+            if (DockButtonLook.toolOf(act) != null || DockActionFace.icon(act) != 0) continue;
+            DockButton button = DockButton.of(DockAct.key("esc")).withUp(act);
+            assertEquals(mContext.getString(tool.titleRes), DockButtonLook.upLegend(mContext, button));
+            assertEquals(0, DockButtonLook.upIcon(button));
+            return;
+        }
+        org.junit.Assert.fail("an action with a title and no icon");
+    }
+
+    @Test
     public void anUnknownIdShowsNothingAndIsSpokenAction() {
         DockButton button = action("no.such.action");
         assertEquals(DockButtonLook.Face.LEGEND, DockButtonLook.face(button));
