@@ -71,7 +71,7 @@ public final class KeyboardHandleTouch {
                 if (mVelocity != null) addScreenMovement(mVelocity, ev);
                 float dy = ev.getRawY() - mDownY;
                 if (Math.abs(ev.getRawX() - mDownX) > mTouchSlop) mAside = true;
-                if (!mDragAsked && Math.abs(dy) > mTouchSlop) {
+                if (!mDragAsked && !mAside && Math.abs(dy) > mTouchSlop) {
                     mDragAsked = true;
                     mDragging = mListener.onDragBegin(dy < 0f) > 0;
                 }

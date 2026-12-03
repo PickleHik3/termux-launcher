@@ -307,7 +307,8 @@ public final class ControlBarLayout {
             ty = KeyboardHandle.peekRideTyPx(above, KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(),
                 mLauncher.gestureBottomPx(), px(KeyboardHandle.BAND_DP)));
         }
-        mBar.ridePeek(rides, ty);
+        // One drawing owner: the card only while it is all the strip there is.
+        mBar.ridePeek(KeyboardHandle.peekOwnsStrip(true, rides, ty), ty);
     }
 
     /** The handle's foot: the bar's bottom, kept above Android's bottom gesture. */
@@ -759,7 +760,7 @@ public final class ControlBarLayout {
      * keyboard up, rows shown) takes its place, so the card costs nothing over the keyboard.
      */
     private int floorPx() {
-        boolean peek = !mBar.homeInFront() && !mBar.form().isRail();
+        boolean peek = !mBar.homeInFront() && !mBar.form().isRail() && mBar.keyboardHandleShown();
         return peek ? KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
             px(KEYBOARD_PEEK_DP)) : mLauncher.keptBottomPx();
     }

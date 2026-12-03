@@ -41496,7 +41496,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncKeyboardGrip() {
         com.termux.app.controlbar.KeyboardGrip grip = mKeyboardGrip;
         if (grip == null) return;
-        boolean shown = mControlBar != null && mControlBar.keyboardHandleShown();
+        boolean shown = mControlBar != null && mControlBar.keyboardGripShown();
         if (shown) grip.setInks(controlBarInk(), resolveAzGestureAccentColor());
         grip.setShown(shown);
     }

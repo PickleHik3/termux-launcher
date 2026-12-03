@@ -82,6 +82,29 @@ public class KeyboardHandleTouchVelocityTest {
         assertEquals(KeyboardHandle.Swipe.UP, got[0]);
     }
 
+    /** Review P3: sideways past the slop first, then vertical drift: no drag, no swipe, no tap. */
+    @Test
+    public void aGestureThatWentSidewaysFirstNeverStartsADrag() {
+        Context context = ApplicationProvider.getApplicationContext();
+        final int[] calls = {0};
+        KeyboardHandleTouch touch = new KeyboardHandleTouch(context, new KeyboardHandle.Listener() {
+            @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { calls[0]++; }
+            @Override public int onDragBegin(boolean opening) { calls[0]++; return 1; }
+            @Override public void onDrag(float dyPx) { calls[0]++; }
+            @Override public void onDragEnd(float dyPx, float vyPxPerSec) { calls[0]++; }
+        }, new KeyboardHandleDrawable(context), false);
+        View view = new View(context);
+        float density = context.getResources().getDisplayMetrics().density;
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 100f, 500f, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 20L, MotionEvent.ACTION_MOVE,
+            100f + 80f * density, 500f, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 40L, MotionEvent.ACTION_MOVE,
+            100f + 80f * density, 500f + 80f * density, 0));
+        touch.onTouchEvent(view, MotionEvent.obtain(0L, 60L, MotionEvent.ACTION_UP,
+            100f + 80f * density, 500f + 80f * density, 0));
+        assertEquals(0, calls[0]);
+    }
+
     /** A finger that goes sideways past the slop and comes back is neither a swipe nor a tap. */
     @Test
     public void aSidewaysExcursionThatReturnsToTheStartIsNoTap() {

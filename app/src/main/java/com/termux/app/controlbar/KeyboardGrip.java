@@ -76,7 +76,8 @@ public final class KeyboardGrip implements View.OnTouchListener {
     public void setShown(boolean shown) {
         if (mShown == shown) return;
         mShown = shown;
-        if (!shown) mTouch.release();
+        // A drag the grip began goes on to its end though the card takes the strip over.
+        if (!shown && !mTouch.tracking()) mTouch.release();
         place();
     }
 

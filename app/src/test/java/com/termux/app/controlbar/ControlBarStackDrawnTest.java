@@ -143,6 +143,7 @@ public class ControlBarStackDrawnTest {
             @Override public void barRode() { barRides++; }
         });
         host.addView(bar.view(), host.indexOfChild(stack), layout.firstParams());
+        bar.onFrontChanged();
         settle();
     }
 

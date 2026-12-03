@@ -621,13 +621,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
+     * Whether the handle in the keyboard's own glass draws: the handle stands here and the peek
+     * card is not the strip's owner ({@link KeyboardHandle#gripOwnsStrip}).
+     */
+    public boolean keyboardGripShown() {
+        return keyboardHandleShown() && !mPeekRides;
+    }
+
+    /**
      * The stack's ride for the peek card: shown ({@code rides}, the keyboard down or moving) and
      * {@code tyPx} up from its rest on the keyboard's top. Visibility between VISIBLE and
      * INVISIBLE and a translation only: nothing is laid out per frame.
      */
     public void ridePeek(boolean rides, float tyPx) {
+        boolean changed = mPeekRides != rides;
         mPeekRides = rides;
         syncPeek();
+        // The keyboard's grip is the strip's other owner: it follows at once.
+        if (changed) mHost.keyboardHandle().shownChanged();
         if (mKeyboardPeek.getTranslationY() != tyPx) {
             mKeyboardPeek.setTranslationY(tyPx);
             // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.

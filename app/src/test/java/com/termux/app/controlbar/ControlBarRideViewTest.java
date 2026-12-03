@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 
@@ -64,6 +65,10 @@ public class ControlBarRideViewTest {
     private int gesture;
     /** Room the stack keeps above what it draws (v1's lanes, standing down under the bar). */
     private int emptyTop;
+    /** The keyboard's glass top inside the stack, or -1 where none is drawn. */
+    private int glassTop = -1;
+    /** Whether the launcher keyboard can stand for a handle ({@link KeyboardHandle.Listener#applies}). */
+    private boolean handleApplies = true;
     private int barMoves;
     private final List<Runnable> posted = new ArrayList<>();
 
@@ -96,11 +101,13 @@ public class ControlBarRideViewTest {
             @NonNull @Override public ControlBarLayout.Stack stack() {
                 return new ControlBarLayout.Stack() {
                     @Override public int emptyTopPx() { return emptyTop; }
+                    @Override public int keyboardTopPx() { return glassTop; }
                 };
             }
             @Override public void barMoved() { barMoves++; }
         });
         host.addView(bar.view(), host.indexOfChild(accessory), layout.firstParams());
+        bar.onFrontChanged();
         settle();
     }
 
@@ -156,6 +163,54 @@ public class ControlBarRideViewTest {
             assertEquals(inset + ": the bar its margin over the card's top",
                 H - peek.bottomMargin - peek.height - MARGIN, barDrawnBottom(), 0.5f);
         }
+    }
+
+    /**
+     * Review P1: with a translucent keyboard the card and the keyboard's own handle must never
+     * both draw. One owner at every reveal: the card while the keyboard's glass top is at or below
+     * the card's rest, the keyboard's grip once it has risen past it, and at the switch the card
+     * stands where the keyboard's top band does.
+     */
+    @Test public void aTranslucentKeyboardIsDrawnByOneOwnerAtEveryRevealAndAtTheHandOff() {
+        glassTop = 0;
+        keyboardUp = true;
+        layout.sync();
+        settle();
+        assertTrue(bar.keyboardHandleShown());
+        for (float reveal = 0f; reveal <= 1f; reveal += 0.125f) {
+            drawStack(reveal);
+            boolean peek = bar.keyboardPeekView().getVisibility() == View.VISIBLE;
+            assertTrue("reveal " + reveal + ": exactly one owner", peek != bar.keyboardGripShown());
+            float above = H - keyboardDrawnTop();
+            assertEquals("reveal " + reveal + ": the card owns only while the keyboard is at its rest",
+                above <= BAND + 0.5f, peek);
+        }
+        // The hand-off: the keyboard's top on the card's top, then a pixel past it.
+        float ty = KEYBOARD - BAND;
+        accessory.setTranslationY(ty);
+        layout.ride(ty);
+        runPosted();
+        assertEquals(View.VISIBLE, bar.keyboardPeekView().getVisibility());
+        assertFalse(bar.keyboardGripShown());
+        assertEquals("the card at its rest: where the keyboard's band is", 0f,
+            bar.keyboardPeekView().getTranslationY(), 0.5f);
+        ty = KEYBOARD - BAND - 3;
+        accessory.setTranslationY(ty);
+        layout.ride(ty);
+        runPosted();
+        assertEquals(View.INVISIBLE, bar.keyboardPeekView().getVisibility());
+        assertTrue(bar.keyboardGripShown());
+    }
+
+    /** Review P2: the bar reserves the card's band only where the card can show. */
+    @Test public void withoutAHandleTheBarStandsOnTheNavigationFloorWithoutThePeekBand() {
+        handleApplies = false;
+        keyboardUp = false;
+        layout.sync();
+        settle();
+        drawStack(0f);
+        assertFalse(bar.keyboardHandleShown());
+        assertEquals(H - MARGIN, barDrawnBottom(), 0.5f);
     }
 
     @Test public void withTheKeyboardUpTheBarStandsOnItInOneRow() {
@@ -365,5 +420,11 @@ public class ControlBarRideViewTest {
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { calls.add("overview"); }
+        @NonNull @Override public KeyboardHandle.Listener keyboardHandle() {
+            return new KeyboardHandle.Listener() {
+                @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) { }
+                @Override public boolean applies() { return handleApplies; }
+            };
+        }
     }
 }
