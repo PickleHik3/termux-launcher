@@ -1,0 +1,79 @@
+package com.termux.app.controlbar.dock;
+
+import androidx.annotation.NonNull;
+
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * One layout as {@code terl.conf} text, for the editor's "Copy as terl.conf": the buttons the layout
+ * uses first, then the layout's own lines, each as {@code id = value}, then {@code default} for the
+ * rows it lacks and for the page after each row's last, so the text pasted onto any Dock gives
+ * exactly this layout. Pure.
+ */
+public final class DockLayoutExport {
+
+    /** Rows a fresh Dock can hold at most, as far as an export clears the ones the layout lacks. */
+    private static final int SURPLUS_ROWS = DockLimits.MOST_ROWS;
+    private static final String DEFAULT = "default";
+    /** The highest row or page number a settings line can name. */
+    public static final int MOST_LINE_NUMBER = 999;
+
+    private DockLayoutExport() {}
+
+    /**
+     * The lines of {@code kind} in {@code layouts}, newline separated, without a trailing newline.
+     * A Linux apps that follows Terminal is the one line {@code bar.linux_apps = follow}.
+     */
+    @NonNull
+    public static String lines(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind) {
+        Map<String, String> all = DockLayoutText.format(layouts, DockNames.INSTANCE);
+        StringBuilder text = new StringBuilder();
+        Set<String> used = new LinkedHashSet<>();
+        DockLayout layout = layouts.of(kind);
+        boolean linked = kind == DockLayoutKind.LINUX_APPS && layouts.isLinked();
+        if (!linked) {
+            for (DockRow row : layout.rows()) {
+                for (java.util.List<DockItem> page : row.pages()) {
+                    for (DockItem item : page) {
+                        if (!item.isBlock() && item.button().name() != null) used.add(item.button().name());
+                    }
+                }
+            }
+        }
+        for (String name : used) append(text, "bar.button." + name, all.get("bar.button." + name));
+        String prefix = "bar." + kind.id();
+        // A file is a patch applied line by line to the reader's own Dock: a wider layout widens its
+        // cells before its rows, a narrower one narrows them after (wider rows still stand until
+        // then), and the rows this layout lacks are removed, highest first.
+        boolean wider = layout.cells() >= DockLayout.DEFAULT_CELLS;
+        String cellsId = prefix + ".cells";
+        if (all.containsKey(prefix)) append(text, prefix, all.get(prefix));
+        if (!linked && wider) append(text, cellsId, all.get(cellsId));
+        for (Map.Entry<String, String> entry : all.entrySet()) {
+            String id = entry.getKey();
+            if (id.equals(prefix) || id.equals(cellsId) || !id.startsWith(prefix + ".")) continue;
+            append(text, id, entry.getValue());
+        }
+        if (!linked) {
+            // The page after each row's last goes, and with it every later page the reader's row has.
+            for (int row = 0; row < layout.rows().size(); row++) {
+                int next = layout.rows().get(row).pages().size() + 1;
+                // A row already at the highest page a line can name has no page after it to take away.
+                if (next <= MOST_LINE_NUMBER) append(text, prefix + ".row." + (row + 1) + ".page." + next, DEFAULT);
+            }
+            for (int row = SURPLUS_ROWS; row > layout.rows().size(); row--) {
+                append(text, prefix + ".row." + row, DEFAULT);
+            }
+            if (!wider) append(text, cellsId, all.get(cellsId));
+        }
+        return text.toString();
+    }
+
+    private static void append(@NonNull StringBuilder text, @NonNull String id, String value) {
+        if (value == null) return;
+        if (text.length() > 0) text.append('\n');
+        text.append(id).append(" = ").append(value);
+    }
+}

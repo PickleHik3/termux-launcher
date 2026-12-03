@@ -1,0 +1,215 @@
+package com.termux.app.controlbar.dock.edit;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockLayouts;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The editing session: steps apply at once, Undo and Revert walk back, a refusing store rolls a step back. */
+public class DockEditSessionTest {
+
+    private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
+
+    private final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+    private final List<DockLayouts> saved = new ArrayList<>();
+    private boolean refuse;
+    private DockLayouts live = shipped;
+
+    private final DockEditSession.Sink sink = new DockEditSession.Sink() {
+        @Override
+        public boolean save(@NonNull DockLayouts layouts) {
+            if (refuse) return false;
+            saved.add(layouts);
+            live = layouts;
+            return true;
+        }
+
+        @NonNull
+        @Override
+        public DockLayouts live() {
+            return live;
+        }
+    };
+
+    private DockEditSession session() {
+        return new DockEditSession(shipped, shipped, sink);
+    }
+
+    private static DockEdit.Result addKey(DockEditSession session, String name) {
+        return DockEdit.add(session.current(), T, 0, 0, DockButton.of(DockAct.key(name)));
+    }
+
+    @Test
+    public void aFreshSessionHasNothingToUndoAndIsNotDirty() {
+        DockEditSession session = session();
+        assertFalse(session.canUndo());
+        assertEquals(0, session.changes());
+        assertFalse(session.dirty());
+        assertEquals(session.start(), session.current());
+        assertNotNull(session.undo());
+        assertNull(session.revert());
+        assertTrue(saved.isEmpty());
+    }
+
+    @Test
+    public void applySavesAtOnceAndCountsTheStep() {
+        DockEditSession session = session();
+        assertNull(session.apply(addKey(session, "esc")));
+        assertEquals(1, session.changes());
+        assertTrue(session.canUndo());
+        assertTrue(session.dirty());
+        assertEquals(1, saved.size());
+        assertEquals(session.current(), saved.get(0));
+    }
+
+    @Test
+    public void aRefusedOperationIsReturnedAndChangesNothing() {
+        DockEditSession session = session();
+        String message = session.apply(DockEdit.remove(session.current(), T, DockEdit.Spot.of(9, 0, 0)));
+        assertNotNull(message);
+        assertEquals(0, session.changes());
+        assertTrue(saved.isEmpty());
+        assertNotNull(session.apply(null));
+    }
+
+    @Test
+    public void aStepThatChangesNothingIsNotKept() {
+        DockEditSession session = session();
+        assertNull(session.apply(DockEdit.setCells(session.current(), T, session.current().of(T).cells())));
+        assertEquals(0, session.changes());
+        assertTrue(saved.isEmpty());
+    }
+
+    @Test
+    public void undoGoesBackStepByStepAndSavesEach() {
+        DockEditSession session = session();
+        session.apply(addKey(session, "esc"));
+        DockLayouts afterFirst = session.current();
+        session.apply(addKey(session, "tab"));
+        assertEquals(2, session.changes());
+        assertNull(session.undo());
+        assertEquals(afterFirst, session.current());
+        assertEquals(afterFirst, saved.get(saved.size() - 1));
+        assertNull(session.undo());
+        assertEquals(shipped, session.current());
+        assertFalse(session.dirty());
+        assertFalse(session.canUndo());
+        assertNotNull(session.undo());
+    }
+
+    @Test
+    public void theUndoStackIsBounded() {
+        DockEditSession session = session();
+        int steps = DockEditSession.MAX_UNDO_STEPS + 5;
+        for (int i = 0; i < steps; i++) {
+            int height = DockLayout.MIN_ROW_HEIGHT_DP + i % (DockLayout.MAX_ROW_HEIGHT_DP - DockLayout.MIN_ROW_HEIGHT_DP + 1);
+            assertNull(session.apply(DockEdit.setRowHeight(session.current(), T, height)));
+        }
+        assertTrue(session.changes() <= DockEditSession.MAX_UNDO_STEPS);
+        assertEquals(DockEditSession.MAX_UNDO_STEPS, session.changes());
+        int undone = 0;
+        while (session.canUndo()) {
+            assertNull(session.undo());
+            undone++;
+        }
+        assertEquals(DockEditSession.MAX_UNDO_STEPS, undone);
+    }
+
+    @Test
+    public void revertGoesBackToTheStartAndUndoTakesItBack() {
+        DockEditSession session = session();
+        session.apply(addKey(session, "esc"));
+        session.apply(addKey(session, "tab"));
+        DockLayouts edited = session.current();
+        assertNull(session.revert());
+        assertEquals(shipped, session.current());
+        assertFalse(session.dirty());
+        assertEquals(3, session.changes());
+        assertNull(session.undo());
+        assertEquals(edited, session.current());
+        assertTrue(session.dirty());
+        assertEquals(edited, saved.get(saved.size() - 1));
+    }
+
+    @Test
+    public void aRefusingStoreRollsTheStepBack() {
+        DockEditSession session = session();
+        session.apply(addKey(session, "esc"));
+        DockLayouts before = session.current();
+        refuse = true;
+        String message = session.apply(addKey(session, "tab"));
+        assertNotNull(message);
+        assertEquals(before, session.current());
+        assertEquals(1, session.changes());
+        assertNotNull(session.undo());
+        assertEquals(before, session.current());
+        assertEquals(1, session.changes());
+        assertNotNull(session.revert());
+        assertEquals(before, session.current());
+        refuse = false;
+        assertNull(session.undo());
+        assertEquals(shipped, session.current());
+    }
+
+    @Test
+    public void resetIsAnOrdinaryStep() {
+        DockEditSession session = session();
+        session.apply(addKey(session, "esc"));
+        assertNull(session.apply(DockEdit.reset(session.current(), T, session.shipped())));
+        assertEquals(shipped, session.current());
+        assertEquals(2, session.changes());
+        assertNull(session.undo());
+        assertTrue(session.dirty());
+    }
+
+    @Test
+    public void aStoreChangedElsewhereIsTakenNotOverwritten() {
+        DockEditSession session = session();
+        assertNull(session.apply(addKey(session, "esc")));
+        int writes = saved.size();
+        // The shipped Home changes (a setting moved) while the editor is open.
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
+        DockLayouts changed = live;
+        String message = session.undo();
+        assertEquals("The Dock was changed elsewhere. The editor now shows it.", message);
+        assertEquals(changed, session.current());
+        assertEquals(writes, saved.size());
+        assertEquals(0, session.changes());
+        assertFalse(session.canUndo());
+        assertFalse(session.dirty());
+        assertEquals(changed, session.start());
+        // An ordinary edit after that works and keeps the live Home.
+        assertNull(session.apply(addKey(session, "tab")));
+        assertEquals(1, session.changes());
+        assertEquals(changed.of(DockLayoutKind.HOME), saved.get(saved.size() - 1).of(DockLayoutKind.HOME));
+    }
+
+    @Test
+    public void applyAndRevertAlsoNoticeAChangedStore() {
+        DockEditSession session = session();
+        session.apply(addKey(session, "esc"));
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
+        int writes = saved.size();
+        assertNotNull(session.apply(addKey(session, "tab")));
+        assertEquals(writes, saved.size());
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(51));
+        assertNotNull(session.revert());
+        assertEquals(writes, saved.size());
+        assertEquals(live, session.current());
+    }
+}

@@ -60,6 +60,48 @@ public interface SettingAdapter {
     }
 
     /**
+     * What {@link #follow} would refuse, without saving; null when it would be saved. Called only
+     * when {@link #canFollow}. Inside a file ({@link #beginFile}) it is a line of that file like
+     * {@link #check}.
+     */
+    @Nullable
+    default SettingsRegistry.Refusal checkFollow(@NonNull SettingDeclaration declaration) {
+        return null;
+    }
+
+    /**
+     * Whether {@code declaration} is listed only so a settings file can take it away (a Dock row
+     * the layout no longer has): an export writes {@code default} for it, and a listing of current
+     * values leaves it out.
+     */
+    default boolean removed(@NonNull SettingDeclaration declaration) {
+        return false;
+    }
+
+    /**
+     * A settings file starts on the calling thread. Until {@link #endFile}, this thread's
+     * {@link #check}, {@link #checkReset}, {@link #checkFollow}, {@link #set}, {@link #reset} and
+     * {@link #follow} may be lines of one batch: an adapter whose lines only make sense together
+     * (a row that names a button defined further down) gathers them on a draft, in file order,
+     * and judges or saves the result in {@link #finishFile}. The default saves line by line.
+     */
+    default void beginFile() {}
+
+    /**
+     * Every line of the file is in. Null when the batch holds (and, when {@code save}, was
+     * saved in one write); else why the whole file is refused, and nothing of it is saved. A
+     * reason that begins with an id followed by {@code :} or a space is reported at the last line
+     * of the file that names that id.
+     */
+    @Nullable
+    default SettingsRegistry.Refusal finishFile(boolean save) {
+        return null;
+    }
+
+    /** The file is over on this thread, saved or not: a batch not saved is dropped. */
+    default void endFile() {}
+
+    /**
      * Puts {@code declaration} back to its own default: a settings file's {@code default}. The
      * default here is {@code set(declaration, declaration.defaultValue())}, right for a setting
      * whose default is a value it can be set to; an adapter whose default is "nothing stored"

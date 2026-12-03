@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -83,8 +84,9 @@ public class DockLimitsTest {
     @Test
     public void theAzStripIsNotCounted() {
         List<DockRow> rows = new ArrayList<>();
-        for (int i = 0; i < 3; i++) rows.add(row(DockRow.Show.ALWAYS, false, key("a", 0)));
+        for (int i = 0; i < 2; i++) rows.add(row(DockRow.Show.ALWAYS, false, key("a", 0)));
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, false, key("a", 0)));
+        rows.add(always(block(DockBlock.PINNED_APPS, 0, 10)));
         rows.add(always(block(DockBlock.AZ, 0, 10)));
         assertFalse(check(DockLayout.of(rows)).isProblem());
     }
@@ -240,9 +242,11 @@ public class DockLimitsTest {
             .withPage(1, Collections.singletonList(block(DockBlock.AZ, 0, 10)));
         assertEquals(DockLimits.Reason.AZ_NOT_ALONE, DockLimits.check(layout(paged)).reason());
         // The dedicated strip is fine and is not a counted row.
-        assertFalse(DockLimits.check(layout(always(block(DockBlock.AZ, 0, 10)))).isProblem());
+        assertFalse(DockLimits.check(layout(always(block(DockBlock.PINNED_APPS, 0, 10)),
+            always(block(DockBlock.AZ, 0, 10)))).isProblem());
         List<DockRow> rows = new ArrayList<>();
-        for (int i = 0; i < DockLimits.MAX_ROWS_TYPING; i++) rows.add(row(DockRow.Show.ALWAYS, false, key("a", 0)));
+        for (int i = 0; i < DockLimits.MAX_ROWS_TYPING - 1; i++) rows.add(row(DockRow.Show.ALWAYS, false, key("a", 0)));
+        rows.add(always(block(DockBlock.PINNED_APPS, 0, 10)));
         rows.add(always(block(DockBlock.AZ, 0, 10)));
         assertFalse(DockLimits.check(DockLayout.of(rows)).isProblem());
     }
@@ -259,5 +263,91 @@ public class DockLimitsTest {
                 .withButton(multi);
             assertEquals(DockLimits.Reason.BAD_ACT, DockLimits.check(l).reason());
         }
+    }
+
+    @Test
+    public void azRequiresVisiblePinnedApps() {
+        DockItem apps = block(DockBlock.PINNED_APPS, 0, 10);
+        DockItem az = block(DockBlock.AZ, 0, 10);
+        // No deck at all.
+        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
+            check(layout(always(key("a", 0)), always(az))).reason());
+        // The deck is hidden by the keyboard while the strip stays.
+        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
+            check(layout(row(DockRow.Show.KEYBOARD_DOWN, false, apps), always(az))).reason());
+        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
+            check(layout(row(DockRow.Show.TYPING, false, apps), always(az))).reason());
+        // A strip that shows in one state needs the deck in that state only.
+        assertFalse(check(layout(row(DockRow.Show.KEYBOARD_DOWN, false, apps),
+            row(DockRow.Show.KEYBOARD_DOWN, false, az))).isProblem());
+        // The deck is absent on a page the strip stays on.
+        DockRow turning = row(DockRow.Show.ALWAYS, false, apps).withPage(1, Collections.singletonList(key("a", 0)));
+        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
+            check(layout(turning, row(DockRow.Show.ALWAYS, true, az))).reason());
+        // The strip that does not stay needs the deck on page 1 only.
+        assertFalse(check(layout(turning, always(az))).isProblem());
+        // The deck on every page covers a staying strip.
+        assertFalse(check(layout(row(DockRow.Show.ALWAYS, true, apps), row(DockRow.Show.ALWAYS, true, az)))
+            .isProblem());
+    }
+
+    @Test
+    public void aKeySequenceNeedsTwoKeysAndAName() {
+        DockAct keys = DockAct.keys(Arrays.asList("ctrl+b", "d"));
+        assertTrue(keys.isValid());
+        assertFalse(DockAct.keys(Collections.singletonList("d")).isValid());
+        assertFalse(DockAct.keys(Arrays.asList("a", "(")).isValid());
+        DockButton bare = DockButton.of(keys);
+        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(bare, 0))));
+        assertEquals(DockLimits.Reason.UNNAMED_BUTTON, DockLimits.check(layouts).reason());
+        DockButton named = bare.withName("detach");
+        assertFalse(DockLimits.check(DockTestKit.linked(DockLayout.empty(),
+            layout(always(DockItem.button(named, 0)))).withButton(named)).isProblem());
+    }
+
+    @Test
+    public void aBlockShowsOnceAtATime() {
+        DockItem chip = block(DockBlock.PLACE, 0, 2);
+        DockLimits.Problem twice = check(layout(always(chip), always(key("a", 0), block(DockBlock.PLACE, 2, 2))));
+        assertEquals(DockLimits.Reason.BLOCK_TWICE, twice.reason());
+        assertEquals(1, twice.row());
+        assertEquals(0, twice.otherRow());
+        assertTrue(twice.message(), twice.message().contains("place chip")
+            && twice.message().contains("row 1") && twice.message().contains("row 2"));
+        assertEquals(DockLimits.Reason.BLOCK_TWICE,
+            check(layout(always(chip, block(DockBlock.PLACE, 4, 2)))).reason());
+        // Never on screen together: keyboard down and typing.
+        assertFalse(check(layout(row(DockRow.Show.KEYBOARD_DOWN, false, chip),
+            row(DockRow.Show.TYPING, false, chip))).isProblem());
+        // A row marked always shows while typing too.
+        assertEquals(DockLimits.Reason.BLOCK_TWICE,
+            check(layout(always(chip), row(DockRow.Show.TYPING, false, chip))).reason());
+        // Two pages of rows that turn together.
+        DockRow first = always(chip).withPage(1, Collections.singletonList(key("a", 0)));
+        DockRow second = always(key("b", 0)).withPage(1, Collections.singletonList(chip));
+        assertFalse(check(layout(first, second)).isProblem());
+        // A row that stays shows its block on every page.
+        assertEquals(DockLimits.Reason.BLOCK_TWICE,
+            check(layout(row(DockRow.Show.ALWAYS, true, chip), second)).reason());
+    }
+
+    @Test
+    public void everyShippedLayoutShowsEachBlockOnce() {
+        for (int flags = 0; flags < 8; flags++) {
+            DockLayouts shipped = DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+            assertFalse(DockLimits.all(shipped).toString(), DockLimits.check(shipped).isProblem());
+        }
+    }
+
+    @Test
+    public void aBlockNarrowerThanItsSmallestWidthIsRefusedNamingTheBlock() {
+        DockLimits.Problem problem = check(layout(always(block(DockBlock.PINNED_APPS, 0, 2))));
+        assertEquals(DockLimits.Reason.BAD_WIDTH, problem.reason());
+        assertEquals("The Pinned apps must be at least 3 cells wide.", problem.message());
+        assertEquals("The place chip must be at least 2 cells wide.",
+            check(layout(always(block(DockBlock.PLACE, 0, 1)))).message());
+        assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
+        assertEquals(1, DockBlock.AZ.minCells());
+        for (DockBlock each : DockBlock.values()) assertTrue(each.minCells() >= 1);
     }
 }

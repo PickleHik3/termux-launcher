@@ -428,7 +428,7 @@ desktops included). The Dock shows the layout of the window in front; on a **Hom
 always Home's, a floating terminal included. Terminal and Linux apps ship linked as one arrangement
 and can be split. A layout is rows on a grid of cells; each row says when it shows (always,
 keyboard down, typing) and whether it stays on every page, and holds **Dock buttons** and blocks
-(the pinned apps, the A–Z strip, the place chip, the readings, the search field). At most four rows
+(the pinned apps, the A–Z strip, the place chip, the readings). At most four rows
 show with the keyboard down and three while typing. Every part can be moved, resized or removed, an
 empty Dock included, and the Dock never rearranges itself. What ships equals the Dock before the
 decision.

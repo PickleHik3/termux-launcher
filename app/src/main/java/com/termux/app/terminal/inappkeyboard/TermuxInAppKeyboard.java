@@ -706,6 +706,30 @@ public final class TermuxInAppKeyboard {
         return answer;
     }
 
+    /** Where a raise belongs ({@link KeyboardOwner.PlaceSource}); set before the first show. */
+    public void setPlaceSource(@NonNull KeyboardOwner.PlaceSource places) {
+        mOwner.setPlaceSource(places);
+    }
+
+    /** The wall came to rest on {@code place} ({@link KeyboardOwner#onWallSettled}). */
+    public void onWallSettled(@NonNull Object place) {
+        if (!mDestroyed) mOwner.onWallSettled(place);
+    }
+
+    /**
+     * The wall committed to {@code arrived} from {@code left} ({@link KeyboardOwner#onPageCommitted}).
+     * Returns true when the keyboard is the arriving page's raiser's and stays up whatever the
+     * place's rest says; otherwise the rest puts it where it wants, which ends a raiser of the page
+     * left that it does not want up.
+     */
+    public boolean onWallPageCommitted(@NonNull Object left, @NonNull Object arrived,
+                                       boolean arrivingWantsKeyboard) {
+        if (mDestroyed) return false;
+        KeyboardOwner.PageChange change = mOwner.onPageCommitted(left, arrived, arrivingWantsKeyboard);
+        if (change == KeyboardOwner.PageChange.HANDOVER) rememberOwner();
+        return change == KeyboardOwner.PageChange.ARRIVING;
+    }
+
     /**
      * Where a {@link HideReason#PARKED} hide parks the keyboard: the place whose event last asked
      * for one. A move's landing repeats that hide later, by when the owner has it parked already.

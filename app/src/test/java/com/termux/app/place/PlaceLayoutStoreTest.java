@@ -1748,6 +1748,26 @@ public class PlaceLayoutStoreTest {
             store.forVariant(HOME_PAGE).keyboardForm(LANDSCAPE));
     }
 
+    /**
+     * Under Terl every layout wears Home's form, but the move to one layout compares what each
+     * stores: Home Floating against the Terminal's Docked still keeps Home's own.
+     */
+    @Test
+    public void anUpgradeUnderTerlWhoseHomeKeyboardFormDiffersStillCounts() {
+        version8WithHomeAsTheTerminal()
+            .putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true)
+            .putBoolean("layout.home.keyboard_shown", true)
+            .putString("layout.home.landscape.keyboard_form", "floating")
+            .putString("layout.landscape.keyboard_form", "docked")
+            .commit();
+        PlaceLayoutStore store = store();
+        assertHomeKeepsItsOwnLayout(store);
+        assertEquals(PlaceLayout.KeyboardForm.FLOATING,
+            store.forVariant(HOME_PAGE).keyboardForm(LANDSCAPE));
+        assertEquals(PlaceLayout.KeyboardForm.FLOATING,
+            store.resolve(LANDSCAPE, PageKind.TERMINAL).keyboardForm);
+    }
+
     @Test
     public void anUpgradeWhoseHomeKeyboardDiffersButIsNotAlwaysOnIgnoresIt() {
         version8WithHomeAsTheTerminal()
