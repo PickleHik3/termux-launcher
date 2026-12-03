@@ -8,17 +8,22 @@ chip 36 high, corner 18, padding 0 12, gap 8, on a darker fill: status dot 8 (gr
 model name 14 sp 500, in Idle "· on phone" 14 sp 400, a chevron 14; New chat button 44
 touch.
 
-The 9x7 mini, 26 x 20 dp (dot 2, gap 1), sits **between the Chats button and the title in Composing
-only**. It is absent in Idle (the hero is the face) and in a conversation (the face is beside the
-status text, `05`). It is an image with a spoken label (`08`).
+**Amended 12-03 (the bot, `10`): the header has no face in any state.** The 26 x 20 mini that sat
+between the Chats button and the title in Composing is removed, with `showHeaderMark`; the bot in
+its band under the header is the page's only face (`03`, `04`, `05`).
 
 Title per state: "Assistant" in Idle and Composing, the chat's title in a conversation; New chat is absent in Composing. The Chats header overlap is the other
 branch's fix; do not touch it. The title keeps one line and ellipsizes; at large font scale the title
 gives way first.
 
-Code: `AssistantChatView` (top bar); `showHeaderMark(boolean)`.
+Code: `AssistantChatView` (top bar); `showHeaderMark(boolean)` is removed.
 
 ## Control bar mark
+
+**Unchanged by the 12-03 bot amendment.** The bar keeps the 9x7 mark and the behaviour below. With
+no page view left on the `FaceDirector`, the controller never makes it active: it schedules frames
+only while a request runs (`02` rule 7, the inactive case), for the bar alone. The 17x13 hero size
+stays in the model (`01`) but nothing draws it.
 
 Today `MarkDrawer` / `PagePill` draw the Assistant's sparkle (`WindowKind.ASSISTANT` icon) for the AI
 page's pip. The canvas: "A nine-by-seven face stands in for it in the header and the dock." Replace

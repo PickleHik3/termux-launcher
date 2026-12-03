@@ -17,6 +17,12 @@ thinks while a request runs, and goes still at rest. A 9x7 mini of it goes in th
 composing, beside the "Thinking" status in a conversation, and in the control bar in place of the
 sparkle. The rest is the wave-1 page, re-dressed around the face where the canvas says so.
 
+**Amended 12-03, the bot (`10-bot.md`):** on the page, the face is now a **bot** in a fixed band
+at the top, looking down at the chat: Kindalive's 36x30 LED face, driven by Kindalive's
+neurochemical mood model. The 17x13 hero, the header mini and the mini beside "Thinking" leave the
+page. The control bar's 9x7 mark and its behaviour stay as built (`07`). Where a sheet below and
+`10` differ, `10` wins.
+
 | Part | File | Relation to wave 1 |
 |---|---|---|
 | Face model and Java port | `01-face-model.md` | new |
@@ -28,6 +34,7 @@ sparkle. The rest is the wave-1 page, re-dressed around the face where the canva
 | Header and bar mini-mark | `07-header-and-bar-mark.md` | changes 01.0 top bar, control bar sparkle |
 | Copy | `08-copy.md` | new strings |
 | Build order and tests | `09-build-order.md` | |
+| The bot: mood model, face, band, interpreter | `10-bot.md` | new 12-03; replaces the page's Dot face |
 
 ## Decisions (settled, not reopened here)
 
@@ -84,6 +91,8 @@ sparkle. The rest is the wave-1 page, re-dressed around the face where the canva
 Quick-action tiles and chips; new assistant tools; model or chat-store changes; Chats list
 redesign; the bottom-edge fix; baked frame assets; a mood or personality setting; sound; a face on
 Home or in any other page; the answer actions row (the canvas omits it; wave-1 keeps it).
+Amended 12-03: the mood model is in scope (`10`), still with no mood or personality setting; the
+remote send gate (`09`, K0) is the one model-status change, a bug fix.
 
 ## Decided 12-03 (the developer, and calls made with them)
 
@@ -102,6 +111,33 @@ Home or in any other page; the answer actions row (the canvas omits it; wave-1 k
 13. Start at 8x8 supersampling so the golden test matches the generator; drop to 4x4 only if pong
     shows a per-frame cost and the two look the same side by side.
 
+## Decided 12-03, the bot (the developer; `10`)
+
+The developer saw the Dot faces beside the Thinking indicator and wanted instead a bot above the
+chat, near the top, looking down, like Kindalive in the top half of the screen, with predefined
+emotions for on-device AI, Kindalive adopted and credited if its licence allows (it does: MIT).
+
+14. **Placement**: a fixed top band, about 40% of the page (header plus band), in every state,
+    the bot looking down at the chat; the thread scrolls below it. Replaces sheet 05's mini beside
+    Thinking and sheet 03's Idle hero.
+15. **Keyboard up** (Composing, or typing a follow-up): the bot stays in its band at about half
+    size, watching the field; it does not go into the header.
+16. **Look**: Kindalive's face ported: 12 FACS-named muscles drawn as eye, brow and mouth shapes on
+    a 36x30 LED dot grid. The 17x13 hero and the header mini leave the page; the control bar keeps
+    its 9x7 mark and its behaviour.
+17. **Emotions**: built as a full feature, Kindalive's route: a model reads each message into
+    chemical impulses, the engine integrates them, emotions and muscles are projections of the
+    chemistry. It runs through the app's remote backend (OpenAI-compatible; the developer's
+    NanoGPT key fits the Custom preset). On-device models are gated off the model reading and use
+    rules plus impulses from what the app is doing.
+
+Supersedes for the page: 13 (the bot samples 4 x 4 per dot, `10`; 8 x 8 stays for the bar mark's
+model) and the page half of 11 and 12 (the bar keeps both; the bot's waiting glances also stop at
+30 s). `02`'s idle blinks and glances on a timer no longer run anywhere: the bot blinks only on
+events, and the director has no page view to be active for.
+
 ## Open questions
 
-None.
+The bot's, with recommendations, are in `10`: Open: look (dot colour, speaking flap, size cap),
+rules (the on-device lexicon), motion (the step between band sizes), landscape, settings,
+persistence.

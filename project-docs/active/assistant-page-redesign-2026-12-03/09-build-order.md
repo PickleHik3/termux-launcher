@@ -5,6 +5,10 @@ Pure model tests first. Each slice lists the files it touches (all under
 can run in parallel. Workers run compile and the touched tests only; the caller runs
 `scripts/contract-tests.sh` and the full suite. Pong checks are the caller's, asked first.
 
+**Amended 12-03:** S1 to S8 below are the Dot face slices, built through `6647df6c4` (*check git*
+for which merged). The bot (`10`) is built as slices **K0 to K6** at the end of this sheet; they
+remove the page's hero, header mini and status-row mini that S5, S6 added, and keep S7's bar mark.
+
 ## Wave 1: the model (pure)
 
 **S1 Face model and port.** New `assistant/face/`: `FaceParams`, `FacePoses`, `FaceState`,
@@ -69,3 +73,91 @@ implements `declineCard` in `AssistantPageController`, so agree that name in the
 ## Not in any slice
 
 Quick-action tiles, new assistant tools, the bottom-edge fix, baked frames.
+
+## The bot: slices K0 to K6 (12-03)
+
+Same rules as above: paths under `app/src/main/java/com/termux/app/` unless noted, tests under the
+matching `app/src/test/java/...`; slices in one wave touch disjoint files. Every file that ports
+Kindalive carries the MIT header (`10`, "Parts"). Nothing in `controlbar/`, `settings/`,
+`TermuxActivity` or the keyboard files.
+
+### Wave A: no dependencies, in parallel
+
+**K0 Remote send gate** (a bug, found in code 12-03). With the Assistant's pick set to a remote
+model, `TaiSettings.getDefaultAssistantModel()` returns `remote/<id>`; `ModelAvailability.stateOf`
+gives `REMOTE_READY`, which `AssistantModelStatus.stateOf` maps through its default branch to
+`NOT_DOWNLOADED` (and `compute` to `NONE` when neither Gemma is on the phone), so
+`AssistantModelPresenter.canAnswer` is false and `AssistantPageController.submit` holds every
+message, though `FeatureRequest` would have sent it to the remote. The chip also says E2B
+(`shortName`'s fallback) or No model. A second case: with Automatic and "Prefer remote", the
+default id is the local model while the request goes remote; the page then gates on the local
+model's state. Fix: `AssistantModelStatus` gains `Kind.REMOTE_READY` and
+`Kind.REMOTE_NOT_SET_UP` (not collapsed to `NONE`), and reads whether the Assistant's request goes
+remote from the same resolution `FeatureRequest` uses (`TaiFunctionModels.resolve(ASSISTANT)`,
+off the main thread in its poll; *check in code* that this is the rule); `canAnswer` is true for
+`REMOTE_READY`; the chip shows the remote model's name (the server's id, ellipsized) and no "· on
+phone"; the Idle subline stays hidden. Files: `assistant/AssistantModelStatus.java`,
+`assistant/AssistantModelPresenter.java`, and the chip's text where it is set (*check*:
+`AssistantChatView` or `AssistantPageController`; K0 merges before Wave C, so the overlap with K4
+and K5 is sequential). Tests: `AssistantModelStatusTest` (remote ready, remote not set up, not
+collapsed to NONE), a presenter test (`canAnswer` and the chip for both). The same fix is a
+candidate for `dev` if the stable has the remote picker; the coordinating session decides.
+
+**K1 Mood engine.** New `assistant/mood/MoodChemicals`, `MoodEngine`, `MoodProjection`,
+`AppMoodEvents`. Tests `MoodEngineTest`, `MoodProjectionTest`, `AppMoodEventsTest` with `10`'s
+golden numbers. Pure; no existing file. Fixes the muscle and emotion index order of `10`.
+
+**K6 Licence and credit.** `THIRD_PARTY_NOTICES.md`: an entry under "Vendored and adapted code"
+(Kindalive, MIT, Copyright (c) 2026 Andrew Smith; which files port which, the commit the port was
+read at) and an "MIT notice for Kindalive" section with the full text, as nlohmann/json has; the
+licence table gains `LICENSES/MIT-Kindalive.txt` (new, the full MIT text with Kindalive's
+copyright). The app's licence screen already shows `THIRD_PARTY_NOTICES.md`, so `app/build.gradle`
+needs no change. `docs/en/On_Device_AI.md`: one short paragraph under "Where it lives" that the
+Assistant's face and mood are adapted from Kindalive, with the link, and that with a remote model
+the mood reading goes to the same server as the chat. Docs only.
+
+### Wave B: after K1, in parallel
+
+**K2 Bot drawing.** New `assistant/face/BotRaster`, `BotDirector`, `BotView`, `BotBand`;
+`assistant/face/PipelineFaceClock` gains its second slot. Tests `BotRasterTest`,
+`BotDirectorTest`, `BotBandTest`, `PipelineFaceClockTest`, `BotViewTest` (Robolectric: 1080 dots
+across one `drawPoints` and the lit circles; nothing allocated across 100 `onDraw`). Reads K1's
+`MoodProjection` index order only. Measures `render` on pong only if the caller asks.
+
+**K3 Interpreter.** New `assistant/mood/MoodGate`, `MoodPrompt`, `MoodReply`, `MoodRules`,
+`MoodInterpreter`. Tests `MoodGateTest`, `MoodReplyTest`, `MoodRulesTest`, `MoodInterpreterTest`.
+Uses K1's `MoodChemicals.parse` and the engine's `impulse(...)` signature. `MoodRules` waits on
+the developer's answer (`10`, Open: rules); build the class with the recommended table, so an
+answer is a table edit.
+
+### Wave C: after K0, K2, K3 and the bottom-edge branch; K4 and K5 in parallel
+
+Agree in both briefs: the controller's view interface (`AssistantPageController.FaceViews`, today
+`bindFace`, `showHeaderMark`, `setScreen`) becomes `bindBot(BotDirector)` and `setScreen(Screen)`;
+`AssistantPageView` calls `BotDirector.setActive(boolean)` from its shown and hidden callbacks and
+`onDetachedFromWindow`.
+
+**K4 Page views.** `assistant/AssistantChatView` (the band and `BotView` above the thread; the
+hero, the header mini and `showHeaderMark` removed), `assistant/AssistantPageView` (`BotBand`
+applied in the layout the keyboard ride makes, compared before set; the interface above; the
+scale step if the developer picks it, `10` Open: motion), `assistant/AssistantThreadAdapter` (the
+status row text only; `bindFace` gone), `assistant/AssistantUi` (`dressFace` if unused),
+`assistant/face/FaceView` and its test deleted if nothing references them. Tests:
+`AssistantChatViewTest`, `AssistantPageStatusRowTest`, `AssistantPageRideTest` (the band changes
+once per ride, never per frame).
+
+**K5 Controller wiring.** `assistant/AssistantPageController`: owns `MoodEngine`, `BotDirector`
+and `MoodInterpreter`, created with the page and dropped in its release; feeds app events (`10`)
+and gaze; starts the mood call at Send when `MoodGate` allows, else applies `MoodRules`; cancels
+it with the turn; keeps the `FaceDirector` and `FaceStateMapper` for the bar mark, never active.
+Tests: `AssistantPageFaceTest` rewritten for the bot, a new `AssistantPageMoodTest` (gate, cancel,
+stale token, no text in logs). `FaceStateMapper` keeps only what the bar needs; its page-only
+reactions (`PLEASED`, `UNSURE` on the status row) go if nothing else reads them.
+
+### After Wave C
+
+Compile, the touched tests, `scripts/contract-tests.sh`; the caller runs the full suite. One pong
+batch (asked first, serial named): the at-rest reading of `10`; the band at keyboard up and down
+on Docked and Floating; a request on an on-device model and on the remote (no mood call on the
+phone model: check the remote's request count or the `mood:` log line); a setting applied (^ ^
+eyes, then still within a second). Owed items go on `project-docs/device-checks.md`.
