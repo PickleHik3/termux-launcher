@@ -338,7 +338,7 @@ public class ControlBarFullScreenTest {
         assertEquals("at rest the room ends where the bar does", bar.view().getBottom(), room.getBottom());
         assertEquals("at rest the room is the bar", bar.view().getTop(), room.getTop());
         resized[0] = 0;
-        int pageInset = layout.pageTopInsetPx(0);
+        int pageInset = layout.pageTopInsetPx(0, false);
         int topAbove = layout.topAbovePx();
 
         bar.setPalette(600f);
@@ -359,7 +359,7 @@ public class ControlBarFullScreenTest {
         lay(host);
         assertEquals("typing resizes nothing", height, workspaces.getHeight());
         assertEquals("no resize while it is open", 0, resized[0]);
-        assertEquals("Home's pages keep their room under the palette", pageInset, layout.pageTopInsetPx(0));
+        assertEquals("Home's pages keep their room under the palette", pageInset, layout.pageTopInsetPx(0, false));
         assertEquals("and what ends at the bar's top keeps its place", topAbove, layout.topAbovePx());
 
         bar.setPalette(0f);
@@ -367,7 +367,7 @@ public class ControlBarFullScreenTest {
         lay(host);
         assertEquals("shut, the bar is its rows again", barHeight, bar.view().getHeight());
         assertEquals("and the windows end on them as before", height, workspaces.getHeight());
-        assertEquals("Home's pages follow the bar again", pageInset, layout.pageTopInsetPx(0));
+        assertEquals("Home's pages follow the bar again", pageInset, layout.pageTopInsetPx(0, false));
     }
 
     @Test public void theWorkspacesReachOverTheBarsRoomInFullScreenAndBackAgain() {

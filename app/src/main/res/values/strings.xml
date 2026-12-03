@@ -1215,6 +1215,7 @@
         <item quantity="one">App page %1$d of %2$d</item>
         <item quantity="other">App page %1$d of %2$d</item>
     </plurals>
+    <string name="control_bar_most_used_app">%1$s, frequently used app</string>
     <string name="control_bar_kind_terminal">Terminal</string>
     <string name="control_bar_kind_linux_app">Linux app</string>
     <string name="control_bar_kind_display">Display</string>

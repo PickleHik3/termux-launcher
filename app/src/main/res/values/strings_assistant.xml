@@ -37,6 +37,15 @@
     <string name="assistant_copy">Copy</string>
     <string name="assistant_share">Share</string>
     <string name="assistant_try_again">Try again</string>
+    <string name="assistant_face_ready">Assistant, ready</string>
+    <string name="assistant_face_listening">Assistant, listening</string>
+    <string name="assistant_face_thinking">Assistant, thinking</string>
+    <string name="assistant_face_answering">Assistant, answering</string>
+    <string name="assistant_face_asleep">Assistant, no model loaded</string>
+    <string name="assistant_card_not_now">Not now</string>
+    <string name="assistant_card_not_applied">Not applied</string>
+    <string name="assistant_idle_subline">Runs on this phone. Nothing leaves it.</string>
+    <string name="assistant_chip_on_phone">on phone</string>
     <string name="assistant_card_apply">Apply</string>
     <string name="assistant_card_applied">Applied</string>
     <string name="assistant_card_undo">Undo</string>

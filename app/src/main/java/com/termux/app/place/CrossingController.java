@@ -1090,8 +1090,15 @@ public final class CrossingController {
 
     /** The room a place's chrome leaves the content at rest, from the stack as it stands. */
     public int travelRestReservationPx(@NonNull com.termux.app.page.PageKind place) {
-        com.termux.app.place.PlaceChromeTravel.Rest rest = mHost.chromeRestOf(place);
-        return travelRestReservationPx(place, rest.keyboardReveal() > 0f);
+        return travelRestReservationPx(place, restKeyboardShown(place));
+    }
+
+    /**
+     * Whether a place's rest has the keyboard up, as its room ({@link #travelRestReservationPx})
+     * reads it: what stands on that rest (the control bar's form) is read for the same keyboard.
+     */
+    public boolean restKeyboardShown(@NonNull com.termux.app.page.PageKind place) {
+        return mHost.chromeRestOf(place).keyboardReveal() > 0f;
     }
 
     /**
