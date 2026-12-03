@@ -21,7 +21,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import com.termux.app.wall.PageCardMenuPolicy;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -32,6 +31,7 @@ import com.termux.R;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.WindowKind;
+import com.termux.app.wall.PageCardMenuPolicy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -498,7 +498,8 @@ final class StackOverviewView extends FrameLayout {
         // Home's row: a card per Home page (a tap goes to it), then Home's Floats.
         for (int page = 0; page < row.homePages; page++) {
             boolean pageFront = row.front && row.place.homePage() == page;
-            View item = buildPageCard(page, pageFront);
+            View item = buildPageCard(page, pageFront,
+                page < row.pageNames.size() ? row.pageNames.get(page) : null);
             if (pageFront) views.frontNav = views.nav.size();
             views.nav.add(item);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -722,7 +723,7 @@ final class StackOverviewView extends FrameLayout {
      * window's card is; a tap goes to that page. Lit when it is the page in front.
      */
     @NonNull
-    private View buildPageCard(int page, boolean front) {
+    private View buildPageCard(int page, boolean front, @Nullable String own) {
         Context context = getContext();
         LinearLayout tile = new LinearLayout(context);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -734,7 +735,7 @@ final class StackOverviewView extends FrameLayout {
         face.setColor(OverviewLook.cardFace(mLook.onSurface));
         if (front) face.setStroke(res(R.dimen.overview_ring), mLook.accent);
         tile.setBackground(face);
-        String name = context.getString(R.string.overview_stack_home_page, page + 1);
+        String name = own != null ? own : context.getString(R.string.overview_stack_home_page, page + 1);
         tile.setClickable(true);
         tile.setFocusable(true);
         tile.setContentDescription(context.getString(R.string.overview_stack_card, name,

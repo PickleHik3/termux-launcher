@@ -36767,9 +36767,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int id = homePageId(page);
             if (id >= 0) renameWallPage(id, onChanged);
         }
-        @Override public void removePage(int page) {
+        @Override public boolean removePage(int page) {
             int id = homePageId(page);
-            if (id >= 0 && mWidgetPaneController != null) mWidgetPaneController.removePage(id);
+            return id >= 0 && mWidgetPaneController != null && mWidgetPaneController.removePage(id);
+        }
+        @Nullable @Override public String pageName(int page) {
+            com.termux.app.wall.WallPages.Page home = wallPages().page(homePageId(page));
+            return home == null ? null : home.name;
         }
 
         @Nullable @Override public android.graphics.drawable.Drawable appIcon(@NonNull String appId) {

@@ -40,6 +40,15 @@ public final class StackOverviewModel {
     /** No titles: every card shows its window's own name. */
     public static final Titles NO_TITLES = id -> null;
 
+    /** The names the wall gave Home's pages. */
+    public interface PageNames {
+        /** Home page {@code page}'s own name (from 0); null or blank for none. */
+        @Nullable String nameOf(int page);
+    }
+
+    /** No Home page is named. */
+    public static final PageNames NO_PAGE_NAMES = page -> null;
+
     /** One window's card. */
     public static final class Card {
         public final long windowId;
@@ -97,6 +106,8 @@ public final class StackOverviewModel {
         @NonNull public final List<Card> cards;
         /** Home's row: how many pages Home has, each a card a tap goes to (round 3); 0 for a Workspace. */
         public final int homePages;
+        /** Home's pages' own names by index, null where a page has none; empty for a Workspace. */
+        @NonNull public final List<String> pageNames;
         /**
          * A Workspace's windows laid out as they are, nothing lit: the small picture beside its
          * number (round 5, the prototype's row). Null for Home.
@@ -118,6 +129,15 @@ public final class StackOverviewModel {
         Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
             boolean front, boolean waiting, @NonNull List<Card> cards, int homePages,
             @Nullable CardFacts.Workspace layoutFacts, @Nullable WindowKind frontKind) {
+            this(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind,
+                Collections.<String>emptyList());
+        }
+
+        Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
+            boolean front, boolean waiting, @NonNull List<Card> cards, int homePages,
+            @Nullable CardFacts.Workspace layoutFacts, @Nullable WindowKind frontKind,
+            @NonNull List<String> pageNames) {
+            this.pageNames = Collections.unmodifiableList(pageNames);
             this.layoutFacts = layoutFacts;
             this.frontKind = frontKind;
             this.homePages = Math.max(0, homePages);
@@ -137,7 +157,8 @@ public final class StackOverviewModel {
         /** This row with {@code cards} in place of its own (the Switcher's one card per bay). */
         @NonNull
         public Row withCards(@NonNull List<Card> cards) {
-            return new Row(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind);
+            return new Row(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind,
+                pageNames);
         }
     }
 
@@ -162,6 +183,13 @@ public final class StackOverviewModel {
     /** {@link #of(TilingStack)}, a terminal's card called by its shell's title from {@code titles}. */
     @NonNull
     public static StackOverviewModel of(@NonNull TilingStack stack, @NonNull Titles titles) {
+        return of(stack, titles, NO_PAGE_NAMES);
+    }
+
+    /** {@link #of(TilingStack, Titles)}, Home's pages called by their own names from {@code pageNames}. */
+    @NonNull
+    public static StackOverviewModel of(@NonNull TilingStack stack, @NonNull Titles titles,
+            @NonNull PageNames pageNames) {
         Place current = stack.current();
         long focused = stack.focusedWindowId();
         List<Row> rows = new ArrayList<>();
@@ -175,8 +203,13 @@ public final class StackOverviewModel {
                     floatsOnly(floats, window.id())));
             }
             int page = Math.max(0, Math.min(stack.homePage(), stack.homePageCount() - 1));
+            List<String> names = new ArrayList<>();
+            for (int i = 0; i < stack.homePageCount(); i++) {
+                String named = pageNames.nameOf(i);
+                names.add(named == null || named.trim().isEmpty() ? null : named);
+            }
             rows.add(new Row(Place.home(page), null, null, current.isHome(), false, cards,
-                stack.homePageCount()));
+                stack.homePageCount(), null, null, names));
         }
         int count = stack.workspaceCount();
         for (int number = 1; number <= count; number++) {

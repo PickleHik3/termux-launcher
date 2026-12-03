@@ -40,8 +40,10 @@ public final class StackOverview {
         void setHomePage(int page);
         /** Asks for a new name for Home page {@code page}; {@code onChanged} runs once it changed. */
         void renamePage(int page, @NonNull Runnable onChanged);
-        /** Removes Home page {@code page} from the wall. */
-        void removePage(int page);
+        /** Removes Home page {@code page} from the wall; false when it stayed (the layout is locked). */
+        boolean removePage(int page);
+        /** Home page {@code page}'s own name; null for none. */
+        @Nullable String pageName(int page);
     }
 
     /** The tiling desktop and the launcher, as Overview reads and asks them. */
@@ -271,7 +273,7 @@ public final class StackOverview {
     @NonNull
     private List<PageCardMenuPolicy.Action> pageActions(int page) {
         return PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, mHost.isHomePage(page),
-            mHost.stack().homePageCount(), false);
+            mHomePages, false);
     }
 
     /** A held Home page's menu: Set as home, Rename and Remove, as its rule offers them. */
@@ -310,20 +312,32 @@ public final class StackOverview {
         }
     }
 
+    /** Home page {@code page}'s name as its card reads: its own, else "Page N". */
+    @NonNull
+    private String pageLabel(int page) {
+        StackOverviewModel shown = mModel;
+        if (shown != null) {
+            for (StackOverviewModel.Row row : shown.rows()) {
+                if (row.isHome() && page < row.pageNames.size() && row.pageNames.get(page) != null) {
+                    return row.pageNames.get(page);
+                }
+            }
+        }
+        return mActivity.getString(R.string.overview_stack_home_page, page + 1);
+    }
+
     /** A page that holds something is only removed once the user confirms; an empty one goes at once. */
     private void removePage(int page) {
         if (mHost.pageContents(page) <= 0) {
-            mHost.removePage(page);
-            rebuild();
+            if (mHost.removePage(page)) rebuild();
             return;
         }
         if (mActivity.isFinishing()) return;
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(mActivity)
-            .setTitle(R.string.page_overview_menu_remove)
-            .setMessage(mActivity.getString(R.string.overview_stack_home_page, page + 1))
+            .setTitle(mActivity.getString(R.string.overview_stack_remove_page, pageLabel(page)))
+            .setMessage(R.string.overview_stack_remove_page_message)
             .setPositiveButton(R.string.page_overview_menu_remove, (d, which) -> {
-                mHost.removePage(page);
-                rebuild();
+                if (mHost.removePage(page)) rebuild();
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
@@ -373,6 +387,9 @@ public final class StackOverview {
         mUnder.restore();
     }
 
+    /** How many Home pages the last read found. */
+    private int mHomePages;
+
     /** The rows are read again from the stack, after something moved. */
     private void rebuild() {
         StackOverviewView view = mView;
@@ -383,7 +400,11 @@ public final class StackOverview {
 
     @NonNull
     private StackOverviewModel read() {
-        return StackOverviewModel.of(mHost.stack(), mHost::titleOf);
+        StackOverviewModel model = StackOverviewModel.of(mHost.stack(), mHost::titleOf, mHost::pageName);
+        // The Home page count the menu's rule reads, taken once per read.
+        mHomePages = 0;
+        for (StackOverviewModel.Row row : model.rows()) if (row.isHome()) mHomePages = row.homePages;
+        return model;
     }
 
     @NonNull private final StackOverviewView.Listener mListener = new StackOverviewView.Listener() {

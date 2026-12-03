@@ -64,6 +64,8 @@ public class StackOverviewTest {
     private int mSavedReads;
     private int mHomePage;
     private int mFullPage = -1;
+    private boolean mRefuseRemoval;
+    private final java.util.Map<Integer, String> mPageNames = new java.util.HashMap<>();
     private long mFirst;
     private long mSecond;
     private long mThird;
@@ -100,7 +102,13 @@ public class StackOverviewTest {
                 mAsked.add("rename page " + page);
                 onChanged.run();
             }
-            @Override public void removePage(int page) { mAsked.add("remove page " + page); }
+            @Override public boolean removePage(int page) {
+                mAsked.add("remove page " + page);
+                if (mRefuseRemoval) return false;
+                mStack = TilingStack.firstStart(Math.max(1, mStack.homePageCount() - 1), "/home");
+                return true;
+            }
+            @Nullable @Override public String pageName(int page) { return mPageNames.get(page); }
             @Override public boolean moveWindow(long windowId, @NonNull Place place) {
                 mAsked.add("move " + windowId + " " + place);
                 return mStack.moveWindow(windowId, place);
@@ -555,6 +563,46 @@ public class StackOverviewTest {
         dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
         idle();
         assertEquals(Collections.singletonList("remove page 1"), mAsked);
+    }
+
+    @Test public void aRenamedPagesCardReadsItsNameAndAnUnnamedOneReadsPageN() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mPageNames.put(1, "Work");
+        mController.open();
+        idle();
+
+        View named = (View) text("Work").getParent();
+        assertTrue(named.getContentDescription().toString().startsWith("Work"));
+        assertNotNull(text("Page 1"));
+    }
+
+    @Test public void aRemovedPageLeavesAndARefusedOneStays() {
+        mStack = TilingStack.firstStart(3, "/home");
+        mRefuseRemoval = true;
+        mController.open();
+        idle();
+        click(heldMenu("Page 3"), 2);
+        idle();
+        assertNotNull(text("Page 3"));
+
+        mRefuseRemoval = false;
+        click(heldMenu("Page 3"), 2);
+        idle();
+        assertEquals(2, mStack.homePageCount());
+        assertNull(textOrNull("Page 3"));
+    }
+
+    @Test public void theRemoveQuestionNamesThePage() {
+        mStack = TilingStack.firstStart(2, "/home");
+        mFullPage = 1;
+        mPageNames.put(1, "Work");
+        mController.open();
+        idle();
+
+        click(heldMenu("Work"), 2);
+        androidx.appcompat.app.AlertDialog dialog = (androidx.appcompat.app.AlertDialog)
+            org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertEquals("Remove Work?", ((TextView) dialog.findViewById(androidx.appcompat.R.id.alertTitle)).getText().toString());
     }
 
     @Test public void talkBackGetsTheSamePageRowsAsActions() {
