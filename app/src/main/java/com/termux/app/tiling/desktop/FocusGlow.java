@@ -18,6 +18,10 @@ public final class FocusGlow {
     /** The rim's alpha along the top edge and at the bottom, 0..255 (it fades down the sides). */
     public static final int RIM_TOP_ALPHA = 0xC8;
     public static final int RIM_BOTTOM_ALPHA = 0x40;
+    /** The darker hairline just outside the lit rim: the accent scaled by {@link #DARKEN}, so the edge reads on a light ground. */
+    public static final float DARKEN = 0.35f;
+    public static final int HAIRLINE_TOP_ALPHA = 0x90;
+    public static final int HAIRLINE_BOTTOM_ALPHA = 0x58;
     /** The glow's alpha per band from the outline inward; it hugs the edge, off the text. */
     public static final int[] GLOW_BAND_ALPHA = {0x38, 0x22, 0x10};
     /** The glow at the bottom edge, as a share of its top strength. */
@@ -74,5 +78,19 @@ public final class FocusGlow {
     /** The same ring's inner edge, in px inward. */
     public static float ringInnerPx(float centre, float widthPx) {
         return centre + widthPx / 2f;
+    }
+
+    /** The accent darkened, opaque. */
+    @ColorInt public static int darkened(@ColorInt int accent) {
+        return 0xFF000000 | (dark(accent >> 16) << 16) | (dark(accent >> 8) << 8) | dark(accent);
+    }
+
+    private static int dark(int channel) {
+        return Math.round((channel & 0xFF) * DARKEN);
+    }
+
+    /** The hairline's colour outside the lit rim, at the top edge or the bottom, translucent. */
+    @ColorInt public static int hairline(@ColorInt int accent, boolean top, float strength) {
+        return withAlpha(darkened(accent), scale(top ? HAIRLINE_TOP_ALPHA : HAIRLINE_BOTTOM_ALPHA, strength));
     }
 }

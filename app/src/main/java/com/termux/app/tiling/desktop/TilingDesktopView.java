@@ -3338,6 +3338,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             invalidate();
         }
 
+        /** The focus cue's strength now: the lit rim's, and the glow's. */
+        float rimCueNow() {
+            return mRim.strength();
+        }
+
+        float glowCueNow() {
+            return mGlow.strength();
+        }
+
         private float glowStrength(float cue) {
             return mLook.glassOpacity() >= 100 ? 0f : cue;
         }

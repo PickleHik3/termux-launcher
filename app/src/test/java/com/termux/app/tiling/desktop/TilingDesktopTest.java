@@ -564,6 +564,48 @@ public class TilingDesktopTest {
         };
     }
 
+    /** The focus cue: one tile wears it, focus moves it, and Opacity 100 leaves only the rim. */
+    @Test public void focusCueMovesWithFocusAndLeavesOnlyTheRimOnASolidWindow() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_TERMINAL);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<TilingDesktopView.WindowFrame> frames = new ArrayList<>();
+        for (TilingWindow window : desktop.stack().workspace(1).windows()) frames.add(view.frameOf(window.id()));
+        assertEquals(2, frames.size());
+        int lit = 0;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        assertEquals("one window wears the cue", 1, lit);
+        TilingDesktopView.WindowFrame was = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
+
+        desktop.run(TilingInput.Command.LEFT);
+        desktop.run(TilingInput.Command.RIGHT);
+        idle();
+        lit = 0;
+        for (TilingDesktopView.WindowFrame f : frames) if (f.rimCueNow() > 0f) lit++;
+        assertEquals("focus moving never leaves two cues", 1, lit);
+
+        TilingDesktopView.WindowFrame focused = frames.get(0).rimCueNow() > 0f ? frames.get(0) : frames.get(1);
+        assertTrue(focused.glowCueNow() > 0f || WindowLook.DEFAULT.glassOpacity() >= 100);
+        view.setLook(new WindowLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                    int tintPercent, long windowId, boolean floating) { return null; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        });
+        idle();
+        assertEquals("a solid window keeps the rim", 1f, focused.rimCueNow(), 0f);
+        assertEquals("and has no glass to light", 0f, focused.glowCueNow(), 0f);
+    }
+
     // ---- review fix-up: the drag through the real touch path ------------------------------------------
 
     /** Where {@code view} stands in the root, {left, top}. */

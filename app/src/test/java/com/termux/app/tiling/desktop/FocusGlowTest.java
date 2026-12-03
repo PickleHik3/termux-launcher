@@ -50,6 +50,24 @@ public class FocusGlowTest {
         assertEquals(1.5f, FocusGlow.rimInsetPx(1f, 1f), 0f);
     }
 
+    private static int over(int colour, int ground) {
+        float a = (colour >>> 24) / 255f;
+        int r = Math.round(red(colour) * a + red(ground) * (1 - a));
+        int g = Math.round(((colour >> 8) & 0xFF) * a + ((ground >> 8) & 0xFF) * (1 - a));
+        int b = Math.round((colour & 0xFF) * a + (ground & 0xFF) * (1 - a));
+        return Math.max(Math.abs(r - red(ground)), Math.max(Math.abs(g - ((ground >> 8) & 0xFF)), Math.abs(b - (ground & 0xFF))));
+    }
+
+    @Test public void theRimPairReadsOnWhiteAndOnBlack() {
+        int min = 40;
+        for (int accent : new int[] {0xFF3366CC, 0xFFFFFFFF, 0xFF101010, 0xFFFFD54F}) {
+            // The lit line on a dark ground, the dark hairline on a light one, at both ends of the fade.
+            assertTrue(over(FocusGlow.rim(accent, true, 1f), 0xFF000000) >= min);
+            assertTrue(over(FocusGlow.hairline(accent, true, 1f), 0xFFFFFFFF) >= min);
+            assertTrue(over(FocusGlow.hairline(accent, false, 1f), 0xFFFFFFFF) >= min);
+        }
+    }
+
     @Test public void bandsTileTheDepthWithoutGapsAndTheRimSitsAtItsGap() {
         float band = 2.5f;
         for (int i = 0; i < 3; i++) {

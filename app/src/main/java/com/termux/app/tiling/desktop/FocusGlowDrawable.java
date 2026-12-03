@@ -40,6 +40,7 @@ final class FocusGlowDrawable extends Drawable {
     @NonNull private final RectF mRect = new RectF();
     private final Shader[] mGlowShaders = new Shader[FocusGlow.GLOW_BAND_ALPHA.length];
     private Shader mRimShader;
+    private Shader mHairShader;
     private float mRadius;
     private int mAccent;
     private float mStrength;
@@ -71,6 +72,8 @@ final class FocusGlowDrawable extends Drawable {
         if ((mParts & RIM) != 0) {
             mRimShader = new LinearGradient(0, 0, 0, 1f, FocusGlow.rim(mAccent, true, mStrength),
                 FocusGlow.rim(mAccent, false, mStrength), Shader.TileMode.CLAMP);
+            mHairShader = new LinearGradient(0, 0, 0, 1f, FocusGlow.hairline(mAccent, true, mStrength),
+                FocusGlow.hairline(mAccent, false, mStrength), Shader.TileMode.CLAMP);
         }
         if ((mParts & GLOW) != 0) {
             for (int i = 0; i < mGlowShaders.length; i++) {
@@ -95,6 +98,9 @@ final class FocusGlowDrawable extends Drawable {
             }
         }
         if ((mParts & RIM) != 0 && mRimShader != null) {
+            // The darker hairline between the outline and the lit line, so the edge reads on light grounds too.
+            float gap = RIM_INSET_DP * mDensity;
+            drawRing(canvas, mHairShader, b.width(), b.height(), gap / 2f, gap);
             float stroke = Math.max(1f, RIM_STROKE_DP * mDensity);
             drawRing(canvas, mRimShader, b.width(), b.height(), FocusGlow.rimInsetPx(RIM_INSET_DP * mDensity, stroke),
                 stroke);
@@ -120,6 +126,11 @@ final class FocusGlowDrawable extends Drawable {
         canvas.scale(1f, h);
         canvas.drawRect(0f, 0f, w, 1f, mPaint);
         canvas.restoreToCount(save);
+    }
+
+    /** The cue's strength now, 0 when hidden. */
+    float strength() {
+        return mStrength;
     }
 
     @Override public void setAlpha(int alpha) {
