@@ -24,7 +24,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The quick reply: a swipe up on the bar opens a card for the newest notification that takes a
+ * The quick reply: a swipe up from a pinned icon showing a notification dot opens a card for the newest notification that takes a
  * typed reply ({@link QuickReplyPicks}), with its last lines and the reply field open and focused.
  * The launcher's own keyboard rises under it and types into the field (the system keyboard only
  * when the launcher's is turned off); the card stands above it ({@link QuickReplyGeometry}).

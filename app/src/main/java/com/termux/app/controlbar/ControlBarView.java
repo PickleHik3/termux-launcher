@@ -441,7 +441,7 @@ public final class ControlBarView extends View {
     };
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
-    /** Whether a slide up on the bar opens the quick reply ({@link #setQuickReplyEnabled}). */
+    /** Whether a slide up from a dotted pinned icon opens the quick reply. */
     private boolean mReplyEnabled;
     /** A slide up past the slop that may still open the quick reply once it travels far enough. */
     private boolean mReplyArmed;
@@ -450,7 +450,11 @@ public final class ControlBarView extends View {
     /** Whether the slide's claim by the quick reply was asked this press, and its answer. */
     private boolean mReplyChecked;
     private boolean mReplyClaimed;
-    /** The pinned app the press landed on; null off the icons. */
+    /**
+     * The pinned app the press landed on when its icon showed a notification dot at that moment;
+     * null off the icons, on an icon without a dot and on a search match. Read at the down, so a
+     * dot or a pin that arrives under a resting finger starts no Quick reply.
+     */
     @Nullable private String mDownPackage;
     /** The pinned apps whose icons show a notification dot now, reused. */
     @NonNull private final Set<String> mDockDots = new HashSet<>();
@@ -459,7 +463,10 @@ public final class ControlBarView extends View {
     @NonNull
     private Set<String> dockDots() {
         mDockDots.clear();
-        if (!mDeckShown) return mDockDots;
+        // Search matches fill the pins' cells but are picks, not pins: no Quick reply. That also
+        // covers a Workspace, whose row holds app icons only as matches. Home's pins count in
+        // every form (the deck, the one row with the keyboard up, the rail).
+        if (mSearchShown) return mDockDots;
         // Only the icons in front: the page's cells are the ones whose dots are on screen.
         int end = Math.min(mPinned.size(), mPinnedFirst + mPinnedCells.size());
         for (int i = mPinnedFirst; i < end; i++) {
@@ -1200,7 +1207,7 @@ public final class ControlBarView extends View {
     }
 
     /** Whether a slide up from the Search tool raises the A–Z rail (#437). */
-    /** Lets a slide up on the bar (not from Search or the four-arrow button) open the quick reply. */
+    /** Lets a slide up from a pinned icon showing a notification dot open the quick reply. */
     public void setQuickReplyEnabled(boolean enabled) {
         mReplyEnabled = enabled;
     }
@@ -2942,7 +2949,10 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_PINNED;
                     mPinCarry.down(event.getPointerId(0), true, false, true);
                     int pinned = mPinnedFirst + mTouchIndex;
-                    if (pinned < mPinned.size()) mDownPackage = mPinned.get(pinned).packageName;
+                    if (pinned < mPinned.size()) {
+                        String pkg = mPinned.get(pinned).packageName;
+                        if (dockDots().contains(pkg)) mDownPackage = pkg;
+                    }
                     if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) {
@@ -3023,13 +3033,14 @@ public final class ControlBarView extends View {
                     mListener.onAzTrack(event.getRawX(), event.getRawY());
                     return true;
                 }
-                // A slide up anywhere else on the bar (the four-arrow button kept its finger
-                // above) is the quick reply's: armed past the slop, it opens once it has travelled
-                // far enough up. Search's slide is the A-Z rail's alone, even when the rail cannot rise.
+                // A slide up that began on a pinned icon showing a notification dot is the quick
+                // reply's: armed past the slop, it opens once it has travelled far enough up. From
+                // anywhere else on the bar it is not claimed. Search's slide is the A-Z rail's alone.
                 // Down the rail a slide up the window pips is their own slide, never the quick reply's.
                 boolean railStrip = mStripRail && (mTouch == TOUCH_MARKS || mTouch == TOUCH_MARK_ROW);
                 if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
-                        && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip && replyClaims()) {
+                        && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip
+                        && QuickReplyGesture.startsOn(mDownPackage, dockDots()) && replyClaims()) {
                     removeCallbacks(mHold);
                     mSlide.cancel();
                     mTouch = TOUCH_NONE;

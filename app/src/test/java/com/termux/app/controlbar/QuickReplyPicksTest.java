@@ -120,6 +120,17 @@ public class QuickReplyPicksTest {
         assertEquals(Arrays.asList("w", "s"), keys(QuickReplyPicks.forDock(MIXED, dotted, "tg")));
     }
 
+    @Test
+    public void aCardOpensOnlyWhileTheStartAppStillLeads() {
+        Set<String> dotted = new HashSet<>(Arrays.asList("wa", "sig"));
+        assertTrue(QuickReplyPicks.leadsWith(QuickReplyPicks.forDock(MIXED, dotted, "sig"), "sig"));
+        // The start app's replyable notification went while another app's stays.
+        List<QuickReplyPicks.Conversation> gone = QuickReplyPicks.forDock(
+            Arrays.asList(MIXED.get(0)), dotted, "sig");
+        assertTrue(!gone.isEmpty() && !QuickReplyPicks.leadsWith(gone, "sig"));
+        assertTrue(!QuickReplyPicks.leadsWith(Collections.<QuickReplyPicks.Conversation>emptyList(), "sig"));
+    }
+
     private static List<String> keys(List<QuickReplyPicks.Conversation> picks) {
         List<String> out = new ArrayList<>();
         for (QuickReplyPicks.Conversation p : picks) out.add(p.key);

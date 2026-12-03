@@ -1,13 +1,16 @@
 package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.Set;
 
 /**
- * The quick reply's gestures, pure. A finger that slides up on the bar (not from Search, whose
- * slide raises the A–Z rail, and not from the four-arrow button, which keeps its own finger) opens
- * the card once it has travelled {@link #OPEN_DP} upward, mostly up. On the card, a swipe of at
- * least {@link #SWIPE_DP} that is mostly sideways moves to the next (leftward) or previous
- * (rightward) conversation, and one mostly downward closes the card.
+ * The quick reply's gestures, pure. A finger that slides up from a pinned app icon showing a
+ * notification dot ({@link #startsOn}; nowhere else on the bar) opens the card once it has
+ * travelled {@link #OPEN_DP} upward, mostly up. On the card, a swipe of at least {@link #SWIPE_DP}
+ * that is mostly sideways moves to the next (leftward) or previous (rightward) conversation, and
+ * one mostly downward closes the card.
  */
 public final class QuickReplyGesture {
 
@@ -29,6 +32,14 @@ public final class QuickReplyGesture {
     }
 
     private QuickReplyGesture() {
+    }
+
+    /**
+     * Whether a press that began on {@code downPackage} (null off the pinned icons) is on an icon
+     * showing a notification dot: the only place a slide up opens the card from.
+     */
+    public static boolean startsOn(@Nullable String downPackage, @NonNull Set<String> dotted) {
+        return downPackage != null && dotted.contains(downPackage);
     }
 
     /** Whether a slide up on the bar of ({@code dx}, {@code dy}) px from the press opens the card. */
