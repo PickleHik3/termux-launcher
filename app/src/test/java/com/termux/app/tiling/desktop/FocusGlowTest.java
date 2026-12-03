@@ -1,0 +1,46 @@
+package com.termux.app.tiling.desktop;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public class FocusGlowTest {
+    private static int alpha(int c) { return c >>> 24; }
+    private static int red(int c) { return (c >> 16) & 0xFF; }
+
+    @Test public void rimIsTranslucentStrongestAtTop() {
+        int top = FocusGlow.rim(0xFF3366CC, true, 1f);
+        int bottom = FocusGlow.rim(0xFF3366CC, false, 1f);
+        assertEquals(FocusGlow.RIM_TOP_ALPHA, alpha(top));
+        assertTrue(alpha(top) < 255);
+        assertTrue(alpha(top) > alpha(bottom));
+    }
+
+    @Test public void rimIsTheAccentLiftedTowardWhite() {
+        assertEquals(Math.round(255 * FocusGlow.LIFT), red(FocusGlow.lifted(0xFF000000)));
+        assertEquals(0xFFFFFFFF, FocusGlow.lifted(0xFFFFFFFF));
+    }
+
+    @Test public void quietCueIsFainterAndZeroIsNothing() {
+        assertTrue(alpha(FocusGlow.rim(0xFFAA3300, true, FocusGlow.QUIET))
+            < alpha(FocusGlow.rim(0xFFAA3300, true, 1f)));
+        assertEquals(0, alpha(FocusGlow.rim(0xFFAA3300, true, 0f)));
+        assertEquals(0, alpha(FocusGlow.glow(0xFFAA3300, 0, true, 0f)));
+    }
+
+    @Test public void glowKeepsTheAccentAndFadesInward() {
+        int a = 0xFF2288AA;
+        for (int i = 0; i + 1 < FocusGlow.GLOW_BAND_ALPHA.length; i++) {
+            assertTrue(alpha(FocusGlow.glow(a, i, true, 1f)) > alpha(FocusGlow.glow(a, i + 1, true, 1f)));
+        }
+        int g = FocusGlow.glow(a, 0, true, 1f);
+        assertEquals(red(a), red(g));
+        assertTrue(alpha(g) > alpha(FocusGlow.glow(a, 0, false, 1f)));
+    }
+
+    @Test public void alphasAreSoftEnoughNotToTintContent() {
+        assertTrue(FocusGlow.GLOW_BAND_ALPHA[0] <= 0x40);
+        assertTrue(FocusGlow.RIM_TOP_ALPHA < 0xFF);
+    }
+}

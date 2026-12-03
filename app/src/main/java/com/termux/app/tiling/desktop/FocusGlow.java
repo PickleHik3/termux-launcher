@@ -1,0 +1,56 @@
+package com.termux.app.tiling.desktop;
+
+import androidx.annotation.ColorInt;
+
+/**
+ * The focus cue's colours: the accent drawn as light on the window's glass, in the titlebar's
+ * language (a translucent tint, a rim, a lit top edge), never an opaque stroke. Pure arithmetic;
+ * {@link FocusGlowDrawable} draws it.
+ */
+public final class FocusGlow {
+
+    private FocusGlow() { }
+
+    /** How far the rim's accent is lifted toward white: light catching the glass's edge. */
+    public static final float LIFT = 0.45f;
+    /** The rim's alpha along the top edge and at the bottom, 0..255 (it fades down the sides). */
+    public static final int RIM_TOP_ALPHA = 0xC8;
+    public static final int RIM_BOTTOM_ALPHA = 0x40;
+    /** The glow's alpha per band from the outline inward; it hugs the edge, off the text. */
+    public static final int[] GLOW_BAND_ALPHA = {0x38, 0x22, 0x10};
+    /** The glow at the bottom edge, as a share of its top strength. */
+    public static final float GLOW_BOTTOM_SHARE = 0.45f;
+    /** A lone window's own Look rim is this share of the cue, so the cue among others stays the louder. */
+    public static final float QUIET = 0.5f;
+
+    /** Scales an alpha 0..255 by {@code strength} 0..1. */
+    public static int scale(int alpha, float strength) {
+        return Math.max(0, Math.min(255, Math.round(alpha * strength)));
+    }
+
+    private static int lift(int channel) {
+        int c = channel & 0xFF;
+        return Math.round(c + (255 - c) * LIFT);
+    }
+
+    private static int withAlpha(int colour, int alpha) {
+        return (alpha << 24) | (colour & 0xFFFFFF);
+    }
+
+    /** The accent lifted toward white, opaque. */
+    @ColorInt public static int lifted(@ColorInt int accent) {
+        return 0xFF000000 | (lift(accent >> 16) << 16) | (lift(accent >> 8) << 8) | lift(accent);
+    }
+
+    /** The rim's colour at the top edge or the bottom edge, translucent. */
+    @ColorInt public static int rim(@ColorInt int accent, boolean top, float strength) {
+        return withAlpha(lifted(accent), scale(top ? RIM_TOP_ALPHA : RIM_BOTTOM_ALPHA, strength));
+    }
+
+    /** The glow's colour for {@code band} at the top or the bottom: the accent itself, so it reads on light glass too. */
+    @ColorInt public static int glow(@ColorInt int accent, int band, boolean top, float strength) {
+        int a = scale(GLOW_BAND_ALPHA[band], strength);
+        if (!top) a = Math.round(a * GLOW_BOTTOM_SHARE);
+        return withAlpha(accent, a);
+    }
+}

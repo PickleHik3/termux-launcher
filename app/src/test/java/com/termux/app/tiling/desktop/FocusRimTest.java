@@ -42,4 +42,11 @@ public class FocusRimTest {
         assertTrue(FocusRim.crowded(0, 0, 2));
         assertFalse(FocusRim.crowded(0, 0, 1));
     }
+
+    @Test public void cueStrengthIsLoudestAmongOthersAndQuietAlone() {
+        assertEquals(1f, FocusRim.cueStrength(true, true, false), 0f);
+        assertEquals(FocusGlow.QUIET, FocusRim.cueStrength(true, false, true), 0f);
+        assertEquals(0f, FocusRim.cueStrength(true, false, false), 0f);
+        assertEquals(0f, FocusRim.cueStrength(false, true, true), 0f);
+    }
 }

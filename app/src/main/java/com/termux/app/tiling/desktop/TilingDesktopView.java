@@ -3099,7 +3099,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private final boolean mInFloat;
         @NonNull private final WallpaperTap mBodyTap = new WallpaperTap(mTouchSlop,
             ViewConfiguration.getLongPressTimeout());
-        @NonNull private final GradientDrawable mRim = new GradientDrawable();
+        @NonNull private final FocusGlowDrawable mRim = new FocusGlowDrawable(mDensity);
         private boolean mFocused;
 
         WindowFrame(@NonNull Context context, long windowId, boolean inFloat) {
@@ -3118,7 +3118,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             });
             setClipToOutline(true);
             mRim.setCornerRadius(radiusPx());
-            mRim.setColor(Color.TRANSPARENT);
             setForeground(mRim);
             setWillNotDraw(false);
         }
@@ -3324,8 +3323,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private void applyRim() {
-            int width = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
-            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT : focusRimColour());
+            mRim.setCue(focusRimColour(), FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn()));
             mRimLaid = true;
         }
 
@@ -3646,9 +3644,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void prepareDragBox(int reachPx) {
             mDragGround.setColor(dragGroundColour());
             mLiveReach = Math.max(0, reachPx);
-            int rim = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
-            mDragRim.setStrokeWidth(rim);
-            mDragRim.setColor(rim == 0 ? Color.TRANSPARENT : focusRimColour());
+            float cue = FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn());
+            mDragRim.setStrokeWidth(cue > 0f ? Math.max(1f, mDensity) : 0f);
+            mDragRim.setColor(FocusGlow.rim(focusRimColour(), true, cue));
         }
 
         /**
@@ -4124,7 +4122,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private boolean mHomeFloat;
         private float mDownX;
         @NonNull private final Runnable mBarHold = this::onBarHold;
-        @NonNull private final GradientDrawable mRim = new GradientDrawable();
+        @NonNull private final FocusGlowDrawable mRim = new FocusGlowDrawable(mDensity);
         @NonNull private final GradientDrawable mGhost = new GradientDrawable();
         @NonNull private final Paint mGrip = new Paint(Paint.ANTI_ALIAS_FLAG);
         @Nullable private FloatGeometry.Box mBox;
@@ -4187,7 +4185,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             setClipToOutline(true);
             setBackground(mBacking);
             mRim.setCornerRadius(radius);
-            mRim.setColor(Color.TRANSPARENT);
             setForeground(mRim);
             int bar = Math.round(titleBarPx());
             boolean atBottom = titleBarAtBottom();
@@ -4275,9 +4272,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private void applyFloatRim() {
-            int width = FocusRim.widthPx(mFocused, mCrowded, mLook.rimOn(), RIM_DP, mDensity);
             int colour = WindowLook.rimColour(mLook.rimColour(), BorderGrabber.accent(getContext()));
-            mRim.setStroke(width, width == 0 ? Color.TRANSPARENT : colour);
+            mRim.setCue(colour, FocusRim.cueStrength(mFocused, mCrowded, mLook.rimOn()));
         }
 
         private boolean mCrowded;
