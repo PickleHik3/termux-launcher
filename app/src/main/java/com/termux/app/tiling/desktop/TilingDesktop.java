@@ -28,6 +28,7 @@ import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
 import com.termux.app.tiling.SavedWorkspace;
+import com.termux.app.tiling.HomePlacePolicy;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
@@ -303,6 +304,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @NonNull private final LinuxRelaunch mRelaunch = new LinuxRelaunch();
     /** This desktop started in a new process, not as an activity recreated in the same one. */
     private final boolean mStartedCold;
+    /** Start in, which names home for a cold start and the Home button ({@link HomePlacePolicy}). */
+    @NonNull private HomePlacePolicy.StartIn mStartIn = HomePlacePolicy.StartIn.HOME;
     /** Windows of the other kinds whose content is in their frame now. */
     @NonNull private final Set<Long> mAttached = new HashSet<>();
     /** The window of another kind holding the keyboard, or {@link TilingStack#NO_WINDOW}. */
@@ -377,13 +380,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     public TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
                          boolean hasHome) {
-        this(context, host, store, hasHome, WRITER);
+        this(context, host, store, hasHome, HomePlacePolicy.StartIn.HOME, WRITER);
+    }
+
+    /** As above, a cold start landing where Start in {@code startIn} names home. */
+    public TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
+                         boolean hasHome, @Nullable HomePlacePolicy.StartIn startIn) {
+        this(context, host, store, hasHome, startIn, WRITER);
     }
 
     /** {@link #TilingDesktop(Context, Host, TilingDesktopStore, boolean)} writing through {@code writer}. */
     @VisibleForTesting
     TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
                   boolean hasHome, @NonNull Executor writer) {
+        this(context, host, store, hasHome, HomePlacePolicy.StartIn.HOME, writer);
+    }
+
+    @VisibleForTesting
+    TilingDesktop(@NonNull Context context, @NonNull Host host, @NonNull TilingDesktopStore store,
+                  boolean hasHome, @Nullable HomePlacePolicy.StartIn startIn, @NonNull Executor writer) {
+        if (startIn != null) mStartIn = startIn;
         mHost = host;
         mWriter = writer;
         mStore = store;
@@ -417,6 +433,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         } else {
             mStack = TilingStack.firstStart(homePages, null);
         }
+        // A new process opens where Start in names home; a recreate keeps its place.
+        Place coldStart = mStartedCold ? HomePlacePolicy.coldStart(mStartIn, hasHome) : null;
+        if (coldStart != null) mStack.goTo(coldStart);
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
         mPictures = new WindowPictures(context, mView, mView::frameOf, mView::isMoving,
@@ -2082,6 +2101,31 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public void home() {
         leaveNavigation();
         if (mStack.home()) placeChanged();
+    }
+
+    /** Start in changed: the next Home button press obeys it. */
+    public void setStartIn(@Nullable HomePlacePolicy.StartIn startIn) {
+        mStartIn = startIn != null ? startIn : HomePlacePolicy.StartIn.HOME;
+    }
+
+    /**
+     * The Home button: to what Start in names home ({@link HomePlacePolicy}). {@code fromApp}, a
+     * press coming back from another app, returns to the place left unless Workspace 1 is home.
+     */
+    public void homePress(boolean fromApp) {
+        if (mDestroyed || (fromApp && !HomePlacePolicy.homeOnReturn(mStartIn, mHasHome))) return;
+        leaveNavigation();
+        if (mStack.homePress(mStartIn)) placeChanged();
+    }
+
+    /**
+     * A Home press that closed an overlay: on to Workspace 1 when Start in = Workspace makes it
+     * home ({@link HomePlacePolicy#homeAfterClose}); otherwise the place underneath stays.
+     */
+    public void homeAfterClose() {
+        if (mDestroyed || !HomePlacePolicy.homeAfterClose(mStartIn, mHasHome)) return;
+        leaveNavigation();
+        if (mStack.homePress(mStartIn)) placeChanged();
     }
 
     /** Runs {@code command}; always true for a command the stack owns, moved or not. */

@@ -7,6 +7,7 @@ import com.termux.app.leader.LeaderChordSettingAdapter;
 import com.termux.app.look.StoredTerlLookStore;
 import com.termux.app.settings.LayoutSettingsAdapter;
 import com.termux.app.settings.LowMemoryPresetAdapter;
+import com.termux.app.settings.StartInAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.app.surfaces.AppearanceReset;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -120,6 +121,7 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.OPEN_ONLY_MATCH.id, Fate.CARRY);
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.ID, Fate.CARRY);
         m.put(UseAsAdapter.ID, Fate.CARRY);
+        m.put(StartInAdapter.ID, Fate.CARRY);
         // Terminals, Linux apps, the camera cutout, the keyboard, keys.
         m.put(SettingDeclarations.TERMINAL_CORE.id, Fate.CARRY);
         m.put(SettingDeclarations.LINUX_DISPLAY_SERVER.id, Fate.CARRY);
@@ -265,6 +267,8 @@ public final class TerlUpgradeFates {
             TERMUX_APP.KEY_APP_HAPTICS_ENABLED, TERMUX_APP.KEY_LOW_MEMORY_PRESET,
             TERMUX_APP.KEY_LOW_MEMORY_PRESET_SNAPSHOT, TERMUX_APP.KEY_APP_LAUNCHER_ANIMATIONS_ENABLED,
             TERMUX_APP.KEY_APP_LAUNCHER_ANIMATION_SAFE_MODE, TERMUX_APP.KEY_USE_AS,
+            // Start in (ADR 0051): a v1 start in the terminal stays a Workspace start.
+            TERMUX_APP.KEY_LAUNCHER_START_IN,
             // Home's icons, pinned apps, widgets' grid, the drawer and search.
             TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_V2,
             TERMUX_APP.KEY_APP_LAUNCHER_PINNED_ITEMS_SCHEMA_VERSION,
@@ -327,11 +331,11 @@ public final class TerlUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_WIDGET_PANE_ENABLED, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_CENTER,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_X, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_OFFSET_Y,
             TERMUX_APP.KEY_STATUS_BAR_CUTOUT_SCALE, TERMUX_APP.KEY_STATUS_BAR_CUTOUT_WIDTH,
-            // Panes, body swipes, the flush dock, the Ctrl+Alt hint strip, Start in (Terl opens
-            // on Home), and the usage mode that retired before Terl.
+            // Panes, body swipes, the flush dock, the Ctrl+Alt hint strip, and the usage mode
+            // that retired before Terl.
             TERMUX_APP.KEY_AGENT_PANES_ENABLED, TERMUX_APP.KEY_TERMINAL_BODY_SWIPE,
             TERMUX_APP.KEY_LEGACY_TERMINAL_FLUSH_DOCK, TERMUX_APP.KEY_SHOW_KEY_HINTS,
-            TERMUX_APP.KEY_LAUNCHER_START_IN, TERMUX_APP.KEY_APP_LAUNCHER_USE_CASE_MODE,
+            TERMUX_APP.KEY_APP_LAUNCHER_USE_CASE_MODE,
             TERMUX_APP.KEY_APP_LAUNCHER_USE_CASE_SNAPSHOT);
         return Collections.unmodifiableMap(m);
     }

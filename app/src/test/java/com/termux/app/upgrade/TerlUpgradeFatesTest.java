@@ -118,6 +118,14 @@ public class TerlUpgradeFatesTest {
         assertEquals(Fate.FRESH, TerlUpgradeFates.ofKey(TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE));
     }
 
+    /** ADR 0051 §6: Start in returns under Terl, so a v1 start in the terminal stays one. */
+    @Test
+    public void startInIsCarried() {
+        assertEquals(Fate.CARRY, TerlUpgradeFates.ofKey(TERMUX_APP.KEY_LAUNCHER_START_IN));
+        assertEquals(Fate.CARRY, TerlUpgradeFates.ofSetting(
+            com.termux.app.settings.StartInAdapter.ID));
+    }
+
     @Test
     public void terlsOwnLookStartsFresh() {
         assertEquals(Fate.FRESH, TerlUpgradeFates.ofKey("terl.look.own.bar.opacity"));
