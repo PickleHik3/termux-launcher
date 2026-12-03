@@ -114,9 +114,9 @@ public class FloatingKeyboardFrameTest {
     public void aTapOnTheHandleIsATapAndMovesNothing() {
         FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
         dispatch(frame, MotionEvent.ACTION_DOWN, 300f, 6f);
-        assertTrue("it glows while held", frame.handleDrawable().pressed());
+        assertTrue("it glows while held", ((com.termux.app.controlbar.KeyboardHandleDrawable) frame.handleDrawable()).pressed());
         dispatch(frame, MotionEvent.ACTION_UP, 300f, 6f);
-        assertFalse(frame.handleDrawable().pressed());
+        assertFalse(((com.termux.app.controlbar.KeyboardHandleDrawable) frame.handleDrawable()).pressed());
         assertEquals(1, handleTaps);
         assertEquals(0, handlePopups);
         assertEquals(100, frame.positionXPx());
@@ -179,6 +179,8 @@ public class FloatingKeyboardFrameTest {
     @NonNull
     private FloatingKeyboardFrame newHostedFrame() {
         FloatingKeyboardFrame frame = new FloatingKeyboardFrame(context);
+        frame.setHandleArt(new com.termux.app.controlbar.KeyboardHandleDrawable(context),
+            com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP);
         frame.setWidthScaleSource(() -> 1f);
         frame.contentHost().addView(new FixedHeightView(context, KEYBOARD_HEIGHT),
             new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -700,6 +702,11 @@ public class FloatingKeyboardFrameTest {
         float heightScale = 1f;
         int hostingChanges;
         int frameMoves;
+
+        @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
+            frame.setHandleArt(new com.termux.app.controlbar.KeyboardHandleDrawable(context),
+                com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP);
+        }
         int resizePreviews;
         int resizeCommits;
         float previewedHeightScale = Float.NaN;

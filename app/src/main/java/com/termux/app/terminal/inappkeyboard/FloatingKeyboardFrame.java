@@ -26,9 +26,7 @@ import com.termux.R;
 import com.termux.app.chrome.CornerBracket;
 import com.termux.app.chrome.CornerZones;
 import com.termux.app.chrome.GrabHandle;
-import com.termux.app.controlbar.HandleLongPress;
-import com.termux.app.controlbar.KeyboardHandle;
-import com.termux.app.controlbar.KeyboardHandleDrawable;
+import com.termux.app.chrome.HandleLongPress;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.util.Collections;
@@ -117,6 +115,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
 
     private final FrameLayout mHandle;
     private final HandleBar mHandleBar;
+    private float mHandleTouchWidthDp;
     private final FrameLayout mContentHost;
     @Nullable private HandleListener mHandleListener;
     /** The handle's press: where it went down, whether it moved the card, and the long press. */
@@ -242,45 +241,64 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         return mHandleBar;
     }
 
-    /** The handle as it is drawn now, for tests. */
-    @NonNull
-    KeyboardHandleDrawable handleDrawable() {
-        return mHandleBar.mDrawable;
+    /** The handle as it is drawn now, for tests; null until the host dressed the frame. */
+    @Nullable
+    Drawable handleDrawable() {
+        return mHandleBar.mArt;
     }
 
     public void setHandleListener(@Nullable HandleListener listener) {
         mHandleListener = listener;
     }
 
-    /** The handle's bar, drawn by the shared {@link KeyboardHandleDrawable}; nothing repaints at rest. */
+    /**
+     * The handle drawn in the card's top row, the same minimal bar as the docked keyboard's (the
+     * host owns the drawable, which lights in {@link android.R.attr#state_pressed}), and how wide
+     * a touch round the row's centre belongs to it, dp.
+     */
+    public void setHandleArt(@NonNull Drawable art, float touchWidthDp) {
+        mHandleBar.setArt(art);
+        mHandleTouchWidthDp = touchWidthDp;
+    }
+
+    private static final int[] PRESSED = {android.R.attr.state_pressed};
+    private static final int[] AT_REST = {};
+
+    /** The handle's bar; nothing repaints at rest. */
     private static final class HandleBar extends View {
-        final KeyboardHandleDrawable mDrawable;
+        @Nullable Drawable mArt;
 
         HandleBar(@NonNull Context context) {
             super(context);
-            mDrawable = new KeyboardHandleDrawable(context);
-            mDrawable.setCallback(this);
-            mDrawable.setInks(
-                MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorOnSurfaceVariant,
-                    ContextCompat.getColor(context, R.color.termux_on_surface_variant)),
-                MaterialColors.getColor(context, com.termux.shared.R.attr.termuxColorPrimary,
-                    ContextCompat.getColor(context, R.color.termux_primary)));
+        }
+
+        void setArt(@NonNull Drawable art) {
+            if (mArt == art) return;
+            if (mArt != null) mArt.setCallback(null);
+            mArt = art;
+            art.setCallback(this);
+            art.setBounds(0, 0, getWidth(), getHeight());
+            invalidate();
+        }
+
+        void setHeld(boolean held) {
+            if (mArt != null) mArt.setState(held ? PRESSED : AT_REST);
         }
 
         @Override
         protected boolean verifyDrawable(@NonNull Drawable who) {
-            return who == mDrawable || super.verifyDrawable(who);
+            return who == mArt || super.verifyDrawable(who);
         }
 
         @Override
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             super.onSizeChanged(w, h, oldw, oldh);
-            mDrawable.setBounds(0, 0, w, h);
+            if (mArt != null) mArt.setBounds(0, 0, w, h);
         }
 
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
-            mDrawable.draw(canvas);
+            if (mArt != null) mArt.draw(canvas);
         }
     }
 
@@ -388,8 +406,8 @@ public final class FloatingKeyboardFrame extends LinearLayout {
         float corner = CornerZones.sizePx(density);
         if (x >= 0f && x <= corner) return true;
         if (x >= width - corner && x <= width) return true;
-        // The docked handle's own touch width round the centre.
-        return Math.abs(x - width / 2f) <= dp(KeyboardHandle.TOUCH_WIDTH_DP) / 2f;
+        // The touch width the host gave the handle, round the centre.
+        return Math.abs(x - width / 2f) <= dp(mHandleTouchWidthDp) / 2f;
     }
 
     /** Which corner a move started from, or {@link CornerZones#NONE} when the pill did. */
@@ -625,7 +643,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
                 if (mOnBar) {
                     mBarDownRawX = event.getRawX();
                     mBarDownRawY = event.getRawY();
-                    mHandleBar.mDrawable.setPressed(true);
+                    mHandleBar.setHeld(true);
                     mLongPress.arm();
                     mTimer.postDelayed(mLongPressDue, mLongPressMs);
                 }
@@ -663,7 +681,7 @@ public final class FloatingKeyboardFrame extends LinearLayout {
                     mOnBar = false;
                     mLongPress.cancel();
                     mTimer.removeCallbacks(mLongPressDue);
-                    mHandleBar.mDrawable.setPressed(false);
+                    mHandleBar.setHeld(false);
                 }
                 // Only a drag places the card: a tap or a long press leaves it where it is.
                 if (!tap && !popup && (!bar || mBarMoved)) moveTo(event, true);

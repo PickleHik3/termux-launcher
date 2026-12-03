@@ -1,4 +1,4 @@
-package com.termux.app.controlbar;
+package com.termux.app.chrome;
 
 /**
  * The long press on the keyboard's handle, pure: armed by a down, disarmed by a finger that goes

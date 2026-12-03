@@ -61,6 +61,22 @@ public final class KeyboardHandleDrawable extends Drawable {
         invalidateSelf();
     }
 
+    /** A host that wears this drawable as a view's art lights it with the view's pressed state. */
+    @Override
+    public boolean isStateful() {
+        return true;
+    }
+
+    @Override
+    protected boolean onStateChange(@NonNull int[] state) {
+        boolean pressed = false;
+        for (int attr : state) {
+            if (attr == android.R.attr.state_pressed) pressed = true;
+        }
+        setPressed(pressed);
+        return false;
+    }
+
     public boolean pressed() {
         return mPressed;
     }

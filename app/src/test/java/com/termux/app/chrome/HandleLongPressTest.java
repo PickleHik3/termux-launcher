@@ -1,4 +1,4 @@
-package com.termux.app.controlbar;
+package com.termux.app.chrome;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;

@@ -62,6 +62,9 @@ public final class FloatingKeyboardController {
          */
         void onFloatingFrameResized(float widthScale, float heightScale, boolean committed);
 
+        /** The frame was built: the host dresses its handle ({@link FloatingKeyboardFrame#setHandleArt}). */
+        default void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) { }
+
         /** A tap on the card's handle: the keyboard goes away, as the docked handle's tap does. */
         default void onFloatingHandleTap() { }
 
@@ -197,6 +200,7 @@ public final class FloatingKeyboardController {
             frame.setHeightScaleSource(mHost::floatingKeyboardHeightScale);
             frame.setOnFrameMovedListener(this::onFrameMoved);
             frame.setOnFrameResizedListener(this::onFrameResized);
+            mHost.onFloatingFrameCreated(frame);
             frame.setHandleListener(new FloatingKeyboardFrame.HandleListener() {
                 @Override public void onHandleTap() {
                     mHost.onFloatingHandleTap();

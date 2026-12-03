@@ -148,6 +148,7 @@ import com.termux.app.terminal.ClipboardHistory;
 import com.termux.app.terminal.inappkeyboard.ClipboardPanelController;
 import com.termux.app.terminal.inappkeyboard.ClipboardPanelView;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardController;
+import com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
 import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
@@ -18476,6 +18477,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The handle moved from the keyboard's glass to the card's top (or back).
             syncKeyboardGrip();
             syncKeyboardHandleApplies();
+        }
+
+        @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
+            // The docked handle's own bar in the card's top row, in the bar's inks.
+            com.termux.app.controlbar.KeyboardHandleDrawable art =
+                new com.termux.app.controlbar.KeyboardHandleDrawable(TermuxActivity.this);
+            art.setInks(controlBarInk(), resolveAzGestureAccentColor());
+            frame.setHandleArt(art, com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP);
         }
 
         @Override public void onFloatingHandleTap() {

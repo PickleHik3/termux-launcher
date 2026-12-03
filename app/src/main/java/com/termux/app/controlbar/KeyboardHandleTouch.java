@@ -3,6 +3,8 @@ package com.termux.app.controlbar;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+
+import com.termux.app.chrome.HandleLongPress;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
