@@ -263,15 +263,18 @@ public final class SharedFrameDrawable extends Drawable
 
     /**
      * The light beneath the slab ({@link UnderLight}) in {@code colour} at {@code strength}; 0 puts
-     * it out. Drawn by the program only, so a plain draw shows none. Written only on a change.
+     * it out. Drawn by the program only, so a plain draw shows none (answers {@link #refracts}).
+     * Written only on a change.
      */
     @Override
-    public void setUnderLight(int colour, float strength) {
+    public boolean setUnderLight(int colour, float strength) {
         UnderLight.uniform(colour, strength, mUnderNext);
-        if (java.util.Arrays.equals(mUnderNext, mUnder)) return;
-        System.arraycopy(mUnderNext, 0, mUnder, 0, 4);
-        syncUnderLight();
-        if (mProgram != null) invalidateSelf();
+        if (!java.util.Arrays.equals(mUnderNext, mUnder)) {
+            System.arraycopy(mUnderNext, 0, mUnder, 0, 4);
+            syncUnderLight();
+            if (mProgram != null) invalidateSelf();
+        }
+        return refracts();
     }
 
     /** The light beneath's strength as last set, read back by tests. */

@@ -100,4 +100,16 @@ public class UnderLightTest {
         worn.show(landed);
         assertEquals("a landed frame is lit as the one before", 0.5f, landed.underLightStrength(), 0f);
     }
+
+    @Test public void applyAnswersWhetherAPartDrawsTheLight() {
+        Bitmap frame = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable plain = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        LayerDrawable stack = new LayerDrawable(new Drawable[] {plain, new ColorDrawable(0x40000000)});
+        assertEquals("a part answers by whether its program runs", plain.refracts(), UnderLight.apply(stack, ACCENT, 1f));
+        assertEquals(false, UnderLight.apply(new ColorDrawable(0x40000000), ACCENT, 1f));
+        assertEquals(false, UnderLight.apply(null, ACCENT, 1f));
+        TerlGlassWear.SwappingGlass empty = new TerlGlassWear.SwappingGlass();
+        assertEquals("nothing worn yet", false, UnderLight.apply(empty, ACCENT, 1f));
+    }
 }

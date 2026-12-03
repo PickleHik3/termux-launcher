@@ -1975,11 +1975,6 @@ public final class GlassRefraction {
         }
 
         /**
-         * Compiles the program, or answers null when this phone's driver refuses it — every
-         * caller then draws the frame plain, which is the default look.
-         */
-        @Nullable
-        /**
          * The light beneath the slab ({@link UnderLight#uniform}): its colour in linear light and
          * its strength; strength 0 puts it out. Written only on a change.
          */
@@ -1993,6 +1988,11 @@ public final class GlassRefraction {
             mShader.setFloatUniform("uUnder", r, g, b, strength);
         }
 
+        /**
+         * Compiles the program, or answers null when this phone's driver refuses it — every
+         * caller then draws the frame plain, which is the default look.
+         */
+        @Nullable
         public static Program create(float density) {
             try {
                 return new Program(density);

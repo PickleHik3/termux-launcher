@@ -27,8 +27,11 @@ public final class UnderLight {
 
     /** A glass that can be lit from beneath; it keeps the light across a re-dress. */
     public interface Lit {
-        /** The lamp in {@code colour} (sRGB) at {@code strength} 0..1; 0 puts it out. */
-        void setUnderLight(@ColorInt int colour, float strength);
+        /**
+         * The lamp in {@code colour} (sRGB) at {@code strength} 0..1; 0 puts it out. Answers
+         * whether this glass draws the light: its program runs and samples a backdrop.
+         */
+        boolean setUnderLight(@ColorInt int colour, float strength);
     }
 
     /**
@@ -70,21 +73,23 @@ public final class UnderLight {
      * Lights {@code glass} from beneath: every part of it that can be lit ({@link Lit}) takes the
      * lamp, through the layers and wrappers a glass stack is built of. A glass with no such part
      * (a flat tint, a picture drawn without the program) shows nothing. Run at a cue change or a
-     * re-dress, never per frame.
+     * re-dress, never per frame. Answers whether it reached a {@link Lit} part that draws the light;
+     * when it did not, whoever asked must show the focus cue another way.
      */
-    public static void apply(@Nullable Drawable glass, @ColorInt int colour, float strength) {
-        if (glass == null) return;
-        if (glass instanceof Lit) {
-            ((Lit) glass).setUnderLight(colour, strength);
-            return;
-        }
+    public static boolean apply(@Nullable Drawable glass, @ColorInt int colour, float strength) {
+        if (glass == null) return false;
+        if (glass instanceof Lit) return ((Lit) glass).setUnderLight(colour, strength);
         if (glass instanceof LayerDrawable) {
             LayerDrawable layers = (LayerDrawable) glass;
-            for (int i = 0; i < layers.getNumberOfLayers(); i++) apply(layers.getDrawable(i), colour, strength);
-            return;
+            boolean draws = false;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                if (apply(layers.getDrawable(i), colour, strength)) draws = true;
+            }
+            return draws;
         }
         if (glass instanceof DrawableWrapper) {
-            apply(((DrawableWrapper) glass).getDrawable(), colour, strength);
+            return apply(((DrawableWrapper) glass).getDrawable(), colour, strength);
         }
+        return false;
     }
 }

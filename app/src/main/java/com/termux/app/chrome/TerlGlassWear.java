@@ -664,11 +664,10 @@ public final class TerlGlassWear {
         }
 
         @Override
-        public void setUnderLight(int colour, float strength) {
-            if (mUnderColour == colour && mUnderStrength == strength) return;
+        public boolean setUnderLight(int colour, float strength) {
             mUnderColour = colour;
             mUnderStrength = strength;
-            UnderLight.apply(getDrawable(), colour, strength);
+            return UnderLight.apply(getDrawable(), colour, strength);
         }
 
         @Override

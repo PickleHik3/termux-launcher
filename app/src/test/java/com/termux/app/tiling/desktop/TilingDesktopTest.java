@@ -544,6 +544,22 @@ public class TilingDesktopTest {
      * a wallpaper frame, aimed where the window stands on screen), the frame one even colour.
      */
     @NonNull private static WindowLook.Source glassLook() {
+        return glassLook(false);
+    }
+
+    /** A glass whose program runs (it answers that it draws the light) and keeps the light it was handed. */
+    private static final class LitGlass extends android.graphics.drawable.ColorDrawable
+            implements com.termux.app.chrome.UnderLight.Lit {
+        float strength;
+        LitGlass() { super(0x40000000); }
+        @Override public boolean setUnderLight(int colour, float s) {
+            strength = s;
+            return true;
+        }
+    }
+
+    /** {@code lit}: each window wears a {@link LitGlass}; else the stored-frame glass, which runs no program here. */
+    @NonNull private static WindowLook.Source glassLook(boolean lit) {
         android.graphics.Bitmap frame = android.graphics.Bitmap.createBitmap(1000, 2000,
             android.graphics.Bitmap.Config.ARGB_8888);
         frame.eraseColor(0xFF3060A0);
@@ -554,6 +570,7 @@ public class TilingDesktopTest {
             @Override public int glassBlurDp() { return 6; }
             @Override public android.graphics.drawable.Drawable glass(float radiusPx,
                     @NonNull View anchor, int tintPercent, long windowId, boolean floating) {
+                if (lit) return new LitGlass();
                 return new com.termux.app.chrome.SharedFrameDrawable(frame, new android.graphics.Rect(0, 0, 1000, 2000),
                     null, com.termux.app.chrome.GlassAnchor.screen(anchor));
             }
@@ -572,7 +589,7 @@ public class TilingDesktopTest {
     @Test public void focusCueIsLightBeneathTheFocusedGlassAndGoesOutOnASolidWindow() {
         TilingDesktop desktop = start();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
-        view.setLook(glassLook());
+        view.setLook(glassLook(true));
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_TERMINAL);
         idle();
@@ -583,7 +600,7 @@ public class TilingDesktopTest {
         for (TilingDesktopView.WindowFrame f : frames) if (f.underLightNow() > 0f) lit++;
         assertEquals("one window wears the cue", 1, lit);
         for (TilingDesktopView.WindowFrame f : frames) {
-            assertNull("no rim is drawn over the window", f.getForeground());
+            assertEquals("no rim is drawn where the glass is lit", 0f, f.rimCueNow(), 0f);
         }
 
         desktop.run(TilingInput.Command.LEFT);
@@ -596,10 +613,18 @@ public class TilingDesktopTest {
         TilingDesktopView.WindowFrame focused = frames.get(0).underLightNow() > 0f ? frames.get(0) : frames.get(1);
         TilingDesktopView.WindowFrame other = focused == frames.get(0) ? frames.get(1) : frames.get(0);
         assertEquals(1f, focused.underLightNow(), 0f);
-        assertEquals("the focused glass itself is lit", 1f,
-            com.termux.app.chrome.UnderLightProbe.strength(focused.getBackground()), 0f);
-        assertEquals("the other glass is not", 0f,
-            com.termux.app.chrome.UnderLightProbe.strength(other.getBackground()), 0f);
+        assertEquals("the focused glass itself is lit", 1f, ((LitGlass) focused.getBackground()).strength, 0f);
+        assertEquals("the other glass is not", 0f, ((LitGlass) other.getBackground()).strength, 0f);
+
+        // A glass that runs no program (Blur 0, no wallpaper, below Android 13) cannot show the light:
+        // the drawn rim stands in, on the focused window only.
+        view.setLook(glassLook(false));
+        idle();
+        assertEquals("an unlit glass wears the rim", 1f, focused.rimCueNow(), 0f);
+        assertEquals("only the focused one", 0f, other.rimCueNow(), 0f);
+        view.setLook(glassLook(true));
+        idle();
+        assertEquals("a lit glass wears none", 0f, focused.rimCueNow(), 0f);
 
         view.setLook(new WindowLook.Source() {
             @Override public int gapDp() { return 8; }
@@ -616,7 +641,8 @@ public class TilingDesktopTest {
         });
         idle();
         assertEquals("a solid window has no glass to light", 0f, focused.underLightNow(), 0f);
-        assertNull("and no stroke stands in", focused.getForeground());
+        assertEquals("and the drawn rim stands in", 1f, focused.rimCueNow(), 0f);
+        assertEquals("only the focused one", 0f, other.rimCueNow(), 0f);
     }
 
     // ---- review fix-up: the drag through the real touch path ------------------------------------------

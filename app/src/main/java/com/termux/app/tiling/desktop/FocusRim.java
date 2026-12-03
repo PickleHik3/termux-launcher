@@ -40,4 +40,15 @@ public final class FocusRim {
     public static float underLight(boolean focused, boolean crowded, boolean rimOn, int opacityPercent) {
         return opacityPercent >= 100 ? 0f : cueStrength(focused, crowded, rimOn);
     }
+
+    /**
+     * The strength of the drawn rim that stands in for the light: {@link #cueStrength} wherever the
+     * light is not seen (Opacity 100, or {@code glassLights} false: no program runs, no wallpaper to
+     * sample, below Android 13), and 0 where the glass shows it. The focus cue never vanishes.
+     */
+    public static float rimStrength(boolean focused, boolean crowded, boolean rimOn, int opacityPercent,
+                                    boolean glassLights) {
+        if (opacityPercent < 100 && glassLights) return 0f;
+        return cueStrength(focused, crowded, rimOn);
+    }
 }
