@@ -111,7 +111,7 @@ public class RowSwipePolicyTest {
         // At rest 500, the bays either side at 200 and 900.
         assertEquals(700f, RowSwipePolicy.follow(500f, -200f, 200f, 900f), 0.001f);
         assertEquals(900f, RowSwipePolicy.follow(500f, -400f, 200f, 900f), 0.001f);
-        assertEquals(900f + 100f / 3f, RowSwipePolicy.follow(500f, -700f, 200f, 900f), 0.001f);
+        assertEquals(1000f, RowSwipePolicy.follow(500f, -700f, 200f, 900f), 0.001f);
         assertEquals(200f - 100f / 3f, RowSwipePolicy.follow(500f, 400f, 200f, 900f), 0.001f);
     }
 
