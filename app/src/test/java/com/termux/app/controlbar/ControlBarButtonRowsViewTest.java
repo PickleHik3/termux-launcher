@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -155,6 +156,94 @@ public class ControlBarButtonRowsViewTest {
         hold.recycle();
         org.robolectric.shadows.ShadowLooper.idleMainLooper(2000, java.util.concurrent.TimeUnit.MILLISECONDS);
         assertTrue(heard.toString(), heard.isEmpty());
+    }
+
+    /**
+     * Review P1: Home kept its keyboard-down rows while its room was the typing rows'. With a
+     * keyboard up (the launcher's folds Home's top row; the phone's stands Home on the same one
+     * row, folded) the rows marked typing are placed, drawn and hit inside the room the policy
+     * keeps, and the keyboard-down row is gone; on dismissal they swap back. The app row keeps its
+     * place: the rows under it are as tall in both states.
+     */
+    @Test
+    public void homeSwapsRowsAtKeyboardRest() {
+        java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new ArrayList<>();
+        // A typing row before the status row (above the shipped band), then Home's rows, then a key
+        // row with the keyboard down and an F-key row while typing.
+        rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
+            true, Arrays.asList(DockButtonRowsTest.key("pgup", 0), DockButtonRowsTest.key("pgdn", 1))));
+        rows.addAll(DockLayoutDefaults.home(true, false, false).rows());
+        rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN));
+        rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
+            true, Arrays.asList(DockButtonRowsTest.key("f1", 0), DockButtonRowsTest.key("f2", 1),
+                DockButtonRowsTest.key("f3", 2))));
+        DockButtonRows buttons = DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows));
+
+        ControlBarView view = new ControlBarView(activity, new ControlBarView.Listener() {
+            @Override public void onMark(int index) { heard.add("mark " + index); }
+            @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
+            @Override public void onPinnedApp(int index) { heard.add("app " + index); }
+            @Override public void onBarHeld() { heard.add("bar held"); }
+        });
+        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
+        view.setForm(ControlBarForm.TWO_ROWS);
+        view.setButtonRows(buttons);
+        view.setTyping(false);
+        int down = Math.round(ControlBarPlacement.HOME_HEIGHT_DP) + 44;
+        assertEquals(down, view.morphBoundsPx());
+        lay(view, down);
+        assertEquals(9, view.mButtonCells.size());
+        assertEquals("esc", view.mButtonItems.get(0).button().tap().value());
+        assertTrue(view.mButtonsAbove.isEmpty());
+        assertInside(view);
+        float appRowBottom = view.getHeight() - (view.contentTopPx() + view.mButtonsBelow.top);
+
+        // A keyboard comes up: the layout tells the typing state, then the one row; the fold lands.
+        view.setTyping(true);
+        view.setForm(ControlBarForm.ONE_ROW);
+        view.setFold(1f);
+        int typing = Math.round(StatusPlacement.homeDockThicknessDp(false)) + 2 * 44;
+        assertEquals(Math.round(ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW,
+            ControlBarPlacement.Place.HOME, false, true, buttons.heightDp(true))), typing);
+        assertEquals(typing, view.morphBoundsPx());
+        lay(view, typing);
+        List<String> shown = new ArrayList<>();
+        for (com.termux.app.controlbar.dock.DockItem item : view.mButtonItems) shown.add(item.button().tap().value());
+        assertEquals(Arrays.asList("pgup", "pgdn", "f1", "f2", "f3"), shown);
+        assertFalse(view.mButtonsAbove.isEmpty());
+        assertFalse(view.mButtonsBelow.isEmpty());
+        assertInside(view);
+        // The typing row above stands right over the app row, under the folded top row.
+        assertEquals(44f, view.mButtonsAbove.height(), 0.01f);
+        assertEquals(appRowBottom, view.getHeight() - (view.contentTopPx() + view.mButtonsBelow.top), 0.01f);
+
+        // Dismissed: the keyboard-down rows come back in Home's two rows.
+        view.setForm(ControlBarForm.TWO_ROWS);
+        view.setTyping(false);
+        view.setFold(0f);
+        assertEquals(down, view.morphBoundsPx());
+        lay(view, down);
+        assertEquals(9, view.mButtonCells.size());
+        assertTrue(view.mButtonsAbove.isEmpty());
+        assertInside(view);
+    }
+
+    private static void lay(@NonNull ControlBarView view, int height) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, height);
+    }
+
+    /** Every placed cell and both hit bands stand inside the view's room, in its coordinates. */
+    private static void assertInside(@NonNull ControlBarView view) {
+        float top = view.contentTopPx();
+        for (RectF cell : view.mButtonCells) {
+            assertTrue(cell + " at " + top, cell.top + top >= -0.01f && cell.bottom + top <= view.getHeight() + 0.01f);
+        }
+        for (RectF band : new RectF[] {view.mButtonsAbove, view.mButtonsBelow}) {
+            if (band.isEmpty()) continue;
+            assertTrue(band + " at " + top, band.top + top >= -0.01f && band.bottom + top <= view.getHeight() + 0.01f);
+        }
     }
 
     @Test

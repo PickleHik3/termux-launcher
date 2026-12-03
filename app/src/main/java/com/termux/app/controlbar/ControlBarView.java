@@ -1136,6 +1136,8 @@ public final class ControlBarView extends View {
     /** The bands the button rows stand in, above and under the shipped rows, px; empty when none. */
     @NonNull final RectF mButtonsAbove = new RectF();
     @NonNull final RectF mButtonsBelow = new RectF();
+    /** Where Home's top row's band starts (its padding included), px: under the rows above it, or 0. */
+    private float mTopRowTopPx;
     /** The press went down on a button row: the gesture is the rows' (nothing yet), no one else's. */
     private boolean mDownOnButtons;
 
@@ -1195,9 +1197,27 @@ public final class ControlBarView extends View {
         if (!mButtonItems.isEmpty()) invalidate();
     }
 
-    /** The button rows' typing state as placed: Home's two rows are the keyboard down's. */
+    /**
+     * Which keyboard state's button rows the bar shows: the one answer its room (the morph, Home's
+     * fold ends) and its placement, drawing and hit bands all read. On Home too: the shipped cells
+     * stay in Home's two rows (the fold animates them) while the rows marked typing swap in.
+     */
     private boolean placedTyping() {
-        return !homePlaced() && mTyping;
+        return mTyping;
+    }
+
+    /** What the button rows shown add to the room, dp ({@link #placedTyping}). */
+    private float shownButtonRowsDp() {
+        return buttonRowsDp(placedTyping());
+    }
+
+    /**
+     * Whether Home's top row stands folded away in this form (the keyboard, the phone's keyboard or
+     * the palette): the rows above the shipped band then stand under it, over the app row, so they
+     * are inside the folded room and the app row keeps its place.
+     */
+    private boolean homeTopRowFolded() {
+        return homePlaced() && mForm != ControlBarForm.TWO_ROWS;
     }
 
     /** Whether {@code y} (room coordinates) falls on a button row. */
@@ -1664,7 +1684,7 @@ public final class ControlBarView extends View {
         ControlBarMorph.State before = mMorphState;
         mMorphState = state;
         mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock,
-            buttonRowsDp(mTyping)) * mKit.density);
+            shownButtonRowsDp()) * mKit.density);
         // The palette's px stand above the room as they are: the palette's own number.
         int target = mRoomPx + (state.holdsPalette() && mPalettePx > 0f
             ? Math.round(mPalettePx) + paletteClearPx() : 0);
@@ -1762,14 +1782,14 @@ public final class ControlBarView extends View {
     /** Both rows' room on Home, px: the fold's open end and the box Home's cells stand in. */
     private int twoRowsRoomPx() {
         return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.HOME,
-            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, buttonRowsDp(false))
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, shownButtonRowsDp())
             * mKit.density);
     }
 
     /** The app row's room on Home, px: the fold's folded end. */
     private int appRowRoomPx() {
         return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.KEYBOARD_UP,
-            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, buttonRowsDp(true))
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, shownButtonRowsDp())
             * mKit.density);
     }
 
@@ -2102,6 +2122,7 @@ public final class ControlBarView extends View {
         mButtonPills.clear();
         mButtonsAbove.setEmpty();
         mButtonsBelow.setEmpty();
+        mTopRowTopPx = 0f;
         ControlBarRows rows = mRows;
         if (rows == null || width <= 0 || height <= 0) return;
         List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(rows, mKit.form, mReadingShown,
@@ -2153,10 +2174,19 @@ public final class ControlBarView extends View {
             }
             return;
         }
-        float top = placeButtonBand(mButtonRows.above(placedTyping()), cardPad, side, width - side,
-            mButtonsAbove);
+        // Home's folded top row keeps the top of its two rows; the rows above the shipped band
+        // stand under it then, so they show inside the folded room (homeTopRowFolded).
+        boolean aboveUnderTopRow = homeTopRowFolded();
+        float top = aboveUnderTopRow ? cardPad : placeButtonBand(mButtonRows.above(placedTyping()),
+            cardPad, side, width - side, mButtonsAbove);
+        mTopRowTopPx = top - cardPad;
         for (int i = 0; i < lines.size(); i++) {
             boolean bottomRow = tall && lines.get(i).contains(ControlBarRows.Zone.TOOLS);
+            if (bottomRow && aboveUnderTopRow) {
+                top = placeButtonBand(mButtonRows.above(placedTyping()), top, side, width - side,
+                    mButtonsAbove);
+                aboveUnderTopRow = false;
+            }
             float row = lineRowPx(lines.get(i), tall, place, shared);
             if (lines.get(i).contains(ControlBarRows.Zone.MARKS)) {
                 mStripBandFrom = top;
@@ -2842,7 +2872,7 @@ public final class ControlBarView extends View {
         if (alpha > 0f) {
             int layer = -1;
             if (alpha < 1f) {
-                float above = mButtonsAbove.isEmpty() ? 0f : mButtonsAbove.height();
+                float above = mTopRowTopPx;
                 layer = canvas.saveLayerAlpha(0f, above, getWidth(),
                     above + dp(ControlBarPlacement.PAD_DP + ControlBarPlacement.topRowDp()),
                     Math.round(alpha * 255f));
