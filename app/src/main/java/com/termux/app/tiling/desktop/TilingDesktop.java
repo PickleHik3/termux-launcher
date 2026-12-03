@@ -1509,7 +1509,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             } else {
                 // No Linux windows here: nothing can open again in it.
                 Logger.logWarn(LOG_TAG, "No Linux windows to launch " + app.appId + " again into");
-                mStack.close(app.windowId);
+                mStack.close(app.windowId, landingOnClose(app.windowId));
             }
         }
         if (apps != null && !loaded.linux.isEmpty()) apps.relaunch(loaded.linux, LIVE_ANSWER);
