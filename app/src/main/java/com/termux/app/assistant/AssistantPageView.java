@@ -209,6 +209,18 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         rim.setTravelAlpha(alpha);
     }
 
+    /**
+     * Ends the pane {@code cutPx} above its laid-out bottom and lifts the chat's foot (the composer
+     * and the strips over it) as far, so both stay on the control bar's drawn top while the
+     * keyboard rides it ({@code com.termux.app.controlbar.PageKeyboardRide}); 0 at rest. Its
+     * outline and the foot's translation only, so a frame of the ride lays nothing out.
+     */
+    public void setKeyboardRidePx(int cutPx) {
+        int cut = Math.max(0, cutPx);
+        setTravelBottomInsetPx(cut);
+        chat.setFootLiftPx(cut);
+    }
+
     @Nullable private AssistantFieldKeys fieldKeys;
 
     /** Whether one of the page's text fields holds focus, which is when the launcher's keyboard types into it. */

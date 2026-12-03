@@ -220,6 +220,78 @@ final class AssistantChatView extends LinearLayout {
         this.listener = listener;
     }
 
+    /** The strips over the composer in the order they give way when the room is short. */
+    @Nullable private View[] strips;
+    private final int[] stripBottomMarginsPx = new int[3];
+    private final int[] stripPx = new int[3];
+    private final boolean[] stripShown = new boolean[3];
+
+    /**
+     * The composer keeps its full height in any room (landscape with the keyboard up, emulator
+     * 12-03: squeezed to 10 px): the thread takes only what is left, and the strips that do not
+     * fit stand at no height this measure ({@link AssistantFootFit}). Their params are written in
+     * place, inside the measure that reads them, so no layout is asked for.
+     */
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (strips == null) {
+            strips = new View[] {offers, notice, answerStatus};
+            for (int i = 0; i < strips.length; i++)
+                stripBottomMarginsPx[i] = ((LayoutParams) strips[i].getLayoutParams()).bottomMargin;
+        }
+        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+            int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+            int fixed = getPaddingTop() + getPaddingBottom() + desiredPx(getChildAt(0), width, -1)
+                + desiredPx(composer, width, -1);
+            for (int i = 0; i < strips.length; i++)
+                stripPx[i] = desiredPx(strips[i], width, stripBottomMarginsPx[i]);
+            AssistantFootFit.fit(MeasureSpec.getSize(heightMeasureSpec), fixed, stripPx, stripShown);
+        } else {
+            java.util.Arrays.fill(stripShown, true);
+        }
+        for (int i = 0; i < strips.length; i++) {
+            LayoutParams lp = (LayoutParams) strips[i].getLayoutParams();
+            lp.height = stripShown[i] ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
+            lp.bottomMargin = stripShown[i] ? stripBottomMarginsPx[i] : 0;
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    /**
+     * {@code child}'s height with its margins at {@code width}, as it asks for it: a strip
+     * ({@code stripBottomPx} at least 0, its own bottom margin) at its content's height whatever
+     * the last measure gave it, anything else at its own params; 0 when it is gone.
+     */
+    private static int desiredPx(@NonNull View child, int width, int stripBottomPx) {
+        if (child.getVisibility() == GONE) return 0;
+        LayoutParams lp = (LayoutParams) child.getLayoutParams();
+        boolean strip = stripBottomPx >= 0;
+        int heightSpec = !strip && lp.height > 0
+            ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY)
+            : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        child.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - lp.leftMargin - lp.rightMargin),
+            MeasureSpec.EXACTLY), heightSpec);
+        return child.getMeasuredHeight() + lp.topMargin + (strip ? stripBottomPx : lp.bottomMargin);
+    }
+
+    /** How far the foot (offers, notice, answer line, composer) is lifted over the thread, px. */
+    private int footLiftPx;
+
+    /**
+     * Lifts the foot {@code px} above where it is laid out, over the thread's bottom, so it stays
+     * on the pane's drawn bottom while the keyboard and the bar ride under it
+     * ({@code PageKeyboardRide}); 0 puts it back. A translation only: nothing is laid out.
+     */
+    void setFootLiftPx(int px) {
+        int lift = Math.max(0, px);
+        if (lift == footLiftPx) return;
+        footLiftPx = lift;
+        // The top bar and the thread stay; every strip below the thread moves together.
+        for (int i = indexOfChild(threadFrame) + 1; i < getChildCount(); i++) {
+            getChildAt(i).setTranslationY(-lift);
+        }
+    }
+
     @NonNull AssistantThreadAdapter adapter() { return adapter; }
 
     @NonNull RecyclerView thread() { return thread; }
