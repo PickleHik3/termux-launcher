@@ -51,6 +51,8 @@ final class DockButtonDrawer {
     /** Each placed button's icon and its second key's icon, beside the cells; null when it has none. */
     @NonNull private final List<Drawable> mFaceIcons = new ArrayList<>();
     @NonNull private final List<Drawable> mUpIcons = new ArrayList<>();
+    /** Each placed button's face, decided when the rows are prepared: draw only reads it. */
+    @NonNull private final List<DockButtonLook.Face> mFaces = new ArrayList<>();
     /** The icons of actions that are not Dock tools: one mutated drawable per resource, cleared with the rows. */
     @NonNull private final java.util.HashMap<Integer, Drawable> mActionIcons = new java.util.HashMap<>();
     @NonNull private final RectF mUpGlyphCell = new RectF();
@@ -77,6 +79,7 @@ final class DockButtonDrawer {
         mLegends.clear();
         mUpLegends.clear();
         mFaceIcons.clear();
+        mFaces.clear();
         mUpIcons.clear();
         mActionIcons.clear();
         mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
@@ -97,10 +100,11 @@ final class DockButtonDrawer {
             }
             mLegends.add(legend);
             boolean iconFace = face == DockButtonLook.Face.TOOL_GLYPH || face == DockButtonLook.Face.ACTION_ICON;
+            mFaces.add(face);
             mFaceIcons.add(iconFace ? iconOf(button.tap()) : null);
             DockAct upAct = button.up();
             mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
-            String up = DockButtonLook.upLegend(button);
+            String up = DockButtonLook.upLegend(mContext, button);
             mUpLegends.add(up == null ? null : line(up, mUpPaint,
                 Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
         }
@@ -193,7 +197,7 @@ final class DockButtonDrawer {
             mPlate.set(cell.left, cell.centerY() - half, cell.right, cell.centerY() + half);
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
             int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
-            switch (DockButtonLook.face(button)) {
+            switch (i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND) {
                 case TOOL_GLYPH:
                 case ACTION_ICON:
                     mTools.drawIcon(canvas, i < mFaceIcons.size() ? mFaceIcons.get(i) : null, cell,
