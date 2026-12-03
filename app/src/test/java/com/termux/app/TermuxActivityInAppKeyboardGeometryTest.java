@@ -22,6 +22,8 @@ import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardController;
 import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwnerPrefs;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.app.wall.PaneWallController;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -552,6 +554,78 @@ public class TermuxActivityInAppKeyboardGeometryTest {
         // any Widgets -> Terminal move.
         wall.goTo(PageKind.TERMINAL, false);
         assertTrue(mController.isVisible());
+    }
+
+    /** What the keyboard remembers across a restart, as the activity's store holds it. */
+    private KeyboardOwnerPrefs ownerStore() {
+        return new KeyboardOwnerPrefs(mActivity);
+    }
+
+    /**
+     * A cold start under Terl, built the way onCreate builds it: the wall landed on Home, the
+     * tiling desktop over it with Home in front, then the keyboard remembering {@code memory}.
+     */
+    private com.termux.app.tiling.desktop.TilingDesktop terlColdStartOnHome(
+            @androidx.annotation.NonNull KeyboardOwner.Memory memory) {
+        TermuxAppSharedPreferences preferences = prepareActivity(true);
+        preferences.setAppLauncherWidgetPaneEnabled(true);
+        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
+        SharedPreferences raw = ReflectionHelpers.getField(preferences, "mSharedPreferences");
+        raw.edit().putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
+        ownerStore().write(memory);
+
+        PaneWallController wall = buildWall();
+        wall.landOnColdStart(preferences.getLauncherStartIn());
+        assertEquals(PageKind.HOME, wall.currentPage());
+        ReflectionHelpers.callInstanceMethod(mActivity, "installTilingDesktop");
+        com.termux.app.tiling.desktop.TilingDesktop desktop =
+            ReflectionHelpers.getField(mActivity, "mTilingDesktop");
+        assertNotNull(desktop);
+        assertTrue(desktop.front().isHome());
+        hostKeyboard(null);
+        return desktop;
+    }
+
+    /**
+     * Terl, a keyboard you raised, a restart onto Home: it is down on Home but still yours,
+     * remembered up, and the Workspace coming in front brings it back (the keyboard model).
+     */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void terlColdStartOnHomeParksTheRestoredKeyboardForHome() {
+        terlColdStartOnHome(KeyboardOwner.Memory.UP);
+        assertFalse("down on Home", mController.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
+        assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());
+        assertEquals("remembered up, away for Home", KeyboardOwner.Memory.UP_AWAY_HOME,
+            ownerStore().read());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
+                com.termux.app.tiling.Place.workspace(1)));
+        assertTrue("the Workspace brings it back", mController.isVisible());
+        assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
+    }
+
+    /** v1's counterpart: the Terminal page brings it back, and no Home park is left behind. */
+    @Config(instrumentedPackages = {"com.termux.x11"})
+    @Test
+    public void v1ColdStartOnHomeLeavesNoHomeParkAndTheTerminalBringsItBack() {
+        TermuxAppSharedPreferences preferences = prepareActivity(true);
+        preferences.setAppLauncherWidgetPaneEnabled(true);
+        preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
+        ownerStore().write(KeyboardOwner.Memory.UP);
+
+        PaneWallController wall = buildWall();
+        wall.landOnColdStart(preferences.getLauncherStartIn());
+        hostKeyboard(null);
+        assertFalse(mController.isVisible());
+        assertEquals(KeyboardOwner.Away.NONE, mController.owner().away());
+
+        wall.goTo(PageKind.TERMINAL, false);
+        assertTrue(mController.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
+        assertEquals(KeyboardOwner.Memory.UP, ownerStore().read());
     }
 
     @Config(instrumentedPackages = {"com.termux.x11"})

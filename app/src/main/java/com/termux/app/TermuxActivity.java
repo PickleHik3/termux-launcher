@@ -16610,6 +16610,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncWallKeyboardForRestoredPlace() {
         if (mInAppKeyboard == null) return;
+        if (syncTerlKeyboardForRestoredFront()) return;
         com.termux.app.page.PageKind page = currentWallPage();
         if (page == com.termux.app.page.PageKind.TERMINAL) {
             // Unless the launcher is minimal, which comes back with its keyboard put away.
@@ -16621,6 +16622,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             store.setKeyboardOpen(com.termux.app.page.PageKind.TERMINAL, true);
         applyPlaceKeyboard(page);
         syncPlaceLayout();
+    }
+
+    /**
+     * Under Terl the keyboard follows the tiling desktop's place in front, not the wall's page
+     * (Home is the wall's, and a Workspace lies over it): a cold start meets the restored keyboard
+     * as a commit of that place would ({@link #onFrontCommitted}). On Home, a keyboard you raised
+     * is parked for Home, not ended: an end would forget it and remember the keyboard down, and the
+     * first Workspace in front brings it back. On a Workspace, one remembered away for Home comes
+     * back now. A Home that wants the keyboard, and minimal mode, keep the wall's rule. Whether it
+     * answered.
+     */
+    private boolean syncTerlKeyboardForRestoredFront() {
+        if (mTilingDesktop == null || isMinimalMode()) return false;
+        boolean home = mTilingDesktop.front().isHome();
+        if (home && restWantsKeyboard(com.termux.app.page.PageKind.HOME)) return false;
+        mFrontCommittedHome = home;
+        mInAppKeyboard.onOwnerEvent(home
+                ? com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_ARRIVED
+                : com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_LEFT,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
+            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+        syncPlaceLayout();
+        return true;
     }
 
     private void handleInAppKeyboardHeightAdjustIntent(@Nullable Intent intent) {
