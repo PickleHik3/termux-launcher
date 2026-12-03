@@ -9,7 +9,7 @@ import org.junit.Test;
 
 /**
  * Review P2: under Terl, Home's label size, label shadow, two-line labels, folders and
- * Labels are reached in Settings' Home group (the Home card holds only its own rows).
+ * Labels are reached in Settings' Home group (the Home card also holds some of Home's looks).
  */
 public class TerlSettingsHomeIconsTest {
 

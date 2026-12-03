@@ -1560,8 +1560,8 @@ public final class EditModeController {
 
     /**
      * The Home card, as the prototype's: Columns and Rows (steppers, 3 to 12), Labels, Icon size, Monochrome
-     * icons, Widget numerals (Sans or Mono) and where the A–Z letters stand. Home's other settings
-     * (folders, label size and shadow, two-line labels, icon packs) are in Settings › Home.
+     * icons, Widget numerals (Sans or Mono) and where the A–Z letters stand. The rest of Home's
+     * looks (folders, label size and shadow, two-line labels) are only in Settings › Home.
      */
     private View buildHomeCard(@NonNull Context context) {
         ScrollView scroll = scrollPanel(context);
@@ -1632,8 +1632,13 @@ public final class EditModeController {
             });
         }
 
-        // Widget numerals: the label over Sans and Mono, after the icon and label rows.
-        LinearLayout numerals = segmentRow(context, card, R.string.edit_mode_numerals);
+        // Widget numerals, after the icon and label rows: the label over its two segments, so it
+        // reads whole at a large font scale.
+        card.addView(rowLabel(context, R.string.edit_mode_numerals));
+        LinearLayout numerals = new LinearLayout(context);
+        numerals.setOrientation(LinearLayout.HORIZONTAL);
+        numerals.setTag(SEGMENT_CONTROLS);
+        card.addView(numerals);
         String[] faces = {EditSession.Home.NUMERALS_SANS, EditSession.Home.NUMERALS_MONO};
         int[] faceNames = {R.string.edit_mode_numerals_sans, R.string.edit_mode_numerals_mono};
         for (int i = 0; i < faces.length; i++) {
