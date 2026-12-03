@@ -99,6 +99,11 @@ Bottom row: the **App deck**, then the **tools pill** (move, search).
 
 ## Workspace bar
 
+> Overruled: a Workspace's bar is one row in both keyboard states
+> ([`tiling-wall-2026-11-30.md`](tiling-wall-2026-11-30.md), "One row"), and what it holds is a
+> **Dock layout** the user arranges ([`dock-layouts-2026-12-03.md`](dock-layouts-2026-12-03.md)).
+> The two sections below are kept as the record of 2026-11-29.
+
 Top row as today (Workspace chip, one **mark** per window, the status capsule). The active window's
 mark uses the scheme accent; the others are subdued.
 

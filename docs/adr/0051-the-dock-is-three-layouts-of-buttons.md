@@ -1,0 +1,69 @@
+---
+status: accepted
+date: 2026-12-03
+amends: 0038 (the extra-keys row's place, the bar-wide quick reply swipe)
+---
+
+# The Dock is three layouts of buttons
+
+Spec: `project-docs/active/dock-layouts-2026-12-03.md`. Builds on ADR 0038, ADR 0041 and ADR 0049.
+
+ADR 0038 made one bar and left the extra keys beside it: a separate strip, off by default, kept for
+people typing with the phone's own keyboard. That left two things deciding what sits under a
+terminal, and it left us deciding it. Every round since has been about what the bar should show in
+which place: tools per kind of window, a mouse button that appears for Linux apps, an app row some
+people want under the terminal and others only on Home, macros people want over a full desktop.
+Each answer was ours, and each was wrong for someone.
+
+## Decision
+
+1. **The Dock is three layouts**: Home, Terminal, and Linux apps (the Display and full desktops
+   included). The Dock shows the layout of the window in front; on the Home page it is always
+   Home's. Terminal and Linux apps ship linked as one arrangement and can be split.
+2. **A layout is rows of buttons on a grid.** A button sends a key or a combination, arms a
+   modifier, types text, runs a launcher action, opens an app or opens the text field. Wide things
+   with their own behaviour (the pinned apps, the A–Z strip, the place chip, the readings, the
+   search field) are blocks, placed the same way. The extra keys are buttons; the separate strip
+   retires under Terl.
+3. **The user owns the arrangement.** Every button and block can be moved, resized or removed, an
+   empty Dock included. The Dock never rearranges itself for the program in front. What ships
+   equals the Dock before this decision.
+4. **A row says when it shows** (always, keyboard down, typing) and whether it stays on every page.
+   One arrangement per layout serves both keyboard states and, turned on its side, landscape.
+5. **Keys keep Termux's gestures**: tap, a swipe up for the second key, hold to repeat or lock.
+   A slide up elsewhere on the Dock no longer opens the quick reply; that belongs to an app icon
+   showing a notification.
+6. **Start in returns** with Home and Workspace. The Home button goes to what is set as home; for
+   Workspace that is Workspace 1. "Terminal first" is Start in = Workspace and a Terminal layout
+   holding the pinned apps and A–Z, not a mode.
+7. **One editor** arranges all three layouts on the Dock drawn at full size in its real place. The
+   settings store holds the layouts (ADR 0041); `terl.conf` can state them.
+
+## Considered
+
+- **Rules by the program in front** (nvim, a pager, a prompt asking y/n get their own keys).
+  Useful on paper; the bar then moves under the thumb, and the rules are ours to keep right.
+  Dropped by the developer: it is the user's choice what is there.
+- **A keys group beside the tools**, or the strip restyled in the Dock's glass. Keeps two kinds of
+  thing and two editors.
+- **A style switch (Terl or Classic).** One obvious choice, but every later difference has to be
+  sorted onto one side of it, and the parts cannot be mixed.
+- **Two arrangements per layout, one per keyboard state.** Six arrangements to keep, and a key
+  wanted in both is placed twice.
+- **A fixed core** (place chip, window menu, search) that cannot be removed. Safe, but it is not
+  handing over the layout.
+- **A Lua config file.** Considered when the developer misremembered the file's kind; it stays
+  `terl.conf`.
+
+## Consequences
+
+- `ControlBarRows`, `ControlBarTool` and `ControlBarToolOrder` stop answering from fixed lists; a
+  layout model answers, and its geometry stays pure and tested.
+- The extra-keys editor, edit mode's "Tools per context" rows and the Keyboard card's extra-keys
+  row become one door to the Dock editor.
+- A user can remove every way around the launcher that the Dock offers. The way back is the Dock
+  editor in Settings, by the developer's decision.
+- `termux.properties` extra-keys lines are no longer read under Terl; the editor offers to add
+  them to the Dock.
+- The Dock can be up to four rows with the keyboard down and three while typing, so a terminal's
+  height depends on the user's arrangement.

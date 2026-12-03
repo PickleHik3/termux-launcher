@@ -407,6 +407,7 @@ calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarVi
 `TerlSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
 _Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
 _Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. There is no Docked or Floating choice._
+_Dock layouts (decided 2026-12-03, ADR 0051, not built): what the bar holds is no longer fixed: it shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them, not a row beside it._
 _Tiling desktop (decided 2026-11-27, not built): app icons carry a notification dot (no count) here, on Home, in the drawer and in search; holding an icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
 **Command palette**:
@@ -420,6 +421,35 @@ _Avoid_: dock, apps row, tray
 **App page** (control bar refinement, decided 2026-11-29, not built):
 One screenful of the **app deck**'s pinned apps; a sideways swipe on the deck flips app pages, shown by a rail under it, apart from the **Home page** in front.
 _Avoid_: dock page, Home page (a different thing)
+
+**Dock layout** (decided 2026-12-03, ADR 0051, not built):
+One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the Display and full
+desktops included). The Dock shows the layout of the window in front; on a **Home page** it is
+always Home's, a floating terminal included. Terminal and Linux apps ship linked as one arrangement
+and can be split. A layout is rows on a grid of cells; each row says when it shows (always,
+keyboard down, typing) and whether it stays on every page, and holds **Dock buttons** and blocks
+(the pinned apps, the A–Z strip, the place chip, the readings, the search field). At most four rows
+show with the keyboard down and three while typing. Every part can be moved, resized or removed, an
+empty Dock included, and the Dock never rearranges itself. What ships equals the Dock before the
+decision.
+_Avoid_: Home layout (the Layout editor's, a different thing), Dock design (v1's variants), profile,
+mode, key set, target
+
+**Dock button** (decided 2026-12-03, ADR 0051, not built):
+One cell or more of a **Dock layout** that does one thing on a tap: sends a key or a combination,
+arms a modifier, types text (a command is text plus Enter into the window in front), runs a launcher
+action, opens an app, or opens the text field (one line typed with the phone's own keyboard). A key
+keeps Termux's gestures: a swipe up for its second key, hold to repeat or to lock. Buttons can be
+grouped under a pill, which is drawn and nothing more. Under Terl this is what an extra key is.
+_Avoid_: extra key (v1's strip), Dock item (v1's launcher actions in the apps row), tool (the
+action kind only), tile, macro (say a Text button)
+
+**Dock editor** (decided 2026-12-03, ADR 0051, not built):
+The one screen that arranges the three **Dock layouts**: the Dock drawn at full size in its real
+place, a picker above it, a pill per layout on top with the link between Terminal and Linux apps,
+and a keyboard up or down switch. It replaces the extra-keys editor and edit mode's tools-per-context
+rows, and it is the way back for anything a user removed.
+_Avoid_: extra-keys editor, key editor, Layout editor (a different thing)
 
 **Navigation mode** (tiling desktop, decided 2026-11-27, not built):
 A mode, entered from the **control bar**, in which windows take no input: one finger slides over the
@@ -514,6 +544,7 @@ with its app icon, sender, conversation title, last few lines and the reply fiel
 launcher's own keyboard. Sideways moves to the next or previous conversation, Send replies and
 closes; Back, a tap outside or a swipe down closes with no change. A sheet.
 _Avoid_: reply popup, notification card (the held icon's slab)
+_Dock layouts (decided 2026-12-03, ADR 0051, not built): a swipe up anywhere on the bar no longer opens it; it opens from a swipe up on an app icon that shows a notification._
 
 **Reach**:
 The picture a **managed wallpaper** keeps beyond its **home view**, on any of the four sides: the
@@ -599,6 +630,7 @@ mode's Terminal alone. Under **Use as** Terminal only it offers Terminal and Dis
 Home reads as the Terminal.
 _Avoid_: default place, start page, usage mode
 _ADR 0015 (proposed): retires into the **home page**._
+_Dock layouts (decided 2026-12-03, ADR 0051, not built): returns under Terl, which had dropped it, with two values, Home and Workspace. The home press goes to what is set; for Workspace that is Workspace 1, and the Home page is then one more page to visit._
 
 **Use as**:
 Home screen (the default) or Terminal only, asked on the welcome sheet's first page and kept in
