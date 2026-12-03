@@ -97,14 +97,26 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
                     chat.bindFace(director);
                 }
                 @Override public void showHeaderMark(boolean shown) { chat.showHeaderMark(shown); }
-                // The composer's per-screen dress joins here when AssistantComposer.setScreen merges.
-                @Override public void setScreen(@NonNull AssistantPageController.Screen screen) { }
+                // The composer dresses for the page's screen; it compares first, so a repeat does nothing.
+                @Override public void setScreen(@NonNull AssistantPageController.Screen screen) {
+                    chat.composer().setScreen(composerScreen(screen));
+                }
             }, faceClock != null ? faceClock : host.frames() == null ? null
                 : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
         holder[0] = controller;
         applyStyle(null);
         // The views were made with the theme's roles; the first dress always reaches them.
         controller.applyPalette(palette);
+    }
+
+    /** The composer's dress for each of the page's screens: one to one. */
+    @NonNull
+    static AssistantComposer.Screen composerScreen(@NonNull AssistantPageController.Screen screen) {
+        switch (screen) {
+            case COMPOSING: return AssistantComposer.Screen.COMPOSING;
+            case CONVERSATION: return AssistantComposer.Screen.CONVERSATION;
+            default: return AssistantComposer.Screen.IDLE;
+        }
     }
 
     /**
