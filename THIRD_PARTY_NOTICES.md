@@ -15,6 +15,7 @@ and in the source files' own headers. The same texts are in the app's
 | `LICENSE` | GPLv3-only | the project as a whole, including the Termux, Termux:Monet, Unexpected-Keyboard, kitty and termux-x11 code |
 | `LICENSES/Apache-2.0.txt` | Apache-2.0 | `terminal-emulator/`, `terminal-view/`, `termux-am-library/`, and the Apache-2.0 entries below |
 | `LICENSES/MIT-Termux.txt` | MIT | the MIT parts of `termux-shared/` (see [`termux-shared/LICENSE.md`](termux-shared/LICENSE.md)) |
+| `LICENSES/MIT-Kindalive.txt` | MIT | the Assistant page's bot, ported from Kindalive (`assistant/face/`, `assistant/mood/`) |
 | `LICENSES/GPL-2.0-with-Classpath-exception.txt` | GPLv2-only with the Classpath exception | `termux-shared/.../file/filesystem/` (libcore/ojluni) |
 | `LICENSES/BSD-2-Clause-commonmark.txt` | BSD-2-Clause | commonmark-java, used through Markwon |
 | `THIRD_PARTY_LICENSES.txt` | various | the notices of bundled native libraries, fonts and data |
@@ -92,6 +93,13 @@ and in the source files' own headers. The same texts are in the app's
 - **Tinted Theming schemes** — MIT — imported on demand from
   [tinted-theming/schemes](https://github.com/tinted-theming/schemes); palette authors remain
   credited in the downloaded scheme metadata.
+- **[Kindalive](https://github.com/smithandrewjohn/kindalive)** — MIT — Copyright (c) 2026 Andrew
+  Smith. The Assistant page's bot is ported from Kindalive, read at commit `a29bcf7`. The face
+  comes from `expression/web_assets/face3d.js` and `expression/face.py`, and the mood model from
+  `engine/chemicals.py`, `engine/neurochemical_engine.py`, `engine/interactions.py`,
+  `engine/impulse.py` and `emotions/projection.py`. The Java classes that port them, under
+  `assistant/face/` and `assistant/mood/`, each start with a header that names Kindalive and the
+  file it adapts. The full notice is in "MIT notice for Kindalive" below.
 - **[noctalia shell](https://github.com/noctalia-dev/noctalia-shell)** — MIT — Copyright (c) 2026 noctalia-dev.
   The full upstream notice is reproduced in THIRD_PARTY_LICENSES.txt. The `starship` and `helix`
   theme templates under
@@ -357,6 +365,28 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## MIT notice for Kindalive
+
+Copyright (c) 2026 Andrew Smith
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ## Additional full license texts
 
