@@ -17,6 +17,10 @@ import com.termux.app.place.PlaceLayout.KeyboardForm;
  * docked one with its keys parted: the host paints it exactly as it paints the docked keyboard,
  * and the parting shows that material.
  *
+ * <p>The floating card is the other exception: it is glass on every place, like the docked
+ * keyboard, so under Terl the card over the windows wears the glass the docked keyboard wears
+ * (the host paints it on the card's frame, handle row included, anchored at the card's place).
+ *
  * <p>Home is the exception to the overlay rule. Its keyboard lies over the page too, but what it
  * lies over is the wallpaper and the widgets beneath it, not text someone is reading (a Home float
  * gives the keyboard its room), so it wears the glass the docked keyboard wears, with its opacity.
@@ -28,7 +32,7 @@ import com.termux.app.place.PlaceLayout.KeyboardForm;
  * DOCKED,   overlay       -> SOLID  opacity ignored  one opaque fill, capsule radius or square
  * DOCKED,   overlay, Home -> GLASS  opacity applies  the dock's glass over the wallpaper
  * SPLIT,    any           -> as DOCKED                only the keys part
- * FLOATING, always        -> NONE   opacity ignored  the card is the panel, Home included
+ * FLOATING, always        -> GLASS  opacity applies  the card wears the keyboard's glass, on every place
  * DOCKED,   overlay, Display  -> GLASS  opacity applies  see-through over the live display,
  *           display under the whole bed                   frosted where the compositor can blur
  * DOCKED,   overlay, Display  -> GLASS  opacity applies  the wallpaper glass, as in resize mode
@@ -75,9 +79,9 @@ public final class KeyboardMaterialPolicy {
     @NonNull
     public static Material hostMaterial(@NonNull KeyboardForm form, boolean overlays,
                                         boolean home, boolean display) {
-        // The card behind a floating keyboard is already the solid panel; a host fill under it
-        // would be a second material inside the first.
-        if (form == KeyboardForm.FLOATING) return Material.NONE;
+        // The floating card is glass wherever it is parked: it lies over the windows, and its
+        // glass is the docked keyboard's, not an opaque panel.
+        if (form == KeyboardForm.FLOATING) return Material.GLASS;
         return overlays && !home && !display ? Material.SOLID : Material.GLASS;
     }
 
@@ -87,11 +91,11 @@ public final class KeyboardMaterialPolicy {
      * ({@code displayUnderWholeBed}, {@code KeyboardOverlayPolicy.contentUnderWholeBed}); in
      * resize mode, or with rows standing over the keyboard, the bed lies at least partly over the
      * wallpaper and wears the wallpaper glass from top to bottom. Only the docked and split
-     * keyboard; a floating card stays the solid panel it is everywhere.
+     * keyboard; a floating card wears its own glass over the wallpaper on a Display page too.
      */
     public static boolean seesThroughToDisplay(@NonNull KeyboardForm form, boolean overlays,
                                                boolean display, boolean displayUnderWholeBed) {
-        return display && overlays && displayUnderWholeBed
+        return display && overlays && displayUnderWholeBed && form != KeyboardForm.FLOATING
             && hostMaterial(form, true, false, true) == Material.GLASS;
     }
 
@@ -134,9 +138,8 @@ public final class KeyboardMaterialPolicy {
      * at settle, an opaque panel appearing over the glass in one frame.
      *
      * <p>{@link #NO_TRAVEL} when there is nothing to blend: the two places paint the same
-     * material, one of them has the keyboard down (it travels in or out as a whole, in the
-     * material of the place that has it up), or the keyboard is floating — its card is the
-     * panel on every place.</p>
+     * material (a floating card is glass on every place), or one of them has the keyboard down
+     * (it travels in or out as a whole, in the material of the place that has it up).</p>
      */
     public static float travelSolidness(@NonNull Material from, @NonNull Material toward,
                                         boolean fromKeyboardUp, boolean towardKeyboardUp,

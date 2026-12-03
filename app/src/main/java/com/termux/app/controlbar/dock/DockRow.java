@@ -121,6 +121,14 @@ public final class DockRow {
         return mPages.get(0).get(0).block() == DockBlock.AZ;
     }
 
+    /** Whether any page holds a block: such a row keeps the block's own height, not the layout's row height. */
+    public boolean holdsBlock() {
+        for (List<DockItem> page : mPages) {
+            for (DockItem item : page) if (item.isBlock()) return true;
+        }
+        return false;
+    }
+
     /** Whether any page holds {@code block}. */
     public boolean holds(@NonNull DockBlock block) {
         for (List<DockItem> page : mPages) {

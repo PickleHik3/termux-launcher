@@ -19,7 +19,11 @@ public final class DockLayout {
     public static final int MIN_CELLS = 6;
     public static final int MAX_CELLS = 12;
 
-    /** The height of a button row by default, in dp; the one place to change it after a design review. */
+    /**
+     * The height of a row that holds only buttons by default, in dp; the one place to change it after
+     * a design review. A row that holds a block keeps the block's own height, which the view decides
+     * (the shipped Workspace row stays 52 dp).
+     */
     public static final int DEFAULT_ROW_HEIGHT_DP = 44;
     public static final int MIN_ROW_HEIGHT_DP = 36;
     public static final int MAX_ROW_HEIGHT_DP = 56;
@@ -50,7 +54,10 @@ public final class DockLayout {
         return mCells;
     }
 
-    /** The height of a button row in dp; blocks carry their own heights. */
+    /**
+     * The height in dp of rows that hold only buttons. A row that holds a block ({@link DockRow#holdsBlock})
+     * keeps the block's own height, which the view decides: the shipped Workspace row stays 52 dp.
+     */
     public int rowHeightDp() {
         return mRowHeightDp;
     }

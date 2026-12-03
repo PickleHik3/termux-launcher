@@ -148,14 +148,14 @@ public final class DockAct {
 
     /**
      * Whether {@code value} can be written as one word of a line: not empty, no white space and
-     * none of the characters a row line reads (a comma, parentheses, a star). A key such as {@code (}
+     * none of the characters a row line reads (a comma, a quote, a backslash, parentheses, a star). A key such as {@code (}
      * is typed by a Text button instead.
      */
     public static boolean isWord(@Nullable String value) {
         if (value == null || value.isEmpty()) return false;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (Character.isWhitespace(c) || c == ',' || c == '(' || c == ')' || c == '*') return false;
+            if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')' || c == '*') return false;
         }
         return true;
     }

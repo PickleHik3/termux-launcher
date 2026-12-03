@@ -43,14 +43,17 @@ public class KeyboardCardRulesTest {
     }
 
     @Test
-    public void underTerlTheFormRowOffersDockedOnly() {
-        assertArrayEquals(new KeyboardForm[] {KeyboardForm.DOCKED}, KeyboardCardRules.forms(true));
+    public void underTerlTheFormRowOffersDockedAndFloating() {
+        assertArrayEquals(new KeyboardForm[] {KeyboardForm.DOCKED, KeyboardForm.FLOATING},
+            KeyboardCardRules.forms(true));
     }
 
     @Test
-    public void underTerlTheKeyboardIsDockedAndTheStoredFormComesBackWithTerlOff() {
+    public void underTerlTheKeyboardWearsTheStoredFormExceptSplit() {
+        assertEquals(KeyboardForm.DOCKED, KeyboardCardRules.worn(KeyboardForm.DOCKED, true));
+        assertEquals(KeyboardForm.FLOATING, KeyboardCardRules.worn(KeyboardForm.FLOATING, true));
+        assertEquals(KeyboardForm.DOCKED, KeyboardCardRules.worn(KeyboardForm.SPLIT, true));
         for (KeyboardForm stored : KeyboardForm.values()) {
-            assertEquals(stored.toString(), KeyboardForm.DOCKED, KeyboardCardRules.worn(stored, true));
             assertEquals(stored.toString(), stored, KeyboardCardRules.worn(stored, false));
         }
         assertEquals(KeyboardForm.DOCKED, KeyboardCardRules.worn(null, false));

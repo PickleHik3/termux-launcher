@@ -450,7 +450,11 @@ public final class ControlBarView extends View {
     /** Whether the slide's claim by the quick reply was asked this press, and its answer. */
     private boolean mReplyChecked;
     private boolean mReplyClaimed;
-    /** The pinned app the press landed on; null off the icons. */
+    /**
+     * The pinned app the press landed on when its icon showed a notification dot at that moment;
+     * null off the icons, on an icon without a dot and on a search match. Read at the down, so a
+     * dot or a pin that arrives under a resting finger starts no Quick reply.
+     */
     @Nullable private String mDownPackage;
     /** The pinned apps whose icons show a notification dot now, reused. */
     @NonNull private final Set<String> mDockDots = new HashSet<>();
@@ -459,7 +463,10 @@ public final class ControlBarView extends View {
     @NonNull
     private Set<String> dockDots() {
         mDockDots.clear();
-        if (!mDeckShown) return mDockDots;
+        // Search matches fill the pins' cells but are picks, not pins: no Quick reply. That also
+        // covers a Workspace, whose row holds app icons only as matches. Home's pins count in
+        // every form (the deck, the one row with the keyboard up, the rail).
+        if (mSearchShown) return mDockDots;
         // Only the icons in front: the page's cells are the ones whose dots are on screen.
         int end = Math.min(mPinned.size(), mPinnedFirst + mPinnedCells.size());
         for (int i = mPinnedFirst; i < end; i++) {
@@ -2942,7 +2949,10 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_PINNED;
                     mPinCarry.down(event.getPointerId(0), true, false, true);
                     int pinned = mPinnedFirst + mTouchIndex;
-                    if (pinned < mPinned.size()) mDownPackage = mPinned.get(pinned).packageName;
+                    if (pinned < mPinned.size()) {
+                        String pkg = mPinned.get(pinned).packageName;
+                        if (dockDots().contains(pkg)) mDownPackage = pkg;
+                    }
                     if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) {

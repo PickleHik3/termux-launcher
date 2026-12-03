@@ -1293,6 +1293,9 @@
     <string name="control_bar_keyboard_pill">Keyboard</string>
     <string name="control_bar_keyboard_pill_show">Show keyboard</string>
     <string name="control_bar_keyboard_pill_hide">Put keyboard away</string>
+    <string name="keyboard_handle_close">Close</string>
+    <string name="keyboard_handle_floating">Floating</string>
+    <string name="keyboard_handle_docked">Docked</string>
     <string name="window_menu_workspace">Workspace %1$d</string>
     <string name="window_menu_new_workspace">New Workspace</string>
     <string name="window_menu_home">Home</string>

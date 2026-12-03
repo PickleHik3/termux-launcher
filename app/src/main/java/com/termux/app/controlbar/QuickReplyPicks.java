@@ -95,6 +95,11 @@ public final class QuickReplyPicks {
         return first;
     }
 
+    /** Whether {@code picks} lead with the conversation of {@code start}, the app the slide began on. */
+    public static boolean leadsWith(@Nullable List<Conversation> picks, @Nullable String start) {
+        return picks != null && !picks.isEmpty() && picks.get(0).packageName.equals(start);
+    }
+
     /** The index {@code step} along from {@code index} among {@code count} cards; the same index at an end. */
     public static int step(int index, int step, int count) {
         if (count <= 0) return -1;

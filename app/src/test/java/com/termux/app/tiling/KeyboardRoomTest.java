@@ -26,6 +26,15 @@ public class KeyboardRoomTest {
     private static final float STRIP = KeyboardRoom.STRIP_DP;
     private static final float SLIVER = KeyboardRoom.SLIVER_DP;
 
+    @Test
+    public void aFloatingKeyboardTakesNoRoomButADockedOneAndTheImeDo() {
+        assertTrue(KeyboardRoom.takesRoom(true, false, false));
+        assertFalse(KeyboardRoom.takesRoom(true, true, false));
+        assertFalse(KeyboardRoom.takesRoom(false, false, false));
+        assertTrue(KeyboardRoom.takesRoom(true, true, true));
+        assertTrue(KeyboardRoom.takesRoom(false, false, true));
+    }
+
     private static KeyboardRoom.Window win(long id, float l, float t, float r, float b) {
         return new KeyboardRoom.Window(id, l, t, r, b);
     }
