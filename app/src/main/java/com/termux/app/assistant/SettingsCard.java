@@ -29,9 +29,10 @@ public final class SettingsCard {
 
     /**
      * Where the card is: offered, applied (Undo works), undone, or applied and then changed from
-     * outside, which is when Undo no longer can.
+     * outside, which is when Undo no longer can. NOT_APPLIED is an offer the person declined (Not now);
+     * the first stored cards never hold it and still read back.
      */
-    public enum State { PROPOSED, APPLIED, UNDONE, CHANGED_SINCE }
+    public enum State { PROPOSED, APPLIED, UNDONE, CHANGED_SINCE, NOT_APPLIED }
 
     /** One change: the setting's title and what it goes from and to, as the person reads them. */
     public static final class Item {
